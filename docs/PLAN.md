@@ -100,6 +100,40 @@ A chat is one task. It belongs to the tab it started in and to the tabs AI opens
 
 - It never switches while the person is typing, selecting text or scrolling back. A **Show page** button appears instead.
 
+### How the chat shows its work
+The chat reads as an answer first. The steps behind it stay out of the way until someone wants them.
+
+**One status line**
+- Thinking, reading, acting and writing use the same line in the same place. The words change; the line never disappears and comes back.
+- The logo's two drops circle beside it while AI works, and settle into the S when it is done.
+- It says what is really happening, such as "Reading 3 pages". After 10 seconds it also shows the time. No invented percentages.
+
+**Steps**
+- Steps that follow each other form one group, folded by default. While it runs, its headline names the newest step. When it ends, it becomes a summary, such as "Read 12 pages, opened 2 tabs, 40 s".
+- Pages show as small site icons on the headline, up to 5 and then "+7".
+- Opening a group lists its steps. Opening a step shows the page, what was done and a small picture where useful.
+- Plain words only: "Clicked Add to cart on Tokopedia". No tool names, code or raw data.
+- What AI writes between groups always stays visible.
+
+**When there are many steps**
+- Repeated steps merge: 12 pages read in a row are one line that opens into a list.
+- Small actions, such as scrolling, waiting and looking again, count under their page and get no line of their own.
+- An open group shows the newest 8 steps, with "Show 32 earlier" above them.
+- In a long task, finished groups are sorted by website, so 100 steps still read as a few lines.
+
+**Never folded away**
+- Questions and approvals
+- Important actions that were done: bought, sent, posted, submitted, deleted, downloaded
+- A problem that changed or stopped the result. A step that failed and then worked stays quietly inside its group.
+
+**Text appearing**
+- New words fade in softly in small groups, at an even pace, even when they arrive in bursts. No letter-by-letter typing.
+- The text on screen is never more than 0.3 seconds behind what has arrived, and all of it shows at once when the answer is complete.
+- Only the opacity of new words changes. Lines already shown never move, and unfinished formatting is never shown as raw symbols. Tables and code appear row by row.
+- The view stays at the newest text only if the person is already at the bottom. Otherwise a small button offers to go there.
+- Text can be selected and copied while it is still being written.
+- With Reduce Motion, text appears without fading. A chat that is out of view does no animation and is up to date when opened.
+
 ### Watch the AI, or keep browsing
 AI works in its own tabs without getting in the way. The person can watch at any time.
 
@@ -333,7 +367,9 @@ This is the main thing that should make Selancar feel special.
 | Open AI | The panel slides in from the right while the page makes room, like the sidebar on the left |
 | Focus the address bar | It expands into the command bar |
 | Drag a tab | It follows the pointer exactly and keeps its speed when released |
-| AI is answering | One indicator changes in place, with no flicker |
+| AI is working | The two drops circle beside one status line that changes in place, then settle into the S |
+| AI is answering | New words fade in at an even pace, and nothing already on screen moves |
+| Open a group of steps | The list appears at its full height with a short fade, so text does not slide around |
 | Watching the AI | The view glides to the AI's tab and scrolls with it, and stops at once when the person scrolls |
 | AI is browsing | Its own pointer glides to each target, and the target highlights before the click |
 
@@ -446,6 +482,7 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 
 - New tab with the centered input, and where Enter goes
 - Chat from full transcript to side panel, with chats that follow their tabs
+- How the chat shows its work, including a task of 100 steps
 - Watching the AI, leaving it and coming back, while the person uses another tab
 - Setup with the logo animation, and the AI switches working across the whole interface
 
