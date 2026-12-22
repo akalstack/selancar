@@ -142,6 +142,46 @@ struct AIOffTests {
         #expect(shell.store.tabs.activeID == id && shell.store.activePage?.engine.state.url == address)
     }
 
+    // MARK: Skipping setup
+
+    @Test(arguments: [true, false]) func `skipping setup leaves the defaults, with every AI feature on`(atOnce: Bool) {
+        let tabs = shell.store.tabs.tabs.count
+        let setup = SetupModel(shell: shell)
+        var isFinished = false
+        setup.finish = { isFinished = true }
+        if atOnce {
+            setup.finish()
+        } else {
+            while !isFinished {
+                if setup.step == .ai { #expect(setup.aiChoice == .all, "already selected") }
+                setup.skip()
+            }
+            #expect(setup.step == .ready)
+        }
+        #expect(isFinished && !setup.hasImported)
+        #expect(shell.store.tabs.tabs.count == tabs, "nothing is imported")
+        // Both what the window uses now and what the next start reads.
+        for ai in [shell.ai, AISettings()] {
+            #expect(AIFeature.allCases.allSatisfy(ai.isOn))
+        }
+        for look in [shell.look, LookSettings()] {
+            #expect(look.tabs == .vertical && look.appearance == .automatic)
+        }
+        #expect(shell.chat == nil, "on means ready to use, not running")
+    }
+
+    @Test func `skipping setup when it is shown again keeps the person's choices`() {
+        shell.ai.set(.none)
+        shell.look.set(.horizontal)
+        let setup = SetupModel(shell: shell)
+        var isFinished = false
+        setup.finish = { isFinished = true }
+        #expect(setup.aiChoice == .none)
+        while !isFinished { setup.skip() }
+        #expect(shell.ai.features.isAllOff && AISettings().features.isAllOff)
+        #expect(shell.look.tabs == .horizontal)
+    }
+
     // MARK: Looking
 
     /// Everything marked as AI, and everything whose words speak of it without a mark.

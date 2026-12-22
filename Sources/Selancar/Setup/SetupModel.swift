@@ -2,7 +2,9 @@ import AppKit
 import SelancarCore
 import SwiftUI
 
-/// The five steps before the first new tab. Every choice takes effect at once, so skipping keeps what is there.
+/// The five steps before the first new tab. Every choice takes effect at once, so skipping keeps what is there:
+/// the defaults on the first start (all AI, vertical tabs, automatic light or dark, nothing imported), and the person's own
+/// choices when setup is shown again.
 @Observable
 final class SetupModel {
     enum Step: Int, CaseIterable { case welcome, bring, ai, look, ready }

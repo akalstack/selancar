@@ -8,7 +8,7 @@ Stage 0C: new tab, chat and setup, with a pretend AI.
 - The input shows where Return goes, and Tab changes it
 - Chats that become a side panel when AI opens a page, follow their tabs, and are found again in the Chat menu and the command bar
 - Grouped steps, questions, approvals and answers that fade in. All of it is a demo: no AI is connected
-- Setup for the first start, with choices for AI, tabs and look. Import is a demo and reads nothing
+- Setup for the first start, with choices for AI, tabs and look. Skipping it leaves all AI features on, tabs in the sidebar and automatic light or dark. Import is a demo and reads nothing
 - Switches for every AI feature. What is off is gone from the window, the menus and the command bar
 - Tabs on top as a choice
 - Large movements continue while the app is busy
