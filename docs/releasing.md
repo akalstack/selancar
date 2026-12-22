@@ -1,0 +1,97 @@
+# Releasing Selancar
+
+Nothing has been released yet. `scripts/release.sh` prepares a release and never uploads one. That last step is always done by a person.
+
+## Practice, without any account
+
+```sh
+make release                                        # the same as scripts/release.sh --dry-run
+SELANCAR_APP=build/Selancar.app make release        # quicker: uses the app that is built already
+scripts/try-update.sh                               # version A becomes B on this Mac, and refuses wrong files
+```
+
+Both work with a signing key that exists only while they run. The result of a dry run lies in `build/release/`. Do not give it to anyone.
+
+## Once, before the first release
+
+These need the owner.
+
+1. **Apple Developer account.** Create a "Developer ID Application" certificate in it. `security find-identity -v -p codesigning` then shows its name.
+2. **Notarization.** `xcrun notarytool store-credentials selancar` asks for the account and keeps it in the Keychain under that name.
+3. **The key for updates.** Every Selancar only accepts updates signed with it.
+   ```sh
+   swift scripts/update-key.swift ~/somewhere-safe/selancar-update-key   # prints the public key
+   ```
+   Keep the file outside the repository, with a copy in a second safe place. **If it is lost,** older versions can only be updated by hand. **If it is stolen,** somebody could sign an update, though they would also need a place in our feed.
+4. **An address** for the feed and the files. It has to be https and must never change, because every installed Selancar asks there.
+
+## Every release
+
+```sh
+export SELANCAR_VERSION=0.2.0
+export SELANCAR_SIGN_IDENTITY="Developer ID Application: Name (TEAM)"
+export SELANCAR_NOTARY_PROFILE=selancar
+export SELANCAR_KEY_FILE=~/somewhere-safe/selancar-update-key
+export SELANCAR_UPDATE_KEY="the public key"
+export SELANCAR_FEED_URL=https://.../appcast.xml
+export SELANCAR_DOWNLOADS_URL=https://.../
+export SELANCAR_OLD_RELEASES=~/selancar-releases    # the dmg files of the last three versions
+scripts/release.sh
+```
+
+### Checklist
+
+- [ ] The newest **Chromium security release** is in it (see below), once Selancar runs on Chromium
+- [ ] `make build`, `make test`, `make check`, `make lint` and `scripts/try-update.sh` pass on the commit
+- [ ] CHANGELOG names the version and says what changed in plain words
+- [ ] `docs/DEFERRED.md` and "What does not work yet" on the website are still true
+- [ ] `website/privacy.html` still lists every connection the app makes
+- [ ] `scripts/release.sh` ends without an error
+- [ ] The dmg opens on **another Mac**, downloaded with a browser, without a warning from macOS
+- [ ] The version before updates to it, with its tabs back. Try it with the real feed at a test address first
+- [ ] An Apple silicon Mac and an Intel Mac both start it
+- [ ] Upload the dmg and `.delta` files **first**, and `appcast.xml` last. Otherwise the feed names files that do not exist yet
+- [ ] Tag the commit, and keep the dmg for the next release
+
+### When a release is bad
+
+Put the older `appcast.xml` back, so nobody else gets the bad version. Selancar never goes back to an older version by itself, so people who have it need a new one with a higher number.
+
+## Following Chromium's security releases
+
+This starts as soon as Selancar ships with Chromium. Chromium's fixes are public the day they come out, so a browser that is late is an easy target.
+
+- **Watch** the "Stable Channel Update for Desktop" posts on [chromereleases.googleblog.com](https://chromereleases.googleblog.com). A new stable version usually comes every week.
+- **Within 72 hours** for a fix that is already used in attacks. The post says "an exploit exists in the wild". Leave everything else out of that release.
+- **Within a week** for the other security fixes.
+- **How:** "Move to a newer Chromium" in [chromium.md](chromium.md), then `scripts/check-engine.sh`, then this checklist.
+- **Who:** two people should be able to do it, so that a holiday does not stop it. Until then the owner decides who watches.
+
+## What changes with Chromium
+
+The release and update parts were built with it in mind. `SELANCAR_CHROMIUM=arm64 scripts/release.sh` packs our build into the app.
+
+| | With WebKit | With Chromium |
+| --- | --- | --- |
+| App on disk | 29 MB, one app for both kinds of Mac | 593 MB for **one** kind of Mac |
+| Download | 14 MB | 152 MB |
+| Making the dmg | seconds | 1 min 20 s |
+| Small update, only our own part changed a little | small | 6 KB, made in 4 s |
+
+Measured on 23 December 2026 on an M4 with a build that is not the fully optimized one. How big the small update to a **new Chromium** is has not been measured.
+
+- **Two apps instead of one.** One app for both would be a download of about 300 MB. So `arm64` and `x64` are packed on their own, each with its own feed address, such as `appcast-arm64.xml` and `appcast-x64.xml`. The website has to offer both. An Apple silicon Mac that got the Intel one would run it slowly for ever.
+- **Signing.** `scripts/sign.sh` signs everything nested by itself, helper apps too. The helpers that draw pages and graphics need the right to make machine code while they run. It is in `Resources/Entitlements/`, under the names of the helpers. If they are renamed, for example to "Selancar Helper", rename those files too, or pages will probably stay blank. **Not tried with a real certificate.**
+- **The pretend keychain has to go.** The Chromium app is started with `--use-mock-keychain` until it is signed. With a real signature that has to be removed first, or passwords and cookies are not protected.
+- **Room while updating.** Sparkle unpacks the new app beside the old one. For a moment that takes about 1.4 GB.
+- **Memory of older versions.** `generate_appcast` unpacks every older dmg to make small updates. Three older versions of both kinds need about 5 GB in the temporary folder.
+- **Rights for hardware.** Chromium also asks for Bluetooth, USB and printing. Add them to `Selancar.entitlements` only when the interface has a card to ask the person for them.
+
+## How updates work in the app
+
+- Selancar looks every six hours, and right after starting when the last time is longer ago. The question carries the version and nothing else about the Mac.
+- A new version loads in the background and is checked against the key **before** it is unpacked. The feed is signed as well, so nobody on the way can change what it offers.
+- One small button shows in the toolbar. The new version takes its place when the person restarts or quits, and all tabs come back even when Selancar normally starts with a new tab.
+- An app that was not opened from the Applications folder may not be able to replace itself. Selancar then says to move it there.
+- An app built from source has no feed address. It never looks for updates and says so in Settings.
+- The code is in `Sources/Selancar/Updates`. [Sparkle](https://sparkle-project.org) does the loading, checking and replacing. The interface is ours.

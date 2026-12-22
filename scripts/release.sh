@@ -16,6 +16,7 @@
 # Optional:
 #   SELANCAR_BUILD            a number that always grows. By default the number of commits
 #   SELANCAR_OLD_RELEASES     folder with the dmg files of older versions, for small updates from them
+#   SELANCAR_CHROMIUM         arm64 or x64: with our Chromium inside, which has to be built before. Each needs its own feed
 #   SELANCAR_APP              an app that is built already, to try only the steps after building
 set -eu
 cd "$(dirname "$0")/.."
@@ -72,7 +73,14 @@ if [ -n "${SELANCAR_APP:-}" ] && [ "$dry" = yes ]; then
   scripts/sign.sh "$work/Selancar.app"
 else
   scripts/build.sh
-  ditto build/Selancar.app "$work/Selancar.app"
+  built=build/Selancar.app
+  if [ -n "${SELANCAR_CHROMIUM:-}" ]; then
+    # It works with a home folder of its own, where the signing identity is not found. So signing comes after it.
+    SELANCAR_SIGN_IDENTITY=- scripts/chromium/bundle.sh "$SELANCAR_CHROMIUM"
+    built="build/chromium-$SELANCAR_CHROMIUM/Selancar.app"
+  fi
+  ditto "$built" "$work/Selancar.app"
+  scripts/sign.sh "$work/Selancar.app"
 fi
 app="$work/Selancar.app"
 
@@ -86,7 +94,7 @@ if [ "$dry" = no ]; then
 fi
 
 step "Make the dmg"
-name="Selancar-$SELANCAR_VERSION.dmg"
+name="Selancar-$SELANCAR_VERSION${SELANCAR_CHROMIUM:+-$SELANCAR_CHROMIUM}.dmg"
 mkdir "$work/dmg" "$work/feed" "$work/home"
 mv "$app" "$work/dmg/"
 ln -s /Applications "$work/dmg/Applications"

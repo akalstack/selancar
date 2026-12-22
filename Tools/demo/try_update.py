@@ -21,7 +21,9 @@ LEFT = [HOME / "Application Support" / ID, HOME / "Caches" / ID, HOME / "WebKit"
 TOOLS = Path(".build/artifacts/selancar/Sparkle/bin")
 source = Path(os.environ.get("SELANCAR_APP") or "build/Selancar.app")
 has_chromium = (source / "Contents/Frameworks/Chromium Framework.framework").exists()
-pictures = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+only_first_day = "--first-day" in sys.argv
+places = [part for part in sys.argv[1:] if not part.startswith("--")]
+pictures = Path(places[0]) if places else None
 work = Path(tempfile.mkdtemp(prefix="selancar-update-"))
 site = work / "site"
 requests, failures = [], []
@@ -100,8 +102,8 @@ def start(steps, *more):
                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
 
 
-def play(steps, wait=60):
-    process = start(steps)
+def play(steps, wait=60, *more):
+    process = start(steps, *more)
     try:
         return process.communicate(timeout=wait)[0]
     except subprocess.TimeoutExpired:
@@ -130,8 +132,8 @@ def check(name, is_true, detail=""):
         failures.append(name)
 
 
-def fresh():
-    """Version A as on the first day."""
+def fresh(has_seen_setup=True):
+    """Version A, without anything from before."""
     global app
     stop()
     subprocess.run(["defaults", "delete", ID], capture_output=True)
@@ -141,7 +143,29 @@ def fresh():
     app = work / "app/Selancar Update Test.app"
     app.parent.mkdir()
     run("cp", "-cR", work / "A/Selancar Update Test.app", app)
-    run("defaults", "write", ID, "hasSeenSetup", "-bool", "YES")
+    if has_seen_setup:
+        run("defaults", "write", ID, "hasSeenSetup", "-bool", "YES")
+
+
+def first_day():
+    """What a new person does: setup, import from the old browser, look around, update, and find everything again."""
+    print("The first day of a new person")
+    fresh(has_seen_setup=False)
+    library = work / "library"
+    run(sys.executable, "Tools/demo/browsers.py", library)
+    arc = f"wait:1.6;{picture('day-1-import.png')}bring:Arc;wait:2.5;{picture('day-2-arc.png')}"
+    rest = "".join(f"enter;wait:1.2;{picture(f'day-{3 + n}-setup.png')}" for n in range(3))
+    look = f"enter;wait:1.5;{picture('day-6-window.png')}open:{address}/page/first;wait:1.5;{picture('day-7-page.png')}"
+    said = play(arc + rest + look + f"updateWait:40;wait:0.8;{picture('day-8-update.png')}updateNow;wait:20", 120,
+                "--setup", "--browsers", library)
+    check("a new person gets the update too", until(lambda: version(app) == "0.2.0", 20) and until(processes, 20), said)
+    time.sleep(3)
+    saved = (LEFT[0] / "session.json").read_text().replace("\\/", "/")
+    check("the page is back", f"{address}/page/first" in saved, saved[:300])
+    check("the groups from Arc are back", len(json.loads(saved)) > 0 and "groups" in saved and "Work" in saved, saved[:300])
+    stop()
+    said = play(f"wait:2;{picture('day-9-after.png')}quit", 30)
+    check("setup does not come again", run("defaults", "read", ID, "hasSeenSetup") == "1")
 
 
 def is_whole():
@@ -170,6 +194,10 @@ try:
     feed = (site / "appcast.xml").read_bytes()
     check("the feed is signed", b"sparkle-signatures" in feed or b"edSignature" in feed)
 
+    if not has_chromium:
+        first_day()
+    if only_first_day:
+        raise Done
     print("A becomes B by itself")
     fresh()
     pages = f"open:{address}/page/one;wait:1;open:{address}/page/two;wait:1;restore:new;"
