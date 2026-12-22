@@ -5,12 +5,47 @@ import SwiftUI
 final class HostView<Content: View>: NSHostingView<Content> {
     /// Where the content really is. Nil means everywhere, so clicks beside it reach what is below.
     var clickArea: (() -> CGRect)?
+    /// What it is called where work is counted.
+    var name = "Host"
 
     required init(rootView: Content) {
         super.init(rootView: rootView)
         sizingOptions = []
         safeAreaRegions = []
         wantsLayer = true
+    }
+
+    override func layout() {
+        // Out of sight an animation of the whole app would have it worked out on every frame. Once afterwards is enough,
+        // and then nothing is left to do, or to be seen changing, when it comes into view.
+        if isHiddenOrHasHiddenAncestor, hasDrawn, !isCatchingUp { return fallBehind() }
+        hasDrawn = true
+        isBehind = false
+        WorkCount.laidOut(name)
+        super.layout()
+    }
+
+    /// The first time is done also when hidden, so everything is ready when it is needed.
+    private var hasDrawn = false
+    private var isBehind = false
+    private var isCatchingUp = false
+
+    private func fallBehind() {
+        guard !isBehind else { return }
+        isBehind = true
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard let self, isBehind else { return }
+            isCatchingUp = true
+            needsLayout = true
+            layoutSubtreeIfNeeded()
+            isCatchingUp = false
+        }
+    }
+
+    override func viewDidUnhide() {
+        super.viewDidUnhide()
+        if isBehind { needsLayout = true }
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("Not used") }
@@ -25,10 +60,42 @@ final class HostView<Content: View>: NSHostingView<Content> {
     }
 }
 
+extension HostView<AnyView> {
+    /// Any view of the shell, with what all of them need.
+    /// - Parameter isCalm: It only plays animations of its own. A spring that moves the tabs would otherwise have it laid
+    ///   out on every frame too, for a change nobody can see.
+    static func of(_ view: some View, _ motion: MotionSettings, isCalm: Bool = false) -> HostView<AnyView> {
+        let content = view.stageEnvironment(motion)
+        let host = HostView(rootView: isCalm ? AnyView(content.transaction { $0.animation = nil }) : AnyView(content))
+        host.name = String(describing: type(of: view))
+        return host
+    }
+}
+
+extension NSView {
+    /// SwiftUI lays its content out again whenever a frame is set, also when it is the same one.
+    func fill(_ frame: CGRect) { if self.frame != frame { self.frame = frame } }
+}
+
+extension HostView {
+    /// What it shows just changed. The old picture gives way to the new one, and Core Animation does that alone:
+    /// the content is laid out once, however long this takes.
+    func dissolve(over duration: Double = MotionToken.dissolve) {
+        guard !isHiddenOrHasHiddenAncestor, let layer else { return }
+        let change = CATransition()
+        change.type = .fade
+        change.duration = duration
+        change.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        layer.add(change, forKey: "dissolve")
+    }
+}
+
 /// A flat colored surface whose layer can move, grow and round its corners. It follows light and dark.
 class SurfaceView: NSView {
     var fill: Color? { didSet { needsDisplay = true } }
     var border: Color? { didSet { needsDisplay = true } }
+    enum BorderRule { case always, withContrast }
+    var showsBorder = BorderRule.always
 
     init(fill: Color? = nil, border: Color? = nil, radius: CGFloat = 0, clips: Bool = false) {
         self.fill = fill
@@ -49,7 +116,7 @@ class SurfaceView: NSView {
         layer?.backgroundColor = fill.map { NSColor($0).cgColor }
         let strong = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
         layer?.borderColor = border.map { NSColor(strong ? Theme.ink.opacity(0.5) : $0).cgColor }
-        layer?.borderWidth = border == nil ? 0 : 1
+        layer?.borderWidth = border == nil || (showsBorder == .withContrast && !strong) ? 0 : 1
     }
 
     /// The model is already where the movement ends. While it is on its way, a click counts only where the

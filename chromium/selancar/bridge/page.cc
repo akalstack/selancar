@@ -78,7 +78,7 @@ Page::Page(SelancarPageID id, content::WebContents* contents)
 Page::~Page() = default;
 
 void* Page::NativeView() {
-  return native::ToPointer(contents()->GetNativeView());
+  return native::Hand(contents()->GetNativeView());
 }
 
 void Page::Focus() {
@@ -222,7 +222,25 @@ void Page::Snapshot(SelancarImageDone done, void* context) {
 
 void Page::DidRender(SelancarDone done, void* context) {
   contents()->GetPrimaryMainFrame()->InsertVisualStateCallback(
-      base::BindOnce([](SelancarDone done, void* context, bool) { done(context); }, done, context));
+      base::BindOnce(
+          [](base::WeakPtr<Page> page, SelancarDone done, void* context, bool) {
+            Page::AwaitPicture(page, done, context, /*tries=*/12);
+          },
+          weak_factory_.GetWeakPtr(), done, context));
+}
+
+// static
+void Page::AwaitPicture(base::WeakPtr<Page> page, SelancarDone done, void* context, int tries) {
+  auto runner = base::SingleThreadTaskRunner::GetCurrentDefault();
+  if (!page || !tries || native::HasPicture(page->contents()->GetNativeView())) {
+    // The layer is there a frame before the graphics process has filled it.
+    runner->PostDelayedTask(FROM_HERE, base::BindOnce(done, base::Unretained(context)),
+                            base::Hertz(60) + base::Milliseconds(4));
+    return;
+  }
+  runner->PostDelayedTask(
+      FROM_HERE, base::BindOnce(&Page::AwaitPicture, page, done, context, tries - 1),
+      base::Milliseconds(8));
 }
 
 void Page::Changed() {

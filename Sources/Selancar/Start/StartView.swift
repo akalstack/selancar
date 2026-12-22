@@ -9,6 +9,7 @@ struct StartView: View {
     @Environment(MotionSettings.self) private var motion
 
     var body: some View {
+        let _ = WorkCount.built("StartView")
         GeometryReader { card in
             // The same place the stage gives the input.
             let layout = ShellLayout(
@@ -59,6 +60,7 @@ private struct Suggestions: View {
     let chats: ChatController
 
     var body: some View {
+        let _ = WorkCount.built("Suggestions")
         let made = StartSuggestion.make(
             tabs: shell.store.tabs.tabs, chats: chats.closedChats.map { ($0.id, $0.title) },
             samples: chats.core == nil ? DemoAssistant.suggestions : StartSuggestion.first, areDemo: chats.core == nil)
@@ -147,6 +149,7 @@ private struct Apps: View {
     let shell: ShellModel
 
     var body: some View {
+        let _ = WorkCount.built("Apps")
         HStack(spacing: 8) {
             ForEach(shell.store.tabs.pinned.prefix(8)) { tab in
                 Button {

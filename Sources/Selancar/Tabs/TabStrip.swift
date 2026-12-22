@@ -57,6 +57,7 @@ struct TabStrip: View {
     }
 
     var body: some View {
+        let _ = WorkCount.built("TabStrip")
         let outline = outline
         let frames = arrangement.frames(outline)
         let earlier = earlierTabs(outline)
@@ -110,7 +111,7 @@ struct TabStrip: View {
         }
         .frame(width: frames.size.width, height: frames.size.height, alignment: .topLeading)
         .coordinateSpace(.named(Self.space))
-        .onChange(of: store.tabs.activeID) {
+        .onChange(of: store.activeID) {
             // While tabs are held, the pages below them change and the card stays.
             guard held?.isDragging != true else { return }
             var atOnce = Transaction(animation: nil)
@@ -120,7 +121,7 @@ struct TabStrip: View {
     }
 
     private func isBuilt(_ id: TabID, _ frames: TabFrames) -> Bool {
-        id == store.tabs.activeID || held?.tabs.contains(id) == true || frames.tabs[id]?.intersects(visible) ?? false
+        id == store.activeID || held?.tabs.contains(id) == true || frames.tabs[id]?.intersects(visible) ?? false
     }
 
     private func isBuilt(_ unit: TabOutline.Unit, _ frames: TabFrames) -> Bool { unit.tabs.contains { isBuilt($0, frames) } }
@@ -220,7 +221,7 @@ struct TabStrip: View {
         let isAway = held?.isAway == true && held?.tabs.contains(tab.id) == true
         let badge = held.flatMap { $0.isInList && $0.unit.last == tab.id && $0.tabs.count > $0.unit.count ? $0.tabs.count : nil }
         return TabCell(
-            shell: shell, model: model, tab: tab, isActive: tab.id == store.tabs.activeID,
+            shell: shell, model: model, tab: tab, isActive: tab.id == store.activeID,
             isDragging: held?.isDragging == true, reach: frames.reach(of: tab.id, in: row),
             isPart: frame.width < unit.width || frame.height < unit.height, badge: badge
         )
@@ -251,7 +252,7 @@ struct TabStrip: View {
             folding: store.folding, isVertical: isVertical, middle: CGPoint(x: frame.midX, y: frame.midY))
         if let group = store.tabs[id]?.groupID, let field = frames.groups[group], let heading = frames.rows[.group(group)] {
             // The tab in view stays visible in a folded group, so the edge stops below it.
-            let staying = store.tabs.activeID.flatMap { active in
+            let staying = store.activeID.flatMap { active in
                 store.tabs[active]?.groupID == group ? outline.row(of: active).flatMap { frames.rows[$0] } : nil
             }
             change.group = group
@@ -282,7 +283,7 @@ struct TabStrip: View {
 
     @ViewBuilder
     private func highlight(_ outline: TabOutline, _ frames: TabFrames) -> some View {
-        if let id = store.tabs.activeID, let row = outline.row(of: id), let frame = frames.rows[row] {
+        if let id = store.activeID, let row = outline.row(of: id), let frame = frames.rows[row] {
             TabHighlight(rect: frame, glides: store.highlightGlides, scale: scale(of: id))
                 .opacity(cardOwner.map(outline.tabs(of: row).contains) == true || isLifted(id) ? 0 : 1)
                 .transition(.opacity)
@@ -325,9 +326,9 @@ struct TabStrip: View {
     private func select(_ row: TabOutline.RowID, _ flags: NSEvent.ModifierFlags, _ outline: TabOutline) {
         withAnimation(motion.fade) {
             if flags.contains(.shift) {
-                store.selection.extend(to: row, in: outline, active: store.tabs.activeID)
+                store.selection.extend(to: row, in: outline, active: store.activeID)
             } else {
-                store.selection.toggle(row, in: outline, active: store.tabs.activeID)
+                store.selection.toggle(row, in: outline, active: store.activeID)
             }
         }
         // From here Delete, the arrow keys and Escape are about the list.
@@ -523,6 +524,7 @@ private struct TabHighlight: View {
     @State private var previous: CGRect = .zero
 
     var body: some View {
+        let _ = WorkCount.built("TabHighlight")
         let movesDown = rect.minY >= previous.minY, movesRight = rect.minX >= previous.minX
         AnimatedValue(name: "highlight.top", value: rect.minY, animation: spring(leads: !movesDown)) { top in
             AnimatedValue(name: "highlight.bottom", value: rect.maxY, animation: spring(leads: movesDown)) { bottom in
@@ -597,6 +599,7 @@ private struct SharedChatGroups: View {
     let frames: TabFrames
 
     var body: some View {
+        let _ = WorkCount.built("SharedChatGroups")
         ForEach(groups, id: \.first) { group in
             let area = group.compactMap { frames.tabs[$0] }.reduce(CGRect.null) { $0.union($1) }
             RoundedRectangle(cornerRadius: Theme.tabRadius + 2, style: .continuous)
@@ -637,10 +640,12 @@ private struct TabCell: View {
     /// How many tabs are held together.
     let badge: Int?
     @State private var isHovering = false
+    @Environment(MotionSettings.self) private var motion
 
     private var isPinned: Bool { tab.isPinned }
 
     var body: some View {
+        let _ = WorkCount.built("TabCell")
         GeometryReader { geometry in
             let size = geometry.size
             // Pages side by side show their icons, and their names where there is room for them.
@@ -689,6 +694,8 @@ private struct TabCell: View {
                 UnreadBadge(unread: unread).padding(3)
             }
         }
+        // Between its page and its chat it has another name and icon.
+        .animation(motion.fade, value: model.place.view)
         .contentShape(Reaching(reach))
         .onHover {
             isHovering = $0
@@ -706,7 +713,7 @@ private struct TabCell: View {
         }
         .accessibilityAction(named: isSelected ? "Remove from selection" : "Add to selection") {
             guard let row = shell.store.outline.row(of: model.id) else { return }
-            shell.store.selection.toggle(row, in: shell.store.outline, active: shell.store.tabs.activeID)
+            shell.store.selection.toggle(row, in: shell.store.outline, active: shell.store.activeID)
         }
     }
 
@@ -787,6 +794,7 @@ private struct NewTabButton: View {
     @State private var isHovering = false
 
     var body: some View {
+        let _ = WorkCount.built("NewTabButton")
         Button(action: action) {
             HStack(spacing: 8) {
                 Image(systemName: "plus").font(.system(size: 12, weight: .medium)).frame(width: 20)

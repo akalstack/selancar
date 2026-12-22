@@ -27,6 +27,7 @@ struct NoticeArea: View {
     }
 
     var body: some View {
+        let _ = WorkCount.built("NoticeArea")
         GeometryReader { window in
             let layout = shell.layout(in: window.size)
             ZStack {

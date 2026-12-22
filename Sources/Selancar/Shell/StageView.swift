@@ -18,7 +18,8 @@ final class StageView: NSView, ShellStage {
     private let sidebarEdge: SidebarEdge
     let tabs: TabListView
     private let sidebarButton: NSView
-    private let navigation: NSView
+    private let navigation: HostView<AnyView>
+    private let address: AddressBarView
     private let extensions: NSView
     /// White behind the new tab and a chat without a page.
     private let paper = SurfaceView(fill: Theme.surface, border: Theme.hairline, radius: Theme.pageRadius)
@@ -46,7 +47,7 @@ final class StageView: NSView, ShellStage {
         self.motion = motion
         layout = shell.layout(in: .zero)
 
-        func host(_ view: some View) -> HostView<AnyView> { HostView(rootView: AnyView(view.stageEnvironment(motion))) }
+        func host(_ view: some View, isCalm: Bool = false) -> HostView<AnyView> { .of(view, motion, isCalm: isCalm) }
         background = host(ChromeBackground())
         sidebar = host(SidebarSurface())
         sidebarEdge = SidebarEdge(shell: shell)
@@ -56,9 +57,10 @@ final class StageView: NSView, ShellStage {
         tools = host(PageTools(shell: shell))
         sidebarButton = host(
             IconButton(symbol: "sidebar.left", label: "Show or hide sidebar") { shell.toggleSidebar(from: .pointer) })
-        navigation = host(NavigationButtons(shell: shell))
-        extensions = host(ExtensionButtons(shell: shell))
-        start = host(StartView(shell: shell))
+        navigation = host(NavigationButtons(shell: shell), isCalm: true)
+        address = AddressBarView(shell: shell)
+        extensions = host(ExtensionButtons(shell: shell), isCalm: true)
+        start = host(StartView(shell: shell), isCalm: true)
         pages = PagesView(shell: shell)
         input = InputBarView(shell: shell)
         bar = host(CommandBarView(shell: shell))
@@ -70,7 +72,8 @@ final class StageView: NSView, ShellStage {
         // The sidebar and its tabs lie above the pages, because a hidden sidebar slides out over them.
         backstage.setAccessibilityHidden(true)
         for view in [
-            backstage, background, dragArea, navigation, extensions, paper, pages, glow, start, input, sidebar, sidebarEdge,
+            backstage, background, dragArea, navigation, address, extensions, paper, pages, glow, start, input, sidebar,
+            sidebarEdge,
             sidebarButton,
             tabs,
             notice, tools, picker, bar, ghost,
@@ -84,9 +87,11 @@ final class StageView: NSView, ShellStage {
         bar.clickArea = { [unowned self] in
             shell.bar.isOpen
                 ? CommandBarView.openFrame(in: layout, shell: shell)
-                : shell.view == .start ? .zero : layout.addressBar
+                // On its way back it can be opened again.
+                : shell.bar.isAtRest || shell.view == .start ? .zero : layout.addressBar
         }
         picker.clickArea = { [unowned self] in PickerView.frame(in: layout, shell: shell) }
+        shell.bar.restChanged = { [unowned self] in address.isHidden = !$0 }
         registerForDraggedTypes(Self.chatTypes)
         input.energyChanged = { [glow] in glow.energy = $0 }
         shell.stage = self
@@ -113,19 +118,19 @@ final class StageView: NSView, ShellStage {
         layout = shell.layout(in: bounds.size)
         generation += 1
         let fades = motion.effects == .reduced && layout != old && layout.window == old.window
-        dragArea.frame = bounds
-        background.frame = bounds
-        backstage.frame = bounds
-        bar.frame = bounds
-        picker.frame = bounds
-        notice.frame = bounds
-        tools.frame = bounds
-        pages.frame = bounds
+        dragArea.fill(bounds)
+        background.fill(bounds)
+        backstage.fill(bounds)
+        bar.fill(bounds)
+        picker.fill(bounds)
+        notice.fill(bounds)
+        tools.fill(bounds)
+        pages.fill(bounds)
         makeOrRemoveChat(spring)
 
         sidebar.isHidden = false
         sidebarEdge.isHidden = !layout.isSidebarShown
-        sidebarEdge.frame = layout.sidebarEdge
+        sidebarEdge.fill(layout.sidebarEdge)
         sidebar.move(to: layout.sidebar, with: spring)
         tabs.move(to: layout.tabArea(contentWidth: tabContentWidth), with: spring)
         sidebarButton.move(to: Self.reach(layout.sidebarButton), with: spring)
@@ -133,6 +138,13 @@ final class StageView: NSView, ShellStage {
         sidebarButton.isHidden = !layout.hasSidebarButton
         if fades, layout.isSidebarShown, !old.isSidebarShown { [sidebar, tabs].forEach { $0.fadeIn(over: MotionToken.fade) } }
         navigation.move(to: Self.reach(layout.navigation), with: spring)
+        address.arrange(layout, with: spring)
+        // What these show follows the view. SwiftUI would draw all of them on every frame of the movement for that.
+        if spring != nil, layout.view != old.view || layout.isAssistantOpen != old.isAssistantOpen {
+            navigation.dissolve()
+            input.dissolve()
+            chat?.dissolve()
+        }
         extensions.move(to: Self.reach(layout.extensionButtons), with: spring)
         extensions.isHidden = layout.visibleExtensions == 0
         assistantButton?.move(to: Self.reach(layout.assistantButton), with: spring)

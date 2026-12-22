@@ -33,6 +33,7 @@ struct PickerView: View {
     }
 
     var body: some View {
+        let _ = WorkCount.built("PickerView")
         GeometryReader { window in
             let layout = shell.layout(in: window.size)
             if shell.picker.isOpen {

@@ -34,11 +34,13 @@ struct CommandBarView: View {
     }
 
     var body: some View {
+        let _ = WorkCount.built("CommandBarView")
         GeometryReader { window in
             surface(shell.layout(in: window.size))
-                // In a new tab the input in the center is the bar.
-                .opacity(shell.view == .start && !bar.isOpen ? 0 : 1)
-                .accessibilityHidden(shell.view == .start && !bar.isOpen)
+                // In a new tab the input in the center is the bar. At rest `AddressBarView` is there instead.
+                .opacity(bar.isAtRest || (shell.view == .start && !bar.isOpen) ? 0 : 1)
+                .accessibilityHidden(!bar.isOpen)
+                .transaction { if bar.isAtRest { $0.animation = nil } }
         }
     }
 
@@ -60,7 +62,7 @@ struct CommandBarView: View {
         }
         .animation(motion.move(.commandBarResults), value: items.count)
         // Another tab is there at once, also when it puts the bar elsewhere.
-        .transaction(value: shell.store.tabs.activeID) { $0.animation = nil }
+        .transaction(value: shell.store.activeID) { $0.animation = nil }
         .onChange(of: bar.isOpen) { _, isOpen in isFocused = isOpen }
         // The same bar opened for something else: select its text again.
         .onChange(of: bar.mode) { if bar.isOpen { isFocused = true } }
@@ -75,7 +77,7 @@ struct CommandBarView: View {
             HStack(spacing: 8) {
                 LoadingGlyph(
                     icon: page?.favicon, fallback: page == nil ? "magnifyingglass" : "globe",
-                    isLoading: page?.isLoading ?? false, progress: page?.progress ?? 0,
+                    isLoading: !bar.isAtRest && page?.isLoading == true, progress: page?.progress ?? 0,
                     hasFailed: page?.failure != nil
                 )
                 .offset(y: progress * ((inputHeight - 20) / 2 - top))
@@ -87,16 +89,8 @@ struct CommandBarView: View {
                 Spacer(minLength: 0)
                 // Said also while nobody uses the bar.
                 if page?.url?.isInsecure == true, page?.failure == nil {
-                    HStack(spacing: 4) {
-                        Image(systemName: "lock.slash").font(.system(size: 11, weight: .semibold))
-                        if layout.addressBar.width > 260 {
-                            Text("Not secure").font(.system(size: 12, weight: .medium)).fixedSize()
-                        }
-                    }
-                    .foregroundStyle(Theme.warning)
-                    .help("This site sends everything without protection. Others on the network can read and change it.")
-                    .accessibilityLabel("Not secure")
-                    .opacity(1 - progress.eased(from: 0, to: 0.35))
+                    NotSecure(hasRoom: layout.addressBar.width > 260)
+                        .opacity(1 - progress.eased(from: 0, to: 0.35))
                 }
             }
             .padding(.horizontal, 10)
@@ -113,6 +107,22 @@ struct CommandBarView: View {
     }
 
     private func openContent(_ items: [CommandBarItem], width: CGFloat, progress: CGFloat) -> some View {
+        // Only the surface changes on every frame. What lies on it is built once.
+        Steady(OpenState(items: items, width: width, mode: bar.mode)) { fieldAndRows(items, width: width) }
+            .equatable()
+            .opacity(progress.eased(from: 0.15, to: 0.75))
+            .allowsHitTesting(bar.isOpen)
+            .accessibilityHidden(!bar.isOpen)
+            .disabled(!bar.isOpen)
+    }
+
+    private struct OpenState: Equatable {
+        var items: [CommandBarItem]
+        var width: CGFloat
+        var mode: CommandBarMode
+    }
+
+    private func fieldAndRows(_ items: [CommandBarItem], width: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) {
                 TextField(placeholder, text: Bindable(bar).text)
@@ -156,10 +166,6 @@ struct CommandBarView: View {
             .animation(nil, value: items)
         }
         .frame(width: width, alignment: .topLeading)
-        .opacity(progress.eased(from: 0.15, to: 0.75))
-        .allowsHitTesting(bar.isOpen)
-        .accessibilityHidden(!bar.isOpen)
-        .disabled(!bar.isOpen)
     }
 
     @ViewBuilder
@@ -204,6 +210,7 @@ struct CommandBarRow: View {
     @State private var isHovering = false
 
     var body: some View {
+        let _ = WorkCount.built("CommandBarRow")
         Button(action: action) {
             // Icon and text stand exactly below the site's icon and the address: 10 and 38 points from the edge.
             HStack(spacing: 8) {

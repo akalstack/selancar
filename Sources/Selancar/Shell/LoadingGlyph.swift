@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// The site's icon and its loading state, in one place.
@@ -12,27 +13,28 @@ struct LoadingGlyph: View {
     var hasFailed = false
 
     @Environment(MotionSettings.self) private var motion
-    @State private var startedAt = Date.now
+    /// The ring is a view of its own, so it is only there while it is needed.
+    @State private var isRingHere = false
 
     var body: some View {
         ZStack {
             iconView
                 .frame(width: 16, height: 16)
                 .scaleEffect(isLoading ? 0.6 : 1)
-            // The clock stops with the loading, so the ring leaves from the angle it has.
-            TimelineView(.animation(paused: !isLoading || motion.effects == .reduced)) { context in
-                Circle()
-                    .trim(from: 0, to: isLoading ? max(0.14, min(progress, 0.96)) : 1)
-                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: 1.75, lineCap: .round))
-                    .rotationEffect(.degrees(context.date.timeIntervalSince(startedAt) * 300))
+            if isLoading || isRingHere {
+                LoadingRing(isLoading: isLoading, progress: progress, spring: motion.layerSpring(.loading))
+                    .frame(width: 20, height: 20)
+                    .transition(.identity)
             }
-            .frame(width: 17, height: 17)
-            .scaleEffect(isLoading ? 1 : 1.3)
-            .opacity(isLoading ? 1 : 0)
         }
         .frame(width: 20, height: 20)
         .animation(motion.move(.loading) ?? motion.fade, value: isLoading)
-        .animation(motion.move(.loading), value: progress)
+        .task(id: isLoading) {
+            if isLoading { return isRingHere = true }
+            guard isRingHere else { return }
+            try? await Task.sleep(for: .seconds(RingView.leaving))
+            if !Task.isCancelled { isRingHere = false }
+        }
         .accessibilityLabel(isLoading ? "Loading" : "")
     }
 
@@ -46,5 +48,90 @@ struct LoadingGlyph: View {
         } else {
             Image(systemName: fallback).font(.system(size: 13)).foregroundStyle(Theme.quiet)
         }
+    }
+}
+
+/// Core Animation turns the ring, so a page that takes long costs the app nothing.
+private struct LoadingRing: NSViewRepresentable {
+    let isLoading: Bool
+    let progress: Double
+    /// Nil with Reduce Motion: the ring stands still and only fades.
+    let spring: LayerSpring?
+
+    func makeNSView(context: Context) -> RingView { RingView() }
+    func updateNSView(_ view: RingView, context: Context) { view.show(isLoading: isLoading, progress: progress, spring: spring) }
+}
+
+private final class RingView: NSView {
+    static let leaving = 0.7
+    private static let turn = 1.2
+    private let ring = CAShapeLayer()
+    private var isLoading = false
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        ring.path = CGPath(ellipseIn: CGRect(x: 0, y: 0, width: 17, height: 17), transform: nil)
+        ring.bounds = CGRect(x: 0, y: 0, width: 17, height: 17)
+        ring.fillColor = nil
+        ring.lineWidth = 1.75
+        ring.lineCap = .round
+        ring.strokeEnd = 0.14
+        ring.opacity = 0
+        ring.contentsScale = 2
+        layer?.addSublayer(ring)
+        setAccessibilityElement(false)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    override var isFlipped: Bool { true }
+    override var wantsUpdateLayer: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func updateLayer() { ring.strokeColor = NSColor(Theme.accent).cgColor }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        ring.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        CATransaction.commit()
+    }
+
+    func show(isLoading: Bool, progress: Double, spring: LayerSpring?) {
+        set("strokeEnd", to: isLoading ? max(0.14, min(progress, 0.96)) : 1, with: spring)
+        guard isLoading != self.isLoading else { return }
+        self.isLoading = isLoading
+        set("opacity", to: isLoading ? 1 : 0, with: spring)
+        if spring != nil { set("transform.scale", to: isLoading ? 1 : 1.3, with: spring) }
+        if isLoading, spring != nil, ring.animation(forKey: "turn") == nil {
+            let turn = CABasicAnimation(keyPath: "transform.rotation.z")
+            turn.byValue = 2 * Double.pi
+            turn.duration = Self.turn
+            turn.repeatCount = .infinity
+            turn.isRemovedOnCompletion = false
+            ring.add(turn, forKey: "turn")
+        }
+    }
+
+    private func set(_ keyPath: String, to value: Double, with spring: LayerSpring?) {
+        let old = (ring.value(forKeyPath: keyPath) as? NSNumber)?.doubleValue
+        guard old != value else { return }
+        let shown = (ring.presentation() ?? ring).value(forKeyPath: keyPath)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        ring.setValue(value, forKeyPath: keyPath)
+        CATransaction.commit()
+        let change: CABasicAnimation
+        if let spring {
+            change = spring.animation(keyPath)
+        } else {
+            change = CABasicAnimation(keyPath: keyPath)
+            change.duration = MotionToken.fade
+        }
+        change.fromValue = shown
+        change.toValue = value
+        ring.add(change, forKey: keyPath)
     }
 }

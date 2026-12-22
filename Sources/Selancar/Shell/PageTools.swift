@@ -18,6 +18,7 @@ struct PageTools: View {
     }
 
     var body: some View {
+        let _ = WorkCount.built("PageTools")
         GeometryReader { window in
             let layout = shell.layout(in: window.size)
             let width = max(0, min(Self.width, layout.page.width - 24))

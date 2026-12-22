@@ -23,7 +23,7 @@ final class EngineCheck {
     private static var running: EngineCheck?
 
     private let shell: ShellModel
-    private let window: BrowserWindow
+    let window: BrowserWindow
     private let output: URL
     let pages: URL
     private var report: Report
@@ -101,6 +101,7 @@ final class EngineCheck {
         check("the address is known", page.url?.path() == "/page/0", "\(page.url?.absoluteString ?? "none")")
         check("the site icon arrives", await wait { self.page.favicon != nil })
         let image = await page.engine.snapshot()
+        await checkWindowShowsPage("the page is in the window")
         check("a picture of the page can be taken", image != nil, image.map { "\($0.width) x \($0.height)" } ?? "none")
         if let image, let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) {
             try? png.write(to: output.deletingPathExtension().appendingPathExtension("png"))
@@ -267,6 +268,7 @@ final class EngineCheck {
         check("and works again afterwards", isBack, page.title)
         await page.engine.didRenderCurrentSize()
         check("and draws again", await page.engine.snapshot() != nil)
+        await checkWindowShowsPage("and is in the window again")
     }
 
     /// How many timers and frames the page at /clock gets in a second. It counts for half a second at
@@ -372,6 +374,7 @@ final class EngineCheck {
         await engine.didRenderCurrentSize()
         measure("a controlled page comes into view", since: start)
         await scrolling.value
+        await checkWindowShowsPage("and is really in the window")
         check(
             "it can still be controlled in view", await wait(2) { (Int(says()[1]) ?? 0) <= max(0, scrollBefore - 700) },
             "scrolled from \(scrollBefore) to \(says()[1])")
@@ -491,6 +494,10 @@ final class EngineCheck {
         for index in 1...5 { store.open(pages.appending(path: "page/\(index)"), activate: index == 5, from: .keyboard) }
         let areLoaded = await wait { self.store.models.values.compactMap(\.page).allSatisfy { !$0.isLoading } }
         check("background tabs load", areLoaded, "\(store.tabs.tabs.count) tabs")
+        store.select(store.tabs.tabs[2].id, from: .keyboard)
+        await page.engine.didRenderCurrentSize()
+        await pause(0.2)
+        await checkWindowShowsPage("a tab from the background is really in the window")
         store.setPinned(true, [store.tabs.tabs[3].id], from: .keyboard)
         store.select(first, from: .keyboard)
         let start = CACurrentMediaTime()

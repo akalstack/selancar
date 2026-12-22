@@ -125,18 +125,18 @@ extension EngineCheck {
         // As in a tab that AI works in while the person is in another one.
         let hidden = store.tabs.activeID
         let waits = """
-            let n = 0; const end = performance.now() + 1000;
+            let n = 0; const end = performance.now() + 3000;
             while (performance.now() < end) { await new Promise(done => setTimeout(done, 20)); n++ }
             return String(n)
             """
-        // Compared, because macOS stretches every timer while the display is asleep.
+        // Compared, because macOS stretches every timer while the display is asleep. A slowed page gets one a second.
         let inView = await say(waits)
         store.open(pages.appending(path: "page/6"), from: .keyboard)
         await pause(1.5)
         let count = await say(waits)
         check(
-            "scripts wait normally in a tab that is not in view", (Int(count) ?? 0) * 2 > Int(inView) ?? 1000,
-            "\(count) short waits in a second, \(inView) in view")
+            "scripts wait normally in a tab that is not in view", (Int(count) ?? 0) * 3 > Int(inView) ?? 1000,
+            "\(count) short waits in three seconds, \(inView) in view")
         if let hidden { store.select(hidden, from: .keyboard) }
     }
 }

@@ -24,6 +24,8 @@ final class MotionBench {
         var interruptions: [Double] = []
         /// When something was meant to be moving.
         var moves: [[Double]] = []
+        /// What the movements cost, however busy the Mac was.
+        var work = WorkCount.Sum()
     }
     private struct DragSample: Codable { var time: Double; var pointer: Double }
     private struct Report: Codable {
@@ -166,6 +168,7 @@ final class MotionBench {
         link.add(to: .main, forMode: .common)
         self.link = link
         meter.start()
+        WorkCount.start()
         store.space.engine.recordWork(true)
         // The first click in an inactive window only activates it, as in any Mac app.
         click(CGPoint(x: layout.sidebar.midX, y: layout.sidebar.maxY - 40))
@@ -580,7 +583,8 @@ final class MotionBench {
         await scene("Setup, step by step") { _ in
             shell.openSetup()
             await pause(1.2)
-            for _ in 0..<5 { key("\r", code: 36, modifiers: []); moved(); await pause(0.6) }
+            // The arrow skips. Return would bring things here, and ask for a file when there is nothing to bring.
+            for _ in 0..<4 { key("\u{F703}", code: 124, modifiers: []); moved(); await pause(0.6) }
             large()
             key("\r", code: 36, modifiers: [])
             moved()
@@ -589,7 +593,7 @@ final class MotionBench {
         }
         await scene("Setup without waiting") { _ in
             shell.openSetup()
-            for _ in 0..<6 { key("\r", code: 36, modifiers: []); moved(); await pause(0.04) }
+            for _ in 0..<5 { key("\u{F703}", code: 124, modifiers: []); moved(); await pause(0.04) }
             await pause(1)
             check("clicking ahead never waits", !window.isSetupOpen)
         }
@@ -637,6 +641,23 @@ final class MotionBench {
             await pause(4.5)
             check("slow page finished", store.activePage?.isLoading == false)
         }
+        // Real sites, all at once, while the window moves: "--sites https://example.com,https://example.org"
+        guard let sites = LaunchOptions.value(after: "--sites")?.split(separator: ",").compactMap({ URL(string: String($0)) })
+        else { return }
+        await scene("Sites load while things move") { _ in
+            for site in sites { store.open(site, from: .keyboard) }
+            for _ in 0..<5 {
+                click(layout.sidebarButton.center)
+                moves.append([CACurrentMediaTime(), CACurrentMediaTime() + 0.5])
+                await pause(0.7)
+                click(layout.assistantButton.center)
+                moves.append([CACurrentMediaTime(), CACurrentMediaTime() + 0.5])
+                await pause(0.7)
+            }
+            await pause(2)
+            let loaded = sites.filter { site in store.tabs.tabs.contains { $0.url?.host() == site.host() && !$0.title.isEmpty } }
+            check("sites have a title", loaded.count >= sites.count / 2)
+        }
     }
 
     private func idle() async {
@@ -648,6 +669,9 @@ final class MotionBench {
     private var layout: ShellLayout { window.stage.layout }
 
     private func scene(_ name: String, _ body: (inout Scene) async -> Void) async {
+        print("scene", name)
+        fflush(stdout)
+        _ = WorkCount.take()
         var scene = Scene(name: name, start: CACurrentMediaTime())
         let layouts = PageHostView.layoutCount
         moves = []
@@ -655,6 +679,7 @@ final class MotionBench {
         scene.moves = moves
         scene.end = CACurrentMediaTime()
         scene.pageLayouts = PageHostView.layoutCount - layouts
+        scene.work = WorkCount.take()
         scenes.append(scene)
         await pause(0.35)
     }

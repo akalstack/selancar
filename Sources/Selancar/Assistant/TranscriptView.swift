@@ -10,7 +10,8 @@ struct TranscriptView: View {
     let chats: ChatController
 
     var body: some View {
-        if let chat = chats.model(of: shell.store.tabs.activeID) {
+        let _ = WorkCount.built("TranscriptView")
+        if let chat = chats.model(of: shell.store.activeID) {
             ChatScroll(shell: shell, chats: chats, chat: chat).id(chat.id)
         } else {
             EmptyChat(shell: shell, chats: chats)
@@ -26,6 +27,7 @@ private struct ChatScroll: View {
     private static let end = "end"
 
     var body: some View {
+        let _ = WorkCount.built("ChatScroll")
         GeometryReader { area in
             let height = area.size.height
             ScrollViewReader { scroll in
@@ -144,6 +146,7 @@ private struct EntryView: View, Equatable {
     }
 
     var body: some View {
+        let _ = WorkCount.built("EntryView")
         switch entry.content {
         case .question(let text):
             QuestionRow(chats: chats, chat: chat, entry: entry, text: text, isLast: isLastQuestion)
@@ -320,12 +323,13 @@ struct ChatTitle: View {
     let chats: ChatController
 
     var body: some View {
+        let _ = WorkCount.built("ChatTitle")
         HStack(spacing: 8) {
-            Text(chats.model(of: shell.store.tabs.activeID)?.title ?? "Ask")
+            Text(chats.model(of: shell.store.activeID)?.title ?? "Ask")
                 .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
             if chats.core == nil {
                 DemoTag()
-            } else if let chat = chats.model(of: shell.store.tabs.activeID) {
+            } else if let chat = chats.model(of: shell.store.activeID) {
                 ChatMenuButton(shell: shell, chats: chats, chat: chat)
             }
         }
@@ -362,6 +366,7 @@ struct ChatActions: View {
     let chats: ChatController
 
     var body: some View {
+        let _ = WorkCount.built("ChatActions")
         ZStack(alignment: .trailing) {
             if shell.view == .chat {
                 if let page = shell.store.activePage {
@@ -369,9 +374,8 @@ struct ChatActions: View {
                         shell.showPage(from: .pointer)
                     }
                     .padding(.trailing, 12)
-                    .transition(.opacity)
                 }
-            } else if chats.model(of: shell.store.tabs.activeID) != nil {
+            } else if chats.model(of: shell.store.activeID) != nil {
                 IconButton(
                     symbol: "arrow.up.left.and.arrow.down.right", label: "Show the full chat", iconSize: 12
                 ) {
@@ -379,7 +383,6 @@ struct ChatActions: View {
                 }
                 // Beside the button that closes the panel.
                 .padding(.trailing, ShellLayout.button + Corner.gap + ShellLayout.buttonReach)
-                .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
@@ -459,6 +462,7 @@ struct ChatSuggestions: View {
     var showsDemo = true
 
     var body: some View {
+        let _ = WorkCount.built("ChatSuggestions")
         let recent = Array(chats.recentChats.filter { $0.id != shell.chat?.id }.prefix(limit))
         let asked = Set(chats.recentChats.map(\.title))
         let demo =

@@ -64,6 +64,8 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   void SendIfChanged();
 
  private:
+  static void AwaitPicture(base::WeakPtr<Page> page, SelancarDone done, void* context, int tries);
+
   // content::WebContentsObserver:
   void DidStartNavigation(content::NavigationHandle* navigation) override;
   void DidFinishNavigation(content::NavigationHandle* navigation) override;

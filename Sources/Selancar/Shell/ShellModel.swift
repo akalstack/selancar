@@ -182,7 +182,7 @@ final class ShellModel {
     var view: TabPlace.View { tab?.place.view ?? .start }
     var isAssistantOpen: Bool { chats != nil && view == .page && tab?.isPanelOpen == true }
     /// The chat of the tab in view, in full or in the side panel.
-    var chat: ChatModel? { chats?.model(of: store.tabs.activeID) }
+    var chat: ChatModel? { chats?.model(of: store.activeID) }
 
     func layout(in window: CGSize) -> ShellLayout {
         ShellLayout(
@@ -275,17 +275,15 @@ final class ShellModel {
 
     func toggleSidebar(from origin: ActionOrigin) {
         guard look.tabs == .vertical else { return }
-        withAnimation(motion.move(.slide, from: origin)) {
-            isPeeking = false
-            look.setHidesSidebar(isSidebarOpen)
-        }
+        isPeeking = false
+        look.setHidesSidebar(isSidebarOpen)
         stage?.arrange(motion.layerSpring(.slide, from: origin))
     }
 
     /// The hidden sidebar comes out over the page, or goes back.
     func setPeeking(_ peeks: Bool, from origin: ActionOrigin) {
         guard peeks != isPeeking, !peeks || (look.tabs == .vertical && look.hidesSidebar && !isInSetup) else { return }
-        withAnimation(motion.move(.slide, from: origin)) { isPeeking = peeks }
+        isPeeking = peeks
         stage?.arrange(motion.layerSpring(.slide, from: origin))
     }
 
@@ -425,7 +423,7 @@ final class ShellModel {
     }
 
     private func move(to view: TabPlace.View, _ token: MotionToken, from origin: ActionOrigin) {
-        withAnimation(motion.move(token, from: origin)) { tab?.place.show(view) }
+        tab?.place.show(view)
         stage?.arrange(motion.layerSpring(token, from: origin))
     }
 
@@ -452,7 +450,7 @@ final class ShellModel {
 
     private func beginChat(in tab: TabModel) {
         store.removePage(of: tab.id)
-        withAnimation(motion.move(.send)) { tab.place.startChat() }
+        tab.place.startChat()
         stage?.arrange(motion.layerSpring(.send))
     }
 
@@ -690,7 +688,7 @@ final class ShellModel {
         store.load(url, in: tab.id, fresh: begins)
         let wasChat = view == .chat
         if wasChat { tab.isPanelOpen = true; stage?.arrange(nil) }
-        withAnimation(wasChat ? motion.move(.page, from: origin) : nil) { tab.place.openPage() }
+        tab.place.openPage()
         tab.input.clear()
         stage?.arrange(wasChat ? motion.layerSpring(.page, from: origin) : nil)
         if bar.isOpen { shutBar(from: origin) }
@@ -737,7 +735,7 @@ final class ShellModel {
         // Between the input and a page there is nothing to carry over, so it switches at once.
         let isInstant = Set([old, next]) == [.start, .page]
         let token: MotionToken = old == .start || next == .start ? .send : .page
-        withAnimation(isInstant ? nil : motion.move(token, from: origin)) { tab.place.show(next) }
+        tab.place.show(next)
         stage?.arrange(isInstant ? nil : motion.layerSpring(token, from: origin))
         focusForView()
     }
@@ -903,7 +901,9 @@ final class CommandBarModel {
     fileprivate(set) var progress: CGFloat = 0
     fileprivate(set) var mode = CommandBarMode.address
     /// Closed for a moment already: nothing of the last time is kept.
-    fileprivate(set) var isAtRest = true
+    fileprivate(set) var isAtRest = true { didSet { if isAtRest != oldValue { restChanged(isAtRest) } } }
+    /// While it rests, the stage shows the address itself.
+    @ObservationIgnored var restChanged: (Bool) -> Void = { _ in }
     @ObservationIgnored private var closings = 0
     private(set) var isEdited = false
     /// The row below the input. Nil means that Enter goes where the input says.

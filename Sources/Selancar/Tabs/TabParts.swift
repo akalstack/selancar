@@ -19,6 +19,7 @@ struct GroupHeading: View {
     private var mark: AgentMark? { shell.chats?.mark(in: id) }
 
     var body: some View {
+        let _ = WorkCount.built("GroupHeading")
         let color = Theme.group(group?.color ?? .blue)
         HStack(spacing: isRow ? 8 : 6) {
             RoundedRectangle(cornerRadius: 3.5, style: .continuous).fill(color).frame(width: 10, height: 10)
@@ -102,6 +103,7 @@ struct EarlierHeading: View {
     @State private var isHovering = false
 
     var body: some View {
+        let _ = WorkCount.built("EarlierHeading")
         Button(action: toggle) {
             HStack(spacing: 8) {
                 Image(systemName: "clock").font(.system(size: 12, weight: .medium)).frame(width: isRow ? 20 : 14)
