@@ -17,10 +17,10 @@ final class ChatSurface: SurfaceView {
 
     init(shell: ShellModel, chats: ChatController) {
         self.shell = shell
-        func host(_ view: some View) -> HostView<AnyView> { HostView(rootView: AnyView(view.stageEnvironment(shell.motion))) }
+        func host(_ view: some View, isCalm: Bool = false) -> HostView<AnyView> { .of(view, shell.motion, isCalm: isCalm) }
         transcript = host(TranscriptView(shell: shell, chats: chats))
-        title = host(ChatTitle(shell: shell, chats: chats))
-        actions = host(ChatActions(shell: shell, chats: chats))
+        title = host(ChatTitle(shell: shell, chats: chats), isCalm: true)
+        actions = host(ChatActions(shell: shell, chats: chats), isCalm: true)
         super.init(fill: Theme.panel, border: Theme.hairline, radius: Theme.pageRadius, clips: true)
         for view in [paper, transcript, title, actions] { addSubview(view) }
         setAccessibilityIdentifier(AIMark.prefix + "chat")
@@ -71,6 +71,9 @@ final class ChatSurface: SurfaceView {
         if layout.view == .start { return spring == nil ? nil : 0.18 }
         return layout.view == .page && spring == nil ? MotionToken.fade : nil
     }
+
+    /// The buttons at the top change between the panel and the full chat.
+    func dissolve() { for view in [title, actions] { view.dissolve() } }
 
     /// AI chat was turned off.
     func leave(_ layout: ShellLayout, with spring: LayerSpring) {

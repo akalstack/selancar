@@ -30,7 +30,7 @@ final class PageHostView: SurfaceView {
 
     init(shell: ShellModel) {
         self.shell = shell
-        overlay = HostView(rootView: PageOverlay(shell: shell, pane: pane).stageEnvironment(shell.motion))
+        overlay = HostView.of(PageOverlay(shell: shell, pane: pane), shell.motion)
         handle = PaneHandle(shell: shell, pane: pane)
         super.init(fill: Theme.surface, border: Theme.hairline, radius: Theme.pageRadius, clips: true)
         cover.isHidden = true
@@ -86,7 +86,7 @@ final class PageHostView: SurfaceView {
             apply(sizing.begin(target: rest, isMoving: isMoving))
         }
         content.move(to: CGRect(origin: CGPoint(x: offset, y: 0), size: sizing.size), with: movement.spring)
-        overlay.frame = CGRect(origin: .zero, size: rest)
+        overlay.fill(CGRect(origin: .zero, size: rest))
         handle.frame = CGRect(
             x: ((frame.width - PaneHandle.size.width) / 2).rounded(), y: 0, width: PaneHandle.size.width,
             height: PaneHandle.size.height)

@@ -41,7 +41,7 @@ final class PagesView: NSView {
 
         guard let split else {
             // One page, a chat with a page beside it, or nothing.
-            let id = store.tabs.activeID
+            let id = store.activeID
             let host = host(for: id)
             host.arrange(
                 tab: id, page: shell.tab?.page, frame: area, rest: layout.pageRest,
@@ -67,7 +67,7 @@ final class PagesView: NSView {
             var movement = movement
             if !wasHere, case .spring = movement { movement = .none }
             host.arrange(tab: id, page: store.models[id]?.page, frame: frame, rest: frame.size, isHidden: false, movement)
-            host.setPart(ofSplit: true, isActive: id == store.tabs.activeID, isMoving: movement.spring != nil)
+            host.setPart(ofSplit: true, isActive: id == store.activeID, isMoving: movement.spring != nil)
             if !wasHere, self.isShown { host.fadeIn(over: MotionToken.fade) }
         }
         arrangeDividers(preview == nil ? split : nil, movement)
@@ -134,7 +134,7 @@ final class PagesView: NSView {
 
     /// For measuring: where the page in view is on screen right now.
     var frameOnScreenOfActive: CGRect {
-        (hosts.first { $0.pane.tab == shell.store.tabs.activeID } ?? hosts[0]).frameOnScreen
+        (hosts.first { $0.pane.tab == shell.store.activeID } ?? hosts[0]).frameOnScreen
     }
 }
 

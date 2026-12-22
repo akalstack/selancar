@@ -35,7 +35,7 @@ struct AgentFrame: View {
 extension ShellModel {
     /// The words at the bottom of a page that AI has.
     var agentBar: (text: String, button: String, run: () -> Void)? {
-        guard view == .page, let id = store.tabs.activeID, let mark = chats?.marks[id], let chat, chats?.core != nil else {
+        guard view == .page, let id = store.activeID, let mark = chats?.marks[id], let chat, chats?.core != nil else {
             return nil
         }
         switch mark {
@@ -64,9 +64,9 @@ struct AgentButtons: View {
     var body: some View {
         if let core = chats.core {
             // On the page that AI has, the same words stand at its bottom.
-            if chat.isPaused, chats.place(of: chat.id) != shell.store.tabs.activeID || shell.view != .page {
+            if chat.isPaused, chats.place(of: chat.id) != shell.store.activeID || shell.view != .page {
                 ChoiceButton(title: "Let AI continue", isMain: true) { core.goOn(chat.id) }
-            } else if chat.isRunning, !chat.isPaused, let place = chats.place(of: chat.id), place != shell.store.tabs.activeID {
+            } else if chat.isRunning, !chat.isPaused, let place = chats.place(of: chat.id), place != shell.store.activeID {
                 ChoiceButton(title: "Watch", isMain: false) { chats.watch(chat.id) }
                     .help("Go where AI is now")
             } else if !chat.isRunning {

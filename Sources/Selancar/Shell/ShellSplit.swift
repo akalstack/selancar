@@ -12,7 +12,7 @@ extension ShellModel {
     }
 
     var split: SplitLayout? { stage.flatMap { splitInView(in: $0.pageArea.size) } }
-    var isInSplit: Bool { store.tabs.split(of: store.tabs.activeID) != nil }
+    var isInSplit: Bool { !store.panes.isEmpty }
 
     /// Clicking a page of a split view makes it the active one. Nothing moves.
     func activate(_ id: TabID) { store.activatePane(id) }

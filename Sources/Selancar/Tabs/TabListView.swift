@@ -10,7 +10,7 @@ final class TabListView: NSView {
 
     init(shell: ShellModel) {
         self.shell = shell
-        host = HostView(rootView: TabArea(shell: shell).stageEnvironment(shell.motion))
+        host = HostView.of(TabArea(shell: shell), shell.motion)
         super.init(frame: .zero)
         wantsLayer = true
         addSubview(host)

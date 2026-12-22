@@ -34,6 +34,7 @@ struct LibraryView: View {
     }
 
     var body: some View {
+        let _ = WorkCount.built("LibraryView")
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Picker("Part of the library", selection: $page) {

@@ -69,7 +69,29 @@ final class TabModel {
 /// Open tabs and their pages. State changes at once; the animation only shows it.
 @Observable
 final class BrowserStore {
-    private(set) var tabs = TabList() { didSet { didChange() } }
+    /// The whole list. A view that only needs to know what is in view asks for `activeID` or `panes` instead: the list
+    /// also changes with every title, every move and every new order.
+    private(set) var tabs: TabList {
+        get {
+            access(keyPath: \.tabs)
+            return list
+        }
+        _modify {
+            access(keyPath: \.tabs)
+            _$observationRegistrar.willSet(self, keyPath: \.tabs)
+            defer {
+                _$observationRegistrar.didSet(self, keyPath: \.tabs)
+                listChanged()
+            }
+            yield &list
+        }
+    }
+    @ObservationIgnored private var list = TabList()
+    /// The tab in view.
+    private(set) var activeID: TabID?
+    /// The pages side by side in view, the active one among them. Empty when there is only one.
+    private(set) var panes: [TabID] = []
+
     /// The profile or the private window these tabs belong to.
     let space: Space
     /// Several tabs chosen at once. The page in view stays.
@@ -140,10 +162,17 @@ final class BrowserStore {
         self.init(space: .temporary(engine: engine), motion: motion)
     }
 
+    private func listChanged() {
+        if activeID != list.activeID { activeID = list.activeID }
+        let split = list.split(of: list.activeID)?.panes ?? []
+        if panes != split { panes = split }
+        didChange()
+    }
+
     /// The list as it is shown.
     var outline: TabOutline { tabs.outline(isEarlierOpen: isEarlierOpen) }
 
-    var active: TabModel? { tabs.activeID.flatMap { models[$0] } }
+    var active: TabModel? { activeID.flatMap { models[$0] } }
     /// The page of the tab in view, also while a chat covers it.
     var activePage: PageModel? { active?.page }
 
@@ -469,8 +498,12 @@ final class BrowserStore {
         arrange(from: origin) { $0.setPinned(isPinned, ids) }
     }
 
-    /// Without animation: the pages move with Core Animation, and the list looks the same.
-    func setLayout(_ layout: SplitLayout) { tabs.setLayout(layout) }
+    /// Without animation: the pages move with Core Animation, and the list looks the same. So nobody is told either: a line
+    /// that is dragged would draw the whole window again on every frame.
+    func setLayout(_ layout: SplitLayout) {
+        list.setLayout(layout)
+        listChanged()
+    }
 
     func animate(_ token: MotionToken, _ body: () -> Void) { withAnimation(motion.morph(token), body) }
 

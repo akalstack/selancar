@@ -1,0 +1,125 @@
+import AppKit
+import SelancarCore
+import SwiftUI
+
+/// The address bar while nobody types in it. The stage moves it with the sidebar and the AI panel, so nothing in it
+/// is laid out on the way. The moment it is used, `CommandBarView` takes over in the same place with the same look.
+final class AddressBarView: SurfaceView {
+    static let radius: CGFloat = 10
+    private let shell: ShellModel
+    private let site: HostView<AnyView>
+    private let warning: HostView<AnyView>
+    private var isHovering = false { didSet { if isHovering != oldValue { hoverChanged() } } }
+    private var isPressed = false
+
+    init(shell: ShellModel) {
+        self.shell = shell
+        site = .of(AddressSite(shell: shell), shell.motion, isCalm: true)
+        warning = .of(AddressWarning(shell: shell), shell.motion, isCalm: true)
+        super.init(fill: Theme.bar, border: Theme.hairline, radius: Self.radius, clips: true)
+        showsBorder = .withContrast
+        addSubview(site)
+        addSubview(warning)
+        for view in [site, warning] { view.setAccessibilityHidden(true) }
+        addTrackingArea(
+            NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+        setAccessibilityLabel("Address and commands")
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    func arrange(_ layout: ShellLayout, with spring: LayerSpring?) {
+        let target = layout.addressBar
+        move(to: target, with: spring)
+        fade(to: layout.view == .start ? 0 : 1, over: spring == nil ? nil : MotionToken.fade)
+        // The name keeps to the left edge, the warning to the right one.
+        let room = AddressWarning.width(in: target.width)
+        let page = shell.view == .page ? shell.store.activePage : nil
+        let isInsecure = page?.url?.isInsecure == true && page?.failure == nil
+        site.fill(CGRect(x: 0, y: 0, width: max(0, target.width - (isInsecure ? room : 0)), height: target.height))
+        warning.move(to: CGRect(x: target.width - room, y: 0, width: room, height: target.height), with: spring)
+    }
+
+    // MARK: Using it
+
+    override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil || alphaValue == 0 ? nil : self }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { false }
+    override var mouseDownCanMoveWindow: Bool { false }
+    override func mouseEntered(with event: NSEvent) { isHovering = true }
+    override func mouseExited(with event: NSEvent) { isHovering = false }
+    override func mouseDown(with event: NSEvent) { isPressed = true }
+    override func mouseUp(with event: NSEvent) {
+        defer { isPressed = false }
+        if isPressed, bounds.contains(convert(event.locationInWindow, from: nil)) { open() }
+    }
+
+    private func open() { shell.openBar(.address, from: .pointer) }
+
+    override func accessibilityPerformPress() -> Bool { open(); return true }
+    override func accessibilityValue() -> Any? { shell.view == .page ? shell.store.activePage?.url?.absoluteString ?? "" : "" }
+    override func isAccessibilityElement() -> Bool { alphaValue > 0 }
+
+    private func hoverChanged() {
+        fill = isHovering ? Theme.barHover : Theme.bar
+        guard let layer else { return }
+        let change = CABasicAnimation(keyPath: "backgroundColor")
+        change.fromValue = layer.presentation()?.backgroundColor ?? layer.backgroundColor
+        change.duration = MotionToken.fade
+        layer.add(change, forKey: "hover")
+    }
+}
+
+/// The icon of the site and its name.
+struct AddressSite: View {
+    let shell: ShellModel
+
+    var body: some View {
+        let _ = WorkCount.built("AddressSite")
+        let page = shell.view == .page ? shell.store.activePage : nil
+        HStack(spacing: 8) {
+            LoadingGlyph(
+                icon: page?.favicon, fallback: page == nil ? "magnifyingglass" : "globe", isLoading: page?.isLoading ?? false,
+                progress: page?.progress ?? 0, hasFailed: page?.failure != nil)
+            Text(page?.url?.siteName ?? "Search or enter address")
+                .font(.system(size: 13, weight: .medium)).foregroundStyle(page == nil ? Theme.quiet : Theme.ink).lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+}
+
+/// Said also while nobody uses the bar.
+struct AddressWarning: View {
+    static let help = "This site sends everything without protection. Others on the network can read and change it."
+    let shell: ShellModel
+
+    static func width(in bar: CGFloat) -> CGFloat { bar > 260 ? 106 : 32 }
+
+    var body: some View {
+        let page = shell.view == .page ? shell.store.activePage : nil
+        GeometryReader { area in
+            if page?.url?.isInsecure == true, page?.failure == nil {
+                NotSecure(hasRoom: area.size.width > 60).padding(.trailing, 10)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+            }
+        }
+    }
+}
+
+struct NotSecure: View {
+    let hasRoom: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "lock.slash").font(.system(size: 11, weight: .semibold))
+            if hasRoom { Text("Not secure").font(.system(size: 12, weight: .medium)).fixedSize() }
+        }
+        .foregroundStyle(Theme.warning)
+        .help(AddressWarning.help)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Not secure")
+    }
+}

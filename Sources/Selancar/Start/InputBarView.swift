@@ -29,7 +29,7 @@ final class InputBarView: SurfaceView {
 
     init(shell: ShellModel) {
         self.shell = shell
-        func host(_ view: some View) -> HostView<AnyView> { HostView(rootView: AnyView(view.stageEnvironment(shell.motion))) }
+        func host(_ view: some View) -> HostView<AnyView> { .of(view, shell.motion, isCalm: true) }
         leading = host(InputPills(shell: shell))
         trailing = host(InputActions(shell: shell))
         rows = host(InputRows(shell: shell))
@@ -187,6 +187,9 @@ final class InputBarView: SurfaceView {
         shell.inputHeight = inputHeight
     }
 
+    /// The input came to another place, where it has other buttons.
+    func dissolve() { for view in [leading, trailing] { view.dissolve() } }
+
     private var hasAI: Bool { shell.ai.isOn(.chat) }
 
     private var cardsHeight: CGFloat { hasCards ? SharedTabs.height + 8 : 0 }
@@ -227,12 +230,12 @@ final class InputBarView: SurfaceView {
             width: max(40, target.width - Self.textLeft - (hasAI ? 14 : Self.trailingWidth)), height: textHeight)
         if text.frame != textFrame { text.frame = textFrame }
         cards.isHidden = !hasCards
-        cards.frame = CGRect(x: 10, y: 10, width: max(0, target.width - 20), height: SharedTabs.height)
+        cards.fill(CGRect(x: 10, y: 10, width: max(0, target.width - 20), height: SharedTabs.height))
         leading.isHidden = !hasAI
         // In a chat only the send button is on the right.
         let right = layout.view == .start ? Self.trailingWidth : button.height + button.gap * 2
-        leading.frame = CGRect(x: button.gap, y: row.minY, width: max(0, target.width - right - button.gap), height: row.height)
-        rows.frame = CGRect(x: 0, y: inputHeight, width: target.width, height: extra)
+        leading.fill(CGRect(x: button.gap, y: row.minY, width: max(0, target.width - right - button.gap), height: row.height))
+        rows.fill(CGRect(x: 0, y: inputHeight, width: target.width, height: extra))
         // Its place belongs to the right edge, so it moves with that edge.
         trailing.move(
             to: CGRect(x: target.width - Self.trailingWidth, y: row.minY, width: Self.trailingWidth, height: row.height),
@@ -273,6 +276,7 @@ private struct InputPills: View {
     @Environment(MotionSettings.self) private var motion
 
     var body: some View {
+        let _ = WorkCount.built("InputPills")
         ViewThatFits(in: .horizontal) {
             pills(names: 3)
             pills(names: 2)
@@ -380,8 +384,10 @@ private struct Pill<Icon: View>: View {
 private struct SharedTabs: View {
     static let height: CGFloat = 28
     let shell: ShellModel
+    @Environment(MotionSettings.self) private var motion
 
     var body: some View {
+        let _ = WorkCount.built("SharedTabs")
         let tabs = shell.sharedTabs
         ScrollView(.horizontal) {
             HStack(spacing: 6) {
@@ -413,6 +419,8 @@ private struct SharedTabs: View {
             }
         }
         .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
+        .animation(motion.fade, value: tabs.map(\.id))
+        .animation(motion.fade, value: shell.tab?.input.drafts.map(\.id))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("What the question comes with")
@@ -478,6 +486,7 @@ private struct InputActions: View {
     let shell: ShellModel
 
     var body: some View {
+        let _ = WorkCount.built("InputActions")
         let button = InputBarView.button(hasAI: shell.ai.isOn(.chat))
         HStack(spacing: 8) {
             Spacer(minLength: 0)
@@ -535,6 +544,7 @@ private struct SendButton: View {
     @Environment(MotionSettings.self) private var motion
 
     var body: some View {
+        let _ = WorkCount.built("SendButton")
         let hasText = !(shell.tab?.input.text.isEmpty ?? true)
         // A new question interrupts the answer, so with text in the input it sends.
         let stops = shell.chat?.isRunning == true && !hasText
@@ -568,6 +578,7 @@ private struct InputRows: View {
     let shell: ShellModel
 
     var body: some View {
+        let _ = WorkCount.built("InputRows")
         let selected = shell.tab?.input.row
         VStack(spacing: 0) {
             ForEach(Array(shell.inputRows.enumerated()), id: \.element.id) { index, item in

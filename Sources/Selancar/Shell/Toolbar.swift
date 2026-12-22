@@ -4,8 +4,10 @@ import SwiftUI
 /// The buttons the person chose: back, forward, reload and others.
 struct NavigationButtons: View {
     let shell: ShellModel
+    @Environment(MotionSettings.self) private var motion
 
     var body: some View {
+        let _ = WorkCount.built("NavigationButtons")
         // Each button brings half of the gap.
         HStack(spacing: 0) {
             if SpaceBadge.isShown(shell) { SpaceBadge(shell: shell) }
@@ -25,6 +27,7 @@ struct NavigationButtons: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .animation(motion.fade, value: shell.extraButtons)
         .onChange(of: shell.extraButtons) { shell.makeRoomForButtons() }
         .contextMenu {
             ForEach(ToolbarButton.allCases) { button in
@@ -68,6 +71,7 @@ struct TabArea: View {
     }
 
     var body: some View {
+        let _ = WorkCount.built("TabArea")
         let isVertical = shell.look.tabs == .vertical
         GeometryReader { area in
             ScrollView(isVertical ? .vertical : .horizontal) {
@@ -97,7 +101,7 @@ struct TabArea: View {
             // Tabs dragged up to be pinned pass over the window buttons, long lists do not.
             .scrollClipDisabled(isVertical ? shell.store.tabs.tabs.count < 12 : fits(in: area.size))
             .scrollDisabled(!isVertical && shell.windowWidth == 0)
-            .onChange(of: shell.store.tabs.activeID) { reveal { $0.tabs.activeID.flatMap($0.outline.row(of:)) } }
+            .onChange(of: shell.store.activeID) { reveal { $0.activeID.flatMap($0.outline.row(of:)) } }
             .onChange(of: shell.store.selection.cursor) { reveal { $0.selection.cursor } }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if isVertical, let suggestion = shell.store.suggestion {
@@ -155,7 +159,7 @@ final class ListScroller {
             change()
             let new = TabArea.arrangement(for: shell).frames(outline)
             let target = new.scrollOffset(
-                keeping: shell.store.tabs.activeID.flatMap(outline.row(of:)), from: old, at: sight.minY - slide,
+                keeping: shell.store.activeID.flatMap(outline.row(of:)), from: old, at: sight.minY - slide,
                 height: sight.height, end: ShellLayout.tabInset)
             slide = sight.minY - target
             room = max(0, sight.maxY + 40 - new.size.height)

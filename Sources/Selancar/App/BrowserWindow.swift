@@ -137,7 +137,7 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
         model.finish = { [weak self] in self?.finishSetup() }
         setup = model
         shell.isInSetup = true
-        let view = HostView(rootView: SetupView(model: model).stageEnvironment(shell.motion))
+        let view = HostView.of(SetupView(model: model), shell.motion)
         root.cover(with: view, motion: shell.motion)
         // From here Tab goes through what setup shows.
         _ = makeFirstResponder(view)

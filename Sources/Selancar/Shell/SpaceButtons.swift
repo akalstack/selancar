@@ -9,6 +9,7 @@ struct SpaceBadge: View {
     static func isShown(_ shell: ShellModel) -> Bool { shell.space.isPrivate || shell.windows?.hasSeveralProfiles == true }
 
     var body: some View {
+        let _ = WorkCount.built("SpaceBadge")
         let space = shell.space
         Menu {
             if space.isPrivate {
@@ -54,6 +55,7 @@ struct ProfileMark: View {
     var size: CGFloat = 20
 
     var body: some View {
+        let _ = WorkCount.built("ProfileMark")
         let color = Theme.group(profile.color)
         Text(profile.letter).font(.system(size: size * 0.55, weight: .semibold)).foregroundStyle(color)
             .frame(width: size, height: size)
@@ -68,6 +70,7 @@ struct DownloadButton: View {
     @Environment(MotionSettings.self) private var motion
 
     var body: some View {
+        let _ = WorkCount.built("DownloadButton")
         let list = shell.space.downloads.list
         let isRunning = !list.running.isEmpty
         IconButton(symbol: "arrow.down", label: "Downloads", iconSize: isRunning ? 10 : 13) { shell.showLibrary(.downloads) }

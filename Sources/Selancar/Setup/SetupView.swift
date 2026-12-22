@@ -20,6 +20,7 @@ struct SetupView: View {
     }
 
     var body: some View {
+        let _ = WorkCount.built("SetupView")
         GeometryReader { window in
             let size = window.size
             let isWelcome = model.step == .welcome

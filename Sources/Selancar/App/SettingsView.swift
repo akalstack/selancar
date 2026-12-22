@@ -26,6 +26,7 @@ struct SettingsView: View {
     let center: WindowCenter
 
     var body: some View {
+        let _ = WorkCount.built("SettingsView")
         @Bindable var shell = shell
         VStack(spacing: 0) {
             Picker("Part of Settings", selection: $shell.settingsPage) {

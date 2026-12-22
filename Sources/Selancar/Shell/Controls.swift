@@ -29,6 +29,7 @@ struct IconButton: View {
     @State private var isHovering = false
 
     var body: some View {
+        let _ = WorkCount.built("IconButton")
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: iconSize, weight: .medium))
@@ -46,6 +47,22 @@ struct IconButton: View {
         .help(label)
         .accessibilityLabel(label)
     }
+}
+
+/// Content that is built again only when `value` changes, or something it reads. For what lies on a surface that changes
+/// on every frame. Use it with `.equatable()`.
+struct Steady<Value: Equatable, Content: View>: View, Equatable {
+    let value: Value
+    let content: () -> Content
+
+    init(_ value: Value, @ViewBuilder content: @escaping () -> Content) {
+        self.value = value
+        self.content = content
+    }
+
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.value == b.value }
+
+    var body: some View { content() }
 }
 
 /// A surface that grows out of a control and shrinks back into it.

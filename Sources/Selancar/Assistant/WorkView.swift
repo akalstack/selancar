@@ -10,6 +10,7 @@ struct StatusLine: View {
     @Environment(MotionSettings.self) private var motion
 
     var body: some View {
+        let _ = WorkCount.built("StatusLine")
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 9) {
                 if chat.needsAnswer {
@@ -81,6 +82,7 @@ struct FinishedSteps: View {
     @Environment(MotionSettings.self) private var motion
 
     var body: some View {
+        let _ = WorkCount.built("FinishedSteps")
         let isOpen = chat.folds.isOpen("group \(id)")
         VStack(alignment: .leading, spacing: 8) {
             FoldButton(isOpen: isOpen, label: steps.summary) {
