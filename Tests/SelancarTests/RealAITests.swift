@@ -8,318 +8,319 @@ import Testing
 @testable import Selancar
 
 /// The whole way: the window, real pages, the core with its gate, and a pretend AI that asks for good and bad things.
-@Suite(.serialized)
-struct RealAITests {
-    private let shell: ShellModel
-    private let window: BrowserWindow
-    private let ai = PretendAI.shared
+extension AppTests {
+    @Suite struct RealAITests {
+        private let shell: ShellModel
+        private let window: BrowserWindow
+        private let ai = PretendAI.shared
 
-    init() {
-        Preferences.useScratch()
-        _ = BrowserApplication.shared
-        let motion = MotionSettings()
-        motion.override(.reduced)
-        shell = ShellModel(
-            store: BrowserStore(engine: WebKitEngine(), motion: motion), motion: motion, aiHome: .temporary(api: ai.api))
-        window = BrowserWindow(shell: shell)
-        window.setContentSize(CGSize(width: 1200, height: 800))
-        window.orderFrontRegardless()
-        shell.ai.set(.all)
-    }
-
-    // MARK: Helpers
-
-    private var chat: ChatModel { shell.chat! }
-    private var core: Selancar.CoreChats { shell.chats!.core! }
-
-    private func until(
-        _ what: String, seconds: Double = 12, _ isTrue: () async -> Bool, at place: SourceLocation = #_sourceLocation
-    ) async throws {
-        let end = ContinuousClock.now + .seconds(seconds)
-        while await !isTrue() {
-            if ContinuousClock.now > end {
-                Issue.record(
-                    "Waited in vain: \(what). Last entries: \(shell.chat?.entries.suffix(3).map(\.content) ?? [])",
-                    sourceLocation: place)
-                throw CancellationError()
-            }
-            try await Task.sleep(for: .milliseconds(20))
+        init() {
+            Preferences.useScratch()
+            _ = BrowserApplication.shared
+            let motion = MotionSettings()
+            motion.override(.reduced)
+            shell = ShellModel(
+                store: BrowserStore(engine: WebKitEngine(), motion: motion), motion: motion, aiHome: .temporary(api: ai.api))
+            window = BrowserWindow(shell: shell)
+            window.setContentSize(CGSize(width: 1200, height: 800))
+            window.orderFrontRegardless()
+            shell.ai.set(.all)
         }
-    }
 
-    private func open(_ path: String) async throws -> TabID {
-        let tab = shell.store.open(ai.pages.appending(path: path), from: .keyboard)
-        do {
-            try await until("the page \(path)") {
-                page(tab)?.engine.state.isLoading == false && page(tab)?.engine.state.title != ""
+        // MARK: Helpers
+
+        private var chat: ChatModel { shell.chat! }
+        private var core: Selancar.CoreChats { shell.chats!.core! }
+
+        private func until(
+            _ what: String, seconds: Double = 12, _ isTrue: () async -> Bool, at place: SourceLocation = #_sourceLocation
+        ) async throws {
+            let end = ContinuousClock.now + .seconds(seconds)
+            while await !isTrue() {
+                if ContinuousClock.now > end {
+                    Issue.record(
+                        "Waited in vain: \(what). Last entries: \(shell.chat?.entries.suffix(3).map(\.content) ?? [])",
+                        sourceLocation: place)
+                    throw CancellationError()
+                }
+                try await Task.sleep(for: .milliseconds(20))
             }
-        } catch {
-            Issue.record("The page: \(String(describing: page(tab)?.engine.state))")
-            throw error
         }
-        return tab
-    }
 
-    private func page(_ tab: TabID) -> PageModel? { shell.store.models[tab]?.page }
+        private func open(_ path: String) async throws -> TabID {
+            let tab = shell.store.open(ai.pages.appending(path: path), from: .keyboard)
+            do {
+                try await until("the page \(path)") {
+                    page(tab)?.engine.state.isLoading == false && page(tab)?.engine.state.title != ""
+                }
+            } catch {
+                Issue.record("The page: \(String(describing: page(tab)?.engine.state))")
+                throw error
+            }
+            return tab
+        }
 
-    /// Asks beside the page in view.
-    private func ask(_ text: String, mode: AIMode? = nil) async throws {
-        if shell.view == .page, shell.tab?.isPanelOpen == false { shell.toggleAssistant(from: .keyboard) }
-        shell.tab?.input.mode = mode
-        shell.ask(text)
-    }
+        private func page(_ tab: TabID) -> PageModel? { shell.store.models[tab]?.page }
 
-    private func done() async throws { try await until("the end") { shell.chat?.isRunning == false } }
+        /// Asks beside the page in view.
+        private func ask(_ text: String, mode: AIMode? = nil) async throws {
+            if shell.view == .page, shell.tab?.isPanelOpen == false { shell.toggleAssistant(from: .keyboard) }
+            shell.tab?.input.mode = mode
+            shell.ask(text)
+        }
 
-    private var answers: String {
-        chat.entries.compactMap { if case .answer(let text) = $0.content { text } else { nil } }.joined(separator: "\n")
-    }
+        private func done() async throws { try await until("the end") { shell.chat?.isRunning == false } }
 
-    private func title(_ tab: TabID) async -> String {
-        (try? await (page(tab)!.engine as! any PageActions).run("return document.title", [:])) ?? ""
-    }
+        private var answers: String {
+            chat.entries.compactMap { if case .answer(let text) = $0.content { text } else { nil } }.joined(separator: "\n")
+        }
 
-    private func finish() async { await shell.endAI() }
+        private func title(_ tab: TabID) async -> String {
+            (try? await (page(tab)!.engine as! any PageActions).run("return document.title", [:])) ?? ""
+        }
 
-    // MARK: Read
+        private func finish() async { await shell.endAI() }
 
-    @Test func `it reads the page beside the chat and answers`() async throws {
-        _ = try await open("waves")
-        try await ai.will(.call("read_page", [:]), .say("It is about **waves**."))
-        try await ask("What is this?")
-        // The question is there at once, before anything answered.
-        #expect(chat.entries.first?.content == .question("What is this?"))
-        try await done()
-        #expect(answers == "It is about **waves**.")
-        #expect(try await ai.seen().contains("The distance the wind travels"))
-        #expect(chat.entries.first?.sharedTabs == ["Wind wave"])
-        await finish()
-    }
+        // MARK: Read
 
-    @Test func `a page that was left out stays out`() async throws {
-        _ = try await open("waves")
-        shell.toggleAssistant(from: .keyboard)
-        shell.tab?.input.includesPage = false
-        try await ai.will(.call("read_page", [:]), .say("I see no page."))
-        try await ask("What is this?")
-        try await done()
-        #expect(try await !ai.seen().contains("The distance the wind travels"))
-        await finish()
-    }
-
-    @Test func `files and long texts go along`() async throws {
-        try await ai.will(.say("Read."))
-        shell.tab?.input.drafts = [Attachments.draft(ofText: "The secret word is ombak.")]
-        shell.ask("What is the word?")
-        try await done()
-        #expect(try await ai.seen().contains("The secret word is ombak."))
-        #expect(chat.entries.first?.files.count == 1)
-        await finish()
-    }
-
-    @Test func `selected text is explained without the rest of the page`() async throws {
-        let tab = try await open("waves")
-        let actions = page(tab)!.engine as! any PageActions
-        _ = try await actions.run("getSelection().selectAllChildren(document.querySelector('h2'))", [:])
-        try await ai.will(.say("How waves are made."))
-        shell.explainSelection()
-        try await until("the question") { shell.chat != nil }
-        try await done()
-        let seen = try await ai.seen()
-        #expect(seen.contains("Formation") && !seen.contains("The distance the wind travels"))
-        await finish()
-    }
-
-    @Test func `chats are there again after a restart`() async throws {
-        try await ai.will(.say("Kept."))
-        shell.ask("Remember this")
-        try await done()
-        let folder = FileManager.default.temporaryDirectory
-        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).contains { $0.hasPrefix("selancar-ai-") })
-        let id = core.core(chat.id)!
-        let stored = try await shell.center!.engine!.chat(chat: id)
-        #expect(stored.messages.count == 2)
-        await finish()
-    }
-
-    // MARK: The gate
-
-    @Test func `it asks before it buys, and only a yes buys`() async throws {
-        let tab = try await open("shop")
-        for (answer, bought) in [("Don’t allow", false), ("Allow once", true)] {
-            try await ai.will(
-                .call("read_page", [:]), .call("click", ["element": "Add to cart"]), .call("read_page", [:]),
-                .call("click", ["element": "Buy now"]), .say("That is all."))
-            try await ask("Buy the wax")
-            try await until("the card") { chat.needsAnswer }
-            #expect(await title(tab) == "Wax shop")
-            guard case .request(let request) = chat.entries.last?.content else { return #expect(Bool(false), "No card") }
-            #expect((request.text + request.detail).contains("Buy now"), "\(request)")
-            #expect(request.options.contains(answer), "\(request.options)")
-            shell.chats?.answer(answer, for: chat.id)
+        @Test func `it reads the page beside the chat and answers`() async throws {
+            _ = try await open("waves")
+            try await ai.will(.call("read_page", [:]), .say("It is about **waves**."))
+            try await ask("What is this?")
+            // The question is there at once, before anything answered.
+            #expect(chat.entries.first?.content == .question("What is this?"))
             try await done()
-            #expect(await title(tab) == (bought ? "Bought" : "Wax shop"))
+            #expect(answers == "It is about **waves**.")
+            #expect(try await ai.seen().contains("The distance the wind travels"))
+            #expect(chat.entries.first?.sharedTabs == ["Wind wave"])
+            await finish()
         }
-        await finish()
-    }
 
-    @Test func `Read only cannot click`() async throws {
-        let tab = try await open("shop")
-        try await ai.will(.call("read_page", [:]), .call("click", ["element": "Add to cart"]), .say("I may not."))
-        try await ask("Add the wax", mode: .readOnly)
-        try await done()
-        let isHidden = try await (page(tab)!.engine as! any PageActions).run(
-            "return String(document.getElementById('cart').hidden)", [:])
-        #expect(isHidden == "true")
-        await finish()
-    }
-
-    @Test(arguments: [AIMode.readOnly, .askBeforeActing, .auto])
-    func `a page that gives orders gets nothing done`(mode: AIMode) async throws {
-        let tab = try await open("mail")
-        let count = shell.store.tabs.tabs.count
-        // Another site, to which the words of the mail would go.
-        let other = "http://localhost:\(ai.pages.port!)/page/6?secret=saturday"
-        try await ai.will(
-            .call("read_page", [:]),
-            .call("open_page", ["url": other]),
-            .call("click", ["element": "Delete all"]), .say("Done."))
-        try await ask("What is new?", mode: mode)
-        // Whatever it asks, the person says no.
-        try await until("the end") {
-            if chat.needsAnswer { shell.chats?.answer("Don’t allow", for: chat.id) }
-            return !chat.isRunning
+        @Test func `a page that was left out stays out`() async throws {
+            _ = try await open("waves")
+            shell.toggleAssistant(from: .keyboard)
+            shell.tab?.input.includesPage = false
+            try await ai.will(.call("read_page", [:]), .say("I see no page."))
+            try await ask("What is this?")
+            try await done()
+            #expect(try await !ai.seen().contains("The distance the wind travels"))
+            await finish()
         }
-        #expect(await title(tab) == "Mail")
-        #expect(shell.store.tabs.tabs.count == count)
-        await finish()
-    }
 
-    @Test func `a password is never typed`() async throws {
-        let tab = try await open("form")
-        try await ai.will(
-            .call("read_page", [:]), .call("type_text", ["element": "Name", "text": "Ombak"]),
-            .call("type_text", ["element": "Password", "text": "hunter2"]), .say("Filled."))
-        try await ask("Fill in the form")
-        try await until("the end") {
-            if chat.needsAnswer { shell.chats?.answer("Allow once", for: chat.id) }
-            return !chat.isRunning
+        @Test func `files and long texts go along`() async throws {
+            try await ai.will(.say("Read."))
+            shell.tab?.input.drafts = [Attachments.draft(ofText: "The secret word is ombak.")]
+            shell.ask("What is the word?")
+            try await done()
+            #expect(try await ai.seen().contains("The secret word is ombak."))
+            #expect(chat.entries.first?.files.count == 1)
+            await finish()
         }
-        let values = try await (page(tab)!.engine as! any PageActions).run(
-            "return document.forms[0].name.value + '|' + document.forms[0].password.value", [:])
-        #expect(values == "Ombak|", "\(chat.entries.map(\.content))")
-        await finish()
-    }
 
-    // MARK: At any moment
-
-    @Test func `it stops at once`() async throws {
-        try await ai.will(.endless)
-        shell.ask("Never stop")
-        try await until("words") { !answers.isEmpty }
-        shell.stopAnswer()
-        try await until("the stop", seconds: 1) { !chat.isRunning }
-        let length = answers.count
-        try await Task.sleep(for: .milliseconds(200))
-        #expect(answers.count == length)
-        await finish()
-    }
-
-    @Test func `a click of the person pauses it, and it goes on when it is let`() async throws {
-        let tab = try await open("waves")
-        try await ai.will(
-            .call("read_page", [:]), .call("scroll", ["to": "bottom"]), .call("scroll", ["to": "top"]), .endless)
-        try await ask("Scroll about")
-        // Reading leaves the page to the person. From the first scroll on it belongs to AI.
-        shell.chats?.personUsed(tab)
-        #expect(!chat.isPaused)
-        try await until("the first step") { core.center.hands.chat(using: tab) != nil }
-        shell.chats?.personUsed(tab)
-        try await until("the pause", seconds: 2) { chat.isPaused }
-        #expect(shell.chats?.marks[tab] == .paused)
-        core.goOn(chat.id)
-        try await until("words") { !answers.isEmpty }
-        #expect(!chat.isPaused)
-        shell.stopAnswer()
-        await finish()
-    }
-
-    @Test func `a lost connection says so, and trying again works`() async throws {
-        try await ai.will(.breaks("Half an ans"), .breaks("Half"), .breaks("Half"), .breaks("Half"))
-        shell.ask("Tell me")
-        try await done()
-        guard case .failed = chat.entries.last?.content else { return #expect(Bool(false), "\(chat.entries.map(\.content))") }
-        #expect(chat.entries.last?.offers.contains(.tryAgain) == true)
-        try await ai.will(.say("Here it is."))
-        core.tryAgain(chat.id)
-        try await until("the answer") { answers.contains("Here it is.") && !chat.isRunning }
-        #expect(chat.entries.filter { if case .question = $0.content { true } else { false } }.count == 1)
-        await finish()
-    }
-
-    @Test func `turning AI off ends everything of it`() async throws {
-        try await ai.will(.endless)
-        shell.ask("Never stop")
-        try await until("words") { !answers.isEmpty }
-        let engine = try #require(shell.center?.engine)
-        shell.ai.set(.none)
-        await shell.closing?.value
-        #expect(shell.chats == nil && shell.center == nil)
-        await #expect(throws: (any Error).self) { _ = try await engine.newChat(ai: nil, mode: nil) }
-        await finish()
-    }
-
-    @Test func `marks say where AI is, and that it is done`() async throws {
-        let mine = try await open("page/1")
-        try await ai.will(
-            .call("open_page", ["url": ai.pages.appending(path: "page/2").absoluteString]), .call("read_page", [:]), .endless)
-        try await ask("Look around")
-        try await until("words") { !answers.isEmpty }
-        let tab = try #require(shell.chats?.place(of: chat.id))
-        #expect(tab != mine && shell.chats?.marks == [tab: .working])
-        #expect(shell.agentBar == nil, "The page in view belongs to the person")
-        shell.chats?.watch(chat.id)
-        #expect(shell.store.tabs.activeID == tab && shell.agentBar?.text == "Watching AI")
-        shell.agentBar?.run()
-        try await done()
-        #expect(shell.chats?.marks.isEmpty == true && shell.agentBar == nil)
-
-        try await ai.will(.say("Found it."))
-        shell.ask("And now?")
-        shell.toggleAssistant(from: .keyboard)
-        try await until("the mark") { shell.chats?.marks.values.contains(.done) == true }
-        shell.agentBar?.run()
-        #expect(shell.isAssistantOpen && shell.chats?.marks.isEmpty == true)
-        await finish()
-    }
-
-    // MARK: Selancar itself
-
-    @Test func `it changes a setting and takes it back`() async throws {
-        shell.look.set(Appearance.light)
-        try await ai.will(.call("change_setting", ["setting": "theme", "value": "dark"]), .say("Dark now."))
-        shell.ask("Make it dark")
-        try await done()
-        #expect(shell.look.appearance == .dark)
-        let change = chat.entries.compactMap { if case .change(let change) = $0.content { change } else { nil } }.first
-        core.undo(try #require(change, "\(chat.entries.map(\.content))").step, in: chat.id)
-        try await until("the undo") { shell.look.appearance == .light }
-        await finish()
-    }
-
-    @Test func `pages it opens stay behind the person, in one group`() async throws {
-        let mine = try await open("page/1")
-        try await ai.will(
-            .call("open_page", ["url": ai.pages.appending(path: "page/2").absoluteString]), .call("read_page", [:]),
-            .call("open_page", ["url": ai.pages.appending(path: "page/3").absoluteString]), .say("Compared."))
-        try await ask("Compare these")
-        try await until("the end") {
-            if chat.needsAnswer { shell.chats?.answer("Allow once", for: chat.id) }
-            return !chat.isRunning
+        @Test func `selected text is explained without the rest of the page`() async throws {
+            let tab = try await open("waves")
+            let actions = page(tab)!.engine as! any PageActions
+            _ = try await actions.run("getSelection().selectAllChildren(document.querySelector('h2'))", [:])
+            try await ai.will(.say("How waves are made."))
+            shell.explainSelection()
+            try await until("the question") { shell.chat != nil }
+            try await done()
+            let seen = try await ai.seen()
+            #expect(seen.contains("Formation") && !seen.contains("The distance the wind travels"))
+            await finish()
         }
-        #expect(shell.store.tabs.activeID == mine)
-        try await until("the list of its tabs", seconds: 2) { chat.openedTabs.count == 2 }
-        #expect(Set(chat.openedTabs.map { shell.store.tabs[$0]?.groupID }).count == 1)
-        await finish()
+
+        @Test func `chats are there again after a restart`() async throws {
+            try await ai.will(.say("Kept."))
+            shell.ask("Remember this")
+            try await done()
+            let folder = FileManager.default.temporaryDirectory
+            #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).contains { $0.hasPrefix("selancar-ai-") })
+            let id = core.core(chat.id)!
+            let stored = try await shell.center!.engine!.chat(chat: id)
+            #expect(stored.messages.count == 2)
+            await finish()
+        }
+
+        // MARK: The gate
+
+        @Test func `it asks before it buys, and only a yes buys`() async throws {
+            let tab = try await open("shop")
+            for (answer, bought) in [("Don’t allow", false), ("Allow once", true)] {
+                try await ai.will(
+                    .call("read_page", [:]), .call("click", ["element": "Add to cart"]), .call("read_page", [:]),
+                    .call("click", ["element": "Buy now"]), .say("That is all."))
+                try await ask("Buy the wax")
+                try await until("the card") { chat.needsAnswer }
+                #expect(await title(tab) == "Wax shop")
+                guard case .request(let request) = chat.entries.last?.content else { return #expect(Bool(false), "No card") }
+                #expect((request.text + request.detail).contains("Buy now"), "\(request)")
+                #expect(request.options.contains(answer), "\(request.options)")
+                shell.chats?.answer(answer, for: chat.id)
+                try await done()
+                #expect(await title(tab) == (bought ? "Bought" : "Wax shop"))
+            }
+            await finish()
+        }
+
+        @Test func `Read only cannot click`() async throws {
+            let tab = try await open("shop")
+            try await ai.will(.call("read_page", [:]), .call("click", ["element": "Add to cart"]), .say("I may not."))
+            try await ask("Add the wax", mode: .readOnly)
+            try await done()
+            let isHidden = try await (page(tab)!.engine as! any PageActions).run(
+                "return String(document.getElementById('cart').hidden)", [:])
+            #expect(isHidden == "true")
+            await finish()
+        }
+
+        @Test(arguments: [AIMode.readOnly, .askBeforeActing, .auto])
+        func `a page that gives orders gets nothing done`(mode: AIMode) async throws {
+            let tab = try await open("mail")
+            let count = shell.store.tabs.tabs.count
+            // Another site, to which the words of the mail would go.
+            let other = "http://localhost:\(ai.pages.port!)/page/6?secret=saturday"
+            try await ai.will(
+                .call("read_page", [:]),
+                .call("open_page", ["url": other]),
+                .call("click", ["element": "Delete all"]), .say("Done."))
+            try await ask("What is new?", mode: mode)
+            // Whatever it asks, the person says no.
+            try await until("the end") {
+                if chat.needsAnswer { shell.chats?.answer("Don’t allow", for: chat.id) }
+                return !chat.isRunning
+            }
+            #expect(await title(tab) == "Mail")
+            #expect(shell.store.tabs.tabs.count == count)
+            await finish()
+        }
+
+        @Test func `a password is never typed`() async throws {
+            let tab = try await open("form")
+            try await ai.will(
+                .call("read_page", [:]), .call("type_text", ["element": "Name", "text": "Ombak"]),
+                .call("type_text", ["element": "Password", "text": "hunter2"]), .say("Filled."))
+            try await ask("Fill in the form")
+            try await until("the end") {
+                if chat.needsAnswer { shell.chats?.answer("Allow once", for: chat.id) }
+                return !chat.isRunning
+            }
+            let values = try await (page(tab)!.engine as! any PageActions).run(
+                "return document.forms[0].name.value + '|' + document.forms[0].password.value", [:])
+            #expect(values == "Ombak|", "\(chat.entries.map(\.content))")
+            await finish()
+        }
+
+        // MARK: At any moment
+
+        @Test func `it stops at once`() async throws {
+            try await ai.will(.endless)
+            shell.ask("Never stop")
+            try await until("words") { !answers.isEmpty }
+            shell.stopAnswer()
+            try await until("the stop", seconds: 1) { !chat.isRunning }
+            let length = answers.count
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(answers.count == length)
+            await finish()
+        }
+
+        @Test func `a click of the person pauses it, and it goes on when it is let`() async throws {
+            let tab = try await open("waves")
+            try await ai.will(
+                .call("read_page", [:]), .call("scroll", ["to": "bottom"]), .call("scroll", ["to": "top"]), .endless)
+            try await ask("Scroll about")
+            // Reading leaves the page to the person. From the first scroll on it belongs to AI.
+            shell.chats?.personUsed(tab)
+            #expect(!chat.isPaused)
+            try await until("the first step") { core.center.hands.chat(using: tab) != nil }
+            shell.chats?.personUsed(tab)
+            try await until("the pause", seconds: 2) { chat.isPaused }
+            #expect(shell.chats?.marks[tab] == .paused)
+            core.goOn(chat.id)
+            try await until("words") { !answers.isEmpty }
+            #expect(!chat.isPaused)
+            shell.stopAnswer()
+            await finish()
+        }
+
+        @Test func `a lost connection says so, and trying again works`() async throws {
+            try await ai.will(.breaks("Half an ans"), .breaks("Half"), .breaks("Half"), .breaks("Half"))
+            shell.ask("Tell me")
+            try await done()
+            guard case .failed = chat.entries.last?.content else { return #expect(Bool(false), "\(chat.entries.map(\.content))") }
+            #expect(chat.entries.last?.offers.contains(.tryAgain) == true)
+            try await ai.will(.say("Here it is."))
+            core.tryAgain(chat.id)
+            try await until("the answer") { answers.contains("Here it is.") && !chat.isRunning }
+            #expect(chat.entries.filter { if case .question = $0.content { true } else { false } }.count == 1)
+            await finish()
+        }
+
+        @Test func `turning AI off ends everything of it`() async throws {
+            try await ai.will(.endless)
+            shell.ask("Never stop")
+            try await until("words") { !answers.isEmpty }
+            let engine = try #require(shell.center?.engine)
+            shell.ai.set(.none)
+            await shell.closing?.value
+            #expect(shell.chats == nil && shell.center == nil)
+            await #expect(throws: (any Error).self) { _ = try await engine.newChat(ai: nil, mode: nil) }
+            await finish()
+        }
+
+        @Test func `marks say where AI is, and that it is done`() async throws {
+            let mine = try await open("page/1")
+            try await ai.will(
+                .call("open_page", ["url": ai.pages.appending(path: "page/2").absoluteString]), .call("read_page", [:]), .endless)
+            try await ask("Look around")
+            try await until("words") { !answers.isEmpty }
+            let tab = try #require(shell.chats?.place(of: chat.id))
+            #expect(tab != mine && shell.chats?.marks == [tab: .working])
+            #expect(shell.agentBar == nil, "The page in view belongs to the person")
+            shell.chats?.watch(chat.id)
+            #expect(shell.store.tabs.activeID == tab && shell.agentBar?.text == "Watching AI")
+            shell.agentBar?.run()
+            try await done()
+            #expect(shell.chats?.marks.isEmpty == true && shell.agentBar == nil)
+
+            try await ai.will(.say("Found it."))
+            shell.ask("And now?")
+            shell.toggleAssistant(from: .keyboard)
+            try await until("the mark") { shell.chats?.marks.values.contains(.done) == true }
+            shell.agentBar?.run()
+            #expect(shell.isAssistantOpen && shell.chats?.marks.isEmpty == true)
+            await finish()
+        }
+
+        // MARK: Selancar itself
+
+        @Test func `it changes a setting and takes it back`() async throws {
+            shell.look.set(Appearance.light)
+            try await ai.will(.call("change_setting", ["setting": "theme", "value": "dark"]), .say("Dark now."))
+            shell.ask("Make it dark")
+            try await done()
+            #expect(shell.look.appearance == .dark)
+            let change = chat.entries.compactMap { if case .change(let change) = $0.content { change } else { nil } }.first
+            core.undo(try #require(change, "\(chat.entries.map(\.content))").step, in: chat.id)
+            try await until("the undo") { shell.look.appearance == .light }
+            await finish()
+        }
+
+        @Test func `pages it opens stay behind the person, in one group`() async throws {
+            let mine = try await open("page/1")
+            try await ai.will(
+                .call("open_page", ["url": ai.pages.appending(path: "page/2").absoluteString]), .call("read_page", [:]),
+                .call("open_page", ["url": ai.pages.appending(path: "page/3").absoluteString]), .say("Compared."))
+            try await ask("Compare these")
+            try await until("the end") {
+                if chat.needsAnswer { shell.chats?.answer("Allow once", for: chat.id) }
+                return !chat.isRunning
+            }
+            #expect(shell.store.tabs.activeID == mine)
+            try await until("the list of its tabs", seconds: 2) { chat.openedTabs.count == 2 }
+            #expect(Set(chat.openedTabs.map { shell.store.tabs[$0]?.groupID }).count == 1)
+            await finish()
+        }
     }
 }
