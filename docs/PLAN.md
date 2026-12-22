@@ -105,6 +105,35 @@ A chat is one task. It belongs to the tab it started in and to the tabs AI opens
 
 - It never switches while the person is typing, selecting text or scrolling back. A **Show page** button appears instead.
 
+### Chat controls
+The input stays simple: **+**, the AI button, the permission button, and Send. While AI works, Send becomes Stop.
+
+**Choosing the AI**
+- One button shows the AI in use, such as "Claude · Opus". It opens a short list: favorites first, then Claude Code, Codex and Ollama with their models, and search when the list is long.
+- **Effort** (how long AI thinks) and **Fast mode** sit in the same menu, and only for models that have them.
+- The list comes from what is installed and signed in, so new models appear without a Selancar update. An AI that is not ready shows one line on how to fix it.
+- Each model shows what matters here: reads pictures, can browse, runs on this Mac.
+- **Default:** set in Settings. Each chat remembers its own choice, and it can change in the middle of a chat. Moving a chat from a local model to an online one says first that the earlier messages will be sent there.
+- More than one login for the same AI can be added, such as work and personal.
+
+**Permission mode**
+
+| Mode | What AI may do without asking |
+|---|---|
+| Read only | Read the tabs you share. It cannot open, click or type |
+| Ask first (default) | Read, search and open pages. It asks once for each site before clicking or typing |
+| Auto | Also click, type and fill in forms on any site, without asking for each one |
+
+- **Important steps ask in every mode:** buying, sending, posting, deleting, submitting personal data, uploading and downloading. This differs from Ramu's Full access on purpose: the browser is signed in to the person's accounts, and any web page can try to trick the AI.
+- The question appears as a card in the chat with **Allow once**, **Always on this site** and **Don't allow**. **Always** is not offered for important steps. Allowed sites are listed in Settings and can be removed.
+- Each chat keeps its mode, and new chats use the one from Settings. A stricter mode works at once, a looser one from the next step. AI can never change it.
+
+**While AI works**
+- A new message can be sent. It reaches AI at its next step, or waits until it is done if the person chooses.
+- Edit the last message, try again, or try again with another AI.
+- **Plan usage:** what is left of the Claude or Codex plan is shown in the AI menu when the provider reports it. At the limit, the chat says when it resets and offers another AI. It never switches by itself.
+- Long chats are shortened automatically so they can continue, with one line that says so.
+
 ### Attachments
 Files, pictures, text and parts of a page can be added to any chat, in the new tab and in the side panel.
 
@@ -438,13 +467,13 @@ Selancar gives the AI a small set of browser actions through a private local con
 |---|---|---|
 | Read | Read the tabs you share | You choose the tabs |
 | Navigate | Scroll, search, open links and tabs, go back | You start the task |
-| Act | Click, type and fill in forms | You allow it for each site |
+| Act | Click, type and fill in forms | You allow it for each site, or for all with Auto (section 2) |
 | Important | Buy, send, post, delete, submit personal data, upload or download files, change account settings | Asks every time |
 
 - **Current page or its own tabs:** quick help happens on the page you are viewing. Longer tasks run in a separate AI tab group, so you can keep browsing.
 - **You stay in control:** you can see each step, and Stop always works. If you click or type in the AI's tab, it pauses.
 - **Logins:** you sign in yourself. The AI never sees saved passwords, and password and card fields are blocked.
-- **Signed-in sites:** the AI asks before using a site where you are signed in.
+- **Signed-in sites:** the AI asks before using a site where you are signed in, unless the chat is in Auto.
 - **Limits of this protection:** a hostile page may still mislead the AI, and Selancar may not recognise every important button. When it is unsure, it asks.
 - **Model quality:** Claude Code and Codex should handle browsing best. Small Ollama models may only be reliable for reading and simple navigation, so we test and label them.
 
@@ -530,7 +559,7 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 
 ### Stage 2: AI chat and browsing
 - **Rust core** for AI connections, permission checks and chats, so Windows and Linux can reuse it later
-- **2A, Read:** page and tab chat, attachments (drag, paste, long text and the **+** button), summarize and rewrite, plus the find, show, organize and settings tools with Undo
+- **2A, Read:** page and tab chat, choosing the AI, permission modes, plan usage, attachments (drag, paste, long text and the **+** button), summarize and rewrite, plus the find, show, organize and settings tools with Undo
 - **2B, Navigate:** move around the current page, search, open links and compare sites, in the background or watched
 - **2C, Act:** click, type and fill in forms, with permissions, plus the tools that always ask
 - **2D, App actions:** ready AI actions for a few popular Apps, starting with Gmail
