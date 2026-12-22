@@ -1,8 +1,8 @@
 # Stage 0A findings
 
-Written on 22 December 2026. Measured on one Mac: Apple silicon, 10 cores, 16 GB, macOS 27.0.1, **60 Hz display**, while other work kept it busy (load 8 to 17).
+Written on 22 December 2026. Measured on one Mac: Apple silicon, 10 cores, 16 GB, macOS 27.0.1, **60 Hz display**, while other work kept it busy (load 4 to 17).
 
-**In short:** SwiftUI is fast enough. In the last full run none of 1,335 frames on screen was missed while something moved. No part had to move to AppKit. **120 frames per second is not proven**, because no 120 Hz display was available.
+**In short:** SwiftUI is fast enough. In the last full run none of 1,310 frames on screen was missed while something moved, and all 20 behaviour checks passed. No part had to move to AppKit. **120 frames per second is not proven**, because no 120 Hz display was available.
 
 ## What works
 
@@ -40,12 +40,15 @@ Older macOS versions use the standard blur everywhere. Lighter effects, Reduce T
 
 Text stayed readable in light and dark over a test page with bright stripes and bold text.
 
-**Cost of glass:** none that could be measured. The sidebar, panel and command bar movements were played twice with glass and twice without:
+**Glass can be expensive, depending on where it is.** At first the tabs were inside the glass. macOS then rendered the glass again for every change, and a dragged tab moved only once every 53 ms, about 19 times a second. With the glass as a separate layer behind the tabs, the cost is gone:
 
-| | App frames | Missed by the app | On screen while moving | Missed on screen |
-| --- | --- | --- | --- | --- |
-| Glass on | 1,276 and 1,298 | 4 and 1 | 530 and 531 | 0 and 0 |
-| Glass off | 1,304 and 1,297 | 4 and 0 | 534 and 534 | 0 and 0 |
+| Sidebar | Dragged tab moves every | Missed on screen while moving |
+| --- | --- | --- |
+| Tabs inside the glass | 53 ms | 0 of 1,309 |
+| Glass behind the tabs (now) | 16.6 ms | 0 of 1,310 |
+| No glass, standard blur | 16.7 ms | 8 of 1,290 |
+
+The first row shows why counting frames is not enough: the screen refreshed on time while the tab moved in steps. `make bench` now reports both. **Rule: never put moving content inside glass.**
 
 ## Frame timing
 
@@ -53,21 +56,22 @@ Text stayed readable in light and dark over a test page with bright stripes and 
 
 | Run | Load | Missed by the app | Missed on screen while moving |
 | --- | --- | --- | --- |
-| Last full run, screen locked | 8 | 27 of 2,532 | 0 of 1,335 |
-| Best earlier full run, screen unlocked, before glass | up to 16 | 47 of 2,469, of which 44 in the system's window zoom | 19 of 1,275, of which 12 in the window zoom |
-| Intel build through Rosetta, lighter effects, earlier | 10 | 75 of 2,345 | 25 of 1,238 |
-| Intel build through Rosetta, lighter effects, last | 17 | 435 of 2,136 | 1 of 1,356 |
+| Last full run, with glass | 5 | 59 of 2,507, of which 43 in the system's window zoom | 0 of 1,310 |
+| Same build without the measuring square (the recording) | 4 | 54 of 2,521 | 3 of 1,302 |
+| Intel build through Rosetta, lighter effects | 6 | 81 of 2,460, of which 44 in the window zoom | 6 of 1,287, all in the window zoom |
+| Earlier build, screen unlocked, before glass | up to 16 | 47 of 2,469, of which 44 in the window zoom | 19 of 1,275, of which 12 in the window zoom |
 
-- **Dragging:** the tab was drawn about 13 ms after the pointer moved (median) and within 16 ms for 95% of the frames. That is less than one refresh at 60 Hz.
-- **Interrupting:** when a movement was reversed halfway, position and speed carried on without a jump, for the tab highlight, tabs, page, panel and command bar.
+- **Dragging:** the tab was drawn about 13 ms after the pointer moved (median) and within 15 ms for 95% of the events. That is less than one refresh at 60 Hz.
+- **Interrupting:** when a movement was reversed or caught halfway, position and speed carried on without a jump, for the tab highlight, tabs, page, panel and command bar. The report flags one spot while a tab is dragged. There the benchmark's own pointer paused for about 70 ms and then moved on, and the tab followed it exactly.
 - **Page layouts:** exactly one per panel or sidebar change.
+
+The last runs were made while the Mac was locked. The benchmark sends its mouse and keyboard events inside the app and tells the app that it is active, so the normal code handles them. macOS also marks web pages as hidden on a locked Mac, until the window is recorded.
 
 ## Not tested, or not proven
 
 - **120 Hz.** The display runs at 60 Hz.
 - **A real Intel Mac.** Rosetta shows that the Intel build runs. It says nothing about how smooth it is on Intel hardware.
-- **Dragging tabs in the final build.** The Mac was locked during the last runs, and macOS does not deliver these gestures to a locked session. Three checks fail for that reason: a dragged tab moves, dragging up pins, and the last quick click wins. All three passed on an unlocked Mac before the glass was added. After the last unlocked tab-drag run, only colours, materials and formatting changed.
-- **The last timings on an unlocked screen.** The numbers with glass come from a locked session.
+- **The final build by hand.** An earlier build was used with a real mouse and keyboard. The final one was driven only by the benchmark.
 - **macOS 14 to 26.** Only macOS 27 was available, so the blurred look was checked by switching glass off.
 - **Settings window and full screen by eye**, VoiceOver, and more than one display.
 

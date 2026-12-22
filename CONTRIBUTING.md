@@ -25,7 +25,7 @@ make lint     # code style
 - **Springs live in `Motion.swift`.** Do not write durations or curves anywhere else.
 - **Every animation can be interrupted.** It continues from where it is, at the speed it has. Nobody waits for an animation, and keyboard actions are close to instant.
 - **Reduce Motion, Reduce Transparency and Increase Contrast** must keep working.
-- **Glass is for navigation.** Text that people read sits on standard blurred material.
+- **Glass is for navigation.** Text that people read sits on standard blurred material. Nothing that moves goes inside glass, only in front of it.
 - **Measure motion changes** with `make bench`, before and after, on the same Mac.
 - Tests cover tabs, addresses and geometry. A fix in `SelancarCore` comes with a test.
 

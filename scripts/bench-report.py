@@ -98,3 +98,10 @@ if "--gaps" in sys.argv:
         gaps = [f"{a - scene['start']:.2f}+{round((b - a) / step) - 1}" for a, b in zip(shown, shown[1:]) if b - a > 1.5 * step]
         if gaps:
             print(f"  {scene['name']}: {' '.join(gaps)}")
+
+# The screen can refresh on time while the tab itself moves in steps, so this is counted apart.
+times = [sample["time"] for sample in bench["drag"]]
+gaps = [b - a for a, b in zip(times, times[1:]) if b - a < 0.12]
+if gaps:
+    middle = percentile(gaps, 0.5)
+    print(f"\nDragged tab: {'ok' if middle < step * 1.5 else 'FAIL'}, moves every {middle * 1000:.1f} ms, one refresh is {step * 1000:.1f} ms")

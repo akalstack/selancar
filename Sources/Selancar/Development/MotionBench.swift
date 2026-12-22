@@ -65,7 +65,9 @@ final class MotionBench {
             // Opens the floating parts, to look at them over a page.
             if arguments.contains("--pose") {
                 Task {
-                    try? await Task.sleep(for: .seconds(3))
+                    pretendToBeActive(window)
+                    try? await Task.sleep(for: .seconds(3), tolerance: .zero)
+                    if value(after: "--pose") == "page" { return }
                     if value(after: "--pose") == "settings" { return shell.perform(.settings, from: .keyboard) }
                     shell.toggleAssistant(from: .keyboard)
                     shell.openBar(.newTab, from: .keyboard)
@@ -78,9 +80,18 @@ final class MotionBench {
             shell: shell, window: window, output: URL(fileURLWithPath: output),
             pages: URL(string: value(after: "--pages") ?? "http://127.0.0.1:8124")!)
         if arguments.contains("--metronome") { bench.addMetronome() }
-        window.pretendsToBeActive = true
+        pretendToBeActive(window)
         running = bench
         Task { await bench.run() }
+    }
+
+    private static func pretendToBeActive(_ window: BrowserWindow) {
+        window.pretendsToBeActive = true
+        (NSApp as? BrowserApplication)?.pretendsToBeActive = true
+        // Said out loud, or SwiftUI finds out during the first click and takes it as the one that activates.
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
+        NotificationCenter.default.post(name: NSWindow.didBecomeMainNotification, object: window)
     }
 
     private init(shell: ShellModel, window: BrowserWindow, output: URL, pages: URL) {
@@ -108,6 +119,10 @@ final class MotionBench {
     }
 
     private func run() async {
+        // Without this, macOS slows the timers of an app in the background and the pointer moves in steps.
+        let activity = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiated, .latencyCritical], reason: "Measuring motion")
+        defer { ProcessInfo.processInfo.endActivity(activity) }
         // Runs one group of movements, such as "surfaces", while working on it.
         let only = CommandLine.arguments.firstIndex(of: "--only").map { CommandLine.arguments[$0 + 1] }
         for index in 0..<6 { store.open(pages.appending(path: "page/\(index)"), activate: index == 0, from: .keyboard) }
@@ -115,6 +130,8 @@ final class MotionBench {
         let link = window.displayLink(target: self, selector: #selector(tick))
         link.add(to: .main, forMode: .common)
         self.link = link
+        // The first click in an inactive window only activates it, as in any Mac app.
+        click(CGPoint(x: layout.sidebar.midX, y: layout.sidebar.maxY - 40))
         await pause(0.5)
 
         if only == nil || only == "tabs" { await tabScenes() }
@@ -132,8 +149,13 @@ final class MotionBench {
 
     private func tabScenes() async {
         await scene("Switch tabs by click") { _ in
-            for index in [4, 1, 5, 0] { click(tab: index); await pause(0.7) }
-            check("clicked tab is active", store.tabs.activeID == store.tabs.tabs[0].id)
+            var hits = 0
+            for index in [4, 1, 5, 0] {
+                click(tab: index)
+                await pause(0.7)
+                if store.tabs.activeID == store.tabs.tabs[index].id { hits += 1 }
+            }
+            check("every clicked tab becomes active", hits == 4)
         }
         await scene("Switch tabs quickly") { scene in
             for index in [5, 1, 4, 2, 0, 3] { interrupt(&scene); click(tab: index); await pause(0.11) }

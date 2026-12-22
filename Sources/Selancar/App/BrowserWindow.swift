@@ -130,6 +130,7 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
     /// The bench also runs while another app is in front or the screen is locked.
     var pretendsToBeActive = false
     override var isKeyWindow: Bool { pretendsToBeActive || super.isKeyWindow }
+    override var isMainWindow: Bool { pretendsToBeActive || super.isMainWindow }
 
     /// Browser shortcuts come before the page, so a site cannot take them.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
@@ -137,6 +138,13 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
         if NSApp.mainMenu?.performKeyEquivalent(with: event) == true { return true }
         return super.performKeyEquivalent(with: event)
     }
+}
+
+/// SwiftUI ignores gestures while the app is not active, and a locked Mac never activates an app.
+/// Only the bench changes the answer.
+final class BrowserApplication: NSApplication {
+    var pretendsToBeActive = false
+    override var isActive: Bool { pretendsToBeActive || super.isActive }
 }
 
 private final class ShellHostingView<Content: View>: NSHostingView<Content> {

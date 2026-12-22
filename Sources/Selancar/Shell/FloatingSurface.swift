@@ -43,7 +43,11 @@ private struct FloatingSurface: ViewModifier {
         switch material {
         case .glass:
             if #available(macOS 26, *) {
-                content.glassEffect(.regular.tint(Theme.glassTint), in: shape)
+                // Behind the content, not around it. Around it, macOS renders the glass again for every
+                // change inside, and a dragged tab followed the pointer only every 53 ms.
+                content.background {
+                    Color.clear.glassEffect(.regular.tint(Theme.glassTint), in: shape)
+                }
             } else {
                 blurred(content)
             }
