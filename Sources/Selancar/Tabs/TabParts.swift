@@ -213,6 +213,13 @@ struct TabMenu: View {
             Button(isOne ? "Ask AI About This Tab" : "Ask AI About \(ids.count) Tabs") { shell.askAbout(ids) }
             Divider()
         }
+        if hasPages {
+            Button(isOne ? "Bookmark Page" : "Bookmark \(ids.count) Pages") { shell.bookmark(ids) }
+            if ids.contains(where: shell.canSleep) {
+                Button(isOne ? "Sleep Tab" : "Sleep \(ids.count) Tabs") { shell.sleep(ids) }
+            }
+            Divider()
+        }
         Button(isOne ? "Close Tab" : "Close \(ids.count) Tabs") { shell.closeTabs(ids, from: .pointer) }
         if isOne, id == store.tabs.activeID { Button("Close Other Tabs") { shell.perform(.closeOtherTabs, from: .pointer) } }
     }

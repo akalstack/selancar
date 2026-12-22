@@ -49,6 +49,12 @@ final class TabModel {
     var isPageWaiting = false
     var isPanelOpen = false
     let input = InputModel()
+    /// The page gave its memory back. How much that was, when the engine knows.
+    fileprivate(set) var saved: Int?
+    /// A picture of the page is waiting for it to come back.
+    @ObservationIgnored var hasPicture = false
+    /// Its place is in the list, but its page is not in memory.
+    var isAsleep: Bool { page == nil && place.view == .page }
 
     init(id: TabID, place: TabPlace, page: PageModel? = nil) {
         self.id = id
@@ -60,7 +66,9 @@ final class TabModel {
 /// Open tabs and their pages. State changes at once; the animation only shows it.
 @Observable
 final class BrowserStore {
-    private(set) var tabs = TabList()
+    private(set) var tabs = TabList() { didSet { didChange() } }
+    /// The profile or the private window these tabs belong to.
+    let space: Space
     /// Several tabs chosen at once. The page in view stays.
     var selection = TabSelection()
     /// The ring of the arrow keys. Someone who selects with the pointer does not need it.
@@ -77,8 +85,6 @@ final class BrowserStore {
     /// Tabs from one search or page that could be a group.
     private(set) var suggestion: TabSuggester.Suggestion?
     private(set) var models: [TabID: TabModel] = [:]
-    /// The icons of sites opened in this run. The steps of a chat show them. Nothing is fetched for that.
-    private(set) var siteIcons: [String: NSImage] = [:]
     /// True when the last change was a click on another tab: the highlight travels on its own.
     /// False when the highlight belongs to a tab that moves: it stays with the tab.
     private(set) var highlightGlides = false
@@ -91,6 +97,12 @@ final class BrowserStore {
     /// Another tab came into view, or the one in view has a different page.
     @ObservationIgnored var viewChanged: () -> Void = {}
     @ObservationIgnored var didClose: (TabID) -> Void = { _ in }
+    /// Anything that the next start should know.
+    @ObservationIgnored var didChange: () -> Void = {}
+    /// A site wants something. The window asks the person.
+    @ObservationIgnored var askPermission: (TabID, [SitePermission], String) async -> Bool = { _, _, _ in false }
+    /// AI works in this tab, or something else needs its page.
+    @ObservationIgnored var needsPage: (TabID) -> Bool = { _ in false }
     /// The same tab is in view, but other pages are beside it.
     @ObservationIgnored var splitChanged: (ActionOrigin) -> Void = { _ in }
     /// AI works in the tab that opens another one. The new one then stays behind.
@@ -103,17 +115,23 @@ final class BrowserStore {
     @ObservationIgnored var suggests = true { didSet { refreshSuggestion() } }
     @ObservationIgnored private var suggester = Preferences.load("suggester", TabSuggester())
 
-    @ObservationIgnored private let engine: any BrowserEngine
+    private var engine: any BrowserEngine { space.engine }
     @ObservationIgnored private let motion: MotionSettings
-    @ObservationIgnored private var visits: [String: Int] = [:]
-    /// Pages opened in this run, newest first. Nothing is written to the disk yet.
-    @ObservationIgnored private(set) var recentPages: [RecentPage] = []
+    /// Where sleeping pages were, to go back there.
+    @ObservationIgnored private var states: [TabID: Data] = [:]
+    /// Pages whose file is still on its way.
+    @ObservationIgnored private var downloads: [TabID: UUID] = [:]
     /// Pages with news that the interface has not taken over yet.
     @ObservationIgnored private var changed: Set<TabID> = []
 
-    init(engine: any BrowserEngine, motion: MotionSettings) {
-        self.engine = engine
+    init(space: Space, motion: MotionSettings) {
+        self.space = space
         self.motion = motion
+    }
+
+    /// For tests: nothing is kept.
+    convenience init(engine: any BrowserEngine, motion: MotionSettings) {
+        self.init(space: .temporary(engine: engine), motion: motion)
     }
 
     /// The list as it is shown.
@@ -123,12 +141,8 @@ final class BrowserStore {
     /// The page of the tab in view, also while a chat covers it.
     var activePage: PageModel? { active?.page }
 
-    /// Sites opened at least three times in this run.
-    var frequentSites: [String] {
-        visits.filter { $0.value >= 3 }.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.map(\.key)
-    }
-
     private func didChangeView() {
+        if let last = recentIDs.first, last != tabs.activeID { rememberState(of: last) }
         if !selection.isEmpty { selection.clear() }
         if let id = tabs.activeID, recentIDs.first != id {
             recentIDs.removeAll { $0 == id || tabs[$0] == nil }
@@ -139,7 +153,7 @@ final class BrowserStore {
 
     /// Also for a tab without a page: the icon its site had last.
     func icon(of id: TabID) -> NSImage? {
-        models[id]?.page?.favicon ?? tabs[id]?.url.flatMap { siteIcons[$0.siteName] }
+        models[id]?.page?.favicon ?? tabs[id]?.url.flatMap { space.icons[$0.siteName] }
     }
 
     // MARK: Opening
@@ -153,7 +167,15 @@ final class BrowserStore {
         let id = add(page, url: url, opener: opener, activate: activate, from: origin)
         prepare(id, page)
         page.load(url)
+        didLoad(url, in: id)
         return id
+    }
+
+    /// Zoom is per site, and has to be right before the first drawing.
+    private func didLoad(_ url: URL?, in id: TabID) {
+        guard let page = models[id]?.page else { return }
+        page.engine.zoom = space.sites.rules.zoom(of: url)
+        page.refresh()
     }
 
     /// Cmd+T. No page is made until there is something to show.
@@ -189,8 +211,15 @@ final class BrowserStore {
             page.linkCatcher = linkCatcher
             model.page = PageModel(engine: page)
         }
-        if let engine = model.page?.engine { prepare(engine) }
-        model.page?.engine.load(url)
+        guard let page = model.page else { return }
+        prepare(page.engine)
+        if let state = states.removeValue(forKey: id), page.url == nil, url == tabs[id]?.url {
+            page.engine.restore(state, url: url)
+        } else {
+            page.engine.load(url)
+        }
+        model.saved = nil
+        didLoad(url, in: id)
     }
 
     /// Some page that is open.
@@ -224,6 +253,25 @@ final class BrowserStore {
         model.page = nil
         end(page)
         tabs.update(id, url: nil, title: "")
+    }
+
+    /// The tabs that were open last time. Nothing loads until it is looked at.
+    func restore(_ window: SavedWindow, states: [TabID: Data]) {
+        tabs = window.tabs
+        self.states = states
+        for tab in tabs.tabs {
+            let model = TabModel(id: tab.id, place: tab.url == nil ? .newTab : .page)
+            model.hasPicture = states[tab.id] != nil
+            if let draft = window.drafts[tab.id] { model.input.text = draft }
+            models[tab.id] = model
+        }
+        if tabs.activeID == nil, let first = tabs.tabs.first { tabs.select(first.id) }
+    }
+
+    /// The window is closing for good.
+    func shutDown() {
+        models.values.compactMap(\.page).forEach(end)
+        for model in models.values { model.page = nil }
     }
 
     private func end(_ page: PageModel) {
@@ -275,6 +323,9 @@ final class BrowserStore {
             }
         }
         pages.forEach(end)
+        // Reopening one begins with its address. What it held is gone with it.
+        for id in ids { states[id] = nil }
+        Task { await space.archive.forget(ids) }
         gone.forEach(didClose)
         selection.keep(Set(tabs.tabs.map(\.id)), in: outline)
         if tabs.activeID != before { didChangeView() }
@@ -412,15 +463,101 @@ final class BrowserStore {
 
     private func id(of page: any PageEngine) -> TabID? { models.first { $0.value.page?.engine === page }?.key }
 
+    // MARK: Sleeping
+
+    /// Asks each page first, keeps where it was and a picture of it, and gives its memory back.
+    /// - Returns: How many sleep now, and the memory that was freed as far as it is known.
+    @discardableResult
+    func sleep(_ ids: [TabID]) async -> (count: Int, memory: Int) {
+        var count = 0, memory = 0
+        for id in ids where mayRest(id) {
+            guard let page = models[id]?.page else { continue }
+            let activity = await page.engine.activity()
+            guard !activity.isBusy else { continue }
+            let picture = await page.engine.snapshot()
+            // All of this took a moment, and the person may have come back meanwhile.
+            guard mayRest(id), models[id]?.page === page, let model = models[id], let url = page.url else { continue }
+            let use = page.engine.memoryUse()
+            let state = page.engine.savedState()
+            states[id] = state
+            model.hasPicture = picture != nil
+            tabs.update(id, url: url, title: page.title)
+            model.page = nil
+            model.saved = use ?? 0
+            end(page)
+            count += 1
+            memory += use ?? 0
+            await space.archive.forget([id])
+            if let state { await space.archive.keep(state: state, of: id) }
+            if let picture { await space.archive.keep(picture: picture, of: id) }
+        }
+        return (count, memory)
+    }
+
+    /// Never the page in view, one AI works on, or one whose file is still coming.
+    func mayRest(_ id: TabID) -> Bool {
+        guard let page = models[id]?.page, page.url != nil, page.failure == nil, models[id]?.place.view == .page else {
+            return false
+        }
+        let inView = tabs.split(of: tabs.activeID)?.panes ?? [tabs.activeID].compactMap { $0 }
+        let isLoading = downloads[id].map { space.downloads.list[$0]?.isRunning == true } ?? false
+        return !inView.contains(id) && !needsPage(id) && !isLoading
+    }
+
+    var loaded: Set<TabID> { Set(models.filter { $0.value.page != nil }.keys) }
+
+    func sleepUnused(_ saving: MemorySaving, _ pressure: MemoryPressure = .normal, now: Date = .now) async {
+        let units = SleepPlan.tabs(
+            in: tabs, loaded: loaded, saving: saving, rules: space.sites.rules, pressure: pressure, now: now)
+        for unit in units {
+            // A split view sleeps as a whole, or not at all.
+            var isBusy = false
+            for id in unit { if let page = models[id]?.page { isBusy = await page.engine.activity().isBusy || isBusy } }
+            if !isBusy { await sleep(unit) }
+        }
+    }
+
+    /// Of a tab that just woke up, until its page has something to show.
+    func picture(of id: TabID) async -> CGImage? {
+        guard let model = models[id], model.hasPicture else { return nil }
+        model.hasPicture = false
+        return await space.archive.picture(of: id)
+    }
+
+    /// So a crash does not lose where someone was.
+    func rememberState(of id: TabID) {
+        guard !space.isPrivate, let page = models[id]?.page, page.failure == nil, let state = page.engine.savedState() else {
+            return
+        }
+        Task { await space.archive.keep(state: state, of: id) }
+    }
+
+    /// Before Selancar quits.
+    func rememberAllStates() async {
+        guard !space.isPrivate else { return }
+        for (id, model) in models {
+            if let state = model.page?.engine.savedState() { await space.archive.keep(state: state, of: id) }
+        }
+    }
+
+    // MARK: Import
+
+    func add(_ imported: ImportedData) -> Int {
+        var count = 0
+        change(.neighbors, from: .pointer, glides: false) {
+            let ids = tabs.add(imported)
+            for id in ids { models[id] = TabModel(id: id, place: .page) }
+            count = ids.count
+        }
+        refreshSuggestion()
+        return count
+    }
+
     // MARK: News from pages
 
     private func remember(_ page: PageModel, isNew: Bool) {
         guard let url = page.url, url.host() != nil, page.failure == nil else { return }
-        let known = recentPages.firstIndex { $0.url == url }
-        if !isNew, let known { return recentPages[known].title = page.title }
-        let visits = known.map { recentPages.remove(at: $0).visits } ?? 0
-        recentPages.insert(RecentPage(url: url, title: page.title, visits: visits + 1), at: 0)
-        if recentPages.count > 200 { recentPages.removeLast() }
+        space.library.visit(url, title: page.title, isNew: isNew)
     }
 
     /// Loading reports many small steps. They reach the interface at most once per frame.
@@ -431,10 +568,11 @@ final class BrowserStore {
             guard let model = models[id], let page = model.page else { continue }
             let hadFailed = page.failure != nil
             page.refresh()
-            if let icon = page.favicon, let site = page.url?.siteName, siteIcons[site] !== icon { siteIcons[site] = icon }
+            if let icon = page.favicon, let site = page.url?.siteName { space.icons.keep(icon, for: site) }
             if tabs[id]?.url != page.url || tabs[id]?.title != page.title {
                 if let site = page.url?.siteName, site != tabs[id]?.url?.siteName, page.url?.host() != nil {
-                    visits[site, default: 0] += 1
+                    space.library.arrive(at: site)
+                    page.engine.zoom = space.sites.rules.zoom(of: page.url)
                 }
                 remember(page, isNew: tabs[id]?.url != page.url)
                 tabs.update(id, url: page.url, title: page.title)
@@ -463,6 +601,7 @@ extension BrowserStore: PageEngineDelegate {
         let id = add(
             newPage, url: newPage.state.url, opener: opener, source: source, activate: placement == .foreground && !isBehind,
             from: .pointer)
+        didLoad(newPage.state.url, in: id)
         if let opener { didOpen(id, opener) }
         if placement == .beside, !isBehind, let opener { openBeside(id, opener) }
     }
@@ -473,5 +612,17 @@ extension BrowserStore: PageEngineDelegate {
 
     func pageDidClose(_ page: any PageEngine) {
         if let id = id(of: page) { close(id, from: .pointer) }
+    }
+
+    func page(_ page: any PageEngine, asksFor permissions: [PagePermission], site: URL) async -> Bool {
+        let kinds = permissions.compactMap { SitePermission(rawValue: $0.rawValue) }
+        guard let id = id(of: page), let origin = SiteRules.origin(site), !kinds.isEmpty else { return false }
+        if let answer = space.sites.rules.answer(origin, kinds) { return answer }
+        return await askPermission(id, kinds, origin)
+    }
+
+    func page(_ page: any PageEngine, didStart download: any PageDownload) {
+        space.downloads.begin(download)
+        if let id = id(of: page) { downloads[id] = space.downloads.list.all.first?.id }
     }
 }

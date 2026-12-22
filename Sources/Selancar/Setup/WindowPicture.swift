@@ -51,19 +51,19 @@ struct WindowPicture: View {
     private func tabs(_ layout: ShellLayout) -> some View {
         let isVertical = layout.tabs == .vertical
         let area = layout.tabArea(contentWidth: 700)
-        let pins = model.hasImported ? SetupModel.samples.count : 0
+        let pins = model.arrived.count
         let pinWidth: CGFloat = isVertical ? 50 : 40
         let pinRoom = pins == 0 ? 0 : isVertical ? 0 : CGFloat(pins) * (pinWidth + 4) + 6
         let below: CGFloat = pins > 0 && isVertical ? 52 : 0
         return ZStack(alignment: .topLeading) {
-            ForEach(Array(SetupModel.samples.enumerated()), id: \.offset) { index, sample in
+            ForEach(0..<4, id: \.self) { index in
                 // They come from the side of the choices, one after the other.
-                SiteTile(name: sample.title, size: 22)
+                SiteTile(name: model.arrived.indices.contains(index) ? model.arrived[index] : "", size: 22)
                     .frame(width: pinWidth, height: isVertical ? 40 : 34)
                     .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.field))
                     .offset(x: CGFloat(index) * (pinWidth + 4))
-                    .offset(x: pins == 0 ? -260 : 0, y: pins == 0 ? 120 : 0)
-                    .opacity(pins == 0 ? 0 : 1)
+                    .offset(x: index >= pins ? -260 : 0, y: index >= pins ? 120 : 0)
+                    .opacity(index >= pins ? 0 : 1)
                     .animation(model.shell.motion.move(.setupStep)?.delay(Double(index) * 0.05), value: pins)
             }
             ForEach(0..<4, id: \.self) { index in

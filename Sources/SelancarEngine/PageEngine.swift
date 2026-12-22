@@ -1,4 +1,5 @@
 import AppKit
+import Foundation
 
 /// Everything the shell knows about a page. The engine sends a new value on every change.
 public struct PageState {
@@ -33,6 +34,24 @@ public struct PageActivity: Equatable, Sendable {
     public init() {}
 }
 
+/// What a page may ask the person for.
+public enum PagePermission: String, Sendable { case camera, microphone, location, notifications }
+
+/// What a search in the page found.
+public struct FindResult: Equatable, Sendable {
+    public var isFound: Bool
+    /// How often it is on the page. Nil when the engine does not count.
+    public var count: Int?
+    /// Which of them is marked, from 1. Nil when the engine does not know.
+    public var current: Int?
+
+    public init(isFound: Bool, count: Int? = nil, current: Int? = nil) {
+        self.isFound = isFound
+        self.count = count
+        self.current = current
+    }
+}
+
 /// Where a link opens.
 public enum LinkPlacement: Sendable {
     case foreground, background
@@ -61,6 +80,23 @@ public protocol PageEngine: AnyObject {
     /// Returns once the page has drawn itself at the size its view has now.
     func didRenderCurrentSize() async
     func activity() async -> PageActivity
+
+    /// 1 is the usual size.
+    var zoom: Double { get set }
+    /// Marks the next place with this text and scrolls there. After the last one it begins again.
+    func find(_ text: String, forward: Bool) async -> FindResult
+    /// Takes the mark away.
+    func endFind()
+    /// Shows the print dialog of macOS.
+    func printPage()
+
+    /// Where the page is: its history, how far it is scrolled, and what is typed in it, as far as the engine keeps that.
+    /// Asked before a tab sleeps or Selancar quits.
+    func savedState() -> Data?
+    /// Loads the page again as it was. Used once, instead of `load`.
+    func restore(_ state: Data, url: URL)
+    /// What the page needs right now, in bytes. Nil when nobody can tell.
+    func memoryUse() -> Int?
     /// Ends the page for good. The engine may free everything it holds.
     func close()
 }
@@ -70,10 +106,30 @@ public protocol PageEngineDelegate: AnyObject {
     /// A link or script asked for a new window. The page already exists, because scripts may need
     /// the connection to the page that opened it.
     func page(_ page: any PageEngine, didOpen newPage: any PageEngine, placement: LinkPlacement)
-    /// A script closed its own window.
+    /// A script closed its own window, or a new page turned out to be only a download.
     func pageDidClose(_ page: any PageEngine)
     /// What Selancar adds to the menu of a right click on selected text.
     func menuForSelection(in page: any PageEngine) -> [NSMenuItem]
+    /// The site wants something that needs a yes. The page waits for the answer.
+    /// - Parameter site: Its scheme, host and port.
+    func page(_ page: any PageEngine, asksFor permissions: [PagePermission], site: URL) async -> Bool
+    func page(_ page: any PageEngine, didStart download: any PageDownload)
+}
+
+/// A file on its way.
+public protocol PageDownload: AnyObject {
+    var source: URL? { get }
+    var delegate: (any PageDownloadDelegate)? { get set }
+    func cancel()
+}
+
+public protocol PageDownloadDelegate: AnyObject {
+    /// - Returns: A file that does not exist yet, or nil to stop.
+    func download(_ download: any PageDownload, placeFor name: String) async -> URL?
+    /// - Parameter total: Nil when the site does not say.
+    func download(_ download: any PageDownload, didReceive received: Int64, of total: Int64?)
+    /// - Parameter problem: Nil when the file is complete.
+    func downloadDidEnd(_ download: any PageDownload, problem: String?)
 }
 
 /// Takes a link that is held at the side of a page, before the page itself gets it.
@@ -87,7 +143,13 @@ public protocol PageLinkCatcher: AnyObject {
     func dropLink() -> Bool
 }
 
-/// Makes pages.
-public protocol BrowserEngine {
+/// Makes the pages of one profile, or of one private window. They share cookies and everything else sites keep, and
+/// nothing with the pages of another engine.
+public protocol BrowserEngine: AnyObject {
     func makePage() -> any PageEngine
+    /// Deletes what sites keep: cookies, storage and files.
+    /// - Parameter time: Nil deletes everything.
+    func clearData(since time: Date?) async
+    /// - Parameter site: Such as "example.com", with all of its parts.
+    func clearData(ofSite site: String) async
 }

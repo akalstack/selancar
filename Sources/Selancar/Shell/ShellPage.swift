@@ -1,0 +1,230 @@
+import AppKit
+import SelancarCore
+import SelancarEngine
+import SwiftUI
+
+/// What is searched in the page in view.
+@Observable
+final class FindModel {
+    var isOpen = false
+    var text = ""
+    var result: FindResult?
+    /// Goes up when the keyboard should return to the field.
+    var focus = 0
+}
+
+/// A site that wants to use something. Its page waits until there is an answer.
+struct SiteQuestion: Identifiable {
+    let id = UUID()
+    let tab: TabID
+    let kinds: [SitePermission]
+    /// Such as "https://meet.example".
+    let site: String
+    let answer: (Bool) -> Void
+
+    var name: String { URL(string: site)?.siteName ?? site }
+    var text: String { "\(name) wants to \(SitePermission.phrase(kinds))" }
+}
+
+/// What can be done with the page in view.
+extension ShellModel {
+    private var page: PageModel? { view == .page ? store.activePage : nil }
+
+    // MARK: Find
+
+    func openFind() {
+        guard page != nil else { return }
+        withAnimation(motion.move(.commandBar, from: .keyboard) ?? motion.fade) { find.isOpen = true }
+        find.focus += 1
+    }
+
+    func closeFind(returnsKeyboard: Bool = true) {
+        guard find.isOpen else { return }
+        withAnimation(motion.fade) { find.isOpen = false }
+        find.result = nil
+        if returnsKeyboard {
+            // What was found stays marked, so work goes on from there.
+            stage?.focusPage()
+        } else {
+            for model in store.models.values { model.page?.engine.endFind() }
+        }
+    }
+
+    /// The text changed: the first place from here on.
+    func findTyped() {
+        guard let engine = page?.engine else { return }
+        guard !find.text.isEmpty else {
+            engine.endFind()
+            return find.result = nil
+        }
+        look(forward: true, in: engine)
+    }
+
+    func findNext(forward: Bool) {
+        guard let engine = page?.engine else { return }
+        if find.text.isEmpty { return openFind() }
+        look(forward: forward, in: engine)
+    }
+
+    private func look(forward: Bool, in engine: any PageEngine) {
+        let text = find.text
+        Task {
+            let result = await engine.find(text, forward: forward)
+            guard text == find.text, engine === page?.engine else { return }
+            if result != find.result, let words = Self.words(for: result) { announce(words) }
+            find.result = result
+        }
+    }
+
+    static func words(for result: FindResult?) -> String? {
+        guard let result else { return nil }
+        guard result.isFound else { return "Not found" }
+        guard let count = result.count else { return nil }
+        if let current = result.current { return "\(current) of \(count)" }
+        return count >= 1000 ? "1000+" : "\(count) found"
+    }
+
+    // MARK: Zoom
+
+    func zoom(_ direction: Int) {
+        guard let url = page?.url, let zoom = space.sites.change({ $0.changeZoom(of: url, direction) }) else { return }
+        // Every tab of that site, also the one beside it.
+        for model in store.models.values where model.page?.url?.host() == url.host() { model.page?.engine.zoom = zoom }
+        let percent = "\(Int((zoom * 100).rounded())) %"
+        notify(
+            Notice(
+                text: "\(url.siteName) at \(percent)", kind: "zoom",
+                action: zoom == 1 ? nil : ("Actual Size", { [weak self] in self?.zoom(0) })))
+    }
+
+    // MARK: Bookmarks
+
+    func toggleBookmark() {
+        guard let page, let url = page.url else { return }
+        if let known = space.library.bookmarks.bookmark(of: url) {
+            space.library.shelf.change { $0.remove([known.id]) }
+            let parent = space.library.bookmarks.parent(of: known.id)
+            notify(
+                Notice(
+                    text: "Bookmark removed",
+                    action: ("Undo", { [space] in space.library.shelf.change { $0.insert([known], in: parent) } })))
+        } else {
+            let new = Bookmark(page.displayTitle, url: url)
+            space.library.shelf.change { $0.insert([new]) }
+            notify(Notice(text: "Bookmarked", action: ("Edit", { [weak self] in self?.showLibrary(.bookmark(new.id)) })))
+        }
+    }
+
+    /// Several tabs get a folder of their own.
+    func bookmark(_ ids: [TabID]) {
+        let known = Set(space.library.bookmarks.pages.compactMap(\.url))
+        let new = ids.compactMap { id -> Bookmark? in
+            guard let tab = store.tabs[id], let url = tab.url, History.remembers(url), ids.count > 1 || !known.contains(url)
+            else {
+                return nil
+            }
+            return Bookmark(tab.displayTitle, url: url)
+        }
+        guard !new.isEmpty else { return notify(Notice(text: "Already in Bookmarks")) }
+        let group = ids.first.flatMap { store.tabs[$0]?.groupID }.flatMap { store.tabs[group: $0]?.name } ?? ""
+        let items = new.count == 1 ? new : [Bookmark(folder: group.isEmpty ? "\(new.count) tabs" : group, new)]
+        space.library.shelf.change { $0.insert(items) }
+        notify(
+            Notice(
+                text: new.count == 1 ? "Bookmarked" : "Bookmarked \(new.count) pages",
+                action: ("Edit", { [weak self] in self?.showLibrary(.bookmark(items[0].id)) })))
+    }
+
+    // MARK: Permissions
+
+    /// The question for the page in view. Others wait until their tab is looked at.
+    var question: SiteQuestion? {
+        guard view == .page else { return nil }
+        let panes = store.tabs.split(of: store.tabs.activeID)?.panes ?? [store.tabs.activeID].compactMap { $0 }
+        return questions.first { panes.contains($0.tab) }
+    }
+
+    func ask(_ tab: TabID, _ kinds: [SitePermission], _ site: String) async -> Bool {
+        await withCheckedContinuation { done in
+            let question = SiteQuestion(tab: tab, kinds: kinds, site: site) { done.resume(returning: $0) }
+            withAnimation(motion.morph(.entry)) { questions.append(question) }
+            announce(question.text)
+        }
+    }
+
+    /// Remembered for the site, and can be changed in Settings. A private window forgets it.
+    func answer(_ question: SiteQuestion, _ isAllowed: Bool) {
+        guard let index = questions.firstIndex(where: { $0.id == question.id }) else { return }
+        space.sites.change { $0.set(isAllowed, question.kinds, for: question.site) }
+        withAnimation(motion.morph(.entry)) { _ = questions.remove(at: index) }
+        question.answer(isAllowed)
+    }
+
+    /// Its tab is gone. That is no answer to remember.
+    func answerQuestions(of tab: TabID, _ isAllowed: Bool) {
+        let mine = questions.filter { $0.tab == tab }
+        questions.removeAll { $0.tab == tab }
+        for question in mine { question.answer(isAllowed) }
+    }
+
+    // MARK: Sleeping
+
+    func canSleep(_ id: TabID) -> Bool { store.mayRest(id) }
+
+    /// The selected tabs. Without a selection the tab in view would sleep, and then the one before it comes into view.
+    var sleepable: [TabID] {
+        let chosen = chosenTabs.filter { store.models[$0]?.page != nil && store.models[$0]?.place.view == .page }
+        return store.tabs.tabs.count > chosen.count ? chosen : []
+    }
+
+    func sleep(_ ids: [TabID]) {
+        let inView = store.tabs.split(of: store.tabs.activeID)?.panes ?? [store.tabs.activeID].compactMap { $0 }
+        if ids.contains(where: inView.contains) {
+            let next =
+                store.recentIDs.first { !ids.contains($0) && !inView.contains($0) && store.tabs[$0] != nil }
+                ?? store.tabs.tabs.first { !ids.contains($0.id) && !inView.contains($0.id) }?.id
+            guard let next else { return }
+            store.select(next, from: .keyboard)
+        }
+        Task {
+            let result = await store.sleep(ids)
+            let left = ids.count - result.count
+            guard result.count > 0 else { return notify(Notice(text: "Still in use: it plays, records or holds text you typed")) }
+            var text = result.count == 1 ? "1 tab sleeps" : "\(result.count) tabs sleep"
+            if result.memory > 0 { text += ", \(result.memory.bytes) freed" }
+            if left > 0 { text += ". \(left) still in use" }
+            notify(Notice(text: text))
+        }
+    }
+
+    // MARK: Data of sites
+
+    func clearSiteData() {
+        guard let page, let host = page.url?.host()?.lowercased() else { return }
+        let alert = NSAlert()
+        alert.messageText = "Clear the data of \(page.url?.siteName ?? host)?"
+        alert.informativeText = "You will be signed out there. History and bookmarks stay."
+        alert.addButton(withTitle: "Clear")
+        alert.addButton(withTitle: "Cancel")
+        Task {
+            let window = (stage as? NSView)?.window
+            let answer = if let window { await alert.beginSheetModal(for: window) } else { alert.runModal() }
+            guard answer == .alertFirstButtonReturn else { return }
+            await space.engine.clearData(ofSite: host)
+            page.engine.reload()
+            notify(Notice(text: "Cleared"))
+        }
+    }
+
+    // MARK: Downloads
+
+    func downloadEnded() {
+        guard windows == nil || windows?.front === self, let download = space.downloads.last else { return }
+        switch download.state {
+        case .done:
+            notify(Notice(text: "\(download.name) is here", action: ("Show", { [space] in space.downloads.show(download) })))
+        case .failed: notify(Notice(text: "\(download.name) could not be downloaded"))
+        case .running, .cancelled: break
+        }
+    }
+}

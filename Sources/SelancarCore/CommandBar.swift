@@ -17,6 +17,7 @@ public struct CommandBarItem: Identifiable, Equatable, Sendable {
         case moveToGroup(TabGroup.ID)
         case openSettings(SettingsPlace)
         case openChat(ChatID)
+        case switchProfile(Profile.ID)
     }
 
     public var action: Action
@@ -64,6 +65,10 @@ public enum CommandBar {
         public var tabs: [BrowserTab] = []
         /// Pages opened before, newest first.
         public var pages: [RecentPage] = []
+        /// Only the ones that fit what is typed, see `bookmarks(for:in:)`.
+        public var bookmarks: [Bookmarks.Found] = []
+        /// The other profiles.
+        public var profiles: [Profile] = []
         /// Commands that can run right now.
         public var commands: [BrowserCommand] = []
         /// Groups the active tab can move to.
@@ -110,7 +115,16 @@ public enum CommandBar {
         let settings = ranked(sources.settings, query: query) { [$0.title, $0.words] }.map {
             (score: $0.score, item: CommandBarItem(action: .openSettings($0.value), title: $0.value.title, detail: "Settings"))
         }
-        let actions = stableSorted(commands + groups + (query.isEmpty ? [] : settings)) { $0.score > $1.score }.map(\.item)
+        let profiles = ranked(sources.profiles, query: query) { ["Switch to \($0.displayName)", $0.displayName + " profile"] }.map
+        {
+            (
+                score: $0.score,
+                item: CommandBarItem(
+                    action: .switchProfile($0.value.id), title: "Switch to \($0.value.displayName)", detail: "Profile")
+            )
+        }
+        let actions = stableSorted(commands + groups + (query.isEmpty ? [] : settings + profiles)) { $0.score > $1.score }.map(
+            \.item)
 
         let chats = ranked(sources.chats, query: query) { [$0.title] }.map {
             CommandBarItem(action: .openChat($0.value.id), title: $0.value.title, detail: "Chat")
@@ -119,7 +133,20 @@ public enum CommandBar {
         // What an open tab shows is listed there, and where Return goes is shown in the input.
         let listed = Set(
             sources.tabs.compactMap(\.url) + destinations.compactMap { if case .open(let url) = $0 { url } else { nil } })
-        let known = sources.pages.filter { !listed.contains($0.url) }
+        // A bookmark says more than the same page in history.
+        let bookmarks =
+            query.isEmpty
+            ? []
+            : ranked(sources.bookmarks.filter { !listed.contains($0.bookmark.url!) }, query: query) {
+                [$0.bookmark.title, $0.folder, $0.bookmark.url!.shortAddress]
+            }
+            .map {
+                CommandBarItem(
+                    action: .openPage($0.value.bookmark.url!), title: $0.value.bookmark.displayTitle,
+                    detail: $0.value.folder.isEmpty ? "Bookmark" : "Bookmark in \($0.value.folder)")
+            }
+        var seen = listed.union(sources.bookmarks.compactMap(\.bookmark.url))
+        let known = sources.pages.filter { seen.insert($0.url).inserted }
         let often = known.filter { $0.visits >= 3 }.sorted { $0.visits > $1.visits } + known.filter { $0.visits < 3 }
         let pages = ranked(often, query: query) { [$0.title, $0.url.shortAddress] }.map {
             CommandBarItem(
@@ -130,13 +157,24 @@ public enum CommandBar {
         switch mode {
         case .commands:
             let typed = destinations.map { CommandBarItem(action: .go($0), title: query, detail: $0.kind.title) }
-            let rest = query.isEmpty ? [] : Array(tabs.prefix(5)) + pages.prefix(3) + chats.prefix(3) + typed
+            let rest =
+                query.isEmpty ? [] : Array(tabs.prefix(5)) + bookmarks.prefix(3) + pages.prefix(3) + chats.prefix(3) + typed
             return Array((actions + rest).prefix(limit))
         case .address:
             // Places to go. A command is there once its name is typed.
-            let items = Array(tabs.prefix(4)) + pages.prefix(3) + chats.prefix(2) + actions.prefix(query.isEmpty ? 0 : 2)
+            let items =
+                Array(tabs.prefix(4)) + bookmarks.prefix(2) + pages.prefix(3) + chats.prefix(2)
+                + actions.prefix(query.isEmpty ? 0 : 2)
             return Array(items.prefix(visible))
         }
+    }
+
+    /// The bookmarks that fit, the best first. There can be thousands, so this runs beside the main thread.
+    public static func bookmarks(for query: String, in all: [Bookmarks.Found], limit: Int = 10) -> [Bookmarks.Found] {
+        var seen: Set<URL> = []
+        // The same page can be in two folders. The bar lists it once.
+        return ranked(all, query: query) { [$0.bookmark.title, $0.folder, $0.bookmark.url?.shortAddress ?? ""] }.lazy.map(\.value)
+            .filter { $0.bookmark.url.map { seen.insert($0).inserted } ?? false }.prefix(limit).map { $0 }
     }
 
     private static func ranked<T>(

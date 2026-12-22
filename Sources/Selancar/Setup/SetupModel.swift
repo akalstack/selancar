@@ -16,20 +16,40 @@ final class SetupModel {
     private(set) var goesForward = true
     private(set) var aiChoice: AIChoice
     let browsers = InstalledBrowser.all()
-    var browser: InstalledBrowser?
-    var brings: Set<Bring> = [.bookmarks, .history, .tabs]
-    private(set) var hasImported = false
+    private(set) var browser: InstalledBrowser?
+    /// The people who use that browser. Only shown when there are several.
+    private(set) var profiles: [ChromiumBrowser.Profile] = []
+    var profile: ChromiumBrowser.Profile?
+    var brings = Set(ImportKind.allCases)
+    let importer: Importer
+    /// Opened from Settings or the menu, for this step alone.
+    let isSingle: Bool
     @ObservationIgnored var finish: () -> Void = {}
 
-    enum Bring: String, CaseIterable, Identifiable {
-        case bookmarks = "Bookmarks", history = "History", tabs = "Open tabs", passwords = "Passwords"
-        var id: Self { self }
+    var hasImported: Bool { if case .done = importer.state { true } else { false } }
+
+    init(shell: ShellModel, only step: Step? = nil) {
+        self.shell = shell
+        isSingle = step != nil
+        importer = Importer(space: shell.space, store: shell.store)
+        if let step { self.step = step }
+        aiChoice = shell.ai.features == .all ? .all : shell.ai.features.isAllOff ? .none : .some
+        choose(browsers.first)
     }
 
-    init(shell: ShellModel) {
-        self.shell = shell
-        aiChoice = shell.ai.features == .all ? .all : shell.ai.features.isAllOff ? .none : .some
-        browser = browsers.first
+    func choose(_ next: InstalledBrowser?) {
+        guard next != browser, importer.state != .working else { return }
+        browser = next
+        profiles = []
+        profile = nil
+        importer.reset()
+        guard let chromium = next?.chromium else { return }
+        Task {
+            let found = await Importer.profiles(of: chromium)
+            guard browser == next else { return }
+            withAnimation(shell.motion.morph(.setupStep)) { profiles = found }
+            profile = found.first
+        }
     }
 
     private func move(to next: Step) {
@@ -41,16 +61,18 @@ final class SetupModel {
 
     /// The main button of a step, and Return.
     func next() {
-        if step == .bring, !hasImported { return importSample() }
+        if step == .bring, !hasImported { return bring() }
         skip()
     }
 
     func skip() {
+        if isSingle { return finish() }
         guard let next = Step(rawValue: step.rawValue + 1) else { return finish() }
         move(to: next)
     }
 
     func back() {
+        if isSingle { return }
         if let previous = Step(rawValue: step.rawValue - 1) { move(to: previous) }
     }
 
@@ -70,16 +92,34 @@ final class SetupModel {
 
     func choose(_ tabs: TabLayout) { withAnimation(shell.motion.morph(.tabLayout)) { shell.look.set(tabs) } }
 
-    /// Reads nothing from other browsers. It adds four well-known sites, to show how an import will feel.
-    static let samples: [(title: String, url: URL)] = [
-        ("Wikipedia", URL(string: "https://www.wikipedia.org")!), ("GitHub", URL(string: "https://github.com")!),
-        ("OpenStreetMap", URL(string: "https://www.openstreetmap.org")!), ("MDN", URL(string: "https://developer.mozilla.org")!),
-    ]
+    // MARK: Bringing things
 
-    private func importSample() {
-        withAnimation(shell.motion.morph(.setupStep)) { hasImported = true }
-        for sample in Self.samples { shell.store.addSleeping(sample.url, title: sample.title) }
+    /// Reads them right here, or lets the person choose the file their browser saved.
+    private func bring() {
+        guard importer.state != .working else { return }
+        guard let chromium = browser?.chromium else { return chooseFile() }
+        guard let profile, !brings.isEmpty else { return skip() }
+        Task {
+            await importer.run(chromium, profile, brings)
+            celebrate()
+        }
     }
+
+    func chooseFile() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.message = "Choose the file your other browser saved."
+        panel.prompt = "Import"
+        guard panel.runModal() == .OK, let file = panel.url else { return }
+        Task {
+            await importer.run(file)
+            celebrate()
+        }
+    }
+
+    /// The names slide into the picture.
+    private(set) var arrived: [String] = []
+    private func celebrate() { withAnimation(shell.motion.morph(.setupStep)) { arrived = importer.names } }
 
     // MARK: Keyboard
 
@@ -101,35 +141,10 @@ final class SetupModel {
             values[min(max((values.firstIndex(of: current) ?? 0) + offset, 0), values.count - 1)]
         }
         switch step {
-        case .bring: if let browser, !browsers.isEmpty { self.browser = neighbor(browsers, browser) }
+        case .bring: if let browser, !browsers.isEmpty { choose(neighbor(browsers, browser)) }
         case .ai: choose(neighbor(AIChoice.allCases, aiChoice))
         case .look: choose(neighbor(TabLayout.allCases, shell.look.tabs))
         case .welcome, .ready: break
-        }
-    }
-}
-
-/// A browser on this Mac. Only macOS is asked whether it is installed, its data is not touched.
-struct InstalledBrowser: Identifiable, Equatable {
-    let id: String
-    let name: String
-    let icon: NSImage
-
-    private static let known = [
-        "com.google.Chrome", "company.thebrowser.Browser", "company.thebrowser.dia", "com.apple.Safari",
-        "com.microsoft.edgemac", "com.brave.Browser", "org.mozilla.firefox", "app.zen-browser.zen", "com.vivaldi.Vivaldi",
-        "com.operasoftware.Opera",
-    ]
-
-    /// The default browser comes first.
-    static func all() -> [InstalledBrowser] {
-        let workspace = NSWorkspace.shared
-        let usual = workspace.urlForApplication(toOpen: URL(string: "https://example.com")!)
-        let found = known.compactMap { id in workspace.urlForApplication(withBundleIdentifier: id).map { (id, $0) } }
-        return (found.filter { $0.1 == usual } + found.filter { $0.1 != usual }).map { id, url in
-            let name = FileManager.default.displayName(atPath: url.path)
-            return InstalledBrowser(
-                id: id, name: name.hasSuffix(".app") ? String(name.dropLast(4)) : name, icon: workspace.icon(forFile: url.path))
         }
     }
 }

@@ -6,6 +6,10 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     case groupTabs, ungroupTabs, nameGroup, foldGroup
     case splitView, separatePages, movePageLeft, movePageRight, movePageUp, movePageDown, widenPage, narrowPage, equalPages
     case toggleSidebar, switchSidebarSide, toggleTabLayout, toggleTabSize
+    case newWindow, newPrivateWindow, closeWindow, toggleFullScreen
+    case toggleBookmark, showBookmarks, showHistory, showDownloads
+    case find, findNext, findPrevious, zoomIn, zoomOut, actualSize, printPage
+    case sleepTab, sleepOtherTabs, clearSiteData, clearData, importData, useAIHere
     case settings, setup
     case toggleAssistant, toggleFullChat, newChat, stopAnswer, explainSelection, rewriteSelection
 
@@ -54,6 +58,31 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .switchSidebarSide: ("Move Sidebar to Other Side", "arrow.left.arrow.right.square", nil, "left right")
         case .toggleTabLayout: ("Tabs on Top or in Sidebar", "menubar.rectangle", nil, "horizontal vertical layout")
         case .toggleTabSize: ("Compact or Comfortable Tabs", "arrow.up.and.down.text.horizontal", nil, "size small dense")
+        case .newWindow: ("New Window", "macwindow.badge.plus", Shortcut("n"), "open")
+        case .newPrivateWindow: ("New Private Window", "eyeglasses", Shortcut("n", [.shift, .command]), "incognito secret open")
+        case .closeWindow: ("Close Window", "xmark.rectangle", Shortcut("w", [.shift, .command]), "")
+        case .toggleFullScreen:
+            ("Full Screen", "arrow.up.left.and.arrow.down.right", Shortcut("f", [.control, .command]), "enter exit leave")
+        case .toggleBookmark: ("Bookmark Page or Remove Bookmark", "bookmark", Shortcut("d"), "save favorite remove star")
+        case .showBookmarks:
+            ("Show Bookmarks", "books.vertical", Shortcut("b", [.option, .command]), "library favorites folders")
+        case .showHistory: ("Show History", "clock", Shortcut("y"), "library visited pages")
+        case .showDownloads: ("Show Downloads", "arrow.down.circle", Shortcut("j", [.shift, .command]), "library files")
+        case .find: ("Find in Page…", "doc.text.magnifyingglass", Shortcut("f"), "search text")
+        case .findNext: ("Find Next", "chevron.down", Shortcut("g"), "search again")
+        case .findPrevious: ("Find Previous", "chevron.up", Shortcut("g", [.shift, .command]), "search again back")
+        case .zoomIn: ("Zoom In", "plus.magnifyingglass", Shortcut("="), "larger bigger text size")
+        case .zoomOut: ("Zoom Out", "minus.magnifyingglass", Shortcut("-"), "smaller text size")
+        case .actualSize: ("Actual Size", "1.magnifyingglass", Shortcut("0"), "zoom reset normal 100")
+        case .printPage: ("Print…", "printer", Shortcut("p"), "pdf paper")
+        case .sleepTab: ("Sleep Tab", "moon", nil, "memory unload suspend")
+        case .sleepOtherTabs: ("Sleep Other Tabs", "moon.zzz", nil, "memory unload suspend free")
+        case .clearSiteData: ("Clear Data of This Site", "eraser", nil, "cookies storage delete sign out")
+        case .clearData:
+            ("Clear Browsing Data…", "trash", Shortcut("delete", [.shift, .command]), "history cookies delete privacy")
+        case .importData:
+            ("Import from Another Browser…", "square.and.arrow.down", nil, "chrome edge brave safari firefox bookmarks")
+        case .useAIHere: ("Use AI in This Window", "sparkles", nil, "chat allow turn on")
         case .settings: ("Settings", "gearshape", Shortcut(","), "preferences options")
         case .setup: ("Show Setup Again", "slider.horizontal.3", nil, "welcome import")
         case .toggleAssistant: ("Open or Close AI Panel", "sidebar.right", Shortcut("e"), "chat assistant")
@@ -83,22 +112,29 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
 
     /// For the list of shortcuts in Settings.
     public enum Section: String, CaseIterable, Sendable {
-        case tabs = "Tabs", groups = "Groups", split = "Split view", page = "Page", window = "Window", chat = "Chat"
+        case tabs = "Tabs", groups = "Groups", split = "Split view", page = "Page", library = "Library", window = "Window", chat =
+            "Chat"
     }
 
     public var section: Section {
         switch self {
         case .newTab, .closeTab, .closeOtherTabs, .reopenTab, .nextTab, .previousTab, .focusTabs, .togglePin, .toggleApp,
             .moveTabUp,
-            .moveTabDown:
+            .moveTabDown, .sleepTab, .sleepOtherTabs:
             .tabs
         case .groupTabs, .ungroupTabs, .nameGroup, .foldGroup: .groups
         case .splitView, .separatePages, .movePageLeft, .movePageRight, .movePageUp, .movePageDown, .widenPage, .narrowPage,
             .equalPages:
             .split
-        case .openAddress, .back, .forward, .reload, .copyAddress: .page
-        case .openCommands, .toggleSidebar, .switchSidebarSide, .toggleTabLayout, .toggleTabSize, .settings, .setup: .window
-        case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer, .explainSelection, .rewriteSelection: .chat
+        case .openAddress, .back, .forward, .reload, .copyAddress, .toggleBookmark, .find, .findNext, .findPrevious, .zoomIn,
+            .zoomOut,
+            .actualSize, .printPage, .clearSiteData:
+            .page
+        case .showBookmarks, .showHistory, .showDownloads, .clearData, .importData: .library
+        case .newWindow, .newPrivateWindow, .closeWindow, .toggleFullScreen, .openCommands, .toggleSidebar, .switchSidebarSide,
+            .toggleTabLayout, .toggleTabSize, .settings, .setup:
+            .window
+        case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer, .explainSelection, .rewriteSelection, .useAIHere: .chat
         }
     }
 }
@@ -137,13 +173,21 @@ public enum ToolbarButton: String, CaseIterable, Sendable, Identifiable {
 
 /// A place in Settings that the command bar can open.
 public enum SettingsPlace: String, CaseIterable, Sendable {
-    case tabs, sidebar, earlier, appearance, toolbar, shortcuts, motion, ai
+    case tabs, sidebar, earlier, sleep, privacy, permissions, profiles, start, downloads, importing, appearance, toolbar,
+        shortcuts, motion, ai
 
     public var title: String {
         switch self {
         case .tabs: "Tabs"
         case .sidebar: "Sidebar"
         case .earlier: "Earlier Tabs"
+        case .sleep: "Memory Saving"
+        case .privacy: "Clear Browsing Data"
+        case .permissions: "Site Permissions"
+        case .profiles: "Profiles"
+        case .start: "When Selancar Starts"
+        case .downloads: "Downloads Folder"
+        case .importing: "Import and Updates from Chrome"
         case .appearance: "Light and Dark"
         case .toolbar: "Toolbar Buttons"
         case .shortcuts: "Shortcuts"
@@ -157,6 +201,13 @@ public enum SettingsPlace: String, CaseIterable, Sendable {
         case .tabs: "layout horizontal vertical size compact groups"
         case .sidebar: "left right hide width"
         case .earlier: "unused days tidy"
+        case .sleep: "sleeping tabs ram awake unload"
+        case .privacy: "history cookies delete site data"
+        case .permissions: "camera microphone location notifications allow block"
+        case .profiles: "work personal account"
+        case .start: "launch restore session last tabs"
+        case .downloads: "save files ask where"
+        case .importing: "bookmarks history edge brave safari firefox sync"
         case .appearance: "theme color appearance"
         case .toolbar: "customize"
         case .shortcuts: "keyboard keys hotkeys"

@@ -120,6 +120,19 @@ private struct Buttons: View {
     var body: some View {
         HStack(spacing: 8) {
             // The arrow itself stands on the left edge of the words above.
+            if !model.isSingle { way }
+            Spacer()
+            if model.step != .ready, !(model.step == .bring && model.hasImported) {
+                QuietButton(title: model.isSingle ? "Cancel" : "Skip") { model.skip() }
+            }
+            MainButton(title: title) { model.next() }
+                .disabled(model.importer.state == .working)
+        }
+    }
+
+    /// Back, and how far it is.
+    private var way: some View {
+        HStack(spacing: 8) {
             IconButton(symbol: "chevron.left", label: "Back", iconSize: 12) { model.back() }.padding(.leading, -11)
             HStack(spacing: 5) {
                 ForEach(SetupModel.Step.allCases.dropFirst(), id: \.self) { step in
@@ -129,17 +142,15 @@ private struct Buttons: View {
             }
             .accessibilityElement()
             .accessibilityLabel("Step \(model.step.rawValue) of 4")
-            Spacer()
-            if model.step != .ready, !(model.step == .bring && model.hasImported) {
-                QuietButton(title: "Skip") { model.skip() }
-            }
-            MainButton(title: title) { model.next() }
         }
     }
 
     private var title: String {
         switch model.step {
-        case .bring: model.hasImported ? "Continue" : "Import sample"
+        case .bring:
+            model.hasImported
+                ? (model.isSingle ? "Done" : "Continue")
+                : model.importer.state == .working ? "Importing…" : model.browser?.chromium == nil ? "Choose File…" : "Import"
         case .ready: "Start browsing"
         default: "Continue"
         }
@@ -251,39 +262,75 @@ private struct BringStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            StepText(
-                title: model.hasImported ? "This is how it will feel" : "Bring your things",
-                detail: "A demo for now: nothing is read from your other browsers. It adds four sample sites to the sidebar.")
-            FadingScroll {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(model.browsers) { browser in
-                        Choice(title: browser.name, isChosen: browser == model.browser, height: 42) {
-                            model.browser = browser
-                        } icon: {
-                            Image(nsImage: browser.icon).resizable().frame(width: 24, height: 24)
-                        }
-                    }
-                    HStack(spacing: 6) {
-                        ForEach(SetupModel.Bring.allCases) { item in
-                            let isOn = model.brings.contains(item)
-                            Button {
-                                if isOn { model.brings.remove(item) } else { model.brings.insert(item) }
-                            } label: {
-                                Text(item.rawValue).font(.system(size: 12, weight: .medium))
-                                    .foregroundStyle(isOn ? Theme.accent : Theme.quiet)
-                                    .padding(.horizontal, 9).frame(height: 26)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                            .fill(isOn ? Theme.accent.opacity(0.13) : Theme.field))
+            StepText(title: title, detail: detail)
+            if !model.hasImported {
+                FadingScroll {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(model.browsers) { browser in
+                            Choice(title: browser.name, isChosen: browser == model.browser, height: 42) {
+                                withAnimation(model.shell.motion.morph(.setupStep)) { model.choose(browser) }
+                            } icon: {
+                                Image(nsImage: browser.icon).resizable().frame(width: 24, height: 24)
+                            } more: {
+                                more(browser)
                             }
-                            .buttonStyle(PressStyle(scale: 0.96))
-                            .accessibilityAddTraits(isOn ? .isSelected : [])
+                        }
+                        if case .problem(let text) = model.importer.state {
+                            Text(text).font(.system(size: 12)).foregroundStyle(Theme.warning)
+                                .fixedSize(horizontal: false, vertical: true).padding(.top, 6)
                         }
                     }
-                    .padding(.top, 8)
                 }
+                .disabled(model.importer.state == .working)
             }
         }
+    }
+
+    private var title: String { model.hasImported ? "Your things are here" : "Bring your things" }
+
+    private var detail: String {
+        if case .done(let text) = model.importer.state { return text + ". Everything stays on this Mac." }
+        return "From another browser on this Mac. Nothing is changed there, and nothing leaves your Mac."
+    }
+
+    /// What to bring, or how to get a file.
+    @ViewBuilder private func more(_ browser: InstalledBrowser) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if browser.chromium == nil {
+                Text(browser.guide).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                if model.profiles.count > 1 {
+                    HStack(spacing: 8) {
+                        Text("Profile").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+                        Picker("Profile", selection: Bindable(model).profile) {
+                            ForEach(model.profiles) { Text($0.name).tag(ChromiumBrowser.Profile?.some($0)) }
+                        }
+                        .labelsHidden().controlSize(.small).fixedSize()
+                    }
+                }
+                HStack(spacing: 6) {
+                    ForEach(ImportKind.allCases) { item in
+                        let isOn = model.brings.contains(item)
+                        Button {
+                            if isOn { model.brings.remove(item) } else { model.brings.insert(item) }
+                        } label: {
+                            Text(item.title).font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(isOn ? Theme.accent : Theme.quiet)
+                                .padding(.horizontal, 9).frame(height: 26)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .fill(isOn ? Theme.accent.opacity(0.13) : Theme.field))
+                        }
+                        .buttonStyle(PressStyle(scale: 0.96))
+                        .accessibilityAddTraits(isOn ? .isSelected : [])
+                    }
+                }
+                Text("Passwords come later.").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+            }
+        }
+        .padding(.horizontal, 13).padding(.bottom, 13)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

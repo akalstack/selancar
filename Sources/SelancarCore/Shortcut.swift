@@ -74,7 +74,7 @@ public struct Shortcut: Hashable, Sendable {
         Shortcut("q"), Shortcut("h"), Shortcut("h", [.option, .command]), Shortcut("m"), Shortcut("z"),
         Shortcut("z", [.shift, .command]),
         Shortcut("x"), Shortcut("c"), Shortcut("v"), Shortcut("v", [.shift, .command]), Shortcut("a"), Shortcut("tab"),
-        Shortcut("space"), Shortcut("space", [.control]), Shortcut("f", [.control, .command]),
+        Shortcut("space"), Shortcut("space", [.control]),
         Shortcut("q", [.control, .command]),
         Shortcut("3", [.shift, .command]), Shortcut("4", [.shift, .command]), Shortcut("5", [.shift, .command]),
         Shortcut("m", [.option, .command]),

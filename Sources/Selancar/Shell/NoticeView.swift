@@ -34,7 +34,7 @@ struct NoticeArea: View {
                             }
                         }
                     }
-                    .id(notice.id)
+                    .id(notice.kind ?? notice.id.uuidString)
                     .transition(.opacity)
                 } else if let agent = shell.agentBar {
                     AIItem(.browsing, "watching", shell.ai) {

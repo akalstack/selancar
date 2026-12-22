@@ -2,15 +2,17 @@ import SelancarCore
 import SwiftUI
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case general, tabs, shortcuts, ai
+    case general, tabs, privacy, profiles, shortcuts, ai
     var id: Self { self }
 
     /// What the command bar found is on one of these.
     init(_ place: SettingsPlace) {
         self =
             switch place {
-            case .tabs, .sidebar, .earlier: .tabs
-            case .appearance, .toolbar, .motion: .general
+            case .tabs, .sidebar, .earlier, .sleep: .tabs
+            case .privacy, .permissions: .privacy
+            case .profiles: .profiles
+            case .appearance, .toolbar, .motion, .start, .downloads, .importing: .general
             case .shortcuts: .shortcuts
             case .ai: .ai
             }
@@ -21,6 +23,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 
 struct SettingsView: View {
     let shell: ShellModel
+    let center: WindowCenter
 
     var body: some View {
         @Bindable var shell = shell
@@ -32,21 +35,26 @@ struct SettingsView: View {
             .padding(.top, 16).padding(.bottom, 6)
             Form {
                 switch shell.settingsPage {
-                case .general: GeneralSettings(shell: shell)
-                case .tabs: TabSettings(look: shell.look)
+                case .general: GeneralSettings(shell: shell, center: center)
+                case .tabs:
+                    TabSettings(look: shell.look)
+                    SleepSettings(look: shell.look, sites: shell.space.sites)
+                case .privacy: PrivacySettings(shell: shell, center: center)
+                case .profiles: ProfileSettings(shell: shell, center: center)
                 case .shortcuts: ShortcutSettings(shell: shell)
                 case .ai: AISettingsView(shell: shell)
                 }
             }
             .formStyle(.grouped)
         }
-        .frame(width: 480, height: 600)
+        .frame(width: 520, height: 600)
         .tint(Theme.accent)
     }
 }
 
 private struct GeneralSettings: View {
     let shell: ShellModel
+    let center: WindowCenter
 
     var body: some View {
         @Bindable var motion = shell.motion
@@ -56,6 +64,7 @@ private struct GeneralSettings: View {
                 ForEach(Appearance.allCases) { Text($0.rawValue.capitalized).tag($0) }
             }
         }
+        EverydaySettings(shell: shell, center: center)
         Section {
             ForEach(ToolbarButton.allCases) { button in
                 Toggle(isOn: Binding(get: { look.toolbar.contains(button) }, set: { look.set(button, $0) })) {
@@ -86,7 +95,7 @@ private struct GeneralSettings: View {
             .modifier(SettingsFooter())
         }
         Section {
-            LabeledContent("Setup and import") { Button("Show Setup Again") { shell.openSetup() } }
+            LabeledContent("Setup") { Button("Show Setup Again") { shell.openSetup() } }
         }
     }
 }
@@ -170,7 +179,9 @@ private struct ShortcutSettings: View {
 
     /// Without AI there are no commands for it.
     private func commands(_ section: BrowserCommand.Section) -> [BrowserCommand] {
-        BrowserCommand.allCases.filter { $0.section == section && $0.feature.map(shell.ai.isOn) ?? true }
+        BrowserCommand.allCases.filter {
+            $0.section == section && $0.feature.map(shell.ai.isOn) ?? true && ($0 != .useAIHere || !shell.ai.features.isAllOff)
+        }
     }
 
     private func row(_ command: BrowserCommand) -> some View {

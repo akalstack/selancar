@@ -45,6 +45,14 @@ protocol ShellStage: AnyObject {
 @Observable
 final class ShellModel {
     let store: BrowserStore
+    var space: Space { store.space }
+    /// Find in the page in view.
+    let find = FindModel()
+    /// Sites that wait for a yes or a no, the first one first.
+    var questions: [SiteQuestion] = []
+    /// The other windows and profiles. Nil in tests.
+    @ObservationIgnored weak var windows: WindowCenter?
+    @ObservationIgnored private var pressure: (any DispatchSourceMemoryPressure)?
     let motion: MotionSettings
     let ai: AISettings
     let look: LookSettings
@@ -59,6 +67,7 @@ final class ShellModel {
     /// The hidden sidebar lies over the page right now.
     private(set) var isPeeking = false
     var notice: Notice?
+    @ObservationIgnored var notices = 0
     var settingsPage = SettingsPage.general
     /// A tab or a page is held. Escape puts it back.
     @ObservationIgnored var cancelHold: (() -> Void)?
@@ -87,10 +96,13 @@ final class ShellModel {
     @ObservationIgnored var showSettings: () -> Void = {}
     @ObservationIgnored var showSettingsQuietly: () -> Void = {}
     @ObservationIgnored var openSetup: () -> Void = {}
+    /// Only the step of setup that brings things.
+    @ObservationIgnored var openImport: () -> Void = {}
     @ObservationIgnored var closeWindow: () -> Void = {}
+    @ObservationIgnored var toggleFullScreen: () -> Void = {}
+    @ObservationIgnored var showLibrary: (LibraryPage) -> Void = { _ in }
     /// The menu bar and the window title follow these.
     @ObservationIgnored var didChangeAI: () -> Void = {}
-    @ObservationIgnored var didChangeShortcuts: () -> Void = {}
 
     init(
         store: BrowserStore, motion: MotionSettings, ai: AISettings = AISettings(), look: LookSettings = LookSettings(),
@@ -102,34 +114,56 @@ final class ShellModel {
         self.ai = ai
         self.look = look
         self.makeAssistant = makeAssistant
-        store.openNewTab(from: .keyboard)
+        if store.tabs.tabs.isEmpty { store.openNewTab(from: .keyboard) }
+        lastID = store.tabs.activeID
         store.viewChanged = { [unowned self] in tabCameIntoView() }
         store.didClose = { [unowned self] in
             chats?.core?.didClose($0)
             chats?.detach($0)
+            answerQuestions(of: $0, false)
         }
         store.selectionMenu = { [unowned self] in selectionMenu() }
         store.keepsBehind = { [unowned self] tab in center?.hands.chat(using: tab) != nil }
         store.didOpen = { [unowned self] in center?.hands.pageOpened($0, from: $1) }
+        store.askPermission = { [unowned self] in await ask($0, $1, $2) }
+        store.needsPage = { [unowned self] id in
+            chats?.model(of: id)?.isRunning == true || chats?.presences[id] != nil || center?.hands.chat(using: id) != nil
+        }
+        space.downloads.began.listen(self) { [unowned self] in stage?.arrange(motion.layerSpring(.slide)) }
+        space.downloads.ended.listen(self) { [unowned self] in downloadEnded() }
         store.openBeside = { [unowned self] in openBeside($0, $1) }
         store.splitChanged = { [unowned self] origin in
             store.wakeActive()
             stage?.arrange(motion.layerSpring(.makeRoom, from: origin))
         }
-        ai.didChange = { [unowned self] in applyAI() }
-        look.didChangeTabs = { [unowned self] in
+        ai.didChange.listen(self) { [unowned self] in applyAI() }
+        look.didChangeTabs.listen(self) { [unowned self] in
             isPeeking = false
             stage?.arrange(motion.layerSpring(.tabLayout))
         }
-        look.glide = { [unowned self] change in list.glide(self, change) }
-        look.didChangeFrame = { [unowned self] in
+        look.glide = { [weak self] change in if let self { list.glide(self, change) } else { change() } }
+        look.didChangeFrame.listen(self) { [unowned self] in
             if isSidebarOpen { isPeeking = false }
             stage?.arrange(motion.layerSpring(.tabLayout))
         }
-        look.didChangeShortcuts = { [unowned self] in didChangeShortcuts() }
-        look.didChangeEarlier = { [unowned self] in tidyUp() }
+        look.didChangeEarlier.listen(self) { [unowned self] in tidyUp() }
         tidyUp()
+        startSleeping()
         applyAI()
+    }
+
+    /// The window closes. Nothing may keep a page or a question alive.
+    func shutDown() {
+        tidying?.cancel()
+        sleeping?.cancel()
+        pressure?.cancel()
+        for question in questions { question.answer(false) }
+        questions = []
+        endingAI = Task {
+            await endAI()
+            chats = nil
+        }
+        store.shutDown()
     }
 
     // MARK: The tab in view
@@ -143,13 +177,16 @@ final class ShellModel {
     func layout(in window: CGSize) -> ShellLayout {
         ShellLayout(
             window: window, tabs: look.tabs, isSidebarOpen: isSidebarOpen, isSidebarPeeking: isPeeking, side: look.side,
-            sidebarWidth: look.sidebarWidth, tabSize: look.tabSize, toolbarButtons: toolbarButtons.count,
+            sidebarWidth: look.sidebarWidth, tabSize: look.tabSize, toolbarButtons: toolbarButtons.count + extraButtons,
             hasSidebarButton: look.toolbar.contains(.sidebar), isAssistantOpen: tab?.isPanelOpen ?? false,
             hasAssistant: ai.isOn(.chat), view: view, hasPage: tab?.page != nil, isFullScreen: isFullScreen)
     }
 
     /// The buttons before the address bar. The one for the sidebar has its own place.
     var toolbarButtons: [ToolbarButton] { ToolbarButton.allCases.filter { $0 != .sidebar && look.toolbar.contains($0) } }
+
+    /// The profile before them, and downloads after them, when there is something to show.
+    private var extraButtons: Int { (SpaceBadge.isShown(self) ? 1 : 0) + (space.downloads.isUsed ? 1 : 0) }
 
     // MARK: Earlier
 
@@ -167,11 +204,34 @@ final class ShellModel {
         }
     }
     @ObservationIgnored private var tidying: Task<Void, Never>?
+    @ObservationIgnored private var sleeping: Task<Void, Never>?
+
+    /// Looks once a minute for tabs that may sleep, and at once when macOS runs out of memory.
+    private func startSleeping() {
+        sleeping = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60), tolerance: .seconds(20))
+                guard !Task.isCancelled, let self else { return }
+                await store.sleepUnused(look.memorySaving)
+                if let id = store.tabs.activeID { store.rememberState(of: id) }
+            }
+        }
+        let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
+        source.setEventHandler { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, let event = self.pressure?.data else { return }
+                Task { await self.store.sleepUnused(self.look.memorySaving, event.contains(.critical) ? .critical : .short) }
+            }
+        }
+        source.activate()
+        pressure = source
+    }
 
     /// Switching tabs is instant, also halfway through a movement. The keyboard goes where the person works next.
     private func tabCameIntoView() {
         if bar.isOpen { shutBar(from: .keyboard) }
         picker.close()
+        if find.isOpen { closeFind(returnsKeyboard: false) }
         store.wakeActive()
         // Pages side by side share one side panel.
         if let lastID, let id = store.tabs.activeID, id != lastID, store.tabs.split(of: id)?.contains(lastID) == true {
@@ -222,6 +282,18 @@ final class ShellModel {
 
     /// The core of an AI that was turned off comes to its end.
     @ObservationIgnored private(set) var closing: Task<Void, Never>?
+
+    /// The window is closing for good, and its AI with it.
+    @ObservationIgnored private(set) var endingAI: Task<Void, Never>?
+
+    /// AI comes from another window. Only one core may have the chats at a time.
+    func waitForAI(of other: ShellModel) {
+        let before = closing, last = [other.closing, other.endingAI]
+        closing = Task {
+            await before?.value
+            for task in last { await task?.value }
+        }
+    }
 
     /// Selancar quits. Chats are saved and AI programs end.
     func endAI() async {
@@ -390,7 +462,7 @@ final class ShellModel {
     // MARK: The input of a tab
 
     func destinations(for text: String) -> [Destination] {
-        EnterRouting.destinations(for: text, frequentSites: store.frequentSites, allowsAI: ai.isOn(.chat))
+        EnterRouting.destinations(for: text, frequentSites: space.library.frequentSites, allowsAI: ai.isOn(.chat))
     }
 
     /// Where Enter goes from the new tab right now. Nil while there is nothing to send.
@@ -499,7 +571,11 @@ final class ShellModel {
         let others = store.tabs.tabs.filter { $0.id != store.tabs.activeID && $0.url != nil }
         var sources = CommandBar.Sources()
         sources.tabs = others.sorted { order[$0.id, default: .max] < order[$1.id, default: .max] }
-        sources.pages = store.recentPages.filter { $0.url != store.activePage?.url }
+        let library = space.library, found = library.matches
+        let isFound = found.query == query.trimmingCharacters(in: .whitespacesAndNewlines) || !query.isEmpty
+        sources.pages = ((isFound ? found.pages : []) + library.recent).filter { $0.url != store.activePage?.url }
+        sources.bookmarks = isFound ? found.bookmarks : []
+        sources.profiles = windows?.otherProfiles(than: space) ?? []
         sources.commands = BrowserCommand.allCases.filter { $0 != .openCommands && isAvailable($0) }
         sources.groups = store.tabs.groups.filter { $0.id != store.tabs.active?.groupID }
         sources.settings = SettingsPlace.allCases.filter { $0 != .ai || !ai.features.isAllOff }
@@ -540,7 +616,7 @@ final class ShellModel {
             closeBar(from: origin)
             if view == .start { tab?.input.clear() }
             usage.use(command)
-            Preferences.save(usage, "usage")
+            if !space.isPrivate { Preferences.save(usage, "usage") }
             perform(command, from: origin)
         case .moveToGroup(let id):
             closeBar(from: origin)
@@ -549,6 +625,9 @@ final class ShellModel {
         case .openSettings(let place):
             closeBar(from: origin)
             openSettings(place)
+        case .switchProfile(let id):
+            closeBar(from: origin)
+            windows?.show(id)
         }
     }
 
@@ -658,8 +737,16 @@ final class ShellModel {
         case .movePageUp: movedPage(.top) != nil
         case .movePageDown: movedPage(.bottom) != nil
         case .widenPage, .narrowPage, .equalPages: split != nil
+        case .find, .findNext, .findPrevious, .printPage: page != nil && page?.failure == nil
+        case .zoomIn, .zoomOut, .actualSize, .clearSiteData: page?.url?.host() != nil
+        case .toggleBookmark: page?.url.map(History.remembers) == true
+        case .sleepTab: !sleepable.isEmpty
+        case .sleepOtherTabs: !SleepPlan.others(in: store.tabs, loaded: store.loaded).isEmpty
+        case .useAIHere: windows?.canMoveAI(to: self) == true
+        case .newWindow, .newPrivateWindow: windows != nil
         case .switchSidebarSide: look.tabs == .vertical
-        case .newTab, .openAddress, .openCommands, .focusTabs, .toggleTabLayout, .toggleTabSize, .settings, .setup,
+        case .closeWindow, .toggleFullScreen, .showBookmarks, .showHistory, .showDownloads, .clearData, .importData, .newTab,
+            .openAddress, .openCommands, .focusTabs, .toggleTabLayout, .toggleTabSize, .settings, .setup,
             .toggleAssistant, .newChat:
             true
         }
@@ -719,6 +806,27 @@ final class ShellModel {
         case .setup: openSetup()
         case .toggleAssistant: toggleAssistant(from: origin)
         case .toggleFullChat: view == .chat ? showPage(from: origin) : showFullChat(from: origin)
+        case .find: openFind()
+        case .findNext: findNext(forward: true)
+        case .findPrevious: findNext(forward: false)
+        case .zoomIn: zoom(1)
+        case .zoomOut: zoom(-1)
+        case .actualSize: zoom(0)
+        case .printPage: store.activePage?.engine.printPage()
+        case .toggleBookmark: toggleBookmark()
+        case .showBookmarks: showLibrary(.bookmarks)
+        case .showHistory: showLibrary(.history)
+        case .showDownloads: showLibrary(.downloads)
+        case .sleepTab: sleep(sleepable)
+        case .sleepOtherTabs: sleep(SleepPlan.others(in: store.tabs, loaded: store.loaded))
+        case .clearSiteData: clearSiteData()
+        case .clearData: openSettings(.privacy)
+        case .importData: openImport()
+        case .useAIHere: windows?.moveAI(to: self)
+        case .newWindow: windows?.open(space.isPrivate ? nil : space.profile)
+        case .newPrivateWindow: windows?.openPrivate(from: space)
+        case .closeWindow: closeWindow()
+        case .toggleFullScreen: toggleFullScreen()
         case .newChat: newChat()
         case .stopAnswer: stopAnswer()
         case .explainSelection: explainSelection()

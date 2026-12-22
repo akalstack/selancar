@@ -18,8 +18,30 @@ final class AICenter {
         var isTemporary = false
 
         static var ofThePerson: Home {
-            let support = URL.applicationSupportDirectory.appending(path: "Selancar/AI")
+            let support = AppFolders.root.appending(path: "AI")
             return Home(folder: support, keys: KeychainKeys())
+        }
+
+        nonisolated private static let privateName = "selancar-private-"
+
+        /// For a private window. It is gone with the window.
+        static func ofPrivateWindow() -> Home {
+            var home = temporary()
+            home.folder = FileManager.default.temporaryDirectory.appending(
+                path: "\(privateName)\(ProcessInfo.processInfo.processIdentifier)-\(UUID().uuidString)")
+            return home
+        }
+
+        /// After a crash such a folder is still there.
+        static func removeLeftovers() {
+            Task.detached {
+                let files = FileManager.default, folder = files.temporaryDirectory
+                for name in (try? files.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasPrefix(privateName) {
+                    let process = name.dropFirst(privateName.count).split(separator: "-").first.flatMap { Int32($0) }
+                    if let process, kill(process, 0) == 0 { continue }
+                    try? files.removeItem(at: folder.appending(path: name))
+                }
+            }
         }
 
         static func temporary(api: String? = nil) -> Home {
@@ -34,6 +56,7 @@ final class AICenter {
     @ObservationIgnored private(set) var hands: BrowserHands!
     @ObservationIgnored private(set) var engine: Engine?
     @ObservationIgnored private var opening: Task<Engine, any Error>?
+    @ObservationIgnored private var isClosed = false
     @ObservationIgnored var heard: (String, [ChatEvent]) -> Void = { _, _ in }
 
     /// Who can answer, in the order of the list. Remembered from the last time, so the list is there at once.
@@ -57,6 +80,9 @@ final class AICenter {
     // MARK: On and off
 
     func open() async throws -> Engine {
+        guard !isClosed else { throw CancellationError() }
+        // The window may close while this waits.
+        let shell = shell
         if let engine { return engine }
         if let opening { return try await opening.value }
         let closing = shell.closing
@@ -74,6 +100,7 @@ final class AICenter {
         do {
             let engine = try await task.value
             // Turned off while it was opening.
+            guard !isClosed else { throw CancellationError() }
             guard shell.ai.isOn(.chat) else {
                 await engine.shutDown()
                 throw CancellationError()
@@ -109,7 +136,10 @@ final class AICenter {
 
     /// Everything stops, and nothing of AI is left running.
     func close() async {
-        guard let engine else { return }
+        isClosed = true
+        // Whoever comes next may open the same folder, so one that is still opening ends first.
+        let last: Engine? = if let engine { engine } else { try? await opening?.value }
+        guard let engine = last else { return }
         self.engine = nil
         hands.stop()
         if var settings = try? await engine.settings() {

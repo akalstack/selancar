@@ -289,7 +289,7 @@ struct SiteIcon: View {
     let store: BrowserStore
 
     var body: some View {
-        if let icon = store.siteIcons[site] {
+        if let icon = store.space.icons[site] {
             Image(nsImage: icon).resizable().interpolation(.high).scaledToFit().frame(width: size, height: size)
                 .accessibilityHidden(true)
         } else {

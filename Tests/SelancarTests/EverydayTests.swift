@@ -1,0 +1,226 @@
+import AppKit
+import SelancarCore
+import SelancarEngine
+import Testing
+
+@testable import Selancar
+
+extension AppTests {
+    /// Sleeping, bookmarks, zoom, questions of sites, private windows and what a restart brings back.
+    @Suite struct EverydayTests {
+        private let shell: ShellModel
+        private let window: BrowserWindow
+        private var store: BrowserStore { shell.store }
+
+        init() {
+            Preferences.useScratch()
+            _ = BrowserApplication.shared
+            let motion = MotionSettings()
+            motion.override(.reduced)
+            shell = ShellModel(store: BrowserStore(engine: BlankEngine(), motion: motion), motion: motion)
+            window = BrowserWindow(shell: shell)
+            window.setContentSize(CGSize(width: 1200, height: 800))
+        }
+
+        @discardableResult
+        private func open(_ count: Int, _ site: String = "site") -> [TabID] {
+            (0..<count).map { store.open(URL(string: "https://\(site)\($0).example/")!, from: .keyboard) }
+        }
+
+        private func page(_ id: TabID) -> BlankPage? { store.models[id]?.page?.engine as? BlankPage }
+
+        /// News of pages arrive a moment later.
+        private func settle() async { try? await Task.sleep(for: .milliseconds(60)) }
+
+        // MARK: Sleeping
+
+        @Test func `a tab sleeps, says what it saved, and comes back where it was`() async throws {
+            let ids = open(3)
+            await settle()
+            page(ids[0])?.place = Data("part 7".utf8)
+            let result = await store.sleep([ids[0], ids[2]])
+            #expect(result.count == 1 && result.memory == 50_000_000, "the one in view stays awake")
+            let model = try #require(store.models[ids[0]])
+            #expect(model.isAsleep && model.saved == 50_000_000)
+            #expect(store.tabs[ids[0]]?.url?.host() == "site0.example", "it keeps its place in the list")
+            store.select(ids[0], from: .keyboard)
+            #expect(page(ids[0])?.place == Data("part 7".utf8) && model.saved == nil)
+        }
+
+        @Test func `pages that are in use do not sleep`() async {
+            let ids = open(4)
+            await settle()
+            page(ids[0])?.activityNow.isPlayingMedia = true
+            page(ids[1])?.activityNow.hasUnsentText = true
+            store.needsPage = { $0 == ids[2] }
+            #expect(await store.sleep(ids).count == 0)
+        }
+
+        @Test func `when memory runs short unused tabs sleep at once, and never when it is off`() async {
+            let ids = open(4)
+            await settle()
+            await store.sleepUnused(.off, .critical)
+            #expect(store.loaded.count == store.tabs.tabs.filter { store.models[$0.id]?.page != nil }.count)
+            await store.sleepUnused(.balanced, now: .now.addingTimeInterval(120))
+            #expect(ids.allSatisfy { store.models[$0]?.page != nil }, "all were used two minutes ago")
+            await store.sleepUnused(.balanced, .critical, now: .now.addingTimeInterval(120))
+            #expect(ids.dropLast().allSatisfy { store.models[$0]?.page == nil })
+            #expect(store.models[ids[3]]?.page != nil)
+        }
+
+        // MARK: The page in view
+
+        @Test func `bookmarking twice adds and removes, and undo brings it back`() {
+            open(1)
+            let shelf = shell.space.library.shelf
+            shell.perform(.toggleBookmark, from: .keyboard)
+            #expect(shelf.bookmarks.pages.map(\.url) == [URL(string: "https://site0.example/")!])
+            shell.perform(.toggleBookmark, from: .keyboard)
+            #expect(shelf.bookmarks.isEmpty)
+            shell.notice?.action?.run()
+            #expect(shelf.bookmarks.pages.count == 1)
+        }
+
+        @Test func `several tabs are bookmarked in a folder`() {
+            let ids = open(3)
+            shell.bookmark(ids)
+            let items = shell.space.library.bookmarks.items
+            #expect(items.count == 1 && items.first?.isFolder == true && items.first?.children.count == 3)
+        }
+
+        @Test func `zoom is for every tab of a site, and a new tab there has it too`() async {
+            let first = store.open(URL(string: "https://maps.example/a")!, from: .keyboard)
+            let other = open(1)[0]
+            let second = store.open(URL(string: "https://maps.example/b")!, from: .keyboard)
+            await settle()
+            shell.perform(.zoomIn, from: .keyboard)
+            #expect(page(first)?.zoom == 1.1 && page(second)?.zoom == 1.1 && page(other)?.zoom == 1)
+            let third = store.open(URL(string: "https://maps.example/c")!, from: .keyboard)
+            await settle()
+            #expect(page(third)?.zoom == 1.1)
+            shell.perform(.actualSize, from: .keyboard)
+            #expect(page(first)?.zoom == 1)
+        }
+
+        @Test func `find opens, counts and closes, also when another tab comes into view`() async {
+            let ids = open(2)
+            shell.perform(.find, from: .keyboard)
+            #expect(shell.find.isOpen)
+            shell.find.text = "tide"
+            shell.findTyped()
+            await settle()
+            #expect(ShellModel.words(for: shell.find.result) == "1 of 3")
+            store.select(ids[0], from: .keyboard)
+            #expect(!shell.find.isOpen && shell.find.result == nil)
+            #expect(ShellModel.words(for: FindResult(isFound: false)) == "Not found")
+        }
+
+        // MARK: Questions of sites
+
+        @Test func `an answer is remembered for the site, and asked only once`() async throws {
+            let id = open(1)[0]
+            let page = try #require(page(id)), site = URL(string: "https://meet.example/")!
+            let answer = Task { await store.page(page, asksFor: [.camera, .microphone], site: site) }
+            await settle()
+            let question = try #require(shell.question)
+            #expect(question.kinds == [.camera, .microphone])
+            shell.answer(question, true)
+            #expect(await answer.value)
+            #expect(shell.question == nil)
+            #expect(await store.page(page, asksFor: [.camera], site: site), "no second question")
+            #expect(shell.space.sites.rules.answer("https://meet.example", [.location]) == nil)
+        }
+
+        @Test func `closing the tab means no, and nothing is remembered`() async throws {
+            let ids = open(2)
+            let page = try #require(page(ids[1])), site = URL(string: "https://meet.example/")!
+            let answer = Task { await store.page(page, asksFor: [.camera], site: site) }
+            await settle()
+            store.close(ids[1], from: .keyboard)
+            #expect(await answer.value == false)
+            #expect(shell.space.sites.rules.permissions.isEmpty)
+        }
+
+        // MARK: Private windows
+
+        @Test func `a private window writes nothing, has no AI, and shares only the bookmarks`() async {
+            let space = Space.makePrivate(from: shell.space)
+            #expect(space.library.shelf === shell.space.library.shelf)
+            space.library.visit(URL(string: "https://secret.example/")!, title: "Secret", isNew: true)
+            #expect(await space.library.history.count == 0)
+            #expect(!shell.space.library.recent.contains { $0.url.host() == "secret.example" })
+            let ai = AISettings(forPrivateWindow: .none)
+            ai.set(.all)
+            #expect(ai.isOn(.chat))
+        }
+
+        @Test func `AI is in one window at a time, and moves when it is asked for or its window closes`() async throws {
+            let center = WindowCenter()
+            center.motion.override(.reduced)
+            await center.start()
+            let first = try #require(center.windows.first)
+            let second = center.open(nil)
+            #expect(first.shell.ai.isOn(.chat) && first.shell.chats != nil)
+            #expect(!second.shell.ai.isOn(.chat) && second.shell.chats == nil)
+            #expect(second.shell.isAvailable(.useAIHere) && !first.shell.isAvailable(.useAIHere))
+            second.shell.perform(.useAIHere, from: .keyboard)
+            #expect(first.shell.chats == nil && second.shell.chats != nil)
+            second.window.close()
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(center.windows.count == 1 && first.shell.chats != nil, "it goes back when its window closes")
+            first.window.orderOut(nil)
+            first.shell.shutDown()
+        }
+
+        @Test func `turning AI off in one window turns it off in all of them`() {
+            // Not the saved choice: other tests use that one at the same time.
+            let shared = AISettings(forPrivateWindow: .all)
+            let one = AISettings(following: shared, isHere: true), two = AISettings(following: shared, isHere: false)
+            var changes = 0
+            two.didChange.listen(two) { changes += 1 }
+            #expect(one.isOn(.chat) && !two.isOn(.chat))
+            one.set(.chat, false)
+            #expect(!shared.isOn(.chat) && !one.isOn(.chat) && changes == 1)
+            one.set(.all)
+            one.move(here: false)
+            two.move(here: true)
+            #expect(!one.isOn(.chat) && two.features == .all)
+        }
+
+        // MARK: Windows and restarts
+
+        @Test func `a restart brings back windows, tabs, pins, groups, drafts and split view`() async throws {
+            let first = WindowCenter()
+            first.motion.override(.reduced)
+            await first.start()
+            let one = try #require(first.windows.first?.shell)
+            for n in 0..<4 { one.store.addSleeping(URL(string: "https://tab\(n).example/")!, title: "Tab \(n)", asApp: false) }
+            let ids = one.store.tabs.tabs.filter { $0.url != nil }.map(\.id)
+            one.store.arrange { $0.group([ids[1], ids[2]], name: "Work") }
+            one.tab?.input.text = "half a thought"
+            let work = first.addProfile("Work")
+            first.show(work.id)
+            first.front?.store.addSleeping(URL(string: "https://desk.example/")!, title: "Desk")
+            first.openPrivate(from: one.space)
+            #expect(first.windows.count == 3)
+            await first.prepareToQuit()
+            first.windows.forEach { $0.shell.shutDown() }
+
+            let second = WindowCenter()
+            second.motion.override(.reduced)
+            await second.start()
+            #expect(second.profiles.all.map(\.name) == ["Personal", "Work"])
+            #expect(second.windows.count == 2, "a private window does not come back")
+            let back = try #require(second.windows.first { $0.shell.space.profile.name == "Personal" }?.shell)
+            #expect(back.store.tabs.groups.map(\.name) == ["Work"])
+            #expect(ids.allSatisfy { back.store.tabs[$0] != nil })
+            #expect(back.tab?.input.text == "half a thought")
+            #expect(back.notice == nil, "it ended well")
+            await second.remove(work.id)
+            #expect(second.windows.count == 1 && !second.hasSeveralProfiles)
+            #expect(!FileManager.default.fileExists(atPath: AppFolders.profile(work.id).path))
+            second.windows.forEach { $0.window.orderOut(nil) }
+            second.windows.forEach { $0.shell.shutDown() }
+        }
+    }
+}

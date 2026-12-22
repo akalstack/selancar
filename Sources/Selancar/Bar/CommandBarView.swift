@@ -122,6 +122,7 @@ struct CommandBarView: View {
                     .focused($isFocused)
                     .autocorrectionDisabled()
                     .onSubmit { shell.submitBar(from: .keyboard) }
+                    .onChange(of: bar.query) { shell.space.library.look(for: bar.query) }
                     .onKeyPress(.downArrow) {
                         bar.moveSelection(by: 1, count: items.count); return .handled
                     }
@@ -235,7 +236,7 @@ struct CommandBarRow: View {
         case .run(let command): command.feature != nil
         case .openChat: true
         case .openSettings(let place): place == .ai
-        case .switchTo, .openPage, .moveToGroup: false
+        case .switchTo, .openPage, .moveToGroup, .switchProfile: false
         }
     }
 
@@ -247,6 +248,8 @@ struct CommandBarRow: View {
         case .run(let command): symbol(command.symbol)
         case .openChat: symbol(Destination.Kind.ask.symbol)
         case .openSettings: symbol("gearshape")
+        case .switchProfile(let id):
+            if let profile = shell.windows?.profiles[id] { ProfileMark(profile: profile, size: 16) }
         case .moveToGroup(let id):
             RoundedRectangle(cornerRadius: 3.5, style: .continuous)
                 .fill(Theme.group(shell.store.tabs[group: id]?.color ?? .blue)).frame(width: 10, height: 10)

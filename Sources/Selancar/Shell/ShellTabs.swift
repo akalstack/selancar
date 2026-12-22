@@ -6,6 +6,8 @@ import SwiftUI
 struct Notice: Identifiable {
     let id = UUID()
     let text: String
+    /// One of the same kind changes its words in place instead of coming again.
+    var kind: String?
     var action: (title: String, run: () -> Void)?
 }
 
@@ -123,10 +125,12 @@ extension ShellModel {
 
     func notify(_ next: Notice) {
         withAnimation(motion.morph(.entry)) { notice = next }
+        notices += 1
+        let number = notices
         announce(next.text)
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(next.action == nil ? 4 : 7))
-            guard let self, notice?.id == next.id else { return }
+            guard let self, notices == number else { return }
             closeNotice()
         }
     }

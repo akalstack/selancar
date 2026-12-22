@@ -110,7 +110,8 @@ struct CommandBarTests {
     }
 
     @Test func `every command that mentions AI belongs to a switch`() {
-        for command in BrowserCommand.allCases {
+        // The one that turns AI on in a private window is only there while AI is on elsewhere.
+        for command in BrowserCommand.allCases where command != .useAIHere {
             let mentions = ["AI", "Chat"].contains { command.title.contains($0) }
             #expect(mentions == (command.feature != nil), "\(command.title)")
         }

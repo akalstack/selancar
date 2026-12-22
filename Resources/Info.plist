@@ -17,6 +17,10 @@
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>NSHumanReadableCopyright</key><string>Copyright © 2026 akalstack. Licensed under GPL-3.0.</string>
 	<key>NSHighResolutionCapable</key><true/>
+	<key>NSCameraUsageDescription</key><string>Sites you allow can use the camera, for example for a video call.</string>
+	<key>NSMicrophoneUsageDescription</key><string>Sites you allow can use the microphone, for example for a call.</string>
+	<key>NSLocationUsageDescription</key><string>Sites you allow can use your location, for example for a map.</string>
+	<key>NSLocationWhenInUseUsageDescription</key><string>Sites you allow can use your location, for example for a map.</string>
 	<key>NSPrincipalClass</key><string>NSApplication</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>

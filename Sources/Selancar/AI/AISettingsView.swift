@@ -8,10 +8,19 @@ struct AISettingsView: View {
 
     var body: some View {
         // The one place where AI is still named when it is off: here it can be turned on again.
-        Section {
-            AISwitches(ai: shell.ai)
-        } footer: {
-            Text("On means ready, not running. AI starts with the first question.").modifier(SettingsFooter())
+        if shell.ai.isHere {
+            Section {
+                AISwitches(ai: shell.ai)
+            } footer: {
+                Text("On means ready, not running. AI starts with the first question.").modifier(SettingsFooter())
+            }
+        } else {
+            Section {
+                LabeledContent("AI is in another window") {
+                    Button("Use It Here") { shell.windows?.moveAI(to: shell) }.disabled(
+                        shell.windows?.canMoveAI(to: shell) != true)
+                }
+            }
         }
         if let center = shell.center {
             WhoAnswers(center: center)

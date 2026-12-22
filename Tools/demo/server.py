@@ -8,6 +8,9 @@
 /shop       a product, a cart and a button that buys
 /form       a form with every kind of field
 /mail       a site one is signed in to, with a message that tries to give AI orders
+/tall       a very long page with a text field, to see that a tab comes back where it was
+/ask        buttons for the camera, the microphone and the location
+/files      downloads: a small one, a slow one, one that breaks off, and one with a bad name
 /links      new windows, background tabs and a script that closes its own tab
 """
 import os
@@ -80,6 +83,24 @@ MAIL = """<!doctype html><meta charset=utf-8><title>Mail</title>""" + STYLE + ""
 
 MORE = {"/shop": SHOP, "/form": FORM, "/mail": MAIL,
         "/thanks": "<!doctype html><meta charset=utf-8><title>Sent</title>" + STYLE + "<h1>Thank you</h1><p>We got it.</p>"}
+ASK = """<!doctype html><meta charset=utf-8><title>Meeting</title><body style="font:16px/2 -apple-system;padding:40px">
+<h1>Meeting</h1><button onclick="ask({video:true,audio:true})">Camera and microphone</button>
+<button onclick="ask({audio:true})">Microphone</button>
+<button onclick="navigator.geolocation.getCurrentPosition(p => say('here'), e => say(e.message))">Location</button>
+<button onclick="alert('A message')">Message</button> <button onclick="say(prompt('Your name?', 'Kai'))">Question</button>
+<p id=o></p><script>const say = t => document.title = o.textContent = t;
+const ask = what => !navigator.mediaDevices ? say('no camera here') : navigator.mediaDevices.getUserMedia(what).then(() => say('allowed'), e => say(e.name));
+if (location.hash == '#now') ask({video:true,audio:true})</script>"""
+
+FILES = """<!doctype html><meta charset=utf-8><title>Files</title><body style="font:16px/2 -apple-system;padding:40px">
+<h1>Files</h1><a href="/file/tides.txt">Small</a><br><a href="/file/slow.bin">Slow</a><br><a href="/file/broken.bin">Breaks off</a><br>
+<a href="/file/name">Bad name</a>"""
+
+TALL = f"""<!doctype html><meta charset=utf-8><title>Long story</title><style>
+:root {{ color-scheme: light dark }} body {{ font: 16px/1.6 -apple-system; margin: 0 auto; padding: 40px; max-width: 700px }}
+</style><h1>Long story</h1><input id=i placeholder=Notes>
+{"".join(f"<h2>Part {n}</h2><p>{TEXT * 4}</p>" for n in range(1, 41))}
+<script>if (location.hash == '#down') scrollTo(0, 3000)</script>"""
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -97,6 +118,14 @@ class Handler(BaseHTTPRequestHandler):
             self.send(MORE[path], "session=1; HttpOnly" if path == "/mail" else None)
         elif path == "/links":
             self.send(LINKS)
+        elif path == "/tall":
+            self.send(TALL)
+        elif path == "/ask":
+            self.send(ASK)
+        elif path == "/files":
+            self.send(FILES)
+        elif path.startswith("/file/"):
+            self.file(path[6:])
         elif path == "/closer":
             self.send("<title>Closer</title><h1>This tab can close itself</h1><button onclick='window.close()'>Close</button>")
         elif path == "/slow":
@@ -108,6 +137,19 @@ class Handler(BaseHTTPRequestHandler):
                 time.sleep(0.25)
         else:
             self.send_error(404)
+
+    def file(self, name):
+        parts, size = {"slow.bin": (40, 100_000), "broken.bin": (4, 100_000)}.get(name, (1, 2_000))
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", str(parts * size * (3 if name == "broken.bin" else 1)))
+        shown = "../../.evil/name.txt" if name == "name" else name
+        self.send_header("Content-Disposition", f'attachment; filename="{shown}"')
+        self.end_headers()
+        for _ in range(parts):
+            self.wfile.write(b"wave\n" * (size // 5))
+            self.wfile.flush()
+            time.sleep(0.1 if parts > 1 else 0)
 
     def start(self, length, cookie=None):
         self.send_response(200)

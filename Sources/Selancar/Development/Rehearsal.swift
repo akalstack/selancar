@@ -1,6 +1,6 @@
 import AppKit
 import SelancarCore
-import SelancarWebKit
+import SelancarEngine
 
 /// Plays a list of steps in the real window and takes pictures of it.
 ///
@@ -9,14 +9,23 @@ enum Rehearsal {
     /// Where the pretend pointer is while it holds something.
     private static var held = CGPoint.zero
 
-    static func startIfRequested(shell: ShellModel, window: BrowserWindow) {
+    static func startIfRequested(center: WindowCenter, shell: ShellModel, window: BrowserWindow) {
         guard let steps = LaunchOptions.value(after: "--steps") else { return }
         MotionBench.pretendToBeActive(window)
         Task {
+            var shell = shell, window = window
             await pause(0.8)
             for step in steps.split(separator: ";") {
                 let parts = step.trimmingCharacters(in: .whitespaces).split(separator: ":", maxSplits: 1).map(String.init)
                 await play(parts[0], parts.count > 1 ? parts[1] : "", shell, window)
+                // A new window is the one the next steps are about.
+                if let front = center.front, front !== shell,
+                    let next = center.windows.first(where: { $0.shell === front })?.window
+                {
+                    shell = front
+                    window = next
+                    MotionBench.pretendToBeActive(window)
+                }
             }
         }
     }
@@ -117,7 +126,7 @@ enum Rehearsal {
         case "links":
             guard let page = shell.store.activePage?.engine, let base = page.state.url else { return }
             for index in 0..<(Int(value) ?? 3) {
-                let next = WebKitEngine().makePage()
+                let next = shell.space.engine.makePage()
                 next.load(base.deletingLastPathComponent().appending(path: "\(index)"))
                 shell.store.page(page, didOpen: next, placement: .background)
             }
@@ -125,6 +134,24 @@ enum Rehearsal {
         case "rename": shell.store.renamedGroup = shell.store.tabs.groups.first?.id
         case "bar": shell.openBar(value == "commands" ? .commands : .address, from: .keyboard)
         case "options": shell.openSettings(SettingsPlace(rawValue: value))
+        // Opens this many local pages behind the one in view, a few at a time: "fill:100"
+        case "fill":
+            guard let pages = LaunchOptions.localPages else { return print("needs --pages") }
+            for index in 0..<(Int(value) ?? 10) {
+                shell.store.open(pages.appending(path: "page/\(index)"), activate: false, from: .keyboard)
+                if index % 5 == 4 { await pause(0.4) }
+            }
+        // Everything that was not used for the time of the chosen memory saving: "idle:maximum"
+        case "idle":
+            if let saving = MemorySaving(rawValue: value) {
+                let start = ContinuousClock.now
+                await shell.store.sleepUnused(saving, now: .now.addingTimeInterval((saving.idle ?? 0) + 60))
+                let freed = shell.store.models.values.compactMap(\.saved).reduce(0, +)
+                print(
+                    "asleep", shell.store.models.values.count(where: \.isAsleep), "freed", freed.bytes, "in",
+                    start.duration(to: .now))
+                fflush(stdout)
+            }
         // Many Apps that sleep, with long and short names. "300", or "300 tabs"
         case "many":
             for index in 0..<(value.split(separator: " ").first.flatMap { Int($0) } ?? 30) {
@@ -138,6 +165,29 @@ enum Rehearsal {
             }
         case "slow": shell.motion.isSlow = value != "off"
         case "setup": shell.openSetup()
+        // Only the page, as its engine draws it: also right while the screen is locked.
+        case "page":
+            guard let picture = await shell.store.activePage?.engine.snapshot() else { return print("no picture") }
+            try? NSBitmapImageRep(cgImage: picture).representation(using: .png, properties: [:])?.write(to: URL(filePath: value))
+        case "import": shell.openImport()
+        case "library":
+            let pages: [String: LibraryPage] = ["bookmarks": .bookmarks, "downloads": .downloads]
+            shell.showLibrary(pages[value] ?? .history)
+        case "find":
+            shell.openFind()
+            await pause(0.4)
+            shell.find.text = value
+        // As if the site in view asked. The real question waits for macOS, which asks first: "question:camera microphone"
+        case "question":
+            guard let page = shell.store.activePage?.engine, let site = page.state.url else { return }
+            let kinds = value.split(separator: " ").compactMap { PagePermission(rawValue: String($0)) }
+            Task { print("answered", await shell.store.page(page, asksFor: kinds, site: site)) }
+            await pause(0.5)
+        // Answers what a site asks for: "decide:yes"
+        case "decide": if let question = shell.question { shell.answer(question, value == "yes") }
+        case "profile": shell.windows?.addProfile(value)
+        case "switch":
+            if let next = shell.windows?.profiles.all.first(where: { $0.name == value }) { shell.windows?.show(next.id) }
         case "settings": shell.openSettings()
         case "delete": MotionBench.key("\u{7F}", code: 51, modifiers: [], in: window)
         case "shot", "shotSettings":
@@ -152,7 +202,15 @@ enum Rehearsal {
         case "print":
             print(
                 "view \(shell.view), tabs \(shell.store.tabs.tabs.count), panel \(shell.isAssistantOpen), focus",
-                window.firstResponder.map { String(describing: type(of: $0)) } ?? "none", "text", shell.tab?.input.text ?? "")
+                window.firstResponder.map { String(describing: type(of: $0)) } ?? "none", "text", shell.tab?.input.text ?? "",
+                "question", shell.question?.text ?? "none", "notice",
+                shell.notice?.text ?? "none")
+            if let page = shell.store.activePage {
+                print(
+                    "  page", page.title, page.progress, page.isLoading, page.failure.map { "\($0)" } ?? "fine",
+                    page.engine.view.frame)
+            }
+            fflush(stdout)
         // What still moves. An idle window should print nothing.
         case "animations":
             func walk(_ layer: CALayer, _ path: String) {
@@ -162,8 +220,10 @@ enum Rehearsal {
                 for child in layer.sublayers ?? [] { walk(child, path) }
             }
             if let layer = window.contentView?.superview?.layer { walk(layer, "") }
-        // Not from inside a task: the app waits for others of them while it ends.
-        case "quit": RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } }
+        // Not from inside a task: what is saved on the way out needs the main queue.
+        case "quit":
+            RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } }
+            await pause(5)
         default: print("Unknown step: \(name)")
         }
     }

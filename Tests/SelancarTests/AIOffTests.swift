@@ -68,7 +68,7 @@ extension AppTests {
                     case .openChat: item.title
                     case .go(let destination): destination.kind == .ask ? destination.kind.title : nil
                     case .openSettings(let place): place == .ai ? place.title : nil
-                    case .switchTo, .openPage, .moveToGroup: nil
+                    case .switchTo, .openPage, .moveToGroup, .switchProfile: nil
                     }
                 }
             }
@@ -234,8 +234,11 @@ extension AppTests {
 }
 
 /// Pages without content.
-struct BlankEngine: BrowserEngine {
+final class BlankEngine: BrowserEngine {
+    private(set) var cleared: [String] = []
     func makePage() -> any PageEngine { BlankPage() }
+    func clearData(since time: Date?) async { cleared.append(time == nil ? "everything" : "recent") }
+    func clearData(ofSite site: String) async { cleared.append(site) }
 }
 
 final class BlankPage: PageEngine {
@@ -258,4 +261,18 @@ final class BlankPage: PageEngine {
     func snapshot() async -> CGImage? { nil }
     func didRenderCurrentSize() async {}
     func close() {}
+
+    var zoom = 1.0
+    var found = FindResult(isFound: true, count: 3, current: 1)
+    func find(_ text: String, forward: Bool) async -> FindResult { found }
+    func endFind() {}
+    func printPage() {}
+    /// Where someone was on the page.
+    var place = Data("top".utf8)
+    func savedState() -> Data? { place }
+    func restore(_ data: Data, url: URL) {
+        place = data
+        load(url)
+    }
+    func memoryUse() -> Int? { 50_000_000 }
 }

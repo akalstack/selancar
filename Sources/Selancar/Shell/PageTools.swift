@@ -1,0 +1,111 @@
+import SelancarCore
+import SwiftUI
+
+/// In the corner over the page: find, and what a site asks for.
+struct PageTools: View {
+    let shell: ShellModel
+    private static let width: CGFloat = 340
+    private static let findHeight: CGFloat = 44
+    private static let questionHeight: CGFloat = 104
+
+    /// Where it takes clicks.
+    static func frame(in layout: ShellLayout, shell: ShellModel) -> CGRect {
+        let hasFind = shell.find.isOpen && shell.view == .page, hasQuestion = shell.question != nil
+        guard hasFind || hasQuestion else { return .zero }
+        let height = (hasFind ? findHeight : 0) + (hasQuestion ? questionHeight : 0) + (hasFind && hasQuestion ? 8 : 0)
+        let width = min(width, layout.page.width - 24)
+        return CGRect(x: layout.page.maxX - 12 - width, y: layout.page.minY + 12, width: width, height: height)
+    }
+
+    var body: some View {
+        GeometryReader { window in
+            let layout = shell.layout(in: window.size)
+            let width = max(0, min(Self.width, layout.page.width - 24))
+            VStack(spacing: 8) {
+                if shell.find.isOpen, shell.view == .page {
+                    FindBar(shell: shell).frame(height: Self.findHeight).transition(enters)
+                }
+                if let question = shell.question {
+                    QuestionCard(shell: shell, question: question).frame(height: Self.questionHeight).id(question.id)
+                        .transition(enters)
+                }
+            }
+            .frame(width: width)
+            .offset(x: layout.page.maxX - 12 - width, y: layout.page.minY + 12)
+        }
+    }
+
+    private var enters: AnyTransition {
+        shell.motion.effects == .reduced ? .opacity : .opacity.combined(with: .offset(y: -8))
+    }
+}
+
+private struct FindBar: View {
+    let shell: ShellModel
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        let find = shell.find
+        let isEmpty = find.text.isEmpty
+        HStack(spacing: 2) {
+            TextField("Find in page", text: Bindable(find).text)
+                .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.ink)
+                .focused($isFocused)
+                .autocorrectionDisabled()
+                .onSubmit {
+                    shell.findNext(forward: !NSEvent.modifierFlags.contains(.shift))
+                    isFocused = true
+                }
+                .onExitCommand { shell.closeFind() }
+            if let words = ShellModel.words(for: find.result), !isEmpty {
+                Text(words).font(.system(size: 12)).monospacedDigit().fixedSize()
+                    .foregroundStyle(find.result?.isFound == false ? Theme.warning : Theme.quiet).padding(.horizontal, 6)
+            }
+            IconButton(symbol: "chevron.up", label: "Find Previous", iconSize: 11) { shell.findNext(forward: false) }.disabled(
+                isEmpty)
+            IconButton(symbol: "chevron.down", label: "Find Next", iconSize: 11) { shell.findNext(forward: true) }.disabled(
+                isEmpty)
+            IconButton(symbol: "xmark", label: "Close Find", iconSize: 11) { shell.closeFind() }
+        }
+        .padding(.leading, 14).padding(.trailing, 6)
+        .frame(maxHeight: .infinity)
+        .background(FloatingPanel(shape: RoundedRectangle(cornerRadius: 12, style: .continuous)))
+        .onChange(of: find.text) { shell.findTyped() }
+        .onChange(of: find.focus, initial: true) {
+            isFocused = true
+            // With the field in use already, typing replaces what is there.
+            Task { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil) }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Find in page")
+    }
+}
+
+/// The page waits for the answer. It is never given by a key that was meant for the page.
+private struct QuestionCard: View {
+    let shell: ShellModel
+    let question: SiteQuestion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                Image(systemName: question.kinds.first?.symbol ?? "questionmark").font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(Theme.accent).frame(width: 22).accessibilityHidden(true)
+                Text(question.text).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .help(question.site)
+            Spacer(minLength: 8)
+            HStack(spacing: 6) {
+                Spacer(minLength: 0)
+                NoticeButton(title: "Don’t Allow", isMain: false) { shell.answer(question, false) }
+                NoticeButton(title: "Allow", isMain: true) { shell.answer(question, true) }
+            }
+        }
+        .padding(14)
+        .frame(maxHeight: .infinity)
+        .background(FloatingPanel(shape: RoundedRectangle(cornerRadius: 12, style: .continuous)))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(question.text)
+    }
+}

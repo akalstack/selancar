@@ -91,6 +91,7 @@ final class PageHostView: SurfaceView {
             x: ((frame.width - PaneHandle.size.width) / 2).rounded(), y: 0, width: PaneHandle.size.width,
             height: PaneHandle.size.height)
         mark.frame = CGRect(x: 0, y: 0, width: frame.width, height: 2)
+        if isNew, let tab, let model { showPicture(of: tab, until: model) }
     }
 
     /// One page alone has neither a mark nor a handle.
@@ -155,6 +156,26 @@ final class PageHostView: SurfaceView {
             } else {
                 setPageSize(size)
             }
+        }
+    }
+
+    /// A tab that wakes up shows how it was, until its page has something to show.
+    private func showPicture(of tab: TabID, until model: PageModel) {
+        let generation = generation
+        Task {
+            guard let image = await shell.store.picture(of: tab), generation == self.generation, model.progress < 0.6 else {
+                return
+            }
+            let width = sizing.size.width
+            cover.frame = CGRect(x: 0, y: 0, width: width, height: width * CGFloat(image.height) / CGFloat(max(image.width, 1)))
+            cover.show(image)
+            let start = ContinuousClock.now
+            while generation == self.generation, model.progress < 0.6, model.failure == nil,
+                start.duration(to: .now) < .seconds(2.5)
+            {
+                try? await Task.sleep(for: .milliseconds(40))
+            }
+            if generation == self.generation { cover.fadeOut() }
         }
     }
 

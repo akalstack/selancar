@@ -1,63 +1,69 @@
 import AppKit
 import SelancarCore
-import SelancarWebKit
 import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let motion = MotionSettings()
-    private lazy var shell = ShellModel(
-        store: BrowserStore(engine: WebKitEngine(), motion: motion), motion: motion,
-        aiHome: LaunchOptions.aiHome, makeAssistant: { LaunchOptions.makeAssistant() })
-    private lazy var menu = MainMenu(shell: shell)
-    private lazy var window = BrowserWindow(shell: shell)
-    private lazy var settingsWindow: NSWindow = {
-        let window = NSWindow(
-            contentViewController: NSHostingController(rootView: AnyView(SettingsView(shell: shell).stageEnvironment(motion))))
-        window.title = "Settings"
-        window.styleMask = [.titled, .closable]
-        window.isReleasedWhenClosed = false
-        return window
-    }()
+    private let center = WindowCenter()
+    /// There is always a window before anything asks for it.
+    private lazy var menu = MainMenu(center: center)
+    private lazy var settings = PanelWindow(title: "Settings")
+    private lazy var library = PanelWindow(title: "Library", isResizable: true)
+    /// Links other apps gave us before there was a window.
+    private var waiting: [URL] = []
+    private var isReady = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        shell.look.appearance.apply()
-        NSApp.mainMenu = menu.make()
-        shell.didChangeAI = { [weak self] in NSApp.mainMenu = self?.menu.make() }
-        shell.didChangeShortcuts = { [weak self] in NSApp.mainMenu = self?.menu.make() }
-        shell.showSettings = { [weak self] in
-            if self?.settingsWindow.isVisible != true { self?.settingsWindow.center() }
-            self?.settingsWindow.makeKeyAndOrderFront(nil)
-            // Tab begins at the top. Until then no row looks chosen.
-            self?.settingsWindow.makeFirstResponder(nil)
-        }
-        shell.showSettingsQuietly = { [weak self] in
-            if self?.settingsWindow.isVisible != true { self?.settingsWindow.center() }
-            self?.settingsWindow.orderFront(nil)
-        }
-        shell.closeWindow = { [weak self] in self?.window.performClose(nil) }
-        shell.openSetup = { [weak self] in self?.window.showSetup() }
-        window.handleShortcut = { [weak self] in self?.menu.handleShortcut($0) ?? false }
-        window.center()
-        if !Preferences.hasSeenSetup, !LaunchOptions.skipsSetup { window.showSetup() }
-        window.makeKeyAndOrderFront(nil)
-        if !shell.isInSetup { shell.focusForView() }
+        center.look.appearance.apply()
+        center.look.didChangeShortcuts.listen(self) { [unowned self] in menu.show() }
+        center.frontChanged = { [unowned self] _ in menu.show() }
+        center.closing = { [unowned self] shell in [settings, library].forEach { $0.close(about: shell) } }
+        center.prepare = { [unowned self] in prepare($0) }
         NSApp.activate(ignoringOtherApps: true)
-        MotionBench.startIfRequested(shell: shell, window: window)
-        Rehearsal.startIfRequested(shell: shell, window: window)
+        Task {
+            await center.start()
+            guard let first = center.windows.first else { return }
+            if !Preferences.hasSeenSetup, !LaunchOptions.skipsSetup { first.window.showSetup() }
+            isReady = true
+            open(waiting)
+            waiting = []
+            MotionBench.startIfRequested(shell: first.shell, window: first.window)
+            Rehearsal.startIfRequested(center: center, shell: first.shell, window: first.window)
+        }
     }
 
-    /// AI programs end before the app does, but quitting never hangs on one of them.
+    private func prepare(_ open: WindowCenter.Open) {
+        let shell = open.shell, window = open.window
+        shell.didChangeAI = { [unowned self, weak shell] in if center.front === shell { menu.show() } }
+        shell.showSettings = { [unowned self, unowned shell] in
+            settings.show(SettingsView(shell: shell, center: center).environment(shell.motion), about: shell)
+        }
+        shell.showSettingsQuietly = { [unowned self, unowned shell] in
+            settings.show(SettingsView(shell: shell, center: center).environment(shell.motion), about: shell, quietly: true)
+        }
+        shell.showLibrary = { [unowned self, unowned shell] page in
+            library.show(LibraryView(shell: shell, start: page).environment(shell.motion), about: shell)
+        }
+        shell.closeWindow = { [weak window] in window?.performClose(nil) }
+        shell.toggleFullScreen = { [weak window] in window?.toggleFullScreen(nil) }
+        shell.openSetup = { [weak window] in window?.showSetup() }
+        shell.openImport = { [weak window] in
+            window?.makeKeyAndOrderFront(nil)
+            window?.showSetup(only: .bring)
+        }
+        window.handleShortcut = { [unowned self] in menu.handleShortcut($0) }
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard shell.center != nil || shell.closing != nil else { return .terminateNow }
+        if DownloadCenter.isBusy {
+            let alert = NSAlert()
+            alert.messageText = "Stop downloads and quit?"
+            alert.informativeText = "Files that are still on their way will not be complete."
+            alert.addButton(withTitle: "Quit")
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn else { return .terminateCancel }
+        }
         Task {
-            let ending = Task { await shell.endAI() }
-            let limit = Task {
-                try? await Task.sleep(for: .seconds(3))
-                if !Task.isCancelled { sender.reply(toApplicationShouldTerminate: true) }
-            }
-            await ending.value
-            guard !limit.isCancelled else { return }
-            limit.cancel()
+            await center.prepareToQuit()
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
@@ -65,11 +71,64 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         if LaunchOptions.usesScratch { Preferences.forgetScratch() }
+        AppFolders.removeScratch()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        for url in urls { shell.store.open(url, from: .pointer) }
+        if isReady { open(urls) } else { waiting += urls }
+    }
+
+    /// Never in a private window: another app should not leave something there, or see that there is one.
+    private func open(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        let shell =
+            center.front.flatMap { $0.space.isPrivate ? nil : $0 } ?? center.windows.last { !$0.shell.space.isPrivate }?.shell
+        let store = (shell ?? center.open(nil).shell).store
+        for url in urls { store.open(url, from: .pointer) }
+    }
+}
+
+/// Settings and the library: one window each, about the browser window that was in front.
+final class PanelWindow {
+    private let title: String
+    private let isResizable: Bool
+    private lazy var window: NSWindow = {
+        let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        if isResizable {
+            window.styleMask.formUnion([.resizable, .miniaturizable])
+            window.titlebarAppearsTransparent = true
+            window.backgroundColor = NSColor(Theme.surface)
+        }
+        window.title = title
+        window.isReleasedWhenClosed = false
+        window.tabbingMode = .disallowed
+        window.collectionBehavior = .fullScreenAuxiliary
+        return window
+    }()
+
+    init(title: String, isResizable: Bool = false) {
+        self.title = title
+        self.isResizable = isResizable
+    }
+
+    /// The browser window it is about.
+    private weak var shell: ShellModel?
+
+    /// It has nothing to be about any more.
+    func close(about shell: ShellModel) { if self.shell === shell { window.close() } }
+
+    func show(_ view: some View, about shell: ShellModel, quietly: Bool = false) {
+        self.shell = shell
+        let isNew = !window.isVisible, frame = window.frame
+        window.contentViewController = NSHostingController(rootView: view)
+        if isNew, isResizable { window.setContentSize(CGSize(width: 720, height: 560)) }
+        if isNew { window.center() } else if isResizable { window.setFrame(frame, display: true) }
+        // The keyboard stays where it is.
+        if quietly { return window.orderFront(nil) }
+        window.makeKeyAndOrderFront(nil)
+        // Tab begins at the top. Until then no row looks chosen.
+        window.makeFirstResponder(nil)
     }
 }

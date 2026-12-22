@@ -11,6 +11,9 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
     private(set) var setup: SetupModel?
     private var clickMonitor: Any?
     var handleShortcut: (NSEvent) -> Bool = { _ in false }
+    var becameKey: () -> Void = {}
+    /// Called once, when it is gone for good.
+    var closed: () -> Void = {}
 
     init(shell: ShellModel) {
         self.shell = shell
@@ -20,7 +23,7 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false
         )
-        title = "Selancar"
+        title = shell.space.isPrivate ? "Selancar, Private" : "Selancar"
         titleVisibility = .hidden
         titlebarAppearsTransparent = true
         isReleasedWhenClosed = false
@@ -42,6 +45,18 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
         toolbar.showsBaselineSeparator = false
         self.toolbar = toolbar
         toolbarStyle = .unified
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) { becameKey() }
+
+    func windowWillClose(_ notification: Notification) {
+        if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
+        clickMonitor = nil
+        // One turn later: AppKit still uses the window here.
+        DispatchQueue.main.async { [self] in
+            closed()
+            closed = {}
+        }
     }
 
     func windowWillEnterFullScreen(_ notification: Notification) {
@@ -111,9 +126,10 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
 
     // MARK: Setup
 
-    func showSetup() {
+    /// - Parameter step: Shows only this one.
+    func showSetup(only step: SetupModel.Step? = nil) {
         guard setup == nil else { return }
-        let model = SetupModel(shell: shell)
+        let model = SetupModel(shell: shell, only: step)
         model.finish = { [weak self] in self?.finishSetup() }
         setup = model
         shell.isInSetup = true

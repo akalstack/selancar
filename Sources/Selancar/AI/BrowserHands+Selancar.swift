@@ -10,7 +10,7 @@ extension BrowserHands {
         case .findHistory(let query):
             return Outcome(
                 found: Self.match(
-                    query, shell.store.recentPages.map { Found(title: $0.title, key: $0.url.absoluteString, detail: "") }))
+                    query, shell.space.library.recent.map { Found(title: $0.title, key: $0.url.absoluteString, detail: "") }))
         case .findSettings(let query):
             return Outcome(
                 found: SettingsCatalog(shell: shell).find(query).map { item in
@@ -18,8 +18,36 @@ extension BrowserHands {
                         item.isProtected ? "only the person can change it" : "can be: " + item.values.joined(separator: ", ")
                     return Found(title: item.title, key: item.key, detail: "now \(item.get()), \(choices)")
                 })
-        case .findBookmarks, .saveBookmark: throw BrowserError.NotPossible(reason: "Selancar has no bookmarks yet.")
-        case .findDownloads: throw BrowserError.NotPossible(reason: "Selancar has no list of downloads yet.")
+        case .findBookmarks(let query):
+            return Outcome(
+                found: Self.match(
+                    query,
+                    shell.space.library.bookmarks.found.compactMap { found in
+                        found.bookmark.url.map {
+                            Found(title: found.bookmark.displayTitle, key: $0.absoluteString, detail: found.folder)
+                        }
+                    }))
+        case .saveBookmark(let address, let title):
+            guard let url = URL(string: address), History.remembers(url) else {
+                throw BrowserError.NotPossible(reason: "This address cannot be a bookmark.")
+            }
+            let shelf = shell.space.library.shelf
+            guard shelf.bookmarks.bookmark(of: url) == nil else { return Outcome(note: "It was a bookmark already.") }
+            let new = Bookmark(title, url: url)
+            shelf.change { $0.insert([new]) }
+            return Outcome(
+                undo: keepUndo {
+                    guard shelf.bookmarks[new.id] != nil else { return false }
+                    shelf.change { $0.remove([new.id]) }
+                    return true
+                }, note: "Saved.")
+        case .findDownloads(let query):
+            return Outcome(
+                found: Self.match(
+                    query,
+                    shell.space.downloads.list.all.map {
+                        Found(title: $0.name, key: $0.source?.absoluteString ?? $0.name, detail: $0.detail)
+                    }))
         case .installExtension: throw BrowserError.NotPossible(reason: "Selancar has no extensions yet.")
         case .remove: throw BrowserError.NotPossible(reason: "Selancar cannot remove this yet.")
         case .show(let target): return try show(target)

@@ -649,7 +649,7 @@ private struct TabCell: View {
                 }
                 Text(title)
                     .font(.system(size: 13, weight: isActive ? .medium : .regular))
-                    .foregroundStyle(isActive ? Theme.ink : Theme.ink.opacity(0.78))
+                    .foregroundStyle(isActive ? Theme.ink : Theme.ink.opacity(isFaded ? 0.6 : 0.78))
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .opacity(showsTitle ? 1 : 0)
@@ -688,7 +688,7 @@ private struct TabCell: View {
             isHovering = $0
             shell.store.hover(model.id, $0)
         }
-        .help(title)
+        .help(isFaded ? title + "\n" + sleeping : title)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue(facts)
@@ -718,7 +718,15 @@ private struct TabCell: View {
         if isPart { facts.append("Side by side") }
         if tab.isEarlier { facts.append("Earlier") }
         if let unread = page?.unread { facts.append(unread.spoken) }
+        if isFaded { facts.append(sleeping) }
         return facts.joined(separator: ", ")
+    }
+
+    /// An App rests most of the time, so there it means nothing.
+    private var isFaded: Bool { isAsleep && !tab.isApp }
+    private var sleeping: String {
+        if let saved = model.saved, saved > 0 { return "Sleeping, saves \(saved.bytes) of memory" }
+        return "Sleeping"
     }
 
     private var showsClose: Bool { !isPinned && isHovering && !isDragging }
@@ -726,7 +734,7 @@ private struct TabCell: View {
     private var page: PageModel? { model.page }
     private var chat: ChatModel? { shell.chats?.model(of: model.id) }
     private var showsPage: Bool { page != nil && model.place.view != .start }
-    private var isAsleep: Bool { page == nil && model.place.view == .page }
+    private var isAsleep: Bool { model.isAsleep }
 
     private var title: String {
         if model.place.view == .chat, let chat { return chat.title }
@@ -748,13 +756,17 @@ private struct TabCell: View {
             }
         } else if showsPage, let page {
             LoadingGlyph(
-                icon: page.favicon, isLoading: page.isLoading, progress: page.progress, hasFailed: page.failure != nil)
+                icon: shell.store.icon(of: model.id), isLoading: page.isLoading, progress: page.progress,
+                hasFailed: page.failure != nil)
         } else if isAsleep {
-            if let icon = tab.url.flatMap({ shell.store.siteIcons[$0.siteName] }) {
-                LoadingGlyph(icon: icon, isLoading: false, progress: 0)
-            } else {
-                SiteTile(name: title, size: 16).frame(width: 20, height: 20)
+            Group {
+                if let icon = shell.store.icon(of: model.id) {
+                    LoadingGlyph(icon: icon, isLoading: false, progress: 0)
+                } else {
+                    SiteTile(name: title, size: 16).frame(width: 20, height: 20)
+                }
             }
+            .opacity(isFaded ? 0.55 : 1)
         } else {
             LogoView().frame(width: 15, height: 15).frame(width: 20, height: 20)
         }

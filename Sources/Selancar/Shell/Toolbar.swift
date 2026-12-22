@@ -8,6 +8,7 @@ struct NavigationButtons: View {
     var body: some View {
         // Each button brings half of the gap.
         HStack(spacing: 0) {
+            if SpaceBadge.isShown(shell) { SpaceBadge(shell: shell) }
             ForEach(shell.toolbarButtons) { button in
                 switch button {
                 case .reload: reload
@@ -18,6 +19,7 @@ struct NavigationButtons: View {
                     .disabled(!shell.isAvailable(button.command))
                 }
             }
+            if shell.space.downloads.isUsed { DownloadButton(shell: shell).transition(.opacity) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .contextMenu {

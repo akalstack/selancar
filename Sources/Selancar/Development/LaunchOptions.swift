@@ -19,7 +19,14 @@ enum LaunchOptions {
     }
 
     /// These runs begin with default choices and leave the person's own alone.
-    static var usesScratch: Bool { has("--bench") || has("--steps") || has("--scratch") }
+    static var usesScratch: Bool { dataFolder == nil && (has("--bench") || has("--steps") || has("--scratch")) }
+
+    /// Keeps everything in this folder instead of the usual place, also for the next run: for trying what a restart brings
+    /// back.
+    static let dataFolder = value(after: "--data").map { URL(filePath: $0, directoryHint: .isDirectory) }
+
+    /// A folder with made-up browsers, such as Tools/demo/browsers.py makes. The real ones are not looked at then.
+    static let browsersFolder = value(after: "--browsers").map { URL(filePath: $0, directoryHint: .isDirectory) }
 
     static var skipsSetup: Bool { (has("--bench") || has("--steps")) && !has("--setup") }
 
@@ -33,8 +40,8 @@ enum LaunchOptions {
     static var aiHome: AICenter.Home? {
         if let api = value(after: "--ai-api") { return .temporary(api: api) }
         if has("--demo") || has("--bench") { return nil }
-        // Runs that leave nothing behind also keep no chats.
-        if usesScratch { return has("--ai") ? .temporary() : nil }
+        // Runs that leave nothing behind also keep no chats. Tests and test data never see the person's.
+        if AppFolders.usesScratch || dataFolder != nil { return has("--ai") ? .temporary() : nil }
         return .ofThePerson
     }
 

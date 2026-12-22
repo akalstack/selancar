@@ -25,6 +25,7 @@ final class StageView: NSView, ShellStage {
     let pages: PagesView
     let ghost: GhostView
     private let notice: HostView<AnyView>
+    private let tools: HostView<AnyView>
     private lazy var holder = PageHolder(shell: shell, stage: self)
     private lazy var peek = PeekWatch(shell: shell, stage: self)
     let input: InputBarView
@@ -51,6 +52,7 @@ final class StageView: NSView, ShellStage {
         tabs = TabListView(shell: shell)
         ghost = GhostView(shell: shell)
         notice = host(NoticeArea(shell: shell))
+        tools = host(PageTools(shell: shell))
         sidebarButton = host(
             IconButton(symbol: "sidebar.left", label: "Show or hide sidebar") { shell.toggleSidebar(from: .pointer) })
         navigation = host(NavigationButtons(shell: shell))
@@ -68,10 +70,11 @@ final class StageView: NSView, ShellStage {
         for view in [
             backstage, background, dragArea, navigation, paper, pages, glow, start, input, sidebar, sidebarEdge, sidebarButton,
             tabs,
-            notice, picker, bar, ghost,
+            notice, tools, picker, bar, ghost,
         ] {
             addSubview(view)
         }
+        tools.clickArea = { [unowned self] in PageTools.frame(in: layout, shell: shell) }
         notice.clickArea = { [unowned self] in NoticeArea.frame(in: layout, shell: shell) }
         shell.store.linkCatcher = holder
         peek.start()
@@ -112,6 +115,7 @@ final class StageView: NSView, ShellStage {
         bar.frame = bounds
         picker.frame = bounds
         notice.frame = bounds
+        tools.frame = bounds
         pages.frame = bounds
         makeOrRemoveChat(spring)
 

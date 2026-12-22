@@ -18,7 +18,7 @@ public struct ChromiumBrowser: Equatable, Sendable, Identifiable {
     ]
 
     /// Someone's part of that browser.
-    public struct Profile: Equatable, Sendable, Identifiable, Codable {
+    public struct Profile: Hashable, Sendable, Identifiable, Codable {
         /// The name of its folder.
         public var id: String
         public var name: String

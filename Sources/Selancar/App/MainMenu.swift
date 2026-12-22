@@ -3,10 +3,27 @@ import SelancarCore
 
 /// The menu bar. Every browser shortcut is defined here once.
 final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
-    private let shell: ShellModel
+    /// The window in front.
+    private var shell: ShellModel
+    private let center: WindowCenter?
     private var actions: [(item: NSMenuItem, run: () -> Void)] = []
 
-    init(shell: ShellModel) { self.shell = shell }
+    init(shell: ShellModel) {
+        self.shell = shell
+        center = nil
+    }
+
+    /// Made once there is a window.
+    init(center: WindowCenter) {
+        self.center = center
+        shell = center.front!
+    }
+
+    /// Follows the window in front, and what is turned on in it.
+    func show() {
+        if let front = center?.front { shell = front }
+        NSApp.mainMenu = make()
+    }
 
     /// Made again when an AI switch changes, so nothing of what is off stays in the menus.
     func make() -> NSMenu {
@@ -18,6 +35,8 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             menu.addItem(.separator())
             command(.settings, "Settings…", in: menu)
             command(.setup, "Show Setup Again…", in: menu)
+            command(.importData, in: menu)
+            command(.clearData, in: menu)
             menu.addItem(.separator())
             menu.addItem(withTitle: "Hide Selancar", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
             let others = menu.addItem(
@@ -27,9 +46,21 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             menu.addItem(withTitle: "Quit Selancar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         }
         add("File", to: main) { menu in
-            for name in [BrowserCommand.newTab, .openAddress, .openCommands] { command(name, in: menu) }
+            for name in [BrowserCommand.newTab, .newWindow, .newPrivateWindow] { command(name, in: menu) }
+            if let center, center.hasSeveralProfiles {
+                let profiles = NSMenu(title: "Profiles")
+                for profile in center.profiles.all {
+                    item(profile.displayName, "", in: profiles) { $0.windows?.show(profile.id) }.state =
+                        !shell.space.isPrivate && profile.id == shell.space.profile.id ? .on : .off
+                }
+                menu.addItem(withTitle: "Switch Profile", action: nil, keyEquivalent: "").submenu = profiles
+            }
             menu.addItem(.separator())
-            for name in [BrowserCommand.closeTab, .closeOtherTabs, .reopenTab] { command(name, in: menu) }
+            for name in [BrowserCommand.openAddress, .openCommands] { command(name, in: menu) }
+            menu.addItem(.separator())
+            for name in [BrowserCommand.closeTab, .closeOtherTabs, .reopenTab, .closeWindow] { command(name, in: menu) }
+            menu.addItem(.separator())
+            command(.printPage, in: menu)
         }
         add("Edit", to: main) { menu in
             menu.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
@@ -41,6 +72,8 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             menu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
             menu.addItem(.separator())
             command(.copyAddress, in: menu)
+            menu.addItem(.separator())
+            for name in [BrowserCommand.find, .findNext, .findPrevious] { command(name, in: menu) }
         }
         add("View", to: main) { menu in
             for name in [BrowserCommand.toggleSidebar, .switchSidebarSide, .toggleTabLayout, .toggleTabSize] {
@@ -49,9 +82,17 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             menu.addItem(.separator())
             for name in [BrowserCommand.back, .forward, .reload] { command(name, in: menu) }
             menu.addItem(.separator())
+            for name in [BrowserCommand.zoomIn, .zoomOut, .actualSize] { command(name, in: menu) }
+            menu.addItem(.separator())
             item("Slow Motion", "m", [.command, .option], in: menu) { $0.motion.isSlow.toggle() }
-            menu.addItem(withTitle: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
-                .keyEquivalentModifierMask = [.command, .control]
+            command(.toggleFullScreen, in: menu)
+        }
+        add("Library", to: main) { menu in
+            command(.toggleBookmark, in: menu)
+            menu.addItem(.separator())
+            for name in [BrowserCommand.showBookmarks, .showHistory, .showDownloads] { command(name, in: menu) }
+            menu.addItem(.separator())
+            command(.clearSiteData, "Clear Data of This Site…", in: menu)
         }
         if shell.ai.isOn(.chat) {
             add("Chat", to: main) { menu in
@@ -72,6 +113,8 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             for name in [BrowserCommand.togglePin, .toggleApp, .moveTabUp, .moveTabDown] { command(name, in: menu) }
             menu.addItem(.separator())
             for name in [BrowserCommand.groupTabs, .ungroupTabs, .nameGroup, .foldGroup] { command(name, in: menu) }
+            menu.addItem(.separator())
+            for name in [BrowserCommand.sleepTab, .sleepOtherTabs] { command(name, in: menu) }
             menu.addItem(.separator())
             for number in 1...9 {
                 item(number == 9 ? "Last Tab" : "Tab \(number)", "\(number)", in: menu) { $0.store.select(shortcut: number) }
@@ -121,12 +164,23 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         .representedObject = command.rawValue
     }
 
-    @objc private func choose(_ item: NSMenuItem) { actions.first { $0.item === item }?.run() }
+    @objc private func choose(_ item: NSMenuItem) {
+        // With Settings or the library in front, closing means that window and not a tab behind it.
+        let closing = [BrowserCommand.closeTab.rawValue, BrowserCommand.closeWindow.rawValue]
+        if let window = NSApp.keyWindow, !(window is BrowserWindow), closing.contains(item.representedObject as? String ?? "") {
+            return window.performClose(nil)
+        }
+        actions.first { $0.item === item }?.run()
+    }
 
     /// Runs a browser shortcut without going through the menu bar. The menu bar flashes its title for
     /// every shortcut and holds up the next frames by about 100 ms while it does.
     func handleShortcut(_ event: NSEvent) -> Bool {
-        guard let shortcut = Shortcut(event: event) else { return false }
+        guard var shortcut = Shortcut(event: event) else { return false }
+        // Whoever presses Command and "+" holds Shift on most keyboards.
+        if shortcut == Shortcut("=", [.shift, .command]), shell.look.shortcuts.command(for: shortcut) == nil {
+            shortcut = Shortcut("=")
+        }
         if let command = shell.look.shortcuts.command(for: shortcut) {
             // What is turned off does not exist, and its keys belong to the page.
             if let feature = command.feature, !shell.ai.isOn(feature) { return false }

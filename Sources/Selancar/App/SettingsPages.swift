@@ -1,0 +1,288 @@
+import SelancarCore
+import SwiftUI
+
+/// What opens at the start, where files go, and other browsers. Part of General.
+struct EverydaySettings: View {
+    let shell: ShellModel
+    let center: WindowCenter
+    @State private var start = Preferences.startChoice
+    @State private var folder = DownloadCenter.folder
+    @State private var asks = DownloadCenter.asksWhere
+
+    var body: some View {
+        Section {
+            Picker("When Selancar starts", selection: $start) {
+                Text("Open my last tabs").tag(StartChoice.lastTabs)
+                Text("Open a new tab").tag(StartChoice.newTab)
+            }
+            .onChange(of: start) { Preferences.startChoice = start }
+        } footer: {
+            Text("Pinned tabs always come back, and after a crash everything does.").modifier(SettingsFooter())
+        }
+        Section("Downloads") {
+            LabeledContent("Save to") {
+                Button(FileManager.default.displayName(atPath: folder.path)) { chooseFolder() }.help(folder.path)
+            }
+            SwitchRow(title: "Ask where to save", detail: "Before each download", isOn: asks) {
+                asks = $0
+                DownloadCenter.asksWhere = $0
+            }
+        }
+        Section("Other browsers") {
+            LabeledContent("Bookmarks, history and open tabs") { Button("Import…") { shell.openImport() } }
+            FollowRow(shell: shell, follower: center.follower)
+        }
+    }
+
+    private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.directoryURL = folder
+        panel.prompt = "Choose"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        DownloadCenter.folder = url
+        folder = url
+    }
+}
+
+private struct FollowRow: View {
+    let shell: ShellModel
+    let follower: ChromeFollower
+    @State private var sources: [ChromiumBrowser.Profile] = []
+
+    var body: some View {
+        let following = follower.following
+        Group {
+            SwitchRow(
+                title: "Keep up to date from Chrome", detail: detail, isOn: following != nil,
+                isAvailable: following != nil || (!sources.isEmpty && !shell.space.isPrivate)
+            ) { isOn in
+                if isOn, let source = sources.first {
+                    follower.follow(source, into: shell.space.profile.id)
+                } else {
+                    follower.stop()
+                }
+            }
+            if let following, sources.count > 1 {
+                Picker(
+                    "Chrome profile",
+                    selection: Binding(
+                        get: { following.source.id },
+                        set: { id in
+                            if let source = sources.first(where: { $0.id == id }) {
+                                follower.follow(source, into: following.target)
+                            }
+                        })
+                ) { ForEach(sources) { Text($0.name).tag($0.id) } }
+            }
+        }
+        .task { sources = await Importer.profiles(of: ChromeFollower.browser) }
+    }
+
+    private var detail: String {
+        guard let following = follower.following else {
+            return sources.isEmpty ? "Chrome was not found on this Mac" : "New bookmarks and history, once an hour"
+        }
+        if follower.isUpdating { return "Updating…" }
+        guard let last = following.last else { return "Once an hour" }
+        return
+            "Last updated \(last.formatted(date: Calendar.current.isDateInToday(last) ? .omitted : .abbreviated, time: .shortened))"
+    }
+}
+
+/// Part of Tabs.
+struct SleepSettings: View {
+    let look: LookSettings
+    let sites: SiteSettings
+    @State private var site = ""
+    @State private var isWrong = false
+
+    var body: some View {
+        Section {
+            Picker("Memory saving", selection: Binding(get: { look.memorySaving }, set: { look.set($0) })) {
+                ForEach(MemorySaving.allCases) { Text($0.title).tag($0) }
+            }
+        } footer: {
+            Text(
+                look.memorySaving == .off
+                    ? "Tabs never sleep. That needs more memory."
+                    : "\(look.memorySaving.summary) without use, sooner when memory runs short. They come back where you left them. "
+                        + "Pages that play, record, or hold text you typed stay awake."
+            )
+            .modifier(SettingsFooter())
+        }
+        if look.memorySaving != .off {
+            Section("Always awake") {
+                ForEach(sites.rules.awake, id: \.self) { site in
+                    LabeledContent(site) {
+                        Button("Remove") { sites.change { $0.allowSleep(site) } }.accessibilityLabel("Remove \(site)")
+                    }
+                }
+                LabeledContent {
+                    Button("Add") { add() }.disabled(site.isEmpty)
+                } label: {
+                    TextField("Site", text: $site, prompt: Text("mail.example.com")).labelsHidden().onSubmit(add)
+                        .foregroundStyle(isWrong ? Theme.warning : Theme.ink)
+                }
+            }
+            .onChange(of: site) { isWrong = false }
+        }
+    }
+
+    private func add() {
+        if sites.change({ $0.keepAwake(site) }) { site = "" } else { isWrong = true }
+    }
+}
+
+struct PrivacySettings: View {
+    let shell: ShellModel
+    let center: WindowCenter
+    @State private var range = HistoryRange.hour
+    @State private var kinds: Set<Space.Clearing> = [.history, .siteData]
+    @State private var isAsking = false
+    @State private var isBusy = false
+    @State private var isDone = false
+
+    var body: some View {
+        let space = shell.space
+        Section {
+            Picker("Time", selection: $range) { ForEach(HistoryRange.allCases) { Text($0.title).tag($0) } }
+            ForEach(Space.Clearing.allCases) { kind in
+                Toggle(
+                    kind.rawValue,
+                    isOn: Binding(
+                        get: { kinds.contains(kind) }, set: { if $0 { kinds.insert(kind) } else { kinds.remove(kind) } })
+                )
+                .toggleStyle(.checkbox)
+            }
+            LabeledContent(isDone ? "Cleared" : isBusy ? "Clearing…" : "") {
+                Button("Clear…") { isAsking = true }.disabled(kinds.isEmpty || isBusy)
+            }
+            .confirmationDialog("Clear \(range.title.lowercased())?", isPresented: $isAsking) {
+                Button("Clear", role: .destructive) { clear() }
+            } message: {
+                Text(kinds.contains(.siteData) ? "Sites will ask you to sign in again." : "This cannot be undone.")
+            }
+        } header: {
+            Text(
+                space.isPrivate
+                    ? "Clear browsing data of this private window"
+                    : center.hasSeveralProfiles ? "Clear browsing data of \(space.profile.displayName)" : "Clear browsing data")
+        } footer: {
+            Text("Bookmarks and downloaded files stay.").modifier(SettingsFooter())
+        }
+        .onChange(of: range) { isDone = false }
+        .onChange(of: kinds) { isDone = false }
+        SitePermissionRows(sites: space.sites)
+    }
+
+    private func clear() {
+        isBusy = true
+        Task {
+            await shell.space.clear(kinds, range)
+            isBusy = false
+            isDone = true
+        }
+    }
+}
+
+private struct SitePermissionRows: View {
+    let sites: SiteSettings
+
+    private struct Row: Identifiable {
+        let site: String, kind: SitePermission, isAllowed: Bool
+        var id: String { site + kind.rawValue }
+        var name: String { URL(string: site)?.siteName ?? site }
+    }
+
+    var body: some View {
+        let rows = sites.rules.permissions.sorted { $0.key < $1.key }.flatMap { site, answers in
+            answers.sorted { $0.key.rawValue < $1.key.rawValue }.map { Row(site: site, kind: $0.key, isAllowed: $0.value) }
+        }
+        Section {
+            if rows.isEmpty {
+                Text("No site has asked yet.").foregroundStyle(.secondary)
+            }
+            ForEach(rows) { row in
+                Picker(
+                    selection: Binding(
+                        get: { Bool?.some(row.isAllowed) },
+                        set: { answer in sites.change { $0.set(answer, [row.kind], for: row.site) } })
+                ) {
+                    Text("Allow").tag(Bool?.some(true))
+                    Text("Don’t allow").tag(Bool?.some(false))
+                    Divider()
+                    Text("Ask again").tag(Bool?.none)
+                } label: {
+                    Label {
+                        Text(row.name) + Text("  \(row.kind.title)").foregroundStyle(.secondary)
+                    } icon: {
+                        Image(systemName: row.kind.symbol).foregroundStyle(Theme.quiet).frame(width: 20)
+                    }
+                    .help(row.site)
+                }
+            }
+        } header: {
+            Text("What sites may use")
+        } footer: {
+            Text("A site asks before it uses your camera, microphone or location. Notifications come later.")
+                .modifier(SettingsFooter())
+        }
+    }
+}
+
+struct ProfileSettings: View {
+    let shell: ShellModel
+    let center: WindowCenter
+    @State private var removed: Profile?
+
+    var body: some View {
+        Section {
+            ForEach(center.profiles.all) { profile in
+                HStack(spacing: 10) {
+                    Menu {
+                        ForEach(TabGroup.Color.allCases, id: \.self) { color in
+                            Button(color.rawValue.capitalized) { change(profile) { $0.color = color } }
+                        }
+                    } label: {
+                        ProfileMark(profile: profile, size: 24)
+                    }
+                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                    .accessibilityLabel("Color of \(profile.displayName)")
+                    TextField("Name", text: Binding(get: { profile.name }, set: { name in change(profile) { $0.name = name } }))
+                        .labelsHidden().multilineTextAlignment(.leading)
+                    Button("Open") { center.show(profile.id) }.accessibilityLabel("Open \(profile.displayName)")
+                    if center.hasSeveralProfiles {
+                        Button("Delete…") { removed = profile }.accessibilityLabel("Delete \(profile.displayName)")
+                    }
+                }
+            }
+            LabeledContent("") {
+                Button("Add Profile") { center.addProfile(center.hasSeveralProfiles ? "" : "Work") }
+            }
+        } footer: {
+            Text(
+                "Each profile has its own tabs, history, bookmarks and sign-ins, so work and personal stay apart. "
+                    + "Open a private window when nothing should be kept."
+            )
+            .modifier(SettingsFooter())
+        }
+        .confirmationDialog(
+            "Delete \(removed?.displayName ?? "")?",
+            isPresented: Binding(get: { removed != nil }, set: { if !$0 { removed = nil } }),
+            presenting: removed
+        ) { profile in
+            Button("Delete", role: .destructive) { Task { await center.remove(profile.id) } }
+        } message: { _ in
+            Text("Its tabs, history, bookmarks and sign-ins are gone for good. Downloaded files stay.")
+        }
+    }
+
+    private func change(_ profile: Profile, _ body: (inout Profile) -> Void) {
+        var profile = profile
+        body(&profile)
+        center.update(profile)
+    }
+}

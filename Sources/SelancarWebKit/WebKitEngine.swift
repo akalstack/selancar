@@ -2,13 +2,25 @@ import AppKit
 import SelancarEngine
 import WebKit
 
-/// The temporary engine for Stage 0A. Nothing is kept after the app quits.
+/// The temporary engine, until Chromium is ready.
 public final class WebKitEngine: BrowserEngine {
-    private let configuration: WKWebViewConfiguration
+    public enum Storage {
+        /// Only in memory, and gone with the last page.
+        case memory
+        /// Kept by macOS under this number, apart from every other.
+        case profile(UUID)
+    }
 
-    public init() {
+    private let configuration: WKWebViewConfiguration
+    private var data: WKWebsiteDataStore { configuration.websiteDataStore }
+
+    public init(_ storage: Storage = .memory) {
         configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .nonPersistent()
+        configuration.websiteDataStore =
+            switch storage {
+            case .memory: .nonPersistent()
+            case .profile(let id): WKWebsiteDataStore(forIdentifier: id)
+            }
         configuration.preferences.isElementFullscreenEnabled = true
         // Without a browser name some sites send a reduced page.
         configuration.applicationNameForUserAgent = "Version/26.0 Safari/605.1.15"
@@ -16,13 +28,31 @@ public final class WebKitEngine: BrowserEngine {
     }
 
     public func makePage() -> any PageEngine { WebKitPage(configuration: configuration) }
+
+    public func clearData(since time: Date?) async {
+        await data.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: time ?? .distantPast)
+    }
+
+    public func clearData(ofSite site: String) async {
+        let types = WKWebsiteDataStore.allWebsiteDataTypes()
+        // WebKit names a record after the main part of a site: "example.com" for "mail.example.com".
+        let records = await data.dataRecords(ofTypes: types).filter {
+            site == $0.displayName || site.hasSuffix("." + $0.displayName)
+        }
+        await data.removeData(ofTypes: types, for: records)
+    }
+
+    /// For a profile that was removed. Its pages have to be closed.
+    public static func removeProfile(_ id: UUID) async { try? await WKWebsiteDataStore.remove(forIdentifier: id) }
 }
 
 final class WebKitPage: NSObject, PageEngine {
-    fileprivate let webView: PageWebView
+    let webView: PageWebView
     private var observations: [NSKeyValueObservation] = []
     private var faviconTask: Task<Void, Never>?
     private(set) var state = PageState()
+    /// Something of a site was shown. A page that never was is closed when it turns out to be a download.
+    private var hasContent = false
     weak var delegate: (any PageEngineDelegate)?
     weak var linkCatcher: (any PageLinkCatcher)?
     weak var guardian: (any PageGuardian)?
@@ -68,10 +98,15 @@ final class WebKitPage: NSObject, PageEngine {
         delegate?.pageDidChange(self)
     }
 
-    func load(_ url: URL) {
+    /// Shown until the site answers.
+    func begin(_ url: URL) {
         change {
             $0.url = url; $0.failure = nil
         }
+    }
+
+    func load(_ url: URL) {
+        begin(url)
         if url.isFileURL {
             webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         } else {
@@ -178,7 +213,7 @@ final class WebKitPage: NSObject, PageEngine {
 }
 
 /// Offers dragged links to the shell before the page gets them. Everything else goes to the page as usual.
-private final class PageWebView: WKWebView {
+final class PageWebView: WKWebView {
     weak var page: WebKitPage?
     private var isCaught = false
 
@@ -294,6 +329,11 @@ extension URLSession {
     fileprivate static let favicons: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 10
+        // All profiles and private windows share this, so nothing may stay in it.
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.urlCache = nil
+        configuration.urlCredentialStorage = nil
         return URLSession(configuration: configuration)
     }()
 }
@@ -305,6 +345,7 @@ extension WebKitPage: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         documentURL = webView.url
+        hasContent = true
         change {
             $0.favicon = nil
             $0.faviconURL = nil
@@ -332,7 +373,47 @@ extension WebKitPage: WKNavigationDelegate {
         change { $0.failure = .crashed }
     }
 
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        let isFile =
+            (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition")?
+            .trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("attachment") ?? false
+        guard isFile || !response.canShowMIMEType else { return .allow }
+        // Where AI works, a download is asked for like anything else that leaves the page.
+        if let guardian, let url = response.response.url {
+            let name = response.response.suggestedFilename ?? url.lastPathComponent
+            guard await guardian.page(self, mayDownload: url, name: name) else { return .cancel }
+        }
+        return .download
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { start(download) }
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        start(download)
+    }
+
+    private func start(_ download: WKDownload) {
+        delegate?.page(self, didStart: WebKitDownload(download))
+        if !hasContent { delegate?.pageDidClose(self) }
+    }
+
+    /// Sites that ask for a name and a password before they send anything.
+    func webView(_ webView: WKWebView, respondTo challenge: URLAuthenticationChallenge) async -> (
+        URLSession.AuthChallengeDisposition, URLCredential?
+    ) {
+        let space = challenge.protectionSpace
+        let methods = [NSURLAuthenticationMethodHTTPBasic, NSURLAuthenticationMethodHTTPDigest]
+        guard methods.contains(space.authenticationMethod), let window = webView.window else {
+            return (.performDefaultHandling, nil)
+        }
+        guard let answer = await SignInSheet.ask(site: space.host, isRepeated: challenge.previousFailureCount > 0, in: window)
+        else {
+            return (.cancelAuthenticationChallenge, nil)
+        }
+        return (.useCredential, URLCredential(user: answer.name, password: answer.password, persistence: .forSession))
+    }
+
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        if action.shouldPerformDownload { return await guarded(action) ? .download : .cancel }
         let opensTab =
             action.navigationType == .linkActivated
             && (!action.modifierFlags.isDisjoint(with: [.command, .option]) || action.buttonNumber == 4)
@@ -356,14 +437,6 @@ extension WebKitPage: WKNavigationDelegate {
         // A frame inside the page may change by itself. It sees nothing of what AI knows.
         guard action.targetFrame?.isMainFrame != false else { return true }
         return await guardian.page(self, mayOpen: url)
-    }
-
-    func webView(_ webView: WKWebView, decidePolicyFor answer: WKNavigationResponse) async -> WKNavigationResponsePolicy {
-        guard let guardian, let url = answer.response.url else { return .allow }
-        let header = (answer.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
-        guard !answer.canShowMIMEType || header.lowercased().hasPrefix("attachment") else { return .allow }
-        let name = answer.response.suggestedFilename ?? url.lastPathComponent
-        return await guardian.page(self, mayDownload: url, name: name) ? .allow : .cancel
     }
 }
 
@@ -396,12 +469,70 @@ extension WebKitPage: WKUIDelegate {
         return await ask(message, frame: frame, buttons: ["OK", "Cancel"]) == .alertFirstButtonReturn
     }
 
-    private func ask(_ message: String, frame: WKFrameInfo, buttons: [String]) async -> NSApplication.ModalResponse {
+    func webView(
+        _ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?,
+        initiatedByFrame frame: WKFrameInfo
+    ) async -> String? {
+        let field = NSTextField(string: defaultText ?? "")
+        field.frame = CGRect(x: 0, y: 0, width: 260, height: 24)
+        let answer = await ask(prompt, frame: frame, buttons: ["OK", "Cancel"], field: field)
+        return answer == .alertFirstButtonReturn ? field.stringValue : nil
+    }
+
+    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo)
+        async -> [URL]?
+    {
+        guard let window = webView.window else { return nil }
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+        panel.canChooseDirectories = parameters.allowsDirectories
+        return await panel.beginSheetModal(for: window) == .OK ? panel.urls : nil
+    }
+
+    // MARK: Permissions
+
+    func webView(
+        _ webView: WKWebView, decideMediaCapturePermissionsFor origin: WKSecurityOrigin, initiatedBy frame: WKFrameInfo,
+        type: WKMediaCaptureType
+    ) async -> WKPermissionDecision {
+        let kinds: [PagePermission] =
+            switch type {
+            case .camera: [.camera]
+            case .microphone: [.microphone]
+            default: [.camera, .microphone]
+            }
+        return await decide(kinds, origin)
+    }
+
+    // Older versions of Xcode do not know this question.
+    #if compiler(>=6.4)
+        @available(macOS 27.0, *)
+        func webView(
+            _ webView: WKWebView, requestGeolocationPermissionFor origin: WKSecurityOrigin, initiatedBy frame: WKFrameInfo
+        ) async -> WKPermissionDecision {
+            await decide([.location], origin)
+        }
+    #endif
+
+    private func decide(_ kinds: [PagePermission], _ origin: WKSecurityOrigin) async -> WKPermissionDecision {
+        var site = URLComponents()
+        site.scheme = origin.protocol
+        site.host = origin.host
+        site.port = origin.port == 0 ? nil : origin.port
+        guard let url = site.url, let delegate else { return .deny }
+        return await delegate.page(self, asksFor: kinds, site: url) ? .grant : .deny
+    }
+
+    private func ask(_ message: String, frame: WKFrameInfo, buttons: [String], field: NSTextField? = nil) async
+        -> NSApplication.ModalResponse
+    {
         guard let window = webView.window else { return .cancel }
         let alert = NSAlert()
         alert.messageText = "\(frame.securityOrigin.host) says"
         alert.informativeText = message
         buttons.forEach { alert.addButton(withTitle: $0) }
+        alert.accessoryView = field
+        if let field { alert.window.initialFirstResponder = field }
         return await alert.beginSheetModal(for: window)
     }
 }

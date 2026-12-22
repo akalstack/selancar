@@ -8,9 +8,15 @@ enum Preferences {
 
     /// The benchmark and the tests begin with nothing chosen, and never touch what the person chose.
     static func useScratch() {
+        AppFolders.usesScratch = true
         let name = "com.akalstack.selancar.scratch.\(ProcessInfo.processInfo.processIdentifier)"
         store = UserDefaults(suiteName: name)!
         store.removePersistentDomain(forName: name)
+    }
+
+    /// Choices that belong to a folder of test data. They stay for the next run with it.
+    static func use(_ folder: URL) {
+        store = UserDefaults(suiteName: "com.akalstack.selancar.data.\(folder.standardizedFileURL.path.fingerprint)")!
     }
 
     static func forgetScratch() {
@@ -30,29 +36,68 @@ enum Preferences {
     }
 }
 
+extension Preferences {
+    static var startChoice: StartChoice {
+        get { store.string(forKey: "start").flatMap(StartChoice.init) ?? .lastTabs }
+        set { store.set(newValue.rawValue, forKey: "start") }
+    }
+}
+
 /// The one place that decides which AI is on. Everything of AI in the interface asks `isOn`.
 @Observable
 final class AISettings {
-    private(set) var features: AIFeatures
-    @ObservationIgnored var didChange: () -> Void = {}
+    private var own: AIFeatures
+    /// The person's choice, that every window follows.
+    @ObservationIgnored private let shared: AISettings?
+    /// AI is in one window at a time, because its chats and its programs belong together.
+    private(set) var isHere = true
+    @ObservationIgnored let didChange = Signal()
+    /// False in a private window: AI is off there until it is turned on, and that is not remembered.
+    @ObservationIgnored private let saves: Bool
 
     init() {
         let saved = Preferences.store.stringArray(forKey: "ai")
-        features = saved.map { AIFeatures(Set($0.compactMap(AIFeature.init))) } ?? .all
+        own = saved.map { AIFeatures(Set($0.compactMap(AIFeature.init))) } ?? .all
+        shared = nil
+        saves = true
+    }
+
+    init(forPrivateWindow features: AIFeatures) {
+        own = features
+        shared = nil
+        saves = false
+    }
+
+    /// For one window.
+    init(following shared: AISettings, isHere: Bool) {
+        own = .none
+        self.shared = shared
+        self.isHere = isHere
+        saves = false
+        shared.didChange.listen(self) { [weak self] in self?.didChange() }
+    }
+
+    var features: AIFeatures { isHere ? shared?.features ?? own : .none }
+
+    func move(here: Bool) {
+        guard here != isHere else { return }
+        isHere = here
+        didChange()
     }
 
     func isOn(_ feature: AIFeature) -> Bool { features.isOn(feature) }
 
     func set(_ feature: AIFeature, _ isOn: Bool) {
-        var next = features
+        var next = shared?.features ?? own
         next.set(feature, isOn)
         set(next)
     }
 
     func set(_ next: AIFeatures) {
-        guard next != features else { return }
-        features = next
-        Preferences.store.set(next.chosen.map(\.rawValue).sorted(), forKey: "ai")
+        if let shared { return shared.set(next) }
+        guard next != own else { return }
+        own = next
+        if saves { Preferences.store.set(next.chosen.map(\.rawValue).sorted(), forKey: "ai") }
         didChange()
     }
 }
@@ -72,16 +117,18 @@ final class LookSettings {
     /// Days until an unused tab goes to Earlier. 0 is never.
     private(set) var earlierDays: Int
     private(set) var suggestsGroups: Bool
+    private(set) var memorySaving: MemorySaving
 
     static let earlierChoices = [1, 3, 7, 30, 0]
 
-    @ObservationIgnored var didChangeTabs: () -> Void = {}
+    // Every window listens to these.
+    @ObservationIgnored let didChangeTabs = Signal()
     /// The sidebar, the tab size or the toolbar.
-    @ObservationIgnored var didChangeFrame: () -> Void = {}
-    /// Moves the rows of the tab list to another size.
+    @ObservationIgnored let didChangeFrame = Signal()
+    /// Moves the rows of the tab list to another size, in the window that is in front.
     @ObservationIgnored var glide: (() -> Void) -> Void = { $0() }
-    @ObservationIgnored var didChangeShortcuts: () -> Void = {}
-    @ObservationIgnored var didChangeEarlier: () -> Void = {}
+    @ObservationIgnored let didChangeShortcuts = Signal()
+    @ObservationIgnored let didChangeEarlier = Signal()
 
     init() {
         let store = Preferences.store
@@ -98,6 +145,7 @@ final class LookSettings {
         shortcuts = ShortcutMap(saved: store.dictionary(forKey: "shortcuts") as? [String: String] ?? [:])
         earlierDays = store.object(forKey: "earlierDays") as? Int ?? 3
         suggestsGroups = store.object(forKey: "suggestsGroups") as? Bool ?? true
+        memorySaving = saved("memorySaving", .balanced)
     }
 
     func set(_ tabs: TabLayout) {
@@ -162,6 +210,11 @@ final class LookSettings {
         earlierDays = days
         Preferences.store.set(days, forKey: "earlierDays")
         didChangeEarlier()
+    }
+
+    func set(_ saving: MemorySaving) {
+        memorySaving = saving
+        Preferences.store.set(saving.rawValue, forKey: "memorySaving")
     }
 
     func setSuggestsGroups(_ suggests: Bool) {

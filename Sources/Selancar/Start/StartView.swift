@@ -30,6 +30,13 @@ struct StartView: View {
                 .offset(y: input.minY - 100 - min(48, input.minY * 0.18))
 
                 VStack(spacing: 28) {
+                    if shell.space.isPrivate {
+                        Text(
+                            "Private window. History, cookies and searches are forgotten when it closes. Downloads and bookmarks stay."
+                        )
+                        .font(.system(size: 13)).foregroundStyle(Theme.quiet).multilineTextAlignment(.center)
+                        .frame(width: min(input.width, 440))
+                    }
                     if let chats = shell.chats { Suggestions(shell: shell, chats: chats).frame(width: min(input.width, 640)) }
                     if !shell.store.tabs.pinned.isEmpty, card.size.height > 480 { Apps(shell: shell) }
                 }
@@ -42,6 +49,7 @@ struct StartView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .clipped()
+            .onChange(of: shell.tab?.input.text) { shell.space.library.look(for: shell.tab?.input.text ?? "") }
         }
     }
 }
