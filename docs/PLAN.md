@@ -732,6 +732,8 @@ Starts after version 1.0 for Mac.
 **Pass when:** a person can start, follow, approve and stop a desktop task from the phone, move a tab both ways, and continue a phone AI task on the computer, both at home and on mobile data.
 
 ### Stage 6: Windows, then Linux
+**Deferred by the owner on 2026-12-23.** It starts only when the owner says so.
+
 Starts only after version 1.0 for Mac is stable. The choices here are proposed, not decided.
 
 **Interface (proposed):** one shared interface for Windows and Linux, built with web technology that runs inside our own Chromium, with Chromium's own toolkit for the window frame. SwiftUI does not run on either system.

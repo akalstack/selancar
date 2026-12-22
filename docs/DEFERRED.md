@@ -35,4 +35,6 @@ Things that could not be finished without the owner, another device or a paid ac
 - [ ] The link service's own Cloudflare account and address
 
 ## Stage 6
+**Deferred as a whole by the owner on 2026-12-23.** No Windows or Linux builds, interface or build machines until the owner says so. Shared code still stays free of Mac-only parts where that costs nothing extra.
+
 - [ ] Windows and Linux computers for building and testing
