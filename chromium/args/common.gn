@@ -1,0 +1,18 @@
+# Release build without symbols. Used for the unmodified build and for ours.
+is_debug = false
+is_component_build = false
+is_official_build = false
+dcheck_always_on = false
+symbol_level = 0
+blink_symbol_level = 0
+v8_symbol_level = 0
+use_remoteexec = false
+# This Mac's SDK is newer than the one Chromium was made with, and can bring new warnings.
+treat_warnings_as_errors = false
+# No training data for the optimizer: it is a large download, and matters for Stage 3.
+chrome_pgo_phase = 0
+
+# Chromium builds without Google's name switch on every experiment that Google is still testing, so
+# that its own tests cover them. Browsers people use do without them. One of them, for example, keeps
+# the process of a closed page for another 23 seconds.
+disable_fieldtrial_testing_config = true

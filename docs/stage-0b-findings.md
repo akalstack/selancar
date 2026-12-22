@@ -1,0 +1,97 @@
+# Stage 0B findings
+
+**Work in progress.** Each part says whether it was **measured** here, only **read** in Chromium's source or documents, or is an **estimate**.
+
+## Conditions
+- Apple M4, 10 cores, 16 GB memory, macOS 27, Chromium 159.0.8154.113.
+- Our build is a release build without link-time optimization and without speed profiles. It is slower than a released Chrome, so its numbers must not be compared with Chrome.
+- The display ran at 120 Hz in Stage 0B and at 60 Hz in Stage 0A. The motion results are therefore compared with WebKit measured again under the same conditions, not with the Stage 0A table.
+
+## The official, fully optimized build
+Not run here. It is what a released Selancar needs (`is_official_build = true`, which turns on link-time optimization and speed profiles on Mac).
+
+| | Needs | How we know |
+|---|---|---|
+| Memory | Chromium reserves 20 GB for each large link with link-time optimization, and 10 GB for the rest of the machine | Read: `build/toolchain/concurrent_links.gni` |
+| Speed profiles | One file for each architecture: 88.6 MB for Apple silicon, 90.0 MB for Intel. Chromium publishes them for every version | Read: `chrome/build/mac-arm.pgo.txt`, `mac.pgo.txt`, and the size the server reports |
+| Extra setup | `checkout_pgo_profiles` in the fetch settings, then the hooks once more | Read: `docs/pgo.md` |
+| Time | Longer than our build. A Chromium developer says link-time optimization is what costs time and the profiles add little. No figure for a Mac like this one was found | Read: [chromium-dev](https://groups.google.com/a/chromium.org/g/chromium-dev/c/-0t4s0RlmOI) |
+
+This Mac has 16 GB, less than the 20 GB for one link alone. An official build here would depend on heavy swapping, on an internal disk that has only a few GB free. Plan a machine with at least 32 GB for it, for both architectures.
+
+## Where it stands
+**Measured:** a real Chromium tab runs in Selancar's Swift window on Apple silicon, through our own bridge. All 61 checks of `scripts/check-engine.sh` pass in one run: loading, back, forward, reload, stop, title, address, icon, typing, clicking, scrolling, resizing, pictures of a page, tabs, page control, a hidden page, sleeping, crash recovery and two extensions. The WebKit engine passes its 24.
+
+Still to come: motion, the main thread while pages load, the update to a newer Chromium, and Intel.
+
+## What it took
+| | Result |
+|---|---|
+| Plain Chromium for Apple silicon, first build | About 5 h 34 min on this Mac, with 4 to 6 compilers at low priority beside other work |
+| Our code and patches on top | About 1 minute |
+| Build folder | 8 GB |
+| `Selancar.app` with Chromium | 583 MB for one architecture, of which Chromium is 557 MB. Without it: 29 MB for both |
+| Changes to Chromium | 9 small patches. Everything else is in our own folder |
+
+Things that cost time and are worth knowing:
+- **Chromium builds without Google's name switch on Google's running experiments.** One of them keeps the process of a closed page for another 23 seconds, so closing a tab seemed to free nothing. `disable_fieldtrial_testing_config = true` turns them all off. In the runs after that the app used less memory, and a hidden page came into view in about 20 ms instead of 168 ms.
+- **About 60 places in Chromium ask for Chrome's own window directly**, and many of them end the app when it is another one. Nearly all belong to buttons and bubbles that we do not have. The ones that touch normal tabs are handled: the page after a crash, the side panel and short messages. This is the first place to look after every update.
+- Chromium drops clicks and keys until a page has drawn for the first time.
+- Chromium lets go of the profile when the last tab closes. The bridge holds on to it until the app quits.
+- A new tab that is left within a second, in a covered window or behind a locked screen, counted as visible for good. It would never sleep. The bridge now tells Chromium itself which tab is shown.
+
+## Extensions
+**Measured** with uBlock Origin Lite 2026.1218.1630 and our own test extension, both loaded from a folder.
+- uBlock Origin Lite blocks an advertisement script that comes without it. Its button shows the count, its popup opens in the right size and closes.
+- The test extension lists, opens, moves, pins, activates and closes tabs. After every step it sees the same list as our sidebar.
+
+Not done: installing from the Chrome Web Store, keyboard shortcuts of extensions, more than six buttons, and extensions that open a side panel.
+
+## Sleeping tabs
+We use Chromium's own Memory Saver and add no rules of our own (owner's decision). **It works with our window** and needed two things from the bridge: to say which tab is shown and whether our window is active, and to follow a tab that gets a new id.
+
+**Measured** with a hidden page that holds 300 MB:
+- All processes together went from 533 MB to 208 MB.
+- The tab kept its place, title and icon, and the shell saw it as asleep.
+- Choosing it woke it in 141 ms (a page from this Mac, so without network time), at the same scroll position.
+- Chromium refused to put the page to sleep that is shown, and a page with typed text.
+
+Good to know:
+- Tabs of the same site can share a process. Putting one of them to sleep frees less at once.
+- Chromium notes the scroll position of a hidden page only every five seconds. This matters only for a tab that is put to sleep by hand right after scrolling.
+- Chromium's own estimate of the memory saved was 0 MB here, because it measures only every few minutes. Do not show it for young tabs.
+
+**Read** in the source, not measured:
+- Memory Saver has three levels: a hidden tab sleeps after 6, 4 or 2 hours. They match Light, Balanced and Maximum in the plan. The times are fixed in the source.
+- It also spares pages that play sound, are in a call, share the screen or are pinned, and a list of sites that stay awake.
+
+## The main thread
+Rules the bridge follows (`make check` looks for calls that wait):
+- No call waits for an answer. Whatever takes time comes back through a callback.
+- Changes of all pages are combined and sent at most once per frame at 60 Hz. The first change after a pause goes out at once.
+
+The motion bench now writes down every moment the main thread cannot draw, and how much of it is Chromium's own work, with the place in Chromium that asked for it.
+
+## Working in a tab that is not in view
+**Measured:** a hidden tab was typed into, scrolled and clicked through the bridge while another tab was typed into like a person does. The person's text was untouched. The keyboard, the pointer, the front app and the shown tab did not change.
+
+| Hidden page | Timers a second (set to 25) | Frames a second | All processes |
+|---|---|---|---|
+| Left alone | 1 | 0 | 2.4% of one core, 208 MB |
+| Controlled | 25 | 60 | 7.9% of one core, 217 MB |
+
+- It is laid out in the size of the page in view, and came into view in 19 ms.
+- A very fast timer (every 10 ms) got 60 calls a second while hidden and about 70 in view.
+- Control uses Chromium's official way (`Emulation.setFocusEmulationEnabled` of its DevTools protocol). The page then counts as visible and believes it has the keyboard. Clicks and keys go straight to the page's process.
+- We switch it on only while a page is controlled, because the page then costs as much as a page in view. Chromium does not put such a page to sleep.
+
+Still to check in a recording: that no blank frame shows when it comes into view.
+
+## Known gaps
+- One browser window. Pop-ups and developer tools still open in Chromium's own window
+- Full screen video fills only the page area
+- No find in page, no messages from Chromium's side panel or short notices, no address and card suggestions
+- Page control does not read frames from other sites
+- Dragging a link to the edge for split view works with WebKit only
+- Chromium still loads parts of Google's own features, such as its AI assistant extension. Stage 1 should turn off what Selancar does not use
+- The app uses a pretend keychain (`--use-mock-keychain`) until it is signed. Saved passwords are therefore not protected yet. **This must go before anybody uses it with real accounts**

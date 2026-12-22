@@ -2,7 +2,7 @@
 
 An open source browser for Mac, by akalstack.
 
-Selancar is at an early stage. The native interface, the everyday browser and the chat with a real AI work. It browses real sites through the WebKit that comes with macOS. That engine is temporary: the plan is to replace it with Selancar's own Chromium, which also brings passwords and extensions. The [complete plan](docs/PLAN.md) says what comes when, and the findings of [Stage 0A](docs/stage-0a-findings.md), [Stage 0C](docs/stage-0c-findings.md) and [Stage 1](docs/stage-1-findings.md) say what works, what was measured and what was not tested.
+Selancar is at an early stage. The native interface, the everyday browser and the chat with a real AI work. It browses real sites through the WebKit that comes with macOS. That engine is temporary: Selancar's own Chromium already runs in the app and replaces it later ([findings so far](docs/stage-0b-findings.md)). The [complete plan](docs/PLAN.md) says what comes when, and the findings of [Stage 0A](docs/stage-0a-findings.md), [Stage 0C](docs/stage-0c-findings.md) and [Stage 1](docs/stage-1-findings.md) say what works, what was measured and what was not tested.
 
 **Not ready for daily use.** Nothing is saved: cookies, sign-ins and tabs are gone when you quit. AI answers with Claude Code, Codex or OpenCode if they are installed, or with a local model or API you add in Settings.
 
@@ -17,6 +17,8 @@ make dev
 ```
 
 `make dev` builds from source and starts the app. The first build takes a few minutes, most of it for the AI part. After that only what changed is built. Open a page straight away with `make dev ARGS="https://example.com"`.
+
+This shows pages with WebKit. The app can also run on our own Chromium, which takes hours to build: see [docs/chromium.md](docs/chromium.md).
 
 | Command | What it does |
 | --- | --- |
@@ -73,7 +75,9 @@ Every key can be changed in **Settings > Shortcuts**.
 | --- | --- |
 | `Sources/SelancarCore` | Tabs, addresses, the command bar's results and the window's geometry. No interface code, covered by unit tests |
 | `Sources/SelancarEngine` | The protocol every web engine must follow |
-| `Sources/SelancarWebKit` | The temporary WebKit engine. The only place that may import WebKit |
+| `Sources/SelancarWebKit` | The WebKit engine, for working without a Chromium build. The only place that may import WebKit |
+| `Sources/SelancarChromium` | The Chromium engine. The only place that may use the bridge |
+| `chromium` | The bridge's C++ side, our patches to Chromium and its build settings |
 | `Sources/SelancarAssistant` | The protocol an AI must follow, and the demo that pretends to be one |
 | `Sources/Selancar` | The app, in SwiftUI. AppKit is used for the window, for the large surfaces that move, and for text that is typed or streamed |
 | `Tools` | The frame meter and the local test pages |

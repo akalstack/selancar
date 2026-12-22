@@ -1,0 +1,14 @@
+diff --git a/chrome/app/framework.order b/chrome/app/framework.order
+index 6dbc3aeff3..5791fc6908 100644
+--- a/chrome/app/framework.order
++++ b/chrome/app/framework.order
+@@ -29,5 +29,9 @@ _ChromeAppModeStart_v8
+ # Entry point for the web app shortcut copier.
+ _ChromeWebAppShortcutCopierMain
+ 
++# Entry points of Selancar.
++_SelancarGetEngine
++_SelancarMain
++
+ # _ChromeMain must be listed last.  That's the whole point of this file.
+ _ChromeMain

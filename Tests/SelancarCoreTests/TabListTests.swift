@@ -11,6 +11,33 @@ struct TabListTests {
         titles.map { list.open(url: nil, title: $0) }
     }
 
+    @Test func `a web engine's index counts pinned tabs too`() {
+        var list = TabList()
+        let ids = (0..<4).map { _ in list.open(url: nil) }
+        list.setPinned(true, ids[0])
+        list.move(ids[3], toIndex: 1, isPinned: false)
+        #expect(list.tabs.map(\.id) == [ids[0], ids[3], ids[1], ids[2]])
+        list.move(ids[2], toIndex: 0, isPinned: true)
+        #expect(list.tabs.map(\.id) == [ids[2], ids[0], ids[3], ids[1]])
+        #expect(list.pinned.count == 2)
+        list.move(ids[2], toIndex: 1, isPinned: false)
+        #expect(list.tabs.map(\.id) == [ids[0], ids[2], ids[3], ids[1]])
+    }
+
+    @Test func `a web engine moves tabs into, before and behind a group`() {
+        var list = TabList()
+        let ids = (0..<5).map { _ in list.open(url: nil) }
+        let group = list.group([ids[1], ids[2]])
+        list.move(ids[4], toIndex: 2, isPinned: false)
+        #expect(list.tabs.map(\.id) == [ids[0], ids[1], ids[4], ids[2], ids[3]])
+        #expect(list[ids[4]]?.groupID == group)
+        list.move(ids[4], toIndex: 1, isPinned: false)
+        #expect(list.tabs.map(\.id) == [ids[0], ids[4], ids[1], ids[2], ids[3]])
+        #expect(list[ids[4]]?.groupID == nil)
+        list.move(ids[0], toIndex: 4, isPinned: false)
+        #expect(list.tabs.map(\.id) == [ids[4], ids[1], ids[2], ids[3], ids[0]])
+    }
+
     @Test mutating func `new tabs go last and become active`() {
         let ids = open("a", "b")
         #expect(titles(list) == ["a", "b"])

@@ -38,6 +38,15 @@ final class MotionBench {
         var drag: [DragSample]
         var probes: [String: [[Double]]]
         var checks: [String: Bool]
+        var content: String
+        var blocks: [MainThreadMeter.Block]
+        var engineWork: [Work]
+    }
+    /// Some of the engine's work, with the place in its source that asked for it.
+    private struct Work: Codable {
+        var start: Double
+        var seconds: Double
+        var origin: String
     }
 
     private var frames: [Frame] = []
@@ -48,10 +57,14 @@ final class MotionBench {
     private var recordsDrag = false
     private var checks: [String: Bool] = [:]
     private var link: CADisplayLink?
+    private let meter = MainThreadMeter()
     private var metronome: CALayer?
     /// Blocks the main thread this long during every large movement, in seconds. Layers have to go on without it.
     private let block = (LaunchOptions.value(after: "--block").flatMap(Double.init) ?? 0) / 1000
     private var watcher: AnswerWatcher?
+
+    /// Which demo pages the tabs show: page, work or reloading.
+    private let content: String
 
     private static var running: MotionBench?
 
@@ -59,6 +72,15 @@ final class MotionBench {
         let value = LaunchOptions.value(after:)
         if let choice = value("--motion").flatMap(MotionSettings.Choice.init) { shell.motion.override(choice) }
         if let name = value("--appearance").flatMap(Appearance.init) { name.apply() }
+        let pages = LaunchOptions.localPages ?? URL(string: "http://127.0.0.1:8124")!
+        if let output = value("--check-engine") {
+            pretendToBeActive(window)
+            return EngineCheck.start(shell: shell, window: window, output: URL(fileURLWithPath: output), pages: pages)
+        }
+        if let output = value("--watch-memory-saver") {
+            return EngineCheck.watchMemorySaver(
+                shell: shell, window: window, output: URL(fileURLWithPath: output), pages: pages)
+        }
         guard let output = value("--bench") else {
             for argument in LaunchOptions.pages {
                 if argument != value("--pages"), let url = URL(string: argument) { shell.store.open(url, from: .keyboard) }
@@ -67,8 +89,8 @@ final class MotionBench {
         }
         if LaunchOptions.has("--probe") { MotionProbe.start() }
         let bench = MotionBench(
-            shell: shell, window: window, output: URL(fileURLWithPath: output),
-            pages: LaunchOptions.localPages ?? URL(string: "http://127.0.0.1:8124")!)
+            shell: shell, window: window, output: URL(fileURLWithPath: output), pages: pages,
+            content: value("--content") ?? "page")
         if LaunchOptions.has("--metronome") { bench.addMetronome() }
         pretendToBeActive(window)
         running = bench
@@ -77,7 +99,11 @@ final class MotionBench {
 
     static func pretendToBeActive(_ window: BrowserWindow) {
         window.pretendsToBeActive = true
-        (NSApp as? BrowserApplication)?.pretendsToBeActive = true
+        // SwiftUI ignores gestures while the app is not active, and a locked Mac never activates an app.
+        // The class of NSApp depends on the engine, so its answer is replaced instead of overridden.
+        let isActive: @convention(block) (AnyObject) -> Bool = { _ in true }
+        class_replaceMethod(
+            type(of: NSApp), #selector(getter: NSApplication.isActive), imp_implementationWithBlock(isActive), "B@:")
         // Said out loud, or SwiftUI finds out during the first click and takes it as the one that activates.
         NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
         NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
@@ -86,8 +112,9 @@ final class MotionBench {
 
     private var waiting: [CheckedContinuation<Void, Never>] = []
 
-    private init(shell: ShellModel, window: BrowserWindow, output: URL, pages: URL) {
+    private init(shell: ShellModel, window: BrowserWindow, output: URL, pages: URL, content: String) {
         self.shell = shell
+        self.content = content
         self.window = window
         self.output = output
         self.pages = pages
@@ -128,7 +155,7 @@ final class MotionBench {
         defer { ProcessInfo.processInfo.endActivity(activity) }
         // Runs one group of movements, such as "surfaces", while working on it.
         let only = CommandLine.arguments.firstIndex(of: "--only").map { CommandLine.arguments[$0 + 1] }
-        for index in 0..<6 { store.open(pages.appending(path: "page/\(index)"), activate: index == 0, from: .keyboard) }
+        for index in 0..<6 { store.open(pages.appending(path: "\(content)/\(index)"), activate: index == 0, from: .keyboard) }
         // The empty new tab the window starts with.
         if let first = store.tabs.tabs.first(where: { store.models[$0.id]?.place.view == .start }) {
             store.close(first.id, from: .keyboard)
@@ -138,6 +165,8 @@ final class MotionBench {
         let link = window.displayLink(target: self, selector: #selector(tick))
         link.add(to: .main, forMode: .common)
         self.link = link
+        meter.start()
+        store.space.engine.recordWork(true)
         // The first click in an inactive window only activates it, as in any Mac app.
         click(CGPoint(x: layout.sidebar.midX, y: layout.sidebar.maxY - 40))
         await pause(0.5)
@@ -154,6 +183,8 @@ final class MotionBench {
         await idle()
 
         link.invalidate()
+        meter.stop()
+        store.space.engine.recordWork(false)
         save()
         Rehearsal.quit()
     }
@@ -180,7 +211,9 @@ final class MotionBench {
             check("Cmd+9 picks the last tab", store.tabs.activeID == store.tabs.tabs.last?.id)
         }
         await scene("Open and close tabs") { _ in
-            for index in 6..<8 { store.open(pages.appending(path: "page/\(index)"), from: .pointer); moved(); await pause(0.6) }
+            for index in 6..<8 {
+                store.open(pages.appending(path: "\(content)/\(index)"), from: .pointer); moved(); await pause(0.6)
+            }
             for _ in 0..<2 { store.close(store.tabs.tabs[1].id, from: .pointer); moved(); await pause(0.6) }
         }
         await scene("Reopen while closing") { scene in
@@ -753,19 +786,26 @@ final class MotionBench {
     /// app in the background up to 40 ms late.
     private func nextFrame() async { await withCheckedContinuation { waiting.append($0) } }
 
-    private func save() {
+    static var architecture: String {
         #if arch(arm64)
-            let architecture = "arm64"
+            "arm64"
         #else
-            let architecture = "x86_64"
+            "x86_64"
         #endif
+    }
+
+    private func save() {
         var load = [0.0]
         getloadavg(&load, 1)
         let report = Report(
             refreshRate: window.screen?.maximumFramesPerSecond ?? 0, effects: "\(shell.motion.effects)",
             material: "\(shell.motion.surfaceMaterial)",
-            architecture: architecture, loadAverage: load[0], scenes: scenes, frames: frames, drag: drag,
-            probes: MotionProbe.samples().mapValues { $0.map { [$0.time, $0.value] } }, checks: checks)
+            architecture: Self.architecture, loadAverage: load[0], scenes: scenes, frames: frames, drag: drag,
+            probes: MotionProbe.samples().mapValues { $0.map { [$0.time, $0.value] } }, checks: checks, content: content,
+            blocks: meter.blocks,
+            engineWork: store.space.engine.recordedWork().map {
+                Work(start: $0.start, seconds: $0.seconds, origin: $0.origin)
+            })
         do {
             try JSONEncoder().encode(report).write(to: output)
         } catch {

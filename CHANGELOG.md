@@ -18,6 +18,10 @@ Tidy tabs with AI.
 - AI only sees the titles and the names of the sites. Your own groups, pinned tabs, Apps and split views stay as they are. When AI does not answer, tabs are grouped by site
 - An option in Settings tidies new tabs by itself. It is off by default
 
+Stage 0B: our own Chromium, for developers.
+
+- Selancar can run on its own Chromium build instead of WebKit, with extensions, sleeping tabs and work in tabs that are not in view. It takes hours to build, see [docs/chromium.md](docs/chromium.md). `make dev` and `make build` still use WebKit
+
 Stage 2C: AI that acts.
 
 - AI clicks, types and fills in forms, within what the permission button allows: **Read only**, **Ask before acting**, **Auto** (the default) or **Full access for this task**, which is only given for the sites you pick and ends with the task

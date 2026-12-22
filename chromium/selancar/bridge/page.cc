@@ -1,0 +1,243 @@
+// Copyright 2026 akalstack
+// SPDX-License-Identifier: GPL-3.0-only
+
+#include "selancar/bridge/page.h"
+
+#include <utility>
+
+#include "base/functional/bind.h"
+#include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversions.h"
+#include "base/task/bind_post_task.h"
+#include "base/time/time.h"
+#include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
+#include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
+#include "chrome/browser/performance_manager/public/user_tuning/user_performance_tuning_manager.h"
+#include "chrome/browser/performance_manager/public/user_tuning/user_tuning_utils.h"
+#include "chrome/browser/resource_coordinator/lifecycle_unit_state.mojom.h"
+#include "chrome/browser/resource_coordinator/tab_lifecycle_unit_external.h"
+#include "components/favicon/content/content_favicon_driver.h"
+#include "components/favicon/core/favicon_driver.h"
+#include "components/performance_manager/public/graph/page_node.h"
+#include "components/performance_manager/public/performance_manager.h"
+#include "components/viz/common/frame_sinks/copy_output_result.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_widget_host.h"
+#include "content/public/browser/render_widget_host_view.h"
+#include "content/public/browser/web_contents.h"
+#include "net/base/net_errors.h"
+#include "selancar/bridge/engine.h"
+#include "selancar/bridge/image.h"
+#include "selancar/bridge/native.h"
+#include "ui/base/page_transition_types.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/image/image.h"
+#include "url/gurl.h"
+
+namespace selancar {
+
+namespace {
+
+bool IsAsleep(content::WebContents* contents) {
+  auto* unit = resource_coordinator::TabLifecycleUnitExternal::FromWebContents(contents);
+  return unit && unit->GetTabState() == mojom::LifecycleUnitState::DISCARDED;
+}
+
+}  // namespace
+
+Page::Page(SelancarPageID id, content::WebContents* contents)
+    : content::WebContentsObserver(contents), id_(id) {
+  if (auto* driver = favicon::ContentFaviconDriver::FromWebContents(contents)) {
+    icons_.Observe(driver);
+  }
+  Changed();
+}
+
+Page::~Page() = default;
+
+void* Page::NativeView() {
+  return native::ToPointer(contents()->GetNativeView());
+}
+
+void Page::Focus() {
+  contents()->Focus();
+}
+
+void Page::Load(const GURL& url) {
+  content::NavigationController::LoadURLParams params(url);
+  params.transition_type =
+      ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED | ui::PAGE_TRANSITION_FROM_ADDRESS_BAR);
+  contents()->GetController().LoadURLWithParams(params);
+}
+
+void Page::GoBack() {
+  if (contents()->GetController().CanGoBack()) {
+    contents()->GetController().GoBack();
+  }
+}
+
+void Page::GoForward() {
+  if (contents()->GetController().CanGoForward()) {
+    contents()->GetController().GoForward();
+  }
+}
+
+void Page::Reload() {
+  contents()->GetController().Reload(content::ReloadType::NORMAL, /*check_for_repost=*/true);
+}
+
+void Page::Stop() {
+  contents()->Stop();
+}
+
+void Page::Sleep(SelancarTextDone done, void* context) {
+  using performance_manager::PageNode;
+  namespace tuning = performance_manager::user_tuning;
+  base::WeakPtr<PageNode> node =
+      performance_manager::PerformanceManager::GetPrimaryPageNodeForWebContents(contents());
+  if (!node) {
+    done(context, false, "This page is not known to Chromium's memory manager.");
+    return;
+  }
+  const std::string reasons =
+      base::JoinString(tuning::GetCannotDiscardReasonsForPageNode(node.get()), ", ");
+  // The same way as Chromium's own chrome://discards. It replaces the contents, and with them this
+  // object, so nothing of it may be used after the call.
+  const base::WeakPtr<Page> self = weak_factory_.GetWeakPtr();
+  tuning::DiscardPage(node.get(), mojom::LifecycleUnitDiscardReason::PROACTIVE,
+                      /*ignore_minimum_time_in_background=*/true);
+  const bool is_asleep = !self || IsAsleep(self->contents());
+  done(context, is_asleep, is_asleep ? "" : reasons.c_str());
+}
+
+void Page::SetControlled(bool on) {
+  if (!on) {
+    control_.reset();
+  } else if (!control_) {
+    control_ = std::make_unique<page_control::Control>(contents());
+  }
+}
+
+void Page::Activity(bool* is_playing, bool* is_capturing, bool* is_edited) {
+  *is_playing = contents()->IsCurrentlyAudible();
+  *is_capturing = MediaCaptureDevicesDispatcher::GetInstance()
+                      ->GetMediaStreamCaptureIndicator()
+                      ->IsCapturingUserMedia(contents());
+  const auto node =
+      performance_manager::PerformanceManager::GetPrimaryPageNodeForWebContents(contents());
+  *is_edited = node && node->HadUserEdits();
+}
+
+void Page::Snapshot(SelancarImageDone done, void* context) {
+  content::RenderWidgetHostView* view = contents()->GetRenderWidgetHostView();
+  if (!view) {
+    done(context, nullptr);
+    return;
+  }
+  view->CopyFromSurface(gfx::Rect(), gfx::Size(), base::Milliseconds(250),
+                        base::BindPostTaskToCurrentDefault(base::BindOnce(
+                            [](SelancarImageDone done, void* context,
+                               const content::CopyFromSurfaceResult& result) {
+                              done(context, result.has_value() ? SharedImage(result->bitmap).get()
+                                                               : nullptr);
+                            },
+                            done, context)));
+}
+
+void Page::DidRender(SelancarDone done, void* context) {
+  contents()->GetPrimaryMainFrame()->InsertVisualStateCallback(
+      base::BindOnce([](SelancarDone done, void* context, bool) { done(context); }, done, context));
+}
+
+void Page::Changed() {
+  has_changed_ = true;
+  Engine::Get().PlanUpdate();
+}
+
+void Page::SendIfChanged() {
+  if (!std::exchange(has_changed_, false)) {
+    return;
+  }
+  const std::string url = contents()->GetVisibleURL().possibly_invalid_spec();
+  const std::string title = base::UTF16ToUTF8(contents()->GetTitle());
+  const bool is_asleep = IsAsleep(contents());
+  const auto* before = performance_manager::user_tuning::UserPerformanceTuningManager::
+      PreDiscardResourceUsage::FromWebContents(contents());
+  const SelancarPageState state = {
+      .url = url.c_str(),
+      .title = title.c_str(),
+      .is_loading = contents()->IsLoading(),
+      .progress = contents()->GetLoadProgress(),
+      .can_go_back = contents()->GetController().CanGoBack(),
+      .can_go_forward = contents()->GetController().CanGoForward(),
+      .failure = failure_,
+      .failure_reason = failure_reason_.c_str(),
+      .is_asleep = is_asleep,
+      .memory_saved =
+          is_asleep && before ? before->memory_footprint_estimate().InBytes() : 0,
+  };
+  const SelancarClient& client = Engine::Get().client();
+  client.page_changed(client.context, id_, &state);
+}
+
+void Page::DidStartNavigation(content::NavigationHandle* navigation) {
+  if (navigation->IsInPrimaryMainFrame() && !navigation->IsSameDocument()) {
+    failure_ = SELANCAR_FAILURE_NONE;
+    failure_reason_.clear();
+  }
+  Changed();
+}
+
+void Page::DidFinishNavigation(content::NavigationHandle* navigation) {
+  if (navigation->IsInPrimaryMainFrame() && navigation->HasCommitted() &&
+      navigation->IsErrorPage()) {
+    failure_ = SELANCAR_FAILURE_LOAD;
+    failure_reason_ = net::ErrorToShortString(navigation->GetNetErrorCode());
+  }
+  Changed();
+}
+
+void Page::DidStartLoading() {
+  Changed();
+}
+
+void Page::DidStopLoading() {
+  Changed();
+}
+
+void Page::LoadProgressChanged(double progress) {
+  Changed();
+}
+
+void Page::TitleWasSet(content::NavigationEntry* entry) {
+  Changed();
+}
+
+void Page::NavigationEntriesDeleted() {
+  Changed();
+}
+
+void Page::PrimaryMainFrameRenderProcessGone(base::TerminationStatus status) {
+  failure_ = SELANCAR_FAILURE_CRASH;
+  failure_reason_.clear();
+  Changed();
+}
+
+void Page::OnFaviconUpdated(favicon::FaviconDriver* driver,
+                            NotificationIconType type,
+                            const GURL& icon_url,
+                            bool icon_url_changed,
+                            const gfx::Image& image) {
+  if (type != NON_TOUCH_16_DIP) {
+    return;
+  }
+  const SelancarClient& client = Engine::Get().client();
+  client.page_icon_changed(client.context, id_, icon_url.spec().c_str(),
+                           SharedImage(image.AsBitmap()).get());
+}
+
+}  // namespace selancar

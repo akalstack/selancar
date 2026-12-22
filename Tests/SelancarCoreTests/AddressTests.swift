@@ -186,9 +186,14 @@ struct ShellLayoutTests {
 
     @Test(arguments: [720.0, 900, 1200, 2400], [true, false])
     func `toolbar parts never overlap`(width: Double, assistant: Bool) {
-        for sidebar in [true, false] {
+        for (sidebar, extensions) in [(true, 0), (false, 0), (true, 6), (false, 6)] {
             let layout = ShellLayout(
-                window: CGSize(width: width, height: 600), isSidebarOpen: sidebar, isAssistantOpen: assistant)
+                window: CGSize(width: width, height: 600), isSidebarOpen: sidebar, isAssistantOpen: assistant,
+                extensionCount: extensions)
+            if layout.visibleExtensions > 0 {
+                #expect(!layout.addressBar.intersects(layout.extensionButtons))
+                #expect(!layout.extensionButtons.intersects(layout.assistantButton))
+            }
             #expect(!layout.addressBar.intersects(layout.navigation))
             #expect(!layout.sidebarButton.intersects(layout.navigation))
             if !assistant { #expect(!layout.addressBar.intersects(layout.assistantButton)) }

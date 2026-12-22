@@ -1,6 +1,7 @@
 import AppKit
 import SelancarAssistant
 import SelancarCore
+import SelancarEngine
 import SwiftUI
 
 /// The AppKit side of the window. It owns the large surfaces and moves them.
@@ -105,12 +106,15 @@ final class ShellModel {
     /// The menu bar and the window title follow these.
     @ObservationIgnored var didChangeAI: () -> Void = {}
 
+    let extensions: ExtensionsModel
+
     init(
         store: BrowserStore, motion: MotionSettings, ai: AISettings = AISettings(), look: LookSettings = LookSettings(),
         aiHome: AICenter.Home? = nil, makeAssistant: @escaping () -> any Assistant = { DemoAssistant() }
     ) {
         self.aiHome = aiHome
         self.store = store
+        extensions = ExtensionsModel(engine: store.space.engine.extensions)
         self.motion = motion
         self.ai = ai
         self.look = look
@@ -138,6 +142,7 @@ final class ShellModel {
             stage?.arrange(motion.layerSpring(.makeRoom, from: origin))
         }
         ai.didChange.listen(self) { [unowned self] in applyAI() }
+        extensions.didChange = { [unowned self] in stage?.arrange(nil) }
         look.didChangeTabs.listen(self) { [unowned self] in
             isPeeking = false
             stage?.arrange(motion.layerSpring(.tabLayout))
@@ -181,7 +186,8 @@ final class ShellModel {
             window: window, tabs: look.tabs, isSidebarOpen: isSidebarOpen, isSidebarPeeking: isPeeking, side: look.side,
             sidebarWidth: look.sidebarWidth, tabSize: look.tabSize, toolbarButtons: toolbarButtons.count + extraButtons,
             hasSidebarButton: look.toolbar.contains(.sidebar), isAssistantOpen: tab?.isPanelOpen ?? false,
-            hasAssistant: ai.isOn(.chat), view: view, hasPage: tab?.page != nil, isFullScreen: isFullScreen)
+            hasAssistant: ai.isOn(.chat), view: view, hasPage: tab?.page != nil, isFullScreen: isFullScreen,
+            extensionCount: extensions.buttons.count)
     }
 
     /// The buttons before the address bar. The one for the sidebar has its own place.
@@ -210,6 +216,8 @@ final class ShellModel {
 
     /// Looks once a minute for tabs that may sleep, and at once when macOS runs out of memory.
     private func startSleeping() {
+        // An engine with a clock of its own has to know before the first minute is over.
+        Task { await store.sleepUnused(look.memorySaving) }
         sleeping = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60), tolerance: .seconds(20))

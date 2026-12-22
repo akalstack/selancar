@@ -35,12 +35,14 @@ final class Space {
         archive = PageArchive(folder: folder?.appending(path: "Pages", directoryHint: .isDirectory))
     }
 
-    static func make(_ profile: Profile) -> Space {
+    /// - Parameter engine: Nil for WebKit.
+    static func make(_ profile: Profile, engine: (any BrowserEngine)? = nil) -> Space {
         Space(
             profile: profile, isPrivate: false,
             // Tests must not leave data of sites behind.
-            engine: WebKitEngine(
-                AppFolders.usesScratch && LaunchOptions.dataFolder == nil ? .memory : .profile(profile.id.value)),
+            engine: engine
+                ?? WebKitEngine(
+                    AppFolders.usesScratch && LaunchOptions.dataFolder == nil ? .memory : .profile(profile.id.value)),
             folder: AppFolders.profile(profile.id))
     }
 

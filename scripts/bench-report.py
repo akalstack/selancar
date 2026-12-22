@@ -16,9 +16,9 @@ def percentile(values, p):
     return values[min(len(values) - 1, int(len(values) * p))] if values else float("nan")
 
 
-print(f"Display {hz} Hz, {bench['architecture']}, effects {bench['effects']}, {bench['material']} surfaces, load {bench['loadAverage']:.1f} on {os.cpu_count()} cores\n")
-print("| Movement | Frames | Missed by app | Late callback p99 | Frames on screen while moving | Missed on screen | Page layouts |")
-print("|---|---|---|---|---|---|---|")
+print(f"Display {hz} Hz, {bench['architecture']}, {bench['content']} pages, effects {bench['effects']}, {bench['material']} surfaces, load {bench['loadAverage']:.1f} on {os.cpu_count()} cores\n")
+print("| Movement | Frames | Missed by app | Late callback p99 | Longest block | Frames on screen while moving | Missed on screen | Page layouts |")
+print("|---|---|---|---|---|---|---|---|")
 totals = [0, 0, 0, 0]
 for scene in bench["scenes"]:
     inside = [f for f in bench["frames"] if scene["start"] <= f["time"] <= scene["end"]]
@@ -29,11 +29,36 @@ for scene in bench["scenes"]:
     # Only while something moves. With a still window the capture skips tiny changes by itself.
     def moving(t):
         return any(a <= t <= b for a, b in scene["moves"])
+    longest = max([b["seconds"] * 1000 for b in bench["blocks"] if scene["start"] <= b["start"] <= scene["end"]], default=0)
     lost = sum(max(0, round((b - a) / step) - 1) for a, b in zip(shown, shown[1:]) if moving(a) and moving(b))
     shown = [t for t in shown if moving(t)]
     totals = [totals[0] + len(inside), totals[1] + missed, totals[2] + len(shown), totals[3] + lost]
-    print(f"| {scene['name']} | {len(inside)} | {missed} | {late:.1f} ms | {len(shown)} | {lost} | {scene['pageLayouts']} |")
-print(f"| **All** | {totals[0]} | {totals[1]} | | {totals[2]} | {totals[3]} | |")
+    print(f"| {scene['name']} | {len(inside)} | {missed} | {late:.1f} ms | {longest:.1f} ms | {len(shown)} | {lost} | {scene['pageLayouts']} |")
+print(f"| **All** | {totals[0]} | {totals[1]} | | | {totals[2]} | {totals[3]} | |")
+
+
+
+def lengths(title, values):
+    values = [v * 1000 for v in values]
+    if not values:
+        return
+    over = " ".join(f"{sum(v > limit for v in values)} over {limit:g} ms," for limit in (4, 8.3, 16.7, 50))
+    print(f"  {title}: {len(values)} of 0.5 ms or more, typical {percentile(values, 0.5):.1f} ms, p95 {percentile(values, 0.95):.1f} ms, longest {max(values):.1f} ms; {over.rstrip(',')}")
+
+
+# SwiftUI animations stand still during a block. Core Animation keeps moving.
+seconds = sum(s["end"] - s["start"] for s in bench["scenes"])
+print("\nMain thread, whole run")
+lengths("Blocks, by anyone", [b["seconds"] for b in bench["blocks"]])
+lengths("The engine's own tasks", [w["seconds"] for w in bench["engineWork"]])
+if bench["engineWork"]:
+    print(f"  The engine's tasks took {sum(w['seconds'] for w in bench['engineWork']) * 1000 / seconds:.0f} ms of every second")
+    origins = {}
+    for work in bench["engineWork"]:
+        origins.setdefault(work["origin"], []).append(work["seconds"] * 1000)
+    print("  Longest, by origin")
+    for origin, times in sorted(origins.items(), key=lambda o: -max(o[1]))[:12]:
+        print(f"    {max(times):6.1f} ms longest, {len(times):4} times, {sum(times):7.0f} ms in all: {origin}")
 
 work = bench["probes"].pop("mainThread.ms", [])
 if work:

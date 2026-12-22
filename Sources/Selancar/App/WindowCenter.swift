@@ -1,5 +1,6 @@
 import AppKit
 import SelancarCore
+import SelancarEngine
 import SwiftUI
 
 /// Every window, the profiles behind them, and what the next start brings back.
@@ -30,6 +31,15 @@ final class WindowCenter {
     @ObservationIgnored private var isQuitting = false
     /// Chrome's new bookmarks and history, when the person wants them.
     @ObservationIgnored private(set) lazy var follower = ChromeFollower(center: self)
+
+    /// Shows the first profile, when there is one. It knows only one profile so far. The others and private windows get
+    /// an engine of their own, so nothing of them mixes.
+    @ObservationIgnored var engine: (any BrowserEngine)?
+    /// Not the first one any more when that is removed: the next profile must not move while the app runs.
+    @ObservationIgnored private lazy var engineProfile = profiles.first.id
+    /// Asks, saves everything and ends the app.
+    @ObservationIgnored var quit: () -> Void = { NSApp.terminate(nil) }
+    @ObservationIgnored var lastClosed: () -> Void = {}
 
     /// The menu bar follows the window in front.
     @ObservationIgnored var frontChanged: (ShellModel) -> Void = { _ in }
@@ -75,7 +85,7 @@ final class WindowCenter {
 
     func space(of profile: Profile) -> Space {
         if let space = spaces[profile.id] { return space }
-        let space = Space.make(profile)
+        let space = Space.make(profile, engine: profile.id == engineProfile ? engine : nil)
         spaces[profile.id] = space
         return space
     }
@@ -152,7 +162,7 @@ final class WindowCenter {
             next.ai.move(here: true)
         }
         if front === open.shell, let next = windows.last?.shell { setFront(next) }
-        if !isLast { saveSession() }
+        if isLast { lastClosed() } else { saveSession() }
     }
 
     /// Comes to the front, or opens one when that profile has none.

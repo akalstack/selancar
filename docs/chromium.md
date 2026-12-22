@@ -1,0 +1,61 @@
+# Our Chromium build
+
+Selancar shows pages with its own build of Chromium. You need this only to work on the engine. Without it, `make dev` uses WebKit and everything else works.
+
+## What it needs
+- A Mac with Apple silicon and Xcode (tried with 27.3). 16 GB of memory works with four to six compilers at once.
+- About 70 GB on a fast disk for the source and one architecture, 85 GB with both. Everything goes into one folder outside this repository. Set `CHROMIUM_ROOT` to choose it.
+- Several hours. The scripts can be stopped at any time and continue where they were.
+
+Nothing is installed on the system. Apple's Metal compiler is the one thing Xcode does not include: `fetch.sh` saves a copy in the same folder and mounts it for a build. If it was not installed before, it is removed from the system again.
+
+## Build it
+```sh
+export CHROMIUM_ROOT=/path/with/space/selancar-chromium
+scripts/chromium/fetch.sh          # the source of the version in chromium/VERSION, without history
+scripts/chromium/patch.sh          # puts our files and patches into it
+scripts/chromium/build.sh arm64    # or x64; JOBS=6 for more compilers at once
+make build                         # the app itself, for both architectures
+scripts/chromium/bundle.sh arm64   # joins them: build/chromium-arm64/Selancar.app
+open build/chromium-arm64/Selancar.app
+```
+
+For plain Chromium, leave out `patch.sh` and start `src/out/arm64/Chromium.app`.
+
+An app with Chromium inside uses it. `--webkit` makes it use WebKit instead. An app made with `make build` or `make dev` has no Chromium and always uses WebKit.
+
+Check the result with `APP=build/chromium-arm64/Selancar.app scripts/check-engine.sh chromium`, and its movements with `APP=build/chromium-arm64/Selancar.app scripts/bench.sh chromium`.
+
+The scripts run at low priority and watch both disks and the memory. When space runs low they pause, and they stop before a disk is full. `logs/machine.log` in `CHROMIUM_ROOT` has one line a minute.
+
+## How it is put together
+```
+Sources/SelancarEngine      what the shell needs from any engine, in Swift
+Sources/SelancarChromium    the same for Chromium. Loads the framework from the app and calls the bridge
+chromium/selancar/public    the bridge itself: one C header, the only thing both sides share
+chromium/selancar/bridge    its Chromium side. Mac code only in native_mac.mm
+chromium/selancar/hooks.h   the only thing Chromium's own files know about us
+chromium/patches            one small patch for each changed Chromium file
+chromium/args/common.gn     build settings
+```
+
+- We build on Chromium's browser layer (`chrome/`), not only on its page layer. Its tabs, profiles, extensions, permissions, downloads and Memory Saver keep working underneath, and the shell shows them.
+- Chromium asks for a browser window. The hook gives it ours, `SelancarWindow`, which has no interface and forwards everything to Swift. Pop-ups and DevTools still get Chromium's own window.
+- Swift starts first, loads the framework and gives it the main thread. Chromium then calls `ready`, and Swift opens the window. Nothing in Swift may touch `NSApplication.shared` before that.
+- Everything runs on the main thread. No call waits: what takes time answers through a callback, and changes of pages arrive at most once per frame. `make check` looks for both.
+- Change the number in `selancar_bridge.h` with every change to that header. The app refuses to start with a Chromium built from another version.
+
+## Change our code or a patch
+Edit in `CHROMIUM_ROOT/src`, run `build.sh`, then `scripts/chromium/patch.sh --export` brings the changes back here. Or edit here and run `patch.sh`. A change to our own files builds in minutes.
+
+Keep each patch as small as a hook. Our own logic belongs in `chromium/selancar`.
+
+## Move to a newer Chromium
+```sh
+scripts/chromium/patch.sh --remove
+echo 160.0.8195.45 > chromium/VERSION   # the newest stable Mac version
+scripts/chromium/fetch.sh
+scripts/chromium/patch.sh               # says which patches do not fit any more
+scripts/chromium/build.sh arm64
+```
+Fix a patch that does not fit in the source itself, then run `patch.sh --export`. Code that Chromium renamed or moved shows up as compile errors in `selancar/`.

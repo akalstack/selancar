@@ -1,0 +1,10 @@
+diff --git a/chrome/app/framework.exports b/chrome/app/framework.exports
+index 37c881f5d2..0e7429c544 100644
+--- a/chrome/app/framework.exports
++++ b/chrome/app/framework.exports
+@@ -19,3 +19,5 @@
+ _ChromeAppModeStart_v8
+ _ChromeMain
+ _ChromeWebAppShortcutCopierMain
++_SelancarGetEngine
++_SelancarMain

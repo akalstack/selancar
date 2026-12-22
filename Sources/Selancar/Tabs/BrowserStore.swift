@@ -16,6 +16,8 @@ final class PageModel {
     private(set) var favicon: NSImage?
     private(set) var unread: Unread?
     private(set) var failure: PageState.Failure?
+    /// Unloaded by an engine that keeps the page.
+    private(set) var isAsleep = false
 
     init(engine: any PageEngine) {
         self.engine = engine
@@ -34,6 +36,7 @@ final class PageModel {
         let unread = Unread(title: state.title, icon: state.faviconURL)
         if self.unread != unread { self.unread = unread }
         if failure != state.failure { failure = state.failure }
+        if isAsleep != state.isAsleep { isAsleep = state.isAsleep }
     }
 
     var displayTitle: String { title.isEmpty ? (url?.siteName ?? "Untitled") : title }
@@ -54,7 +57,7 @@ final class TabModel {
     /// A picture of the page is waiting for it to come back.
     @ObservationIgnored var hasPicture = false
     /// Its place is in the list, but its page is not in memory.
-    var isAsleep: Bool { page == nil && place.view == .page }
+    var isAsleep: Bool { page?.isAsleep ?? true && place.view == .page }
 
     init(id: TabID, place: TabPlace, page: PageModel? = nil) {
         self.id = id
@@ -129,6 +132,7 @@ final class BrowserStore {
     init(space: Space, motion: MotionSettings) {
         self.space = space
         self.motion = motion
+        engine.delegate = self
     }
 
     /// For tests: nothing is kept.
@@ -142,6 +146,13 @@ final class BrowserStore {
     var active: TabModel? { tabs.activeID.flatMap { models[$0] } }
     /// The page of the tab in view, also while a chat covers it.
     var activePage: PageModel? { active?.page }
+
+    /// The window whose pages the engine is about now.
+    func attach(to window: NSWindow) {
+        engine.delegate = self
+        engine.attach(to: window)
+        tellEngine()
+    }
 
     private func didChangeView() {
         if let last = recentIDs.first, last != tabs.activeID { rememberState(of: last) }
@@ -212,6 +223,7 @@ final class BrowserStore {
             page.delegate = self
             page.linkCatcher = linkCatcher
             model.page = PageModel(engine: page)
+            tellEngine()
         }
         guard let page = model.page else { return }
         prepare(page.engine)
@@ -434,6 +446,7 @@ final class BrowserStore {
         if origin == .keyboard {
             highlightGlides = false
             body(&tabs)
+            tellEngine()
         } else {
             change(.highlightLead, from: origin, glides: true) { body(&tabs) }
         }
@@ -517,9 +530,19 @@ final class BrowserStore {
         highlightGlides = glides && origin == .pointer
         let id = tabs.activeID, split = tabs.split(of: id)
         let result = withAnimation(motion.move(token, from: origin), body)
+        tellEngine()
         if tabs.activeID == id, tabs.split(of: id)?.panes != split?.panes { splitChanged(origin) }
         return result
     }
+
+    private func tellEngine() {
+        engine.arrange(
+            tabs.tabs.compactMap { models[$0.id]?.page?.engine }, pinnedCount: pinnedPages,
+            active: activePage?.engine)
+    }
+
+    /// Pinned tabs without a page are not in the engine's list.
+    private var pinnedPages: Int { tabs.pinned.filter { models[$0.id]?.page != nil }.count }
 
     private func id(of page: any PageEngine) -> TabID? { models.first { $0.value.page?.engine === page }?.key }
 
@@ -534,6 +557,12 @@ final class BrowserStore {
             guard let page = models[id]?.page else { continue }
             let activity = await page.engine.activity()
             guard !activity.isBusy else { continue }
+            if engine.hasMemorySaver {
+                guard mayRest(id), await page.engine.sleep() == nil else { continue }
+                count += 1
+                memory += Int(page.engine.state.memorySaved)
+                continue
+            }
             let picture = await page.engine.snapshot()
             // All of this took a moment, and the person may have come back meanwhile.
             guard mayRest(id), models[id]?.page === page, let model = models[id], let url = page.url else { continue }
@@ -564,9 +593,11 @@ final class BrowserStore {
         return !inView.contains(id) && !needsPage(id) && !isLoading
     }
 
-    var loaded: Set<TabID> { Set(models.filter { $0.value.page != nil }.keys) }
+    var loaded: Set<TabID> { Set(models.filter { $0.value.page?.isAsleep == false }.keys) }
 
     func sleepUnused(_ saving: MemorySaving, _ pressure: MemoryPressure = .normal, now: Date = .now) async {
+        // The engine then has its own rules and its own clock.
+        if engine.hasMemorySaver { return engine.setMemorySaver(MemorySaver(saving)) }
         let units = SleepPlan.tabs(
             in: tabs, loaded: loaded, saving: saving, rules: space.sites.rules, pressure: pressure, now: now)
         for unit in units {
@@ -642,6 +673,12 @@ final class BrowserStore {
     }
 }
 
+extension BrowserStore: BrowserEngineDelegate {
+    func engineDidOpen(_ page: any PageEngine, inBackground: Bool) {
+        _ = add(page, url: page.state.url, opener: nil, activate: !inBackground, from: .pointer)
+    }
+}
+
 extension BrowserStore: PageEngineDelegate {
     func pageDidChange(_ page: any PageEngine) {
         guard let id = id(of: page) else { return }
@@ -690,5 +727,30 @@ extension BrowserStore: PageEngineDelegate {
     func page(_ page: any PageEngine, didStart download: any PageDownload) {
         space.downloads.begin(download)
         if let id = id(of: page) { downloads[id] = space.downloads.list.all.first?.id }
+    }
+
+    func pageDidActivate(_ page: any PageEngine) {
+        if let id = id(of: page) { select(id, from: .pointer) }
+    }
+
+    func page(_ page: any PageEngine, didMoveTo index: Int, isPinned: Bool) {
+        guard let id = id(of: page) else { return }
+        // The engine counts only tabs that have a page.
+        let others = tabs.tabs.filter { $0.id != id }
+        let places = others.indices.filter { models[others[$0].id]?.page != nil } + [others.count]
+        let place = places[min(index, places.count - 1)]
+        change(.neighbors, from: .pointer, glides: false) { tabs.move(id, toIndex: place, isPinned: isPinned) }
+    }
+}
+
+extension MemorySaver {
+    init(_ saving: MemorySaving) {
+        self =
+            switch saving {
+            case .off: .off
+            case .light: .light
+            case .balanced: .balanced
+            case .maximum: .maximum
+            }
     }
 }

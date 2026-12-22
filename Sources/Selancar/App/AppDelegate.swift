@@ -1,5 +1,6 @@
 import AppKit
 import SelancarCore
+import SelancarEngine
 import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -12,10 +13,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var waiting: [URL] = []
     private var isReady = false
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
+    /// - Parameter engine: For the first profile, when it owns the app's main loop. WebKit shows everything without one.
+    init(engine: (any BrowserEngine)? = nil) {
+        super.init()
+        center.engine = engine
+        guard let engine else { return }
+        center.quit = { [unowned self] in
+            guard mayQuit() else { return }
+            Task {
+                await center.prepareToQuit()
+                engine.quit()
+            }
+        }
+        center.lastClosed = center.quit
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) { start() }
+
+    /// Called by hand when the engine brings its own app delegate.
+    func start() {
         center.look.appearance.apply()
         center.look.didChangeShortcuts.listen(self) { [unowned self] in menu.show() }
-        center.frontChanged = { [unowned self] _ in menu.show() }
+        center.frontChanged = { [unowned self] shell in
+            menu.show()
+            if let window = center.windows.last(where: { $0.shell === shell })?.window {
+                shell.store.attach(to: window)
+                shell.extensions.attach()
+            }
+        }
         center.closing = { [unowned self] shell in [settings, library].forEach { $0.close(about: shell) } }
         center.prepare = { [unowned self] in prepare($0) }
         NSApp.activate(ignoringOtherApps: true)
@@ -53,15 +78,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.handleShortcut = { [unowned self] in menu.handleShortcut($0) }
     }
 
+    private func mayQuit() -> Bool {
+        guard DownloadCenter.isBusy else { return true }
+        let alert = NSAlert()
+        alert.messageText = "Stop downloads and quit?"
+        alert.informativeText = "Files that are still on their way will not be complete."
+        alert.addButton(withTitle: "Quit")
+        alert.addButton(withTitle: "Cancel")
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if DownloadCenter.isBusy {
-            let alert = NSAlert()
-            alert.messageText = "Stop downloads and quit?"
-            alert.informativeText = "Files that are still on their way will not be complete."
-            alert.addButton(withTitle: "Quit")
-            alert.addButton(withTitle: "Cancel")
-            guard alert.runModal() == .alertFirstButtonReturn else { return .terminateCancel }
-        }
+        guard mayQuit() else { return .terminateCancel }
         Task {
             await center.prepareToQuit()
             sender.reply(toApplicationShouldTerminate: true)
@@ -69,7 +97,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return .terminateLater
     }
 
-    func applicationWillTerminate(_ notification: Notification) {
+    func applicationWillTerminate(_ notification: Notification) { cleanUp() }
+
+    /// The last thing before the app is gone.
+    func cleanUp() {
         if LaunchOptions.usesScratch { Preferences.forgetScratch() }
         AppFolders.removeScratch()
     }

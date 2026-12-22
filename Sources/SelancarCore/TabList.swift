@@ -291,6 +291,26 @@ public struct TabList: Equatable, Sendable {
 
     public mutating func removeEmptyGroups() { tree.removeEmptyGroups() }
 
+    /// Moves to a place counted over all tabs, the way a web engine counts them. Between two tabs of a group
+    /// it joins the group.
+    public mutating func move(_ id: TabID, toIndex index: Int, isPinned: Bool) {
+        let others = tabs.filter { $0.id != id }
+        let index = max(index, isPinned ? 0 : others.count(where: \.isPinned))
+        guard others.indices.contains(index), others[index].isPinned == isPinned else {
+            return move(id, to: isPinned ? TabSlot(.pinned, .max) : TabSlot(.list, .max))
+        }
+        var rest = self
+        rest.tree.mapUnits { $0.ids.contains(id) ? nil : $0 }
+        let next = others[index]
+        guard let slot = rest.slot(of: next.id) else { return }
+        if let group = next.groupID, index == 0 || others[index - 1].groupID != group {
+            let place = rest.tree.items.filter(\.isVisible).firstIndex { $0.groupID == group }
+            move(id, to: TabSlot(.list, place ?? .max))
+        } else {
+            move(id, to: slot)
+        }
+    }
+
     /// Pinning adds to the end of the pinned tabs. Unpinning puts the tab first in the list.
     public mutating func setPinned(_ isPinned: Bool, _ id: TabID) { setPinned(isPinned, [id]) }
 
