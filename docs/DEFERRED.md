@@ -10,6 +10,10 @@ Things that could not be finished without the owner, another device or a paid ac
 
 ## Stage 0A and 0C
 - [ ] Approve the feel of the motion, new tab, chat and setup
+- [ ] Look at the open address bar, the tab list, the AI choice and the glass sidebar. Built as described, and pictures are in the report
+- [ ] Listen to it with VoiceOver, and try Increase Contrast. Labels are tested, but nobody has listened yet
+- [ ] Measure again on a calm Mac. Every number so far was taken while Chromium was building
+- [ ] Watch (follow the AI, or keep browsing) and the marks on tabs are not built. This waits for no one: it moves to a later stage and needs its place in the plan
 
 ## Stage 0B
 - [ ] Test on a real Intel Mac
