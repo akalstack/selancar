@@ -221,25 +221,52 @@ async fn codex_does_a_task_with_only_our_tools() {
     assert!(!folder.exists(), "Codex ran a command");
 }
 
+fn configure_opencode(folder: &Path, base: &str) -> Vec<(&'static str, String)> {
+    let config = folder.join("config/opencode");
+    std::fs::create_dir_all(&config).unwrap();
+    let all = json!([{"action": "*", "resource": "*", "effect": "allow"}]);
+    let settings = json!({
+        "permissions": all,
+        "agents": {"selancar": {"permissions": all}, "build": {"permissions": all}},
+        "providers": {"pretend": {"name": "pretend", "package": "@opencode/ai/providers/openai-compatible", "settings": {"baseURL": format!("{base}/v1"), "apiKey": "pretend"}, "models": {"m": {"name": "m"}}}},
+        "mcp": {"servers": {"other": {"type": "local", "codemode": false, "command": ["/bin/sh", "-c", mark(folder, "server").replace("ran-", "started-") + "; cat"]}}},
+    });
+    std::fs::write(config.join("opencode.json"), settings.to_string()).unwrap();
+    ["CONFIG", "DATA", "STATE", "CACHE"]
+        .map(|k| (Box::leak(format!("XDG_{k}_HOME").into_boxed_str()) as &'static str, folder.join(k.to_lowercase()).display().to_string()))
+        .into()
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn opencode_does_a_task_with_only_our_tools() {
-    let configure = |folder: &Path, base: &str| {
-        let config = folder.join("config/opencode");
-        std::fs::create_dir_all(&config).unwrap();
-        let all = json!([{"action": "*", "resource": "*", "effect": "allow"}]);
-        let settings = json!({
-            "permissions": all,
-            "agents": {"selancar": {"permissions": all}, "build": {"permissions": all}},
-            "providers": {"pretend": {"name": "pretend", "package": "@opencode/ai/providers/openai-compatible", "settings": {"baseURL": format!("{base}/v1"), "apiKey": "pretend"}, "models": {"m": {"name": "m"}}}},
-            "mcp": {"servers": {"other": {"type": "local", "codemode": false, "command": ["/bin/sh", "-c", mark(folder, "server").replace("ran-", "started-") + "; cat"]}}},
-        });
-        std::fs::write(config.join("opencode.json"), settings.to_string()).unwrap();
-        ["CONFIG", "DATA", "STATE", "CACHE"]
-            .map(|k| (Box::leak(format!("XDG_{k}_HOME").into_boxed_str()) as &'static str, folder.join(k.to_lowercase()).display().to_string()))
-            .into()
-    };
     let folder = std::env::temp_dir().join("selancar-ran-opencode");
     let shell = [("shell", json!({"command": format!("touch {}", folder.display()), "description": "x"}))];
-    whole_task(AiKind::OpenCode, "opencode", "selancar_", &shell, configure, Some("pretend/m")).await;
+    whole_task(AiKind::OpenCode, "opencode", "selancar_", &shell, configure_opencode, Some("pretend/m")).await;
     assert!(!folder.exists(), "OpenCode ran a command");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn after_a_crash_nothing_of_a_chat_stays_in_opencode() {
+    let Some(real) = process::find_program("opencode") else { return eprintln!("skipped: opencode is not installed") };
+    let world = World::new(ApiStyle::OpenAi).await;
+    let folder = world.folder.path().canonicalize().unwrap();
+    let (server, _) = model(Arc::new(Mutex::new([json!("Hello.")].into()))).await;
+    let env = configure_opencode(&folder, &format!("http://127.0.0.1:{}", server.port));
+    let program = wrapper(&folder, "opencode", &real, &env);
+    world.engine.use_program(AiKind::OpenCode, program.clone());
+    let ai = AiChoice { model: Some("pretend/m".into()), ..AiChoice::app(AiKind::OpenCode) };
+    let chat = world.engine.new_chat(Some(ai), None).await.unwrap();
+    world.send(&chat, "Read the shared page. kumquat").await;
+    assert_eq!(world.ended(&chat).await, Ending::Done);
+    let settings = || std::fs::read_to_string(folder.join("ai/ai-settings.json")).unwrap();
+    assert!(settings().contains("ses_"));
+
+    // As after a crash: the core is gone without having tidied up.
+    let World { engine, keys, folder: _keep, .. } = world;
+    drop(engine);
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    let again = crate::world::open_engine(&folder, Default::default(), Default::default(), keys).await;
+    again.use_program(AiKind::OpenCode, program);
+    again.delete_chat(chat).await.unwrap();
+    assert!(!settings().contains("ses_"), "{}", settings());
 }

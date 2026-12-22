@@ -107,7 +107,8 @@ func run() async throws {
     if CommandLine.arguments.contains("--apps") {
         for kind in [AiKind.claudeCode, .codex, .openCode] {
             let app = try await engine.app(kind: kind, login: nil)
-            print("\(kind): installed \(app.installed), ready \(app.ready), \(app.models.count) models. \(app.problem?.text ?? "")")
+            let state = app.ready ? "ready, \(app.models.count) models" : app.problem?.text ?? "not ready"
+            print("\(kind): \(state)")
         }
     }
     try await engine.deleteChat(chat: chat)

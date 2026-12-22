@@ -140,6 +140,8 @@ struct Inner {
     me: Weak<Inner>,
     /// Programs the person or a test chose instead of the found ones.
     programs: Mutex<HashMap<AiKind, PathBuf>>,
+    /// Sessions in OpenCode from before this start.
+    stale: tokio::sync::Mutex<Vec<Leftover>>,
 }
 
 impl Drop for Engine {
@@ -190,8 +192,9 @@ impl Engine {
         let (settings, store) = opened.map_err(|_| EngineError::CouldNotSave { reason: "the folder could not be opened".into() })??;
         let (events, received) = mpsc::unbounded_channel();
         handle.spawn(deliver(received, listener));
+        let stale = tokio::sync::Mutex::new(settings.leftovers.clone());
         let shared = Arc::new(Shared { browser, store, settings: Mutex::new(settings), events });
-        let inner = Arc::new_cyclic(|me| Inner { shared, keys, sessions: Mutex::default(), handle, me: me.clone(), programs: Mutex::default() });
+        let inner = Arc::new_cyclic(|me| Inner { shared, keys, sessions: Mutex::default(), handle, me: me.clone(), programs: Mutex::default(), stale });
         Ok(Arc::new(Self { inner, _runtime: runtime }))
     }
 
@@ -251,7 +254,12 @@ impl Engine {
     /// Stops the chat and removes its messages, summary and copies of files, also inside OpenCode.
     pub async fn delete_chat(&self, chat: String) -> Result<()> {
         let inner = self.inner.clone();
-        self.on_core(async move { inner.delete(&chat).await }).await
+        self.on_core(async move {
+            inner.delete(&chat).await?;
+            inner.remove_leftovers_now().await;
+            Ok(())
+        })
+        .await
     }
 
     pub async fn delete_all_chats(&self) -> Result<()> {
@@ -262,6 +270,7 @@ impl Engine {
             for chat in open.into_iter().chain(saved).collect::<std::collections::BTreeSet<_>>() {
                 inner.delete(&chat).await?;
             }
+            inner.remove_leftovers_now().await;
             Ok(())
         })
         .await
@@ -939,17 +948,29 @@ impl Inner {
 
     /// Chats that stayed inside OpenCode because Selancar ended suddenly.
     async fn remove_leftovers(&self, launch: &Launch) {
-        // Sessions of chats that are open right now are not leftovers.
-        let in_use =
-            lock(&self.sessions).values().any(|s| s.backend.try_lock().map_or(true, |b| b.as_ref().is_some_and(|(ai, _)| ai.kind == AiKind::OpenCode)));
-        let old = lock(&self.shared.settings).leftovers.clone();
-        if old.is_empty() || in_use && old.len() < 20 {
+        let mut stale = self.stale.lock().await;
+        if stale.is_empty() {
             return;
         }
-        if !in_use {
-            let left = apps::opencode::clean_up(&launch.program, &launch.folder, &old).await;
-            self.shared.change_settings(|s| s.leftovers = left);
+        let left = apps::opencode::clean_up(&launch.program, &launch.folder, &stale).await;
+        let gone: Vec<_> = stale.drain(..).filter(|l| !left.contains(l)).collect();
+        self.shared.change_settings(|s| s.leftovers.retain(|l| !gone.contains(l)));
+        *stale = left;
+    }
+
+    /// The same when a chat is deleted, since it may be one of them. OpenCode is only started if there are any.
+    async fn remove_leftovers_now(&self) {
+        if self.must_be_on().is_err() || self.stale.lock().await.is_empty() {
+            return;
         }
+        if let Some(program) = self.program(AiKind::OpenCode) {
+            self.remove_leftovers(&Launch { program, login: None, folder: self.shared.store.empty_dir() }).await;
+        }
+    }
+
+    fn program(&self, kind: AiKind) -> Option<PathBuf> {
+        let chosen = lock(&self.programs).get(&kind).cloned();
+        chosen.or_else(|| process::find_program(apps::program_name(kind)?))
     }
 
     fn finish(&self, session: &Arc<Session>, ending: Ending, steered: Option<mpsc::UnboundedReceiver<String>>) {

@@ -47,7 +47,7 @@ cd core && cargo test --test it real_claude_code -- --ignored --nocapture
 
 On the Mac where this was built, Rust sits in `/Volumes/Drive/DeveloperData/selancar-rust` and nothing else was changed. To use it, set `RUSTUP_HOME` and `CARGO_HOME` to its `rustup` and `cargo` folders and put `cargo/bin` into `PATH`. To undo it, remove that folder.
 
-`build-apple.sh` makes two things that are not in git: `core/SelancarAI/SelancarAIFFI.xcframework` and `core/SelancarAI/Sources/SelancarAI/SelancarAI.swift`. A fresh checkout and CI have to run it before `swift build`.
+`build-apple.sh` makes two things that are not in git: `core/SelancarAI/SelancarAIFFI.xcframework` and `core/SelancarAI/Sources/SelancarAI/SelancarAI.swift`. A fresh checkout and CI have to run it before the app can use the module. CI does not know the core yet: once the app depends on it, add Rust, `core/scripts/check.sh` and `core/scripts/build-apple.sh` there.
 
 ## Parts
 
@@ -169,7 +169,7 @@ While a chat runs there is a second guard: if an app names a tool that is not ou
 
 **The private tool server** listens only on `127.0.0.1` and has three locks: a random secret for each start, the connection must come from the started app or a helper of it, and requests from web pages are refused. It works only while an answer is under way.
 
-**OpenCode keeps sessions in its own database.** The core deletes its session when the chat's app ends, and after a crash at the next start.
+**OpenCode keeps sessions in its own database.** The core deletes its session when the chat's app ends. After a crash it does so the next time OpenCode is used or a chat is deleted.
 
 Models that run another AI app inside OpenCode (Claude Agent) are left out, since their tools were not checked.
 
