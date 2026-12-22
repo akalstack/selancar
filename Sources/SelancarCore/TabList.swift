@@ -12,6 +12,15 @@ public struct BrowserTab: Identifiable, Equatable, Sendable {
     public fileprivate(set) var isPinned: Bool
     /// The tab whose page opened this one. Closing this tab goes back there.
     fileprivate var opener: TabID?
+
+    /// Written out for the tests: before Swift 6.4 the generated one is as private as `opener`.
+    init(id: TabID, url: URL?, title: String, isPinned: Bool, opener: TabID? = nil) {
+        self.id = id
+        self.url = url
+        self.title = title
+        self.isPinned = isPinned
+        self.opener = opener
+    }
 }
 
 /// A place in the tab list, independent of how the list is drawn.
