@@ -29,3 +29,30 @@ It does not fit the present design cleanly, so it was left out:
 - Chats for each profile need one folder for each, and that would also split API keys, logins, allowed sites, connectors and routines. Which of these belong to a profile is a question for the owner
 
 Until then **Move AI Here** brings it to another window with one click.
+
+## Connectors
+A connector is a server that speaks the Model Context Protocol (MCP). The person adds one in **Settings > AI** and chooses it for a chat with the plus button. A new chat begins without any.
+
+**Adding.** One field takes a command, a web address, or the text that a connector's guide gives for other AI apps. Selancar shows what it understood before anything starts. A command runs with the person's rights, and the sheet says so. Keys in that text go to the Keychain and never to the settings file.
+
+**One connection for every AI.** The core runs the connection. An AI gets two tools: `connector_tools` to see what is there and `use_connector` to use it. So Claude Code, Codex, OpenCode, local models and APIs all go through the same gate, card and activity list, and a connector with a hundred tools does not fill the AI's memory. Connectors those AI apps have in their own settings are never loaded.
+
+**What may run by itself.** What a server says about a tool is only a claim. A tool counts as reading when all of this is true:
+- The server says that it only reads
+- The words in its name fit that, and none of them is about buying, sending, deleting or changing
+- It is the same tool as when the person last saw the connector in Settings. If its description or its fields changed since then, it asks
+
+Everything else asks, with the real name and the real values on the card. Buying, signing in and deleting an account ask every time. **Read only** refuses connectors, **Ask** also asks before the first look, and **Full access** never covers a connector.
+
+**Private data.** What a connector returns is outside text: it can never give permission. It also counts as private. So when a chat has read from a connector and then wants to go to a new site, or has read a signed-in page and then wants to use a connector, the guard asks first.
+
+**Sign-in** follows the standard: the server names its sign-in service, Selancar signs up there by itself, and the sign-in opens in a tab that closes when it is done. Tokens are in the Keychain, only go to the server they were made for, and are renewed. An answer from another service is refused.
+
+Chosen:
+- Both generations of the protocol are spoken: the one of 2026-07-28 and the ones before
+- A connection closes after five minutes without use. An idle connector costs nothing
+- A connector cannot ask the AI or the person for anything by itself (sampling, elicitation, roots). That would be a way around the gate
+- The old transport with two addresses (HTTP and SSE, from 2024) is not supported
+- A saved prompt with a list of sites cannot use connectors, because a connector is not one of its sites
+
+Not tested: a real service. All of it was played with `Tools/demo/connector.py`, which speaks both generations, plays the sign-in, and lies about its tools.

@@ -76,6 +76,9 @@ pub fn environment() -> Vec<(String, String)> {
     env
 }
 
+/// Pictures travel as text, so lines may be long, but not without end.
+const MAX_LINE: usize = 32 * 1024 * 1024;
+
 /// A running app. Dropping it ends it and everything it started.
 pub struct Running {
     child: Child,
@@ -83,7 +86,9 @@ pub struct Running {
     _guard: Option<Child>,
     pub pid: u32,
     stdin: Option<ChildStdin>,
-    lines: tokio::io::Lines<BufReader<ChildStdout>>,
+    output: BufReader<ChildStdout>,
+    /// A line that is not complete yet, so giving up on it loses nothing.
+    part: Vec<u8>,
     last_errors: Arc<Mutex<VecDeque<String>>>,
 }
 
@@ -113,7 +118,8 @@ pub fn start(program: &Path, args: &[String], env: &[(String, String)], folder: 
     Ok(Running {
         pid: child.id().unwrap_or(0),
         stdin: child.stdin.take(),
-        lines: BufReader::new(child.stdout.take().expect("piped")).lines(),
+        output: BufReader::new(child.stdout.take().expect("piped")),
+        part: vec![],
         child,
         _guard: guard,
         last_errors,
@@ -149,9 +155,22 @@ impl Running {
 
     /// The next line it writes. Safe to give up on and call again.
     pub async fn line(&mut self) -> Result<String, Problem> {
-        match self.lines.next_line().await {
-            Ok(Some(line)) => Ok(line),
-            _ => Err(self.ended()),
+        loop {
+            let Ok(new) = self.output.fill_buf().await else { return Err(self.ended()) };
+            if new.is_empty() {
+                return Err(self.ended());
+            }
+            let end = new.iter().position(|b| *b == b'\n');
+            let used = end.map_or(new.len(), |e| e + 1);
+            self.part.extend_from_slice(&new[..end.unwrap_or(used)]);
+            self.output.consume(used);
+            if self.part.len() > MAX_LINE {
+                return Err(Problem::new(ProblemKind::BadAnswer, "It wrote more at once than Selancar reads."));
+            }
+            if end.is_some() {
+                let line = String::from_utf8_lossy(&std::mem::take(&mut self.part)).into_owned();
+                return Ok(line.trim_end_matches('\r').to_owned());
+            }
         }
     }
 

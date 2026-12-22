@@ -8,9 +8,10 @@ use crate::agent::{self, ApiAgent, Limits};
 use crate::api::discover::{self, LocalApp, TestReport};
 use crate::api::{Endpoint, api_address};
 use crate::apps::{self, AppInfo, Launch, claude::Claude, codex::Codex, opencode::OpenCode, probe, process};
-use crate::backend::{Backend, File, Input, SYSTEM, Work};
+use crate::backend::{Backend, File, Input, Work, system};
 use crate::broker::*;
 use crate::chat::*;
+use crate::connectors::{self, Connector, ConnectorReport, Hub, NewConnector, oauth};
 use crate::gate::{Choice, FULL_ACCESS_SECONDS, Fence, Mode, PageEvent};
 use crate::site;
 use crate::store::*;
@@ -79,6 +80,7 @@ type Result<T, E = EngineError> = std::result::Result<T, E>;
 pub struct AiSettings {
     pub ai_on: bool,
     pub browsing_on: bool,
+    pub connectors_on: bool,
     pub default_ai: Option<AiChoice>,
     /// Full access is not here, because it can only be given to one task.
     pub default_mode: Mode,
@@ -108,9 +110,13 @@ const MAX_FILE: u64 = 20 * 1024 * 1024;
 /// How long an AI app stays ready after an answer, so the next message starts at once.
 const KEEP_APP: Duration = Duration::from_secs(300);
 
+/// An AI that is started, for this choice and these connectors.
+type Ready = ((AiChoice, Vec<String>), Box<dyn Backend>);
+
 struct Session {
     state: Arc<ChatState>,
-    backend: tokio::sync::Mutex<Option<(AiChoice, Box<dyn Backend>)>>,
+    /// With what it was started: the AI, and the names of the connectors it was told about.
+    backend: tokio::sync::Mutex<Option<Ready>>,
     /// Counts answers, so an old timer does not close an app that is used again.
     answers: AtomicU64,
 }
@@ -142,6 +148,8 @@ struct Inner {
     programs: Mutex<HashMap<AiKind, PathBuf>>,
     /// Sessions in OpenCode from before this start.
     stale: tokio::sync::Mutex<Vec<Leftover>>,
+    /// Sign-ins of connectors that wait for the person.
+    sign_ins: Mutex<HashMap<String, (Stop, Option<oauth::Waiting>)>>,
 }
 
 impl Drop for Engine {
@@ -193,8 +201,18 @@ impl Engine {
         let (events, received) = mpsc::unbounded_channel();
         handle.spawn(deliver(received, listener));
         let stale = tokio::sync::Mutex::new(settings.leftovers.clone());
-        let shared = Arc::new(Shared { browser, store, settings: Mutex::new(settings), events });
-        let inner = Arc::new_cyclic(|me| Inner { shared, keys, sessions: Mutex::default(), handle, me: me.clone(), programs: Mutex::default(), stale });
+        let connectors = Hub::new(keys.clone(), &store);
+        let shared = Arc::new(Shared { browser, store, settings: Mutex::new(settings), events, connectors });
+        let inner = Arc::new_cyclic(|me| Inner {
+            shared,
+            keys,
+            sessions: Mutex::default(),
+            handle,
+            me: me.clone(),
+            programs: Mutex::default(),
+            stale,
+            sign_ins: Mutex::default(),
+        });
         Ok(Arc::new(Self { inner, _runtime: runtime }))
     }
 
@@ -218,6 +236,7 @@ impl Engine {
                 memory: Default::default(),
                 summary: None,
                 undo: BTreeMap::new(),
+                connectors: vec![],
             };
             let id = record.id.clone();
             inner.shared.store.save(&record)?;
@@ -637,6 +656,151 @@ impl Engine {
         self.on_disk(|inner| Ok(lock(&inner.shared.settings).logins.clone())).await
     }
 
+    // Connectors
+
+    /// Understands what the person typed or pasted: an address, a command, or the text guides give for other
+    /// apps. Starts nothing.
+    pub fn read_connector(&self, text: String) -> Result<Vec<NewConnector>> {
+        connectors::read(&text).map_err(other)
+    }
+
+    /// Saves a connector. Nothing is started yet, and no chat uses it.
+    pub async fn add_connector(&self, new: NewConnector) -> Result<Connector> {
+        self.on_disk(move |inner| {
+            let taken: Vec<String> = lock(&inner.shared.settings).connectors.iter().map(|c| c.name.clone()).collect();
+            let (connector, secrets) = connectors::split(new, random_id(12), &taken).map_err(other)?;
+            if secrets != Default::default() && !inner.keys.write(connectors::key_name(&connector.id), serde_json::to_string(&secrets).unwrap_or_default()) {
+                return Err(EngineError::CouldNotSave { reason: "the key could not be kept safely".into() });
+            }
+            inner.shared.change_settings(|s| s.connectors.push(connector.clone()));
+            Ok(connector)
+        })
+        .await
+    }
+
+    pub async fn connectors(&self) -> Result<Vec<Connector>> {
+        self.on_disk(|inner| Ok(lock(&inner.shared.settings).connectors.clone())).await
+    }
+
+    /// The Test button: connects anew and shows the tools. From then on these are the tools the person knows.
+    pub async fn look_at_connector(&self, id: String) -> Result<ConnectorReport> {
+        let inner = self.inner.clone();
+        self.on_core(async move {
+            inner.connectors_must_be_on()?;
+            let connector = inner.connector(&id)?;
+            let looked = inner.shared.connectors.tools(&connector, true).await;
+            let trouble = looked.as_ref().err().cloned();
+            let changed = inner.shared.change_settings(|s| {
+                let saved = s.connectors.iter_mut().find(|c| c.id == id)?;
+                if let Ok(tools) = looked {
+                    (saved.tools, saved.looked_at) = (tools, Some(now()));
+                }
+                Some(saved.clone())
+            });
+            let needs_sign_in = trouble.as_ref().is_some_and(|t| t.needs_sign_in);
+            Ok(ConnectorReport { connector: changed.ok_or_else(gone)?, problem: trouble.map(|t| t.text), needs_sign_in })
+        })
+        .await
+    }
+
+    /// Also ends its connection and removes its keys. Chats that used it go on without it.
+    pub async fn remove_connector(&self, id: String) -> Result<()> {
+        let inner = self.inner.clone();
+        self.on_core(async move {
+            inner.shared.change_settings(|s| s.connectors.retain(|c| c.id != id));
+            if let Some((stop, _)) = lock(&inner.sign_ins).remove(&id) {
+                stop.stop();
+            }
+            inner.shared.connectors.close(Some(&id)).await;
+            let _ = inner
+                .handle
+                .spawn_blocking({
+                    let inner = inner.clone();
+                    move || inner.shared.connectors.forget(&id)
+                })
+                .await;
+            Ok(())
+        })
+        .await
+    }
+
+    /// The connectors a chat may use, from its next message on. None is chosen by itself.
+    pub async fn set_connectors(&self, chat: String, ids: Vec<String>) -> Result<()> {
+        self.on_disk(move |inner| {
+            let session = inner.session(&chat)?;
+            let known: Vec<String> = lock(&inner.shared.settings).connectors.iter().map(|c| c.id.clone()).collect();
+            lock(&session.state.record).connectors = ids.into_iter().filter(|id| known.contains(id)).collect();
+            session.state.emit(ChatEvent::Changed);
+            session.state.save_now();
+            Ok(())
+        })
+        .await
+    }
+
+    /// Starts signing in. The app opens the returned address in a tab, and then waits with
+    /// `finish_connector_sign_in`.
+    pub async fn begin_connector_sign_in(&self, id: String) -> Result<String> {
+        let inner = self.inner.clone();
+        self.on_core(async move {
+            inner.connectors_must_be_on()?;
+            let connector = inner.connector(&id)?;
+            // One that was left open gives its place free.
+            if let Some((stop, _)) = lock(&inner.sign_ins).remove(&id) {
+                stop.stop();
+            }
+            let waiting = inner.shared.connectors.begin_sign_in(&connector).await.map_err(other)?;
+            let url = waiting.url.clone();
+            lock(&inner.sign_ins).insert(id, (Stop::default(), Some(waiting)));
+            Ok(url)
+        })
+        .await
+    }
+
+    pub async fn finish_connector_sign_in(&self, id: String) -> Result<()> {
+        let inner = self.inner.clone();
+        self.on_core(async move {
+            let connector = inner.connector(&id)?;
+            let (stop, waiting) = {
+                let mut all = lock(&inner.sign_ins);
+                let (stop, waiting) = all.get_mut(&id).ok_or_else(|| other("The sign-in was not started."))?;
+                (stop.clone(), waiting.take().ok_or(EngineError::Busy)?)
+            };
+            let done = tokio::select! {
+                _ = stop.stopped() => return Err(other("The sign-in was cancelled.")),
+                done = inner.shared.connectors.finish_sign_in(&connector, waiting) => done,
+            };
+            lock(&inner.sign_ins).remove(&id);
+            done.map_err(other)?;
+            inner.shared.change_settings(|s| s.connectors.iter_mut().filter(|c| c.id == id).for_each(|c| c.signed_in = true));
+            Ok(())
+        })
+        .await
+    }
+
+    pub fn cancel_connector_sign_in(&self, id: String) {
+        if let Some((stop, _)) = lock(&self.inner.sign_ins).remove(&id) {
+            stop.stop();
+        }
+    }
+
+    /// For services that do not give out a name by themselves. They ask for the address to come back to.
+    pub async fn set_connector_app(&self, id: String, client_id: String, secret: Option<String>) -> Result<()> {
+        let inner = self.inner.clone();
+        self.on_core(async move {
+            inner.connector(&id)?;
+            let hub = &inner.shared.connectors;
+            let mut secrets = hub.secrets(&id).await;
+            let secret = secret.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty());
+            secrets.app = Some(client_id.trim().to_owned()).filter(|i| !i.is_empty()).map(|id| oauth::App { id, secret });
+            if hub.keep(&id, &secrets).await { Ok(()) } else { Err(EngineError::CouldNotSave { reason: "the key could not be kept safely".into() }) }
+        })
+        .await
+    }
+
+    pub fn connector_return_address(&self) -> String {
+        format!("http://127.0.0.1:{}/callback", oauth::FIXED_PORT)
+    }
+
     // Settings
 
     pub async fn settings(&self) -> Result<AiSettings> {
@@ -645,6 +809,7 @@ impl Engine {
             Ok(AiSettings {
                 ai_on: s.ai_on,
                 browsing_on: s.browsing_on,
+                connectors_on: s.connectors_on,
                 default_ai: s.default_ai,
                 default_mode: s.default_mode,
                 always_allowed_sites: s.rules.always_sites.into_iter().collect(),
@@ -660,8 +825,10 @@ impl Engine {
         let inner = self.inner.clone();
         self.on_core(async move {
             let on = new.ai_on;
+            let connectors_on = new.connectors_on;
             inner.shared.change_settings(|s| {
                 (s.ai_on, s.browsing_on, s.default_ai, s.default_mode) = (new.ai_on, new.browsing_on, new.default_ai, new.default_mode);
+                s.connectors_on = new.connectors_on;
                 // Sites can be taken away here. Adding one only happens on a card.
                 s.rules.always_sites.retain(|site| new.always_allowed_sites.contains(site));
                 s.rules.history_allowed &= new.history_allowed;
@@ -669,6 +836,8 @@ impl Engine {
             });
             if !on {
                 inner.close_all().await;
+            } else if !connectors_on {
+                inner.shared.connectors.close(None).await;
             }
             Ok(())
         })
@@ -692,6 +861,14 @@ impl TestReport {
         self.style = Some(style);
         self
     }
+}
+
+fn other(text: impl Into<String>) -> EngineError {
+    Problem::new(ProblemKind::Other, text).into()
+}
+
+fn gone() -> EngineError {
+    other("This connector was removed.")
 }
 
 fn steps(state: &ChatState) -> Vec<Step> {
@@ -721,6 +898,7 @@ fn describe(session: &Session) -> Chat {
         working,
         paused: *state.paused.borrow(),
         waiting,
+        connectors: record.connectors,
     }
 }
 
@@ -732,6 +910,15 @@ fn message(author: Author, text: Option<String>, attachments: Vec<Attachment>, a
 impl Inner {
     fn must_be_on(&self) -> Result<()> {
         if lock(&self.shared.settings).ai_on { Ok(()) } else { Err(EngineError::AiIsOff) }
+    }
+
+    fn connectors_must_be_on(&self) -> Result<()> {
+        self.must_be_on()?;
+        if lock(&self.shared.settings).connectors_on { Ok(()) } else { Err(other("Connectors are turned off in Settings.")) }
+    }
+
+    fn connector(&self, id: &str) -> Result<Connector> {
+        lock(&self.shared.settings).connectors.iter().find(|c| c.id == id).cloned().ok_or_else(gone)
     }
 
     fn login(&self, id: &str) -> Option<Login> {
@@ -856,7 +1043,7 @@ impl Inner {
             }
             record.updated_at = now();
             record.messages.extend([question.clone(), answer.clone()]);
-            lock(&state.gate).fence = (!only_sites.is_empty()).then_some(Fence { sites: only_sites });
+            lock(&state.gate).fence = (!only_sites.is_empty()).then_some(Fence { sites: only_sites, connectors: false });
             *running = Some(Running { stop: stop.clone(), message: answer.id.clone(), steer });
         }
         state.calls.store(0, Ordering::Relaxed);
@@ -894,6 +1081,8 @@ impl Inner {
 
     async fn try_answer(&self, session: &Session, text: String, attachments: Vec<Attachment>, work: &mut Work) -> std::result::Result<Ending, Problem> {
         let ai = lock(&session.state.record).ai.clone();
+        let connectors: Vec<String> = session.state.connectors().into_iter().map(|c| c.name).collect();
+        let with = (ai.clone(), connectors);
         let mut files = vec![];
         for file in attachments {
             let path = self.shared.store.attachment(&session.state.id, &file.id).map_err(|_| Problem::new(ProblemKind::Other, "The file is gone."))?;
@@ -903,7 +1092,7 @@ impl Inner {
         session.answers.fetch_add(1, Ordering::SeqCst);
         let mut slot = session.backend.lock().await;
         let usable = match slot.as_mut() {
-            Some((with, backend)) => *with == ai && backend.is_alive(),
+            Some((before, backend)) => *before == with && backend.is_alive(),
             None => false,
         };
         if !usable {
@@ -915,9 +1104,9 @@ impl Inner {
                 _ = stop.stopped() => return Ok(Ending::Stopped),
                 made = self.backend(&ai) => made?,
             };
-            *slot = Some((ai.clone(), made));
+            *slot = Some((with.clone(), made));
         }
-        let input = Input { text, files, system: SYSTEM.into(), ai };
+        let input = Input { text, files, system: system(&with.1), ai };
         slot.as_mut().expect("just made").1.answer(&input, work).await
     }
 
@@ -1103,6 +1292,10 @@ impl Inner {
             self.close(&session).await;
             session.state.save_now();
         }
+        for (stop, _) in lock(&self.sign_ins).values() {
+            stop.stop();
+        }
+        self.shared.connectors.close(None).await;
     }
 
     async fn delete(&self, chat: &str) -> Result<()> {

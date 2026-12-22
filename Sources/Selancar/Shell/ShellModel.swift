@@ -352,7 +352,7 @@ final class ShellModel {
                 self.chats = nil
             }
         }
-        center?.browsingChanged()
+        center?.featuresChanged()
         stage?.arrange(motion.layerSpring(.slide))
         didChangeAI()
     }
@@ -538,6 +538,7 @@ final class ShellModel {
         question.ai = tab.input.ai
         question.mode = tab.input.mode
         question.fullAccess = tab.input.fullAccessSites
+        question.connectors = tab.input.connectors
         question.sites = sites
         tab.input.clear()
         if view == .start {

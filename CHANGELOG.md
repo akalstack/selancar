@@ -9,6 +9,7 @@ Stage 4B: a better chat input, connectors and routines.
 - A message that was not sent comes back after a restart, with its cards and its chat
 - A saved prompt stays on its sites also when it is tried again after a restart
 - The Tidy button is there with tabs on top, too
+- Connectors: add an MCP server, by command or web address, and choose which chat may use it. Every AI gets the same tools through the same cards. Looking things up may run by itself, everything else asks
 
 Stage 3A: toward the public beta.
 

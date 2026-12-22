@@ -193,7 +193,13 @@ impl Backend for ApiAgent {
             let gate = lock(&work.chat.gate).clone();
             let acting = gate.mode != crate::gate::Mode::ReadOnly || gate.full_access(crate::now()).is_some();
             let browsing = lock(&work.chat.shared.settings).browsing_on;
-            ToolSet { browsing, acting, small: context < 24_000, pictures: self.model.reads_pictures == Some(true) }
+            ToolSet {
+                browsing,
+                acting,
+                small: context < 24_000,
+                pictures: self.model.reads_pictures == Some(true),
+                connectors: !work.chat.connectors().is_empty(),
+            }
         };
         let can_act = self.model.can_act != Some(false);
         let tool_chars: usize = if can_act { tools::tools(set(work)).iter().map(|t| t.schema.to_string().len() + t.description.len() + 40).sum() } else { 0 };

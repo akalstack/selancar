@@ -74,6 +74,10 @@ What was built and tried is in [the findings](stage-3-findings.md), and the step
 - [ ] Decide who watches Chromium's security releases, and a machine that can build them within 72 hours
 
 ## Stage 4B
+What was built and tried is in [the findings](stage-4b-findings.md).
+
+- [ ] Try one or two connectors you really use, with their sign-in. Only pretend ones were used so far
+- [ ] A public page that describes Selancar to sign-in services (a "client ID metadata document"). It needs the website. Until then, a service that does not let new apps sign up by themselves asks for a client ID, which can be entered in Settings
 - [ ] Two weeks of routines running
 
 ## Stage 5

@@ -48,6 +48,12 @@ SCENES = [
         {"call": "open_page", "args": {"url": PAGES + "/page/3"}},
         {"call": "read_page", "args": {}},
         {"text": "The **reef map** has the most detail. The wind forecast is newer.", "slow": 0.04}]),
+    # Needs Tools/demo/connector.py, added and chosen for the chat.
+    ("my tasks", [
+        {"call": "use_connector", "args": {"connector": "Connector", "tool": "list_tasks", "arguments": {}}},
+        {"call": "use_connector", "args": {"connector": "Connector", "tool": "add_task",
+                                           "arguments": {"title": "Wax the board", "day": "Friday"}}},
+        {"text": "Two tasks are open. I added **Wax the board** for Friday.", "slow": 0.04}]),
     ("buy", [
         {"call": "open_page", "args": {"url": PAGES + "/shop"}}, {"call": "read_page", "args": {}},
         {"call": "click", "args": {"element": "Add to cart"}}, {"call": "read_page", "args": {}},

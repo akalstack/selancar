@@ -1,6 +1,6 @@
-/// The parts of AI that can be turned off. Routines and connectors join when they exist (Stage 4B).
+/// The parts of AI that can be turned off.
 public enum AIFeature: String, CaseIterable, Codable, Sendable, Identifiable {
-    case chat, browsing, writing, tidy
+    case chat, browsing, writing, tidy, connectors
     public var id: Self { self }
 
     public var title: String {
@@ -9,6 +9,7 @@ public enum AIFeature: String, CaseIterable, Codable, Sendable, Identifiable {
         case .browsing: "AI browsing"
         case .writing: "Writing help"
         case .tidy: "Tidy tabs"
+        case .connectors: "Connectors"
         }
     }
 
@@ -18,12 +19,12 @@ public enum AIFeature: String, CaseIterable, Codable, Sendable, Identifiable {
         case .browsing: "Let chat open pages and work on them"
         case .writing: "Explain or rewrite selected text"
         case .tidy: "Group loose tabs by topic"
+        case .connectors: "Let chats use other apps and services you add"
         }
     }
 
     /// What it cannot work without.
-    public var needs: AIFeature? { self == .browsing || self == .writing ? .chat : nil }
-
+    public var needs: AIFeature? { self == .tidy || self == .chat ? nil : .chat }
 }
 
 /// Decides which AI is on. Every AI item in the interface asks this and nothing else.
@@ -32,6 +33,13 @@ public struct AIFeatures: Equatable, Sendable {
     public private(set) var chosen: Set<AIFeature>
 
     public init(_ chosen: Set<AIFeature>) { self.chosen = chosen }
+
+    /// What was saved, and which parts existed then. A part that is new is on like the others were, and stays off
+    /// for a person who turned all of AI off.
+    public init(saved: [String], known: [String]) {
+        chosen = Set(saved.compactMap(AIFeature.init))
+        if !chosen.isEmpty { chosen.formUnion(AIFeature.allCases.filter { !known.contains($0.rawValue) }) }
+    }
 
     public static let all = AIFeatures(Set(AIFeature.allCases))
     public static let none = AIFeatures([])

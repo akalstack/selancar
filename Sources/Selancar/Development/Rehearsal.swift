@@ -34,6 +34,12 @@ enum Rehearsal {
     /// Not from inside a task: what is saved on the way out needs the main queue.
     static func quit() { RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } } }
 
+    /// The window over the browser, such as Settings, or the sheet on it.
+    private static func front(of window: NSWindow) -> NSWindow? {
+        let others = NSApp.windows.filter { $0 !== window && $0.isVisible && $0.frame.width > 200 }
+        return others.first { $0.sheetParent != nil } ?? others.first
+    }
+
     private static func play(_ name: String, _ value: String, _ shell: ShellModel, _ window: BrowserWindow) async {
         let numbers = value.split(separator: ",").compactMap { Double($0) }
         switch name {
@@ -63,12 +69,51 @@ enum Rehearsal {
             window.setContentSize(CGSize(width: numbers[0], height: numbers[1]))
             window.center()
         case "open": if let url = URL(string: value) { shell.store.open(url, from: .keyboard) }
+        // The address in view with this at its end: a link of a page that a pretend click cannot reach.
+        case "onward":
+            if let id = shell.store.tabs.activeID, let now = shell.store.activePage?.url, let url = URL(string: "\(now)\(value)")
+            {
+                shell.store.load(url, in: id)
+            }
         case "ask": shell.ask(value)
         // A saved prompt for the page in view, or for every page: "prompt:Weekly report"
         case "prompt": shell.prompts.add(title: value, text: value, sites: [])
         case "list":
-            let kinds: [String: PickerModel.Kind] = ["providers": .providers, "permission": .permission, "add": .add]
+            let kinds: [String: PickerModel.Kind] = [
+                "providers": .providers, "permission": .permission, "add": .add, "connectors": .connectors,
+            ]
             shell.togglePicker(kinds[value] ?? .tabs)
+        // Adds a connector and waits until it is tested: "connector:python3 connector.py"
+        case "connector":
+            guard let connectors = shell.center?.connectors else { return print("no AI") }
+            do {
+                for new in try await connectors.understand(value) { _ = try await connectors.add(new) }
+            } catch { print("connector", AICenter.words(error)) }
+            for _ in 0..<200 where !connectors.work.isEmpty { await pause(0.05) }
+            for connector in connectors.all { print("connector", connector.name, connectors.words(for: connector)) }
+            fflush(stdout)
+        case "signin": if let first = shell.center?.connectors.all.last { shell.center?.connectors.signIn(first.id) }
+        // Which of them this chat may use, by their place in the list: "connect:1,2"
+        case "connect":
+            for number in numbers where shell.connectorChoices.indices.contains(Int(number) - 1) {
+                shell.toggle(shell.connectorChoices[Int(number) - 1])
+            }
+        // Clicks in the window in front of the browser, such as Settings, from its top left corner.
+        case "clickSettings" where numbers.count == 2:
+            if let other = front(of: window) {
+                let point = CGPoint(x: numbers[0], y: numbers[1])
+                MotionBench.mouse(.leftMouseDown, point, in: other)
+                MotionBench.mouse(.leftMouseUp, point, in: other)
+            }
+        case "typeSettings": front(of: window)?.firstResponder?.tryToPerform(#selector(NSText.insertText(_:)), with: value)
+        // How far down its longest list is, from its top.
+        case "scrollSettings":
+            func lists(_ view: NSView) -> [NSScrollView] { (view as? NSScrollView).map { [$0] } ?? view.subviews.flatMap(lists) }
+            let all = front(of: window)?.contentView.map(lists) ?? []
+            if let list = all.max(by: { ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0) }) {
+                list.contentView.scroll(to: CGPoint(x: 0, y: numbers.first ?? 0))
+                list.reflectScrolledClipView(list.contentView)
+            }
         // What the person answers on a card, by the words on the button.
         case "answer": if let chat = shell.chat { shell.chats?.answer(value, for: chat.id) }
         case "watch": if let chat = shell.chat { shell.chats?.watch(chat.id) }
@@ -238,7 +283,7 @@ enum Rehearsal {
         case "settings": shell.openSettings()
         case "delete": MotionBench.key("\u{7F}", code: 51, modifiers: [], in: window)
         case "shot", "shotSettings":
-            let window = name == "shot" ? window : NSApp.windows.first { $0 !== window && $0.isVisible } ?? window
+            let window = name == "shot" ? window : front(of: window) ?? window
             let shot = Process()
             shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
             shot.arguments = ["-x", "-o", "-l\(window.windowNumber)", value]
@@ -269,7 +314,9 @@ enum Rehearsal {
             if let layer = window.contentView?.superview?.layer { walk(layer, "") }
         case "quit":
             quit()
-            await pause(5)
+            await pause(3)
+            // An open sheet holds an app back from ending.
+            exit(0)
         default: print("Unknown step: \(name)")
         }
     }

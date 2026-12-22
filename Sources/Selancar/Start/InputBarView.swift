@@ -316,11 +316,11 @@ private struct InputPills: View {
                 Button {
                     shell.togglePicker(.add)
                 } label: {
-                    Pill(title: nil, isOpen: shell.picker.kind == .add || shell.picker.kind == .tabs) {
+                    Pill(title: nil, isOpen: [.add, .tabs, .connectors].contains(shell.picker.kind)) {
                         Image(systemName: "plus").font(.system(size: 11, weight: .semibold))
                     }
                 }
-                .help("Files, a picture or tabs for the question")
+                .help("Files, a picture, tabs or connectors for the question")
                 .accessibilityLabel("Add to the question")
             }
             if shell.view == .page, shell.center != nil, let input = shell.tab?.input {
@@ -339,6 +339,21 @@ private struct InputPills: View {
                     )
                     .accessibilityLabel("This page")
                     .accessibilityValue(input.includesPage ? "Shared" : "Not shared")
+                }
+            }
+            let connectors = shell.chosenConnectors
+            if !connectors.isEmpty {
+                AIItem(.connectors, "connectors", shell.ai) {
+                    let title = connectors.count == 1 ? connectors[0].name : "\(connectors.count) connectors"
+                    Button {
+                        shell.togglePicker(.connectors)
+                    } label: {
+                        Pill(title: names > 2 ? title : nil, isOpen: shell.picker.kind == .connectors) {
+                            Image(systemName: "powerplug.fill").font(.system(size: 11, weight: .medium))
+                        }
+                    }
+                    .help("This chat may use \(connectors.map(\.name).formatted(.list(type: .and)))")
+                    .accessibilityLabel("Connectors of this chat: \(connectors.map(\.name).formatted(.list(type: .and)))")
                 }
             }
             AIItem(.chat, "choice", shell.ai) {

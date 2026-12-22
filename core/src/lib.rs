@@ -10,6 +10,7 @@ pub mod apps;
 pub mod backend;
 pub mod broker;
 pub mod chat;
+pub mod connectors;
 pub mod engine;
 pub mod gate;
 pub mod httpd;

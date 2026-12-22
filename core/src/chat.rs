@@ -203,6 +203,9 @@ pub struct Chat {
     pub paused: bool,
     /// Messages that go out when the AI is done.
     pub waiting: Vec<String>,
+    /// Ids of the connectors it may use.
+    #[uniffi(default)]
+    pub connectors: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]

@@ -37,6 +37,8 @@ struct Question {
     var mode: Mode?
     /// Where the person gave Full access, for this task.
     var fullAccess: [String] = []
+    /// Connectors for a new chat.
+    var connectors: [String] = []
     /// AI stays on these until it is done. Empty means anywhere.
     var sites: [String] = []
     /// Waits until AI is done. Otherwise it joins at the next step.
@@ -174,6 +176,7 @@ final class CoreChats {
             core = try await engine.newChat(ai: ai, mode: question.mode)
             connect(id, core)
             controller.models[id]?.ai = ai
+            if !question.connectors.isEmpty { try await engine.setConnectors(chat: core, ids: question.connectors) }
             if !question.fullAccess.isEmpty { giveFullAccess(question.fullAccess, for: id) }
         }
         hands.begin(core, in: tab, watches: shell.store.models[tab]?.place.view != .page)
@@ -300,6 +303,12 @@ final class CoreChats {
         Task { try? await center.engine?.setMode(chat: core, mode: mode) }
     }
 
+    func setConnectors(_ ids: [String], for id: ChatID) {
+        controller.models[id]?.connectors = ids
+        guard let core = coreIDs[id] else { return }
+        Task { try? await center.engine?.setConnectors(chat: core, ids: ids) }
+    }
+
     func giveFullAccess(_ sites: [String], for id: ChatID) {
         guard let core = coreIDs[id] else { return }
         run(id) { try await $0.giveFullAccess(chat: core, sites: sites) }
@@ -389,6 +398,7 @@ final class CoreChats {
             if model.ai != chat.ai { model.ai = chat.ai }
             if model.mode != chat.mode { model.mode = chat.mode }
             if model.fullAccess != chat.fullAccess { model.fullAccess = chat.fullAccess }
+            if model.connectors != chat.connectors { model.connectors = chat.connectors }
             let tabs = chat.aiTabs.compactMap(TabID.init(text:))
             if model.openedTabs != tabs { model.openedTabs = tabs }
         }

@@ -84,6 +84,11 @@ struct AIFeaturesTests {
         features.set(.chat, true)
         #expect(features.isOn(.browsing))
         #expect(AIFeatures.none.isAllOff)
+        // A part that came with an update joins the others, and never somebody who wants no AI.
+        let known = ["chat", "browsing", "writing", "tidy"]
+        #expect(AIFeatures(saved: ["chat", "tidy"], known: known).chosen == [.chat, .tidy, .connectors])
+        #expect(AIFeatures(saved: [], known: known).isAllOff)
+        #expect(AIFeatures(saved: ["chat"], known: AIFeature.allCases.map(\.rawValue)).chosen == [.chat])
         #expect(AIFeatures([.browsing]).isAllOff)
     }
 }

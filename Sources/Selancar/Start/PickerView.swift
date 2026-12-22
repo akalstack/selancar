@@ -17,6 +17,7 @@ struct PickerView: View {
         case .providers: return AIRows.size(picker)
         case .permission: return PermissionRows.size(picker)
         case .add: return CGSize(width: 220, height: CGFloat(picker.additions.count) * row + padding * 2)
+        case .connectors: return ConnectorRows.size(picker)
         case .tabs, .mention, nil:
             let headings = picker.rows.prefix(8).count { $0.heading != nil }
             let list = CGFloat(min(8, max(1, picker.rows.count))) * row + CGFloat(headings) * heading
@@ -56,6 +57,7 @@ struct PickerView: View {
         case .providers: "Who answers"
         case .permission: "What AI may do"
         case .add: "Add to the question"
+        case .connectors: "Connectors this chat may use"
         case .tabs, .mention, nil: "Tabs to add"
         }
     }
@@ -64,6 +66,7 @@ struct PickerView: View {
         switch shell.picker.kind {
         case .providers: AIRows(shell: shell)
         case .permission: PermissionRows(shell: shell)
+        case .connectors: ConnectorRows(shell: shell)
         case .add:
             VStack(spacing: 0) {
                 ForEach(Array(shell.picker.additions.enumerated()), id: \.element) { index, addition in

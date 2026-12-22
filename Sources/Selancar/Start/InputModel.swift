@@ -26,6 +26,8 @@ final class InputModel {
     var ai: AIChoice?
     var mode: AIMode?
     var fullAccessSites: [String] = []
+    /// Connectors for the chat that begins here, by their ids. None until the person chooses.
+    var connectors: [String] = []
     /// What the person picked with Tab. It holds until the input is empty again.
     private(set) var choice: Destination.Kind?
     /// The row below the input that the arrow keys are on.
@@ -53,6 +55,7 @@ final class InputModel {
         sharedTabs = []
         drafts = []
         fullAccessSites = []
+        connectors = []
     }
 
     func moveRow(by step: Int, count: Int) {

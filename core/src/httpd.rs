@@ -15,6 +15,8 @@ use tokio::task::{JoinHandle, JoinSet};
 pub struct Received {
     pub method: String,
     pub path: String,
+    /// What stands behind the question mark.
+    pub query: String,
     pub headers: hyper::HeaderMap,
     pub body: Bytes,
 }
@@ -31,6 +33,9 @@ impl Outgoing {
     }
     pub fn status(status: u16) -> Self {
         Self { status, kind: "text/plain", body: vec![] }
+    }
+    pub fn page(text: String) -> Self {
+        Self { status: 200, kind: "text/html; charset=utf-8", body: text.into_bytes() }
     }
     pub fn stream(text: String) -> Self {
         Self { status: 200, kind: "text/event-stream", body: text.into_bytes() }
@@ -58,7 +63,17 @@ where
     H: Fn(Received) -> F + Send + Sync + 'static,
     F: Future<Output = Outgoing> + Send + 'static,
 {
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
+    serve_at(0, admit, handle).await
+}
+
+/// The same at a chosen port. 0 takes a free one.
+pub async fn serve_at<A, H, F>(port: u16, admit: A, handle: H) -> std::io::Result<Server>
+where
+    A: Fn(SocketAddr) -> bool + Send + Sync + 'static,
+    H: Fn(Received) -> F + Send + Sync + 'static,
+    F: Future<Output = Outgoing> + Send + 'static,
+{
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
     let port = listener.local_addr()?.port();
     let (admit, handle) = (Arc::new(admit), Arc::new(handle));
     let task = tokio::spawn(async move {
@@ -98,7 +113,14 @@ where
     let (parts, body) = request.into_parts();
     let out = match Limited::new(body, MAX_BODY).collect().await {
         Ok(body) => {
-            handle(Received { method: parts.method.to_string(), path: parts.uri.path().to_owned(), headers: parts.headers, body: body.to_bytes() }).await
+            handle(Received {
+                method: parts.method.to_string(),
+                path: parts.uri.path().to_owned(),
+                query: parts.uri.query().unwrap_or_default().to_owned(),
+                headers: parts.headers,
+                body: body.to_bytes(),
+            })
+            .await
         }
         Err(_) => Outgoing::status(413),
     };

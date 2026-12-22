@@ -199,6 +199,7 @@ extension ShellModel {
         case .files: center != nil
         case .picture: center != nil && view == .page && store.activePage != nil
         case .tabs: hasPages
+        case .connectors: center != nil && ai.isOn(.connectors)
         }
     }
 
@@ -208,6 +209,7 @@ extension ShellModel {
         case .files: chooseFiles()
         case .picture: Task { await addPicture() }
         case .tabs: Task { togglePicker(.tabs) }
+        case .connectors: Task { togglePicker(.connectors) }
         }
     }
 

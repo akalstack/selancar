@@ -704,7 +704,7 @@ final class MotionBench {
         mouse(.leftMouseUp, point, in: window)
     }
 
-    static func mouse(_ type: NSEvent.EventType, _ point: CGPoint, in window: BrowserWindow) {
+    static func mouse(_ type: NSEvent.EventType, _ point: CGPoint, in window: NSWindow) {
         let height = window.contentView?.bounds.height ?? 0
         guard
             let event = NSEvent.mouseEvent(

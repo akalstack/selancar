@@ -382,6 +382,8 @@ pub enum StepKind {
     Setting,
     Create,
     Remove,
+    /// A tool of a connector.
+    Connector,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Enum)]

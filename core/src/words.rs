@@ -704,6 +704,143 @@ fn kind_of_click(element: &ElementFacts) -> Option<Important> {
     None
 }
 
+/// First words of tools that only look.
+const LOOKS: &[&str] = &[
+    "get",
+    "list",
+    "search",
+    "find",
+    "read",
+    "fetch",
+    "query",
+    "look",
+    "lookup",
+    "show",
+    "view",
+    "count",
+    "describe",
+    "check",
+    "browse",
+    "retrieve",
+    "whoami",
+    "status",
+    "summarize",
+    "compare",
+    "explain",
+    "resolve",
+    "discover",
+    "inspect",
+    "preview",
+    "ask",
+];
+
+/// Words of tools that change something, wherever they stand in a name.
+const CHANGES: &[&str] = &[
+    "add",
+    "and",
+    "approve",
+    "archive",
+    "assign",
+    "book",
+    "buy",
+    "call",
+    "cancel",
+    "change",
+    "checkout",
+    "clear",
+    "close",
+    "comment",
+    "commit",
+    "copy",
+    "create",
+    "delete",
+    "deploy",
+    "destroy",
+    "disable",
+    "do",
+    "drop",
+    "edit",
+    "email",
+    "enable",
+    "erase",
+    "execute",
+    "forward",
+    "grant",
+    "import",
+    "insert",
+    "install",
+    "invite",
+    "kill",
+    "launch",
+    "lock",
+    "make",
+    "mark",
+    "merge",
+    "modify",
+    "move",
+    "notify",
+    "open",
+    "pay",
+    "patch",
+    "publish",
+    "purchase",
+    "push",
+    "put",
+    "remove",
+    "rename",
+    "replace",
+    "reply",
+    "reset",
+    "restart",
+    "restore",
+    "revoke",
+    "rotate",
+    "run",
+    "save",
+    "schedule",
+    "sell",
+    "send",
+    "set",
+    "share",
+    "start",
+    "stop",
+    "submit",
+    "subscribe",
+    "sync",
+    "then",
+    "transfer",
+    "trigger",
+    "unlock",
+    "update",
+    "upload",
+    "write",
+];
+
+/// What a connector's tool would do. Nil only when its name and the server both say that it just reads.
+pub fn important_tool(name: &str, title: &str, says_reading: bool) -> Option<Important> {
+    // "createIssue" are two words, "getURL" as well.
+    let mut spaced = String::new();
+    let mut before = ' ';
+    for c in name.chars() {
+        if c.is_uppercase() && before.is_lowercase() {
+            spaced.push(' ');
+        }
+        spaced.push(c);
+        before = c;
+    }
+    let (name, title) = (normalize(&spaced), normalize(title));
+    let looks = |text: &str| !text.split(' ').any(|w| CHANGES.contains(&w));
+    let first = name.split(' ').find(|w| !w.is_empty()).unwrap_or_default();
+    if says_reading && LOOKS.contains(&first) && looks(&name) && looks(&title) {
+        return None;
+    }
+    let both = format!("{name} {title}");
+    if ends_account(&both) {
+        return Some(Important::DeleteAccount);
+    }
+    Some(kind_in(&both).unwrap_or(Important::Unsure))
+}
+
 fn is_web(href: &str) -> bool {
     href.starts_with("http://") || href.starts_with("https://")
 }
