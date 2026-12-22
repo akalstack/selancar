@@ -63,9 +63,20 @@ Can go on without the owner:
 - [ ] A Tidy button when tabs are on top. The menu and the command bar have it
 
 ## Stage 3
-- [ ] Apple Developer account for signing and notarization
-- [ ] Trademark check for the name, and the final contributor agreement
-- [ ] Approve the website and the public download
+What was built and tried is in [the findings](stage-3-findings.md), and the steps are in [releasing.md](releasing.md).
+
+- [ ] Apple Developer account for signing and notarization. The release script is ready, and was only practiced without one
+- [ ] Make the real key for updates and keep it in two safe places. Only keys that lived for one test were made so far
+- [ ] An address and a host for the feed, the downloads and the website. Until then no build looks for updates
+- [ ] Approve the website and the public download. The site is done in `website/`, and its download button says that it is not out yet
+- [ ] Take the website's pictures again on a Retina screen, with `scripts/site-pictures.sh`
+- [ ] A lawyer for the contributor agreement and the privacy page. Drafts of both are there, marked as drafts. They need akalstack's legal name, a contact and the host
+- [ ] Trademark check for the name
+- [ ] Import once from your real Safari, Firefox, Arc and Dia. Only made-up profiles were used, because the real ones are private. The open tabs of Safari and everything in Arc and Dia are not documented by their makers
+- [ ] Two or three people who never saw Selancar, for the first day: install, import, browse, update
+- [ ] Test on a real Intel Mac, with and without an update
+- [ ] Remove the pretend keychain when the app with Chromium is signed. Before that, no real accounts in it
+- [ ] Decide who watches Chromium's security releases, and a machine that can build them within 72 hours
 
 ## Stage 4B
 - [ ] Two weeks of routines running

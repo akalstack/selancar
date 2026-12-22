@@ -81,6 +81,7 @@ The release and update parts were built with it in mind. `SELANCAR_CHROMIUM=arm6
 Measured on 23 December 2026 on an M4 with a build that is not the fully optimized one. How big the small update to a **new Chromium** is has not been measured.
 
 - **Two apps instead of one.** One app for both would be a download of about 300 MB. So `arm64` and `x64` are packed on their own, each with its own feed address, such as `appcast-arm64.xml` and `appcast-x64.xml`. The website has to offer both. An Apple silicon Mac that got the Intel one would run it slowly for ever.
+- **Updating works.** An app with Chromium inside was updated by `scripts/try-update.sh` on this Mac, and came back with its tabs.
 - **Signing.** `scripts/sign.sh` signs everything nested by itself, helper apps too. The helpers that draw pages and graphics need the right to make machine code while they run. It is in `Resources/Entitlements/`, under the names of the helpers. If they are renamed, for example to "Selancar Helper", rename those files too, or pages will probably stay blank. **Not tried with a real certificate.**
 - **The pretend keychain has to go.** The Chromium app is started with `--use-mock-keychain` until it is signed. With a real signature that has to be removed first, or passwords and cookies are not protected.
 - **Room while updating.** Sparkle unpacks the new app beside the old one. For a moment that takes about 1.4 GB.
