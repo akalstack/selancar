@@ -1,80 +1,104 @@
 # Selancar logo
 
-> **Being redrawn (22 December 2026).** The bar at the foot of the S is dropped because it made the bottom look too wide. Simpler drawings built as macOS glass layers are in `explorations/`: `01` to `10` are S shapes, `A` to `H` are the Brush S and the versions that show browsing, `yinyang-1` to `yinyang-6` lock the S and the white together, and `drops-*` and `wave-*` are the current shortlist: the two favourites and their variants. Everything below, `final/`, `directions/` and `animation/` describe the first round until one is chosen.
+Selancar means surfing. The mark is two drops gliding around each other, and the calm path between them is an S.
 
-Selancar means surfing. The mark is the path a surfer draws: a line makes two calm turns, forms an S, and ends in the board that drew it.
+![Selancar app icon](final/icon-1024.png)
 
-![Selancar app icon](final/icon/icon-1024.png)
-
-The recommended direction is **Path**. Two others are in `directions/`, and the choice is still open.
+## Directions
 
 | Direction | Idea | Strength | Weakness |
 | --- | --- | --- | --- |
-| **Path** (recommended) | A board glides along an S and becomes its last stroke. | The initial, the meaning and the motion are one drawing. | S marks are common, so the separate board has to stay visible. |
-| Balance | A board poised on a ball. | The simplest and boldest at small sizes. | Says balance before it says surfing, and has no link to the name. |
-| Swell | A board on a rising line that is also the shoulder of a browser tab. | The closest to a browser and a wave. | Needs the most explaining, and is the weakest at 16 px. |
+| **Drops** (recommended) | Two drops circle each other; the space between them is the S. | The initial, balance and motion are one shape, and it reads as a round world. | Related to yin and yang, and a similar stock logo exists (see Similar marks). |
+| Wave | A wave rises around a resting sun. | The clearest picture of surfing, and the most its own. | No link to the initial. |
+| Circle | A flowing S completes a round world. | The most readable S. | An S in a circle is a common idea. |
+
+Each is in `directions/` as a flat mark, a flat icon, a layered `.icon` and a 1024 px render. Earlier sketches and variants are in `explorations/`.
 
 ## Geometry
 
-The mark is 86 × 84 units, drawn only with straight lines and circular arcs on whole numbers.
+The mark is 90 units wide and made only of circles.
 
-- Line thickness 16, with round ends.
-- The top turn has a centre-line radius of 16. The bottom turn has 18, so the path opens as it settles.
-- The board is 44 long and 16 thick. The gap before it is 8, half the line.
+- Rim radius 45, hollow radius 30, round head radius 20. Each is two thirds of the one before.
+- The gap that forms the S is 10 wide at the center.
+- The tail tips are rounded with a radius of 2.
+- One drop is the other turned by 180 degrees.
 
 ## Colors
 
 | Name | Value | Use |
 | --- | --- | --- |
-| Mango | `#FFC02E` | Icon background, and the board on dark backgrounds |
+| Mango | `#FFC02E` | Lower drop on dark backgrounds |
 | Mango, icon gradient | `#FFCB45` to `#FFB61F` | Icon background, top to bottom |
-| Deep mango | `#F5A400` | The board on light backgrounds |
-| Lagoon | `#0E3B36` | The S and the wordmark on light backgrounds |
+| Amber | `#F08C00` | The S path in the icon, and the upper drop on light backgrounds |
+| Lagoon | `#0E3B36` | Lower drop and wordmark on light backgrounds |
 | Lagoon, icon gradient | `#174B45` to `#0A2E2A` | Dark icon background, top to bottom |
-| White | `#FFFFFF` | The board in the icon, and the S on dark backgrounds |
+| Teal | `#2F7A70` | The S path in the dark icon |
+| White | `#FFFFFF` | Upper drop in the icon and on dark backgrounds |
 
-Why mango: Dock browsers are mostly blue, blue-green, red or orange, or multicolored. A full yellow tile is rare among them (Chrome Canary is the main yellow one), and it is warm without looking like a warning.
+Why mango: Dock browsers are mostly blue, blue-green, red, orange or multicolored. A yellow tile is rare among them (Chrome Canary is the main one), and it is warm and calm.
 
-Contrast is 7.6:1 for lagoon on mango and 12.4:1 for lagoon on white. The board is deliberately quieter: 1.6:1 for white on mango and 2.1:1 for deep mango on white. The S carries recognition by itself. Where every part must be clear, use the black or white version.
+Contrast: lagoon is 7.6:1 on mango and 12.4:1 on white. Amber on white is 2.5:1 and white on mango is 1.6:1, so the upper drop is always the quieter half. Use the black or white mark where every part must be clear.
 
-## Which file to use
+## Mac app icon
+
+| File | Use |
+| --- | --- |
+| `final/Selancar.icon` | Icon Composer source: background, S path, lower drop and upper drop |
+| `final/Assets.car` | Compiled from it with `actool`, for macOS 26 and later |
+| `final/Selancar.icns` | Fallback for older macOS, including Intel Macs |
+
+It is set up the same way as Ramu's icon: put `Assets.car` and `Selancar.icns` in the app's `Contents/Resources`, then set `CFBundleIconName` and `CFBundleIconFile` to `Selancar`.
+
+To compile again after a change:
+
+```sh
+xcrun actool Selancar.icon --compile out --app-icon Selancar --platform macosx \
+  --minimum-deployment-target 12.0 --output-partial-info-plist out/partial.plist
+```
+
+The layers hold flat shapes only. macOS adds the shadow, highlights, translucency and rounded corners.
+
+**Translucency:** the drops are solid and only the round layer beneath them is translucent (0.4). With translucent drops, the lower one turned muddy and the S got weaker, most of all at small sizes.
+
+**Clear and tinted looks:** the S path has its own dark fill there and the two drops keep different tones, so the shape reads without color.
+
+Renders of all six looks are in `final/looks/`. They come from Apple's `ictool`. The compiled files were also drawn by macOS itself through a temporary test app.
+
+## Other files
 
 | Need | File |
 | --- | --- |
 | Mark | `final/mark/mark-color.svg`, `mark-on-dark.svg`, `mark-black.svg`, `mark-white.svg` |
 | Name only | `final/wordmark/wordmark-*.svg` |
 | Mark and name | `final/lockup/horizontal-*.svg`, `final/lockup/stacked-*.svg` |
-| Mac app icon with system glass | `final/icon/Selancar.icon` (Icon Composer; background, S and board are separate) |
-| Mac app icon without Icon Composer | `final/icon/Selancar.icns` |
-| Icon pictures | `final/icon/icon-1024.png`, `icon-1024-dark.png`, and every macOS look in `final/icon/looks/` |
-| Icon layers as plain SVG | `final/icon/layers/`, numbered back to front |
+| Icon pictures | `final/icon-1024.png`, `final/icon-1024-dark.png` |
+| Flat icon for other systems | `final/icon-light.svg`, `final/icon-dark.svg`, and single layers in `final/icon-layers/` |
 | Favicon | `final/small/favicon.svg`, `favicon-16.png`, `favicon-32.png`, `favicon-48.png` |
 | Menu bar | `final/small/MenuBarTemplate.png`, `MenuBarTemplate@2x.png`, `MenuBarTemplate.svg` |
-| Motion | `animation/selancar-glide.svg` |
+| Motion | `animation/selancar-settle.svg` |
 
-The layers have no shadow, gloss or rounded corners. macOS adds those, and also makes the dark, clear and tinted looks from `Selancar.icon`. The S has its own fill for the tinted and clear looks, because lagoon would nearly disappear there.
-
-The `.icns` uses the Mac icon grid: an 824 px tile on a 1024 px canvas. Its 16 and 32 px pictures use the pixel-fitted drawing.
+The flat logo has no glass effects. Use it on websites, in documents and on other systems.
 
 ## Clear space and smallest size
 
-- Keep two board thicknesses (32 units, about 38% of the mark's height) free on every side.
-- Standard mark: 24 px high or more. Below that, use `final/small/mark-16.svg`, which is redrawn on the pixel grid.
+- Keep one round head (40 units, about 45% of the mark's width) free on every side.
+- Standard mark: 24 px or more. Below that, use `final/small/mark-16.svg`, which has a wider gap so the S stays open.
 - Horizontal lockup: 24 px high or more. Stacked lockup: 64 px high or more.
 
 ## Motion
 
-The board glides along the S and draws it behind itself, bends through each turn, runs slightly long, then settles. It takes 1.7 seconds and plays once. The last frame is the static mark. With Reduce Motion on, the mark fades in without moving.
+The two drops lie apart like a calm wave, glide together, turn upright, go slightly too far and settle into the S. It takes 1.8 seconds and plays once. The last frame is the static mark. With Reduce Motion on, the mark fades in without moving.
 
 Use it for rare moments such as first launch or an About window, not each time a window or tab opens.
 
 ## Do not
 
-- Remove the board, close the gap, or move the board elsewhere.
-- Tilt, stretch, outline or mirror the mark.
-- Add waves, water, a globe or a compass.
+- Add dots inside the drops. That makes it the yin and yang symbol.
+- Close the gap, or change its width at normal sizes.
+- Use the lying pose as the static logo, or mirror the mark. Mirrored, the S is backwards.
+- Use only one drop as the logo.
 - Use a blue or blue-green gradient, which moves it towards Microsoft Edge.
-- Put the color mark on a photo or a busy background. Use black or white.
+- Put the color mark on a photo or busy background. Use black or white.
 - Add your own shadow, gloss or rounded corners to the icon layers.
 - Retype the name in another typeface.
 
@@ -84,11 +108,10 @@ The wordmark is set in Plus Jakarta Sans Bold by Tokotype, an Indonesian type fo
 
 ## Similar marks
 
-A quick web and image search on 22 December 2026 found nothing that looked close:
+A quick web and image search on 22 December 2026 found:
 
-- Deta Surf, a browser: a white paper plane on blue.
-- Surf browser, on the App Store: the word "surf." on a blue-green tile.
-- S-shaped marks drawn as one line are very common in stock logo sets. None seen had a separate board as the last stroke.
-- A shark-fin sketch was dropped early because it was too close to Surfshark.
+- **Close:** a stock logo on Vecteezy, titled "Yin Yang Decorative Letter S", also uses two dotless drops in teal and slate with an S between them. Selancar's mark was drawn separately from three circles, but the basic idea is the same.
+- Other stock logos combine yin and yang with an S, most with dots or gradients.
+- No browser was found with a similar mark. Deta Surf uses a white paper plane on blue, and Surf browser uses the word "surf." on a blue-green tile.
 
-**This is not a trademark check.** Have one done before a public launch.
+**This is not a trademark check.** Because of the close stock logo, have a proper one done before the public beta. If it finds a problem, the Wave direction is the safer choice.

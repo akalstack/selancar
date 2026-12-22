@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Selancar app icon, swell direction">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFFDF7"/><stop offset="1" stop-color="#FFEFC9"/></linearGradient></defs>
-  <path id="background" fill="url(#g)" d="M0 0H1024V1024H0Z"/>
-  <path id="swell" fill="#FFC02E" d="M76 916A342.18 342.18 0 0 0 382 727A342.18 342.18 0 0 1 688 538H1120V1240H-140V916Z"/>
-  <path id="board" fill="#0E3B36" d="M266.53 510.19L578.29 330.19A72 72 0 0 1 650.29 454.84L338.53 634.84A72 72 0 0 1 266.53 510.19Z"/>
-</svg>

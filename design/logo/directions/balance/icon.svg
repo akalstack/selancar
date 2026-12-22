@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Selancar app icon, balance direction">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#174B45"/><stop offset="1" stop-color="#0A2E2A"/></linearGradient></defs>
-  <path id="background" fill="url(#g)" d="M0 0H1024V1024H0Z"/>
-  <path id="ball" fill="#FFC02E" d="M397.9 617A140 140 0 0 1 677.9 617A140 140 0 0 1 397.9 617Z"/>
-  <path id="board" fill="#FFFFFF" d="M267.56 392.3L727.32 269.1A56 56 0 0 1 756.3 377.32L296.54 500.52A56 56 0 0 1 267.56 392.3Z"/>
-</svg>
