@@ -43,12 +43,22 @@ The app is not signed by a registered developer. Build it on the Mac you run it 
 | Cmd+W, Cmd+Shift+T | Close tab, reopen it |
 | Cmd+1 to Cmd+8, Cmd+9 | Go to a tab, go to the last one |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next, previous tab |
+| Shift+click, Cmd+click | Select several tabs |
+| Cmd+Option+T | Go to the tab list. Then arrows, Shift, Space, Return, Delete and Escape |
+| Ctrl+Cmd+Up, Ctrl+Cmd+Down | Move the tab |
+| Ctrl+Cmd+G | New group with the tab or the selected tabs |
+| Ctrl+Cmd+Shift+F | Fold or open the group |
+| Cmd+Option+\ | Open side by side |
+| Ctrl+Cmd+Option+arrows | Move the page in split view |
+| Ctrl+Cmd+=, Ctrl+Cmd+-, Ctrl+Cmd+0 | Page wider, narrower, all equal |
 | Cmd+Shift+D | Pin or unpin the tab |
 | Cmd+S | Show or hide the sidebar |
 | Cmd+E | Open or close the AI panel |
 | Cmd+[ and Cmd+], Cmd+R | Back and forward, reload |
 | Cmd+Shift+C | Copy the address |
 | Cmd+Option+M | Slow motion, to look closely at an animation |
+
+Every key can be changed in **Settings > Shortcuts**.
 
 ## How it is put together
 

@@ -28,7 +28,9 @@ make lint     # code style
 - **Springs live in `Motion.swift`.** Do not write durations or curves anywhere else.
 - **Every animation can be interrupted.** It continues from where it is, at the speed it has. Nobody waits for an animation, and keyboard actions are close to instant.
 - **Reduce Motion, Reduce Transparency and Increase Contrast** must keep working.
-- **Glass only for the sidebar**, because it will also slide over the page. The tabs lie in front of it, never inside it. The command bar is blurred, everything else is solid.
+- **Selection, group and split rules live in `SelancarCore`.** Views only show the result, and every way to change something (pointer, keyboard, menu, VoiceOver) uses the same rule.
+- **Something held never loses its view.** AppKit stops sending the mouse to a hidden view, so a page in the hand turns invisible instead.
+- **Glass only for the sidebar**, because it also slides over the page. The tabs lie in front of it, never inside it. The command bar is blurred, everything else is solid.
 - **Measure motion changes** with `make bench`, before and after, on the same Mac.
 - Tests cover tabs, addresses and geometry. A fix in `SelancarCore` comes with a test.
 

@@ -20,6 +20,17 @@ Things that could not be finished without the owner, another device or a paid ac
 ## Stage 1
 - [ ] Use Selancar as the main browser for one week
 - [ ] Decide on the patent licenses for H.264 and AAC
+- [ ] Try split view, dragging and the sidebar that slides out by hand. So far only recordings and pictures were checked, with a pretend pointer
+- [ ] Listen to groups, the tab list and split view with VoiceOver. Labels and actions are there, but nobody has listened yet
+- [ ] Try the tabs with real sites that show unread counts. Only a local test page was used
+
+Can go on without the owner, in a later part of Stage 1:
+- [ ] Measure the new movements on a calm Mac with the screen unlocked
+- [ ] Scroll the tab list by itself while something is dragged to its end
+- [ ] Dragging tabs between windows. There is only one window so far
+- [ ] Keep tabs, groups and split views after quitting. They can already be written and read, 1B connects them
+- [ ] Unread counts that a site only draws into its icon. Selancar only shows a dot, and only when the address of the icon says that something is new
+- [ ] Links in an App that lead to another site should open in a normal tab
 
 ## Stage 2
 - [ ] Confirm that each AI provider's terms allow using its installed app and login this way
