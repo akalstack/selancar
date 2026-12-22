@@ -40,22 +40,22 @@ Everything goes through `PageEngine`. For Chromium in Stage 0B, these parts are 
 Recorded with `scripts/bench.sh`, group `split`.
 
 <!-- numbers -->
-Debug build, load 14 on 10 cores, display at 60 Hz:
+Release build, load 25 on 10 cores, display at 60 Hz:
 
 | Movement | Missed on screen while moving | Main thread, 95 of 100 below |
 | --- | --- | --- |
-| Hold a tab beside the page and drop it | 0 of 104 | not measured |
-| Line between pages | 0 of 127 | not measured |
-| Pages change places | 0 of 104 | not measured |
-| Leave and return to the pages | 0 of 96 | not measured |
-| Fold and unfold a group | 0 of 125 | not measured |
-| Sidebar width | 0 of 96 | not measured |
-| Sidebar over the page | 0 of 106 | not measured |
+| Hold a tab beside the page and drop it | 0 of 110 | 10 ms |
+| Line between pages | 0 of 127 | 10 ms |
+| Pages change places | 0 of 106 | 2 ms |
+| Leave and return to the pages | 0 of 96 | 10 ms |
+| Fold and unfold a group | 0 of 123 | 7 ms |
+| Sidebar width | 0 of 96 | 34 ms |
+| Sidebar over the page | 0 of 115 | 1 ms |
 <!-- end -->
 
 - **All behaviour checks passed**, also those of the older groups: tabs, drag, surfaces and the tab list.
 - The screen was locked, and Chromium was building. Pages do not always draw by themselves then, so these numbers need one more run on a calm, unlocked Mac.
-- **Dragging the sidebar's edge** is the heaviest new movement, because the whole tab list is laid out for every new width.
+- **Dragging the sidebar's edge** is the heaviest new movement, because the whole tab list is laid out for every new width. It took up to 34 ms at a load of 25. If that stays on a calm Mac, it needs work before the beta.
 
 ## Problems found on the way
 
