@@ -52,7 +52,7 @@ AI needs two small interfaces, both in [PageActions.swift](../Sources/SelancarEn
 
 ## What was tested
 
-- 270 Swift tests, 63 of them in a real window, and 120 in the core. 22 of the window tests go through the whole app with a pretend AI service
+- 286 Swift tests, 63 of them in a real window, and 120 in the core. 22 of the window tests go through the whole app with a pretend AI service
 - **The gate through the real app:** buying, sending, deleting, a question of the page itself, passwords, carrying text to another site, and each mode
 - **Hostile pages:** the core plays 30 of them against an AI that obeys every one, in all modes. The app plays a selection
 - **AI off:** no commands, menus, buttons or running programs are left
