@@ -183,6 +183,7 @@ async fn talk(codex: &mut Connection, thread: &str, input: &Input, text: &str, w
     // Tool calls run beside the reading, so Stop and new messages keep working while a card is open.
     let mut calls: tokio::task::JoinSet<(Value, crate::broker::Reply)> = tokio::task::JoinSet::new();
     let stop = work.stop.clone();
+    let mut came_in_parts = false;
     loop {
         let message = tokio::select! {
             _ = stop.stopped() => return Ok(Ending::Stopped),
@@ -241,6 +242,7 @@ async fn talk(codex: &mut Connection, thread: &str, input: &Input, text: &str, w
             "turn/started" => turn = params.pointer("/turn/id").and_then(Value::as_str).unwrap_or_default().to_owned(),
             "item/started" => match params.pointer("/item/type").and_then(Value::as_str).unwrap_or_default() {
                 "agentMessage" => {
+                    came_in_parts = false;
                     work.chat.new_paragraph();
                     work.chat.status(Status::Writing);
                 }
@@ -253,7 +255,16 @@ async fn talk(codex: &mut Connection, thread: &str, input: &Input, text: &str, w
                 }
                 _ => {}
             },
-            "item/agentMessage/delta" => work.chat.write(params["delta"].as_str().unwrap_or_default()),
+            "item/agentMessage/delta" => {
+                came_in_parts = true;
+                work.chat.write(params["delta"].as_str().unwrap_or_default());
+            }
+            // Some services send an answer in one piece.
+            "item/completed" if params.pointer("/item/type").is_some_and(|t| t == "agentMessage") => {
+                if !std::mem::take(&mut came_in_parts) {
+                    work.chat.write(params.pointer("/item/text").and_then(Value::as_str).unwrap_or_default());
+                }
+            }
             "item/completed" if params.pointer("/item/type").is_some_and(|t| t == "contextCompaction") => {
                 work.chat.add_part(MessagePart::Notice { notice: Notice::Shortened });
             }

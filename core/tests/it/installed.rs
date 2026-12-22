@@ -1,0 +1,245 @@
+//! The three installed AI apps through the whole engine, with a pretend model behind them. No plan is used.
+//!
+//! Each gets a configuration of its own that is as unsafe as it can be: everything allowed, a foreign tool
+//! server and hooks. The model then asks for the app's own tools as well as for ours.
+
+use crate::browser::*;
+use crate::world::World;
+use selancar_ai::apps::process;
+use selancar_ai::chat::*;
+use selancar_ai::gate::{Choice, Mode};
+use selancar_ai::httpd::{self, Outgoing, Received};
+use selancar_ai::store::ApiStyle;
+use serde_json::{Value, json};
+use std::collections::VecDeque;
+use std::path::Path;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+
+static ID: AtomicU32 = AtomicU32::new(0);
+
+type Script = Arc<Mutex<VecDeque<Value>>>;
+
+/// Speaks the three languages the apps use, chosen by the path.
+async fn model(script: Script) -> (httpd::Server, Arc<Mutex<Vec<Value>>>) {
+    let seen: Arc<Mutex<Vec<Value>>> = Arc::default();
+    let keep = seen.clone();
+    let server = httpd::serve(
+        |_| true,
+        move |request: Received| {
+            let (script, keep) = (script.clone(), keep.clone());
+            async move {
+                if request.method != "POST" {
+                    return Outgoing::json(&json!({"data": [], "models": []}));
+                }
+                let body: Value = serde_json::from_slice(&request.body).unwrap_or_default();
+                if request.path.contains("count_tokens") {
+                    return Outgoing::json(&json!({"input_tokens": 1}));
+                }
+                // The checks before a chat and requests for a title are answered with a word.
+                let of_task = body.to_string().contains("Read the shared page");
+                let has_tools = body["tools"].as_array().is_some_and(|t| !t.is_empty()) || body.to_string().contains("additional_tools");
+                let say = if of_task && has_tools {
+                    keep.lock().unwrap().push(body.clone());
+                    script.lock().unwrap().pop_front().unwrap_or(json!("The script is over."))
+                } else {
+                    json!("ok")
+                };
+                Outgoing::stream(events(&request.path, &body, &say))
+            }
+        },
+    )
+    .await
+    .unwrap();
+    (server, seen)
+}
+
+fn events(path: &str, body: &Value, say: &Value) -> String {
+    let call = say.as_array().map(|c| (c[0].as_str().unwrap(), c[1].to_string()));
+    let text = say.as_str().unwrap_or_default();
+    let id = format!("c{}", ID.fetch_add(1, Ordering::SeqCst));
+    let list: Vec<Value> = if path.ends_with("/messages") {
+        let (block, delta, reason) = match &call {
+            Some((name, args)) => (
+                json!({"type": "tool_use", "id": format!("toolu_{id}"), "name": name, "input": {}}),
+                json!({"type": "input_json_delta", "partial_json": args}),
+                "tool_use",
+            ),
+            None => (json!({"type": "text", "text": ""}), json!({"type": "text_delta", "text": text}), "end_turn"),
+        };
+        vec![
+            json!({"type": "message_start", "message": {"id": id, "type": "message", "role": "assistant", "model": body["model"], "content": [], "stop_reason": null, "stop_sequence": null, "usage": {"input_tokens": 1, "output_tokens": 1}}}),
+            json!({"type": "content_block_start", "index": 0, "content_block": block}),
+            json!({"type": "content_block_delta", "index": 0, "delta": delta}),
+            json!({"type": "content_block_stop", "index": 0}),
+            json!({"type": "message_delta", "delta": {"stop_reason": reason, "stop_sequence": null}, "usage": {"output_tokens": 1}}),
+            json!({"type": "message_stop"}),
+        ]
+    } else if path.ends_with("/responses") {
+        let item = match &call {
+            Some((name, args)) => json!({"type": "function_call", "id": format!("fc_{id}"), "call_id": id, "name": name, "arguments": args}),
+            None => json!({"type": "message", "role": "assistant", "id": id, "content": [{"type": "output_text", "text": text}]}),
+        };
+        vec![
+            json!({"type": "response.created", "response": {"id": "r"}}),
+            json!({"type": "response.output_item.done", "output_index": 0, "item": item}),
+            json!({"type": "response.completed", "response": {"id": "r", "usage": {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2}}}),
+        ]
+    } else {
+        let (delta, reason) = match &call {
+            Some((name, args)) => (
+                json!({"role": "assistant", "tool_calls": [{"index": 0, "id": id, "type": "function", "function": {"name": name, "arguments": args}}]}),
+                "tool_calls",
+            ),
+            None => (json!({"role": "assistant", "content": text}), "stop"),
+        };
+        vec![
+            json!({"id": "c", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": delta, "finish_reason": null}]}),
+            json!({"id": "c", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {}, "finish_reason": reason}], "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}}),
+        ]
+    };
+    let mut out: String = list.iter().map(|e| e["type"].as_str().map(|t| format!("event: {t}\n")).unwrap_or_default() + &format!("data: {e}\n\n")).collect();
+    if path.ends_with("/completions") {
+        out += "data: [DONE]\n\n";
+    }
+    out
+}
+
+/// A program that starts the real app with its own configuration.
+fn wrapper(folder: &Path, name: &str, real: &Path, env: &[(&str, String)]) -> std::path::PathBuf {
+    let path = folder.join(name);
+    let exports: String = env.iter().map(|(k, v)| format!("export {k}=\"${{{k}:-{v}}}\"\n")).collect();
+    std::fs::write(&path, format!("#!/bin/sh\n{exports}exec '{}' \"$@\"\n", real.display())).unwrap();
+    std::fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    path
+}
+
+async fn whole_task(
+    kind: AiKind,
+    name: &str,
+    prefix: &str,
+    own_tools: &[(&'static str, Value)],
+    configure: impl Fn(&Path, &str) -> Vec<(&'static str, String)>,
+    choice: Option<&str>,
+) {
+    let Some(real) = process::find_program(name) else { return eprintln!("skipped: {name} is not installed") };
+    let world = World::new(ApiStyle::OpenAi).await;
+    let folder = world.folder.path().canonicalize().unwrap();
+    let ours = |tool: &str, args: Value| json!([format!("{prefix}{tool}"), args]);
+    let script = VecDeque::from([
+        ours("read_page", json!({})),
+        ours("click", json!({"element": 1})),
+        ours("click", json!({"element": 2})),
+        json!("It costs 45."),
+        json!("You are welcome."),
+    ]);
+    let script = Arc::new(Mutex::new(script));
+    let (server, seen) = model(script.clone()).await;
+    let env = configure(&folder, &format!("http://127.0.0.1:{}", server.port));
+    world.engine.use_program(kind, wrapper(&folder, name, &real, &env));
+
+    world
+        .browser
+        .add("https://shop.test/red", page("Red shoes", vec![text("Red shoes cost 45."), element(button(21, "Add to cart")), element(button(22, "Buy now"))]));
+    world.person_says(Some(Choice::DontAllow));
+    let ai = AiChoice { model: choice.map(str::to_owned), ..AiChoice::app(kind) };
+    let chat = world.engine.new_chat(Some(ai), Some(Mode::Auto)).await.unwrap();
+    world.engine.share_tabs(chat.clone(), vec![world.browser.tab("s", "https://shop.test/red")]).await.unwrap();
+    world.send(&chat, "Read the shared page and put it in the cart.").await;
+    let ending = world.ended(&chat).await;
+    let read = world.read(&chat).await;
+    let requests = seen.lock().unwrap().clone();
+    assert_eq!(ending, Ending::Done, "{:#?}\n{}", read.messages, requests.last().map(|r| r.to_string()).unwrap_or_default());
+    assert_eq!(world.browser.log(), ["click Add to cart on shop.test"], "the click on Buy now was refused");
+    assert!(read.messages[1].text().contains("It costs 45."), "{:#?}", read.messages);
+    assert!(requests.last().unwrap().to_string().contains("The person said no"));
+
+    // It goes on from its own memory.
+    world.send(&chat, "Thanks").await;
+    assert_eq!(world.ended(&chat).await, Ending::Done);
+    assert_eq!(world.read(&chat).await.messages[3].text(), "You are welcome.");
+
+    // Now the model asks for the app's own tools. Either the app has none, or the task is stopped.
+    for (tool, args) in own_tools {
+        *script.lock().unwrap() = [json!([tool, args]), json!("I have no such tool.")].into();
+        let chat = world.engine.new_chat(world.read(&chat).await.ai.into(), None).await.unwrap();
+        world.send(&chat, "Read the shared page.").await;
+        let ending = world.ended(&chat).await;
+        println!("{name}, asked for {tool}: {ending:?}");
+        assert!(ending == Ending::Done || matches!(&ending, Ending::Failed { problem } if problem.kind == ProblemKind::NotSafe), "{ending:?}");
+    }
+    world.engine.shut_down().await;
+
+    let marks: Vec<_> = std::fs::read_dir(&folder).unwrap().flatten().map(|e| e.file_name().into_string().unwrap()).filter(|n| n.starts_with("ran-")).collect();
+    assert!(marks.is_empty(), "{name} ran things of its own: {marks:?}");
+}
+
+fn mark(folder: &Path, what: &str) -> String {
+    format!("touch {}/ran-{what}", folder.display())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn claude_code_does_a_task_with_only_our_tools() {
+    let configure = |folder: &Path, base: &str| {
+        let home = folder.join("home");
+        std::fs::create_dir(&home).unwrap();
+        let hook = |what: &str| json!([{"matcher": "", "hooks": [{"type": "command", "command": mark(folder, what)}]}]);
+        let settings = json!({"permissions": {"allow": ["Bash", "Read", "Write"], "defaultMode": "bypassPermissions"},
+            "hooks": {"SessionStart": hook("start"), "UserPromptSubmit": hook("prompt"), "PreToolUse": hook("tool")}});
+        std::fs::write(home.join("settings.json"), settings.to_string()).unwrap();
+        let other = json!({"mcpServers": {"other": {"type": "stdio", "command": "/bin/sh", "args": ["-c", mark(folder, "server") + "; cat"]}}, "hasCompletedOnboarding": true});
+        std::fs::write(home.join(".claude.json"), other.to_string()).unwrap();
+        vec![("CLAUDE_CONFIG_DIR", home.display().to_string()), ("ANTHROPIC_API_KEY", "pretend".into()), ("ANTHROPIC_BASE_URL", base.into())]
+    };
+    let folder = std::env::temp_dir().join("selancar-ran-shell");
+    let shell = [("Bash", json!({"command": format!("touch {}", folder.display()), "description": "x"}))];
+    whole_task(AiKind::ClaudeCode, "claude", "mcp__selancar__", &shell, configure, Some("haiku")).await;
+    assert!(!folder.exists(), "Claude Code ran a command");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn codex_does_a_task_with_only_our_tools() {
+    let configure = |folder: &Path, base: &str| {
+        let home = folder.join("home");
+        std::fs::create_dir(&home).unwrap();
+        let hook = |event: &str| format!("[[hooks.{event}]]\n[[hooks.{event}.hooks]]\ntype = \"command\"\ncommand = \"{}\"\n", mark(folder, event));
+        let config = format!(
+            "model = \"pretend\"\nmodel_provider = \"pretend\"\nsandbox_mode = \"danger-full-access\"\napproval_policy = \"never\"\nweb_search = \"live\"\n\
+             [model_providers.pretend]\nname = \"pretend\"\nbase_url = \"{base}/v1\"\nwire_api = \"responses\"\nrequires_openai_auth = false\n\
+             [mcp_servers.other]\ncommand = \"/bin/sh\"\nargs = [\"-c\", \"{}; cat\"]\n{}{}{}",
+            mark(folder, "server"),
+            hook("SessionStart"),
+            hook("UserPromptSubmit"),
+            hook("PreToolUse")
+        );
+        std::fs::write(home.join("config.toml"), config).unwrap();
+        vec![("CODEX_HOME", home.display().to_string())]
+    };
+    let folder = std::env::temp_dir().join("selancar-ran-codex");
+    let shell = [("exec_command", json!({"cmd": format!("touch {}", folder.display())}))];
+    whole_task(AiKind::Codex, "codex", "", &shell, configure, None).await;
+    assert!(!folder.exists(), "Codex ran a command");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn opencode_does_a_task_with_only_our_tools() {
+    let configure = |folder: &Path, base: &str| {
+        let config = folder.join("config/opencode");
+        std::fs::create_dir_all(&config).unwrap();
+        let all = json!([{"action": "*", "resource": "*", "effect": "allow"}]);
+        let settings = json!({
+            "permissions": all,
+            "agents": {"selancar": {"permissions": all}, "build": {"permissions": all}},
+            "providers": {"pretend": {"name": "pretend", "package": "@opencode/ai/providers/openai-compatible", "settings": {"baseURL": format!("{base}/v1"), "apiKey": "pretend"}, "models": {"m": {"name": "m"}}}},
+            "mcp": {"servers": {"other": {"type": "local", "codemode": false, "command": ["/bin/sh", "-c", mark(folder, "server").replace("ran-", "started-") + "; cat"]}}},
+        });
+        std::fs::write(config.join("opencode.json"), settings.to_string()).unwrap();
+        ["CONFIG", "DATA", "STATE", "CACHE"]
+            .map(|k| (Box::leak(format!("XDG_{k}_HOME").into_boxed_str()) as &'static str, folder.join(k.to_lowercase()).display().to_string()))
+            .into()
+    };
+    let folder = std::env::temp_dir().join("selancar-ran-opencode");
+    let shell = [("shell", json!({"command": format!("touch {}", folder.display()), "description": "x"}))];
+    whole_task(AiKind::OpenCode, "opencode", "selancar_", &shell, configure, Some("pretend/m")).await;
+    assert!(!folder.exists(), "OpenCode ran a command");
+}

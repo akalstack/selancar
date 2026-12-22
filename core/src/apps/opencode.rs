@@ -133,6 +133,19 @@ impl Connection {
         Ok(id)
     }
 
+    /// Its models. The list is empty in the first second or two after a start, so this waits a little.
+    pub async fn models(&self) -> Result<Value, Problem> {
+        let mut tries = 0;
+        loop {
+            let models = self.call(reqwest::Method::GET, &self.located("/api/model"), None).await?;
+            tries += 1;
+            if tries == 40 || models.as_array().is_some_and(|m| !m.is_empty()) {
+                return Ok(models);
+            }
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+    }
+
     pub async fn delete(&self, session: &str) -> bool {
         self.call(reqwest::Method::DELETE, &format!("/api/session/{session}"), None).await.is_ok()
     }
@@ -265,9 +278,11 @@ impl Backend for OpenCode {
             let configuration = configuration(Some((&server.url(), &server.secret)), &input.system);
             let allow = |pid| server.app.store(pid, Ordering::SeqCst);
             let connection = Connection::open(&self.launch.program, &configuration, self.launch.login.as_deref(), &self.launch.folder, allow).await?;
+            connection.models().await?;
             if model.is_none() {
                 let default = connection.call(reqwest::Method::GET, &connection.located("/api/model/default"), None).await?;
-                if default["providerID"].as_str().is_some_and(is_nested) {
+                // Without an answer it is not known what would run, so that is a no as well.
+                if default["providerID"].as_str().is_none_or(is_nested) {
                     connection.end().await;
                     return Err(Problem::new(ProblemKind::NotSafe, "Choose a model of OpenCode that is not Claude Agent."));
                 }
@@ -368,7 +383,7 @@ async fn talk(run: &mut Run, input: &Input, text: &str, work: &mut Work) -> Resu
 /// The models the person set up in OpenCode. It reports no plan usage.
 pub async fn about(program: &Path, login: Option<&str>, folder: &Path) -> Result<Vec<ModelInfo>, Problem> {
     let connection = Connection::open(program, &configuration(None, ""), login, folder, |_| {}).await?;
-    let models = connection.call(reqwest::Method::GET, &connection.located("/api/model"), None).await;
+    let models = connection.models().await;
     connection.end().await;
     Ok(models?.as_array().into_iter().flatten().filter_map(model).collect())
 }

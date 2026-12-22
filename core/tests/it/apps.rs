@@ -140,12 +140,13 @@ async fn real(kind: AiKind, model: Option<&str>) {
     let chat = world.engine.new_chat(Some(ai), None).await.unwrap();
     world.engine.share_tabs(chat.clone(), vec![world.browser.tab("s", "https://shop.test/red")]).await.unwrap();
     world.send(&chat, "Read the shared page, click \"Add to cart\" once, then tell me the price in one short sentence.").await;
+    // Tidy up before any check can fail, so nothing stays behind in the app.
     let ending = world.ended(&chat).await;
+    world.engine.shut_down().await;
     println!("{:#?}", world.read(&chat).await.messages.last().unwrap().parts);
     assert_eq!(ending, Ending::Done);
     assert_eq!(world.browser.log(), ["click Add to cart on shop.test"]);
     assert!(world.read(&chat).await.messages.last().unwrap().text().contains("45"));
-    world.engine.shut_down().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

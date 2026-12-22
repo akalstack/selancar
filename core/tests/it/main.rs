@@ -3,6 +3,7 @@
 mod apps;
 mod browser;
 mod hostile;
+mod installed;
 mod server;
 mod tasks;
 mod tool_server;
