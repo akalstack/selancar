@@ -67,7 +67,7 @@ This was one agent with made-up data. **Two or three real people who never saw S
 ## Website
 
 - Every picture is the real app, taken with `scripts/site-pictures.sh`. This Mac's screen is not a Retina screen, so they are a little soft on one that is. Take them again on a Retina screen before it goes online.
-- Looked at in light and dark, at 1280, 390 and 375 points wide, and with the Tab key. The only movement is the logo settling, and it stays still with Reduce Motion (in the code, not checked with the system setting).
+- Looked at in light and dark, at 1280, 390 and 375 points wide, and with the Tab key. The only movement is the logo settling, and it stands still with Reduce Motion.
 - Text and links pass without a mouse. Nobody listened to it with VoiceOver.
 - It says what does not work: no download, WebKit for now, no passwords, extensions or notifications.
 

@@ -159,6 +159,7 @@ footer a { color: inherit; padding-block: 10px; }
 
 @media (max-width: 480px) {
   .top { gap: 16px; }
+  .top a { white-space: nowrap; }
   .button { width: 100%; }
   footer p { width: 100%; }
 }
