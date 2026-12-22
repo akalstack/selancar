@@ -8,11 +8,11 @@ Selancar means surfing. The mark is two drops gliding around each other, and the
 
 | Direction | Idea | Strength | Weakness |
 | --- | --- | --- | --- |
-| **Drops** (recommended) | Two drops circle each other; the space between them is the S. | The initial, balance and motion are one shape, and it reads as a round world. | Related to yin and yang, and a similar stock logo exists (see Similar marks). |
-| Wave | A wave rises around a resting sun. | The clearest picture of surfing, and the most its own. | No link to the initial. |
-| Circle | A flowing S completes a round world. | The most readable S. | An S in a circle is a common idea. |
+| **Drops** (used) | Two drops circle each other; the space between them is the S. | The initial, balance and motion are one shape, and it reads as a round world. | Related to yin and yang, and a similar stock logo exists (see Similar marks). |
+| Wave (not used) | A wave rises around a resting sun. | The clearest picture of surfing, and the most its own. | No link to the initial. |
+| Circle (not used) | A flowing S completes a round world. | The most readable S. | An S in a circle is a common idea. |
 
-Each is in `directions/` as a flat mark, a flat icon, a layered `.icon` and a 1024 px render. Earlier sketches are in git history: `git show --stat 6cdba20:design/logo/explorations`.
+`directions/` holds all three as they were first drawn, in the old yellow and green. They are kept as history and are not used. The logo in use is in `final/`. Earlier sketches are in git history: `git show --stat 6cdba20:design/logo/explorations`.
 
 ## Geometry
 
@@ -28,16 +28,24 @@ The mark is 90 units wide and made only of circles.
 
 | Name | Value | Use |
 | --- | --- | --- |
-| Mango | `#FFC02E` | Lower drop on dark backgrounds |
-| Mango, icon gradient | `#FFCB45` to `#FFB61F` | Icon background, top to bottom |
-| Amber | `#F08C00` | Upper drop on light backgrounds |
-| Lagoon | `#0E3B36` | Lower drop and wordmark on light backgrounds |
-| Lagoon, icon gradient | `#174B45` to `#0A2E2A` | Dark icon background, top to bottom |
-| White | `#FFFFFF` | Upper drop in the icon and on dark backgrounds |
+| Navy, icon gradient | `#24508F` to `#0F2A57` | Icon background, top to bottom |
+| Night, icon gradient | `#12294F` to `#070F22` | Dark icon background, top to bottom |
+| Sky | `#6DB3FF` | Lower drop in the icon and on dark backgrounds |
+| White | `#FFFFFF` | Upper drop and wordmark in the icon and on dark backgrounds |
+| Blue | `#2F7BE0` | Lower drop on light backgrounds |
+| Navy | `#16305F` | Upper drop and wordmark on light backgrounds |
 
-Why mango: Dock browsers are mostly blue, blue-green, red, orange or multicolored. A yellow tile is rare among them (Chrome Canary is the main one), and it is warm and calm.
+The blue drop is always the lower one. On light backgrounds it is a deeper blue, because sky on white is only 2.2:1.
 
-Contrast: lagoon is 7.6:1 on mango and 12.4:1 on white. Amber on white is 2.5:1 and white on mango is 1.6:1, so the upper drop is always the quieter half. Use the black or white mark where every part must be clear.
+Why navy: it is deep and calm, like open water, and the same navy and blue carry the browser's own interface. White and sky stand out clearly on it, so the S reads well. Many browsers are blue, but most use a bright blue. The dark navy tile and the empty gap are what set Selancar apart, so keep both.
+
+| Contrast | Ratio |
+| --- | --- |
+| Sky on the icon background | 3.6:1 at the top, 6.4:1 at the bottom |
+| White on the icon background | 8.0:1 at the top, 14.1:1 at the bottom |
+| Sky on the dark icon background | 6.6:1 at the top, 8.7:1 at the bottom |
+| Blue on white | 4.2:1 |
+| Navy on white | 12.9:1 |
 
 ## Mac app icon
 
@@ -64,7 +72,7 @@ The layers hold flat shapes only. macOS adds the glass edges, highlights and rou
 
 **Clear and tinted looks:** the two drops keep different tones there, so the shape reads without color.
 
-Renders of all six looks are in `final/looks/`. They come from Apple's `ictool`. The compiled files were also drawn by macOS itself through a temporary test app.
+Renders of all six looks are in `final/looks/`. They come from Apple's `ictool`. macOS also draws the compiled icon correctly for the built app.
 
 ## Other files
 
@@ -99,7 +107,8 @@ Use it for rare moments such as first launch or an About window, not each time a
 - Close the gap, or change its width at normal sizes.
 - Use the lying pose as the static logo, or mirror the mark. Mirrored, the S is backwards.
 - Use only one drop as the logo.
-- Use a blue or blue-green gradient, which moves it towards Microsoft Edge.
+- Make the background a bright blue, aqua or blue-green. That moves it towards Sogou Explorer, Safari and Microsoft Edge.
+- Make the S white, or put a ring around the drops. That is Sogou Explorer's icon.
 - Put the color mark on a photo or busy background. Use black or white.
 - Put a color, line or shadow in the gap.
 - Add your own shadow, gloss or rounded corners to the icon layers.
@@ -111,10 +120,11 @@ The wordmark is set in Plus Jakarta Sans Bold by Tokotype, an Indonesian type fo
 
 ## Similar marks
 
-A quick web and image search on 22 December 2026 found:
+Quick web and image searches on 22 December 2026 found:
 
 - **Close:** a stock logo on Vecteezy, titled "Yin Yang Decorative Letter S", also uses two dotless drops in teal and slate with an S between them. Selancar's mark was drawn separately from three circles, but the basic idea is the same.
 - Other stock logos combine yin and yang with an S, most with dots or gradients.
-- No browser was found with a similar mark. Deta Surf uses a white paper plane on blue, and Surf browser uses the word "surf." on a blue-green tile.
+- **Close, and a browser:** Sogou Explorer, a Chinese browser, uses a white S between two drop shapes, inside a white ring on a bright blue tile. Selancar has no ring, its S is an empty gap, and its drops are white and sky on navy. The idea is still related, and moving to blue brought the two closer.
+- Deta Surf uses a white paper plane on blue, and Surf browser uses the word "surf." on a blue-green tile.
 
-**This is not a trademark check.** Because of the close stock logo, have a proper one done before the public beta. If it finds a problem, the Wave direction is the safer choice.
+**This is not a trademark check.** Because of Sogou Explorer and the stock logo, have a proper one done before the public beta. If it finds a problem, the Wave direction is the safer choice.

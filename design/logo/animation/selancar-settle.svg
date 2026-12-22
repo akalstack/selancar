@@ -3,7 +3,7 @@
        Plays once, 1.8 s. The last frame is mark/mark-color.svg. -->
   <style>
     g, path { transform-box: view-box; transform-origin: 48px 48px }
-    #lower { fill: #0E3B36 } #upper { fill: #F08C00 }
+    #lower { fill: #2F7BE0 } #upper { fill: #16305F }
     #turn { animation: turn 1.8s both, appear .3s cubic-bezier(.23,1,.32,1) both }
     #lower { animation: low 1.1s cubic-bezier(.77,0,.175,1) both }
     #upper { animation: up 1.1s cubic-bezier(.77,0,.175,1) both }
@@ -15,7 +15,7 @@
     @keyframes low { from { transform: translate(-5px, 5px) scale(.86) } }
     @keyframes up { from { transform: translate(5px, -5px) scale(.86) } }
     @keyframes appear { from { opacity: 0 } }
-    @media (prefers-color-scheme: dark) { #lower { fill: #FFC02E } #upper { fill: #FFFFFF } }
+    @media (prefers-color-scheme: dark) { #lower { fill: #6DB3FF } #upper { fill: #FFFFFF } }
     @media (prefers-reduced-motion: reduce) { #turn { animation: appear .3s ease both } #lower, #upper { animation: none } }
   </style>
   <g id="turn">
