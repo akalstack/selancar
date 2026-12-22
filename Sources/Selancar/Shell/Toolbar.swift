@@ -25,6 +25,7 @@ struct NavigationButtons: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .onChange(of: shell.extraButtons) { shell.makeRoomForButtons() }
         .contextMenu {
             ForEach(ToolbarButton.allCases) { button in
                 Toggle(
