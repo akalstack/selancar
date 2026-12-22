@@ -101,7 +101,7 @@ A chat is one task. It belongs to the tab it started in and to the tabs AI opens
 - It never switches while the person is typing, selecting text or scrolling back. A **Show page** button appears instead.
 
 ### Turning AI off
-AI can be off completely, or only in part. The choice is offered during setup and stays in Settings.
+AI can be off completely, or only in part. Every switch is on by default. The choice is offered during setup and stays in Settings.
 
 | Switch | What disappears when it is off |
 |---|---|
@@ -111,6 +111,7 @@ AI can be off completely, or only in part. The choice is offered during setup an
 | Tidy tabs | The Tidy button and its command. Grouping by hand stays |
 | Routines and connectors | Their pages and commands, once they exist (Stage 4B) |
 
+- **On means ready to use, not running:** AI starts only when the person asks, or by a routine they made. Asking before acting on a site and before important steps stays the same (section 5).
 - AI browsing, routines and connectors need AI chat, so they turn off with it.
 - **All off means off:** no AI process starts, Selancar does not look for Claude Code, Codex or Ollama, and nothing asks to turn AI on again.
 - Turning a part off removes its buttons at once, with the space closing smoothly. No greyed-out icons stay behind.
@@ -161,7 +162,7 @@ Selancar does not have its own plugin format. It uses what already exists.
 - **App actions:** popular Apps come with ready AI actions, such as "summarize unread" or "draft a reply" in Gmail. They are saved prompts with a list of allowed sites, not code, so people can share them safely and read them first.
 - **Gmail:** the person signs in on the website as usual, and AI uses the open page. No direct Gmail connection at first, because Google requires a security review for apps that read email.
 - **Connectors:** the person adds existing MCP servers and chooses which ones each chat may use.
-- **Safety:** AI actions and connectors are off until turned on. When a task mixes private data, such as email, with other websites, AI asks before using that data, because a bad page could try to get it sent out.
+- **Safety:** App actions are on by default and run only when chosen. A connector works only after the person adds it. When a task mixes private data, such as email, with other websites, AI asks before using that data, because a bad page could try to get it sent out.
 
 ### Routines
 A routine is an AI task that runs by itself. Same name and idea as in Ramu.
@@ -184,7 +185,8 @@ A routine is an AI task that runs by itself. Same name and idea as in Ramu.
 5. **Ready:** the setup screen opens into the real window, ending on the new tab input.
 
 - One choice per screen, under a minute in total. Every step can be skipped, and clicking ahead never waits for an animation.
-- Skipping the AI step leaves only AI chat on. It does nothing until used.
+- **Skipping uses the defaults:** all AI features on, vertical tabs and automatic light or dark. Skipping Import brings nothing over, because reading another browser needs the person's permission.
+- In the AI step, **All AI features** is already selected.
 - With Reduce Motion, screens fade instead of moving.
 
 **Import**
