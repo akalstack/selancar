@@ -104,6 +104,7 @@ pub struct ChatState {
 pub struct Outgoing {
     pub text: String,
     pub attachments: Vec<Attachment>,
+    pub only_sites: Vec<String>,
 }
 
 /// What goes back to the AI.

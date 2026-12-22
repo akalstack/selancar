@@ -26,6 +26,17 @@ nonisolated enum Picture {
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 
+    /// For looking at it before it is sent.
+    static func large(_ draft: Draft.Content) async -> NSImage? {
+        let image: CGImage? =
+            switch draft {
+            case .file(let url): await thumbnail(of: url, size: 1200)
+            case .picture(let data): await thumbnail(of: data, size: 1200)
+            case .text: nil
+            }
+        return image.map { NSImage(cgImage: $0, size: CGSize(width: $0.width / 2, height: $0.height / 2)) }
+    }
+
     /// For a card in the input.
     static func small(_ draft: Draft.Content) async -> NSImage? {
         let image: CGImage? =

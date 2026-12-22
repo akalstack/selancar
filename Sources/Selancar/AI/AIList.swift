@@ -20,17 +20,37 @@ enum AIList {
         var kind: Kind
         /// The first row of an AI carries its name.
         var isFirst = false
+        /// Among the favorites on top. The same model also stands below its AI.
+        var isFavorite = false
     }
 
     static func count(_ sources: [AISource]) -> Int { sources.reduce(0) { $0 + max(1, $1.models.count) } }
 
-    static func rows(_ sources: [AISource], isLooking: Set<String>, query: String) -> [Row] {
+    /// What a model is called among the favorites.
+    static func key(_ source: AISource, _ model: AISource.Model?) -> String { source.id + (model.map { " " + $0.id } ?? "") }
+
+    /// - Parameter favorites: By their keys, in the order they were chosen. They stand on top while nothing is searched.
+    static func rows(_ sources: [AISource], isLooking: Set<String>, favorites: [String] = [], query: String) -> [Row] {
         let words = query.lowercased().split(separator: " ")
         func fits(_ source: AISource, _ model: AISource.Model) -> Bool {
             let text = "\(source.name) \(model.name) \(model.id)".lowercased()
             return words.allSatisfy { text.contains($0) }
         }
         var rows: [Row] = []
+        if words.isEmpty {
+            // One of an AI that is signed out or gone comes back with it.
+            let ready = sources.filter(\.isReady)
+            rows = favorites.compactMap { key in
+                for source in ready {
+                    if key == source.id { return Row(id: "* " + key, source: source, kind: .model(nil), isFavorite: true) }
+                    if let model = source.models.first(where: { Self.key(source, $0) == key }) {
+                        return Row(id: "* " + key, source: source, kind: .model(model), isFavorite: true)
+                    }
+                }
+                return nil
+            }
+            if !rows.isEmpty { rows[0].isFirst = true }
+        }
         for source in sources {
             var own: [Row] = []
             if !source.isReady {

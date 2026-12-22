@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Stage 4B: a better chat input, connectors and routines.
+
+- Drag tabs, links, text and files anywhere into the chat. The input says what letting go does, and Escape cancels
+- Favorite models stand first in the list of AIs, and a click on a card shows what is in it
+- A message that was not sent comes back after a restart, with its cards and its chat
+- A saved prompt stays on its sites also when it is tried again after a restart
+- The Tidy button is there with tabs on top, too
+
 Stage 3A: toward the public beta.
 
 - Import from Safari, Firefox, Arc, Dia and Zen, in the same screens as Chrome. Favorites of Arc become Apps, and its spaces become groups. Safari's files are closed to other apps, so Safari saves a file and Selancar reads it, without opening the passwords in it

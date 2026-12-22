@@ -185,6 +185,9 @@ final class AICenter {
         }
     }
 
+    /// Models the person wants first in the list, by `AIList.key`.
+    var favorites: [String] = Preferences.load("favoriteModels", []) { didSet { Preferences.save(favorites, "favoriteModels") } }
+
     /// Who answers in a new chat.
     var defaultChoice: AiChoice? {
         if let choice = settings?.defaultAi, let source = source(of: choice), source.isReady || !hasLooked { return choice }

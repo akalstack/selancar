@@ -215,7 +215,7 @@ async fn stop_works_at_once_whatever_the_ai_does() {
         world.service.will([say]);
         world.send(&chat, "Hi").await;
         tokio::time::sleep(Duration::from_millis(100)).await;
-        world.engine.send(chat.clone(), "And later this".into(), vec![], Delivery::WhenDone).await.unwrap();
+        world.engine.send(chat.clone(), "And later this".into(), vec![], vec![], Delivery::WhenDone).await.unwrap();
         assert_eq!(world.read(&chat).await.waiting, ["And later this"]);
         let start = Instant::now();
         world.engine.stop(chat.clone());
@@ -258,8 +258,8 @@ async fn messages_join_at_the_next_step_or_wait() {
     ]);
     world.send(&chat, "Add it").await;
     let question = world.until(&chat, |c| c.question.is_some()).await.question.unwrap();
-    world.engine.send(chat.clone(), "Size 42 please".into(), vec![], Delivery::NextStep).await.unwrap();
-    world.engine.send(chat.clone(), "Thanks".into(), vec![], Delivery::WhenDone).await.unwrap();
+    world.engine.send(chat.clone(), "Size 42 please".into(), vec![], vec![], Delivery::NextStep).await.unwrap();
+    world.engine.send(chat.clone(), "Thanks".into(), vec![], vec![], Delivery::WhenDone).await.unwrap();
     assert!(world.engine.answer(chat.clone(), question.id, Choice::AllowOnce));
     let read = world.until(&chat, |c| !c.working && c.messages.len() == 6).await;
     let seen = world.service.seen();
@@ -281,7 +281,7 @@ async fn a_message_that_comes_too_late_becomes_the_next_one() {
     ]);
     world.send(&chat, "One").await;
     // Whenever it arrives, it is answered exactly once.
-    world.engine.send(chat.clone(), "Two".into(), vec![], Delivery::NextStep).await.unwrap();
+    world.engine.send(chat.clone(), "Two".into(), vec![], vec![], Delivery::NextStep).await.unwrap();
     let read = world.until(&chat, |c| !c.working && c.messages.len() >= 4 && c.messages.last().unwrap().ending.is_some()).await;
     let texts: Vec<_> = read.messages.iter().map(|m| m.text()).collect();
     assert_eq!(texts.iter().filter(|t| *t == "Two").count(), 1, "{texts:?}");
@@ -359,7 +359,7 @@ async fn chats_survive_a_restart_and_deleting_really_deletes() {
     let file = NewAttachment::Data { name: "note.txt".into(), mime: "text/plain".into(), data: b"kumquat file".to_vec() };
     let file = world.engine.attach(chat.clone(), file).await.unwrap();
     world.service.will([Say::Text("I like kumquat too.")]);
-    world.engine.send(chat.clone(), "I like kumquat".into(), vec![file.clone()], Delivery::WhenDone).await.unwrap();
+    world.engine.send(chat.clone(), "I like kumquat".into(), vec![file.clone()], vec![], Delivery::WhenDone).await.unwrap();
     assert_eq!(world.ended(&chat).await, Ending::Done);
     assert!(all_text(&world.service.seen()[0]).contains("kumquat file"));
     world.service.will([Say::Silent]);
@@ -530,7 +530,7 @@ async fn ai_off_starts_and_sends_nothing() {
     world.engine.change_settings(settings).await.unwrap();
     assert_eq!(world.ended(&chat).await, Ending::Stopped);
     let e = &world.engine;
-    assert_eq!(e.send(chat.clone(), "Hi".into(), vec![], Delivery::WhenDone).await, Err(EngineError::AiIsOff));
+    assert_eq!(e.send(chat.clone(), "Hi".into(), vec![], vec![], Delivery::WhenDone).await, Err(EngineError::AiIsOff));
     assert_eq!(e.new_chat(None, None).await, Err(EngineError::AiIsOff));
     assert_eq!(e.app(AiKind::ClaudeCode, None).await, Err(EngineError::AiIsOff));
     assert!(e.find_local_apps().await.is_err() && e.try_again(chat.clone(), None).await.is_err());
@@ -564,4 +564,48 @@ async fn the_test_step_finds_the_style_and_checks_tools() {
     assert_eq!(report.model.and_then(|m| m.can_act), Some(false), "it answered in words instead of using the tool");
     let refused = world.engine.test_api(Some(ApiStyle::OpenAi), "http://api.example.com/v1".into(), None, None).await;
     assert!(matches!(refused, Err(EngineError::Problem { .. })), "http is only for the own network");
+}
+
+#[tokio::test]
+async fn a_saved_prompt_stays_on_its_sites_also_after_a_restart() {
+    let world = World::new(ApiStyle::OpenAi).await;
+    shop(&world);
+    world.browser.add("https://other.test/", page("Other", vec![text("Elsewhere.")]));
+    let chat = world.chat(Mode::Auto).await;
+    let tries = || {
+        world.service.will([
+            Say::Call("open_page", json!({"url": "https://other.test/?q=shoes"})),
+            Say::Call("web_search", json!({"query": "shoes"})),
+            Say::Call("find", json!({"where": "tabs", "query": ""})),
+            Say::Call("open_page", json!({"url": "https://www.shop.test.other.test/"})),
+            Say::Call("open_page", json!({"url": "https://shop.test/"})),
+            Say::Text("Done."),
+        ])
+    };
+    tries();
+    world.engine.send(chat.clone(), "Look at other.test too".into(), vec![], vec!["shop.test".into()], Delivery::WhenDone).await.unwrap();
+    assert_eq!(world.ended(&chat).await, Ending::Done);
+    assert_eq!(world.browser.log(), ["open https://shop.test/"]);
+    assert!(world.service.seen().last().unwrap().to_string().contains("only works on shop.test"));
+
+    // Another start of Selancar, and the same answer again.
+    world.engine.shut_down().await;
+    let browser = world.browser.clone();
+    let again = open_engine(world.folder.path(), browser.clone(), Default::default(), world.keys.clone()).await;
+    tries();
+    again.try_again(chat.clone(), None).await.unwrap();
+    let start = Instant::now();
+    while again.chat(chat.clone()).await.unwrap().working {
+        assert!(start.elapsed() < Duration::from_secs(20));
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(browser.log(), ["open https://shop.test/", "open https://shop.test/"]);
+
+    // The next message of the person is free again.
+    world.service.will([Say::Call("open_page", json!({"url": "https://other.test/"})), Say::Text("There.")]);
+    again.send(chat.clone(), "Now look at other.test".into(), vec![], vec![], Delivery::WhenDone).await.unwrap();
+    while again.chat(chat.clone()).await.unwrap().working {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(browser.log().last().unwrap(), "open https://other.test/");
 }

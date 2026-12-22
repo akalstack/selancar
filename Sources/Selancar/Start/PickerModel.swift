@@ -127,7 +127,8 @@ extension ShellModel {
     }
 
     func listModels(keepsPlace: Bool = false) {
-        picker.models = AIList.rows(center?.sources ?? [], isLooking: center?.looking ?? [], query: picker.query)
+        picker.models = AIList.rows(
+            center?.sources ?? [], isLooking: center?.looking ?? [], favorites: center?.favorites ?? [], query: picker.query)
         // They may arrive while the list is open.
         if picker.kind == .providers, !picker.searchesModels, needsModelSearch {
             withAnimation(motion.fade) { picker.searchesModels = true }

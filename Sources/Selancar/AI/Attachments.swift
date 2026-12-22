@@ -10,7 +10,7 @@ nonisolated struct Draft: Identifiable, Equatable {
         case text(String)
     }
 
-    let id = UUID()
+    var id = UUID()
     var name: String
     var content: Content
     var size: Int

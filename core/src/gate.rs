@@ -138,12 +138,30 @@ pub enum Choice {
     DontAllow,
 }
 
+/// The sites a task may not leave, whatever anybody says while it runs.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Fence {
+    pub sites: Vec<String>,
+}
+
+impl Fence {
+    fn holds(&self, url: &str) -> bool {
+        site::is_on(url, &self.sites)
+    }
+
+    fn words(&self) -> String {
+        format!("This saved prompt only works on {}.", self.sites.join(", "))
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Gate {
     pub mode: Mode,
     pub memory: Memory,
     grants: Grants,
     full: Option<FullAccess>,
+    /// Set when a task starts, and gone when it ends.
+    pub fence: Option<Fence>,
 }
 
 impl Gate {
@@ -173,6 +191,7 @@ impl Gate {
     pub fn end_task(&mut self) {
         self.full = None;
         self.grants = Grants::default();
+        self.fence = None;
     }
 
     pub fn can_see(&self, tab: &TabFacts) -> bool {
@@ -440,6 +459,16 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
             needs.push(Need::Remove);
         }
     }
+    if let Some(fence) = &gate.fence {
+        // The page it works in, where it goes, and nothing of the browser itself.
+        let leaves = [facts.tab.as_ref().map(|t| t.url.as_str()), facts.target_url.as_deref(), address_of(action)]
+            .into_iter()
+            .flatten()
+            .any(|u| !u.starts_with("about:") && !fence.holds(u));
+        if leaves || matches!(level, Level::Find | Level::Selancar) && !matches!(action, A::ShowTab { .. }) {
+            needs.push(Need::Never(fence.words()));
+        }
+    }
     let mut seen = Vec::with_capacity(needs.len());
     for need in needs {
         if !seen.contains(&need) {
@@ -447,6 +476,13 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
         }
     }
     Check { level, needs: seen }
+}
+
+fn address_of(action: &BrowserAction) -> Option<&str> {
+    match action {
+        BrowserAction::OpenAddress { url, .. } => Some(url),
+        _ => None,
+    }
 }
 
 fn with_element(facts: &Facts, needs: &mut Vec<Need>, then: impl FnOnce(&ElementFacts, &mut Vec<Need>)) {
@@ -587,6 +623,9 @@ pub fn needs_of_event(event: &PageEvent, tab: &TabFacts, gate: &Gate) -> Check {
     let mut needs = Vec::new();
     match event {
         PageEvent::GoesTo { url, signed_in } => {
+            if let Some(fence) = gate.fence.as_ref().filter(|f| !f.holds(url)) {
+                needs.push(Need::Never(fence.words()));
+            }
             if site::site_of_text(url).as_deref() != Some(&site) {
                 go_to(url, *signed_in, gate, &mut needs);
             }

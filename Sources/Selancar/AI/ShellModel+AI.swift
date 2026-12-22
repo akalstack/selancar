@@ -29,6 +29,22 @@ extension ShellModel {
         return source.kind == current.kind && source.connection == current.connection && model?.id == current.model
     }
 
+    func isFavorite(_ row: AIList.Row) -> Bool {
+        guard case .model(let model) = row.kind, let source = row.source else { return false }
+        return center?.favorites.contains(AIList.key(source, model)) == true
+    }
+
+    /// The rows keep their places while the list is open. The next time it stands on top.
+    func toggleFavorite(_ row: AIList.Row) {
+        guard case .model(let model) = row.kind, let source = row.source, let center else { return }
+        let key = AIList.key(source, model)
+        if let index = center.favorites.firstIndex(of: key) {
+            center.favorites.remove(at: index)
+        } else {
+            center.favorites.append(key)
+        }
+    }
+
     func pick(_ row: AIList.Row) {
         guard let center else { return closePicker() }
         switch row.kind {

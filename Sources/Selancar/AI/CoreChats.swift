@@ -92,6 +92,15 @@ final class CoreChats {
                     updatedAt: Self.date(summary.updatedAt)))
             controller.models[id]?.ai = summary.ai
         }
+        // A message that was not sent goes back to its chat.
+        for tab in shell.store.tabs.tabs {
+            guard let model = shell.store.models[tab.id], let core = model.input.returnsTo else { continue }
+            model.input.returnsTo = nil
+            guard let id = appIDs[core], controller.owners[tab.id] == nil, !controller.owners.values.contains(id) else {
+                continue
+            }
+            shell.returnToChat(id, in: model)
+        }
     }
 
     /// Reads a chat when it comes into view for the first time.
@@ -168,8 +177,6 @@ final class CoreChats {
             if !question.fullAccess.isEmpty { giveFullAccess(question.fullAccess, for: id) }
         }
         hands.begin(core, in: tab, watches: shell.store.models[tab]?.place.view != .page)
-        // A message in between does not open other sites.
-        if !isRunning { hands.stay(on: question.sites, core) }
 
         var shared: [TabFacts] = []
         for tab in question.tabs { if let facts = try? await hands.tabFacts(tab) { shared.append(facts) } }
@@ -180,7 +187,8 @@ final class CoreChats {
         }
         try Task.checkCancellation()
         try await engine.send(
-            chat: core, text: question.text, attachments: attachments, delivery: question.waits ? .whenDone : .nextStep)
+            chat: core, text: question.text, attachments: attachments, onlySites: question.sites,
+            delivery: question.waits ? .whenDone : .nextStep)
         if infos[id] == nil { await refresh(id) }
     }
 

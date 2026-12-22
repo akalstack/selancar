@@ -63,9 +63,13 @@ final class WindowCenter {
             guard let profile = profiles[window.profile] else { continue }
             let space = space(of: profile)
             let states = await space.archive.states(of: window.tabs.tabs.map(\.id))
-            open(profile, window, states: states, opensNewTab: next.opensNewTab)
+            // Read before anything is saved again, or their copies would look like nobody's.
+            var files: [TabID: [Draft]] = [:]
+            for (id, input) in window.inputs ?? [:] { files[id] = await Unsent.drafts(of: input) }
+            open(profile, window, states: states, files: files, opensNewTab: next.opensNewTab)
         }
         if windows.isEmpty { open(profiles.first) }
+        InputModel.anyChanged = { [weak self] in self?.saveSession() }
         // What belongs to tabs that are gone.
         for (id, space) in spaces {
             let kept = Set(windows.filter { $0.shell.space.profile.id == id }.flatMap { $0.shell.store.tabs.tabs.map(\.id) })
@@ -96,9 +100,15 @@ final class WindowCenter {
 
     /// - Parameter profile: Nil for the first one.
     @discardableResult
-    func open(_ profile: Profile?, _ saved: SavedWindow? = nil, states: [TabID: Data] = [:], opensNewTab: Bool = false) -> Open {
+    func open(
+        _ profile: Profile?, _ saved: SavedWindow? = nil, states: [TabID: Data] = [:], files: [TabID: [Draft]] = [:],
+        opensNewTab: Bool = false
+    ) -> Open {
         let store = BrowserStore(space: space(of: profile ?? profiles.first), motion: motion)
-        if let saved { store.restore(saved, states: states) }
+        if let saved {
+            store.restore(saved, states: states)
+            for (id, files) in files { store.models[id]?.input.drafts = files }
+        }
         if opensNewTab || store.tabs.tabs.isEmpty { store.openNewTab(from: .keyboard) }
         return open(store, ai: AISettings(following: ai, isHere: !hasAI), aiHome: LaunchOptions.aiHome, frame: saved?.frame)
     }
@@ -320,15 +330,22 @@ final class WindowCenter {
     }
 
     private func keepSession() {
+        var waiting: [Draft] = []
         session.windows = windows.filter { !$0.shell.space.isPrivate }.compactMap { open in
             let store = open.shell.store
-            let drafts = store.models.filter { $0.value.place.view == .start && !$0.value.input.text.isEmpty }.mapValues(
-                \.input.text)
-            let tabs = store.tabs.saved(drafts: drafts)
+            let drafts = store.models.mapValues(\.input.text).filter { !$0.value.isEmpty }
+            let chats = open.shell.chats
+            var inputs: [TabID: SavedInput] = [:]
+            for (id, model) in store.models {
+                inputs[id] = Unsent.saved(model, chat: chats?.owners[id].flatMap { chats?.core?.core($0) })
+                waiting += model.input.drafts
+            }
+            let tabs = store.tabs.saved(drafts: drafts, inputs: inputs)
             guard !tabs.tabs.isEmpty else { return nil }
             let frame = open.window.styleMask.contains(.fullScreen) ? nil : open.window.frame
-            return SavedWindow(profile: open.shell.space.profile.id, tabs: tabs, drafts: drafts, frame: frame)
+            return SavedWindow(profile: open.shell.space.profile.id, tabs: tabs, drafts: drafts, inputs: inputs, frame: frame)
         }
+        Unsent.keep(waiting)
         sessionFile.save(session)
     }
 
@@ -358,6 +375,7 @@ final class WindowCenter {
         session.crashes = 0
         sessionFile.save(session)
         await sessionFile.flush()
+        await Unsent.flush()
         await profileFile.flush()
         await follower.flush()
         for space in spaces.values { await space.flush() }

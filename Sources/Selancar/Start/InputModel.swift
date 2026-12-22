@@ -9,12 +9,17 @@ final class InputModel {
             guard text != oldValue else { return }
             row = nil
             if text.isEmpty { choice = nil }
+            Self.anyChanged()
         }
     }
     /// Open tabs the next question comes with, in the order they were added.
-    var sharedTabs: [TabID] = []
+    var sharedTabs: [TabID] = [] { didSet { if sharedTabs != oldValue { Self.anyChanged() } } }
     /// Files, pictures and long texts for the next question.
-    var drafts: [Draft] = []
+    var drafts: [Draft] = [] { didSet { if drafts != oldValue { Self.anyChanged() } } }
+    /// After a restart: the chat that what waits here was for, until the chats are read.
+    @ObservationIgnored var returnsTo: String?
+    /// Something waits in one of the inputs, or no longer does. The windows are saved then.
+    static var anyChanged: () -> Void = {}
     /// In the side panel, AI may read the page beside it.
     var includesPage = true
     /// Who answers and what it may do, chosen before the chat began.

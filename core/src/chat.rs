@@ -113,6 +113,10 @@ pub struct Message {
     pub ai: Option<AiChoice>,
     /// How the answer ended. Nil while it is written, and for the person's messages.
     pub ending: Option<Ending>,
+    /// The only sites the AI may use for this message, from a saved prompt. Empty means anywhere.
+    #[serde(default)]
+    #[uniffi(default)]
+    pub only_sites: Vec<String>,
 }
 
 impl Message {

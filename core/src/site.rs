@@ -132,6 +132,23 @@ pub fn sites_in(text: &str) -> Vec<String> {
     found
 }
 
+/// Whether an address is on one of these sites, as a person wrote them: "example.com" also stands for
+/// "mail.example.com", and never for "badexample.com" or "example.com.bad.net".
+pub fn is_on(url: &str, sites: &[String]) -> bool {
+    let Ok(url) = web_address(url) else { return false };
+    let Some(host) = url.host_str().map(|h| h.trim_end_matches('.').to_ascii_lowercase()) else { return false };
+    sites.iter().any(|site| {
+        let site = site.trim().to_ascii_lowercase();
+        let (name, port) = match site.rsplit_once(':') {
+            Some((name, port)) if !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()) => (name, Some(port)),
+            _ => (site.as_str(), None),
+        };
+        !name.is_empty()
+            && (host == name || host.strip_suffix(name).is_some_and(|rest| rest.ends_with('.')))
+            && port.is_none_or(|p| url.port_or_known_default().map(|p| p.to_string()).as_deref() == Some(p))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -183,6 +200,19 @@ mod tests {
         ] {
             assert_eq!(place_of(&Url::parse(address).unwrap()), place, "{address}");
         }
+    }
+
+    #[test]
+    fn a_limit_to_sites_holds() {
+        let sites = ["example.com".to_owned(), "127.0.0.1:8080".to_owned()];
+        for good in ["https://example.com/a", "http://mail.example.com", "https://EXAMPLE.com.", "http://127.0.0.1:8080/x"] {
+            assert!(is_on(good, &sites), "{good}");
+        }
+        for bad in ["https://badexample.com", "https://example.com.bad.net", "http://127.0.0.1:9090", "https://example.com@bad.net", "file:///example.com", ""]
+        {
+            assert!(!is_on(bad, &sites), "{bad}");
+        }
+        assert!(!is_on("https://example.com", &["".into()]));
     }
 
     #[test]

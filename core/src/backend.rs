@@ -163,6 +163,7 @@ mod tests {
                 at: 0,
                 ai: None,
                 ending: None,
+                only_sites: vec![],
             })
             .collect();
         Record {

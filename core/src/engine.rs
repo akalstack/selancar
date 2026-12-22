@@ -11,7 +11,7 @@ use crate::apps::{self, AppInfo, Launch, claude::Claude, codex::Codex, opencode:
 use crate::backend::{Backend, File, Input, SYSTEM, Work};
 use crate::broker::*;
 use crate::chat::*;
-use crate::gate::{Choice, FULL_ACCESS_SECONDS, Mode, PageEvent};
+use crate::gate::{Choice, FULL_ACCESS_SECONDS, Fence, Mode, PageEvent};
 use crate::site;
 use crate::store::*;
 use crate::{now, random_id};
@@ -350,14 +350,23 @@ impl Engine {
     }
 
     /// Sends a message. While the AI works, `delivery` says whether it joins at the next step or waits.
-    pub async fn send(&self, chat: String, text: String, attachments: Vec<Attachment>, delivery: Delivery) -> Result<()> {
+    /// With `only_sites` the AI cannot leave them until it is done, also when it is tried again.
+    pub async fn send(&self, chat: String, text: String, attachments: Vec<Attachment>, only_sites: Vec<String>, delivery: Delivery) -> Result<()> {
         let inner = self.inner.clone();
-        self.on_core(async move { inner.send(&chat, text, attachments, delivery) }).await
+        self.on_core(async move { inner.send(&chat, Outgoing { text, attachments, only_sites }, delivery) }).await
     }
 
     /// Goes on after a stop, a step limit or a broken answer.
     pub async fn go_on(&self, chat: String) -> Result<()> {
-        self.send(chat, "Go on where you stopped.".into(), vec![], Delivery::WhenDone).await
+        let inner = self.inner.clone();
+        self.on_core(async move {
+            // What the last task had to keep to still holds.
+            let session = inner.session(&chat)?;
+            let only_sites =
+                lock(&session.state.record).messages.iter().rfind(|m| m.author == Author::Person).map(|m| m.only_sites.clone()).unwrap_or_default();
+            inner.send(&chat, Outgoing { text: "Go on where you stopped.".into(), attachments: vec![], only_sites }, Delivery::WhenDone)
+        })
+        .await
     }
 
     /// Replaces the last message of the person and answers it anew.
@@ -717,7 +726,7 @@ fn describe(session: &Session) -> Chat {
 
 fn message(author: Author, text: Option<String>, attachments: Vec<Attachment>, ai: Option<AiChoice>) -> Message {
     let parts = text.into_iter().map(|text| MessagePart::Text { text }).collect();
-    Message { id: random_id(16), author, parts, attachments, at: now(), ai, ending: None }
+    Message { id: random_id(16), author, parts, attachments, at: now(), ai, ending: None, only_sites: vec![] }
 }
 
 impl Inner {
@@ -770,10 +779,11 @@ impl Inner {
         }
     }
 
-    fn send(&self, chat: &str, text: String, attachments: Vec<Attachment>, delivery: Delivery) -> Result<()> {
+    fn send(&self, chat: &str, new: Outgoing, delivery: Delivery) -> Result<()> {
         self.must_be_on()?;
         let session = self.session(chat)?;
         let state = &session.state;
+        let Outgoing { text, attachments, only_sites } = new;
         if text.trim().is_empty() && attachments.is_empty() {
             return Ok(());
         }
@@ -794,9 +804,10 @@ impl Inner {
         match running.as_mut() {
             None => {
                 drop(running);
-                self.start(&session, text, attachments)
+                self.start(&session, Outgoing { text, attachments, only_sites })
             }
-            Some(now_running) if delivery == Delivery::NextStep && attachments.is_empty() => {
+            // One with its own sites is a task of its own.
+            Some(now_running) if delivery == Delivery::NextStep && attachments.is_empty() && only_sites.is_empty() => {
                 let _ = now_running.steer.send(text.clone());
                 // What the AI writes from here on belongs under the new message.
                 let question = message(Author::Person, Some(text), vec![], None);
@@ -815,7 +826,7 @@ impl Inner {
                 Ok(())
             }
             Some(_) => {
-                lock(&state.waiting).push_back(Outgoing { text, attachments });
+                lock(&state.waiting).push_back(Outgoing { text, attachments, only_sites });
                 drop(running);
                 state.emit(ChatEvent::Changed);
                 Ok(())
@@ -824,11 +835,13 @@ impl Inner {
     }
 
     /// Adds the two messages and lets the AI answer.
-    fn start(&self, session: &Arc<Session>, text: String, attachments: Vec<Attachment>) -> Result<()> {
+    fn start(&self, session: &Arc<Session>, new: Outgoing) -> Result<()> {
         let state = &session.state;
+        let Outgoing { text, attachments, only_sites } = new;
         let (steer, steered) = mpsc::unbounded_channel();
         let stop = Stop::default();
-        let question = message(Author::Person, Some(text.clone()), attachments.clone(), None);
+        let mut question = message(Author::Person, Some(text.clone()), attachments.clone(), None);
+        question.only_sites = only_sites.clone();
         let answer;
         {
             let mut running = lock(&state.running);
@@ -843,6 +856,7 @@ impl Inner {
             }
             record.updated_at = now();
             record.messages.extend([question.clone(), answer.clone()]);
+            lock(&state.gate).fence = (!only_sites.is_empty()).then_some(Fence { sites: only_sites });
             *running = Some(Running { stop: stop.clone(), message: answer.id.clone(), steer });
         }
         state.calls.store(0, Ordering::Relaxed);
@@ -1030,13 +1044,13 @@ impl Inner {
         state.emit(ChatEvent::Ended { message: id, ending: ending.clone() });
         state.save();
 
-        let mut waiting: Vec<Outgoing> = unsent.into_iter().map(|text| Outgoing { text, attachments: vec![] }).collect();
+        let mut waiting: Vec<Outgoing> = unsent.into_iter().map(|text| Outgoing { text, attachments: vec![], only_sites: vec![] }).collect();
         waiting.extend(lock(&state.waiting).drain(..));
         if !waiting.is_empty() {
             if ending == Ending::Done && lock(&self.shared.settings).ai_on {
                 let next = waiting.remove(0);
                 lock(&state.waiting).extend(waiting);
-                let _ = self.start(session, next.text, next.attachments);
+                let _ = self.start(session, next);
                 return;
             }
             // After a stop or an error nothing is sent by itself. The app puts the text back into the input.
@@ -1106,14 +1120,14 @@ impl Inner {
         let session = self.session(chat)?;
         // The AI app remembers the old answer, so it starts fresh and reads the chat without it.
         self.close(&session).await;
-        let (old_text, attachments) = {
+        let (old_text, attachments, only_sites) = {
             let mut record = lock(&session.state.record);
             let at = record.messages.iter().rposition(|m| m.author == Author::Person).ok_or(EngineError::NoSuchChat)?;
             let old = record.messages.split_off(at);
             if record.summary.as_ref().is_some_and(|s| s.covers > at) {
                 record.summary = None;
             }
-            (old[0].text(), old[0].attachments.clone())
+            (old[0].text(), old[0].attachments.clone(), old[0].only_sites.clone())
         };
         if let Some(ai) = ai {
             self.change_ai(&session, ai);
@@ -1121,6 +1135,6 @@ impl Inner {
         session.state.emit(ChatEvent::Changed);
         let text = text.unwrap_or(old_text);
         lock(&session.state.gate).memory.person_sites.extend(site::sites_in(&text));
-        self.start(&session, text, attachments)
+        self.start(&session, Outgoing { text, attachments, only_sites })
     }
 }
