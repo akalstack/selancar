@@ -1,8 +1,14 @@
 .DEFAULT_GOAL := help
-.PHONY: help dev build test check lint format bench demo clean
+.PHONY: help core core-check dev build test check lint format bench demo clean
 
 help: ## Show this list
-	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/^([a-z]+):.*## (.*)/  make \1|\2/' | column -t -s '|'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/^([a-z-]+):.*## (.*)/  make \1|\2/' | column -t -s '|'
+
+core: ## Build the AI core when it changed. The other commands do this by themselves
+	scripts/core.sh
+
+core-check: ## Style, lint and all tests of the AI core
+	scripts/core.sh --check
 
 dev: ## Build from source and run (debug)
 	scripts/dev.sh $(ARGS)
@@ -10,7 +16,7 @@ dev: ## Build from source and run (debug)
 build: ## Build build/Selancar.app for Apple silicon and Intel (release)
 	scripts/build.sh
 
-test: ## Run the unit tests
+test: core ## Run the unit tests
 	swift test
 
 check: ## Compile and check that the layers stay apart

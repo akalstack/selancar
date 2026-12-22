@@ -6,6 +6,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
+scripts/core.sh
 app=build/Selancar.app
 if [ "${1:-}" = "--debug" ]; then
   swift build --product Selancar

@@ -10,4 +10,5 @@ fi
 if grep -rlE "import (AppKit|SwiftUI|WebKit)" Sources/SelancarCore; then
   fail "SelancarCore must stay free of interface frameworks."
 fi
+scripts/core.sh
 swift build

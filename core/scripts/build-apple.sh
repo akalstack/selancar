@@ -8,20 +8,21 @@ cd "$(dirname "$0")/.."
 
 export MACOSX_DEPLOYMENT_TARGET=14.0
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
-out=target/apple
+target="${CARGO_TARGET_DIR:-target}"
+out="$target/apple"
 rm -rf "$out"
 mkdir -p "$out/headers" "$out/swift"
 
 if [ "${1:-}" = "--fast" ]; then
 	cargo build --lib
-	cp target/debug/libselancar_ai.a "$out/libselancar_ai.a"
+	cp "$target/debug/libselancar_ai.a" "$out/libselancar_ai.a"
 else
 	for arch in aarch64 x86_64; do
 		cargo build --lib --release --target "$arch-apple-darwin"
 	done
 	lipo -create -output "$out/libselancar_ai.a" \
-		target/aarch64-apple-darwin/release/libselancar_ai.a \
-		target/x86_64-apple-darwin/release/libselancar_ai.a
+		"$target/aarch64-apple-darwin/release/libselancar_ai.a" \
+		"$target/x86_64-apple-darwin/release/libselancar_ai.a"
 fi
 
 bindgen() { cargo run --quiet --features bindgen --bin uniffi-bindgen -- "$@"; }

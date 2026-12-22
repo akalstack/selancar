@@ -17,13 +17,25 @@ make dev      # build and run
 make test     # unit tests
 make check    # compile, and check that the layers stay apart
 make lint     # code style
+make core-check   # style, lint and tests of the AI core in Rust
 ```
+
+The AI part lives in `core/` and is written in Rust. The commands above build it when it changed, so Rust has to be installed once, from [rustup.rs](https://rustup.rs):
+
+```sh
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+```
+
+- **Working on the core?** `SELANCAR_CORE=fast make dev` builds it only for your Mac and without optimizing, which is much quicker.
+- **Rust in another folder?** `git config selancar.rust <folder>`, where the folder holds `rustup/` and `cargo/`. Finished builds of the core are then kept there and shared between checkouts.
+- **Opening the package in Xcode or with `swift build`** needs `make core` once before.
 
 - **No code from other GPL or AGPL projects.** Code under MIT, BSD or Apache-2.0 is fine when its notice is kept.
 - **Layers.** No WebKit type outside `SelancarWebKit`. No interface code in `SelancarCore`.
 - **SwiftUI first.** Move a part to AppKit only when a measurement shows it is needed, and record that measurement.
 - **Large surfaces move in `StageView`.** They take their final place once, and Core Animation plays the way there. SwiftUI draws what is inside them.
-- **One place for AI.** Everything that belongs to AI is wrapped in `AIItem`, so it is gone when AI is off. A test looks for what was forgotten.
+- **One way to AI.** The app talks to the core in `core/` and to nothing else. Every action of an AI passes the permission gate there. See [docs/ai-core.md](docs/ai-core.md).
+- **One place for AI in the interface.** Everything that belongs to AI is wrapped in `AIItem`, so it is gone when AI is off. A test looks for what was forgotten.
 - **Colors live in `Theme.swift`, corners in `Corner.swift`.**
 - **Springs live in `Motion.swift`.** Do not write durations or curves anywhere else.
 - **Every animation can be interrupted.** It continues from where it is, at the speed it has. Nobody waits for an animation, and keyboard actions are close to instant.

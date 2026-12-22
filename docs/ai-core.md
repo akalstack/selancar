@@ -45,9 +45,11 @@ The tests need no login, no plan and no network. If Claude Code, Codex or OpenCo
 cd core && cargo test --test it real_claude_code -- --ignored --nocapture
 ```
 
-On the Mac where this was built, Rust sits in `/Volumes/Drive/DeveloperData/selancar-rust` and nothing else was changed. To use it, set `RUSTUP_HOME` and `CARGO_HOME` to its `rustup` and `cargo` folders and put `cargo/bin` into `PATH`. To undo it, remove that folder.
+`scripts/core.sh` calls `build-apple.sh` only when something in `core/` changed. Every make command and CI run it first, so a fresh checkout works with `make dev`.
 
-`build-apple.sh` makes two things that are not in git: `core/SelancarAI/SelancarAIFFI.xcframework` and `core/SelancarAI/Sources/SelancarAI/SelancarAI.swift`. A fresh checkout and CI have to run it before the app can use the module. CI does not know the core yet: once the app depends on it, add Rust, `core/scripts/check.sh` and `core/scripts/build-apple.sh` there.
+`build-apple.sh` makes two things that are not in git: `core/SelancarAI/SelancarAIFFI.xcframework` and `core/SelancarAI/Sources/SelancarAI/SelancarAI.swift`.
+
+On the Mac where this was built, Rust sits in `/Volumes/Drive/DeveloperData/selancar-rust`, and `git config selancar.rust` points to it. Its `target` and `built` folders hold builds and can be removed at any time. To undo everything, remove that folder and run `git config --unset selancar.rust`.
 
 ## Parts
 

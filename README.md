@@ -8,7 +8,7 @@ Selancar is at an early stage. What you find here is **Stage 0A** and **Stage 0C
 
 ## Run it
 
-You need macOS 14 or later and Xcode with Swift 6.2 or later.
+You need macOS 14 or later, Xcode with Swift 6.2 or later, and Rust for the AI part ([rustup.rs](https://rustup.rs), then `rustup target add aarch64-apple-darwin x86_64-apple-darwin`).
 
 ```sh
 git clone git@github.com:akalstack/selancar.git
@@ -16,7 +16,7 @@ cd selancar
 make dev
 ```
 
-`make dev` builds from source and starts the app. The first build takes a few minutes at most. Open a page straight away with `make dev ARGS="https://example.com"`.
+`make dev` builds from source and starts the app. The first build takes a few minutes, most of it for the AI part. After that only what changed is built. Open a page straight away with `make dev ARGS="https://example.com"`.
 
 | Command | What it does |
 | --- | --- |
@@ -24,6 +24,7 @@ make dev
 | `make build` | Build `build/Selancar.app` for Apple silicon and Intel |
 | `make test` | Run the unit tests |
 | `make check` | Compile, and check that the layers stay apart |
+| `make core-check` | Style, lint and tests of the AI core |
 | `make lint`, `make format` | Check or fix the code style |
 | `make bench` | Play every movement and measure the frame timing |
 | `make demo` | Serve local test pages |

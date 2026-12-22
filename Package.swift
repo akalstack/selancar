@@ -10,6 +10,8 @@ let mainActorByDefault: [SwiftSetting] = [
 let package = Package(
     name: "Selancar",
     platforms: [.macOS(.v14)],
+    // The AI core in Rust. scripts/core.sh builds it, and every make command runs that first.
+    dependencies: [.package(path: "core/SelancarAI")],
     targets: [
         // Tabs, addresses, commands and layout maths. No AppKit, no SwiftUI.
         .target(name: "SelancarCore"),
@@ -21,7 +23,10 @@ let package = Package(
         .target(name: "SelancarAssistant", dependencies: ["SelancarCore"], swiftSettings: mainActorByDefault),
         .executableTarget(
             name: "Selancar",
-            dependencies: ["SelancarCore", "SelancarEngine", "SelancarWebKit", "SelancarAssistant"],
+            dependencies: [
+                "SelancarCore", "SelancarEngine", "SelancarWebKit", "SelancarAssistant",
+                .product(name: "SelancarAI", package: "SelancarAI"),
+            ],
             swiftSettings: mainActorByDefault
         ),
         // Development tool: records a window and the time of every frame. Not part of the app.
