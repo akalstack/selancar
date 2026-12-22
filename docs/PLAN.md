@@ -95,28 +95,47 @@ A chat is one task. It belongs to the tab it started in and to the tabs AI opens
 **From chat to page**
 1. On Enter, the input glides from the center to the bottom and the transcript fills the tab.
 2. While AI only looks things up, the transcript stays, and pages it reads appear as small cards.
-3. When AI opens a page for the person or acts on one, and the person is following, the page slides in and the same transcript becomes the side panel.
+3. When AI opens a page for the person or acts on one, and the person is watching, the page slides in and the same transcript becomes the side panel.
 4. One button brings the full transcript back.
 
 - It never switches while the person is typing, selecting text or scrolling back. A **Show page** button appears instead.
 
-### Follow the AI, or keep browsing
-AI works in its own tabs without getting in the way. The person can watch along at any time.
+### Watch the AI, or keep browsing
+AI works in its own tabs without getting in the way. The person can watch at any time.
 
-| | Not following | Following |
+**One rule for the default:** Selancar never moves the person away from what they are looking at.
+
+| Task started from | Default |
+|---|---|
+| Beside a page, from the side panel | In the background. The page stays in view |
+| A new tab | Watching, because the task is all that tab shows. Leaving the tab puts it in the background |
+| A routine | Always in the background |
+
+| | In the background | Watching |
 |---|---|---|
 | View | Stays on the person's own tab | Moves with the AI: its tab, scrolling and pointer |
 | AI's tabs | Open behind, in the task's group | Come to the front as AI uses them |
 | Progress | A small moving mark on the group, and steps in the chat | The page itself, with each target highlighted before a click |
 
-- **Start:** a task started from a new tab is followed from the beginning. A task started beside a page the person is reading runs behind.
-- **Stop following:** switch to another tab, or scroll. AI keeps working. No question is asked.
-- **Follow again:** the **Follow** button in the chat, or a click on the group's moving mark. The view goes straight to where AI is now.
-- **Take over:** clicking or typing in the AI's page pauses AI, and **Continue** gives it back.
+- **Stop watching:** switch to another tab, or scroll. AI keeps working. No question is asked.
+- **Watch again:** the **Watch** button in the chat, or a click on the group's moving mark. The view goes straight to where AI is now.
+- **Take over:** clicking or typing in the AI's page pauses AI, and **Let AI continue** gives it back.
 - **Never interrupts:** AI does not take the keyboard, the pointer or the front window, and opens no window over the person's work.
 - **When AI needs an answer** or is done, the group shows a badge, with a Mac notification if Selancar is not in front. The view does not jump.
-- **Several tasks** can run at once, each in its own group. One is followed at a time.
-- **Pace:** AI works at full speed when not followed. When followed, its pointer moves quickly but visibly, and never slows the task noticeably.
+- **Several tasks** can run at once, each in its own group. One is watched at a time.
+- **Pace:** AI works at full speed in the background. While watched, its pointer moves quickly but visibly, and never slows the task noticeably.
+
+**Words on screen**
+
+| Moment | Text | Button |
+|---|---|---|
+| In the background | Working in the background | **Watch** |
+| Watching | Watching AI | **Stop** |
+| The person took over | Paused. You're in control | **Let AI continue** |
+| Needs an answer | Needs you | **Show me** |
+| Finished | Done | **See result** |
+
+**Stop** always means stop the task. Leaving the view needs no button.
 
 ### Turning AI off
 AI can be off completely, or only in part. Every switch is on by default. The choice is offered during setup and stays in Settings.
@@ -297,7 +316,7 @@ This is the main thing that should make Selancar feel special.
 | Focus the address bar | It expands into the command bar |
 | Drag a tab | It follows the pointer exactly and keeps its speed when released |
 | AI is answering | One indicator changes in place, with no flicker |
-| Following the AI | The view glides to the AI's tab and scrolls with it, and stops at once when the person scrolls |
+| Watching the AI | The view glides to the AI's tab and scrolls with it, and stops at once when the person scrolls |
 | AI is browsing | Its own pointer glides to each target, and the target highlights before the click |
 
 **Rules**
@@ -409,7 +428,7 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 
 - New tab with the centered input, and where Enter goes
 - Chat from full transcript to side panel, with chats that follow their tabs
-- Following the AI, leaving it and coming back, while the person uses another tab
+- Watching the AI, leaving it and coming back, while the person uses another tab
 - Setup with the logo animation, and the AI switches working across the whole interface
 
 **Pass when:** motion meets the Stage 0A target, no AI item is left on screen when AI is off, and you approve the feel.
@@ -429,7 +448,7 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 ### Stage 2: AI chat and browsing
 - **Rust core** for AI connections, permission checks and chats, so Windows and Linux can reuse it later
 - **2A, Read:** page and tab chat, summarize and rewrite, plus the find, show, organize and settings tools with Undo
-- **2B, Navigate:** move around the current page, search, open links and compare sites, in the background or followed
+- **2B, Navigate:** move around the current page, search, open links and compare sites, in the background or watched
 - **2C, Act:** click, type and fill in forms, with permissions, plus the tools that always ask
 - **2D, App actions:** ready AI actions for a few popular Apps, starting with Gmail
 - **Tidy tabs** with AI
