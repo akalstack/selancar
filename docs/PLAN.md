@@ -56,12 +56,12 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 - With AI chat turned off, Ask AI is gone and only Open and Search remain.
 
 ### New tab
-- A short greeting, one large centered input with **Add tabs** and the choice of AI, up to three suggestions, pinned Apps, and **Pick up where you left off** with recent chats, tab groups and half-read pages. No news or ads.
+- The logo, a short greeting, one large centered input with **Add tabs** and the choice of AI, up to three suggestions, and pinned Apps. No news, ads or lists of recent items; recent chats are in the chat history and the command bar.
+- **Quiet glow:** a soft blue light under the input. It grows a little with focus and typing, and moves down with the input when a message is sent. Chosen by the owner on 2026-12-22.
 - Ready to type at once. The animation never delays typing.
-- **Three backgrounds** are built so the owner can try them in the app: **Swell** (slow waves that rise while typing, the default), **Drops** (a huge, faint logo turning slowly) and **Glow** (a soft light under the input, without the recent items). The owner then decides whether one stays or all three remain as a choice.
-- **Suggestions** are made on the Mac with simple rules, from open tabs and recent chats. Nothing is sent to AI until one is chosen. With AI chat off, suggestions and chats are gone, while tabs and pages stay.
-- The background is still when the window is not in front, on battery saving and with Reduce Motion.
-- Clickable sketch: `design/home/preview.html`.
+- **Suggestions** are made on the Mac with simple rules, from open tabs and recent chats. Nothing is sent to AI until one is chosen. With AI chat off, there are no AI suggestions.
+- The light is still when the window is not in front, on battery saving and with Reduce Motion.
+- Clickable sketch: version C in `design/home/preview.html`. The other two were not chosen.
 
 ### Layout and appearance
 | Option | Choices |
