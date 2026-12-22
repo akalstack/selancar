@@ -26,28 +26,41 @@ The mark is 90 units wide and made only of circles.
 
 ## Colors
 
+Each drop has a soft gradient from its thin tail to its round head, like light on water. The owner chose this depth on 22 December 2026. The colors:
+
+| Part | Tail | Head | Use |
+| --- | --- | --- | --- |
+| Lower drop | `#3C95FF` | `#97D1FF` | Icon and dark backgrounds |
+| Upper drop | `#9CC4F5` | `#FFFFFF` | Icon and dark backgrounds |
+| Lower drop | `#2268D6` | `#4B94F0` | Light backgrounds |
+| Upper drop | `#33599B` | `#122850` | Light backgrounds |
+
 | Name | Value | Use |
 | --- | --- | --- |
 | Navy, icon gradient | `#24508F` to `#0F2A57` | Icon background, top to bottom |
 | Night, icon gradient | `#12294F` to `#070F22` | Dark icon background, top to bottom |
-| Sky | `#6DB3FF` | Lower drop in the icon and on dark backgrounds |
-| White | `#FFFFFF` | Upper drop and wordmark in the icon and on dark backgrounds |
-| Blue | `#2F7BE0` | Lower drop on light backgrounds |
-| Navy | `#16305F` | Upper drop and wordmark on light backgrounds |
+| Navy | `#16305F` | Wordmark on light backgrounds |
+| White | `#FFFFFF` | Wordmark on dark backgrounds, and the upper drop where the mark is flat |
+| Sky | `#6DB3FF` | Lower drop where the mark is flat, on dark backgrounds |
+| Blue | `#2F7BE0` | Lower drop where the mark is flat, on light backgrounds |
 
-The blue drop is always the lower one. On light backgrounds it is a deeper blue, because sky on white is only 2.2:1.
+**The gradient:** in the 96 unit box, the lower drop's runs in a straight line from (13, 20) to (60, 88), with the tail color at 10% and the head color at 100%. The upper drop's is the same line turned by 180 degrees with the shape, from (83, 76) to (36, 8).
 
-Why navy: it is deep and calm, like open water, and the same navy and blue carry the browser's own interface. White and sky stand out clearly on it, so the S reads well. Many browsers are blue, but most use a bright blue. The dark navy tile and the empty gap are what set Selancar apart, so keep both.
+**Where the mark stays flat:** the black, white and menu bar versions, the clear and tinted looks, and drawings made for 16 px. A gradient there makes the two drops look alike or the thin tails fade.
 
-| Contrast | Ratio |
-| --- | --- |
-| Sky on the icon background | 3.6:1 at the top, 6.4:1 at the bottom |
-| White on the icon background | 8.0:1 at the top, 14.1:1 at the bottom |
-| Sky on the dark icon background | 6.6:1 at the top, 8.7:1 at the bottom |
-| Blue on white | 4.2:1 |
-| Navy on white | 12.9:1 |
+The blue drop is always the lower one.
 
-The gap shows the plain background, so the S has the same contrast as the drops on each side of it. The colors did not change when the gap was made wider.
+Why navy: it is deep and calm, like open water, and the same navy and blue carry the browser's own interface. White and light blue stand out clearly on it, so the S reads well. Many browsers are blue, but most use a bright blue. The dark navy tile and the empty gap are what set Selancar apart, so keep both.
+
+Lowest contrast anywhere along a drop's edge, against the background at that point:
+
+| Where | Lower drop | Upper drop |
+| --- | --- | --- |
+| Icon | 3.1:1 at the tail | 6.3:1 |
+| Dark icon | 5.3:1 at the tail | 9.6:1 |
+| Mark on white | 3.1:1 at the head | 6.9:1 |
+
+Do not make the lower drop's tail darker on navy. The first sketch used `#2A78E4`, which is only 2.2:1. The gap shows the plain background, so the S has the same contrast as the drops on each side of it.
 
 ## Mac app icon
 
@@ -66,13 +79,13 @@ xcrun actool Selancar.icon --compile out --app-icon Selancar --platform macosx \
   --minimum-deployment-target 12.0 --output-partial-info-plist out/partial.plist
 ```
 
-The layers hold flat shapes only. macOS adds the glass edges, highlights and rounded corners.
+The layers hold the two shapes with their gradients and nothing else. The gradients are inside the layer SVGs, because the gradient setting in `icon.json` is measured from each drop's own edges and squeezes the blend. macOS adds the glass edges, highlights and rounded corners.
 
 **A clean S:** nothing sits in the gap, so the S is only the icon's background. The drops have no shadow, because it fell into the gap and made the S look dirty. A colored layer behind the drops was tried and removed for the same reason.
 
 **Translucency:** off. With translucent drops, the lower one turned muddy and the white one faded.
 
-**Clear and tinted looks:** the two drops keep different tones there, so the shape reads without color.
+**Clear and tinted looks:** the drops are flat there and keep different tones, so the shape reads without color.
 
 Renders of all six looks are in `final/looks/`. They come from Apple's `ictool`. macOS also draws the compiled icon correctly for the built app.
 
@@ -85,7 +98,7 @@ Renders of all six looks are in `final/looks/`. They come from Apple's `ictool`.
 | Mark and name | `final/lockup/horizontal-*.svg`, `final/lockup/stacked-*.svg` |
 | Icon pictures | `final/icon-1024.png`, `final/icon-1024-dark.png` |
 | Flat icon for other systems | `final/icon-light.svg`, `final/icon-dark.svg`, and single layers in `final/icon-layers/` |
-| Favicon | `final/small/favicon.svg`, `favicon-16.png`, `favicon-32.png`, `favicon-48.png` |
+| Favicon | `final/small/favicon.svg`, `favicon-16.svg` (flat), `favicon-16.png`, `favicon-32.png`, `favicon-48.png` |
 | Menu bar | `final/small/MenuBarTemplate.png`, `MenuBarTemplate@2x.png`, `MenuBarTemplate.svg` |
 | Motion | `animation/selancar-settle.svg` |
 
@@ -112,7 +125,7 @@ Use it for rare moments such as first launch or an About window, not each time a
 - Make the background a bright blue, aqua or blue-green. That moves it towards Sogou Explorer, Safari and Microsoft Edge.
 - Make the S white, or put a ring around the drops. That is Sogou Explorer's icon.
 - Put the color mark on a photo or busy background. Use black or white.
-- Put a color, line or shadow in the gap.
+- Put a color, line, shadow or glow in the gap.
 - Add your own shadow, gloss or rounded corners to the icon layers.
 - Retype the name in another typeface.
 
@@ -126,7 +139,7 @@ Quick web and image searches on 22 December 2026 found:
 
 - **Close:** a stock logo on Vecteezy, titled "Yin Yang Decorative Letter S", also uses two dotless drops in teal and slate with an S between them. Selancar's mark was drawn separately from three circles, but the basic idea is the same.
 - Other stock logos combine yin and yang with an S, most with dots or gradients.
-- **Close, and a browser:** Sogou Explorer, a Chinese browser, uses a white S between two drop shapes, inside a white ring on a bright blue tile. Selancar has no ring, its S is an empty gap, and its drops are white and sky on navy. The idea is still related, and moving to blue brought the two closer.
+- **Close, and a browser:** Sogou Explorer, a Chinese browser, uses a white S between two drop shapes, inside a white ring on a bright blue tile. Selancar has no ring, its S is an empty gap, and its drops are white and light blue on navy. The idea is still related, and moving to blue brought the two closer.
 - Deta Surf uses a white paper plane on blue, and Surf browser uses the word "surf." on a blue-green tile.
 
 **This is not a trademark check.** Because of Sogou Explorer and the stock logo, have a proper one done before the public beta. If it finds a problem, the Wave direction is the safer choice.

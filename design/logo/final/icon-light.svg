@@ -1,6 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Selancar app icon, flat">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#24508F"/><stop offset="1" stop-color="#0F2A57"/></linearGradient></defs>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#24508F"/><stop offset="1" stop-color="#0F2A57"/></linearGradient>
+    <linearGradient id="lower-dark" gradientUnits="userSpaceOnUse" x1="249.5" y1="302" x2="602" y2="812"><stop offset=".1" stop-color="#3C95FF"/><stop offset="1" stop-color="#97D1FF"/></linearGradient>
+    <linearGradient id="upper-dark" gradientUnits="userSpaceOnUse" x1="774.5" y1="722" x2="422" y2="212"><stop offset=".1" stop-color="#9CC4F5"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+  </defs>
   <path id="background" fill="url(#g)" d="M0 0H1024V1024H0Z"/>
-  <path id="lower" fill="#6DB3FF" d="M249.33 300.08A337.5 337.5 0 0 0 512 849.5A146.25 146.25 0 0 0 512 557A236.25 236.25 0 0 1 275.99 310.17A15 15 0 0 0 249.33 300.08Z"/>
-  <path id="upper" fill="#FFFFFF" d="M774.67 723.92A337.5 337.5 0 0 0 512 174.5A146.25 146.25 0 0 0 512 467A236.25 236.25 0 0 1 748.01 713.83A15 15 0 0 0 774.67 723.92Z"/>
+  <path id="lower" fill="url(#lower-dark)" d="M249.33 300.08A337.5 337.5 0 0 0 512 849.5A146.25 146.25 0 0 0 512 557A236.25 236.25 0 0 1 275.99 310.17A15 15 0 0 0 249.33 300.08Z"/>
+  <path id="upper" fill="url(#upper-dark)" d="M774.67 723.92A337.5 337.5 0 0 0 512 174.5A146.25 146.25 0 0 0 512 467A236.25 236.25 0 0 1 748.01 713.83A15 15 0 0 0 774.67 723.92Z"/>
 </svg>

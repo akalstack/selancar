@@ -48,12 +48,6 @@
           "glass": true,
           "fill-specializations": [
             {
-              "appearance": "dark",
-              "value": {
-                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
-              }
-            },
-            {
               "appearance": "tinted",
               "value": {
                 "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
@@ -80,12 +74,6 @@
           "image-name": "lower.svg",
           "glass": true,
           "fill-specializations": [
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "srgb:0.42745,0.70196,1.00000,1.00000"
-              }
-            },
             {
               "appearance": "tinted",
               "value": {

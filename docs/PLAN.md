@@ -437,6 +437,7 @@ A short recording of the Duet animations you like will guide the final feel.
 - **Dark:** black, with navy only as light, selection and highlight. No large flat navy areas.
 - **Light:** almost white, with a clear blue accent.
 - Text has at least 4.5:1 contrast on every background, also over the moving one.
+- **Logo:** it has depth. Each drop goes from deep to bright. Chosen by the owner on 2026-12-22.
 
 ### Look: macOS glass
 - **App icon:** a layered macOS icon that uses the system's glass, and stays recognisable in default, dark, clear and tinted looks. Older macOS versions get a normal icon.

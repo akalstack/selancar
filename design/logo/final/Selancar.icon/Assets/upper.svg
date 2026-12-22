@@ -1,3 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <path fill="#FFFFFF" d="M774.67 723.92A337.5 337.5 0 0 0 512 174.5A146.25 146.25 0 0 0 512 467A236.25 236.25 0 0 1 748.01 713.83A15 15 0 0 0 774.67 723.92Z"/>
+  <defs><linearGradient id="depth-upper" gradientUnits="userSpaceOnUse" x1="774.5" y1="722" x2="422" y2="212"><stop offset=".1" stop-color="#9CC4F5"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient></defs>
+  <path fill="url(#depth-upper)" d="M774.67 723.92A337.5 337.5 0 0 0 512 174.5A146.25 146.25 0 0 0 512 467A236.25 236.25 0 0 1 748.01 713.83A15 15 0 0 0 774.67 723.92Z"/>
 </svg>

@@ -1,4 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="Selancar">
-  <path id="lower" fill="#6DB3FF" d="M12.98 19.74A45 45 0 0 0 48 93A19.5 19.5 0 0 0 48 54A31.5 31.5 0 0 1 16.53 21.09A2 2 0 0 0 12.98 19.74Z"/>
-  <path id="upper" fill="#FFFFFF" d="M83.02 76.26A45 45 0 0 0 48 3A19.5 19.5 0 0 0 48 42A31.5 31.5 0 0 1 79.47 74.91A2 2 0 0 0 83.02 76.26Z"/>
+  <defs>
+    <linearGradient id="lower-dark" gradientUnits="userSpaceOnUse" x1="13" y1="20" x2="60" y2="88"><stop offset=".1" stop-color="#3C95FF"/><stop offset="1" stop-color="#97D1FF"/></linearGradient>
+    <linearGradient id="upper-dark" gradientUnits="userSpaceOnUse" x1="83" y1="76" x2="36" y2="8"><stop offset=".1" stop-color="#9CC4F5"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+  </defs>
+  <path id="lower" fill="url(#lower-dark)" d="M12.98 19.74A45 45 0 0 0 48 93A19.5 19.5 0 0 0 48 54A31.5 31.5 0 0 1 16.53 21.09A2 2 0 0 0 12.98 19.74Z"/>
+  <path id="upper" fill="url(#upper-dark)" d="M83.02 76.26A45 45 0 0 0 48 3A19.5 19.5 0 0 0 48 42A31.5 31.5 0 0 1 79.47 74.91A2 2 0 0 0 83.02 76.26Z"/>
 </svg>
