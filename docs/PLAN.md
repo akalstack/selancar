@@ -64,6 +64,22 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 - The light is still when the window is not in front, on battery saving and with Reduce Motion.
 - Clickable sketch: version C in `design/home/preview.html`. The other two were not chosen.
 
+### Selecting several tabs
+Works the same as selecting files in Finder, in both tab layouts.
+
+| Keys | What it does |
+|---|---|
+| Shift-click | Selects every tab from the current one to the clicked one |
+| Command-click | Adds or removes one tab |
+| Shift-Up or Shift-Down (Left or Right for tabs on top) | Extends the selection while the tab list has the keyboard |
+| Command-A | Selects all tabs while the tab list has the keyboard |
+| Escape, or a click on any tab | Clears the selection |
+
+- **Do things with all of them:** drag them together, or right-click to group, pin, open side by side (two to four), share with AI, bookmark, send to another device, put to sleep or close. Closing has Undo.
+- The page in view does not change while selecting. Selected tabs have a soft highlight, and the current tab stays stronger.
+- While dragging, the tabs gather into a small stack that shows how many there are.
+- A selected group counts as all its tabs, also when it is folded.
+
 ### Split view
 Several tabs side by side in one window, such as a document beside a video, or shops to compare.
 
@@ -570,6 +586,7 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 - First-run setup, with import from Chrome and similar browsers
 - Optional **Keep up to date from Chrome**
 - Full command bar, horizontal tabs and the layout options in section 2
+- Selecting several tabs with Shift and Command
 - Split view for two pages first, then up to four
 - A sidebar that hides, and slides out over the page as glass when the pointer reaches the edge
 - Pinned Apps with unread counts
