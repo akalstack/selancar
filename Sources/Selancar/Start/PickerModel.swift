@@ -135,9 +135,9 @@ extension ShellModel {
     }
 
     func closePicker(returnsKeyboard: Bool = true) {
-        let kind = picker.kind
+        let kind = picker.kind, hadForm = picker.fullAccess != nil
         withAnimation(motion.fade) { picker.close() }
-        if returnsKeyboard, kind == .tabs || kind == .providers { stage?.focusInput(selectingAll: false) }
+        if returnsKeyboard, kind == .tabs || kind == .providers || hadForm { stage?.focusInput(selectingAll: false) }
     }
 
     /// Follows an "@" while it is typed.

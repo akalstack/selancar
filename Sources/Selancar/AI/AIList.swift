@@ -137,6 +137,12 @@ struct FullAccessDraft: Equatable {
     var sites: [String]
     var chosen: Set<String>
     var typed = ""
+
+    /// The core takes a bare name for `https`, so the others say what they are.
+    static func site(_ url: URL) -> String? {
+        guard url.host() != nil, let scheme = url.scheme?.lowercased() else { return nil }
+        return scheme == "https" ? url.siteName : "\(scheme)://\(url.siteName)"
+    }
 }
 
 /// What the "+" button offers.

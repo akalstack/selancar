@@ -183,7 +183,7 @@ struct PermissionRows: View {
         guard let draft = picker.fullAccess else {
             return CGSize(width: 380, height: CGFloat(Permission.allCases.count) * row + PickerView.padding * 2)
         }
-        return CGSize(width: 380, height: 176 + CGFloat(min(5, draft.sites.count)) * 30)
+        return CGSize(width: 380, height: 140 + CGFloat(min(5, draft.sites.count)) * 30)
     }
 
     var body: some View {
@@ -241,7 +241,7 @@ private struct FullAccessForm: View {
                 .frame(height: CGFloat(min(5, draft.sites.count)) * 30)
                 HStack(spacing: 8) {
                     TextField("Add a site, such as example.com", text: typed)
-                        .textFieldStyle(.plain).font(.system(size: 13)).focused($isTyping).onSubmit(add)
+                        .textFieldStyle(.plain).font(.system(size: 13)).focused($isTyping).onSubmit(submit)
                         .padding(.horizontal, 10).frame(height: 30)
                         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.field))
                     Button("Allow") { shell.confirmFullAccess() }
@@ -250,6 +250,7 @@ private struct FullAccessForm: View {
             }
             .padding(14)
             .onExitCommand { shell.closePicker() }
+            .onAppear { isTyping = true }
         }
     }
 
@@ -265,11 +266,13 @@ private struct FullAccessForm: View {
             })
     }
 
+    /// Return adds the site, and Return once more allows it.
+    private func submit() { if shell.picker.fullAccess?.typed.isEmpty == true { shell.confirmFullAccess() } else { add() } }
+
     private func add() {
-        guard let text = shell.picker.fullAccess?.typed, case .address(let url)? = AddressInput(text), url.host() != nil else {
-            return
-        }
-        let site = url.siteName
+        guard let text = shell.picker.fullAccess?.typed, case .address(let url)? = AddressInput(text),
+            let site = FullAccessDraft.site(url)
+        else { return }
         if shell.picker.fullAccess?.sites.contains(site) == false { shell.picker.fullAccess?.sites.append(site) }
         shell.picker.fullAccess?.chosen.insert(site)
         shell.picker.fullAccess?.typed = ""

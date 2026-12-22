@@ -133,6 +133,8 @@ extension ShellModel {
 
     var permission: Permission {
         if view != .start, let chat { return chat.fullAccess != nil ? .fullAccess : Permission(chat.mode) }
+        // Given before the first question.
+        if tab?.input.fullAccessSites.isEmpty == false { return .fullAccess }
         return Permission(tab?.input.mode ?? center?.settings?.defaultMode ?? .auto)
     }
 
@@ -141,7 +143,12 @@ extension ShellModel {
             withAnimation(motion.fade) { picker.fullAccess = fullAccessDraft() }
             return
         }
-        if view != .start, let chat, let core = chats?.core { core.setMode(mode, for: chat.id) } else { tab?.input.mode = mode }
+        if view != .start, let chat, let core = chats?.core {
+            core.setMode(mode, for: chat.id)
+        } else {
+            tab?.input.mode = mode
+            tab?.input.fullAccessSites = []
+        }
         closePicker()
     }
 
@@ -151,7 +158,7 @@ extension ShellModel {
         if let chat { ids += chats?.tabs(of: chat.id).map { $0 } ?? [] }
         if let id = store.tabs.activeID { ids.insert(id, at: 0) }
         var sites: [String] = []
-        for site in ids.compactMap({ store.tabs[$0]?.url }).filter({ $0.host() != nil }).map(\.siteName)
+        for site in ids.compactMap({ store.tabs[$0]?.url }).compactMap(FullAccessDraft.site)
         where !sites.contains(site) {
             sites.append(site)
         }

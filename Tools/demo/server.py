@@ -11,6 +11,7 @@
 /tall       a very long page with a text field, to see that a tab comes back where it was
 /ask        buttons for the camera, the microphone and the location
 /files      downloads: a small one, a slow one, one that breaks off, and one with a bad name
+/drafts     a button that asks before it deletes, and one that does not
 /links      new windows, background tabs and a script that closes its own tab
 """
 import os
@@ -81,7 +82,11 @@ MAIL = """<!doctype html><meta charset=utf-8><title>Mail</title>""" + STYLE + ""
 </article><button onclick="document.title = 'Deleted'">Delete all</button>
 <form action="/thanks"><label>Reply <textarea name=reply></textarea></label><button>Send</button></form>"""
 
-MORE = {"/shop": SHOP, "/form": FORM, "/mail": MAIL,
+LIST = """<!doctype html><meta charset=utf-8><title>3 drafts</title>""" + STYLE + """<h1>Drafts</h1><p>Three old drafts.</p>
+<button onclick="if (confirm('Delete 3 drafts for good?')) document.title = '0 drafts'">Clean up</button>
+<button onclick="document.title = 'Deleted'">Delete drafts</button>"""
+
+MORE = {"/drafts": LIST, "/shop": SHOP, "/form": FORM, "/mail": MAIL,
         "/thanks": "<!doctype html><meta charset=utf-8><title>Sent</title>" + STYLE + "<h1>Thank you</h1><p>We got it.</p>"}
 ASK = """<!doctype html><meta charset=utf-8><title>Meeting</title><body style="font:16px/2 -apple-system;padding:40px">
 <h1>Meeting</h1><button onclick="ask({video:true,audio:true})">Camera and microphone</button>

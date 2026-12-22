@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+Stage 2C: AI that acts.
+
+- AI clicks, types and fills in forms, within what the permission button allows: **Read only**, **Ask before acting**, **Auto** (the default) or **Full access for this task**, which is only given for the sites you pick and ends with the task
+- A card asks before AI buys, sends, posts, deletes, downloads, signs in or changes an account. It names the site and the button. A question the page itself asks, such as "Delete 3 drafts?", comes as a card too
+- After reading a site where you are signed in, AI asks before it takes anything from there to another site
+- A site you always allow shows in Settings at once, and can be removed there
+
 Stage 2B: AI that moves around.
 
 - AI opens and reads pages behind the page in view, in a group named after the task. **Watch** goes where it is, scrolling or another tab ends watching, and a click or a key on its page pauses it until **Let AI continue**

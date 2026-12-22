@@ -12,6 +12,8 @@ final class PageWatch: PageGuardian {
     var allowed: [URL] = []
     /// The page waits for the person right now.
     private(set) var isAsking = false
+    /// The page stands still until its own question is answered. No script runs in it, so nothing may wait for one.
+    private(set) var isStanding = false
     /// Called once when the page begins to ask.
     var didAsk: (() -> Void)?
     /// What the page said by itself, for the AI's next look.
@@ -45,6 +47,8 @@ final class PageWatch: PageGuardian {
     func page(_ page: any PageEngine, asks question: String) async -> Bool? {
         guard hands.holds(tab, for: chat) else { return nil }
         messages.append("The page asked “\(question.prefix(200))”.")
+        isStanding = true
+        defer { isStanding = false }
         return await ask { await hands.may(.asks(question), in: tab, for: chat) }
     }
 

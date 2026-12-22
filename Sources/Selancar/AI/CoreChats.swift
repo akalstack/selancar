@@ -358,6 +358,8 @@ final class CoreChats {
                 hands.didEnd(core)
                 controller.didEnd(id, ending)
             case .question(let question): controller.didAsk(id, question)
+            // The answer may be one that Settings lists.
+            case .questionClosed: center.readSettings()
             default: break
             }
         }

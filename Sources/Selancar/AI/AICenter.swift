@@ -67,6 +67,7 @@ final class AICenter {
     private(set) var apis: [ApiConnection] = []
     private(set) var logins: [Login] = []
     private(set) var settings: AiSettings?
+    @ObservationIgnored private var settingsWork: Task<Void, Never>?
     /// Why the core could not be opened.
     private(set) var failure: String?
 
@@ -151,16 +152,33 @@ final class AICenter {
         looking = []
     }
 
-    func browsingChanged() { changeSettings { $0.browsingOn = shell.ai.isOn(.browsing) } }
+    func browsingChanged() {
+        let isOn = shell.ai.isOn(.browsing)
+        changeSettings { $0.browsingOn = isOn }
+    }
 
     // MARK: Settings
 
-    func changeSettings(_ body: (inout AiSettings) -> Void) {
+    /// The core changes them too, when a card is answered with "Always on this site". So each change
+    /// starts from what the core has now, one after the other.
+    func changeSettings(_ body: @escaping (inout AiSettings) -> Void) {
         guard var next = settings else { return }
         body(&next)
         guard next != settings else { return }
         settings = next
-        Task { try? await engine?.changeSettings(new: next) }
+        readSettings(after: body)
+    }
+
+    func readSettings(after body: ((inout AiSettings) -> Void)? = nil) {
+        settingsWork = Task { [last = settingsWork] in
+            await last?.value
+            guard let engine, var fresh = try? await engine.settings() else { return }
+            if let body {
+                body(&fresh)
+                try? await engine.changeSettings(new: fresh)
+            }
+            if self.engine != nil { settings = fresh }
+        }
     }
 
     /// Who answers in a new chat.

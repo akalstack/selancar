@@ -210,7 +210,8 @@ final class BrowserHands {
                 signedIn: await url.async { await signIns.isSignedIn($0, in: engine) } ?? false, private: false)
         }
         var said = said
-        if said == nil {
+        // Without its word, a site counts as one where the person is signed in.
+        if said == nil, !works.values.contains(where: { $0.watches[id]?.isStanding == true }) {
             said = try? await page.run(PageScript.facts, ["ids": "[]"]).async { try await PageReader.page($0) }
         }
         let now = said.flatMap { URL(string: $0.url) } ?? url

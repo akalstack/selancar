@@ -211,6 +211,89 @@ extension AppTests {
             await finish()
         }
 
+        // MARK: Acting
+
+        private func run(_ script: String, in tab: TabID) async throws -> String? {
+            try await (page(tab)!.engine as! any PageActions).run(script, [:])
+        }
+
+        /// Answers every card with the first of these that it offers.
+        private func done(answering answers: String...) async throws -> [String] {
+            var cards: [String] = []
+            try await until("the end") {
+                if chat.needsAnswer, case .request(let request) = chat.entries.last?.content, request.answer == nil {
+                    cards.append(request.text)
+                    #expect(answers.contains { request.options.contains($0) }, "\(request)")
+                    if let answer = answers.first(where: request.options.contains) { shell.chats?.answer(answer, for: chat.id) }
+                    try? await Task.sleep(for: .milliseconds(60))
+                }
+                return !chat.isRunning
+            }
+            return cards
+        }
+
+        @Test func `it fills in a form, and asks before it is sent`() async throws {
+            let tab = try await open("form")
+            try await ai.will(
+                .call("read_page", [:]), .call("type_text", ["element": "City", "text": "Uluwatu"]),
+                .call("choose_option", ["element": "Board", "option": "Longboard"]),
+                .call("choose_option", ["element": "With lunch", "option": "on"]),
+                .call("type_text", ["element": "Wishes", "text": "Small waves\nplease"]), .call("click", ["element": "Send"]),
+                .say("Filled in."))
+            try await ask("Book the course")
+            let cards = try await done(answering: "Don’t allow")
+            #expect(cards.count == 1, "\(cards)")
+            let values = try await run(
+                "const f = document.forms[0]; return [f.city.value, f.board.value, f.lunch.checked, f.wishes.value].join('|')",
+                in: tab)
+            #expect(values == "Uluwatu|Longboard|true|Small waves\nplease")
+            #expect(await title(tab) == "Surf course")
+            await finish()
+        }
+
+        @Test func `Ask before acting asks once for each site, and Always is remembered`() async throws {
+            let tab = try await open("shop")
+            for round in 0..<2 {
+                try await ai.will(.call("read_page", [:]), .call("click", ["element": "Add to cart"]), .say("Added."))
+                if round == 1 { shell.newChat() }
+                try await ask("Add the wax", mode: .askBeforeActing)
+                let cards = try await done(answering: "Always on this site")
+                #expect(cards.count == (round == 0 ? 1 : 0), "\(cards)")
+            }
+            #expect(try await run("return String(document.getElementById('cart').hidden)", in: tab) == "false")
+            try await until("the list in Settings") { shell.center?.settings?.alwaysAllowedSites.count == 1 }
+            await finish()
+        }
+
+        @Test func `Full access deletes without asking, but still asks before it pays, and ends with the task`() async throws {
+            let drafts = try await open("drafts")
+            shell.toggleAssistant(from: .keyboard)
+            shell.pick(Permission.fullAccess)
+            #expect(shell.picker.fullAccess?.chosen.isEmpty == true, "Nothing is chosen for the person")
+            let sites = shell.picker.fullAccess?.sites ?? []
+            shell.picker.fullAccess?.chosen = Set(sites)
+            shell.confirmFullAccess()
+            #expect(shell.permission == .fullAccess)
+            try await ai.will(.call("read_page", [:]), .call("click", ["element": "Delete drafts"]), .say("Gone."))
+            shell.ask("Delete my drafts")
+            let cards = try await done(answering: "Don’t allow")
+            #expect(cards.isEmpty, "\(cards) \(sites) \(chat.entries.map(\.content))")
+            #expect(await title(drafts) == "Deleted")
+            try await until("the end of Full access", seconds: 3) { chat.fullAccess == nil }
+            await finish()
+        }
+
+        @Test(arguments: [("Don’t allow", "3 drafts"), ("Allow once", "0 drafts")])
+        func `a question of the page is a question for the person`(answer: String, title expected: String) async throws {
+            let tab = try await open("drafts")
+            try await ai.will(.call("read_page", [:]), .call("click", ["element": "Clean up"]), .say("All right."))
+            try await ask("Clean up")
+            let cards = try await done(answering: answer)
+            #expect(!cards.isEmpty)
+            #expect(await title(tab) == expected, "\(cards)")
+            await finish()
+        }
+
         // MARK: At any moment
 
         @Test func `it stops at once`() async throws {

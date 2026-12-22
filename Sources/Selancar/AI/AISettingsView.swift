@@ -185,10 +185,13 @@ private struct Permissions: View {
     var body: some View {
         let sites = center.settings?.alwaysAllowedSites ?? []
         Section {
-            SwitchRow(
-                title: "Search my history", detail: "AI asks the first time it needs it",
-                isOn: center.settings?.historyAllowed ?? false
-            ) { isOn in center.changeSettings { $0.historyAllowed = isOn } }
+            // Like a site, it is only ever allowed on a card.
+            if center.settings?.historyAllowed == true {
+                LabeledContent("Search my history") {
+                    Button("Remove") { center.changeSettings { $0.historyAllowed = false } }
+                        .accessibilityLabel("Stop AI from searching my history")
+                }
+            }
             ForEach(sites, id: \.self) { site in
                 LabeledContent(site) {
                     Button("Remove") { center.changeSettings { $0.alwaysAllowedSites.removeAll { $0 == site } } }
@@ -199,8 +202,10 @@ private struct Permissions: View {
         } header: {
             Text("What AI may do without asking")
         } footer: {
-            Text("Sites come here when you choose “Always on this site”. Buying, sending and deleting still ask.")
-                .modifier(SettingsFooter())
+            Text(
+                "Sites come here when you choose “Always on this site”, and your history once you allow it. Buying, sending and deleting still ask."
+            )
+            .modifier(SettingsFooter())
         }
         Section {
             LabeledContent("Chats on this Mac") {
