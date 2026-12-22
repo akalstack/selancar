@@ -12,7 +12,7 @@ Selancar means surfing. The mark is two drops gliding around each other, and the
 | Wave | A wave rises around a resting sun. | The clearest picture of surfing, and the most its own. | No link to the initial. |
 | Circle | A flowing S completes a round world. | The most readable S. | An S in a circle is a common idea. |
 
-Each is in `directions/` as a flat mark, a flat icon, a layered `.icon` and a 1024 px render. Earlier sketches and variants are in `explorations/`.
+Each is in `directions/` as a flat mark, a flat icon, a layered `.icon` and a 1024 px render. Earlier sketches are in git history: `git show --stat 6cdba20:design/logo/explorations`.
 
 ## Geometry
 
