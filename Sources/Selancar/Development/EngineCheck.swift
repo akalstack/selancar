@@ -25,7 +25,7 @@ final class EngineCheck {
     private let shell: ShellModel
     private let window: BrowserWindow
     private let output: URL
-    private let pages: URL
+    let pages: URL
     private var report: Report
 
     static func start(shell: ShellModel, window: BrowserWindow, output: URL, pages: URL) {
@@ -42,8 +42,8 @@ final class EngineCheck {
         report = Report(engine: "\(type(of: shell.store.space.engine))", architecture: MotionBench.architecture)
     }
 
-    private var store: BrowserStore { shell.store }
-    private var page: PageModel { store.activePage! }
+    var store: BrowserStore { shell.store }
+    var page: PageModel { store.activePage! }
 
     /// Leaves a hidden tab alone until Chromium's own Memory Saver unloads it, which takes two hours:
     ///   Selancar --watch-memory-saver <report.json>
@@ -79,7 +79,8 @@ final class EngineCheck {
         let parts: [(String, () async -> Void)] = [
             ("loading", loading), ("history", history), ("data", siteData), ("failures", failures), ("input", input),
             ("resizing", resizing),
-            ("windows", windows), ("control", control), ("crash", crash), ("hidden", hiddenControl), ("sleeping", sleeping),
+            ("windows", windows), ("control", control), ("actions", actions), ("crash", crash), ("hidden", hiddenControl),
+            ("sleeping", sleeping),
             ("tabs", manyTabs), ("extensions", tabExtension), ("blocker", adBlocker),
         ]
         // `--parts input,crash` runs only these, after the first page has loaded.
@@ -583,7 +584,7 @@ final class EngineCheck {
 
     // MARK: Helpers
 
-    private func show(_ path: String) async {
+    func show(_ path: String) async {
         page.engine.load(pages.appending(path: path))
         await pause(0.1)
         _ = await wait { !self.page.isLoading && self.page.url?.path() == "/\(path)" && self.page.title != "" }
@@ -591,7 +592,7 @@ final class EngineCheck {
         await page.engine.didRenderCurrentSize()
     }
 
-    private func check(_ name: String, _ isFine: Bool, _ detail: String = "") {
+    func check(_ name: String, _ isFine: Bool, _ detail: String = "") {
         report.checks.append(Check(name: name, isFine: isFine, detail: detail))
         print(isFine ? "ok      " : "FAILED  ", name, detail.isEmpty ? "" : "(\(detail))")
         fflush(stdout)
@@ -601,7 +602,7 @@ final class EngineCheck {
         report.milliseconds[name] = (CACurrentMediaTime() - start) * 1000
     }
 
-    private func wait(_ seconds: Double = 8, until isDone: () -> Bool) async -> Bool {
+    func wait(_ seconds: Double = 8, until isDone: () -> Bool) async -> Bool {
         let end = CACurrentMediaTime() + seconds
         while !isDone() {
             guard CACurrentMediaTime() < end else { return false }
@@ -610,7 +611,7 @@ final class EngineCheck {
         return true
     }
 
-    private func pause(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds), tolerance: .zero) }
+    func pause(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds), tolerance: .zero) }
 
     private func key(_ letter: String, _ code: UInt16, _ modifiers: NSEvent.ModifierFlags = []) {
         for type in [NSEvent.EventType.keyDown, .keyUp] {

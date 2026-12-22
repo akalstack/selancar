@@ -20,7 +20,7 @@ Not run here. It is what a released Selancar needs (`is_official_build = true`, 
 This Mac has 16 GB, less than the 20 GB for one link alone. An official build here would depend on heavy swapping, on an internal disk that has only a few GB free. Plan a machine with at least 32 GB for it, for both architectures.
 
 ## Where it stands
-**Measured:** a real Chromium tab runs in Selancar's Swift window on Apple silicon, through our own bridge. All 66 checks of `scripts/check-engine.sh` pass in one run: loading, back, forward, reload, stop, title, address, icon, typing, clicking, scrolling, resizing, pictures of a page, tabs, page control, a hidden page, sleeping, crash recovery and two extensions. The WebKit engine passes its 29.
+**Measured:** a real Chromium tab runs in Selancar's Swift window on Apple silicon, through our own bridge. All 85 checks of `scripts/check-engine.sh` pass in one run: loading, back, forward, reload, stop, title, address, icon, typing, clicking, scrolling, resizing, pictures of a page, tabs, page control, everything AI needs, a hidden page, sleeping, crash recovery and two extensions. The WebKit engine passes its 29.
 
 Still to come: motion, the main thread while pages load, the update to a newer Chromium, and Intel.
 
@@ -31,11 +31,11 @@ Still to come: motion, the main thread while pages load, the update to a newer C
 | Our code and patches on top | About 1 minute |
 | Build folder | 8 GB |
 | `Selancar.app` with Chromium | 583 MB for one architecture, of which Chromium is 557 MB. Without it: 29 MB for both |
-| Changes to Chromium | 10 small patches. Everything else is in our own folder |
+| Changes to Chromium | 16 small patches with 64 changed lines together. Everything else is in our own folder |
 
 Things that cost time and are worth knowing:
 - **Chromium builds without Google's name switch on Google's running experiments.** One of them keeps the process of a closed page for another 23 seconds, so closing a tab seemed to free nothing. `disable_fieldtrial_testing_config = true` turns them all off. In the runs after that the app used less memory, and a hidden page came into view in about 20 ms instead of 168 ms.
-- **About 60 places in Chromium ask for Chrome's own window directly**, and many of them end the app when it is another one. Nearly all belong to buttons and bubbles that we do not have. The ones that touch normal tabs are handled: the page after a crash, the side panel and short messages. This is the first place to look after every update.
+- **About 60 places in Chromium ask for Chrome's own window directly**, and many of them end the app when it is another one. Nearly all belong to buttons and bubbles that we do not have. The ones that touch normal tabs are handled: the page after a crash, the side panel and short messages. Any question for a permission, even only for a second download, ended the app this way until the bridge asked our own cards instead. This is the first place to look after every update.
 - Chromium ends the app in its own way and never asks an app delegate. One patch asks the interface first, so open tabs are saved also when the Dock or macOS ends the app.
 - Chromium does not allow changes to its tabs while it makes or reports one. The bridge puts such changes off to the next turn of the main loop.
 - Chromium drops clicks and keys until a page has drawn for the first time.
@@ -89,11 +89,20 @@ The motion bench now writes down every moment the main thread cannot draw, and h
 
 Still to check in a recording: that no blank frame shows when it comes into view.
 
+## AI in Chromium pages
+**Measured:** Selancar's own AI core, with a pretend AI, filled in a form in a Chromium page. In a shop it opened a tab of its own that was not in view, pressed **Add to cart**, showed the card before **Buy now**, and bought only after **Allow once**. The check covers each part, and WebKit passes the same ones:
+- Our scripts run in a world of their own that the page cannot see. They can wait, and their errors come back. Chromium's official call for this does not wait for a result, which one changed line adds.
+- While AI works in a page, the page asks before it goes to another address, follows a redirect, opens a window or starts a download, and waits for the answer. Its own questions and messages go to AI as well.
+- Pages that Chromium would load ahead are turned off for such a page, because they would leave without a question.
+- The bridge says which cookies a site has, never their values.
+
+A script that AI runs counts as an action of the person, as in WebKit. Without that Chromium blocks new windows.
+
 ## Known gaps
 What the shell got for WebKit meanwhile and the bridge does not answer yet. Everything else of the app works, these just do nothing with Chromium. The table in [the Stage 1 findings](stage-1-findings.md#what-changes-with-chromium) says what Chromium should bring for each:
 - Find in page, zoom, printing, and coming back to the same place in the history after a restart (the tab itself comes back)
-- Permissions and downloads: Chromium handles them in its own way and not through our cards and lists
-- Reading and using pages with AI (`PageActions`)
+- Downloads: Chromium handles them in its own way and not through our list
+- Permissions other than camera, microphone, location and notifications, such as reading the clipboard, are refused without a question. A yes to notifications stays in Chromium until site data is cleared
 - A link that leaves an App opens in the same tab and not in a tab of its own
 
 About windows and profiles:

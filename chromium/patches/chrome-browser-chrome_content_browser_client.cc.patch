@@ -1,0 +1,22 @@
+diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
+index 1289aceab0..2610acdc5e 100644
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -434,6 +434,7 @@
+ #include "sandbox/policy/mojom/sandbox.mojom.h"
+ #include "sandbox/policy/switches.h"
+ #include "services/metrics/public/cpp/ukm_source_id.h"
++#include "selancar/hooks.h"
+ #include "services/network/public/cpp/features.h"
+ #include "services/network/public/cpp/is_potentially_trustworthy.h"
+ #include "services/network/public/cpp/network_switches.h"
+@@ -5811,6 +5812,9 @@ void ChromeContentBrowserClient::RemovePresentationObserver(
+ void ChromeContentBrowserClient::CreateThrottlesForNavigation(
+     content::NavigationThrottleRegistry& registry) {
+   CreateAndAddChromeThrottlesForNavigation(registry);
++  if (const auto add = selancar::GetHooks().add_throttles) {
++    add(registry);
++  }
+ }
+ 
+ void ChromeContentBrowserClient::CreateThrottlesForCommitWithoutUrlLoader(

@@ -1,0 +1,66 @@
+import CSelancarBridge
+import Foundation
+import SelancarEngine
+
+extension ChromiumPage: PageActions {
+    func run(_ script: String, _ values: [String: any Sendable]) async throws -> String? {
+        let names = values.keys.sorted().joined(separator: ", ")
+        let given = String(decoding: try JSONSerialization.data(withJSONObject: values), as: UTF8.self)
+        // What the script throws comes back as text too, so it can be told from a page that went away.
+        let source = """
+            (async () => { try {
+              const text = await (async ({\(names)}) => {
+            \(script)
+              })(\(given));
+              return JSON.stringify({text: typeof text === 'string' ? text : null});
+            } catch (error) { return JSON.stringify({error: String(error)}); } })()
+            """
+        let said = try await answer { bridge.page_run(id, source, $0, $1) }
+        let result = try JSONDecoder().decode(ScriptResult.self, from: Data(said.utf8))
+        if let error = result.error { throw PageScriptError(message: error) }
+        return result.text
+    }
+
+    func cookies(for url: URL) async -> [PageCookie] {
+        guard let host = url.host()?.lowercased(), let list = try? await answer({ bridge.cookies_list(host, $0, $1) }),
+            let found = try? JSONDecoder().decode([Cookie].self, from: Data(list.utf8))
+        else { return [] }
+        return found.map { PageCookie(name: $0.name, isHTTPOnly: $0.httpOnly) }
+    }
+
+    /// Chromium holds the page until it has an answer.
+    func asked(_ question: UInt64, _ kind: SelancarQuestion, url: URL?, text: String) {
+        Task {
+            var answer = SELANCAR_ANSWER_NONE
+            if kind == SELANCAR_QUESTION_PERMISSION {
+                let wanted = text.split(separator: ",").compactMap { PagePermission(rawValue: String($0)) }
+                let mayUse = if let url, let delegate { await delegate.page(self, asksFor: wanted, site: url) } else { false }
+                answer = mayUse ? SELANCAR_ANSWER_YES : SELANCAR_ANSWER_NO
+            } else if let guardian {
+                switch (kind, url) {
+                case (SELANCAR_QUESTION_ALERT, _): answer = guardian.page(self, says: text) ? SELANCAR_ANSWER_YES : answer
+                case (SELANCAR_QUESTION_CONFIRM, _):
+                    if let said = await guardian.page(self, asks: text) {
+                        answer = said ? SELANCAR_ANSWER_YES : SELANCAR_ANSWER_NO
+                    }
+                case (SELANCAR_QUESTION_DOWNLOAD, let url?):
+                    answer = await guardian.page(self, mayDownload: url, name: text) ? SELANCAR_ANSWER_YES : SELANCAR_ANSWER_NO
+                case (_, let url?): answer = await guardian.page(self, mayOpen: url) ? SELANCAR_ANSWER_YES : SELANCAR_ANSWER_NO
+                // An address that cannot be read cannot be judged.
+                default: answer = SELANCAR_ANSWER_NO
+                }
+            }
+            bridge.page_answer(question, answer)
+        }
+    }
+}
+
+private struct ScriptResult: Decodable {
+    var text: String?
+    var error: String?
+}
+
+private struct Cookie: Decodable {
+    var name: String
+    var httpOnly: Bool
+}

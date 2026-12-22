@@ -1,7 +1,6 @@
 // Copyright 2026 akalstack
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "selancar/bridge/clear_data.h"
 #include "selancar/bridge/engine.h"
 
 #include <algorithm>
@@ -40,6 +39,7 @@
 #include "selancar/bridge/extension_buttons.h"
 #include "selancar/bridge/page.h"
 #include "selancar/bridge/page_control.h"
+#include "selancar/bridge/site_data.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 
@@ -139,6 +139,10 @@ const SelancarEngine kTable = {
         [](double since, const char* site, SelancarTextDone done, void* context) {
           ClearData(Engine::Get().profile(), since, site, done, context);
         },
+    .cookies_list =
+        [](const char* host, SelancarTextDone done, void* context) {
+          ListCookies(Engine::Get().profile(), host, done, context);
+        },
     .page_snapshot =
         [](SelancarPageID id, SelancarImageDone done, void* context) {
           if (Page* page = Engine::Get().Find(id)) {
@@ -187,6 +191,17 @@ const SelancarEngine kTable = {
             control->Click(element, done, context);
           }
         },
+    .page_run =
+        [](SelancarPageID id, const char* script, SelancarTextDone done, void* context) {
+          if (Page* page = Engine::Get().Find(id)) {
+            page->Run(script, done, context);
+          } else {
+            done(context, false, "The page is closed.");
+          }
+        },
+    .page_guard = [](SelancarPageID id,
+                     bool on) { WithPage(id, [&](Page& page) { page.SetGuarded(on); }); },
+    .page_answer = &Page::Answer,
     .extensions_visit =
         [](SelancarExtensionVisitor visitor, void* context) {
           if (ExtensionButtons* buttons = Engine::Get().extensions()) {
