@@ -68,6 +68,12 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 Several tabs side by side in one window, such as a document beside a video, or shops to compare.
 
 - **Start it:** drag a tab onto the left, right, top or bottom of a page, and a soft highlight shows where it lands. Or select tabs and choose **Open side by side**, Option-click a link, or use the command bar.
+- **Drag and drop throughout:**
+  - Drop a tab from the list, the top bar or another window, or a link from a page.
+  - The pages make room while the tab is still held, so the result is visible before letting go. Escape cancels.
+  - Drag a page by the small handle at its top to swap places, or back to the tab list to take it out.
+  - Dropping a tab on the middle of a page changes nothing, so a split is never made by accident.
+  - Every drag also has a menu item and a shortcut, for people who do not use a mouse.
 - **Two to four pages:** two or three in a row, or four in a grid. If the window is too narrow, Selancar says so instead of making pages unusably small.
 - **Resize:** drag the line between pages. Double-click it to make them equal.
 - **One is active:** a thin blue line shows which page the address bar, the keyboard and AI chat follow. Clicking a page makes it active.
