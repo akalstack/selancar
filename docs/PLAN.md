@@ -508,6 +508,11 @@ There are two ways to connect an AI. The chat looks and works the same with both
 - **AI apps:** Selancar uses the app's own login and never reads or stores it. The app's own file and shell tools are turned off. An app where that cannot be done reliably is not offered.
 - **OpenCode:** used in the same way, with the models and logins the person set up there.
 - **How an API works:** Selancar sends the chat, the shared page text and the list of allowed browser actions. The model answers with text or asks for an action, such as "open this link". Selancar checks the permission, does it, sends back the result, and repeats until the task is done, stopped, or at its step limit.
+- **Our own agent loop:** a small one in the Rust core, built for browsing only. It works with Ollama alone, and needs no Claude Code, Codex or OpenCode.
+  - It keeps the task's goal and a short list of what was done, and drops old page text, so long tasks fit a small model's memory.
+  - Pages are given as short text with numbered links, buttons and fields, so the model answers "click 12" instead of guessing.
+  - A wrong or unreadable answer is returned once with the reason. After repeated mistakes, or the same step again and again, it stops and asks the person.
+  - Ollama is told how much text to keep in memory, because its default can be too small for web pages.
 - **One general connection, not one for each app:** most local apps and many online ones offer the same OpenAI-style API. The Anthropic-style API is supported too. New apps then work without a Selancar update.
 - **Adding one:** Settings, **Add a model**. Known local apps are listed by name when they are running. For others: name, address and, if needed, a key. **Test** checks the connection, finds the models, and tries a small action and a picture.
 - **What works is shown:** a model that cannot use actions gets chat and summaries only, and says so. Long pages are shortened to fit small models.
