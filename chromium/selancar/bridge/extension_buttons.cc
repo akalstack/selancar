@@ -83,7 +83,7 @@ class ExtensionPopup : public extensions::ExtensionView {
     }
     is_open_ = true;
     const SelancarClient& client = Engine::Get().client();
-    client.popup_opened(client.context, id_.c_str(), native::ToPointer(GetNativeView()),
+    client.popup_opened(client.context, id_.c_str(), native::Hand(GetNativeView()),
                         size_.width(), size_.height());
     // The frame that loaded can be another one than the first, and sizes from before it is in a
     // window do not count.

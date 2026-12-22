@@ -22,6 +22,8 @@ final class PageHostView: SurfaceView {
     let handle: PaneHandle
     private var page: (any PageEngine)?
     private var sizing = PageSizing()
+    /// The page that was here before. It stays on top until the new one has drawn, or an empty frame shows between them.
+    private var leaving: NSView?
     private let cover = SnapshotView()
     /// Goes up with every new size or page, so late snapshot work can tell that it is outdated.
     private var generation = 0
@@ -134,8 +136,39 @@ final class PageHostView: SurfaceView {
             view.isHidden = model?.failure != nil
             content.addSubview(view, positioned: .below, relativeTo: cover)
         }
-        // Only while it is still here: another part of the window may show it already.
-        if previous?.view.superview === content { previous?.view.isHidden = true }
+        swap(previous?.view)
+    }
+
+    private func swap(_ previous: NSView?) {
+        // After quick switches the page on top is still an older one. Those in between have never been seen.
+        let top = leaving ?? previous
+        if previous !== top { hide(previous) }
+        leaving = nil
+        guard let page, !page.view.isHidden, let top, top !== page.view, top.superview === content, !top.isHidden else {
+            return hide(top)
+        }
+        leaving = top
+        content.addSubview(top, positioned: .below, relativeTo: cover)
+        let generation = generation
+        func isDrawn() {
+            guard leaving === top, self.page === page || generation == self.generation else { return }
+            leaving = nil
+            hide(top)
+        }
+        Task {
+            await page.didRenderCurrentSize()
+            isDrawn()
+        }
+        // A page that is slow to draw is still the one that was asked for.
+        Task {
+            try? await Task.sleep(for: .milliseconds(150))
+            isDrawn()
+        }
+    }
+
+    /// Only while it is still here: another part of the window may show it already.
+    private func hide(_ view: NSView?) {
+        if let view, view !== page?.view, view.superview === content { view.isHidden = true }
     }
 
     // MARK: Laying out the page

@@ -637,6 +637,23 @@ final class MotionBench {
             await pause(4.5)
             check("slow page finished", store.activePage?.isLoading == false)
         }
+        // Real sites, all at once, while the window moves: "--sites https://example.com,https://example.org"
+        guard let sites = LaunchOptions.value(after: "--sites")?.split(separator: ",").compactMap({ URL(string: String($0)) })
+        else { return }
+        await scene("Sites load while things move") { _ in
+            for site in sites { store.open(site, from: .keyboard) }
+            for _ in 0..<5 {
+                click(layout.sidebarButton.center)
+                moves.append([CACurrentMediaTime(), CACurrentMediaTime() + 0.5])
+                await pause(0.7)
+                click(layout.assistantButton.center)
+                moves.append([CACurrentMediaTime(), CACurrentMediaTime() + 0.5])
+                await pause(0.7)
+            }
+            await pause(2)
+            let loaded = sites.filter { site in store.tabs.tabs.contains { $0.url?.host() == site.host() && !$0.title.isEmpty } }
+            check("sites have a title", loaded.count >= sites.count / 2)
+        }
     }
 
     private func idle() async {

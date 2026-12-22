@@ -313,6 +313,8 @@ enum Rehearsal {
                 for child in layer.sublayers ?? [] { walk(child, path) }
             }
             if let layer = window.contentView?.superview?.layer { walk(layer, "") }
+        // Opens a tab without going there.
+        case "background": if let url = URL(string: value) { shell.store.open(url, activate: false, from: .keyboard) }
         case "quit":
             quit()
             await pause(3)

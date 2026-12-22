@@ -14,8 +14,12 @@ struct NativeWebKeyboardEvent;
 // Everything that differs per operating system. The rest of the bridge knows only these.
 namespace selancar::native {
 
-// Native views and windows cross the C interface as plain pointers.
-void* ToPointer(gfx::NativeView view);
+// Native views and windows cross the C interface as plain pointers. From here on the interface hides
+// and shows the view.
+void* Hand(gfx::NativeView view);
+
+// Whether the picture of the page has arrived in its view. The page has drawn it a moment earlier.
+bool HasPicture(gfx::NativeView view);
 
 // Keeps `anchor`, an invisible window of Chromium's own, exactly over the interface's window.
 void AttachAnchor(gfx::NativeWindow anchor, void* interface_window);
