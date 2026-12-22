@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help core core-check dev build test check lint format bench demo clean
+.PHONY: help core core-check dev build test check lint format bench memory demo clean
 
 help: ## Show this list
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/^([a-z-]+):.*## (.*)/  make \1|\2/' | column -t -s '|'
@@ -30,6 +30,9 @@ format: ## Fix the code style
 
 bench: build ## Play every movement and measure the frame timing
 	scripts/bench.sh full release --metronome
+
+memory: ## Measure how much memory 100 sleeping tabs give back. Needs build/Selancar.app
+	@sh scripts/memory.sh
 
 demo: ## Serve local test pages on http://127.0.0.1:8124
 	python3 Tools/demo/server.py

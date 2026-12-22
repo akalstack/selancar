@@ -9,6 +9,19 @@ Stage 2C: AI that acts.
 - After reading a site where you are signed in, AI asks before it takes anything from there to another site
 - A site you always allow shows in Settings at once, and can be removed there
 
+Stage 1B: the everyday browser.
+
+- Tabs, groups, split views and pinned tabs are back after quitting or a crash. Only the page in view loads, the others sleep until they are clicked. If Selancar closes twice in a row right after starting, that page stays asleep too
+- Several windows. A private window keeps no history, cookies or searches, and AI is off in it until you turn it on there
+- Profiles, such as Personal and Work, each with its own logins, history, bookmarks, permissions and windows
+- History with search, and deleting single pages, a site, the last hour or everything. Bookmarks with folders. Both are in the command bar and in the new Library window
+- Downloads with progress in the toolbar, stop, show in Finder, and a list in the Library
+- Find in page, zoom that each site remembers, print and full screen
+- Sites ask for camera, microphone and location in a small card. What you chose is listed in Settings and can be changed there
+- Sleeping tabs: Light, Balanced, Maximum or off, sites that always stay awake, and **Sleep Tab** by hand. A sleeping tab wakes with a picture and at the same scroll position
+- Import in setup is real: bookmarks, history and open tabs from Chrome, Edge, Brave, Vivaldi and Opera, and with an exported file from Safari, Firefox and others. **Keep up to date from Chrome** is optional
+- New Settings pages for privacy and profiles
+
 Stage 2B: AI that moves around.
 
 - AI opens and reads pages behind the page in view, in a group named after the task. **Watch** goes where it is, scrolling or another tab ends watching, and a click or a key on its page pauses it until **Let AI continue**

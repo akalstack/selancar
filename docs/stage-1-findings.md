@@ -1,8 +1,8 @@
 # Stage 1 findings
 
-Stage 1 is built in parts. This file starts with part 1A, tabs and layout. Written on 23 December 2026.
+Stage 1 is built in parts. Part 1A is tabs and layout, part 1B is what a browser needs every day. Written on 23 December 2026.
 
-**In short:** selecting, groups, split view for up to four pages, the sidebar that slides out, the layout choices, the command bar and Apps with unread counts all work with the temporary WebKit engine. **Not proven yet:** how it feels in the hand, and VoiceOver by ear.
+**In short:** selecting, groups, split view for up to four pages, the sidebar that slides out, the layout choices, the command bar and Apps with unread counts all work with the temporary WebKit engine. So do restoring after a restart, history, bookmarks, downloads, private windows, profiles, sleeping tabs and import. **Waits for Chromium:** passwords, extensions and notifications. **Not proven yet:** how it feels in the hand, VoiceOver by ear, and import from a real Chrome.
 
 ## 1A: choices made
 
@@ -91,8 +91,77 @@ Release build, load 25 on 10 cores, display at 60 Hz:
 - **Real sites with unread counts**, and real websites that take dropped links themselves.
 - **macOS 14 to 26, and Intel Macs.**
 
-## For 1B
+## 1B: choices made
 
-- `TabList` holds tabs, groups and splits, and can be written to disk and read back. Nothing is saved yet.
-- `activity()` is the check to ask before a tab sleeps.
-- Tabs in Earlier are good candidates to sleep first.
+Again nobody was asked. All of these are easy to change.
+
+| Choice | Why |
+| --- | --- |
+| After a crash everything comes back by itself, with a short note | A question would only be one more click |
+| After two crashes in a row, the page that was in view stays asleep behind a new tab | It may be the page that causes them |
+| A window with only an empty new tab is not restored | There is nothing in it |
+| History keeps one row for each page, with the last visit | Short lists and fast search. "Clear the last hour" removes pages that were last seen in that hour |
+| Deleted history is also overwritten in the file | Deleted should mean gone |
+| Each profile has its own window. A small letter in the toolbar shows which one, once there are two | Work and personal logins never mix in one window |
+| A private window uses the bookmarks of its profile, and downloaded files stay | Both are things the person saves on purpose. The new tab says so |
+| AI is off in a private window, until **Use AI in This Window**. That chat is gone when the window closes | Private means that nothing is sent anywhere by surprise |
+| AI is in one window at a time, and moves by command, in Settings, or when its window closes | Two AI cores would write over each other's chats |
+| Zoom and permissions belong to a site, not to a page | It is what people expect |
+| What was deleted in Selancar stays deleted when Chrome is followed | Otherwise it would come back every hour |
+| Following Chrome brings bookmarks and history, never open tabs | Tabs that appear by themselves would be a surprise |
+| Password import is not there | Passwords come with Chromium |
+
+## What changes with Chromium
+
+The shell only talks to `PageEngine` and `BrowserEngine`. These parts were added in 1B, with what WebKit does now and what Chromium should bring:
+
+| Part | With WebKit now | With Chromium |
+| --- | --- | --- |
+| `savedState`, `restore` | WebKit's own state, with the scroll position | Chromium's navigation entries |
+| Sleeping | The page is closed. A picture and its state are kept | Discarding tabs, as Memory Saver does. `SleepPlan` still chooses which |
+| `memoryUse` | The size of the page's process | Chromium's own numbers |
+| `find` | Search and mark, and a count by a script | Chromium counts and says which one is in view |
+| `zoom` | Kept by Selancar for each site | Chromium keeps it for each site, so our list can go |
+| Permissions | Camera, microphone and, on macOS 27, location. Kept by Selancar | Chromium asks for all of them and keeps the answers. Our card stays |
+| Notifications | Not possible: WebKit offers them to Safari only | Chromium's, shown by macOS |
+| Downloads | Started and stopped. No pause, and none go on after quitting | Pause, continue, and its warnings about dangerous files |
+| Profiles | A data store for each profile, and one in memory for private windows | Chromium's profiles and its incognito |
+| Passwords and extensions | Not built | Chromium's own |
+| Printing | WebKit and the print window of macOS | Chromium's preview, or the same window |
+
+History, bookmarks, the session and import stay ours: they work the same with every engine, and the command bar needs them.
+
+## Memory of 100 tabs
+
+`make memory` opens 100 local pages, lets all but one sleep and adds up what Activity Monitor counts.
+
+| | App | Page processes | Together |
+| --- | --- | --- | --- |
+| 100 tabs awake | 64 MB | 1321 MB in 101 | 1385 MB |
+| 100 tabs asleep | 60 MB | 0 | 60 MB |
+
+- 100 tabs fell asleep in 2.7 seconds.
+- **These pages are very light**, about 13 MB each. Real sites often need ten times as much, so they would give back more. The comparison with Chrome waits for the Chromium engine.
+- Measured with a debug build.
+
+## Problems found on the way in 1B
+
+- **Quitting could hang** when it started from work on the main queue, because saving waited for the same queue.
+- **A restored page had no size** until the window was resized.
+- **A new tab on a site with its own zoom** opened without it.
+- **A download that failed** left half a file behind. It is removed now.
+- **A window that closed while AI was starting** crashed the app.
+
+## Tests of 1B
+
+- 199 tests for the rules in SelancarCore, and 53 in a real window.
+- **The app was killed twice** while tabs, a group and a page were open. Everything came back with the note, and after the second time the page stayed asleep.
+- **Import and following Chrome** ran with a made-up browser from `Tools/demo/browsers.py`: first all bookmarks, then only the new one, also after a restart, and nothing twice.
+- Looked at in pictures: Library, downloads, private window, profiles, Settings, import, find bar and permission card, in dark and light, at 760 by 480 points, with tabs on top and with Reduce Motion.
+
+## Not tested, or not proven in 1B
+
+- **A real Chrome profile, and real Edge, Brave, Vivaldi and Opera.** The owner's data was not touched.
+- **The real camera, microphone and location questions**, because macOS asks first.
+- **A real printer**, and VoiceOver by ear.
+- **The live comparison with Chrome's Memory Saver.**

@@ -170,6 +170,18 @@ enum Rehearsal {
             guard let picture = await shell.store.activePage?.engine.snapshot() else { return print("no picture") }
             try? NSBitmapImageRep(cgImage: picture).representation(using: .png, properties: [:])?.write(to: URL(filePath: value))
         case "import": shell.openImport()
+        // Keeps up with the first profile of Chrome, or looks for news when it does already.
+        case "follow":
+            guard let follower = shell.windows?.follower else { return }
+            if follower.following != nil {
+                await follower.update()
+            } else if let source = await Importer.profiles(of: ChromeFollower.browser).first {
+                follower.follow(source, into: shell.space.profile.id)
+            }
+            await pause(1)
+            let space = shell.space
+            print("follows", follower.following?.source.name ?? "nobody", "bookmarks", space.library.bookmarks.pages.map(\.title))
+            fflush(stdout)
         case "library":
             let pages: [String: LibraryPage] = ["bookmarks": .bookmarks, "downloads": .downloads]
             shell.showLibrary(pages[value] ?? .history)
