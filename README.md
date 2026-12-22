@@ -2,9 +2,9 @@
 
 An open source browser for Mac, by akalstack.
 
-Selancar is at an early stage. What you find here is **Stage 0A**: the native interface and its motion. It browses real sites through the WebKit that comes with macOS. That engine is temporary: the plan is to replace it with Selancar's own Chromium in Stage 0B. The [complete plan](docs/PLAN.md) says what comes when, and the [Stage 0A findings](docs/stage-0a-findings.md) say what works, what was measured and what was not tested.
+Selancar is at an early stage. What you find here is **Stage 0A** and **Stage 0C**: the native interface, its motion, and the chat with a pretend AI. It browses real sites through the WebKit that comes with macOS. That engine is temporary: the plan is to replace it with Selancar's own Chromium in Stage 0B. The [complete plan](docs/PLAN.md) says what comes when, and the findings of [Stage 0A](docs/stage-0a-findings.md) and [Stage 0C](docs/stage-0c-findings.md) say what works, what was measured and what was not tested.
 
-**Not ready for daily use.** Nothing is saved: cookies, sign-ins and tabs are gone when you quit. The AI panel is only a shell and is not connected to any AI.
+**Not ready for daily use.** Nothing is saved: cookies, sign-ins and tabs are gone when you quit. AI is a demo with prepared answers and is not connected to any service.
 
 ## Run it
 
@@ -57,7 +57,8 @@ The app is not signed by a registered developer. Build it on the Mac you run it 
 | `Sources/SelancarCore` | Tabs, addresses, the command bar's results and the window's geometry. No interface code, covered by unit tests |
 | `Sources/SelancarEngine` | The protocol every web engine must follow |
 | `Sources/SelancarWebKit` | The temporary WebKit engine. The only place that may import WebKit |
-| `Sources/Selancar` | The app, in SwiftUI. AppKit is used for the window and for the view that holds the web page |
+| `Sources/SelancarAssistant` | The protocol an AI must follow, and the demo that pretends to be one |
+| `Sources/Selancar` | The app, in SwiftUI. AppKit is used for the window, for the large surfaces that move, and for text that is typed or streamed |
 | `Tools` | The frame meter and the local test pages |
 
 Every spring is in one file, `Sources/Selancar/Motion/Motion.swift`.
@@ -73,3 +74,5 @@ Bug reports and feedback on how the motion feels are welcome. Outside code canno
 ## License
 
 [GPL-3.0](LICENSE). The code may be copied under that license. The Selancar name may not be used for other products.
+
+The greeting uses [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans), under the [SIL Open Font License](Resources/Fonts/PlusJakartaSans-OFL.txt).

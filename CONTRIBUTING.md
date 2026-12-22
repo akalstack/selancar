@@ -22,10 +22,13 @@ make lint     # code style
 - **No code from other GPL or AGPL projects.** Code under MIT, BSD or Apache-2.0 is fine when its notice is kept.
 - **Layers.** No WebKit type outside `SelancarWebKit`. No interface code in `SelancarCore`.
 - **SwiftUI first.** Move a part to AppKit only when a measurement shows it is needed, and record that measurement.
+- **Large surfaces move in `StageView`.** They take their final place once, and Core Animation plays the way there. SwiftUI draws what is inside them.
+- **One place for AI.** Everything that belongs to AI is wrapped in `AIItem`, so it is gone when AI is off. A test looks for what was forgotten.
+- **Colors live in `Theme.swift`, corners in `Corner.swift`.**
 - **Springs live in `Motion.swift`.** Do not write durations or curves anywhere else.
 - **Every animation can be interrupted.** It continues from where it is, at the speed it has. Nobody waits for an animation, and keyboard actions are close to instant.
 - **Reduce Motion, Reduce Transparency and Increase Contrast** must keep working.
-- **Glass is for navigation.** Text that people read sits on standard blurred material. Nothing that moves goes inside glass, only in front of it.
+- **Surfaces are solid.** Only the command bar is blurred. Nothing passes behind the sidebar and the side panel, so glass would show nothing there.
 - **Measure motion changes** with `make bench`, before and after, on the same Mac.
 - Tests cover tabs, addresses and geometry. A fix in `SelancarCore` comes with a test.
 
