@@ -30,6 +30,9 @@ enum Rehearsal {
         }
     }
 
+    /// Not from inside a task: what is saved on the way out needs the main queue.
+    static func quit() { RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } } }
+
     private static func play(_ name: String, _ value: String, _ shell: ShellModel, _ window: BrowserWindow) async {
         let numbers = value.split(separator: ",").compactMap { Double($0) }
         switch name {
@@ -234,9 +237,8 @@ enum Rehearsal {
                 for child in layer.sublayers ?? [] { walk(child, path) }
             }
             if let layer = window.contentView?.superview?.layer { walk(layer, "") }
-        // Not from inside a task: what is saved on the way out needs the main queue.
         case "quit":
-            RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } }
+            quit()
             await pause(5)
         default: print("Unknown step: \(name)")
         }

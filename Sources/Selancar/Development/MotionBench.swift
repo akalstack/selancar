@@ -155,7 +155,7 @@ final class MotionBench {
 
         link.invalidate()
         save()
-        NSApp.terminate(nil)
+        Rehearsal.quit()
     }
 
     // MARK: Scenes

@@ -148,8 +148,16 @@ History, bookmarks, the session and import stay ours: they work the same with ev
 - **These pages are very light**, about 13 MB each. Real sites often need ten times as much, so they would give back more. The comparison with Chrome waits for the Chromium engine.
 - Measured with a debug build.
 
+## Motion after 1B
+
+Release build, groups `tabs` and `split`, load 11 to 13 on 10 cores, 60 Hz, screen locked:
+
+- **2 of 1109 moving frames were missed on the screen**, both while the sidebar slides over the page. All behaviour checks passed.
+- **Dragging the sidebar's edge** missed none this time, so its slow frames in 1A came from the busy Mac.
+
 ## Problems found on the way in 1B
 
+- **The benchmark never ended by itself**, for the same reason as the next point. It does now.
 - **Quitting could hang** when it started from work on the main queue, because saving waited for the same queue.
 - **A restored page had no size** until the window was resized.
 - **A new tab on a site with its own zoom** opened without it.
