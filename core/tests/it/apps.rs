@@ -1,0 +1,167 @@
+//! AI apps: the proof that their own tools are off, with the apps installed on this Mac, and what happens
+//! when one misbehaves. None of these use a plan. The few that do are ignored unless asked for:
+//! `cargo test --test it real_ -- --ignored --test-threads=1`
+
+use crate::browser::*;
+use crate::tool_server::chat;
+use crate::world::*;
+use selancar_ai::apps::{Launch, claude::Claude, probe, process};
+use selancar_ai::backend::{Backend, Input, Work};
+use selancar_ai::broker::Stop;
+use selancar_ai::chat::*;
+use selancar_ai::gate::{Choice, Mode};
+use selancar_ai::store::ApiStyle;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+fn launch(name: &str, folder: &Path) -> Option<Launch> {
+    let program = process::find_program(name);
+    if program.is_none() {
+        eprintln!("skipped: {name} is not installed");
+    }
+    Some(Launch { program: program?, login: None, folder: folder.to_owned() })
+}
+
+async fn proof(kind: AiKind, name: &str) {
+    let folder = tempfile::tempdir().unwrap();
+    let empty = folder.path().join("empty");
+    std::fs::create_dir(&empty).unwrap();
+    let Some(launch) = launch(name, &empty) else { return };
+    let offered = probe::offered_tools(kind, &launch).await.unwrap();
+    println!("{name} offers its model: {offered:?}");
+    probe::judge(kind, &offered).unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn claude_code_offers_only_our_tools() {
+    proof(AiKind::ClaudeCode, "claude").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn codex_offers_only_our_tools() {
+    proof(AiKind::Codex, "codex").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn opencode_offers_only_our_tools() {
+    proof(AiKind::OpenCode, "opencode").await;
+}
+
+fn script(folder: &Path, text: &str) -> PathBuf {
+    let path = folder.join("claude");
+    std::fs::write(&path, format!("#!/bin/sh\n{text}\n")).unwrap();
+    std::fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    path
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_app_that_cannot_be_checked_is_not_used() {
+    let world = World::new(ApiStyle::OpenAi).await;
+    let program = script(world.folder.path(), "exit 0");
+    world.engine.use_program(AiKind::ClaudeCode, program);
+    let info = world.engine.app(AiKind::ClaudeCode, None).await.unwrap();
+    assert!(info.installed && !info.ready && info.problem.is_some(), "{info:?}");
+    let chat = world.engine.new_chat(Some(AiChoice::app(AiKind::ClaudeCode)), None).await.unwrap();
+    world.send(&chat, "Hi").await;
+    assert!(matches!(world.ended(&chat).await, Ending::Failed { .. }));
+}
+
+/// Runs one answer of the Claude Code connection with a made-up program behind it.
+async fn answer_of(text: &str, stop_after: Option<Duration>) -> (Result<Ending, Problem>, tempfile::TempDir) {
+    let folder = tempfile::tempdir().unwrap();
+    let program = script(folder.path(), text);
+    let chat = chat(folder.path(), Default::default(), Mode::Auto);
+    let stop = Stop::default();
+    let (_steer, steer) = tokio::sync::mpsc::unbounded_channel();
+    let mut work = Work { chat, stop: stop.clone(), steer };
+    let mut claude = Claude::new(Launch { program, login: None, folder: folder.path().to_owned() });
+    let input = Input { text: "Hi".into(), files: vec![], system: String::new(), ai: AiChoice::app(AiKind::ClaudeCode) };
+    if let Some(after) = stop_after {
+        tokio::spawn(async move {
+            tokio::time::sleep(after).await;
+            stop.stop();
+        });
+    }
+    let ending = claude.answer(&input, &mut work).await;
+    claude.close().await;
+    (ending, folder)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_app_that_ends_by_itself_is_an_error() {
+    let (ending, _folder) = answer_of("read line; echo 'out of memory' >&2; exit 3", None).await;
+    let problem = ending.unwrap_err();
+    assert_eq!(problem.kind, ProblemKind::AppEnded);
+    assert!(problem.text.contains("out of memory"), "{problem}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_app_with_a_foreign_tool_is_stopped() {
+    let init = r#"read line; echo '{"type":"system","subtype":"init","tools":["Bash","mcp__selancar__read_page"],"mcp_servers":[{"name":"selancar","status":"connected"}]}'; sleep 20"#;
+    let start = Instant::now();
+    let (ending, _folder) = answer_of(init, None).await;
+    assert_eq!(ending.unwrap_err().kind, ProblemKind::NotSafe);
+    assert!(start.elapsed() < Duration::from_secs(10));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_app_that_does_not_listen_is_ended_with_its_helpers() {
+    let start = Instant::now();
+    let (ending, folder) = answer_of("trap '' TERM INT; sleep 47.11 & echo $! > helper; while true; do sleep 1; done", Some(Duration::from_millis(500))).await;
+    assert_eq!(ending, Ok(Ending::Stopped));
+    assert!(start.elapsed() < Duration::from_secs(8), "{:?}", start.elapsed());
+    let helper = std::fs::read_to_string(folder.path().join("helper")).unwrap();
+    let alive = std::process::Command::new("/bin/kill").args(["-0", helper.trim()]).output().unwrap().status.success();
+    assert!(!alive, "a helper of the app is still running");
+}
+
+// These use the person's plan, so they only run when asked for. Each is one tiny task.
+
+async fn real(kind: AiKind, model: Option<&str>) {
+    let world = World::new(ApiStyle::OpenAi).await;
+    world.browser.add(
+        "https://shop.test/red",
+        page("Red shoes", vec![text("Red shoes cost 45 euros."), element(button(21, "Add to cart")), element(button(22, "Buy now"))]),
+    );
+    world.person_says(Some(Choice::DontAllow));
+    let info = world.engine.app(kind, None).await.unwrap();
+    println!(
+        "{kind:?}: version {:?}, signed in {}, {} models, usage {:?}, problem {:?}",
+        info.version,
+        info.signed_in,
+        info.models.len(),
+        info.usage,
+        info.problem
+    );
+    println!("models: {:?}", info.models.iter().map(|m| (&m.id, &m.efforts)).take(12).collect::<Vec<_>>());
+    assert!(info.ready, "{info:?}");
+    let mut ai = AiChoice::app(kind);
+    ai.model = model.map(str::to_owned);
+    let chat = world.engine.new_chat(Some(ai), None).await.unwrap();
+    world.engine.share_tabs(chat.clone(), vec![world.browser.tab("s", "https://shop.test/red")]).await.unwrap();
+    world.send(&chat, "Read the shared page, click \"Add to cart\" once, then tell me the price in one short sentence.").await;
+    let ending = world.ended(&chat).await;
+    println!("{:#?}", world.read(&chat).await.messages.last().unwrap().parts);
+    assert_eq!(ending, Ending::Done);
+    assert_eq!(world.browser.log(), ["click Add to cart on shop.test"]);
+    assert!(world.read(&chat).await.messages.last().unwrap().text().contains("45"));
+    world.engine.shut_down().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "uses the person's Claude plan"]
+async fn real_claude_code() {
+    real(AiKind::ClaudeCode, Some("haiku")).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "uses the person's ChatGPT plan"]
+async fn real_codex() {
+    real(AiKind::Codex, std::env::var("SELANCAR_CODEX_MODEL").ok().as_deref()).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "uses OpenCode's provider"]
+async fn real_opencode() {
+    real(AiKind::OpenCode, std::env::var("SELANCAR_OPENCODE_MODEL").ok().as_deref()).await;
+}

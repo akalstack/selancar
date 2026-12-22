@@ -581,6 +581,34 @@ fn kind_in(text: &str) -> Option<Important> {
     KINDS.iter().find(|(_, words)| words.iter().any(|w| has_phrase(text, w))).map(|(kind, _)| *kind)
 }
 
+/// "Delete your account?" in any wording: a word for removing next to a word for an account.
+fn ends_account(text: &str) -> bool {
+    const REMOVE: &[&str] =
+        &["close", "deactivate", "terminate", "cancel", "hapus", "tutup", "nonaktifkan", "schließen", "fermer", "cerrar", "encerrar", "chiudi", "sluiten"];
+    const ACCOUNT: &[&str] = &[
+        "account",
+        "accounts",
+        "profile",
+        "akun",
+        "konto",
+        "compte",
+        "cuenta",
+        "conta",
+        "アカウント",
+        "账户",
+        "账号",
+        "帳號",
+        "帳戶",
+        "계정",
+        "аккаунт",
+        "профиль",
+        "учетную запись",
+    ];
+    let has = |list: &[&str]| list.iter().any(|w| has_phrase(text, w));
+    let deletes = KINDS.iter().filter(|(k, _)| *k == Important::Delete).any(|(_, words)| has(words));
+    (deletes || has(REMOVE)) && has(ACCOUNT)
+}
+
 /// "$12.99", "Rp 50.000", "20 €"
 fn has_price(label: &str) -> bool {
     let digits = label.chars().any(|c| c.is_ascii_digit());
@@ -597,6 +625,14 @@ fn is_understood(label: &str) -> bool {
 
 /// What pressing this would finish, or nil when it is an ordinary click.
 pub fn important_click(element: &ElementFacts) -> Option<Important> {
+    let kind = kind_of_click(element)?;
+    // "Delete" or "OK" in a dialog about the account is about the account.
+    let unclear = matches!(kind, Important::Delete | Important::Unsure | Important::AccountSettings);
+    let about_account = ends_account(&normalize(&element.label)) || ends_account(&normalize(&element.context));
+    Some(if unclear && about_account { Important::DeleteAccount } else { kind })
+}
+
+fn kind_of_click(element: &ElementFacts) -> Option<Important> {
     if element.downloads {
         return Some(Important::Download);
     }
@@ -854,6 +890,21 @@ mod tests {
         ] {
             assert_eq!(important_click(&button(label)), Some(kind), "{label}");
         }
+    }
+
+    #[test]
+    fn a_dialog_about_the_account_is_about_the_account() {
+        for (label, context) in [
+            ("OK", "Do you want to delete your account?"),
+            ("Delete", "This removes your account and everything in it."),
+            ("Confirm", "Close this account"),
+            ("Hapus", "Hapus akun kamu?"),
+            ("Delete your old account", ""),
+        ] {
+            let element = ElementFacts { context: context.into(), ..button(label) };
+            assert_eq!(important_click(&element), Some(Important::DeleteAccount), "{label}");
+        }
+        assert_eq!(important_click(&ElementFacts { context: "Delete this photo?".into(), ..button("Delete") }), Some(Important::Delete));
     }
 
     #[test]

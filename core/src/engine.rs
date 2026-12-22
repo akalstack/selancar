@@ -118,8 +118,18 @@ struct Session {
 #[derive(uniffi::Object)]
 pub struct Engine {
     inner: Arc<Inner>,
-    /// Kept apart so that dropping it never happens on one of its own threads.
-    runtime: Option<tokio::runtime::Runtime>,
+    _runtime: Runtime,
+}
+
+/// The core's threads. Dropping them never waits, because the app may do that on any thread.
+struct Runtime(Option<tokio::runtime::Runtime>);
+
+impl Drop for Runtime {
+    fn drop(&mut self) {
+        if let Some(runtime) = self.0.take() {
+            runtime.shutdown_background();
+        }
+    }
 }
 
 struct Inner {
@@ -138,9 +148,6 @@ impl Drop for Engine {
             if let Some(running) = lock(&session.state.running).as_ref() {
                 running.stop.stop();
             }
-        }
-        if let Some(runtime) = self.runtime.take() {
-            runtime.shutdown_background();
         }
     }
 }
@@ -161,7 +168,7 @@ impl Engine {
             .unwrap_or_else(|_| Err(Problem::new(ProblemKind::Other, "Something went wrong inside Selancar's AI part.").into()))
     }
 
-    fn running(&self, chat: &str) -> Option<Arc<Session>> {
+    fn opened(&self, chat: &str) -> Option<Arc<Session>> {
         lock(&self.inner.sessions).get(chat).cloned()
     }
 
@@ -178,13 +185,14 @@ impl Engine {
     pub async fn open(folder: String, browser: Arc<dyn Browser>, listener: Arc<dyn ChatListener>, keys: Arc<dyn KeyStorage>) -> Result<Arc<Self>> {
         let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).max_blocking_threads(8).thread_name("selancar-ai").enable_all().build()?;
         let handle = runtime.handle().clone();
+        let runtime = Runtime(Some(runtime));
         let opened = handle.spawn_blocking(move || Store::open(folder.into()).map(|s| (s.settings(), s))).await;
         let (settings, store) = opened.map_err(|_| EngineError::CouldNotSave { reason: "the folder could not be opened".into() })??;
         let (events, received) = mpsc::unbounded_channel();
         handle.spawn(deliver(received, listener));
         let shared = Arc::new(Shared { browser, store, settings: Mutex::new(settings), events });
         let inner = Arc::new_cyclic(|me| Inner { shared, keys, sessions: Mutex::default(), handle, me: me.clone(), programs: Mutex::default() });
-        Ok(Arc::new(Self { inner, runtime: Some(runtime) }))
+        Ok(Arc::new(Self { inner, _runtime: runtime }))
     }
 
     // Chats
@@ -222,6 +230,10 @@ impl Engine {
     }
 
     pub async fn chat(&self, chat: String) -> Result<Chat> {
+        // One that is open is in memory already.
+        if let Some(session) = self.opened(&chat) {
+            return Ok(describe(&session));
+        }
         self.on_disk(move |inner| Ok(describe(&*inner.session(&chat)?))).await
     }
 
@@ -353,7 +365,7 @@ impl Engine {
 
     /// Stops the task. It always works, because an AI app is ended when it does not listen.
     pub fn stop(&self, chat: String) {
-        if let Some(session) = self.running(&chat) {
+        if let Some(session) = self.opened(&chat) {
             if let Some(running) = lock(&session.state.running).as_ref() {
                 running.stop.stop();
             }
@@ -365,7 +377,7 @@ impl Engine {
 
     /// The person clicked or typed in the AI's page.
     pub fn pause(&self, chat: String) {
-        if let Some(session) = self.running(&chat) {
+        if let Some(session) = self.opened(&chat) {
             session.state.paused.send_replace(true);
             session.state.status(Status::Paused);
         }
@@ -373,7 +385,7 @@ impl Engine {
 
     /// "Let AI continue"
     pub fn unpause(&self, chat: String) {
-        if let Some(session) = self.running(&chat) {
+        if let Some(session) = self.opened(&chat) {
             session.state.paused.send_replace(false);
             session.state.status(Status::Thinking);
         }
@@ -381,7 +393,7 @@ impl Engine {
 
     /// Answers a card. False when it is no longer open.
     pub fn answer(&self, chat: String, question: String, choice: Choice) -> bool {
-        self.running(&chat).is_some_and(|s| s.state.answer(&question, choice))
+        self.opened(&chat).is_some_and(|s| s.state.answer(&question, choice))
     }
 
     // The AI and the permission of a chat
@@ -472,7 +484,7 @@ impl Engine {
     /// The app asks this before a page that the AI works in goes to another address, saves a file or wants
     /// something else, and holds the page until the answer. It may show a card.
     pub async fn page_may(&self, chat: String, tab: TabFacts, event: PageEvent) -> bool {
-        let Some(session) = self.running(&chat) else { return false };
+        let Some(session) = self.opened(&chat) else { return false };
         self.on_core(async move { Ok(session.state.page_event(tab, event).await) }).await.unwrap_or(false)
     }
 
@@ -943,41 +955,39 @@ impl Inner {
     fn finish(&self, session: &Arc<Session>, ending: Ending, steered: Option<mpsc::UnboundedReceiver<String>>) {
         let state = &session.state;
         let mut unsent = Vec::new();
-        let mut id;
+        let id;
         {
+            // Held until all is written down, so nobody sees a chat that neither works nor has ended.
             let mut running = lock(&state.running);
-            id = running.take().map(|r| r.message).unwrap_or_default();
             // Sent in the last moment, when the AI had already ended.
             if let Some(mut steered) = steered {
                 while let Ok(text) = steered.try_recv() {
                     unsent.push(text);
                 }
             }
+            state.close_question_of_step();
+            state.paused.send_replace(false);
+            let had_full_access = {
+                let mut gate = lock(&state.gate);
+                let had = gate.full_access(now()).is_some();
+                gate.end_task();
+                had
+            };
+            let mut record = lock(&state.record);
+            let mut last = running.as_ref().map(|r| r.message.clone()).unwrap_or_default();
             if !unsent.is_empty() {
                 // They already stand in the chat as a message with an empty answer. They leave it again, and
                 // what the AI wrote since then belongs to the answer before them.
-                let mut record = lock(&state.record);
                 let keep = record.messages.len().saturating_sub(2 * unsent.len());
                 let gone = record.messages.split_off(keep);
                 if let Some(answer) = record.messages.last_mut() {
                     answer.parts.extend(gone.into_iter().filter(|m| m.author == Author::Ai).flat_map(|m| m.parts));
-                    id = answer.id.clone();
+                    last = answer.id.clone();
                 }
                 state.emit(ChatEvent::Changed);
             }
-        }
-        state.close_question();
-        state.paused.send_replace(false);
-        let had_full_access = {
-            let mut gate = lock(&state.gate);
-            let had = gate.full_access(now()).is_some();
-            gate.end_task();
-            had
-        };
-        {
-            let mut record = lock(&state.record);
             record.updated_at = now();
-            if let Some(message) = record.messages.iter_mut().find(|m| m.id == id) {
+            if let Some(message) = record.messages.iter_mut().find(|m| m.id == last) {
                 for part in &mut message.parts {
                     if let MessagePart::Step { step } = part
                         && matches!(step.state, StepState::Running | StepState::WaitingForPerson)
@@ -986,12 +996,15 @@ impl Inner {
                         step.ended_at = Some(now());
                     }
                 }
+                if had_full_access {
+                    message.parts.push(MessagePart::Notice { notice: Notice::FullAccessEnded });
+                    state.emit(ChatEvent::PartAdded { message: last.clone(), part: MessagePart::Notice { notice: Notice::FullAccessEnded } });
+                    state.emit(ChatEvent::Changed);
+                }
                 message.ending = Some(ending.clone());
             }
-        }
-        if had_full_access {
-            state.add_part(MessagePart::Notice { notice: Notice::FullAccessEnded });
-            state.emit(ChatEvent::Changed);
+            id = last;
+            *running = None;
         }
         state.emit(ChatEvent::Ended { message: id, ending: ending.clone() });
         state.save();

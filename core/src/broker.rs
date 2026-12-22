@@ -71,6 +71,13 @@ pub struct Running {
     pub steer: mpsc::UnboundedSender<String>,
 }
 
+struct OpenQuestion {
+    question: Question,
+    answer: oneshot::Sender<Choice>,
+    /// Asked for a page and not for a step, so it may outlive the answer.
+    by_page: bool,
+}
+
 /// One chat in memory.
 pub struct ChatState {
     pub id: String,
@@ -81,12 +88,13 @@ pub struct ChatState {
     pub running: Mutex<Option<Running>>,
     pub waiting: Mutex<VecDeque<Outgoing>>,
     pub paused: watch::Sender<bool>,
-    question: Mutex<Option<(Question, oneshot::Sender<Choice>)>>,
+    question: Mutex<Option<OpenQuestion>>,
     /// What the step under way was allowed, for things the page does because of it.
     just_allowed: Mutex<Option<(Instant, Vec<Need>)>>,
     /// Calls of one chat go one after the other, so there is one question at a time.
     turn: tokio::sync::Mutex<()>,
     saving: Mutex<()>,
+    save_waits: AtomicBool,
     pub deleted: AtomicBool,
     pub part_chars: AtomicU64,
     pub calls: AtomicU64,
@@ -138,6 +146,7 @@ impl ChatState {
             just_allowed: Mutex::default(),
             turn: tokio::sync::Mutex::default(),
             saving: Mutex::default(),
+            save_waits: AtomicBool::new(false),
             deleted: AtomicBool::new(false),
             part_chars: AtomicU64::new(24_000),
             calls: AtomicU64::new(0),
@@ -150,6 +159,10 @@ impl ChatState {
 
     /// Writes the chat to disk without holding up the caller.
     pub fn save(self: &Arc<Self>) {
+        // One that has not begun yet will write this change as well.
+        if self.save_waits.swap(true, Ordering::SeqCst) {
+            return;
+        }
         let this = self.clone();
         match tokio::runtime::Handle::try_current() {
             Ok(handle) => drop(handle.spawn_blocking(move || this.save_now())),
@@ -160,6 +173,7 @@ impl ChatState {
     pub fn save_now(&self) {
         // The newest state is read inside the lock, so an older one can never be written last.
         let _one = lock(&self.saving);
+        self.save_waits.store(false, Ordering::SeqCst);
         if self.deleted.load(Ordering::SeqCst) {
             return;
         }
@@ -176,16 +190,16 @@ impl ChatState {
     }
 
     pub fn question(&self) -> Option<Question> {
-        lock(&self.question).as_ref().map(|(q, _)| q.clone())
+        lock(&self.question).as_ref().map(|q| q.question.clone())
     }
 
     pub fn answer(&self, id: &str, choice: Choice) -> bool {
         let mut question = lock(&self.question);
         // An answer to an older card must not count for a newer one.
-        if !question.as_ref().is_some_and(|(q, _)| q.id == id && q.choices.contains(&choice)) {
+        if !question.as_ref().is_some_and(|q| q.question.id == id && q.question.choices.contains(&choice)) {
             return false;
         }
-        question.take().is_some_and(|(_, answer)| answer.send(choice).is_ok())
+        question.take().is_some_and(|q| q.answer.send(choice).is_ok())
     }
 
     fn message_id(&self) -> String {
@@ -422,7 +436,7 @@ impl ChatState {
             important: gate::is_important(needs),
         };
         let (answer, answered) = oneshot::channel();
-        *lock(&self.question) = Some((question.clone(), answer));
+        *lock(&self.question) = Some(OpenQuestion { question: question.clone(), answer, by_page: action.is_none() });
         self.status(Status::WaitingForPerson);
         self.emit(ChatEvent::Question { question: question.clone() });
         let choice = answered.await.unwrap_or(Choice::DontAllow);
@@ -433,14 +447,22 @@ impl ChatState {
     }
 
     pub fn close_question(&self) {
-        if let Some((question, _)) = lock(&self.question).take() {
-            self.emit(ChatEvent::QuestionClosed { id: question.id });
+        if let Some(open) = lock(&self.question).take() {
+            self.emit(ChatEvent::QuestionClosed { id: open.question.id });
+        }
+    }
+
+    /// At the end of an answer. A page that wants to leave because of the last click may still wait.
+    pub fn close_question_of_step(&self) {
+        if lock(&self.question).as_ref().is_some_and(|q| !q.by_page) {
+            self.close_question();
         }
     }
 
     /// The app asks this before a page that AI works in goes elsewhere, saves a file or wants more.
     pub async fn page_event(self: &Arc<Self>, tab: TabFacts, event: PageEvent) -> bool {
-        let Some(stop) = lock(&self.running).as_ref().map(|r| r.stop.clone()) else { return false };
+        // The task may have ended right after the click that made the page do this.
+        let stop = lock(&self.running).as_ref().map(|r| r.stop.clone()).unwrap_or_default();
         let check = gate::needs_of_event(&event, &tab, &lock(&self.gate));
         let once = lock(&self.just_allowed).as_ref().filter(|(at, _)| at.elapsed() < REACTION_TIME).map(|(_, n)| n.clone()).unwrap_or_default();
         let rules = self.shared.rules();

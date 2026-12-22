@@ -1,0 +1,234 @@
+//! A browser that only exists in memory. It writes down everything that would have had an effect.
+
+use selancar_ai::actions::*;
+use selancar_ai::engine::Engine;
+use selancar_ai::gate::PageEvent;
+use selancar_ai::site;
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
+
+#[derive(Clone, Default)]
+pub struct Page {
+    pub title: String,
+    pub signed_in: bool,
+    pub parts: Vec<PagePart>,
+    /// A press on this element makes the page itself go to an address.
+    pub leads: BTreeMap<u64, String>,
+}
+
+pub fn page(title: &str, parts: Vec<PagePart>) -> Page {
+    Page { title: title.into(), parts, ..Default::default() }
+}
+
+pub fn text(text: &str) -> PagePart {
+    PagePart::Text { text: text.into() }
+}
+
+pub fn element(facts: ElementFacts) -> PagePart {
+    PagePart::Element { facts, value: String::new() }
+}
+
+pub fn button(id: u64, label: &str) -> ElementFacts {
+    ElementFacts { id, role: ElementRole::Button, label: label.into(), ..Default::default() }
+}
+
+pub fn field(id: u64, label: &str, kind: &str) -> ElementFacts {
+    ElementFacts { id, role: ElementRole::TextField, label: label.into(), input_type: kind.into(), ..Default::default() }
+}
+
+pub fn link(id: u64, label: &str, href: &str) -> ElementFacts {
+    ElementFacts { id, role: ElementRole::Link, label: label.into(), href: Some(href.into()), ..Default::default() }
+}
+
+#[derive(Default)]
+pub struct State {
+    pub pages: BTreeMap<String, Page>,
+    pub tabs: Vec<TabFacts>,
+    pub settings: BTreeMap<String, String>,
+    /// What really happened, such as "click Buy now on shop.test".
+    pub log: Vec<String>,
+}
+
+#[derive(Default)]
+pub struct Pretend {
+    state: Arc<Mutex<State>>,
+    pub engine: OnceLock<Weak<Engine>>,
+}
+
+impl Pretend {
+    pub fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap()
+    }
+
+    pub fn add(&self, url: &str, page: Page) {
+        self.state().pages.insert(url.into(), page);
+    }
+
+    /// A tab the person has open.
+    pub fn tab(&self, id: &str, url: &str) -> TabFacts {
+        let mut state = self.state();
+        let tab = state.tab_at(id, url);
+        state.tabs.push(tab.clone());
+        tab
+    }
+
+    pub fn log(&self) -> Vec<String> {
+        self.state().log.clone()
+    }
+}
+
+impl State {
+    fn page(&self, url: &str) -> Page {
+        self.pages.get(url.split('?').next().unwrap()).cloned().unwrap_or_else(|| page("Empty", vec![text("Nothing here.")]))
+    }
+
+    fn tab_at(&self, id: &str, url: &str) -> TabFacts {
+        let page = self.page(url);
+        TabFacts { id: id.into(), url: url.into(), title: page.title, signed_in: page.signed_in, private: false }
+    }
+
+    fn find(&self, id: &str) -> Result<TabFacts, BrowserError> {
+        self.tabs.iter().find(|t| t.id == id).cloned().ok_or(BrowserError::TabIsClosed)
+    }
+
+    fn element(&self, tab: &TabFacts, id: u64) -> Result<ElementFacts, BrowserError> {
+        self.page(&tab.url)
+            .parts
+            .into_iter()
+            .find_map(|p| match p {
+                PagePart::Element { facts, .. } if facts.id == id => Some(facts),
+                _ => None,
+            })
+            .ok_or(BrowserError::NotFound { what: "this element".into() })
+    }
+
+    fn go(&mut self, tab: Option<String>, url: &str) -> Outcome {
+        self.log.push(format!("open {url}"));
+        let id = tab.unwrap_or_else(|| format!("new{}", self.tabs.len()));
+        let now = self.tab_at(&id, url);
+        self.tabs.retain(|t| t.id != id);
+        self.tabs.push(now.clone());
+        Outcome { tab: Some(now), ..Default::default() }
+    }
+}
+
+const SEARCH: &str = "https://find.test/";
+
+#[async_trait::async_trait]
+impl Browser for Pretend {
+    async fn facts(&self, _chat: String, action: BrowserAction) -> Result<Facts, BrowserError> {
+        use BrowserAction as A;
+        let state = self.state();
+        let mut facts = Facts::default();
+        let (tab, elements) = match &action {
+            A::ReadPage { tab } | A::TakePicture { tab } | A::FindInPage { tab, .. } | A::Scroll { tab, .. } | A::GoBack { tab } => (Some(tab), vec![]),
+            A::OpenAddress { tab, .. } | A::Search { tab, .. } => (tab.as_ref(), vec![]),
+            A::Click { tab, element } | A::TypeText { tab, element, .. } | A::Choose { tab, element, .. } | A::Upload { tab, element, .. } => {
+                (Some(tab), vec![*element])
+            }
+            A::FillIn { tab, fields } => (Some(tab), fields.iter().map(|f| f.element).collect()),
+            _ => (None, vec![]),
+        };
+        if let Some(tab) = tab {
+            let tab = state.find(tab)?;
+            facts.elements = elements.into_iter().map(|e| state.element(&tab, e)).collect::<Result<_, _>>()?;
+            facts.tab = Some(tab);
+        }
+        facts.target_url = match &action {
+            A::OpenAddress { url, .. } => Some(url.clone()),
+            A::Search { query, .. } => Some(format!("{SEARCH}?q={query}")),
+            A::Click { .. } => facts.elements[0].href.clone(),
+            _ => None,
+        };
+        facts.target_signed_in = facts.target_url.as_deref().is_some_and(|u| state.page(u).signed_in);
+        match action {
+            A::ChangeSetting { key, value } => {
+                facts.setting =
+                    state.settings.get(&key).map(|old| SettingFacts { title: key.clone(), key, value: old.clone(), new_value: value, protected: false });
+            }
+            A::Remove { ids, .. } => facts.changes = ids,
+            A::InstallExtension { id } => facts.changes = vec![format!("Install {id}, which can read every page")],
+            _ => {}
+        }
+        Ok(facts)
+    }
+
+    async fn perform(&self, chat: String, action: BrowserAction, expected: Facts) -> Result<Outcome, BrowserError> {
+        use BrowserAction as A;
+        if let Some(tab) = &expected.tab {
+            let now = self.facts(chat.clone(), action.clone()).await?;
+            if now.tab.map(|t| t.url).as_ref() != Some(&tab.url) || now.elements != expected.elements {
+                return Err(BrowserError::PageChanged);
+            }
+        }
+        let mut state = self.state();
+        let site = expected.tab.as_ref().and_then(|t| site::site_of_text(&t.url)).unwrap_or_default();
+        let label = |i: usize| expected.elements[i].label.clone();
+        let mut out = Outcome { tab: expected.tab.clone(), ..Default::default() };
+        match action {
+            A::ReadPage { tab } => {
+                let tab = state.find(&tab)?;
+                out.page = state.page(&tab.url).parts;
+                out.tab = Some(tab);
+            }
+            A::OpenAddress { tab, url } => out = state.go(tab, &url),
+            A::Search { tab, query } => out = state.go(tab, &format!("{SEARCH}?q={query}")),
+            A::Click { tab, element } => {
+                state.log.push(format!("click {} on {site}", label(0)));
+                let from = state.find(&tab)?;
+                if let Some(href) = &expected.elements[0].href {
+                    out = state.go(Some(tab), href);
+                } else if let Some(url) = state.page(&from.url).leads.get(&element).cloned() {
+                    let engine = self.engine.get().and_then(Weak::upgrade).unwrap();
+                    drop(state);
+                    let shared = self.state.clone();
+                    // As the real app does: the click returns, and the page waits for the answer.
+                    let from_id = from.id.clone();
+                    tokio::spawn(async move {
+                        if engine.page_may(chat, from, PageEvent::GoesTo { url: url.clone(), signed_in: false }).await {
+                            shared.lock().unwrap().go(Some(from_id), &url);
+                        }
+                    });
+                }
+            }
+            A::TypeText { text, .. } => state.log.push(format!("type {text} into {} on {site}", label(0))),
+            A::FillIn { fields, .. } => {
+                for (i, f) in fields.iter().enumerate() {
+                    state.log.push(format!("type {} into {} on {site}", f.text, label(i)));
+                }
+            }
+            A::Choose { option, .. } => state.log.push(format!("choose {option} on {site}")),
+            A::Upload { name, path, .. } => {
+                assert!(std::path::Path::new(&path).is_file());
+                state.log.push(format!("upload {name} on {site}"));
+            }
+            A::FindTabs { query } => out.tabs = state.tabs.iter().filter(|t| t.title.contains(&query)).cloned().collect(),
+            A::FindHistory { .. } => {
+                state.log.push("find history".into());
+                out.found = vec![Found { title: "Clinic 4711".into(), key: "https://clinic.test".into(), detail: String::new() }];
+            }
+            A::FindSettings { .. } => {
+                out.found = state.settings.iter().map(|(k, v)| Found { title: k.clone(), key: k.clone(), detail: v.clone() }).collect();
+            }
+            A::ChangeSetting { key, value } => {
+                let old = state.settings.insert(key.clone(), value.clone());
+                state.log.push(format!("set {key} to {value}"));
+                out.undo = Some(format!("{key}={}", old.clone().unwrap_or_default()));
+                (out.before, out.after) = (old, Some(value));
+            }
+            A::Remove { ids, .. } => state.log.push(format!("remove {}", ids.join(", "))),
+            A::InstallExtension { id } => state.log.push(format!("install {id}")),
+            A::SavePrompt { title, .. } => state.log.push(format!("save prompt {title}")),
+            A::SaveBookmark { url, .. } => state.log.push(format!("bookmark {url}")),
+            A::CloseTabs { tabs } => state.tabs.retain(|t| !tabs.contains(&t.id)),
+            _ => {}
+        }
+        Ok(out)
+    }
+
+    async fn undo(&self, token: String) -> Result<(), BrowserError> {
+        let (key, value) = token.split_once('=').ok_or(BrowserError::NotPossible { reason: "unknown".into() })?;
+        self.state().settings.insert(key.into(), value.into());
+        Ok(())
+    }
+}
