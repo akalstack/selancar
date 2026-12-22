@@ -126,7 +126,8 @@ extension URL {
     /// The short form shown when the address bar is closed: the site, without "www.".
     public var siteName: String {
         if isFileURL { return lastPathComponent }
-        guard let host = host(), !host.isEmpty else { return absoluteString }
+        // Letters of other alphabets as "xn--…", which cannot pass for another name.
+        guard let host = host(percentEncoded: false), !host.isEmpty else { return absoluteString }
         let site = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
         return port.map { "\(site):\($0)" } ?? site
     }

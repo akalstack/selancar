@@ -78,6 +78,7 @@ enum Rehearsal {
         case "ask": shell.ask(value)
         // A saved prompt for the page in view, or for every page: "prompt:Weekly report"
         case "prompt": shell.prompts.add(title: value, text: value, sites: [])
+        case "action": shell.read(action: URL(filePath: value))
         case "list":
             let kinds: [String: PickerModel.Kind] = [
                 "providers": .providers, "permission": .permission, "add": .add, "connectors": .connectors,

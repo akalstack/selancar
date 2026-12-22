@@ -56,3 +56,22 @@ Chosen:
 - A saved prompt with a list of sites cannot use connectors, because a connector is not one of its sites
 
 Not tested: a real service. All of it was played with `Tools/demo/connector.py`, which speaks both generations, plays the sign-in, and lies about its tools.
+
+## Sharing App actions
+An App action or a saved prompt is saved as a small text file, from the menu beside it in Settings:
+
+```
+Selancar App action
+Name: Weekly report
+Sites: github.com, linear.app
+
+Turn the issues on this page into a short report.
+```
+
+A file comes in with **Choose…**, by dragging it onto that row, or with a double click in the Finder. A sheet shows all of its words and sites. Only **Add** adds it, as an ordinary saved prompt.
+- There is nothing else in the file. A line Selancar does not know is left out, so a file cannot bring a permission, a mode or a connector
+- Characters that cannot be seen are taken out, because they could tell AI something the person did not read
+- A site with letters from other alphabets shows as "xn--…". An ending such as "com" alone, or a star, is refused, since it would stand for very many sites
+- A file without a line about sites is refused, and one over 20 KB is not opened
+
+Dragging a file from the Finder onto the row was not tried with a real mouse.

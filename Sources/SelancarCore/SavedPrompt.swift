@@ -18,7 +18,7 @@ public struct SavedPrompt: Codable, Identifiable, Hashable, Sendable {
 
     /// "example.com" also stands for "mail.example.com", and never for "badexample.com" or "example.com.bad.net".
     public static func isInside(_ url: URL, _ sites: [String]) -> Bool {
-        guard ["https", "http"].contains(url.scheme?.lowercased()), let host = url.host()?.lowercased() else { return false }
+        guard ["https", "http"].contains(url.scheme?.lowercased()), let host = url.host(percentEncoded: false)?.lowercased() else { return false }
         return sites.contains { site in
             let parts = site.lowercased().split(separator: ":", maxSplits: 1)
             guard let name = parts.first, host == name || host.hasSuffix("." + name) else { return false }

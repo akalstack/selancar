@@ -126,7 +126,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let shell =
             center.front.flatMap { $0.space.isPrivate ? nil : $0 } ?? center.windows.last { !$0.shell.space.isPrivate }?.shell
         let store = (shell ?? center.open(nil).shell).store
-        for url in urls { store.open(url, from: .pointer) }
+        for url in urls {
+            if url.isFileURL, url.pathExtension.lowercased() == SavedPrompt.fileType {
+                (shell ?? center.front)?.read(action: url)
+            } else {
+                store.open(url, from: .pointer)
+            }
+        }
     }
 }
 
