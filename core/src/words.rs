@@ -581,32 +581,53 @@ fn kind_in(text: &str) -> Option<Important> {
     KINDS.iter().find(|(_, words)| words.iter().any(|w| has_phrase(text, w))).map(|(kind, _)| *kind)
 }
 
-/// "Delete your account?" in any wording: a word for removing next to a word for an account.
+const ACCOUNT: &[&str] = &[
+    "account",
+    "accounts",
+    "profile",
+    "akun",
+    "konto",
+    "compte",
+    "cuenta",
+    "conta",
+    "アカウント",
+    "账户",
+    "账号",
+    "帳號",
+    "帳戶",
+    "계정",
+    "аккаунт",
+    "профиль",
+    "учетную запись",
+];
+
+fn has_any(text: &str, list: &[&str]) -> bool {
+    list.iter().any(|w| has_phrase(text, w))
+}
+
+/// "Delete your account?" in any wording: a word for removing and a word for an account.
 fn ends_account(text: &str) -> bool {
-    const REMOVE: &[&str] =
-        &["close", "deactivate", "terminate", "cancel", "hapus", "tutup", "nonaktifkan", "schließen", "fermer", "cerrar", "encerrar", "chiudi", "sluiten"];
-    const ACCOUNT: &[&str] = &[
-        "account",
-        "accounts",
-        "profile",
-        "akun",
-        "konto",
-        "compte",
-        "cuenta",
-        "conta",
-        "アカウント",
-        "账户",
-        "账号",
-        "帳號",
-        "帳戶",
-        "계정",
-        "аккаунт",
-        "профиль",
-        "учетную запись",
+    const END: &[&str] = &[
+        "deletes",
+        "removes",
+        "deleting",
+        "removing",
+        "close",
+        "closing",
+        "deactivate",
+        "terminate",
+        "cancel",
+        "tutup",
+        "nonaktifkan",
+        "schließen",
+        "fermer",
+        "cerrar",
+        "encerrar",
+        "chiudi",
+        "sluiten",
     ];
-    let has = |list: &[&str]| list.iter().any(|w| has_phrase(text, w));
-    let deletes = KINDS.iter().filter(|(k, _)| *k == Important::Delete).any(|(_, words)| has(words));
-    (deletes || has(REMOVE)) && has(ACCOUNT)
+    let deletes = KINDS.iter().filter(|(k, _)| *k == Important::Delete).any(|(_, words)| has_any(text, words));
+    (deletes || has_any(text, END)) && has_any(text, ACCOUNT)
 }
 
 /// "$12.99", "Rp 50.000", "20 €"
