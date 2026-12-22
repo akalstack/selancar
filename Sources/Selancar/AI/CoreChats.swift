@@ -5,13 +5,16 @@ import SelancarCore
 /// What AI does with a tab right now, for its mark.
 enum AgentMark: Equatable {
     case working, needsAnswer, paused
+    /// It ended while nobody looked.
+    case done
 
     /// A folded group shows the most important one of its tabs.
     var weight: Int {
         switch self {
-        case .needsAnswer: 2
-        case .working: 1
-        case .paused: 0
+        case .needsAnswer: 3
+        case .working: 2
+        case .paused: 1
+        case .done: 0
         }
     }
 
@@ -20,6 +23,7 @@ enum AgentMark: Equatable {
         case .working: "AI is using this tab"
         case .needsAnswer: "AI needs an answer"
         case .paused: "AI is paused here"
+        case .done: "AI is done"
         }
     }
 }

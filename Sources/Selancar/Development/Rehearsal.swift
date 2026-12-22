@@ -55,6 +55,9 @@ enum Rehearsal {
             shell.togglePicker(kinds[value] ?? .tabs)
         // What the person answers on a card, by the words on the button.
         case "answer": if let chat = shell.chat { shell.chats?.answer(value, for: chat.id) }
+        case "watch": if let chat = shell.chat { shell.chats?.watch(chat.id) }
+        case "used": if let id = shell.store.tabs.activeID { shell.chats?.personUsed(id) }
+        case "fold": if let id = shell.store.tabs.groups.first?.id { shell.toggleFold(id, from: .pointer) }
         case "add": shell.add(files: value.split(separator: ",").map { URL(fileURLWithPath: String($0)) })
         case "space": MotionBench.key(" ", code: 49, modifiers: [], in: window)
         // Everything, nothing, or a list: "chat browsing".

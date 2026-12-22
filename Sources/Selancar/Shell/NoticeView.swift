@@ -8,13 +8,17 @@ struct NoticeArea: View {
     private static let height: CGFloat = 44
 
     static func frame(in layout: ShellLayout, shell: ShellModel) -> CGRect {
-        guard shell.notice != nil || showsSuggestion(shell) else { return .zero }
-        let width = min(440, layout.card.width - 32)
-        return CGRect(x: layout.card.midX - width / 2, y: layout.card.maxY - 16 - height, width: width, height: height)
+        guard shell.notice != nil || shell.agentBar != nil || showsSuggestion(shell) else { return .zero }
+        let area = area(in: layout), width = min(440, area.width - 32)
+        return CGRect(x: area.midX - width / 2, y: layout.card.maxY - 16 - height, width: width, height: height)
     }
 
+    /// Beside an open chat it belongs to the page.
+    private static func area(in layout: ShellLayout) -> CGRect { layout.view == .page ? layout.page : layout.card }
+
     private static func showsSuggestion(_ shell: ShellModel) -> Bool {
-        shell.notice == nil && shell.look.tabs == .horizontal && shell.view == .page && shell.store.suggestion != nil
+        shell.notice == nil && shell.agentBar == nil && shell.look.tabs == .horizontal && shell.view == .page
+            && shell.store.suggestion != nil
     }
 
     var body: some View {
@@ -32,6 +36,13 @@ struct NoticeArea: View {
                     }
                     .id(notice.id)
                     .transition(.opacity)
+                } else if let agent = shell.agentBar {
+                    AIItem(.browsing, "watching", shell.ai) {
+                        NoticeCard(text: agent.text) {
+                            NoticeButton(title: agent.button, isMain: true, action: agent.run)
+                        }
+                    }
+                    .transition(.opacity)
                 } else if Self.showsSuggestion(shell), let suggestion = shell.store.suggestion {
                     NoticeCard(text: SuggestionCard.question(suggestion)) {
                         NoticeButton(title: "Not Now", isMain: false) { shell.store.answerSuggestion(false) }
@@ -40,8 +51,8 @@ struct NoticeArea: View {
                     .transition(.opacity)
                 }
             }
-            .frame(width: max(0, layout.card.width - 32), height: Self.height)
-            .position(x: layout.card.midX, y: layout.card.maxY - 16 - Self.height / 2)
+            .frame(width: max(0, Self.area(in: layout).width - 32), height: Self.height)
+            .position(x: Self.area(in: layout).midX, y: layout.card.maxY - 16 - Self.height / 2)
         }
     }
 }

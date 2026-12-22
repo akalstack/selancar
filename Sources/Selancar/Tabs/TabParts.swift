@@ -16,6 +16,7 @@ struct GroupHeading: View {
     @State private var isHovering = false
 
     private var group: TabGroup? { shell.store.tabs[group: id] }
+    private var mark: AgentMark? { shell.chats?.mark(in: id) }
 
     var body: some View {
         let color = Theme.group(group?.color ?? .blue)
@@ -28,6 +29,7 @@ struct GroupHeading: View {
                 Text(name).font(.system(size: isRow ? 12.5 : 12, weight: .semibold)).foregroundStyle(Theme.ink.opacity(0.86))
                     .lineLimit(1)
                 if isRow { Spacer(minLength: 0) }
+                if isFolded, let mark { AgentMarkView(mark: mark, size: 12).transition(.opacity) }
                 if isFolded {
                     Text("\(count)").font(.system(size: 11, weight: .medium)).monospacedDigit().foregroundStyle(Theme.quiet)
                         .fixedSize()
@@ -50,7 +52,7 @@ struct GroupHeading: View {
         .onHover { isHovering = $0 }
         .accessibilityElement(children: shell.store.renamedGroup == id ? .contain : .ignore)
         .accessibilityLabel("Group \(name)")
-        .accessibilityValue("\(count) tabs, \(isFolded ? "folded" : "open")")
+        .accessibilityValue("\(count) tabs, \(isFolded ? "folded" : "open")" + (mark.map { ", \($0.label)" } ?? ""))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default) { shell.toggleFold(id, from: .keyboard) }
         .accessibilityAction(named: "Rename") { shell.store.renamedGroup = id }
@@ -237,6 +239,11 @@ struct GroupMenu: View {
                 selection: Binding(get: { group.color }, set: { color in shell.store.arrange { $0.setColor(color, id) } })
             ) {
                 ForEach(TabGroup.Color.allCases) { Text($0.rawValue.capitalized).tag($0) }
+            }
+            if let chats = shell.chats, let tab = shell.store.tabs.tabs(in: id).first(where: { chats.marks[$0] != nil }),
+                let chat = chats.owners[tab]
+            {
+                Button("Watch AI") { chats.watch(chat) }
             }
             Button(group.isFolded ? "Open Group" : "Fold Group") { shell.toggleFold(id, from: .pointer) }
             Divider()

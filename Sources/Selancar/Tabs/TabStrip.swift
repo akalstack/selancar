@@ -640,7 +640,13 @@ private struct TabCell: View {
             // Pages side by side show their icons, and their names where there is room for them.
             let showsTitle = !isPinned && size.width > 72
             HStack(spacing: isPart ? 6 : 8) {
-                icon
+                icon.overlay(alignment: .bottomTrailing) {
+                    if let mark, showsPage || mark != .working {
+                        AgentMarkView(mark: mark)
+                            .padding(1.5).background(Circle().fill(isActive ? Theme.surface : Theme.panel))
+                            .offset(x: 3.5, y: 3.5).transition(.opacity)
+                    }
+                }
                 Text(title)
                     .font(.system(size: 13, weight: isActive ? .medium : .regular))
                     .foregroundStyle(isActive ? Theme.ink : Theme.ink.opacity(0.78))
@@ -702,8 +708,11 @@ private struct TabCell: View {
 
     private var isSelected: Bool { shell.store.selection.ids.contains(model.id) }
 
+    private var mark: AgentMark? { shell.chats?.marks[model.id] }
+
     private var facts: String {
         var facts: [String] = []
+        if let mark { facts.append(mark.label) }
         if tab.isApp { facts.append("App") } else if isPinned { facts.append("Pinned") }
         if let group = tab.groupID.flatMap({ shell.store.tabs[group: $0] }) { facts.append("In group \(group.displayName)") }
         if isPart { facts.append("Side by side") }

@@ -253,6 +253,9 @@ private struct PageOverlay: View {
                 if let id = pane.tab, let presence = shell.chats?.presences[id] {
                     AgentPointer(presence: presence)
                 }
+                if let id = pane.tab, let mark = shell.chats?.marks[id], mark == .working || mark == .paused {
+                    AgentFrame(mark: mark).transition(.opacity)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

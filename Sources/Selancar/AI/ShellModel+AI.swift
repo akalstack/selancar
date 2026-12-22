@@ -111,6 +111,24 @@ extension ShellModel {
         choose(choice)
     }
 
+    func deleteChat(_ id: ChatID) {
+        guard let chats else { return }
+        let tabs = chats.owners.filter { $0.value == id }.map(\.key)
+        chats.delete(id)
+        withAnimation(motion.morph(.slide)) {
+            for tab in tabs {
+                chats.detach(tab)
+                store.models[tab]?.place.removeChat()
+            }
+        }
+        stage?.arrange(motion.layerSpring(.slide))
+    }
+
+    /// The tab whose page this view belongs to.
+    func pageTab(under view: NSView) -> TabID? {
+        store.models.first { $0.value.page.map { view.isDescendant(of: $0.engine.view) } ?? false }?.key
+    }
+
     // MARK: What it may do
 
     var permission: Permission {

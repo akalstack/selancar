@@ -54,6 +54,7 @@ extension ChatController {
 
     /// Another tab came into view.
     func viewChanged() {
+        if shell.view == .chat || shell.isAssistantOpen { sawResult() }
         guard !isFollowing else { return }
         stopWatching()
     }
@@ -71,11 +72,39 @@ extension ChatController {
     func showPlace(of chat: String) {
         guard let core, let id = core.app(chat) else { return }
         let work = hands?.works[chat]
-        let current = work?.current ?? work?.home
-        let mark: AgentMark? =
-            !core.isWorking(chat) ? nil : core.isPaused(chat) ? .paused : core.question(of: id) != nil ? .needsAnswer : .working
+        // A page that is only read stays as it is. Where the chat is, a question shows as well.
+        let current = work?.current.flatMap { work?.touched.contains($0) == true ? $0 : nil }
         var next = marks.filter { owners[$0.key] != id }
-        if let mark, let current { next[current] = mark }
+        if !core.isWorking(chat) {
+            for (tab, mark) in marks where owners[tab] == id && mark == .done { next[tab] = mark }
+        } else if core.question(of: id) != nil {
+            for tab in [current, work?.asked ?? work?.home].compactMap({ $0 }) { next[tab] = .needsAnswer }
+        } else if let current {
+            next[current] = core.isPaused(chat) ? .paused : .working
+        }
+        if next != marks { withAnimation(shell.motion.fade) { marks = next } }
+    }
+
+    /// Where AI is in this chat, when that is a page of its own.
+    func place(of id: ChatID) -> TabID? {
+        marks.first { owners[$0.key] == id && $0.value != .done && shell.store.models[$0.key]?.page != nil }?.key
+    }
+
+    /// Tabs the person used, pinned or looks at are not among them.
+    func closableTabs(of chat: ChatModel) -> [TabID] {
+        chat.openedTabs.filter { shell.store.tabs[$0]?.isPinned == false && $0 != shell.store.tabs.activeID }
+    }
+
+    /// The most important mark in a folded group.
+    func mark(in group: TabGroup.ID) -> AgentMark? {
+        guard !marks.isEmpty else { return nil }
+        return shell.store.tabs.tabs(in: group).compactMap { marks[$0] }.max { $0.weight < $1.weight }
+    }
+
+    /// The person looks at the chat now, so there is no news in it.
+    func sawResult() {
+        guard let tab = shell.store.tabs.activeID, let id = owners[tab] else { return }
+        let next = marks.filter { $0.value != .done || owners[$0.key] != id }
         if next != marks { withAnimation(shell.motion.fade) { marks = next } }
     }
 
@@ -116,6 +145,11 @@ extension ChatController {
     func didEnd(_ id: ChatID, _ ending: CoreEnding) {
         hidePointers(of: id)
         if case .stopped = ending { return }
+        if !isLookedAt(id), let chat = core?.core(id), let work = hands?.works[chat], let home = work.asked ?? work.home,
+            shell.store.models[home] != nil
+        {
+            withAnimation(shell.motion.fade) { marks[home] = .done }
+        }
         tell(models[id]?.title ?? "AI", ending == .done ? "AI is done" : "AI stopped before it was done")
     }
 

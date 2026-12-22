@@ -19,6 +19,8 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+# How long it thinks before each step of a scene. PACE=1 leaves time to look.
+PACE = float(os.environ.get("PACE", "0"))
 PAGES = os.environ.get("PAGES", "http://127.0.0.1:8124")
 
 SUMMARY = """**In short:** the page is about waves that wind makes over open water.
@@ -155,7 +157,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send({"tool_calls": [{"index": index, "id": f"call_{len(messages)}_{index}", "type": "function",
                                        "function": {"name": call["call"], "arguments": json.dumps(args)}}]})
         if calls:
-            time.sleep(step.get("slow", 0))
+            time.sleep(step.get("slow", PACE))
         for word in re.findall(r"\S+\s*|\s+", step.get("text", "")):
             self.say(word)
             time.sleep(step.get("slow", 0))

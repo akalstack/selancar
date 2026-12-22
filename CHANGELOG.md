@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Stage 2B: AI that moves around.
+
+- AI opens and reads pages behind the page in view, in a group named after the task. **Watch** goes where it is, scrolling or another tab ends watching, and a click or a key on its page pauses it until **Let AI continue**
+- Small marks on tabs and folded groups: working, needs an answer, paused, done. A thin blue line surrounds the page while AI has it
+- What AI changes in Selancar shows in the chat with Undo. The menu of a chat has everything AI did, rename, delete and closing the tabs it opened
+
 Stage 2A: chat with a real AI.
 
 - Chat with Claude Code, Codex or OpenCode through the login they already have, or with a local model or an API. The list shows each AI with its models, how much of its plan is used, effort and fast mode. The demo is only left for development

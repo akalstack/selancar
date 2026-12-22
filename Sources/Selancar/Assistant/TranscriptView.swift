@@ -323,7 +323,11 @@ struct ChatTitle: View {
         HStack(spacing: 8) {
             Text(chats.model(of: shell.store.tabs.activeID)?.title ?? "Ask")
                 .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
-            if chats.core == nil { DemoTag() }
+            if chats.core == nil {
+                DemoTag()
+            } else if let chat = chats.model(of: shell.store.tabs.activeID) {
+                ChatMenuButton(shell: shell, chats: chats, chat: chat)
+            }
         }
         .padding(.leading, 16)
         // The name gets shorter before it touches a button.

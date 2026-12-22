@@ -34,8 +34,10 @@ struct StatusLine: View {
                         ChoiceButton(title: "Replace the text", isMain: false) { shell.replaceSelection(in: chat.id) }
                     }
                 }
+                Spacer(minLength: 0)
+                AgentButtons(shell: shell, chats: chats, chat: chat)
             }
-            .frame(height: 24)
+            .frame(minHeight: 24)
             if let entry = chat.liveSteps, case .work(let steps) = entry.content, isOpen(entry) {
                 StepList(shell: shell, chats: chats, chat: chat, group: entry.id, steps: steps)
             }

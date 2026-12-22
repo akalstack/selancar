@@ -49,7 +49,14 @@ struct RealAITests {
 
     private func open(_ path: String) async throws -> TabID {
         let tab = shell.store.open(ai.pages.appending(path: path), from: .keyboard)
-        try await until("the page \(path)") { page(tab)?.engine.state.isLoading == false && page(tab)?.engine.state.title != "" }
+        do {
+            try await until("the page \(path)") {
+                page(tab)?.engine.state.isLoading == false && page(tab)?.engine.state.title != ""
+            }
+        } catch {
+            Issue.record("The page: \(String(describing: page(tab)?.engine.state))")
+            throw error
+        }
         return tab
     }
 
@@ -223,6 +230,9 @@ struct RealAITests {
         try await ai.will(
             .call("read_page", [:]), .call("scroll", ["to": "bottom"]), .call("scroll", ["to": "top"]), .endless)
         try await ask("Scroll about")
+        // Reading leaves the page to the person. From the first scroll on it belongs to AI.
+        shell.chats?.personUsed(tab)
+        #expect(!chat.isPaused)
         try await until("the first step") { core.center.hands.chat(using: tab) != nil }
         shell.chats?.personUsed(tab)
         try await until("the pause", seconds: 2) { chat.isPaused }
@@ -256,6 +266,30 @@ struct RealAITests {
         await shell.closing?.value
         #expect(shell.chats == nil && shell.center == nil)
         await #expect(throws: (any Error).self) { _ = try await engine.newChat(ai: nil, mode: nil) }
+        await finish()
+    }
+
+    @Test func `marks say where AI is, and that it is done`() async throws {
+        let mine = try await open("page/1")
+        try await ai.will(
+            .call("open_page", ["url": ai.pages.appending(path: "page/2").absoluteString]), .call("read_page", [:]), .endless)
+        try await ask("Look around")
+        try await until("words") { !answers.isEmpty }
+        let tab = try #require(shell.chats?.place(of: chat.id))
+        #expect(tab != mine && shell.chats?.marks == [tab: .working])
+        #expect(shell.agentBar == nil, "The page in view belongs to the person")
+        shell.chats?.watch(chat.id)
+        #expect(shell.store.tabs.activeID == tab && shell.agentBar?.text == "Watching AI")
+        shell.agentBar?.run()
+        try await done()
+        #expect(shell.chats?.marks.isEmpty == true && shell.agentBar == nil)
+
+        try await ai.will(.say("Found it."))
+        shell.ask("And now?")
+        shell.toggleAssistant(from: .keyboard)
+        try await until("the mark") { shell.chats?.marks.values.contains(.done) == true }
+        shell.agentBar?.run()
+        #expect(shell.isAssistantOpen && shell.chats?.marks.isEmpty == true)
         await finish()
     }
 

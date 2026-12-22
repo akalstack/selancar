@@ -20,6 +20,8 @@ nonisolated final class CoreBrowser: Browser {
 struct AgentWork {
     /// The tab the chat was started in.
     var home: TabID?
+    /// Where the last question was asked.
+    var asked: TabID?
     /// Tabs AI opened for it, in their order.
     var opened: [TabID] = []
     var group: TabGroup.ID?
@@ -28,6 +30,8 @@ struct AgentWork {
     /// The view follows AI.
     var isWatched = false
     var lastAction = Date.distantPast
+    /// Tabs AI does more in than reading. Only these are marked, guarded, and given back by a click of the person.
+    var touched: Set<TabID> = []
     var watches: [TabID: PageWatch] = [:]
 }
 
@@ -53,12 +57,15 @@ final class BrowserHands {
 
     /// From the first step in a tab until ten seconds after the last one, unless the person took over.
     func holds(_ tab: TabID, for chat: String) -> Bool {
-        guard let work = works[chat], work.watches[tab] != nil, let chats, !chats.isPaused(chat) else { return false }
+        guard let work = works[chat], work.touched.contains(tab), work.watches[tab] != nil, let chats, !chats.isPaused(chat)
+        else { return false }
         return chats.isWorking(chat) || Date.now.timeIntervalSince(work.lastAction) < 10
     }
 
     /// The task that uses this tab right now.
-    func chat(using tab: TabID) -> String? { works.first { $0.value.current == tab && chats?.isWorking($0.key) == true }?.key }
+    func chat(using tab: TabID) -> String? {
+        works.first { $0.value.current == tab && $0.value.touched.contains(tab) && chats?.isWorking($0.key) == true }?.key
+    }
 
     func change(_ chat: String, _ body: (inout AgentWork) -> Void) {
         body(&works[chat, default: AgentWork(home: chats?.home(of: chat))])
@@ -69,7 +76,9 @@ final class BrowserHands {
         change(chat) { work in
             if work.home == nil || !work.opened.contains(tab) { work.home = tab }
             if work.current == nil { work.current = tab }
+            work.asked = tab
             work.isWatched = watches
+            work.touched = []
         }
         if watches { chats?.watchedID = chats?.owners[tab] }
     }
@@ -89,6 +98,7 @@ final class BrowserHands {
             works[chat]?.watches[tab] = nil
             if works[chat]?.current == tab { works[chat]?.current = nil }
             if works[chat]?.home == tab { works[chat]?.home = nil }
+            if works[chat]?.asked == tab { works[chat]?.asked = nil }
         }
     }
 
@@ -299,6 +309,12 @@ final class BrowserHands {
     func perform(_ chat: String, _ action: BrowserAction, _ expected: Facts) async throws -> Outcome {
         defer { chats?.showPlace(of: chat) }
         switch action {
+        case .scroll(let tab, _), .goBack(let tab), .click(let tab, _), .typeText(let tab, _, _, _), .fillIn(let tab, _),
+            .choose(let tab, _, _), .upload(let tab, _, _, _), .openAddress(.some(let tab), _), .search(.some(let tab), _):
+            if let tab = TabID(text: tab) { change(chat) { $0.touched.insert(tab) } }
+        default: break
+        }
+        switch action {
         case .readPage(let tab): return try await read(id(tab), expected, chat)
         case .takePicture(let tab): return try await takePicture(id(tab), expected, chat)
         case .findInPage(let tab, let text): return try await find(text, id(tab), expected, chat)
@@ -497,6 +513,7 @@ final class BrowserHands {
         if let home = works[chat]?.home, let model = store.models[home], model.place.isFromChat, model.page == nil {
             store.load(url, in: home, prepare: { guarded(home, $0) })
             model.place.addPage()
+            change(chat) { $0.touched.insert(home) }
             shell.didAddPage(to: home)
             return home
         }
@@ -509,7 +526,10 @@ final class BrowserHands {
 
     /// The tab belongs to the task from now on.
     func join(_ tab: TabID, _ chat: String) {
-        change(chat) { $0.opened.append(tab) }
+        change(chat) {
+            $0.opened.append(tab)
+            $0.touched.insert(tab)
+        }
         chats?.attach(tab, toCore: chat)
         store.models[tab]?.isPanelOpen = true
         if let group = works[chat]?.group, store.tabs[group: group] != nil {

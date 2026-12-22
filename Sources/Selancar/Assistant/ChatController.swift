@@ -314,9 +314,11 @@ final class ChatController {
     }
 
     /// The transcript is on screen, in a window that is on screen.
-    private func isSeen(_ id: ChatID) -> Bool {
+    private func isSeen(_ id: ChatID) -> Bool { isLookedAt(id) && shell.motion.effects != .reduced }
+
+    func isLookedAt(_ id: ChatID) -> Bool {
         guard let tab = shell.store.tabs.activeID, owners[tab] == id else { return false }
-        return (shell.view == .chat || shell.isAssistantOpen) && shell.isWindowVisible && shell.motion.effects != .reduced
+        return (shell.view == .chat || shell.isAssistantOpen) && shell.isWindowVisible
     }
 
     private func refresh(_ id: ChatID) {

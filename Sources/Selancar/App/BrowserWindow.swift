@@ -31,9 +31,9 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
 
         contentView = root
         root.show(stage)
-        clickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .otherMouseDown]) { [weak self] event in
-            self?.handleClick(event) ?? event
-        }
+        clickMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
+        ) { [weak self] event in self?.handleClick(event) ?? event }
     }
 
     /// An empty toolbar gives the title bar the height that centers the window buttons.
@@ -55,6 +55,8 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
 
     private func handleClick(_ event: NSEvent) -> NSEvent? {
         guard event.window === self else { return event }
+        takeFromAI(event)
+        guard event.type != .scrollWheel, event.type != .rightMouseDown else { return event }
         if event.type == .otherMouseDown {
             guard event.buttonNumber == 2, let id = shell.store.hoveredID else { return event }
             shell.closeTabs([id], from: .pointer)
@@ -64,6 +66,20 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
         closePickerIfOutside(event)
         activatePage(event)
         return event
+    }
+
+    /// A click on a page AI works in pauses it, and still does what it does on the page. Scrolling only ends watching.
+    private func takeFromAI(_ event: NSEvent) {
+        guard let chats = shell.chats, !chats.marks.isEmpty else { return }
+        let point = stage.convert(event.locationInWindow, from: nil)
+        guard let hit = stage.hitTest(stage.convert(point, to: stage.superview)), let id = shell.pageTab(under: hit) else {
+            return
+        }
+        if event.type == .scrollWheel {
+            if event.phase == .began || event.phase == [] { chats.stopWatching() }
+        } else {
+            chats.personUsed(id)
+        }
     }
 
     /// The click still reaches what is under it.
@@ -144,6 +160,11 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
             earlyKeys.append(event)
         } else {
             sendEarlyKeys()
+            if let chats = shell.chats, !chats.marks.isEmpty, !event.modifierFlags.contains(.command),
+                let view = firstResponder as? NSView, let id = shell.pageTab(under: view)
+            {
+                chats.personUsed(id)
+            }
             super.sendEvent(event)
         }
     }
