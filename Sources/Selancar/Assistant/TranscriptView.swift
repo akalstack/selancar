@@ -158,13 +158,29 @@ private struct EntryView: View, Equatable {
     }
 }
 
-/// A site without its icon: the first letter of its name.
+/// The icon of a site that was opened in this run, or its letter.
+struct SiteIcon: View {
+    let site: String
+    let size: CGFloat
+    let store: BrowserStore
+
+    var body: some View {
+        if let icon = store.siteIcons[site] {
+            Image(nsImage: icon).resizable().interpolation(.high).scaledToFit().frame(width: size, height: size)
+                .accessibilityHidden(true)
+        } else {
+            SiteTile(name: site, size: size)
+        }
+    }
+}
+
+/// A site without its icon: the letter of its name.
 struct SiteTile: View {
     let name: String
     var size: CGFloat = 22
 
     var body: some View {
-        Text(name.prefix(1).uppercased())
+        Text(name.siteLetter)
             .font(.system(size: size * 0.5, weight: .semibold, design: .rounded))
             .foregroundStyle(Theme.accent)
             .frame(width: size, height: size)
@@ -186,7 +202,13 @@ struct ChatTitle: View {
             DemoTag()
         }
         .padding(.leading, 16)
-        .padding(.trailing, shell.view == .page ? (ShellLayout.button + Corner.gap) * 2 + 8 : ChatActions.width + 8)
+        // The name gets shorter before it touches a button.
+        .padding(
+            .trailing,
+            shell.view == .page
+                ? (ShellLayout.button + Corner.gap) * 2 + 8
+                : shell.store.activePage == nil ? 16 : ChatActions.pageButtonWidth(isNarrow: shell.isChatNarrow) + 24
+        )
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }
@@ -203,34 +225,23 @@ struct DemoTag: View {
     }
 }
 
-/// From the panel to the full chat, and from the full chat to its page.
+/// From the panel to the full chat, and from the full chat to its page. Both are at the top right, so going
+/// back and forth happens in one place, and one fades into the other.
 struct ChatActions: View {
     static let width: CGFloat = 200
+    static func pageButtonWidth(isNarrow: Bool) -> CGFloat { isNarrow ? ShellLayout.button : 116 }
     let shell: ShellModel
     let chats: ChatController
 
     var body: some View {
-        HStack(spacing: 4) {
-            Spacer(minLength: 0)
+        ZStack(alignment: .trailing) {
             if shell.view == .chat {
                 if let page = shell.store.activePage {
-                    Button {
+                    ShowPageButton(page: page, isWaiting: shell.tab?.isPageWaiting == true, isNarrow: shell.isChatNarrow) {
                         shell.showPage(from: .pointer)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text("Show page")
-                            Image(systemName: "arrow.right").font(.system(size: 11, weight: .semibold))
-                        }
-                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.onAccent)
-                        .padding(.horizontal, 12).frame(height: ShellLayout.button)
-                        .background(
-                            RoundedRectangle(cornerRadius: Corner.radius(in: Theme.pageRadius), style: .continuous).fill(
-                                Theme.accent)
-                        )
-                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(PressStyle(scale: 0.96))
-                    .help("Show \(page.displayTitle)")
+                    .padding(.trailing, 12)
+                    .transition(.opacity)
                 }
             } else if chats.model(of: shell.store.tabs.activeID) != nil {
                 IconButton(
@@ -238,11 +249,58 @@ struct ChatActions: View {
                 ) {
                     shell.showFullChat(from: .pointer)
                 }
+                // Beside the button that closes the panel.
+                .padding(.trailing, ShellLayout.button + Corner.gap + ShellLayout.buttonReach)
+                .transition(.opacity)
             }
         }
-        // Beside the button that closes the panel, or in the corner of the tab.
-        .padding(.trailing, shell.view == .page ? ShellLayout.button + Corner.gap + ShellLayout.buttonReach : Corner.gap)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+    }
+}
+
+/// It stays as long as the chat has a page, so it is quiet. Only a page that waits to be seen makes it speak up.
+private struct ShowPageButton: View {
+    let page: PageModel
+    let isWaiting: Bool
+    let isNarrow: Bool
+    let action: () -> Void
+    @Environment(MotionSettings.self) private var motion
+    @State private var isHovering = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.buttonRadius, style: .continuous)
+        Button(action: action) {
+            HStack(spacing: 7) {
+                Group {
+                    if let icon = page.favicon {
+                        Image(nsImage: icon).resizable().interpolation(.high).scaledToFit()
+                    } else {
+                        Image(systemName: "doc").font(.system(size: 12, weight: .medium))
+                    }
+                }
+                .frame(width: 15, height: 15)
+                .overlay(alignment: .topTrailing) {
+                    Circle().fill(Theme.accent).frame(width: 6, height: 6)
+                        .offset(x: 3, y: -3)
+                        .opacity(isWaiting ? 1 : 0)
+                }
+                if !isNarrow { Text("Show page").font(.system(size: 13, weight: .medium)).fixedSize() }
+            }
+            .foregroundStyle(isWaiting ? Theme.accent : Theme.ink)
+            .padding(.horizontal, isNarrow ? 0 : 10)
+            .frame(width: isNarrow ? ShellLayout.button : nil, height: ShellLayout.button)
+            .background {
+                shape.fill(isWaiting ? Theme.accent.opacity(isHovering ? 0.2 : 0.14) : isHovering ? Theme.hover : Theme.field)
+                    .strokeBorder(isWaiting ? Theme.accent.opacity(0.3) : Theme.hairline)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(scale: 0.96))
+        .onHover { isHovering = $0 }
+        .animation(motion.fade, value: isWaiting)
+        .help("Show \(page.displayTitle)")
+        .accessibilityLabel("Show page")
+        .accessibilityValue(page.displayTitle)
     }
 }
 

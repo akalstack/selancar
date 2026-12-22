@@ -94,8 +94,10 @@ struct WindowPicture: View {
     private func newTab(_ layout: ShellLayout, _ ai: AISettings) -> some View {
         let input = layout.input()
         return ZStack(alignment: .topLeading) {
-            RadialGradient(colors: [Theme.glow, .clear], center: .center, startRadius: 0, endRadius: 330)
-                .scaleEffect(y: 0.3).frame(width: 660, height: 660).offset(x: input.midX - 330, y: input.midY - 290)
+            let light = min(660, layout.card.width)
+            RadialGradient(colors: [Theme.glow, .clear], center: .center, startRadius: 0, endRadius: light / 2)
+                .scaleEffect(y: 0.3).frame(width: light, height: light)
+                .offset(x: input.midX - light / 2, y: input.midY + 40 - light / 2)
             VStack(spacing: 15) {
                 LogoView().frame(width: 46, height: 46)
                 RoundedRectangle(cornerRadius: 6).fill(Theme.ink.opacity(0.8)).frame(width: 260, height: 20)
@@ -121,9 +123,9 @@ struct WindowPicture: View {
 
     private func page(_ layout: ShellLayout, _ ai: AISettings) -> some View {
         let page = layout.page
-        let width = min(page.width - 96, 460)
+        let width = max(0, min(page.width - 96, 460))
         return ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 6).fill(Theme.ink.opacity(0.7)).frame(width: 240, height: 20)
+            RoundedRectangle(cornerRadius: 6).fill(Theme.ink.opacity(0.7)).frame(width: min(240, width * 0.55), height: 20)
             ForEach(0..<9, id: \.self) { index in
                 line(width * [1, 0.94, 0.98, 0.6, 1, 0.92, 0.97, 0.88, 0.45][index]).offset(y: 56 + CGFloat(index) * 30)
             }

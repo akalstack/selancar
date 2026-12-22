@@ -169,8 +169,14 @@ final class ShellModel {
             model.isPanelOpen = true
         } else if allowsSwitch {
             showPage(from: .pointer)
+        } else if !model.isPageWaiting {
+            model.isPageWaiting = true
+            AccessibilityNotification.Announcement("Page ready").post()
         }
     }
+
+    /// Only the icon of a button fits beside the name of the chat.
+    var isChatNarrow: Bool { layout(in: CGSize(width: windowWidth, height: 0)).card.width < 560 }
 
     func showPage(from origin: ActionOrigin) {
         guard let tab, tab.page != nil, view == .chat else { return }

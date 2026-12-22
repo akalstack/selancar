@@ -48,6 +48,23 @@ struct AddressTests {
         #expect(URL(string: "http://localhost:3000/a")!.siteName == "localhost:3000")
         #expect(URL(string: "file:///tmp/a.html")!.siteName == "a.html")
     }
+
+    @Test func `only pages that come without protection over a network are insecure`() {
+        for (address, isInsecure) in [
+            ("http://example.com", true), ("https://example.com", false), ("http://localhost:3000", false),
+            ("http://127.0.0.1:8080", false), ("http://192.168.1.1", true), ("file:///tmp/a.html", false),
+        ] {
+            #expect(URL(string: address)!.isInsecure == isInsecure, "\(address)")
+        }
+    }
+
+    @Test func `the letter of a site is that of its name, not of its language`() {
+        let letters = [
+            "en.wikipedia.org": "W", "example.com": "E", "news.bbc.co.uk": "B", "m.tokopedia.com": "T", "x.com": "X",
+            "localhost:3000": "L", "127.0.0.1:8080": "1", "Mr. Surf": "M", "": "",
+        ]
+        for (site, letter) in letters { #expect(site.siteLetter == letter, "\(site)") }
+    }
 }
 
 struct CommandBarTests {
@@ -149,6 +166,9 @@ struct ShellLayoutTests {
             #expect(!layout.sidebarButton.intersects(layout.navigation))
             if !assistant { #expect(!layout.addressBar.intersects(layout.assistantButton)) }
             #expect(CGRect(x: 0, y: 0, width: width, height: 600).contains(layout.commandBar(height: 300)))
+            let open = layout.openAddressBar(height: layout.addressBar.height)
+            #expect(CGRect(x: 0, y: 0, width: width, height: 600).contains(open))
+            if layout.addressBar.width >= 320 { #expect(open == layout.addressBar, "typing must not move the bar") }
         }
     }
 

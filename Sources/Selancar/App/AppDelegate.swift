@@ -11,7 +11,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var menu = MainMenu(shell: shell)
     private lazy var window = BrowserWindow(shell: shell)
     private lazy var settingsWindow: NSWindow = {
-        let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(shell: shell)))
+        let window = NSWindow(
+            contentViewController: NSHostingController(rootView: AnyView(SettingsView(shell: shell).stageEnvironment(motion))))
         window.title = "Settings"
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
@@ -25,6 +26,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         shell.openSettings = { [weak self] in
             self?.settingsWindow.center()
             self?.settingsWindow.makeKeyAndOrderFront(nil)
+            // Tab begins at the top. Until then no row looks chosen.
+            self?.settingsWindow.makeFirstResponder(nil)
         }
         shell.closeWindow = { [weak self] in self?.window.performClose(nil) }
         shell.openSetup = { [weak self] in self?.window.showSetup() }

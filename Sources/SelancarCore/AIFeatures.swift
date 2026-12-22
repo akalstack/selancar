@@ -15,7 +15,7 @@ public enum AIFeature: String, CaseIterable, Codable, Sendable, Identifiable {
     public var summary: String {
         switch self {
         case .chat: "Ask in the bar or beside a page"
-        case .browsing: "Lets chat open pages and work on them"
+        case .browsing: "Let chat open pages and work on them"
         case .writing: "Explain or rewrite selected text"
         case .tidy: "Group loose tabs by topic"
         }

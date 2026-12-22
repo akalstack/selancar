@@ -40,8 +40,10 @@ final class PageModel {
 @Observable
 final class TabModel {
     let id: TabID
-    var place: TabPlace
-    var page: PageModel?
+    var place: TabPlace { didSet { if place.view == .page { isPageWaiting = false } } }
+    var page: PageModel? { didSet { if page == nil { isPageWaiting = false } } }
+    /// AI opened the page while the person was busy in the chat, so it stayed behind it.
+    var isPageWaiting = false
     var isPanelOpen = false
     let input = InputModel()
 
@@ -57,6 +59,8 @@ final class TabModel {
 final class BrowserStore {
     private(set) var tabs = TabList()
     private(set) var models: [TabID: TabModel] = [:]
+    /// The icons of sites opened in this run. The steps of a chat show them. Nothing is fetched for that.
+    private(set) var siteIcons: [String: NSImage] = [:]
     /// True when the last change was a click on another tab: the highlight travels on its own.
     /// False when the highlight belongs to a tab that moves: it stays with the tab.
     private(set) var highlightGlides = false
@@ -259,6 +263,7 @@ final class BrowserStore {
             guard let model = models[id], let page = model.page else { continue }
             let hadFailed = page.failure != nil
             page.refresh()
+            if let icon = page.favicon, let site = page.url?.siteName, siteIcons[site] !== icon { siteIcons[site] = icon }
             if tabs[id]?.url != page.url || tabs[id]?.title != page.title {
                 if let site = page.url?.siteName, site != tabs[id]?.url?.siteName, page.url?.host() != nil {
                     visits[site, default: 0] += 1

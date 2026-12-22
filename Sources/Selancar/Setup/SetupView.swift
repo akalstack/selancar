@@ -119,7 +119,8 @@ private struct Buttons: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            IconButton(symbol: "chevron.left", label: "Back", iconSize: 12) { model.back() }
+            // The arrow itself stands on the left edge of the words above.
+            IconButton(symbol: "chevron.left", label: "Back", iconSize: 12) { model.back() }.padding(.leading, -11)
             HStack(spacing: 5) {
                 ForEach(SetupModel.Step.allCases.dropFirst(), id: \.self) { step in
                     Capsule().fill(step == model.step ? Theme.accent : Theme.hairline)
@@ -195,36 +196,53 @@ private struct StepText: View {
     }
 }
 
-/// One of several choices.
-private struct Choice<Icon: View>: View {
+/// One of several choices. The chosen one can hold more, inside the same card.
+private struct Choice<Icon: View, More: View>: View {
+    static var inset: CGFloat { 13 }
     let title: String
     var detail = ""
     let isChosen: Bool
     var height: CGFloat = 52
     let action: () -> Void
     @ViewBuilder let icon: () -> Icon
+    @ViewBuilder let more: () -> More
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 11) {
-                icon()
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
-                    if !detail.isEmpty { Text(detail).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1) }
+        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+        VStack(spacing: 0) {
+            Button(action: action) {
+                HStack(spacing: 11) {
+                    icon()
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
+                        if !detail.isEmpty { Text(detail).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1) }
+                    }
+                    Spacer(minLength: 0)
+                    Circle().strokeBorder(isChosen ? Theme.accent : Theme.quiet.opacity(0.5), lineWidth: isChosen ? 5 : 1.5)
+                        .frame(width: 17, height: 17)
                 }
-                Spacer(minLength: 0)
-                Circle().strokeBorder(isChosen ? Theme.accent : Theme.quiet.opacity(0.5), lineWidth: isChosen ? 5 : 1.5)
-                    .frame(width: 17, height: 17)
+                .padding(.horizontal, Self.inset).frame(height: height)
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, 13).frame(height: height)
-            .background(
-                RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Theme.surface)
-                    .strokeBorder(isChosen ? Theme.accent : Theme.hairline, lineWidth: isChosen ? 1.5 : 1)
-            )
-            .contentShape(Rectangle())
+            .buttonStyle(PressStyle(scale: 0.985))
+            .accessibilityAddTraits(isChosen ? .isSelected : [])
+            if isChosen { more().transition(.opacity) }
         }
-        .buttonStyle(PressStyle(scale: 0.985))
-        .accessibilityAddTraits(isChosen ? .isSelected : [])
+        // While it grows and closes, its rows are only uncovered.
+        .frame(maxWidth: .infinity, alignment: .top)
+        .clipShape(shape)
+        .background(shape.fill(Theme.surface))
+        .overlay(
+            shape.strokeBorder(isChosen ? Theme.accent : Theme.hairline, lineWidth: isChosen ? 1.5 : 1).allowsHitTesting(false))
+    }
+}
+
+extension Choice where More == EmptyView {
+    init(
+        title: String, detail: String = "", isChosen: Bool, height: CGFloat = 52, action: @escaping () -> Void,
+        @ViewBuilder icon: @escaping () -> Icon
+    ) {
+        self.init(title: title, detail: detail, isChosen: isChosen, height: height, action: action, icon: icon) { EmptyView() }
     }
 }
 
@@ -236,7 +254,7 @@ private struct BringStep: View {
             StepText(
                 title: model.hasImported ? "This is how it will feel" : "Bring your things",
                 detail: "A demo for now: nothing is read from your other browsers. It adds four sample sites to the sidebar.")
-            ScrollView {
+            FadingScroll {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(model.browsers) { browser in
                         Choice(title: browser.name, isChosen: browser == model.browser, height: 42) {
@@ -265,7 +283,6 @@ private struct BringStep: View {
                     .padding(.top, 8)
                 }
             }
-            .scrollIndicators(.never)
         }
     }
 }
@@ -278,21 +295,35 @@ private struct AIStep: View {
             StepText(
                 title: "How much AI do you want?",
                 detail: "On means ready to use, not running. What you turn off disappears from the window.")
-            ScrollView {
-                VStack(spacing: 6) {
-                    option(.all, "All AI features", "Chat, browsing and small helpers")
-                    option(.some, "Choose what I want", "Turn single features on or off")
-                    if model.aiChoice == .some {
-                        VStack(spacing: 10) { AISwitches(ai: model.shell.ai) }
-                            .font(.system(size: 13)).foregroundStyle(Theme.ink)
-                            .toggleStyle(WideSwitch())
-                            .padding(.horizontal, 14).padding(.vertical, 6)
-                            .transition(.opacity)
+            ScrollViewReader { scroll in
+                FadingScroll {
+                    VStack(spacing: 6) {
+                        option(.all, "All AI features", "Chat, browsing and small helpers")
+                        Choice(
+                            title: "Choose what I want", detail: "Turn single features on or off",
+                            isChosen: model.aiChoice == .some
+                        ) {
+                            model.choose(.some)
+                        } icon: {
+                            EmptyView()
+                        } more: {
+                            VStack(spacing: 0) { AISwitches(ai: model.shell.ai, inset: 13, hasDividers: true) }
+                        }
+                        // A little above the card, so its first line is not in the soft edge.
+                        .overlay(alignment: .top) {
+                            Color.clear.frame(height: 1).alignmentGuide(.top) { _ in 16 }.id(SetupModel.AIChoice.some)
+                        }
+                        option(.none, "No AI", "A plain browser, with nothing of AI in it")
                     }
-                    option(.none, "No AI", "A plain browser, with nothing of AI in it")
+                }
+                // In a low window the switches would open below the edge.
+                .onChange(of: model.aiChoice, initial: true) {
+                    guard model.aiChoice == .some else { return }
+                    withAnimation(model.shell.motion.morph(.setupStep)) {
+                        scroll.scrollTo(SetupModel.AIChoice.some, anchor: .top)
+                    }
                 }
             }
-            .scrollIndicators(.never)
         }
     }
 
@@ -302,18 +333,6 @@ private struct AIStep: View {
         } icon: {
             EmptyView()
         }
-    }
-}
-
-/// The words on the left, the switch at the right edge.
-private struct WideSwitch: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack {
-            configuration.label
-            Spacer(minLength: 8)
-            Toggle("", isOn: configuration.$isOn).labelsHidden().toggleStyle(.switch).controlSize(.small)
-        }
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -338,13 +357,47 @@ private struct LookStep: View {
                     Image(systemName: "menubar.rectangle").font(.system(size: 16)).foregroundStyle(Theme.quiet).frame(width: 24)
                 }
             }
-            Picker("Appearance", selection: Binding(get: { look.appearance }, set: { look.set($0) })) {
-                ForEach(Appearance.allCases) { Text($0.rawValue.capitalized).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .padding(.top, 18)
+            AppearanceRow(look: look).padding(.top, 6)
         }
+    }
+}
+
+/// Its own control: the one of macOS turns grey while the window is not in front.
+private struct AppearanceRow: View {
+    let look: LookSettings
+    @Environment(MotionSettings.self) private var motion
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text("Appearance").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
+            Spacer(minLength: 8)
+            HStack(spacing: 2) {
+                ForEach(Appearance.allCases) { choice in
+                    let isChosen = look.appearance == choice
+                    Button {
+                        withAnimation(motion.fade) { look.set(choice) }
+                    } label: {
+                        Text(choice.rawValue.capitalized).font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(isChosen ? Theme.onAccent : Theme.quiet)
+                            .padding(.horizontal, 10).frame(height: 24)
+                            .background(
+                                RoundedRectangle(cornerRadius: 6, style: .continuous).fill(isChosen ? Theme.accent : .clear)
+                            )
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressStyle(scale: 0.96))
+                    .accessibilityAddTraits(isChosen ? .isSelected : [])
+                }
+            }
+            .padding(2)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.field))
+        }
+        .padding(.leading, 13).padding(.trailing, 10).frame(height: 46)
+        .background(
+            RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Theme.surface).strokeBorder(Theme.hairline)
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Appearance")
     }
 }
 

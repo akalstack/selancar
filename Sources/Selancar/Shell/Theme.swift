@@ -16,6 +16,10 @@ enum Theme {
     static let questionEnd = dynamic(light: 0x1F57B8, dark: 0x9CCBFF)
     /// Text and symbols on the accent color.
     static let onAccent = dynamic(light: 0xFFFFFF, dark: 0x05101F)
+    /// Switches keep these colors also while the window is not in front.
+    static let switchOn = dynamic(light: 0x1F57B8, dark: 0x2F7BE0)
+    static let switchOff = dynamic(light: 0xC3CBD9, dark: 0x3A455C)
+    static let switchKnobOff = dynamic(light: 0xFFFFFF, dark: 0xB9C3D5)
     static let warning = dynamic(light: 0xB8401F, dark: 0xF08A6C)
 
     /// The sidebar and the side panel.
@@ -26,6 +30,9 @@ enum Theme {
     static let highlight = dynamic(light: 0xFFFFFF, dark: 0x14213D)
     static let hover = dynamic(light: 0x102A60, dark: 0x96B9FF, lightAlpha: 0.08, darkAlpha: 0.11)
     static let field = dynamic(light: 0x102A60, dark: 0x96B9FF, lightAlpha: 0.06, darkAlpha: 0.08)
+    /// The address bar while nobody uses it, on the frame of the window.
+    static let bar = dynamic(light: 0x102A60, dark: 0x96B9FF, lightAlpha: 0.055, darkAlpha: 0.075)
+    static let barHover = dynamic(light: 0xFFFFFF, dark: 0x96B9FF, lightAlpha: 0.75, darkAlpha: 0.13)
     static let hairline = dynamic(light: 0x102248, dark: 0x96B9FF, alpha: 0.11)
     /// What the person said in a chat.
     static let bubble = dynamic(light: 0xE4ECF8, dark: 0x14213D)
@@ -33,6 +40,9 @@ enum Theme {
     static let glow = dynamic(light: 0x5A96F0, dark: 0x2E6CD6, lightAlpha: 0.38, darkAlpha: 0.55)
     static let shadow = dynamic(light: 0x14326E, dark: 0x000000)
 
+    /// Near black and near white on the glass of the sidebar, so its text can be read over any page.
+    static let glassTint = dynamic(light: 0xF6F9FD, dark: 0x05070C, lightAlpha: 0.6, darkAlpha: 0.6)
+    static let glassCover = dynamic(light: 0xF8FBFF, dark: 0x05070C, lightAlpha: 0.85, darkAlpha: 0.78)
     /// Laid over the blur behind text, so it lets less through.
     static let readingTint = dynamic(light: 0xF6F8FC, dark: 0x0A0E17, alpha: 0.86)
 

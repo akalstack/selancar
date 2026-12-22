@@ -12,6 +12,8 @@ struct MotionToken {
     static let pressDown = MotionToken(response: 0.14, damping: 1)
     static let pressUp = MotionToken(response: 0.34, damping: 0.55)
 
+    static let toggle = MotionToken(response: 0.24, damping: 0.86)
+
     // Tabs. The edge of the highlight that leads is quicker than the one that follows,
     // so the highlight stretches while it travels.
     static let highlightLead = MotionToken(response: 0.26, damping: 0.88)

@@ -143,7 +143,16 @@ public struct ShellLayout: Equatable, Sendable {
         return CGRect(x: x, y: top + (Self.toolbarHeight - 34) / 2, width: width, height: 34)
     }
 
-    /// The same bar when open.
+    /// The bar while an address is typed: in the same place, so nothing moves. Only where it is too narrow
+    /// to type in, it reaches further.
+    public func openAddressBar(height: CGFloat) -> CGRect {
+        let bar = addressBar
+        let width = max(bar.width, min(320, window.width - Self.margin * 2))
+        let x = min(max(bar.midX - width / 2, Self.margin), window.width - Self.margin - width)
+        return CGRect(x: x, y: bar.minY, width: width, height: height)
+    }
+
+    /// The list of commands grows out of the address bar.
     public func commandBar(height: CGFloat) -> CGRect {
         let width = min(640, window.width - Self.margin * 4)
         let x = min(max(addressBar.midX - width / 2, Self.margin * 2), window.width - Self.margin * 2 - width)

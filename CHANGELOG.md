@@ -12,7 +12,9 @@ Stage 0C: new tab, chat and setup, with a pretend AI.
 - Switches for every AI feature. What is off is gone from the window, the menus and the command bar
 - Tabs on top as a choice
 - Large movements continue while the app is busy
-- A black dark theme, a solid sidebar, and smaller toolbar buttons that follow the corners around them
+- A quiet address bar: a faint background at rest, a blue border while you type, and nothing moves in between. It says when a site is not secure
+- A page that AI opened while you were busy waits behind **Show page**, which then lights up
+- A black dark theme, a sidebar of near-black or near-white glass, and smaller toolbar buttons that follow the corners around them
 
 Stage 0A: interface and motion.
 

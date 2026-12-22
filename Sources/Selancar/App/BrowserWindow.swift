@@ -68,7 +68,7 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
     private func closeBarIfOutside(_ event: NSEvent) {
         guard shell.bar.isOpen else { return }
         let point = stage.convert(event.locationInWindow, from: nil)
-        let bar = stage.layout.commandBar(height: CommandBarView.height(rows: shell.barItems.count))
+        let bar = CommandBarView.openFrame(in: stage.layout, shell: shell)
         if !bar.contains(point) { shell.closeBar(from: .pointer) }
     }
 
@@ -80,8 +80,10 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
         model.finish = { [weak self] in self?.finishSetup() }
         setup = model
         shell.isInSetup = true
-        _ = makeFirstResponder(nil)
-        root.cover(with: HostView(rootView: SetupView(model: model).stageEnvironment(shell.motion)), motion: shell.motion)
+        let view = HostView(rootView: SetupView(model: model).stageEnvironment(shell.motion))
+        root.cover(with: view, motion: shell.motion)
+        // From here Tab goes through what setup shows.
+        _ = makeFirstResponder(view)
     }
 
     /// The small picture of the window grows into the real one. Typing works from the first moment.
@@ -165,6 +167,9 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
 
     /// The bench also runs while another app is in front or the screen is locked.
     var pretendsToBeActive = false
+    /// Where the bench holds its pointer. SwiftUI asks for the place of the real one again after every change.
+    var pretendPointer: CGPoint?
+    override var mouseLocationOutsideOfEventStream: NSPoint { pretendPointer ?? super.mouseLocationOutsideOfEventStream }
     override var isKeyWindow: Bool { pretendsToBeActive || super.isKeyWindow }
     override var isMainWindow: Bool { pretendsToBeActive || super.isMainWindow }
 

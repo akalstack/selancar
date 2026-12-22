@@ -42,6 +42,7 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
     private var tables: [Int: NSTextTable] = [:]
     private var rowCounts: [Int: Int] = [:]
     private var codeBox: NSTextBlock?
+    private var quoteBox: NSTextBlock?
     private var measured: (width: CGFloat, length: Int, height: CGFloat)?
     static let revealTime = 0.24
 
@@ -206,8 +207,11 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
             if case .item = previous?.kind { style.paragraphSpacingBefore = 5 }
             lead = marker + "\t"
         case .quote:
-            style.firstLineHeadIndent = 14
-            style.headIndent = 14
+            if previous?.kind != .quote { quoteBox = nil }
+            let box = quoteBox ?? Self.quoteBox()
+            quoteBox = box
+            style.textBlocks = [box]
+            style.paragraphSpacingBefore = previous?.kind == .quote ? 6 : 0
             color = Theme.quiet
         case .code:
             if previous?.kind != .code { codeBox = nil }
@@ -248,6 +252,18 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
             text.append(NSAttributedString(string: run.text, attributes: attributes))
         }
         return text
+    }
+
+    /// A thin line at the left of the words of someone else.
+    private static func quoteBox() -> NSTextBlock {
+        let box = NSTextBlock()
+        box.setContentWidth(100, type: .percentageValueType)
+        box.setWidth(2, type: .absoluteValueType, for: .border, edge: .minX)
+        box.setBorderColor(NSColor(Theme.quiet.opacity(0.5)), for: .minX)
+        box.setWidth(12, type: .absoluteValueType, for: .padding, edge: .minX)
+        box.setWidth(10, type: .absoluteValueType, for: .margin, edge: .minY)
+        box.setWidth(4, type: .absoluteValueType, for: .margin, edge: .maxY)
+        return box
     }
 
     private static func codeBox() -> NSTextBlock {

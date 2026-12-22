@@ -52,7 +52,7 @@ struct IconButton: View {
 ///
 /// The content keeps its open size the whole time, so it is laid out once and only revealed.
 /// With Reduce Motion the frame switches at once and the content fades.
-struct MorphSurface<Content: View>: View, Animatable {
+struct MorphSurface<Content: View, Surface: View>: View, Animatable {
     /// 0 is the control, 1 is the open surface.
     var progress: CGFloat
     var closed: CGRect
@@ -62,6 +62,8 @@ struct MorphSurface<Content: View>: View, Animatable {
     var effects: Effects
     var isOpen: Bool
     @ViewBuilder var content: (CGFloat) -> Content
+    /// What it is made of, for how far it is open.
+    @ViewBuilder var surface: (CGFloat, RoundedRectangle) -> Surface
 
     var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGRect.AnimatableData, CGRect.AnimatableData>> {
         get { .init(progress, .init(closed.animatableData, open.animatableData)) }
@@ -90,7 +92,7 @@ struct MorphSurface<Content: View>: View, Animatable {
             .frame(width: open.width, height: open.height, alignment: .topLeading)
             .frame(width: rect.width, height: rect.height, alignment: .topLeading)
             .clipShape(shape)
-            .floatingSurface(shape)
+            .background(surface(progress, shape))
             .offset(x: rect.minX, y: rect.minY)
     }
 }

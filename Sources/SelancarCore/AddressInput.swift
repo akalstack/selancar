@@ -131,3 +131,22 @@ extension URL {
         return port.map { "\(site):\($0)" } ?? site
     }
 }
+
+extension URL {
+    /// Others on the way can read and change this page. Pages from this Mac are left out.
+    public var isInsecure: Bool {
+        guard scheme?.lowercased() == "http", let host = host()?.lowercased() else { return false }
+        return !(host == "localhost" || host.hasSuffix(".localhost") || host.hasPrefix("127.") || host == "::1")
+    }
+}
+
+extension String {
+    /// The letter that stands for a site without its icon: "W" for en.wikipedia.org. Other names give their first letter.
+    public var siteLetter: String {
+        var parts = split(separator: " ").count == 1 ? split(separator: ".") : []
+        let short: Set<Substring> = ["co", "com", "ac", "gov", "go", "or", "org", "net", "edu", "sch", "web", "my"]
+        if parts.count > 2, parts.last?.count == 2, short.contains(parts[parts.count - 2]) { parts.removeLast() }
+        let isName = parts.count > 1 && parts.last?.allSatisfy(\.isLetter) == true
+        return (isName ? String(parts[parts.count - 2]) : self).prefix(1).uppercased()
+    }
+}

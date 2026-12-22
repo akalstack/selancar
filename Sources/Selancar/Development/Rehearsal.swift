@@ -35,7 +35,7 @@ enum Rehearsal {
         case "click" where numbers.count == 2: MotionBench.click(CGPoint(x: numbers[0], y: numbers[1]), in: window)
         case "hover" where numbers.count == 2:
             for step in [6.0, 3, 0] {
-                MotionBench.mouse(.mouseMoved, CGPoint(x: numbers[0] + step, y: numbers[1]), in: window)
+                MotionBench.hover(CGPoint(x: numbers[0] + step, y: numbers[1]), in: window)
                 await pause(0.03)
             }
         case "fullscreen": window.toggleFullScreen(nil)
@@ -46,12 +46,24 @@ enum Rehearsal {
             window.center()
         case "open": if let url = URL(string: value) { shell.store.open(url, from: .keyboard) }
         case "ask": shell.ask(value)
-        case "ai": shell.ai.set(value == "none" ? .none : .all)
+        case "space": MotionBench.key(" ", code: 49, modifiers: [], in: window)
+        // Everything, nothing, or a list: "chat browsing".
+        case "ai":
+            shell.ai.set(
+                value == "all"
+                    ? .all : AIFeatures(Set(value.split(separator: " ").compactMap { AIFeature(rawValue: String($0)) })))
         case "tabs": if let tabs = TabLayout(rawValue: value) { shell.look.set(tabs) }
         case "look": if let look = Appearance(rawValue: value) { shell.look.set(look) }
+        case "effects": shell.motion.choice = MotionSettings.Choice(rawValue: value) ?? .automatic
+        // The page as it will be below a sidebar that slides over it.
+        case "under":
+            window.stage.addSubview(window.stage.page, positioned: .below, relativeTo: window.stage.sidebar)
+            window.stage.page.frame = window.stage.bounds
         case "slow": shell.motion.isSlow = value != "off"
         case "setup": shell.openSetup()
-        case "shot":
+        case "settings": shell.openSettings()
+        case "shot", "shotSettings":
+            let window = name == "shot" ? window : NSApp.windows.first { $0 !== window && $0.isVisible } ?? window
             let shot = Process()
             shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
             shot.arguments = ["-x", "-o", "-l\(window.windowNumber)", value]

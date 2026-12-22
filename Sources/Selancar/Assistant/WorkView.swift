@@ -21,7 +21,7 @@ struct StatusLine: View {
                     FoldButton(isOpen: isOpen(entry), label: words) {
                         toggle(entry)
                     } content: {
-                        SiteIcons(sites: steps.sites)
+                        SiteIcons(sites: steps.sites, store: shell.store)
                         text
                     }
                 } else if chat.isRunning {
@@ -81,7 +81,7 @@ struct FinishedSteps: View {
             FoldButton(isOpen: isOpen, label: steps.summary) {
                 withAnimation(motion.morph(.entry)) { chat.folds.toggle("group \(id)") }
             } content: {
-                SiteIcons(sites: steps.sites)
+                SiteIcons(sites: steps.sites, store: shell.store)
                 Text(steps.summary).font(.system(size: 13)).foregroundStyle(Theme.quiet).lineLimit(1)
             }
             .frame(height: 24)
@@ -125,11 +125,12 @@ private struct FoldButton<Content: View>: View {
 
 private struct SiteIcons: View {
     let sites: [String]
+    let store: BrowserStore
 
     var body: some View {
         if !sites.isEmpty {
             HStack(spacing: 3) {
-                ForEach(sites.prefix(StepGroup.shownSites), id: \.self) { SiteTile(name: $0, size: 16).help($0) }
+                ForEach(sites.prefix(StepGroup.shownSites), id: \.self) { SiteIcon(site: $0, size: 16, store: store).help($0) }
                 if sites.count > StepGroup.shownSites {
                     Text("+\(sites.count - StepGroup.shownSites)").font(.system(size: 11, weight: .medium)).foregroundStyle(
                         Theme.quiet)
@@ -161,7 +162,7 @@ private struct StepList: View {
             ForEach(shown) { line in
                 let name = "line \(group) \(line.id)"
                 let isOpen = chat.folds.isOpen(name)
-                StepRow(line: line, isOpen: isOpen) { open(name) }.equatable()
+                StepRow(store: shell.store, line: line, isOpen: isOpen) { open(name) }.equatable()
                 if isOpen { details(line, name: name) }
             }
         }
@@ -197,6 +198,7 @@ private struct StepList: View {
 }
 
 private struct StepRow: View, Equatable {
+    let store: BrowserStore
     let line: StepGroup.Line
     let isOpen: Bool
     let toggle: () -> Void
@@ -209,7 +211,7 @@ private struct StepRow: View, Equatable {
             HStack(spacing: 10) {
                 Group {
                     if line.isSite {
-                        SiteTile(name: line.title, size: 16)
+                        SiteIcon(site: line.title, size: 16, store: store)
                     } else {
                         Image(systemName: symbol).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.quiet)
                     }

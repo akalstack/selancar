@@ -8,17 +8,27 @@ struct CommandBarView: View {
     @Environment(MotionSettings.self) private var motion
     @FocusState private var isFocused: Bool
 
-    private static let inputHeight: CGFloat = 50
     private static let rowHeight: CGFloat = 36
     private static let padding: CGFloat = 6
-    private static let radius: CGFloat = 14
-    private static let button: CGFloat = 34
-    private static let buttonGap = Corner.gap(of: button, in: inputHeight)
+    @State private var isHovering = false
 
     private var bar: CommandBarModel { shell.bar }
+    /// An address is typed where it was shown: same place, same size, same text.
+    private var isAddress: Bool { bar.mode == .address }
+    private var inputHeight: CGFloat { Self.inputHeight(bar.mode) }
+    private var radius: CGFloat { isAddress ? 10 : 14 }
+    private var button: CGFloat { isAddress ? 26 : 34 }
+    private var buttonGap: CGFloat { Corner.gap(of: button, in: inputHeight) }
 
-    static func height(rows: Int) -> CGFloat {
-        inputHeight + (rows == 0 ? 0 : CGFloat(rows) * rowHeight + padding * 2)
+    private static func inputHeight(_ mode: CommandBarMode) -> CGFloat { mode == .address ? 34 : 50 }
+
+    static func openFrame(in layout: ShellLayout, shell: ShellModel) -> CGRect {
+        openFrame(in: layout, mode: shell.bar.mode, rows: shell.barItems.count)
+    }
+
+    private static func openFrame(in layout: ShellLayout, mode: CommandBarMode, rows: Int) -> CGRect {
+        let height = inputHeight(mode) + (rows == 0 ? 0 : CGFloat(rows) * rowHeight + padding * 2)
+        return mode == .address ? layout.openAddressBar(height: height) : layout.commandBar(height: height)
     }
 
     var body: some View {
@@ -32,16 +42,19 @@ struct CommandBarView: View {
 
     private func surface(_ layout: ShellLayout) -> some View {
         let items = bar.isAtRest ? [] : shell.barItems
-        let open = layout.commandBar(height: Self.height(rows: items.count))
+        let open = Self.openFrame(in: layout, mode: bar.mode, rows: items.count)
         return MorphSurface(
             progress: bar.progress, closed: layout.addressBar, open: open,
-            closedRadius: 10, openRadius: Self.radius,
+            closedRadius: 10, openRadius: radius,
             effects: motion.effects, isOpen: bar.isOpen
         ) { progress in
             ZStack(alignment: .topLeading) {
                 closedContent(layout, progress: progress)
                 openContent(items, width: open.width, progress: progress)
             }
+        } surface: { progress, shape in
+            BarSurface(
+                shape: shape, progress: progress, isHovering: isHovering, isAddress: isAddress, hasRows: !items.isEmpty)
         }
         .animation(motion.move(.commandBarResults), value: items.count)
         // Another tab is there at once, also when it puts the bar elsewhere.
@@ -63,19 +76,34 @@ struct CommandBarView: View {
                     isLoading: page?.isLoading ?? false, progress: page?.progress ?? 0,
                     hasFailed: page?.failure != nil
                 )
-                .offset(y: progress * ((Self.inputHeight - 20) / 2 - top))
+                .offset(y: progress * ((inputHeight - 20) / 2 - top))
                 Text(page?.url?.siteName ?? "Search or enter address")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(page == nil ? Theme.quiet : Theme.ink)
                     .lineLimit(1)
                     .opacity(1 - progress.eased(from: 0, to: 0.35))
                 Spacer(minLength: 0)
+                // Said also while nobody uses the bar.
+                if page?.url?.isInsecure == true, page?.failure == nil {
+                    HStack(spacing: 4) {
+                        Image(systemName: "lock.slash").font(.system(size: 11, weight: .semibold))
+                        if layout.addressBar.width > 260 {
+                            Text("Not secure").font(.system(size: 12, weight: .medium)).fixedSize()
+                        }
+                    }
+                    .foregroundStyle(Theme.warning)
+                    .help("This site sends everything without protection. Others on the network can read and change it.")
+                    .accessibilityLabel("Not secure")
+                    .opacity(1 - progress.eased(from: 0, to: 0.35))
+                }
             }
             .padding(.horizontal, 10)
             .frame(width: layout.addressBar.width, height: layout.addressBar.height)
             .contentShape(Rectangle())
         }
-        .buttonStyle(PressStyle(scale: 0.985))
+        // It does not shrink when it is pressed: the text stays where it is while the bar opens.
+        .buttonStyle(StillStyle())
+        .onHover { isHovering = $0 }
         .allowsHitTesting(!bar.isOpen)
         .accessibilityHidden(bar.isOpen)
         .accessibilityLabel("Address and commands")
@@ -87,7 +115,7 @@ struct CommandBarView: View {
             HStack(spacing: 0) {
                 TextField(placeholder, text: Bindable(bar).text)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 16))
+                    .font(.system(size: isAddress ? 13 : 16, weight: isAddress ? .medium : .regular))
                     .foregroundStyle(Theme.ink)
                     .focused($isFocused)
                     .autocorrectionDisabled()
@@ -105,17 +133,17 @@ struct CommandBarView: View {
                     .accessibilityHint(shell.barDestination.map { "Return: \($0.kind.title). Tab changes it." } ?? "")
                 if bar.isEdited, bar.selection == nil, let destination = shell.barDestination {
                     DestinationPill(
-                        kind: destination.kind, height: Self.button, radius: Corner.radius(in: Self.radius, gap: Self.buttonGap)
+                        kind: destination.kind, height: button, radius: Corner.radius(in: radius, gap: buttonGap)
                     ) { shell.submitBar(from: .pointer) }
                 }
             }
             .padding(.leading, 38)
-            .padding(.trailing, Self.buttonGap)
-            .frame(height: Self.inputHeight)
+            .padding(.trailing, buttonGap)
+            .frame(height: inputHeight)
             VStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     CommandBarRow(
-                        item: item, isSelected: index == bar.selection, radius: Corner.radius(in: Self.radius, gap: Self.padding)
+                        item: item, isSelected: index == bar.selection, radius: Corner.radius(in: radius, gap: Self.padding)
                     ) {
                         shell.run(item.action, from: .pointer)
                     }
@@ -140,6 +168,10 @@ struct CommandBarView: View {
         case .commands: "Run a command"
         }
     }
+}
+
+private struct StillStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label }
 }
 
 struct CommandBarRow: View {

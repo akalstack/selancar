@@ -579,6 +579,26 @@ final class MotionBench {
         NSApp.postEvent(event, atStart: false)
     }
 
+    /// Straight to the view below the point: macOS only passes a pretend movement on while the real pointer is near.
+    static func hover(_ point: CGPoint, in window: BrowserWindow) {
+        guard let content = window.contentView,
+            let event = NSEvent.mouseEvent(
+                with: .mouseMoved, location: CGPoint(x: point.x, y: content.bounds.height - point.y), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                eventNumber: 0, clickCount: 0, pressure: 0)
+        else { return }
+        window.pretendPointer = event.locationInWindow
+        guard let view = content.hitTest(content.superview?.convert(event.locationInWindow, from: nil) ?? .zero) else { return }
+        for area in view.trackingAreas {
+            let entered = NSEvent.enterExitEvent(
+                with: .mouseEntered, location: event.locationInWindow, modifierFlags: [], timestamp: event.timestamp,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                trackingNumber: unsafeBitCast(area, to: Int.self), userData: nil)
+            if let entered { (area.owner as? NSResponder)?.mouseEntered(with: entered) }
+            (area.owner as? NSResponder)?.mouseMoved(with: event)
+        }
+    }
+
     /// Whole lines, as a mouse wheel sends them. Positive goes back up.
     static func scroll(_ lines: Int32, at point: CGPoint, in window: BrowserWindow) {
         guard

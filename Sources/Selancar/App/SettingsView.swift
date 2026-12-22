@@ -22,21 +22,22 @@ struct SettingsView: View {
             } header: {
                 Text("AI")
             } footer: {
-                Text("On means ready, not running. Answers are a demo for now: no AI is connected.").font(.caption)
-                    .foregroundStyle(.secondary)
+                Text("On means ready, not running. Answers are a demo for now: no AI is connected.").modifier(Footer())
             }
             Section {
                 Picker("Motion", selection: $motion.choice) {
                     ForEach(MotionSettings.Choice.allCases) { Text($0.rawValue.capitalized).tag($0) }
                 }
-                Toggle("Slow motion", isOn: $motion.isSlow)
+                SwitchRow(title: "Slow motion", detail: "Plays every movement six times slower", isOn: motion.isSlow) {
+                    motion.isSlow = $0
+                }
             } footer: {
                 Text(
                     motion.systemReducesMotion
                         ? "Reduce Motion is on in System Settings, so Selancar fades instead of moving."
-                        : "Automatic uses full motion, and lighter effects on Intel Macs. Slow motion helps you judge a movement."
+                        : "Automatic uses full motion, and lighter effects on Intel Macs."
                 )
-                .font(.caption).foregroundStyle(.secondary)
+                .modifier(Footer())
             }
             Section {
                 LabeledContent("Setup and import") {
@@ -45,29 +46,15 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 620)
+        .frame(width: 460, height: 660)
         .tint(Theme.accent)
     }
 }
 
-/// The switches, in Settings and in setup.
-struct AISwitches: View {
-    let ai: AISettings
-
-    var body: some View {
-        ForEach(AIFeature.allCases) { feature in
-            // What needs chat leaves with it.
-            if feature.needs.map(ai.isOn) ?? true {
-                Toggle(isOn: Binding(get: { ai.isOn(feature) }, set: { ai.set(feature, $0) })) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(feature.title)
-                        Text(feature.isBuilt ? feature.summary : "\(feature.summary). Comes later, your choice is kept.")
-                            .font(.system(size: 11)).foregroundStyle(Theme.quiet)
-                    }
-                }
-                .toggleStyle(.switch)
-                .controlSize(.small)
-            }
-        }
+/// Below a group, on the same left edge as its titles.
+private struct Footer: ViewModifier {
+    func body(content: Content) -> some View {
+        content.font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

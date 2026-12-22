@@ -13,7 +13,7 @@ final class StageView: NSView, ShellStage {
 
     private let background: NSView
     private let dragArea = WindowDragView()
-    private let sidebar = SurfaceView(fill: Theme.panel, border: Theme.hairline, radius: Theme.sidebarRadius)
+    let sidebar: NSView
     private let tabs: NSView
     private let sidebarButton: NSView
     private let navigation: NSView
@@ -39,6 +39,7 @@ final class StageView: NSView, ShellStage {
 
         func host(_ view: some View) -> HostView<AnyView> { HostView(rootView: AnyView(view.stageEnvironment(motion))) }
         background = host(ChromeBackground())
+        sidebar = host(SidebarSurface())
         tabs = host(TabArea(shell: shell))
         sidebarButton = host(
             IconButton(symbol: "sidebar.left", label: "Show or hide sidebar") { shell.toggleSidebar(from: .pointer) })
@@ -56,7 +57,7 @@ final class StageView: NSView, ShellStage {
         }
         bar.clickArea = { [unowned self] in
             shell.bar.isOpen
-                ? layout.commandBar(height: CommandBarView.height(rows: shell.barItems.count))
+                ? CommandBarView.openFrame(in: layout, shell: shell)
                 : shell.view == .start ? .zero : layout.addressBar
         }
         input.energyChanged = { [glow] in glow.energy = $0 }
