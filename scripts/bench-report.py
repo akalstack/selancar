@@ -1,0 +1,100 @@
+"""Reads the files from scripts/bench.sh and prints what happened. Usage: bench-report.py build/bench/<name>"""
+import json
+import math
+import os
+import sys
+
+base = sys.argv[1]
+bench = json.load(open(base + ".json"))
+captured = json.load(open(base + "-frames.json"))["frames"] if os.path.exists(base + "-frames.json") else []
+hz = bench["refreshRate"]
+step = 1 / hz
+
+
+def percentile(values, p):
+    values = sorted(values)
+    return values[min(len(values) - 1, int(len(values) * p))] if values else float("nan")
+
+
+print(f"Display {hz} Hz, {bench['architecture']}, effects {bench['effects']}, {bench['material']} surfaces, load {bench['loadAverage']:.1f} on {os.cpu_count()} cores\n")
+print("| Movement | Frames | Missed by app | Late callback p99 | Frames on screen while moving | Missed on screen | Page layouts |")
+print("|---|---|---|---|---|---|---|")
+totals = [0, 0, 0, 0]
+for scene in bench["scenes"]:
+    inside = [f for f in bench["frames"] if scene["start"] <= f["time"] <= scene["end"]]
+    gaps = [b["time"] - a["time"] for a, b in zip(inside, inside[1:])]
+    missed = sum(max(0, round(g / step) - 1) for g in gaps)
+    late = percentile([max(0, f["arrived"] - f["time"]) * 1000 for f in inside], 0.99)
+    shown = [t for t in captured if scene["start"] <= t <= scene["end"]]
+    # Only while something moves. With a still window the capture skips tiny changes by itself.
+    def moving(t):
+        return any(a <= t <= b for a, b in scene["moves"])
+    lost = sum(max(0, round((b - a) / step) - 1) for a, b in zip(shown, shown[1:]) if moving(a) and moving(b))
+    shown = [t for t in shown if moving(t)]
+    totals = [totals[0] + len(inside), totals[1] + missed, totals[2] + len(shown), totals[3] + lost]
+    print(f"| {scene['name']} | {len(inside)} | {missed} | {late:.1f} ms | {len(shown)} | {lost} | {scene['pageLayouts']} |")
+print(f"| **All** | {totals[0]} | {totals[1]} | | {totals[2]} | {totals[3]} | |")
+
+print("\nChecks")
+for name, passed in sorted(bench["checks"].items()):
+    print(f"  {'ok  ' if passed else 'FAIL'} {name}")
+
+
+# A tab's place is the sum of two offsets that swap roles when a drag starts.
+for name in [n for n in bench["probes"] if n.startswith("grip.")]:
+    grips = {int(t / step): v for t, v in bench["probes"].pop(name)}
+    key = "tab." + name[5:]
+    bench["probes"][key] = [[t, v + grips.get(int(t / step), 0)] for t, v in bench["probes"].get(key, [])]
+
+
+def values(name, start, end):
+    """One value per refresh: the last one drawn."""
+    result = {}
+    for time, value in bench["probes"].get(name, []):
+        if start <= time <= end:
+            result[int(time / step)] = (time, value)
+    return [result[k] for k in sorted(result)]
+
+
+if bench["probes"]:
+    # A spring that turns around changes its speed gradually. The largest change it can make in one
+    # frame follows from its response (the quickest one here is 0.17 s) and the distance it covers.
+    print("\nInterruptions: largest change of speed in one frame, against what a spring can do")
+    for scene in bench["scenes"]:
+        if not scene["interruptions"]:
+            continue
+        for name in sorted(bench["probes"]):
+            series = values(name, scene["start"], scene["end"])
+            if len(series) < 6:
+                continue
+            span = max(v for _, v in series) - min(v for _, v in series)
+            if span < 0.05:
+                continue
+            worst, at = 0, 0
+            for (t0, a), (t1, b), (t2, c) in zip(series, series[1:], series[2:]):
+                if t2 - t0 > step * 3.5:
+                    continue
+                change = abs((c - b) / (t2 - t1) - (b - a) / (t1 - t0)) * step
+                if change > worst and t2 - t1 > step / 3 and t1 - t0 > step / 3:
+                    worst, at = change, t1
+            limit = (2 * math.pi / 0.26) ** 2 * span * step ** 2 * 1.5
+            print(f"  {'ok  ' if worst <= limit else 'LOOK'} {scene['name']}: {name} covers {span:.2f}, changes {worst:.3f}, limit {limit:.3f} at {at - scene['start']:.2f}s")
+
+    # While the button is down, how far is the drawn tab from the pointer?
+    drawn = sorted((t, v) for name, s in bench["probes"].items() if name.startswith("tab.") for t, v in s)
+    lag = []
+    for a, b in zip(bench["drag"], bench["drag"][1:]):
+        if b["time"] - a["time"] < 0.03:
+            after = [t for t, _ in drawn if t >= a["time"]]
+            if after:
+                lag.append((after[0] - a["time"]) * 1000)
+    if lag:
+        print(f"\nDrag: pointer event to drawn position, median {percentile(lag, 0.5):.1f} ms, p95 {percentile(lag, 0.95):.1f} ms, {len(lag)} events")
+
+if "--gaps" in sys.argv:
+    print("\nMissing frames on screen, seconds after the movement started")
+    for scene in bench["scenes"]:
+        shown = [t for t in captured if scene["start"] <= t <= scene["end"]]
+        gaps = [f"{a - scene['start']:.2f}+{round((b - a) / step) - 1}" for a, b in zip(shown, shown[1:]) if b - a > 1.5 * step]
+        if gaps:
+            print(f"  {scene['name']}: {' '.join(gaps)}")

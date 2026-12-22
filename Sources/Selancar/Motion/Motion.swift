@@ -1,0 +1,119 @@
+import SwiftUI
+
+/// Every spring in Selancar. Change a number here to change how the app feels.
+///
+/// `response` is how quickly a value reaches its target, in seconds. Lower is snappier.
+/// `damping` is how it arrives: 1 stops without overshoot, lower values bounce more.
+struct MotionToken {
+    var response: Double
+    var damping: Double
+
+    // Press
+    static let pressDown = MotionToken(response: 0.14, damping: 1)
+    static let pressUp = MotionToken(response: 0.34, damping: 0.55)
+
+    // Tabs. The edge of the highlight that leads is quicker than the one that follows,
+    // so the highlight stretches while it travels.
+    static let highlightLead = MotionToken(response: 0.26, damping: 0.88)
+    static let highlightTrail = MotionToken(response: 0.40, damping: 0.88)
+    static let neighbors = MotionToken(response: 0.34, damping: 0.82)
+    static let drop = MotionToken(response: 0.36, damping: 0.74)
+
+    // Surfaces
+    /// The sidebar from the left and the AI panel from the right.
+    static let slide = MotionToken(response: 0.30, damping: 0.95)
+    static let commandBar = MotionToken(response: 0.36, damping: 0.84)
+    static let commandBarResults = MotionToken(response: 0.14, damping: 1)
+
+    // Loading
+    static let loading = MotionToken(response: 0.45, damping: 0.9)
+
+    /// From the keyboard, switching tabs and the command bar are instant: people use them hundreds of
+    /// times a day. Everything else uses this quick spring, just enough to see what went where.
+    static let keyboard = MotionToken(response: 0.17, damping: 1)
+
+    static let slowMotionFactor = 6.0
+    /// Reduce Motion fades instead of moving.
+    static let fade = 0.16
+    /// Hides the one moment where the web page changes its layout.
+    static let pageCrossfade = 0.2
+}
+
+enum ActionOrigin { case pointer, keyboard }
+
+enum Effects { case full, lighter, reduced }
+
+@Observable
+final class MotionSettings {
+    enum Choice: String, CaseIterable, Identifiable {
+        case automatic, full, lighter, reduced
+        var id: Self { self }
+    }
+
+    var choice: Choice {
+        didSet { UserDefaults.standard.set(choice.rawValue, forKey: "motion") }
+    }
+    /// Plays everything slowly, to judge a movement or find a jump.
+    var isSlow = false
+    private(set) var systemReducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+
+    init() {
+        choice = UserDefaults.standard.string(forKey: "motion").flatMap(Choice.init) ?? .automatic
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.systemReducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            }
+        }
+    }
+
+    /// For one run, without changing the saved choice.
+    func override(_ choice: Choice) { overriding = choice }
+    private var overriding: Choice?
+
+    /// The Mac's Reduce Motion setting always wins.
+    var effects: Effects {
+        if systemReducesMotion { return .reduced }
+        switch overriding ?? choice {
+        case .automatic: return Self.isIntel ? .lighter : .full
+        case .full: return .full
+        case .lighter: return .lighter
+        case .reduced: return .reduced
+        }
+    }
+
+    /// For measuring what glass costs.
+    var allowsGlass = true
+
+    var surfaceMaterial: SurfaceMaterial {
+        if effects == .lighter { return .solid }
+        if #available(macOS 26, *), allowsGlass { return .glass }
+        return .blurred
+    }
+
+    static var isIntel: Bool {
+        #if arch(x86_64)
+            true
+        #else
+            false
+        #endif
+    }
+
+    private func spring(_ token: MotionToken) -> Animation {
+        .spring(response: token.response * (isSlow ? MotionToken.slowMotionFactor : 1), dampingFraction: token.damping)
+    }
+
+    /// For anything that changes place or size. Nil with Reduce Motion, so it is simply there.
+    func move(_ token: MotionToken, from origin: ActionOrigin = .pointer) -> Animation? {
+        guard effects != .reduced else { return nil }
+        return spring(origin == .keyboard ? .keyboard : token)
+    }
+
+    /// For surfaces that come and go. With Reduce Motion they fade in place.
+    func morph(_ token: MotionToken, from origin: ActionOrigin = .pointer) -> Animation {
+        move(token, from: origin) ?? fade
+    }
+
+    var fade: Animation { .easeOut(duration: MotionToken.fade * (isSlow ? MotionToken.slowMotionFactor : 1)) }
+}

@@ -1,0 +1,88 @@
+import Foundation
+
+/// Decides what typed text means: an address to open, or words to search for.
+public enum AddressInput: Equatable, Sendable {
+    case address(URL)
+    case search(String, URL)
+
+    public var url: URL {
+        switch self {
+        case .address(let url), .search(_, let url): url
+        }
+    }
+
+    public init?(_ text: String) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        if let url = Self.address(from: text) {
+            self = .address(url)
+        } else {
+            self = .search(text, Self.searchURL(for: text))
+        }
+    }
+
+    public static func searchURL(for text: String) -> URL {
+        var components = URLComponents(string: "https://duckduckgo.com/")!
+        components.queryItems = [URLQueryItem(name: "q", value: text)]
+        // URLComponents leaves "+" alone, but search engines read it as a space.
+        components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        return components.url!
+    }
+
+    private static func address(from text: String) -> URL? {
+        guard text.rangeOfCharacter(from: .whitespacesAndNewlines) == nil else { return nil }
+
+        // Only schemes that show a page. "javascript:" and "data:" typed or pasted here become a search.
+        let lowercased = text.lowercased()
+        if lowercased.hasPrefix("https://") || lowercased.hasPrefix("http://") {
+            guard let url = URL(string: text), let host = url.host(), !host.isEmpty else { return nil }
+            return url
+        }
+        if lowercased.hasPrefix("file:///") { return URL(string: text) }
+        if lowercased == "about:blank" { return URL(string: "about:blank") }
+
+        let end = text.firstIndex { "/?#".contains($0) } ?? text.endIndex
+        let authority = text[..<end]
+        guard !authority.isEmpty, !authority.contains("@") else { return nil }
+
+        let parts = authority.split(separator: ":", omittingEmptySubsequences: false)
+        guard parts.count <= 2 else { return nil }
+        if parts.count == 2 {
+            guard let port = Int(parts[1]), (1...65535).contains(port) else { return nil }
+        }
+        let host = parts[0].lowercased()
+        if host == "localhost" || host.hasSuffix(".localhost") || isIPv4(host) {
+            return URL(string: "http://" + text)
+        }
+        guard isDomain(host) else { return nil }
+        return URL(string: "https://" + text)
+    }
+
+    private static func isIPv4(_ host: String) -> Bool {
+        let parts = host.split(separator: ".", omittingEmptySubsequences: false)
+        return parts.count == 4
+            && parts.allSatisfy { part in
+                part.allSatisfy(\.isASCII) && UInt8(part) != nil
+            }
+    }
+
+    private static func isDomain(_ host: String) -> Bool {
+        let labels = host.split(separator: ".", omittingEmptySubsequences: false)
+        guard labels.count >= 2, let last = labels.last, last.count >= 2 else { return false }
+        guard last.allSatisfy(\.isLetter) || last.hasPrefix("xn--") else { return false }
+        return labels.allSatisfy { label in
+            !label.isEmpty && !label.hasPrefix("-") && !label.hasSuffix("-")
+                && label.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
+        }
+    }
+}
+
+extension URL {
+    /// The short form shown when the address bar is closed: the site, without "www.".
+    public var siteName: String {
+        if isFileURL { return lastPathComponent }
+        guard let host = host(), !host.isEmpty else { return absoluteString }
+        let site = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        return port.map { "\(site):\($0)" } ?? site
+    }
+}

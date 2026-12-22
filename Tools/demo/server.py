@@ -1,0 +1,82 @@
+"""Local pages for trying and measuring Selancar. Usage: python3 Tools/demo/server.py [port]
+
+/page/<n>   an ordinary page that counts how often it was laid out at a new size
+/slow       takes about three seconds to load
+/busy       bright colors and dense text, to check what floats above a page
+/links      new windows, background tabs and a script that closes its own tab
+"""
+import sys
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+COLORS = ["#0b7a75", "#c2492b", "#3d5a98", "#8a5a00", "#6b4d8f", "#2f7d3b", "#a23b63", "#4a5a5e"]
+NAMES = ["Tide tables", "Board shapes", "Reef map", "Wind forecast", "Travel notes", "Swell history", "Wax guide", "Beach log"]
+TEXT = "The first waves arrive from the west in long, even lines. Paddle out along the channel, wait past the break, and turn when the swell lifts the tail of the board. "
+
+
+def page(n):
+    color, name = COLORS[n % 8], NAMES[n % 8]
+    cards = "".join(f"<article><h2>{name} {i + 1}</h2><p>{TEXT * 2}</p></article>" for i in range(24))
+    icon = f"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Crect width='32' height='32' rx='8' fill='%23{color[1:]}'/%3E%3C/svg%3E"
+    return f"""<!doctype html><meta charset=utf-8><title>{name}</title><link rel=icon href="{icon}">
+<style>
+:root {{ color-scheme: light dark }}
+body {{ font: 15px/1.55 -apple-system; margin: 0; padding: 40px }}
+h1 {{ font-size: 40px; letter-spacing: -1px; margin: 0 0 24px; color: {color} }}
+main {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 24px }}
+h2 {{ font-size: 16px; margin: 0 }} p {{ margin: 6px 0 0; opacity: .75 }}
+output {{ font: 13px ui-monospace; opacity: .7 }}
+</style><h1>{name}</h1><output id=o></output><main>{cards}</main>
+<script>let n = 0; const show = () => o.value = `${{innerWidth}} x ${{innerHeight}}, resized ${{n}} times`;
+addEventListener('resize', () => {{ n++; show() }}); show()</script>"""
+
+
+BUSY = """<!doctype html><meta charset=utf-8><title>Busy</title><style>
+body { margin: 0; font: 700 17px/1.2 -apple-system; color: #fff;
+  background: repeating-linear-gradient(115deg, #ff2d55 0 60px, #ffcc00 60px 120px, #34c759 120px 180px, #007aff 180px 240px, #fff 240px 300px, #111 300px 360px) }
+</style><script>document.write('Bright and busy page text. '.repeat(900))</script>"""
+
+LINKS = """<!doctype html><meta charset=utf-8><title>Links</title><body style="font:16px/2 -apple-system;padding:40px">
+<h1>Links</h1><a href="/page/1">Same tab</a><br><a href="/page/2" target="_blank">New window</a><br>
+<a href="#" onclick="window.open('/closer');return false">Script window</a><br><a href="/page/3">Cmd-click me</a><br>
+<a href="http://127.0.0.1:1/">Broken link</a>"""
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        if path.startswith("/page/"):
+            self.send(page(int(path[6:] or 0)))
+        elif path == "/busy":
+            self.send(BUSY)
+        elif path == "/links":
+            self.send(LINKS)
+        elif path == "/closer":
+            self.send("<title>Closer</title><h1>This tab can close itself</h1><button onclick='window.close()'>Close</button>")
+        elif path == "/slow":
+            body = page(6).encode()
+            self.start(len(body))
+            for i in range(12):
+                self.wfile.write(body[len(body) * i // 12:len(body) * (i + 1) // 12])
+                self.wfile.flush()
+                time.sleep(0.25)
+        else:
+            self.send_error(404)
+
+    def start(self, length):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(length))
+        self.end_headers()
+
+    def send(self, text):
+        body = text.encode()
+        self.start(len(body))
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+if __name__ == "__main__":
+    ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1]) if len(sys.argv) > 1 else 8124), Handler).serve_forever()

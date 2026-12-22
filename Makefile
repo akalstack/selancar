@@ -1,0 +1,32 @@
+.DEFAULT_GOAL := help
+.PHONY: help dev build test check lint format bench demo clean
+
+help: ## Show this list
+	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/^([a-z]+):.*## (.*)/  make \1|\2/' | column -t -s '|'
+
+dev: ## Build from source and run (debug)
+	scripts/dev.sh $(ARGS)
+
+build: ## Build build/Selancar.app for Apple silicon and Intel (release)
+	scripts/build.sh
+
+test: ## Run the unit tests
+	swift test
+
+check: ## Compile and check that the layers stay apart
+	scripts/check.sh
+
+lint: ## Check the code style
+	swift format lint --strict --recursive Sources Tests Tools Package.swift
+
+format: ## Fix the code style
+	swift format --in-place --recursive Sources Tests Tools Package.swift
+
+bench: build ## Play every movement and measure the frame timing
+	scripts/bench.sh full release --metronome
+
+demo: ## Serve local test pages on http://127.0.0.1:8124
+	python3 Tools/demo/server.py
+
+clean: ## Remove everything that was built
+	rm -rf .build build

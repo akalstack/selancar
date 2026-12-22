@@ -1,0 +1,11 @@
+{
+  "$schema": "https://getramu.dev/schema/ramu.json",
+  "name": "Selancar",
+  "stack": {
+    "id": "swift",
+    "dev": "make dev",
+    "build": "make build",
+    "test": "make test",
+    "quickCheck": "make check"
+  }
+}
