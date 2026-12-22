@@ -245,13 +245,18 @@ pub struct Facts {
     /// The tab the action works in.
     pub tab: Option<TabFacts>,
     /// Elements the action touches, in the same order.
+    #[uniffi(default)]
     pub elements: Vec<ElementFacts>,
     /// For an address about to be opened: whether the person is signed in there.
+    /// No default on purpose: the app has to answer it for every address, click and search.
     pub target_signed_in: bool,
     /// For a search: the address it will open. For going back: the page it returns to.
+    #[uniffi(default)]
     pub target_url: Option<String>,
+    #[uniffi(default)]
     pub setting: Option<SettingFacts>,
     /// Exactly what will change, line by line, for removing and installing.
+    #[uniffi(default)]
     pub changes: Vec<String>,
 }
 
@@ -286,17 +291,25 @@ pub struct Found {
 pub struct Outcome {
     /// The tab as it is now, also for a new one.
     pub tab: Option<TabFacts>,
+    #[uniffi(default)]
     pub page: Vec<PagePart>,
+    #[uniffi(default)]
     pub tabs: Vec<TabFacts>,
+    #[uniffi(default)]
     pub found: Vec<Found>,
     /// PNG or JPEG. The app covers password and card fields before taking it.
+    #[uniffi(default)]
     pub picture: Option<Vec<u8>>,
     /// Values before and after, for the activity list.
+    #[uniffi(default)]
     pub before: Option<String>,
+    #[uniffi(default)]
     pub after: Option<String>,
     /// Handed back to `undo`. Only for actions that can be taken back.
+    #[uniffi(default)]
     pub undo: Option<String>,
     /// A short extra remark in plain words, such as "Saved as invoice.pdf".
+    #[uniffi(default)]
     pub note: Option<String>,
 }
 

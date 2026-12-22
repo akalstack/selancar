@@ -33,7 +33,12 @@ Can go on without the owner, in a later part of Stage 1:
 - [ ] Links in an App that lead to another site should open in a normal tab
 
 ## Stage 2
-- [ ] Confirm that each AI provider's terms allow using its installed app and login this way
+- [ ] Confirm that each AI provider's terms allow using its installed app and login this way. What they say is in [ai-core.md](ai-core.md#what-the-providers-terms-say). Codex and OpenCode look allowed. **Claude Code is unclear**: ask Anthropic before a public release. Meanwhile it is built in and works
+- [ ] A real task with Codex. The plan's limit is used up until 2027-01-05. It passed with a pretend model
+- [ ] A real task with OpenCode. Its free models were at their limit. It passed with a pretend model
+- [ ] A real task with a local model. Ollama is installed but has no model, and none was to be downloaded. LM Studio is not installed. Both passed against a pretend server
+- [ ] A real task with an API key of OpenAI or Anthropic
+- [ ] Run the core on a real Intel Mac. It is built for Intel, but only ran on Apple silicon
 
 ## Stage 3
 - [ ] Apple Developer account for signing and notarization

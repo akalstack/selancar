@@ -1,2 +1,5 @@
 target/
-generated/
+# Made by scripts/build-apple.sh
+SelancarAI/SelancarAIFFI.xcframework/
+SelancarAI/Sources/SelancarAI/SelancarAI.swift
+.build/

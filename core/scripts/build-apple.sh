@@ -1,0 +1,36 @@
+#!/bin/sh
+# Builds the core for Swift: core/SelancarAI/SelancarAIFFI.xcframework and its Swift file.
+#
+#   scripts/build-apple.sh          for Apple silicon and Intel, as in the app
+#   scripts/build-apple.sh --fast   only for this Mac and not optimized, for trying things out
+set -eu
+cd "$(dirname "$0")/.."
+
+export MACOSX_DEPLOYMENT_TARGET=14.0
+export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
+out=target/apple
+rm -rf "$out"
+mkdir -p "$out/headers" "$out/swift"
+
+if [ "${1:-}" = "--fast" ]; then
+	cargo build --lib
+	cp target/debug/libselancar_ai.a "$out/libselancar_ai.a"
+else
+	for arch in aarch64 x86_64; do
+		cargo build --lib --release --target "$arch-apple-darwin"
+	done
+	lipo -create -output "$out/libselancar_ai.a" \
+		target/aarch64-apple-darwin/release/libselancar_ai.a \
+		target/x86_64-apple-darwin/release/libselancar_ai.a
+fi
+
+bindgen() { cargo run --quiet --features bindgen --bin uniffi-bindgen -- "$@"; }
+bindgen --swift-sources "$out/libselancar_ai.a" "$out/swift"
+bindgen --headers "$out/libselancar_ai.a" "$out/headers"
+bindgen --modulemap --module-name SelancarAIFFI --modulemap-filename module.modulemap "$out/libselancar_ai.a" "$out/headers"
+
+rm -rf SelancarAI/SelancarAIFFI.xcframework
+xcodebuild -create-xcframework -library "$out/libselancar_ai.a" -headers "$out/headers" \
+	-output SelancarAI/SelancarAIFFI.xcframework >/dev/null
+cp "$out/swift/SelancarAI.swift" SelancarAI/Sources/SelancarAI/SelancarAI.swift
+echo "Built SelancarAI/SelancarAIFFI.xcframework for: $(lipo -archs "$out/libselancar_ai.a")"

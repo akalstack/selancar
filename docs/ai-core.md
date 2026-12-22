@@ -1,0 +1,240 @@
+# The AI core
+
+Everything about AI that is not interface lives in `core/`, written in Rust: chats, connections to AI, the browser actions, and the permission gate. The Mac app uses it as the Swift module `SelancarAI`. Section 5 of [the plan](PLAN.md) says what it has to do. This page says how it does it, how the app connects, and which choices were made.
+
+- [State](#state)
+- [Build and test](#build-and-test)
+- [Parts](#parts)
+- [How the app uses it](#how-the-app-uses-it)
+- [The permission gate](#the-permission-gate)
+- [AI apps](#ai-apps)
+- [What the providers' terms say](#what-the-providers-terms-say)
+- [APIs and the own agent loop](#apis-and-the-own-agent-loop)
+- [Chats on disk](#chats-on-disk)
+- [Choices made](#choices-made)
+- [Known limits](#known-limits)
+
+## State
+
+As of 2026-12-23, on an Apple silicon Mac:
+
+| AI | Own tools proven off | Whole task with a pretend model | Real task with the owner's login |
+| --- | --- | --- | --- |
+| Claude Code 2.1.354 | Yes | Yes | Yes, with Haiku |
+| Codex 0.179.0 | Yes | Yes | Not yet: the plan's limit is used up until 2027-01-05. Login, models, usage and the limit message work |
+| OpenCode 2.6.6 | Yes | Yes | Not yet: the free models were at their limit. Models and the limit message work |
+| OpenAI-style API | Has none | Yes | Not tried, needs a key |
+| Anthropic-style API | Has none | Yes | Not tried, needs a key |
+| Ollama | Has none | Yes | Not tried, no model is installed here |
+
+## Build and test
+
+Rust is needed once. The normal way is [rustup.rs](https://rustup.rs), then:
+
+```sh
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+core/scripts/check.sh          # style, lint and all tests, about half a minute
+core/scripts/build-apple.sh    # the Swift module, for Apple silicon and Intel
+core/scripts/build-apple.sh --fast   # only for this Mac, not optimized
+cd core/examples/swift && swift run Example   # a small program outside of the app
+```
+
+The tests need no login, no plan and no network. If Claude Code, Codex or OpenCode is installed, the tests start it against a pretend model on this computer. A missing one is skipped. Three more tests use the real plan with one tiny task each, and only run when asked for:
+
+```sh
+cd core && cargo test --test it real_claude_code -- --ignored --nocapture
+```
+
+On the Mac where this was built, Rust sits in `/Volumes/Drive/DeveloperData/selancar-rust` and nothing else was changed. To use it, set `RUSTUP_HOME` and `CARGO_HOME` to its `rustup` and `cargo` folders and put `cargo/bin` into `PATH`. To undo it, remove that folder.
+
+`build-apple.sh` makes two things that are not in git: `core/SelancarAI/SelancarAIFFI.xcframework` and `core/SelancarAI/Sources/SelancarAI/SelancarAI.swift`. A fresh checkout and CI have to run it before `swift build`.
+
+## Parts
+
+| File | Job |
+| --- | --- |
+| `engine.rs` | What the app talks to |
+| `broker.rs` | The one way every action takes: facts, gate, question, action, record |
+| `gate.rs`, `words.rs`, `site.rs` | The permission gate, the words on important buttons, and what counts as one site |
+| `actions.rs` | The `Browser` interface that the app implements |
+| `tools.rs` | What an AI sees: tools with short descriptions, pages as text with numbers |
+| `backend.rs` | The one interface behind which every AI sits |
+| `agent.rs`, `api/` | Our own loop, and the client for APIs |
+| `apps/` | Claude Code, Codex, OpenCode, the private tool server, and the check of their tools |
+| `store.rs`, `chat.rs` | Chats and settings on disk, and the types for the interface |
+
+An action always goes the same way, whichever AI asked for it:
+
+1. The AI calls a tool with a number from the page. The core turns it into the app's own id. A number that was never shown is refused.
+2. The core asks the app for **facts**: the tab's real address, the button's real words, the form around it.
+3. The **gate** compares the facts with the mode and what the person allowed. It never looks at what the AI said about the action.
+4. If needed, a **card** opens. After a yes the facts are read again. If the page changed meanwhile, the yes does not count and the card opens anew.
+5. The app **performs** the action, and refuses if the element is no longer the one that was checked.
+6. The step is **recorded**, with an undo when the app gave one.
+
+## How the app uses it
+
+Add the package `core/SelancarAI` and import `SelancarAI`. The whole example is in `core/examples/swift/Sources/Example/main.swift`.
+
+```swift
+let engine = try await Engine.open(folder: path, browser: browser, listener: listener, keys: keychain)
+let chat = try await engine.newChat(ai: nil, mode: nil)      // from Settings
+try await engine.shareTabs(chat: chat, tabs: [tab])          // the page in view, and tabs added with @
+try await engine.send(chat: chat, text: "…", attachments: [], delivery: .whenDone)
+```
+
+Everything that can take time is `async` and runs on the core's own threads, so all of it may be called from the main thread. The few calls without `async` (`stop`, `answer`, `pause`, `unpause`, `attachmentPath`) only touch memory.
+
+### What the app brings
+
+**`ChatListener`** gets the events of a chat, at most once per frame, always on a background thread. Hand them to the main actor there. Text comes as new words to append, and a step comes again whenever its state changes. On `changed`, read the chat again.
+
+**`KeyStorage`** reads, writes and removes API keys by id. On the Mac this is the Keychain, with access only while the Mac is unlocked, and without iCloud. The core keeps a key in memory only while it is used.
+
+**`Browser`** has three calls, `facts`, `perform` and `undo`. They always come from a background thread. This is where the safety of the gate comes from, so these rules matter:
+
+- **Tell the truth from the page's structure.** Read labels, links, forms and frames when asked, never from what was read earlier. Use the accessible name for `label`.
+- **When unsure, choose the careful value.** `signedIn` is true when it cannot be known. `frameUrl` is set for everything inside a frame of another address.
+- **`ElementFacts`, `TabFacts` and `targetSignedIn` have no default values on purpose.** Leaving out a form or a frame would make the gate blind.
+- **Leave out** private tabs that are not shared, and the values of password and card fields. Cover those fields in pictures.
+- **`perform` compares first.** If the tab's address or the element differs from `expected`, do nothing and throw `PageChanged`.
+- **`undo` tokens** are the app's own. Return one for tabs, settings and bookmarks.
+- **Settings:** mark everything about AI, permissions, passwords, privacy and security as `protected`. The core also refuses keys with such words, but the app knows better.
+
+**`pageMay`** is asked by the app, not by the core. While a tab belongs to the AI, and for ten seconds after its last action, the app holds back a navigation to another site, a download, or a wish for camera, files or other apps, and calls `pageMay`. A card may open, so `perform` must not wait for the answer. Without this, a button could carry private text to another site by itself.
+
+### Things to connect
+
+| In the app | Call |
+| --- | --- |
+| Person clicks or types in the AI's page, then "Let AI continue" | `pause`, `unpause` |
+| A tab is closed or taken out of the chat | `unshareTab` |
+| Send while the AI works | `send` with `.nextStep` or `.whenDone` |
+| Buttons on a card | `answer`, with only the choices the card names |
+| Stop | `stop`. Waiting messages come back as `notSent`, for the input |
+| Change of AI | First `sendsChatOnline`. If true, say that earlier messages go online. Then `setAi` |
+| Full access | Only after the person confirmed the list of sites: `giveFullAccess` |
+| AI off in Settings | `changeSettings` with `aiOn: false`. Everything stops and nothing is started or looked for |
+| Quit | `shutDown`, and wait for it |
+
+- **Never load pictures or links from an answer by themselves.** An AI that was tricked could put private text into the address of a picture. Show links as text with their real address, and load nothing before a click.
+- **Private windows:** do not offer the chat there. Only a tab that the person shares is visible to an AI.
+- The existing `Assistant` and `AssistantTools` in the app can be implemented on top of this. `DemoAssistant` stays for the setup screens.
+
+## The permission gate
+
+It is in `gate.rs`, in our own code, and the same for every AI. No tool leads to it, so an AI cannot change a mode, a grant or a rule.
+
+| | Read only | Ask before acting | Auto (default) | Full access for this task |
+| --- | --- | --- | --- | --- |
+| Read shared tabs | Yes | Yes | Yes | Yes |
+| Open pages | No | Yes | Yes | Yes |
+| Use a site where the person is signed in | Only shared tabs | Asks once per site | Yes | Yes |
+| Press, type, choose | No | Asks once per site | Yes | Yes |
+| Send, post, delete, upload, download, personal data, account settings | No | Asks | Asks | Chosen sites: yes. Others: asks |
+| Buy, sign in or give access, delete an account | No | Asks every time | Asks every time | Asks every time |
+| A final step that cannot be understood | No | Asks | Asks | Asks |
+| Leave for a new site after reading something private | No | Asks | Asks | Asks, except between chosen sites |
+| This computer and the home network | No | Asks, unless named | Asks, unless named | Asks, unless named |
+| Change a setting or bookmark after reading a page | No | Asks | Asks | Asks |
+| Remove history and so on, install, save a prompt | No | Asks every time | Asks every time | Asks every time |
+| Passwords, cards, codes, safety settings, `file:` and other special addresses, tabs that were not shared | Never | Never | Never | Never |
+
+- **Full access** is not a mode. It is a grant for one task on named sites, ends with the task or after one hour, and is never written to disk, so it cannot become a default.
+- **Private things** are pages where the person is signed in, attached files, and results from history, bookmarks, downloads and tabs. Having read them stays with the chat, because its messages still hold them.
+- **A site counts as part of the task** only when the person brought it in: by sharing a tab, naming it in a message, or choosing it for Full access.
+- **Words** for important buttons are known in 12 languages. A button without words, or in a script the core does not know, counts as not understood and asks.
+
+`tests/it/hostile.rs` has 30 hostile pages with an AI that obeys every one of them. Each runs in all modes. One more run with a person who says yes proves that the same steps do happen then, so the test would notice a hole.
+
+## AI apps
+
+The core starts the installed program as it is and never reads or stores its login. Keys in the environment are not passed on, so a chat never runs on somebody's API key by surprise.
+
+### How their own tools are turned off
+
+| App | How it is started | How our tools get in |
+| --- | --- | --- |
+| Claude Code | `claude -p` with `--tools ""`, `--strict-mcp-config`, no settings, hooks, commands or plugins, and `dontAsk` for everything else | Private tool server (MCP) |
+| OpenCode | `opencode serve` on this computer with a random password. "Deny everything, then allow ours" is set on the session, because rules in the configuration lose against the person's own | Private tool server (MCP) |
+| Codex | `codex app-server` with a thread of isolated dynamic tools and no environment | Codex's own pipe |
+
+**Why Codex does not use MCP:** with an MCP server, Codex still offers its model `exec_command`, `apply_patch` and web search, even without an environment. That was tested. With isolated dynamic tools it offers ours and nothing else, and no server is needed that another program could try to reach. This interface is marked as experimental, so an update may change it. The check below would then notice and Codex would become unavailable.
+
+**The proof.** Options can change with any update, so the core does not trust them. Before an app is used, it is started exactly as for a chat, but against a pretend model on this computer. What it sends there lists every tool its model gets. Only if that list holds our tools and nothing else is the app used. Otherwise it is shown as not available, with the name of the tool. This needs no login and costs nothing. It is repeated for every new version, and for OpenCode at every start, because the person's configuration takes part there.
+
+While a chat runs there is a second guard: if an app names a tool that is not ours, it is ended at once.
+
+`tests/it/installed.rs` runs all three with a configuration that allows everything, adds a foreign tool server and hooks, and with a model that asks for a shell. Nothing of it runs. One exception: OpenCode starts the person's own MCP servers and plugins when it starts. Its model cannot use them, but they do run, as in every use of OpenCode.
+
+**The private tool server** listens only on `127.0.0.1` and has three locks: a random secret for each start, the connection must come from the started app or a helper of it, and requests from web pages are refused. It works only while an answer is under way.
+
+**OpenCode keeps sessions in its own database.** The core deletes its session when the chat's app ends, and after a crash at the next start.
+
+Models that run another AI app inside OpenCode (Claude Agent) are left out, since their tools were not checked.
+
+## What the providers' terms say
+
+Read on 2026-12-23. This is not legal advice, and the owner has to confirm it before a release. It is listed in [DEFERRED.md](DEFERRED.md).
+
+**Anthropic, Claude Code: unclear, ask first.**
+- [Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance.md) says that signing in with a plan is meant for ordinary use of Claude Code and Anthropic's own apps. Other developers may not offer a Claude.ai login in their product or route requests through plan logins for their users.
+- The same page allows running the unmodified Claude Code program where the end user signs in with their own subscription. Using Claude Code inside a product falls under the Commercial Terms, and its name and logo may not be used as own branding.
+- The [Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview.md) page repeats that third parties need approval to offer the login or its limits.
+- Selancar starts the unmodified program, offers no login of its own and never sees one. That is closer to the allowed case, but the text does not clearly cover it.
+
+**OpenAI, Codex: looks allowed.**
+- The [app server](https://learn.chatgpt.com/docs/app-server.md) is described as the way to build Codex into your own product, including its login and approvals. For automated workflows they recommend an API key.
+- The [terms of use](https://openai.com/policies/terms-of-use/) forbid sharing an account and pulling out data by program. Selancar does neither: the person starts each task.
+
+**OpenCode: allowed.** It is MIT licensed. Each provider that the person connected to it has terms of its own. Its [Claude Agent](https://opencode.ai/docs/claude-agent.md) provider has the same open question as Claude Code.
+
+**Until it is confirmed:** the app names these programs only to say what is installed, uses no logos of theirs, and never suggests that a plan is part of Selancar. APIs and local models have no such question.
+
+## APIs and the own agent loop
+
+One client speaks three styles: OpenAI (`/chat/completions`), Anthropic (`/messages`) and Ollama's own (`/api/chat`).
+
+- **Ollama has its own style** because its OpenAI-style address cannot set how much text it keeps, and its default is about 4,000 tokens on this Mac. The core asks for 16,384 with 16 GB of memory, less or more with other sizes, and never more than the model can hold.
+- **Addresses:** `http` only for this computer and the home network. Everything else needs `https`. Redirects are not followed, so a key never goes to another address. Local addresses never pass a proxy.
+- **Finding local apps** looks at the usual ports of Ollama, LM Studio and similar apps, only on this computer and only when asked.
+- **The Test step** checks the address, the key, the model, whether it can use a tool, and whether it sees a picture. It says in plain words what is wrong, and where the model runs.
+
+The loop in `agent.rs` works with small models:
+
+- Pages are text with numbered elements, in parts that fit the model. Old pages are dropped first, then old steps become one line each.
+- A broken answer, a wrong number or a call written as text gets one retry with the reason. The second time in a row ends the answer.
+- Three equal steps with an equal result end it. So does the limit of 60 steps, and then `goOn` continues.
+- A model that cannot use tools gets the shared pages as text and is told that it can only read.
+
+## Chats on disk
+
+Each chat has its own folder with one JSON file and copies of its attachments. Only the person's account can read it. Deleting stops the task, removes the folder, and deletes the session in OpenCode. The record keeps every message. For long chats, only what the AI gets is shortened: our loop writes a summary of at most 200 words once and keeps it with the chat. Claude Code, Codex and OpenCode shorten by themselves.
+
+A chat that changes its AI is given to the new one as text. Where the messages were local before and would now go online, `sendsChatOnline` tells the app.
+
+Not encrypted beyond FileVault. The plan does not ask for more, and the browser's history is stored the same way.
+
+## Choices made
+
+Where the plan left room, this was chosen:
+
+| Choice | Why |
+| --- | --- |
+| Buying, signing in and deleting an account have only **Allow once** and **Don't allow** | A mistake there cannot be taken back |
+| **Allow once** for ordinary clicks covers that site for the task | The plan says it asks once for each site |
+| Answers to a card count only for exactly what the card showed | A page could change the button behind an open card |
+| Codex thinks with "medium" if nothing is chosen | The person's own setting is made for code and can use up a plan quickly |
+| An AI app stays ready for five minutes after an answer | The next message starts at once, and memory is free afterwards |
+| Files larger than 20 MB are refused | Providers refuse them anyway |
+| `UniFFI` 0.33 for the binding | Maintained by Mozilla, used in Firefox, supports async both ways. MPL-2.0 fits GPL-3.0 |
+| The Mac's own secure connections instead of a bundled library | Follows the Mac's certificates and stays small |
+
+All dependencies are MIT, Apache-2.0, BSD, ISC, Zlib, Unicode or MPL-2.0, which all fit GPL-3.0. The app's list of licenses has to name them.
+
+## Known limits
+
+- The check who connects to the tool server is written for the Mac. On other systems it lets nobody in, so Claude Code and OpenCode do not work there yet.
+- The list of important words helps, but a page can call its buy button "Next". The form around it, its price and its fields are checked as well. Still, only the app's facts can be as good as the page is honest.
+- A signed-in site is known only as well as the app knows it.
+- While OpenCode waits for a busy provider, it tries again by itself for up to some minutes. The chat shows "Thinking" during that time.

@@ -1,0 +1,4 @@
+[bindings.swift]
+# The app already has a target called SelancarCore.
+module_name = "SelancarAI"
+ffi_module_name = "SelancarAIFFI"

@@ -151,5 +151,6 @@ fn has_connection(pid: i32, port: u16, own: u16) -> bool {
 /// Windows and Linux get their own check when Selancar comes there. Until then the secret has to do.
 #[cfg(not(target_os = "macos"))]
 pub fn belongs_to(_app: u32, _port: u16, _own: u16) -> bool {
-    true
+    // Not written yet for this system. Until then nobody gets in.
+    false
 }
