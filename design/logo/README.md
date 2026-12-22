@@ -29,10 +29,9 @@ The mark is 90 units wide and made only of circles.
 | --- | --- | --- |
 | Mango | `#FFC02E` | Lower drop on dark backgrounds |
 | Mango, icon gradient | `#FFCB45` to `#FFB61F` | Icon background, top to bottom |
-| Amber | `#F08C00` | The S path in the icon, and the upper drop on light backgrounds |
+| Amber | `#F08C00` | Upper drop on light backgrounds |
 | Lagoon | `#0E3B36` | Lower drop and wordmark on light backgrounds |
 | Lagoon, icon gradient | `#174B45` to `#0A2E2A` | Dark icon background, top to bottom |
-| Teal | `#2F7A70` | The S path in the dark icon |
 | White | `#FFFFFF` | Upper drop in the icon and on dark backgrounds |
 
 Why mango: Dock browsers are mostly blue, blue-green, red, orange or multicolored. A yellow tile is rare among them (Chrome Canary is the main one), and it is warm and calm.
@@ -43,7 +42,7 @@ Contrast: lagoon is 7.6:1 on mango and 12.4:1 on white. Amber on white is 2.5:1 
 
 | File | Use |
 | --- | --- |
-| `final/Selancar.icon` | Icon Composer source: background, S path, lower drop and upper drop |
+| `final/Selancar.icon` | Icon Composer source: background, lower drop and upper drop |
 | `final/Assets.car` | Compiled from it with `actool`, for macOS 26 and later |
 | `final/Selancar.icns` | Fallback for older macOS, including Intel Macs |
 
@@ -56,11 +55,13 @@ xcrun actool Selancar.icon --compile out --app-icon Selancar --platform macosx \
   --minimum-deployment-target 12.0 --output-partial-info-plist out/partial.plist
 ```
 
-The layers hold flat shapes only. macOS adds the shadow, highlights, translucency and rounded corners.
+The layers hold flat shapes only. macOS adds the glass edges, highlights and rounded corners.
 
-**Translucency:** the drops are solid and only the round layer beneath them is translucent (0.4). With translucent drops, the lower one turned muddy and the S got weaker, most of all at small sizes.
+**A clean S:** nothing sits in the gap, so the S is only the icon's background. The drops have no shadow, because it fell into the gap and made the S look dirty. A colored layer behind the drops was tried and removed for the same reason.
 
-**Clear and tinted looks:** the S path has its own dark fill there and the two drops keep different tones, so the shape reads without color.
+**Translucency:** off. With translucent drops, the lower one turned muddy and the white one faded.
+
+**Clear and tinted looks:** the two drops keep different tones there, so the shape reads without color.
 
 Renders of all six looks are in `final/looks/`. They come from Apple's `ictool`. The compiled files were also drawn by macOS itself through a temporary test app.
 
@@ -99,6 +100,7 @@ Use it for rare moments such as first launch or an About window, not each time a
 - Use only one drop as the logo.
 - Use a blue or blue-green gradient, which moves it towards Microsoft Edge.
 - Put the color mark on a photo or busy background. Use black or white.
+- Put a color, line or shadow in the gap.
 - Add your own shadow, gloss or rounded corners to the icon layers.
 - Retype the name in another typeface.
 
