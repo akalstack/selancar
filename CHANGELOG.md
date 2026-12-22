@@ -24,6 +24,7 @@ Stage 2C: AI that acts.
 - A card asks before AI buys, sends, posts, deletes, downloads, signs in or changes an account. It names the site and the button. A question the page itself asks, such as "Delete 3 drafts?", comes as a card too
 - After reading a site where you are signed in, AI asks before it takes anything from there to another site
 - A site you always allow shows in Settings at once, and can be removed there
+- When Selancar crashes or is forced to quit, the AI programs it started end with it. OpenCode used to run on
 
 Stage 1B: the everyday browser.
 
