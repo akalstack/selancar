@@ -618,7 +618,6 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 - New tab with the centered input, and where Enter goes
 - Chat from full transcript to side panel, with chats that follow their tabs
 - How the chat shows its work, including a task of 100 steps
-- Watching the AI, leaving it and coming back, while the person uses another tab
 - Setup with the logo animation, and the AI switches working across the whole interface
 
 **Pass when:** motion meets the Stage 0A target, no AI item is left on screen when AI is off, and you approve the feel.
@@ -641,7 +640,7 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 ### Stage 2: AI chat and browsing
 - **Rust core** for AI connections, permission checks and chats, so Windows and Linux can reuse it later
 - **2A, Read:** Claude Code, Codex, OpenCode, local models and APIs; page and tab chat, choosing the AI, permission modes, plan usage, attachments (drag, paste, long text and the **+** button), summarize and rewrite, plus the find, show, organize and settings tools with Undo
-- **2B, Navigate:** move around the current page, search, open links and compare sites, in the background or watched
+- **2B, Navigate:** move around the current page, search, open links and compare sites, in the background or watched. Includes Watch, take over, and the marks on tabs and groups, moved here from Stage 0C
 - **2C, Act:** click, type and fill in forms, with permissions, plus the tools that always ask
 - **2D, App actions:** ready AI actions for a few popular Apps, starting with Gmail
 - **Tidy tabs** with AI
@@ -649,6 +648,7 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 **Pass when:** Claude Code and Codex complete a fixed set of browsing tasks, OpenCode and two different local apps work for chat, a local model that supports actions completes the simple tasks, and hostile test pages cannot trigger an important action or change Selancar without your approval, in Auto as well. With Full access, they cannot reach beyond the chosen sites, or pay. Every tool has a test for its permission and, where it applies, its Undo.
 
 ### Stage 3: Public Mac beta
+- Motion measured again on a calm Mac, and every movement brought to its target. Stage 0C measured 8 to 20 ms of main-thread work at the peak, and 41 ms in setup, while Chromium was building
 - Signed and notarized downloads, automatic updates, website and contributor guide
 - Name and trademark check, and the contributor agreement ready
 - Import from Safari, Firefox, Arc and Dia
