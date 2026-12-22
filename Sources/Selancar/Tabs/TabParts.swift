@@ -11,6 +11,7 @@ struct GroupHeading: View {
     let count: Int
     /// In the sidebar there is room for the arrow at the end.
     let isRow: Bool
+    let reach: EdgeReach
     @Environment(MotionSettings.self) private var motion
     @State private var isHovering = false
 
@@ -45,7 +46,7 @@ struct GroupHeading: View {
         .background(
             RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous).fill(isHovering ? color.opacity(0.1) : .clear)
         )
-        .contentShape(Rectangle())
+        .contentShape(Reaching(reach))
         .onHover { isHovering = $0 }
         .accessibilityElement(children: shell.store.renamedGroup == id ? .contain : .ignore)
         .accessibilityLabel("Group \(name)")
@@ -93,6 +94,7 @@ struct EarlierHeading: View {
     let count: Int
     let isOpen: Bool
     let isRow: Bool
+    let reach: EdgeReach
     let toggle: () -> Void
     @Environment(MotionSettings.self) private var motion
     @State private var isHovering = false
@@ -115,7 +117,7 @@ struct EarlierHeading: View {
             .background(
                 RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous).fill(isHovering ? Theme.hover : .clear)
             )
-            .contentShape(Rectangle())
+            .contentShape(Reaching(reach))
         }
         .buttonStyle(PressStyle(scale: 0.98))
         .onHover { isHovering = $0 }

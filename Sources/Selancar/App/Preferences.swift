@@ -78,6 +78,8 @@ final class LookSettings {
     @ObservationIgnored var didChangeTabs: () -> Void = {}
     /// The sidebar, the tab size or the toolbar.
     @ObservationIgnored var didChangeFrame: () -> Void = {}
+    /// Moves the rows of the tab list to another size.
+    @ObservationIgnored var glide: (() -> Void) -> Void = { $0() }
     @ObservationIgnored var didChangeShortcuts: () -> Void = {}
     @ObservationIgnored var didChangeEarlier: () -> Void = {}
 
@@ -107,7 +109,7 @@ final class LookSettings {
 
     func set(_ size: TabSize) {
         guard size != tabSize else { return }
-        tabSize = size
+        glide { tabSize = size }
         Preferences.store.set(size.rawValue, forKey: "tabSize")
         didChangeFrame()
     }

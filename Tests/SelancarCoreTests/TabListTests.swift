@@ -234,6 +234,45 @@ struct TabArrangementTests {
         }
     }
 
+    @Test(arguments: TabSize.allCases) func `rows have the agreed size, and no click falls between them`(size: TabSize) {
+        var list = list(pinned: 2, regular: 8)
+        let ids = list.regular.map(\.id)
+        let group = list.group([ids[1], ids[2]])!
+        list.openSideBySide([ids[4], ids[5]])
+        let arrangement = VerticalTabArrangement(width: 220, size: size)
+        #expect(arrangement.rowHeight == (size == .compact ? 28 : 36) && arrangement.gap == 2)
+        let outline = list.outline(), frames = arrangement.frames(outline)
+        let touch = outline.rows.compactMap { frames.touch[$0.id] }
+        #expect(touch.count == outline.rows.count)
+        for (above, below) in zip(touch, touch.dropFirst()) { #expect(above.maxY == below.minY) }
+        #expect(touch.allSatisfy { $0.minX == 0 && $0.width == 220 })
+        for row in outline.rows { #expect(frames.touch[row.id]!.contains(frames.rows[row.id]!)) }
+        // Inside a group a click reaches over its padding, and between two pages it does not.
+        #expect(frames.reach(of: ids[1], in: .unit(ids[1])).left == VerticalTabArrangement.groupPadding)
+        #expect(frames.reach(of: ids[4], in: .unit(ids[4])).right == 0)
+        #expect(frames.reach(of: .group(group)).left == 0)
+    }
+
+    @Test func `another row size keeps the tab in view where it is on screen`() {
+        let list = list(pinned: 0, regular: 60)
+        let outline = list.outline(), ids = list.tabs.map(\.id)
+        let large = arrangement.frames(outline), small = VerticalTabArrangement(width: 220, size: .compact).frames(outline)
+        let row = TabOutline.RowID.unit(ids[30])
+        for (old, new) in [(large, small), (small, large)] {
+            let offset = old.rows[row]!.midY - 300
+            let next = new.scrollOffset(keeping: row, from: old, at: offset, height: 700)
+            #expect(abs(new.rows[row]!.midY - next - 300) < 0.01)
+            // Out of sight, the first row in sight counts.
+            let far = new.scrollOffset(keeping: .unit(ids[0]), from: old, at: offset, height: 700)
+            let first = ids.map { TabOutline.RowID.unit($0) }.first { old.rows[$0]!.minY >= offset }!
+            #expect(abs((new.rows[first]!.midY - far) - (old.rows[first]!.midY - offset)) < 0.01)
+        }
+        // At both ends it never scrolls past the list.
+        #expect(small.scrollOffset(keeping: .unit(ids[0]), from: large, at: 0, height: 700) == 0)
+        let end = large.size.height - 700
+        #expect(small.scrollOffset(keeping: .unit(ids[59]), from: large, at: end, height: 700) <= small.size.height - 700)
+    }
+
     @Test func `the pages of a split view share one row`() {
         var list = list(pinned: 0, regular: 6)
         let ids = list.tabs.map(\.id)

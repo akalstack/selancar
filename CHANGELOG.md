@@ -10,9 +10,11 @@ Stage 1A: tabs and layout.
 - Tabs that were not used for three days move to a folded Earlier section. Pinned tabs and tabs that play, record or hold unsent text stay
 - Split view for up to four pages. Drag a tab or a link to the side of a page, and the pages make room while it is still held. Pages move by the handle at their top, and the lines between them can be dragged
 - A sidebar that hides and slides out over the page when the pointer reaches the edge. It can be on the left or right and made wider
-- Compact or comfortable tabs, a choice of toolbar buttons, and shortcuts that can be changed
+- Compact or comfortable tabs: rows of 28 or 36 points, with 2 points between them that belong to the rows for clicks. Changing the size keeps the current tab in its place
+- A choice of toolbar buttons, and shortcuts that can be changed
 - Pinned Apps with an unread count, when the site shows one in its title
 - Every command is in the command bar
+- Fixed: a long tab list did not follow the current tab or the arrow keys
 - Fixed: closing a tab made it shrink towards the top of the list instead of in its place
 
 Stage 0C: new tab, chat and setup, with a pretend AI.

@@ -104,6 +104,7 @@ final class ShellModel {
             isPeeking = false
             stage?.arrange(motion.layerSpring(.tabLayout))
         }
+        look.glide = { [motion] change in withAnimation(motion.morph(.tabLayout), change) }
         look.didChangeFrame = { [unowned self] in
             if isSidebarOpen { isPeeking = false }
             stage?.arrange(motion.layerSpring(.tabLayout))

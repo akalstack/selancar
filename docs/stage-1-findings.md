@@ -35,6 +35,20 @@ Everything goes through `PageEngine`. For Chromium in Stage 0B, these parts are 
 - `activity()`: whether the page plays, records or holds unsent text. Earlier uses it now, and sleeping tabs will in 1B.
 - `PageState.faviconURL`: some sites only show news by changing their icon.
 
+## Tab sizes
+
+| | Comfortable (default) | Compact |
+| --- | --- | --- |
+| Row | 36 pt | 28 pt |
+| Between rows | 2 pt | 2 pt |
+| Text and site icon | 13 pt, 16 pt | 13 pt, 16 pt |
+
+- Compared with 5, 20 and 60 tabs in both themes. **2 pt stays**, also with several tabs selected: the rows, the current tab and a group next to each other still look separate.
+- **Compact keeps 13 pt text.** It reads well in 28 pt rows, and the text does not change its size while the rows glide.
+- **No dead space:** the room between two rows is shared by both, and a tab in a group reaches over the padding of the group.
+- **Changing the size** keeps the current tab on the same spot of the screen. When it is out of sight, the first visible row stays. Checked frame by frame in a recording with 60 tabs, also when turned around halfway.
+- **Found on the way:** a long list never followed the current tab or the arrow keys, because SwiftUI could not find the tab to scroll to. AppKit scrolls the list now.
+
 ## Motion
 
 Recorded with `scripts/bench.sh`, group `split`.
@@ -65,7 +79,7 @@ Release build, load 25 on 10 cores, display at 60 Hz:
 
 ## Tests
 
-- 154 tests for the rules in SelancarCore, and 20 in a real window with pages that show nothing.
+- 156 tests for the rules in SelancarCore, and 21 in a real window with pages that show nothing.
 - Looked at in pictures: both themes, tabs on both sides and on top, compact size, a small window, one to four pages, Reduce Motion.
 
 ## Not tested, or not proven

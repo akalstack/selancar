@@ -80,13 +80,17 @@ struct TabStrip: View {
                     heading(id, name: name, isFolded: isFolded, count: count, frame: frame, frames: frames)
                 }
             }
-            NewTabButton(isTarget: store.isLinkOverList) { shell.perform(.newTab, from: .pointer) }
-                .frame(width: frames.newTabButton.width, height: frames.newTabButton.height)
-                .offset(x: frames.newTabButton.minX, y: frames.newTabButton.minY)
+            NewTabButton(isTarget: store.isLinkOverList, reach: frames.reach(of: .newTab)) {
+                shell.perform(.newTab, from: .pointer)
+            }
+            .frame(width: frames.newTabButton.width, height: frames.newTabButton.height)
+            .offset(x: frames.newTabButton.minX, y: frames.newTabButton.minY)
             if case .earlier(let count, let isOpen)? = outline.rows.first(where: { $0.id == .earlier }),
                 let frame = frames.rows[.earlier]
             {
-                EarlierHeading(count: count, isOpen: isOpen, isRow: shell.look.tabs == .vertical) {
+                EarlierHeading(
+                    count: count, isOpen: isOpen, isRow: shell.look.tabs == .vertical, reach: frames.reach(of: .earlier)
+                ) {
                     store.toggleEarlier(from: .pointer)
                 }
                 .frame(width: frame.width, height: frame.height)
@@ -210,7 +214,8 @@ struct TabStrip: View {
         let badge = held.flatMap { $0.isInList && $0.unit.last == tab.id && $0.tabs.count > $0.unit.count ? $0.tabs.count : nil }
         return TabCell(
             shell: shell, model: model, tab: tab, isActive: tab.id == store.tabs.activeID,
-            isDragging: held?.isDragging == true, isPart: frame.width < unit.width || frame.height < unit.height, badge: badge
+            isDragging: held?.isDragging == true, reach: frames.reach(of: tab.id, in: row),
+            isPart: frame.width < unit.width || frame.height < unit.height, badge: badge
         )
         .frame(width: frame.width, height: frame.height)
         .scaleEffect(scale(of: tab.id))
@@ -254,7 +259,8 @@ struct TabStrip: View {
     ) -> some View {
         let isHeld = held?.group == id && held?.isInList == true
         return GroupHeading(
-            shell: shell, id: id, name: name, isFolded: isFolded, count: count, isRow: shell.look.tabs == .vertical
+            shell: shell, id: id, name: name, isFolded: isFolded, count: count, isRow: shell.look.tabs == .vertical,
+            reach: frames.reach(of: .group(id))
         )
         .frame(width: frame.width, height: frame.height)
         .modifier(LiveOffset(offset: isHeld ? held!.offset(in: frame.size) : .zero, live: nil, name: "heading.grip"))
@@ -587,6 +593,7 @@ private struct TabCell: View {
     let tab: BrowserTab
     let isActive: Bool
     let isDragging: Bool
+    let reach: EdgeReach
     /// One of several pages side by side.
     let isPart: Bool
     /// How many tabs are held together.
@@ -638,7 +645,7 @@ private struct TabCell: View {
                 UnreadBadge(unread: unread).padding(3)
             }
         }
-        .contentShape(Rectangle())
+        .contentShape(Reaching(reach))
         .onHover {
             isHovering = $0
             shell.store.hover(model.id, $0)
@@ -705,7 +712,7 @@ private struct TabCell: View {
             if let icon = tab.url.flatMap({ shell.store.siteIcons[$0.siteName] }) {
                 LoadingGlyph(icon: icon, isLoading: false, progress: 0)
             } else {
-                SiteTile(name: title, size: 18).frame(width: 20, height: 20)
+                SiteTile(name: title, size: 16).frame(width: 20, height: 20)
             }
         } else {
             LogoView().frame(width: 15, height: 15).frame(width: 20, height: 20)
@@ -716,6 +723,7 @@ private struct TabCell: View {
 private struct NewTabButton: View {
     /// A link is held over the list.
     let isTarget: Bool
+    let reach: EdgeReach
     let action: () -> Void
     @State private var isHovering = false
 
@@ -734,7 +742,7 @@ private struct NewTabButton: View {
                 RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous)
                     .fill(isTarget ? Theme.selected : isHovering ? Theme.hover : .clear)
             )
-            .contentShape(Rectangle())
+            .contentShape(Reaching(reach))
         }
         .buttonStyle(PressStyle(scale: 0.97))
         .accessibilityLabel("New Tab")
@@ -816,6 +824,20 @@ nonisolated final class FoldingGroup: Sendable {
     var id: TabGroup.ID? {
         get { storage.withLock { $0 } }
         set { storage.withLock { $0 = newValue } }
+    }
+}
+
+/// A click a little outside still belongs to the view.
+nonisolated struct Reaching: Shape {
+    let reach: EdgeReach
+
+    init(_ reach: EdgeReach) { self.reach = reach }
+
+    func path(in rect: CGRect) -> Path {
+        Path(
+            CGRect(
+                x: rect.minX - reach.left, y: rect.minY - reach.top, width: rect.width + reach.left + reach.right,
+                height: rect.height + reach.top + reach.bottom))
     }
 }
 

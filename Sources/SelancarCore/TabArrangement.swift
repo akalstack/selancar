@@ -20,13 +20,59 @@ public protocol TabArrangement: Sendable {
     func dragBounds(contentSize: CGSize) -> CGRect
 }
 
+public struct EdgeReach: Equatable, Sendable {
+    public var top: CGFloat = 0
+    public var left: CGFloat = 0
+    public var bottom: CGFloat = 0
+    public var right: CGFloat = 0
+
+    public init(top: CGFloat = 0, left: CGFloat = 0, bottom: CGFloat = 0, right: CGFloat = 0) {
+        (self.top, self.left, self.bottom, self.right) = (top, left, bottom, right)
+    }
+}
+
 public struct TabFrames: Equatable, Sendable {
     public var tabs: [TabID: CGRect] = [:]
     public var rows: [TabOutline.RowID: CGRect] = [:]
     /// The field behind an open group, with its heading.
     public var groups: [TabGroup.ID: CGRect] = [:]
+    /// Where a click belongs to a row of the sidebar: the row and half of the space around it, so nothing between two
+    /// rows is dead.
+    public var touch: [TabOutline.RowID: CGRect] = [:]
     public var newTabButton: CGRect = .zero
     public var size: CGSize = .zero
+
+    /// How far a click reaches outside a tab.
+    public func reach(of id: TabID, in row: TabOutline.RowID) -> EdgeReach {
+        guard let touch = touch[row], let unit = rows[row], let tab = tabs[id] else { return EdgeReach() }
+        return EdgeReach(
+            top: tab.minY - touch.minY, left: tab.minX == unit.minX ? tab.minX - touch.minX : 0,
+            bottom: touch.maxY - tab.maxY, right: tab.maxX >= unit.maxX - 0.01 ? touch.maxX - tab.maxX : 0)
+    }
+
+    public func reach(of row: TabOutline.RowID) -> EdgeReach {
+        guard let touch = touch[row], let frame = rows[row] else { return EdgeReach() }
+        return EdgeReach(
+            top: frame.minY - touch.minY, left: frame.minX - touch.minX, bottom: touch.maxY - frame.maxY,
+            right: touch.maxX - frame.maxX)
+    }
+
+    /// Where to scroll when the rows get another size, so the tab in view stays where it is on screen. When it is not
+    /// in sight, the first row that is keeps its place.
+    /// - Parameters:
+    ///   - end: Room below the last row.
+    public func scrollOffset(
+        keeping active: TabOutline.RowID?, from old: TabFrames, at offset: CGFloat, height: CGFloat, end: CGFloat = 0
+    ) -> CGFloat {
+        let sight = offset...(offset + height)
+        func isInSight(_ frame: CGRect) -> Bool { sight.contains(frame.minY) && sight.contains(frame.maxY) }
+        var row = active.flatMap { id in old.rows[id].map(isInSight) == true ? id : nil }
+        if row == nil {
+            row = old.rows.filter { isInSight($0.value) && rows[$0.key] != nil }.min { $0.value.minY < $1.value.minY }?.key
+        }
+        guard let row, let before = old.rows[row], let after = rows[row] else { return offset }
+        return min(max(offset + after.midY - before.midY, 0), max(0, size.height + end - height))
+    }
 
     /// The pages of a split view share the place of their item.
     fileprivate mutating func place(_ unit: TabOutline.Unit, in frame: CGRect, isTile: Bool = false) {
@@ -124,24 +170,26 @@ public struct VerticalTabArrangement: TabArrangement, Equatable {
     public var rowHeight: CGFloat
     public var tileHeight: CGFloat
     public var minimumTileWidth: CGFloat = 48
-    public var gap: CGFloat
+    /// Between two rows.
+    public var gap: CGFloat = 2
+    /// Between two tiles.
+    public var tileGap: CGFloat = 4
     public var sectionGap: CGFloat = 12
     /// Around the rows of a group, inside its field.
     public static let groupPadding: CGFloat = 4
 
     public init(width: CGFloat, size: TabSize = .comfortable) {
         self.width = width
-        rowHeight = size == .compact ? 30 : 36
+        rowHeight = size == .compact ? 28 : 36
         tileHeight = size == .compact ? 34 : 40
-        gap = size == .compact ? 2 : 4
     }
 
-    private var columns: Int { max(1, Int((width + gap) / (minimumTileWidth + gap))) }
-    private var tileWidth: CGFloat { (width - gap * CGFloat(columns - 1)) / CGFloat(columns) }
+    private var columns: Int { max(1, Int((width + tileGap) / (minimumTileWidth + tileGap))) }
+    private var tileWidth: CGFloat { (width - tileGap * CGFloat(columns - 1)) / CGFloat(columns) }
 
     private func tile(_ index: Int) -> CGRect {
         CGRect(
-            x: CGFloat(index % columns) * (tileWidth + gap), y: CGFloat(index / columns) * (tileHeight + gap),
+            x: CGFloat(index % columns) * (tileWidth + tileGap), y: CGFloat(index / columns) * (tileHeight + tileGap),
             width: tileWidth, height: tileHeight)
     }
 
@@ -190,6 +238,14 @@ public struct VerticalTabArrangement: TabArrangement, Equatable {
             }
         }
         frames.size = CGSize(width: width, height: y - gap)
+        var top = rowsTop(outline) - gap / 2
+        for (index, row) in outline.rows.enumerated() {
+            guard let frame = frames.rows[row.id] else { continue }
+            let next = outline.rows.indices.contains(index + 1) ? frames.rows[outline.rows[index + 1].id] : nil
+            let bottom = next.map { (frame.maxY + $0.minY) / 2 } ?? frame.maxY + gap / 2
+            frames.touch[row.id] = CGRect(x: 0, y: top, width: width, height: bottom - top)
+            top = bottom
+        }
         return frames
     }
 
@@ -198,8 +254,8 @@ public struct VerticalTabArrangement: TabArrangement, Equatable {
         let count = outline.pinned.count, held = current?.isPinned == true ? 1 : 0
         let border = count + held == 0 ? 0 : tile(count + held - 1).maxY + sectionGap / 2
         if frame.midY < border, !isGroup {
-            let column = Int((frame.midX / (tileWidth + gap)).rounded(.down))
-            let line = Int((frame.midY / (tileHeight + gap)).rounded(.down))
+            let column = Int((frame.midX / (tileWidth + tileGap)).rounded(.down))
+            let line = Int((frame.midY / (tileHeight + tileGap)).rounded(.down))
             return TabSlot(.pinned, min(max(line, 0) * columns + min(max(column, 0), columns - 1), count))
         }
         let frames = frames(outline)

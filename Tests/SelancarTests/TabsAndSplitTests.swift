@@ -183,6 +183,35 @@ struct TabsAndSplitTests {
         #expect(window.firstResponder !== stage.tabs && store.selection.cursor == nil)
     }
 
+    @Test func `a long list follows the tab in view, and another row size does not move it`() async throws {
+        let ids = open(60)
+        func settle() async { try? await Task.sleep(for: .seconds(0.3)) }
+        func find(in view: NSView) -> NSScrollView? {
+            view as? NSScrollView ?? view.subviews.lazy.compactMap { find(in: $0) }.first
+        }
+        await settle()
+        let scroll = try #require(find(in: stage.tabs))
+        /// The middle of the row on screen, from the top of the list.
+        func place(of id: TabID) -> CGFloat? {
+            let frame = TabArea.arrangement(for: shell).frames(store.outline).tabs[id]
+            return frame.map { $0.midY - scroll.contentView.bounds.minY }
+        }
+        let height = scroll.contentView.bounds.height
+        #expect(scroll.contentView.bounds.minY > 0, "the last tab was opened below")
+        store.select(ids[0], from: .keyboard)
+        await settle()
+        #expect(try (0...height).contains(#require(place(of: ids[0]))))
+        store.select(ids[40], from: .keyboard)
+        await settle()
+        let before = try #require(place(of: ids[40]))
+        #expect((0...height).contains(before))
+        for size in [TabSize.compact, .comfortable] {
+            shell.look.set(size)
+            await settle()
+            #expect(abs(try #require(place(of: ids[40])) - before) < 1.5, "\(size)")
+        }
+    }
+
     @Test func `an App stays when it is closed`() async {
         let ids = open(2)
         shell.toggleApp(ids[0], from: .keyboard)
