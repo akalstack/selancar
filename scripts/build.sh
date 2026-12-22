@@ -29,6 +29,8 @@ cp Resources/Info.plist "$app/Contents/Info.plist"
 cp design/logo/final/Assets.car design/logo/final/Selancar.icns "$app/Contents/Resources/"
 # The font of the greeting, with its license beside it.
 cp -R Resources/Fonts "$app/Contents/Resources/"
+# The marks of the AI services, with their note.
+cp -R Resources/Providers "$app/Contents/Resources/"
 # Signed for this Mac only. Signing for distribution belongs to Stage 3.
 codesign --force --sign - "$app"
 echo "Built $app ($(lipo -archs "$app/Contents/MacOS/Selancar"))"

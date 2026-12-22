@@ -61,6 +61,7 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
             return nil
         }
         closeBarIfOutside(event)
+        closePickerIfOutside(event)
         return event
     }
 
@@ -70,6 +71,16 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
         let point = stage.convert(event.locationInWindow, from: nil)
         let bar = CommandBarView.openFrame(in: stage.layout, shell: shell)
         if !bar.contains(point) { shell.closeBar(from: .pointer) }
+    }
+
+    private func closePickerIfOutside(_ event: NSEvent) {
+        let picker = shell.picker
+        picker.justClosed = nil
+        guard let kind = picker.kind else { return }
+        let point = stage.convert(event.locationInWindow, from: nil)
+        guard !PickerView.frame(in: stage.layout, shell: shell).contains(point) else { return }
+        picker.justClosed = kind
+        shell.closePicker(returnsKeyboard: stage.input.frame.contains(point))
     }
 
     // MARK: Setup
@@ -124,6 +135,16 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
             sendEarlyKeys()
             super.sendEvent(event)
         }
+    }
+
+    /// The text view behind every text field. macOS selects in grey there as soon as its own accent color is grey.
+    override func fieldEditor(_ createFlag: Bool, for object: Any?) -> NSText? {
+        let editor = super.fieldEditor(createFlag, for: object)
+        if let view = editor as? NSTextView {
+            view.selectedTextAttributes = [.backgroundColor: NSColor(Theme.selection)]
+            view.insertionPointColor = NSColor(Theme.accent)
+        }
+        return editor
     }
 
     override func makeFirstResponder(_ responder: NSResponder?) -> Bool {

@@ -58,7 +58,7 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         view.isVerticallyResizable = false
         view.isHorizontallyResizable = false
         view.linkTextAttributes = [.foregroundColor: NSColor(Theme.accent), .cursor: NSCursor.pointingHand]
-        view.selectedTextAttributes = [.backgroundColor: NSColor(Theme.accent).withAlphaComponent(0.25)]
+        view.selectedTextAttributes = [.backgroundColor: NSColor(Theme.selection)]
         view.wantsLayer = true
         view.delegate = view
         view.setAccessibilityLabel("Answer")

@@ -10,6 +10,7 @@ final class InputBarView: SurfaceView {
     private let leading: HostView<AnyView>
     private let trailing: HostView<AnyView>
     private let rows: HostView<AnyView>
+    private let cards: HostView<AnyView>
     /// The light below follows this: nil without the keyboard, else how much is typed, from 0 to 1.
     var energyChanged: (Double?) -> Void = { _ in }
     private var isFocused = false { didSet { tellEnergy() } }
@@ -32,14 +33,16 @@ final class InputBarView: SurfaceView {
         leading = host(InputPills(shell: shell))
         trailing = host(InputActions(shell: shell))
         rows = host(InputRows(shell: shell))
+        cards = host(SharedTabs(shell: shell))
         super.init(fill: Theme.input, border: Theme.hairline, radius: Theme.inputRadius)
-        for view in [rows, leading, trailing] { addSubview(view) }
+        for view in [rows, cards, leading, trailing] { addSubview(view) }
         addSubview(text)
         text.changed = { [unowned self] in
             model?.text = text.string
             measure()
             tellEnergy()
         }
+        text.cursorMoved = { [unowned self] in shell.mention(mention) }
         text.focusChanged = { [unowned self] in isFocused = $0 }
         text.command = { [unowned self] in handle($0) }
         text.setAccessibilityIdentifier("input")
@@ -70,6 +73,7 @@ final class InputBarView: SurfaceView {
             describe()
             _ = shell.inputRows.count
             _ = shell.ai.isOn(.chat)
+            hasCards = shell.ai.isOn(.chat) && !shell.sharedTabs.isEmpty
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.observe()
@@ -106,9 +110,42 @@ final class InputBarView: SurfaceView {
         setAccessibilityIdentifier(asks ? AIMark.prefix + "input" : "input.surface")
     }
 
+    // MARK: Tabs that go with the question
+
+    private var hasCards = false { didSet { if hasCards != oldValue { tellHeight() } } }
+
+    /// The "@" that is being typed.
+    private var mention: Mention? {
+        let selected = text.selectedRange()
+        guard selected.length == 0, !text.hasMarkedText(), window?.firstResponder === text else { return nil }
+        return Mention(in: text.string, cursor: selected.location)
+    }
+
+    func removeMention() {
+        guard let range = mention?.range else { return }
+        let place = NSRange(location: range.lowerBound, length: range.count)
+        guard text.shouldChangeText(in: place, replacementString: "") else { return }
+        text.replaceCharacters(in: place, with: "")
+        text.didChangeText()
+    }
+
     // MARK: Keys
 
+    /// While a list is open and the keyboard is here, the list has these keys.
+    private func handleForPicker(_ selector: Selector) -> Bool {
+        switch selector {
+        case #selector(NSResponder.moveDown(_:)): shell.picker.move(by: 1)
+        case #selector(NSResponder.moveUp(_:)): shell.picker.move(by: -1)
+        case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertTab(_:)):
+            shell.pick(shell.picker.selection)
+        case #selector(NSResponder.cancelOperation(_:)): shell.refuseMention(mention)
+        default: return false
+        }
+        return true
+    }
+
     private func handle(_ selector: Selector) -> Bool {
+        if shell.picker.isOpen, handleForPicker(selector) { return true }
         let count = shell.inputRows.count
         switch selector {
         case #selector(NSResponder.insertNewline(_:)): shell.submitInput()
@@ -132,15 +169,21 @@ final class InputBarView: SurfaceView {
         let height = min(text.textHeight, 20 * 7)
         guard height != textHeight else { return }
         textHeight = height
+        tellHeight()
+    }
+
+    private func tellHeight() {
         place(with: nil)
         shell.inputHeight = inputHeight
     }
 
     private var hasAI: Bool { shell.ai.isOn(.chat) }
 
+    private var cardsHeight: CGFloat { hasCards ? SharedTabs.height + 8 : 0 }
+
     private var inputHeight: CGFloat {
         let line = hasAI ? ShellLayout.inputHeight : ShellLayout.plainInputHeight
-        return line + max(0, textHeight - InputTextView.lineHeight)
+        return line + max(0, textHeight - InputTextView.lineHeight) + cardsHeight
     }
 
     func arrange(_ layout: ShellLayout, with spring: LayerSpring?, fades: Bool) {
@@ -170,12 +213,15 @@ final class InputBarView: SurfaceView {
         let button = Self.button(hasAI: hasAI)
         let row = CGRect(x: 0, y: inputHeight - button.height - button.gap, width: target.width, height: button.height)
         let textFrame = CGRect(
-            x: Self.textLeft, y: hasAI ? 16 : (inputHeight - textHeight) / 2,
+            x: Self.textLeft, y: hasAI ? 16 + cardsHeight : (inputHeight - textHeight) / 2,
             width: max(40, target.width - Self.textLeft - (hasAI ? 14 : Self.trailingWidth)), height: textHeight)
         if text.frame != textFrame { text.frame = textFrame }
+        cards.isHidden = !hasCards
+        cards.frame = CGRect(x: 10, y: 10, width: max(0, target.width - 20), height: SharedTabs.height)
         leading.isHidden = !hasAI
-        leading.frame = CGRect(
-            x: button.gap, y: row.minY, width: max(0, target.width - Self.trailingWidth - button.gap), height: row.height)
+        // In a chat only the send button is on the right.
+        let right = layout.view == .start ? Self.trailingWidth : button.height + button.gap * 2
+        leading.frame = CGRect(x: button.gap, y: row.minY, width: max(0, target.width - right - button.gap), height: row.height)
         rows.frame = CGRect(x: 0, y: inputHeight, width: target.width, height: extra)
         // Its place belongs to the right edge, so it moves with that edge.
         trailing.move(
@@ -189,76 +235,130 @@ final class InputBarView: SurfaceView {
     }
 }
 
-/// What a question comes with, and who answers it.
+/// What a question comes with, and who answers it. Where there is little room the names go away, one after the other.
 private struct InputPills: View {
     let shell: ShellModel
+    @Environment(MotionSettings.self) private var motion
 
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            pills(showsAdd: true, showsAI: true)
+            pills(showsAdd: false, showsAI: true)
+            pills(showsAdd: false, showsAI: false)
+        }
+        .buttonStyle(PressStyle(scale: 0.96))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .animation(motion.fade, value: shell.hasPages)
+    }
+
+    private func pills(showsAdd: Bool, showsAI: Bool) -> some View {
         HStack(spacing: 7) {
-            AIItem(.chat, "addTabs", shell.ai) { AddTabs(shell: shell) }
+            // With no page open there is nothing to add.
+            if shell.hasPages {
+                AIItem(.chat, "addTabs", shell.ai) {
+                    Button {
+                        shell.togglePicker(.tabs)
+                    } label: {
+                        Pill(title: showsAdd ? "Add tabs" : nil, isOpen: shell.picker.kind == .tabs) {
+                            Image(systemName: "plus").font(.system(size: 10, weight: .semibold))
+                        }
+                    }
+                    .help("Open tabs the question comes with")
+                    .accessibilityLabel("Add tabs")
+                }
+                .transition(.opacity)
+            }
             AIItem(.chat, "choice", shell.ai) {
-                Menu {
-                    Toggle("Demo", isOn: .constant(true))
-                    Divider()
-                    Text("Claude Code, Codex and Ollama come later")
+                Button {
+                    shell.togglePicker(.providers)
                 } label: {
-                    Pill(title: "Demo", symbol: nil)
+                    Pill(title: showsAI ? AIProvider.demo.title : nil, isOpen: shell.picker.kind == .providers) {
+                        ProviderIcon(provider: .demo, size: 14)
+                    }
                 }
                 .help("Who answers")
-                .accessibilityLabel("AI that answers: Demo")
+                .accessibilityLabel("AI that answers: \(AIProvider.demo.title)")
             }
         }
-        .menuStyle(.button).buttonStyle(PressStyle(scale: 0.96)).menuIndicator(.hidden)
         .fixedSize()
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }
 
-private struct AddTabs: View {
-    let shell: ShellModel
-
-    var body: some View {
-        let input = shell.tab?.input
-        let pages = shell.store.tabs.tabs.filter { $0.url != nil }
-        let count = input?.sharedTabs.count ?? 0
-        Menu {
-            if pages.isEmpty { Text("No open pages") }
-            ForEach(pages) { tab in
-                Toggle(
-                    tab.displayTitle,
-                    isOn: Binding {
-                        input?.sharedTabs.contains(tab.id) == true
-                    } set: { isOn in
-                        if isOn { input?.sharedTabs.insert(tab.id) } else { input?.sharedTabs.remove(tab.id) }
-                    })
-            }
-        } label: {
-            Pill(
-                title: count == 0 ? "Add tabs" : count == 1 ? "1 tab" : "\(count) tabs",
-                symbol: count == 0 ? "plus" : "square.on.square")
-        }
-        .help("Open tabs the question comes with")
-    }
-}
-
-private struct Pill: View {
-    let title: String
-    let symbol: String?
+private struct Pill<Icon: View>: View {
+    let title: String?
+    let isOpen: Bool
+    @ViewBuilder let icon: Icon
     @State private var isHovering = false
 
     var body: some View {
         let button = InputBarView.button(hasAI: true)
-        HStack(spacing: 5) {
-            if let symbol { Image(systemName: symbol).font(.system(size: 10, weight: .semibold)) }
-            Text(title).font(.system(size: 12.5))
+        HStack(spacing: 6) {
+            icon
+            if let title { Text(title).font(.system(size: 12.5)).fixedSize() }
         }
         .foregroundStyle(Theme.quiet)
-        .padding(.horizontal, 10).frame(height: button.height)
+        .padding(.horizontal, title == nil ? 0 : 10)
+        .frame(minWidth: button.height).frame(height: button.height)
         .background(
-            RoundedRectangle(cornerRadius: button.radius, style: .continuous).fill(isHovering ? Theme.hover : Theme.field)
+            RoundedRectangle(cornerRadius: button.radius, style: .continuous)
+                .fill(isHovering || isOpen ? Theme.hover : Theme.field)
         )
         .contentShape(Rectangle())
         .onHover { isHovering = $0 }
+    }
+}
+
+/// The tabs that go with the question: up to three by name, more as a number.
+private struct SharedTabs: View {
+    static let height: CGFloat = 28
+    let shell: ShellModel
+
+    var body: some View {
+        let tabs = shell.sharedTabs
+        HStack(spacing: 6) {
+            if tabs.count > 3 {
+                card(title: "\(tabs.count) tabs", remove: "Remove all tabs", action: shell.removeShared) {
+                    Image(systemName: "square.on.square").font(.system(size: 11)).foregroundStyle(Theme.quiet)
+                } open: {
+                    shell.togglePicker(.tabs)
+                }
+            } else {
+                ForEach(tabs) { tab in
+                    card(title: tab.displayTitle, remove: "Remove \(tab.displayTitle)") {
+                        shell.toggleShared(tab.id)
+                    } icon: {
+                        TabIcon(shell: shell, id: tab.id, name: tab.url?.siteName ?? tab.title, size: 14)
+                    }
+                    .transition(.opacity)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Tabs the question comes with")
+        .accessibilityIdentifier(AIMark.prefix + "sharedTabs")
+    }
+
+    private func card(
+        title: String, remove: String, action: @escaping () -> Void, @ViewBuilder icon: () -> some View,
+        open: (() -> Void)? = nil
+    ) -> some View {
+        // Its natural width, and shorter only when three of them need the room.
+        let short = title.count > 28 ? title.prefix(27).trimmingCharacters(in: .whitespaces) + "…" : title
+        return HStack(spacing: 6) {
+            HStack(spacing: 6) {
+                icon()
+                Text(short).font(.system(size: 12)).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.tail)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { open?() }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(open == nil ? [] : .isButton)
+            IconButton(symbol: "xmark", label: remove, size: 18, iconSize: 8, radius: 5, reach: 0, action: action)
+        }
+        .padding(.leading, 8).padding(.trailing, 5).frame(height: Self.height)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.field).strokeBorder(Theme.hairline))
+        .help(title)
     }
 }
 
@@ -371,10 +471,10 @@ private struct InputRows: View {
         VStack(spacing: 0) {
             ForEach(Array(shell.inputRows.enumerated()), id: \.element.id) { index, item in
                 CommandBarRow(
-                    item: item, isSelected: index == selected, radius: Corner.radius(in: Theme.inputRadius, gap: Self.padding)
+                    shell: shell, item: item, isSelected: index == selected,
+                    radius: Corner.radius(in: Theme.inputRadius, gap: Self.padding)
                 ) { shell.run(item.action, from: .pointer) }
                 .frame(height: Self.rowHeight)
-                .onHover { if $0 { shell.tab?.input.row = index } }
             }
         }
         .padding(.horizontal, Self.padding)

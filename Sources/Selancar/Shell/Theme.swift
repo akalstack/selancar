@@ -34,6 +34,10 @@ enum Theme {
     static let bar = dynamic(light: 0x102A60, dark: 0x96B9FF, lightAlpha: 0.055, darkAlpha: 0.075)
     static let barHover = dynamic(light: 0xFFFFFF, dark: 0x96B9FF, lightAlpha: 0.75, darkAlpha: 0.13)
     static let hairline = dynamic(light: 0x102248, dark: 0x96B9FF, alpha: 0.11)
+    /// Around a panel that floats. Soft enough not to read as a border.
+    static let floatingEdge = dynamic(light: 0x102248, dark: 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.09)
+    /// Behind selected text.
+    static let selection = dynamic(light: 0x1F57B8, dark: 0x6DB3FF, lightAlpha: 0.24, darkAlpha: 0.34)
     /// What the person said in a chat.
     static let bubble = dynamic(light: 0xE4ECF8, dark: 0x14213D)
     /// The quiet light under the input.
@@ -43,8 +47,6 @@ enum Theme {
     /// Near black and near white on the glass of the sidebar, so its text can be read over any page.
     static let glassTint = dynamic(light: 0xF6F9FD, dark: 0x05070C, lightAlpha: 0.6, darkAlpha: 0.6)
     static let glassCover = dynamic(light: 0xF8FBFF, dark: 0x05070C, lightAlpha: 0.85, darkAlpha: 0.78)
-    /// Laid over the blur behind text, so it lets less through.
-    static let readingTint = dynamic(light: 0xF6F8FC, dark: 0x0A0E17, alpha: 0.86)
 
     /// The two drops of the logo, each from its thin tail to its round head. From design/logo/README.md.
     static let logoLower = [dynamic(light: 0x2268D6, dark: 0x3C95FF), dynamic(light: 0x4B94F0, dark: 0x97D1FF)]

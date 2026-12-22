@@ -64,7 +64,7 @@ struct AIOffTests {
                 case .run(let command): command.feature == nil ? nil : command.title
                 case .openChat: item.title
                 case .go(let destination): destination.kind == .ask ? destination.kind.title : nil
-                case .switchTo: nil
+                case .switchTo, .openPage: nil
                 }
             }
         }
@@ -114,6 +114,32 @@ struct AIOffTests {
         shell.ai.set(.all)
         #expect(shell.chats?.recentChats.first?.title == "Show me how waves form", "the chat was kept")
         #expect(shell.chats?.recentChats.first?.isRunning == false, "and does not go on by itself")
+    }
+
+    @Test func `turning AI off closes the list of tabs`() async {
+        shell.ai.set(.all)
+        shell.store.open(URL(string: "https://example.com")!, from: .keyboard)
+        shell.store.openNewTab(from: .keyboard)
+        shell.togglePicker(.tabs)
+        #expect(shell.picker.isOpen && shell.picker.rows.count == 1)
+        shell.pick(0)
+        #expect(shell.sharedTabs.count == 1 && shell.picker.isOpen, "it stays open to add another one")
+        shell.ai.set(.none)
+        #expect(!shell.picker.isOpen)
+        for (place, items) in await aiItems() { #expect(items.isEmpty, "\(place): \(items)") }
+    }
+
+    @Test func `Return in the untouched address bar goes to the address, not to a row`() async {
+        let address = URL(string: "https://example.com/here")!
+        shell.store.open(URL(string: "https://other.com")!, from: .keyboard)
+        shell.store.open(address, from: .keyboard)
+        try? await Task.sleep(for: .milliseconds(100))
+        let id = shell.store.tabs.activeID
+        shell.openBar(.address, from: .keyboard)
+        #expect(shell.bar.selection == nil && !shell.barItems.isEmpty)
+        #expect(shell.barDestination == .open(address))
+        shell.submitBar(from: .keyboard)
+        #expect(shell.store.tabs.activeID == id && shell.store.activePage?.engine.state.url == address)
     }
 
     // MARK: Looking

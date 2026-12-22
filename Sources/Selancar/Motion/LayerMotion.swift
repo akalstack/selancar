@@ -53,6 +53,17 @@ extension NSView {
         add(spring, "position", from: NSValue(point: CGPoint(x: 0, y: distance)), to: NSValue(point: .zero), on: layer)
     }
 
+    /// Something in this view just appeared. It grows out of `point` and fades in, without being laid out again.
+    func pop(from scale: CGFloat, at point: CGPoint, with spring: LayerSpring?, fade: Double) {
+        guard let layer else { return }
+        stopMoving()
+        fadeIn(over: fade)
+        guard let spring else { return }
+        add(spring, "transform.scale", from: scale - 1, to: 0, on: layer)
+        let shift = CGPoint(x: point.x * (1 - scale), y: point.y * (1 - scale))
+        add(spring, "position", from: NSValue(point: shift), to: NSValue(point: .zero), on: layer)
+    }
+
     func setCornerRadius(_ radius: CGFloat, with spring: LayerSpring?) {
         guard let layer, layer.cornerRadius != radius else { return }
         if let spring { add(spring, "cornerRadius", from: layer.cornerRadius - radius, to: 0, on: layer) }

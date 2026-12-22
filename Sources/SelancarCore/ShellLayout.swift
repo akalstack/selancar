@@ -137,7 +137,7 @@ public struct ShellLayout: Equatable, Sendable {
     public var addressBar: CGRect {
         let left = navigation.maxX + 8
         let right = isAssistantOpen ? page.maxX : hasAssistant ? assistantButton.minX - 8 : window.width - Self.margin
-        let width = min(460, max(120, right - left))
+        let width = min(460, max(64, right - left))
         let center = isAssistantOpen ? page.midX : card.midX
         let x = min(max(center - width / 2, left), max(left, right - width))
         return CGRect(x: x, y: top + (Self.toolbarHeight - 34) / 2, width: width, height: 34)
@@ -157,6 +157,19 @@ public struct ShellLayout: Equatable, Sendable {
         let width = min(640, window.width - Self.margin * 4)
         let x = min(max(addressBar.midX - width / 2, Self.margin * 2), window.width - Self.margin * 2 - width)
         return CGRect(x: x, y: top + Self.margin, width: width, height: height)
+    }
+
+    /// A list that belongs to the input: below it when there is room, else above it. It is never cut off by the window,
+    /// and never covers what is typed.
+    public func picker(at input: CGRect, size: CGSize) -> CGRect {
+        let below = window.height - Self.margin - (input.maxY + Self.margin)
+        let above = input.minY - Self.margin - (top + Self.margin)
+        let goesDown = below >= size.height || below >= above
+        let height = min(size.height, max(0, goesDown ? below : above))
+        let width = min(size.width, window.width - Self.margin * 2)
+        return CGRect(
+            x: min(max(input.minX, Self.margin), window.width - Self.margin - width),
+            y: goesDown ? input.maxY + Self.margin : input.minY - Self.margin - height, width: width, height: height)
     }
 
     // MARK: Chat

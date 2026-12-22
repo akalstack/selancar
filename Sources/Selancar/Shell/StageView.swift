@@ -24,6 +24,7 @@ final class StageView: NSView, ShellStage {
     let input: InputBarView
     private let glow = GlowView()
     private let bar: HostView<AnyView>
+    private let picker: HostView<AnyView>
     /// Both exist only while AI chat is on.
     private(set) var chat: ChatSurface?
     private(set) var assistantButton: NSView?
@@ -48,11 +49,14 @@ final class StageView: NSView, ShellStage {
         page = PageHostView(shell: shell)
         input = InputBarView(shell: shell)
         bar = host(CommandBarView(shell: shell))
+        picker = host(PickerView(shell: shell))
         super.init(frame: .zero)
         wantsLayer = true
         layer?.cornerCurve = .continuous
 
-        for view in [background, dragArea, sidebar, sidebarButton, navigation, paper, page, glow, start, input, tabs, bar] {
+        for view in [
+            background, dragArea, sidebar, sidebarButton, navigation, paper, page, glow, start, input, tabs, picker, bar,
+        ] {
             addSubview(view)
         }
         bar.clickArea = { [unowned self] in
@@ -60,6 +64,7 @@ final class StageView: NSView, ShellStage {
                 ? CommandBarView.openFrame(in: layout, shell: shell)
                 : shell.view == .start ? .zero : layout.addressBar
         }
+        picker.clickArea = { [unowned self] in PickerView.frame(in: layout, shell: shell) }
         input.energyChanged = { [glow] in glow.energy = $0 }
         shell.stage = self
         arrange(nil)
@@ -86,6 +91,7 @@ final class StageView: NSView, ShellStage {
         dragArea.frame = bounds
         background.frame = bounds
         bar.frame = bounds
+        picker.frame = bounds
         makeOrRemoveChat(spring)
 
         sidebar.isHidden = false
@@ -198,6 +204,17 @@ final class StageView: NSView, ShellStage {
     func focusPage() { window?.makeFirstResponder(shell.view == .page ? shell.store.activePage?.engine.view : nil) }
 
     func releaseFocus() { window?.makeFirstResponder(nil) }
+
+    /// The list grows out of the corner that touches the input.
+    func showPicker() {
+        let frame = PickerView.frame(in: layout, shell: shell)
+        let goesUp = frame.midY < layout.input(height: shell.inputHeight).midY
+        picker.pop(
+            from: 0.96, at: CGPoint(x: frame.minX, y: goesUp ? frame.maxY : frame.minY), with: motion.layerSpring(.picker),
+            fade: MotionToken.fade)
+    }
+
+    func removeMention() { input.removeMention() }
 
     /// For measuring: where the large surfaces are on screen right now.
     var framesOnScreen: [String: CGRect] {

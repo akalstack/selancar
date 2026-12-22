@@ -1,7 +1,7 @@
 import Foundation
 import SelancarCore
 
-/// Something that answers questions. Stage 2 puts Claude Code, Codex and Ollama behind this.
+/// Something that answers questions. Stage 2 puts Claude, Codex, OpenCode, local models and APIs behind this.
 ///
 /// One is made for the first question and not before.
 public protocol Assistant: AnyObject {

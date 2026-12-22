@@ -6,6 +6,8 @@ import SwiftUI
 final class InputTextView: NSTextView {
     var placeholder = "" { didSet { if placeholder != oldValue { needsDisplay = true } } }
     var changed: () -> Void = {}
+    /// Also after every letter.
+    var cursorMoved: () -> Void = {}
     var focusChanged: (Bool) -> Void = { _ in }
     /// Returns true when it used the key.
     var command: (Selector) -> Bool = { _ in false }
@@ -22,6 +24,7 @@ final class InputTextView: NSTextView {
         view.font = .systemFont(ofSize: 16)
         view.textColor = NSColor(Theme.ink)
         view.insertionPointColor = NSColor(Theme.accent)
+        view.selectedTextAttributes = [.backgroundColor: NSColor(Theme.selection)]
         view.textContainerInset = .zero
         view.textContainer?.lineFragmentPadding = 0
         view.isAutomaticQuoteSubstitutionEnabled = false
@@ -76,6 +79,12 @@ final class InputTextView: NSTextView {
         wakeCursor()
         needsDisplay = true
         changed()
+        cursorMoved()
+    }
+
+    override func setSelectedRange(_ range: NSRange, affinity: NSSelectionAffinity, stillSelecting: Bool) {
+        super.setSelectedRange(range, affinity: affinity, stillSelecting: stillSelecting)
+        if !stillSelecting { cursorMoved() }
     }
 
     override func becomeFirstResponder() -> Bool {

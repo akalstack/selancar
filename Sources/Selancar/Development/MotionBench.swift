@@ -147,6 +147,7 @@ final class MotionBench {
         if only == nil || only == "chat" { await chatScenes() }
         if only == nil || only == "answers" { await answerScenes() }
         if only == nil || only == "setup" { await setupScenes() }
+        if only == nil || only == "picker" { await pickerScenes() }
         await idle()
 
         link.invalidate()
@@ -491,6 +492,40 @@ final class MotionBench {
             await pause(1)
             check("clicking ahead never waits", !window.isSetupOpen)
         }
+    }
+
+    /// Last, because the 300 tabs stay.
+    private func pickerScenes() async {
+        for index in 0..<300 {
+            store.addSleeping(URL(string: "https://site\(index % 40).example/\(index)")!, title: "Tab number \(index)")
+        }
+        store.openNewTab(from: .keyboard)
+        await pause(1)
+        await scene("Tab list with 300 tabs") { _ in
+            for _ in 0..<8 {
+                moved()
+                shell.togglePicker(.tabs)
+                await pause(0.4)
+                shell.closePicker()
+                await pause(0.4)
+            }
+        }
+        shell.togglePicker(.tabs)
+        await pause(0.5)
+        check("the list has all tabs", shell.picker.rows.count == 306)
+        await scene("Search in 300 tabs") { _ in
+            for _ in 0..<3 {
+                for letter in "number 29" {
+                    moves.append([CACurrentMediaTime(), CACurrentMediaTime() + 0.08])
+                    key(String(letter), modifiers: [])
+                    await pause(0.08)
+                }
+                check("the search found its tabs", shell.picker.rows.first?.title == "Tab number 29")
+                shell.picker.query = ""
+                await pause(0.1)
+            }
+        }
+        shell.closePicker()
     }
 
     private func loadingScene() async {

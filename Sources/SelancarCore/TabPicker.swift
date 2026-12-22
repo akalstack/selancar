@@ -1,0 +1,96 @@
+import Foundation
+
+/// The list of tabs that can go with a question. It has to work for 3 tabs and for 300.
+public enum TabPicker {
+    public struct Row: Identifiable, Equatable, Sendable {
+        public let id: TabID
+        public var title: String
+        public var address: String
+        /// Above the first row of its part. Not while searching: then the best match comes first.
+        public var heading: String?
+    }
+
+    static let recentLimit = 5
+
+    /// The tab in view, then those used last, then the others in the order of the tab list.
+    /// - Parameter recent: Newest first.
+    public static func rows(tabs: [BrowserTab], active: TabID?, recent: [TabID], query: String) -> [Row] {
+        let pages = tabs.filter { $0.url != nil }
+        let byID = Dictionary(uniqueKeysWithValues: pages.map { ($0.id, $0) })
+        let current = active.flatMap { byID[$0] }.map { [$0] } ?? []
+        // A short list needs no part of its own for what was used last.
+        let used =
+            pages.count > recentLimit + 2
+            ? recent.lazy.filter { $0 != active }.compactMap { byID[$0] }.prefix(recentLimit).map { $0 } : []
+        let first = Set((current + used).map(\.id))
+        let rest = pages.filter { !first.contains($0.id) }
+        let parts = [
+            ("Current tab", current), ("Used last", used), ("Pinned", rest.filter(\.isPinned)),
+            (current.isEmpty && used.isEmpty ? "Tabs" : "Other tabs", rest.filter { !$0.isPinned }),
+        ]
+        let query = query.trimmingCharacters(in: .whitespaces)
+        guard query.isEmpty else {
+            return parts.flatMap(\.1).enumerated()
+                .compactMap { index, tab -> (Int, Int, Row)? in
+                    let row = row(tab)
+                    return [row.title, row.address].compactMap { CommandBar.score($0, query) }.max().map { (index, $0, row) }
+                }
+                .sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }
+                .map(\.2)
+        }
+        return parts.flatMap { heading, tabs in
+            tabs.enumerated().map { index, tab in row(tab, heading: index == 0 ? heading : nil) }
+        }
+    }
+
+    private static func row(_ tab: BrowserTab, heading: String? = nil) -> Row {
+        Row(id: tab.id, title: tab.displayTitle, address: tab.url?.shortAddress ?? "", heading: heading)
+    }
+}
+
+/// "@" and what follows it, while it is typed.
+public struct Mention: Equatable, Sendable {
+    /// Counted as text views count, in UTF-16.
+    public var range: Range<Int>
+    public var query: String
+
+    /// - Parameter cursor: Where the text cursor is.
+    public init?(in text: String, cursor: Int) {
+        let units = Array(text.utf16)
+        guard cursor <= units.count, let at = units[..<cursor].lastIndex(of: 0x40) else { return nil }
+        // An "@" inside a word belongs to a mail address.
+        guard at == 0 || Self.isSpace(units[at - 1]), !units[at..<cursor].contains(where: Self.isSpace) else { return nil }
+        range = at..<cursor
+        query = String(decoding: units[(at + 1)..<cursor], as: UTF16.self)
+    }
+
+    private static func isSpace(_ unit: UInt16) -> Bool { [0x20, 0x09, 0x0A, 0x0D, 0xA0].contains(unit) }
+}
+
+extension URL {
+    /// The site and what follows, without the parts nobody reads: "en.wikipedia.org/wiki/Wind_wave".
+    var shortAddress: String {
+        guard host() != nil else { return siteName }
+        let rest = path(percentEncoded: false)
+        return siteName + (rest == "/" ? "" : rest)
+    }
+}
+
+/// Who can answer. For now only the demo does.
+public enum AIProvider: String, CaseIterable, Identifiable, Sendable {
+    case demo, claude, codex, openCode, other
+    public var id: Self { self }
+
+    public var title: String {
+        switch self {
+        case .demo: "Demo"
+        case .claude: "Claude"
+        case .codex: "Codex"
+        case .openCode: "OpenCode"
+        case .other: "Local model or API"
+        }
+    }
+
+    /// The others come in Stage 2.
+    public var isReady: Bool { self == .demo }
+}

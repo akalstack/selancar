@@ -12,7 +12,8 @@ Stage 0C: new tab, chat and setup, with a pretend AI.
 - Switches for every AI feature. What is off is gone from the window, the menus and the command bar
 - Tabs on top as a choice
 - Large movements continue while the app is busy
-- A quiet address bar: a faint background at rest, a blue border while you type, and nothing moves in between. It says when a site is not secure
+- A quiet address bar: a faint background at rest, a floating panel without a border while you type, and only its bottom grows. Its list shows open tabs and recent pages, and Return always goes where the bar says. It says when a site is not secure
+- Tabs can go with a question: a list with search under **Add tabs**, or by typing `@`. The list of AIs shows what is planned; only the demo can be chosen
 - A page that AI opened while you were busy waits behind **Show page**, which then lights up
 - A black dark theme, a sidebar of near-black or near-white glass, and smaller toolbar buttons that follow the corners around them
 

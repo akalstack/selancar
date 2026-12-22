@@ -11,8 +11,8 @@ final class InputModel {
             if text.isEmpty { choice = nil }
         }
     }
-    /// Open tabs the next question comes with.
-    var sharedTabs: Set<TabID> = []
+    /// Open tabs the next question comes with, in the order they were added.
+    var sharedTabs: [TabID] = []
     /// What the person picked with Tab. It holds until the input is empty again.
     private(set) var choice: Destination.Kind?
     /// The row below the input that the arrow keys are on.

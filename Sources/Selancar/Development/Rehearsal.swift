@@ -46,6 +46,7 @@ enum Rehearsal {
             window.center()
         case "open": if let url = URL(string: value) { shell.store.open(url, from: .keyboard) }
         case "ask": shell.ask(value)
+        case "list": shell.togglePicker(value == "providers" ? .providers : .tabs)
         case "space": MotionBench.key(" ", code: 49, modifiers: [], in: window)
         // Everything, nothing, or a list: "chat browsing".
         case "ai":
@@ -59,6 +60,16 @@ enum Rehearsal {
         case "under":
             window.stage.addSubview(window.stage.page, positioned: .below, relativeTo: window.stage.sidebar)
             window.stage.page.frame = window.stage.bounds
+        // Many tabs that sleep, with long and short names. "300"
+        case "many":
+            for index in 0..<(Int(value) ?? 30) {
+                let site = ["reef", "tides", "boards", "forecast", "travel"][index % 5]
+                shell.store.addSleeping(
+                    URL(string: "https://\(site).example/page/\(index)")!,
+                    title: index % 7 == 3
+                        ? "Everything about \(site), number \(index), with a title that is much longer than any list has room for"
+                        : "\(site.capitalized) \(index)")
+            }
         case "slow": shell.motion.isSlow = value != "off"
         case "setup": shell.openSetup()
         case "settings": shell.openSettings()

@@ -114,6 +114,22 @@ struct CommandBarTests {
         }
     }
 
+    @Test func `before typing the address bar shows places and no commands`() {
+        let open = tabs("One")
+        let pages = ["one.com", "rare.com", "often.com"].map {
+            RecentPage(url: URL(string: "https://\($0)")!, title: $0, visits: $0 == "often.com" ? 4 : 1)
+        }
+        func made(_ query: String) -> [CommandBarItem.Action] {
+            CommandBar.items(
+                query: query, mode: .address, destinations: [], tabs: open, pages: pages, commands: BrowserCommand.allCases
+            ).map(\.action)
+        }
+        #expect(made("") == [.switchTo(open[0].id), .openPage(pages[2].url), .openPage(pages[1].url)])
+        #expect(made("rare") == [.openPage(pages[1].url)])
+        #expect(made("close").contains(.run(.closeTab)))
+        #expect(Set(BrowserCommand.allCases.map(\.symbol)).count == BrowserCommand.allCases.count, "each has its own icon")
+    }
+
     @Test func `an empty query shows open tabs first`() {
         let open = tabs("One", "Two")
         #expect(actions("", .address, open).prefix(2) == [.switchTo(open[0].id), .switchTo(open[1].id)])

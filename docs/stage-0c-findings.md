@@ -71,6 +71,19 @@ The sidebar was solid for a day and is glass again. The same build was measured 
 - **Color:** the glass alone is grey in the dark theme, because macOS brightens what is behind it. A layer of 78% near black on it gives #08090E to #0F1115. The solid version was #080B12.
 - **Text** over a page of bright stripes, white and black: at least 5.5:1 in the dark theme and 4.7:1 in the light one. This was measured in pictures, with the page moved below the sidebar by hand. The sidebar that slides out comes in Stage 1.
 
+## The tab list and the address bar
+
+- **Tried with** 0, 1, 3, 30 and 300 tabs, very long titles, no site icons, the narrow side panel and both themes. The list stays inside the window and off the input.
+- **300 tabs:** opening it misses 2 of 190 frames on screen, and searching 17 of 84, at a load of 21. The list needs up to 90 ms of work once when it opens, and up to 78 ms for a letter (95 of 100 pieces of work stay below 27 ms). The first version let SwiftUI scale the list, which laid out the whole window again on every frame. Now Core Animation does it.
+- **Return in the address bar** opened a row when the pointer happened to rest on it. Pointing only lights a row up now, and a test checks that Return goes to the address.
+- **Recent pages** are those of this run. Nothing is written to the disk yet.
+- **Adding a whole group** of tabs is missing, because groups come in Stage 1.
+- An address bar narrower than 320 points still gets wider when it opens, or there is no room to type.
+
+## Not built
+
+**Watch** (follow the AI, or keep browsing) and the marks on tabs are planned in PLAN.md, but not started. Until then, a page that AI opens still comes into view by itself when the person is not typing, selecting or reading.
+
 ## An idle new tab
 
 - **Processor:** 0 to 0.2% for the app at rest, up to 1.5% while the logo and the light move.

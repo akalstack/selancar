@@ -54,7 +54,7 @@ struct CommandBarView: View {
             }
         } surface: { progress, shape in
             BarSurface(
-                shape: shape, progress: progress, isHovering: isHovering, isAddress: isAddress, hasRows: !items.isEmpty)
+                shape: shape, progress: progress, isHovering: isHovering)
         }
         .animation(motion.move(.commandBarResults), value: items.count)
         // Another tab is there at once, also when it puts the bar elsewhere.
@@ -143,12 +143,12 @@ struct CommandBarView: View {
             VStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     CommandBarRow(
-                        item: item, isSelected: index == bar.selection, radius: Corner.radius(in: radius, gap: Self.padding)
+                        shell: shell, item: item, isSelected: index == bar.selection,
+                        radius: Corner.radius(in: radius, gap: Self.padding)
                     ) {
                         shell.run(item.action, from: .pointer)
                     }
                     .frame(height: Self.rowHeight)
-                    .onHover { if $0 { bar.selection = index } }
                 }
             }
             .padding(Self.padding)
@@ -175,30 +175,39 @@ private struct StillStyle: ButtonStyle {
 }
 
 struct CommandBarRow: View {
+    let shell: ShellModel
     let item: CommandBarItem
     let isSelected: Bool
     let radius: CGFloat
     let action: () -> Void
+    /// Where the pointer was when the row appeared. A list that opens under a pointer at rest was not pointed at.
+    @State private var restingPointer = NSEvent.mouseLocation
+    @State private var isHovering = false
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 10) {
-                Image(systemName: symbol)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Theme.quiet)
-                    .frame(width: 20)
+            // Icon and text stand exactly below the site's icon and the address: 10 and 38 points from the edge.
+            HStack(spacing: 8) {
+                icon.frame(width: 20)
                 Text(item.title).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
                 Spacer(minLength: 12)
                 Text(item.detail).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1).fixedSize()
             }
-            .padding(.horizontal, 6)
+            .padding(.leading, 4).padding(.trailing, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(
-                RoundedRectangle(cornerRadius: radius, style: .continuous).fill(isSelected ? Theme.hover : .clear)
+                RoundedRectangle(cornerRadius: radius, style: .continuous).fill(
+                    isSelected ? Theme.hover : isHovering ? Theme.field : .clear)
             )
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.985))
+        // Pointing at a row only lights it up. Return keeps going where the input says.
+        .onContinuousHover { phase in
+            if case .active = phase, NSEvent.mouseLocation != restingPointer { isHovering = true }
+            if case .ended = phase { isHovering = false }
+        }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier(isAI ? AIMark.prefix + "row" : "row")
     }
 
@@ -207,16 +216,21 @@ struct CommandBarRow: View {
         case .go(let destination): destination.kind == .ask
         case .run(let command): command.feature != nil
         case .openChat: true
-        case .switchTo: false
+        case .switchTo, .openPage: false
         }
     }
 
-    private var symbol: String {
+    @ViewBuilder private var icon: some View {
         switch item.action {
-        case .go(let destination): destination.kind.symbol
-        case .switchTo: "square.on.square"
-        case .run: "command"
-        case .openChat: Destination.Kind.ask.symbol
+        case .go(let destination): symbol(destination.kind.symbol)
+        case .switchTo(let id): TabIcon(shell: shell, id: id, name: shell.store.tabs[id]?.url?.siteName ?? item.title, size: 16)
+        case .openPage(let url): SiteIcon(site: url.siteName, size: 16, store: shell.store)
+        case .run(let command): symbol(command.symbol)
+        case .openChat: symbol(Destination.Kind.ask.symbol)
         }
+    }
+
+    private func symbol(_ name: String) -> some View {
+        Image(systemName: name).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
     }
 }

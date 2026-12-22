@@ -4,7 +4,7 @@ import SwiftUI
 enum SurfaceMaterial {
     /// Liquid Glass, on macOS 26 and later. Only the sidebar: it is navigation, and it will also slide over the page.
     case glass
-    /// The standard blurred background: the list of commands, and the sidebar on older versions.
+    /// The standard blurred background: the sidebar on older versions.
     case blurred
     /// Lighter effects, Reduce Transparency and Increase Contrast.
     case solid
@@ -43,17 +43,27 @@ struct SidebarSurface: View {
     }
 }
 
-/// The surface of the bar at the top. While nobody uses it, it is only a faint place to click, without a border.
+/// A panel that floats over the window: the open address bar, the list of commands, the tab list. Its shadow and a
+/// lighter color set it apart, not a line around it. On black no shadow can be seen, so there it has a faint edge.
+struct FloatingPanel: View {
+    let shape: RoundedRectangle
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        shape.fill(Theme.input)
+            .shadow(color: Theme.shadow.opacity(0.1), radius: 2, y: 1)
+            .shadow(color: Theme.shadow.opacity(0.3), radius: 18, y: 8)
+            .overlay(shape.strokeBorder(contrast == .increased ? Theme.ink.opacity(0.5) : Theme.floatingEdge))
+    }
+}
+
+/// The surface of the bar at the top. While nobody uses it, it is only a faint place to click.
 struct BarSurface: View {
     let shape: RoundedRectangle
     /// 0 at rest, 1 in use.
     let progress: CGFloat
     let isHovering: Bool
-    /// An address is typed, not a command.
-    let isAddress: Bool
-    let hasRows: Bool
     @Environment(MotionSettings.self) private var motion
-    @Environment(\.accessibilityReduceTransparency) private var reducesTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
@@ -61,28 +71,8 @@ struct BarSurface: View {
             shape.fill(isHovering ? Theme.barHover : Theme.bar)
                 .animation(motion.fade, value: isHovering)
                 .opacity(1 - progress)
-            if progress > 0 {
-                open.opacity(progress)
-            }
-            if contrast == .increased { shape.strokeBorder(Theme.ink.opacity(0.5), lineWidth: 1) }
-        }
-    }
-
-    @ViewBuilder private var open: some View {
-        if isAddress {
-            shape.fill(Theme.input)
-                .shadow(color: Theme.shadow.opacity(hasRows ? 0.3 : 0), radius: 14, y: 6)
-                .overlay(shape.strokeBorder(Theme.accent, lineWidth: 1.5))
-        } else {
-            ZStack {
-                if reducesTransparency || contrast == .increased || motion.surfaceMaterial == .solid {
-                    shape.fill(Theme.surface)
-                } else {
-                    shape.fill(.regularMaterial)
-                    shape.fill(Theme.readingTint)
-                }
-                shape.strokeBorder(Theme.ink.opacity(0.12), lineWidth: 1)
-            }
+            if progress > 0 { FloatingPanel(shape: shape).opacity(progress) }
+            if contrast == .increased { shape.strokeBorder(Theme.ink.opacity(0.5), lineWidth: 1).opacity(1 - progress) }
         }
     }
 }

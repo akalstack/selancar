@@ -65,15 +65,20 @@ final class BrowserStore {
     /// False when the highlight belongs to a tab that moves: it stays with the tab.
     private(set) var highlightGlides = false
 
+    /// The tabs that were in view, newest first.
+    @ObservationIgnored private(set) var recentIDs: [TabID] = []
+
     /// The tab under the pointer. SwiftUI has no middle click, so the window asks for this.
     @ObservationIgnored private(set) var hoveredID: TabID?
     /// Another tab came into view, or the one in view has a different page.
-    @ObservationIgnored var didChangeView: () -> Void = {}
+    @ObservationIgnored var viewChanged: () -> Void = {}
     @ObservationIgnored var didClose: (TabID) -> Void = { _ in }
 
     @ObservationIgnored private let engine: any BrowserEngine
     @ObservationIgnored private let motion: MotionSettings
     @ObservationIgnored private var visits: [String: Int] = [:]
+    /// Pages opened in this run, newest first. Nothing is written to the disk yet.
+    @ObservationIgnored private(set) var recentPages: [RecentPage] = []
     /// Pages with news that the interface has not taken over yet.
     @ObservationIgnored private var changed: Set<TabID> = []
 
@@ -89,6 +94,14 @@ final class BrowserStore {
     /// Sites opened at least three times in this run.
     var frequentSites: [String] {
         visits.filter { $0.value >= 3 }.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.map(\.key)
+    }
+
+    private func didChangeView() {
+        if let id = tabs.activeID, recentIDs.first != id {
+            recentIDs.removeAll { $0 == id || tabs[$0] == nil }
+            recentIDs.insert(id, at: 0)
+        }
+        viewChanged()
     }
 
     // MARK: Opening
@@ -255,6 +268,15 @@ final class BrowserStore {
 
     // MARK: News from pages
 
+    private func remember(_ page: PageModel, isNew: Bool) {
+        guard let url = page.url, url.host() != nil, page.failure == nil else { return }
+        let known = recentPages.firstIndex { $0.url == url }
+        if !isNew, let known { return recentPages[known].title = page.title }
+        let visits = known.map { recentPages.remove(at: $0).visits } ?? 0
+        recentPages.insert(RecentPage(url: url, title: page.title, visits: visits + 1), at: 0)
+        if recentPages.count > 200 { recentPages.removeLast() }
+    }
+
     /// Loading reports many small steps. They reach the interface at most once per frame.
     private func takeOverChanges() {
         let changed = changed
@@ -268,6 +290,7 @@ final class BrowserStore {
                 if let site = page.url?.siteName, site != tabs[id]?.url?.siteName, page.url?.host() != nil {
                     visits[site, default: 0] += 1
                 }
+                remember(page, isNew: tabs[id]?.url != page.url)
                 tabs.update(id, url: page.url, title: page.title)
             }
             if hadFailed != (page.failure != nil), id == tabs.activeID { didChangeView() }

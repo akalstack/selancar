@@ -12,6 +12,8 @@ struct MotionToken {
     static let pressDown = MotionToken(response: 0.14, damping: 1)
     static let pressUp = MotionToken(response: 0.34, damping: 0.55)
 
+    /// The list beside the input.
+    static let picker = MotionToken(response: 0.24, damping: 0.92)
     static let toggle = MotionToken(response: 0.24, damping: 0.86)
 
     // Tabs. The edge of the highlight that leads is quicker than the one that follows,

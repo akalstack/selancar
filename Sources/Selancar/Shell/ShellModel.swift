@@ -10,6 +10,10 @@ protocol ShellStage: AnyObject {
     func focusInput(selectingAll: Bool)
     func focusPage()
     func releaseFocus()
+    /// The list beside the input just opened.
+    func showPicker()
+    /// Takes "@" and what follows it out of the input: the tab it found is a card now.
+    func removeMention()
     /// Whether text in the transcript is selected, or being selected.
     var isSelectingTranscript: Bool { get }
     /// Someone could see the window.
@@ -24,6 +28,8 @@ final class ShellModel {
     let ai: AISettings
     let look: LookSettings
     let bar = CommandBarModel()
+    /// The list of tabs or of AIs beside the input.
+    let picker = PickerModel()
 
     private(set) var isSidebarOpen = true
     /// Nil while AI chat is off: then nothing of it exists.
@@ -55,7 +61,7 @@ final class ShellModel {
         self.look = look
         self.makeAssistant = makeAssistant
         store.openNewTab(from: .keyboard)
-        store.didChangeView = { [unowned self] in tabCameIntoView() }
+        store.viewChanged = { [unowned self] in tabCameIntoView() }
         store.didClose = { [unowned self] in chats?.detach($0) }
         ai.didChange = { [unowned self] in applyAI() }
         look.didChangeTabs = { [unowned self] in stage?.arrange(motion.layerSpring(.tabLayout)) }
@@ -79,6 +85,7 @@ final class ShellModel {
     /// Switching tabs is instant, also halfway through a movement. The keyboard goes where the person works next.
     private func tabCameIntoView() {
         if bar.isOpen { shutBar(from: .keyboard) }
+        picker.close()
         store.wakeActive()
         stage?.arrange(nil)
         focusForView()
@@ -107,6 +114,7 @@ final class ShellModel {
             let chats = ChatController(book: keptChats, shell: self, makeAssistant: makeAssistant)
             withAnimation(motion.morph(.slide)) { self.chats = chats }
         } else if !ai.isOn(.chat), let chats {
+            picker.close()
             chats.stopAll()
             for id in Array(store.models.keys) { chats.detach(id) }
             keptChats = chats.book
@@ -252,12 +260,15 @@ final class ShellModel {
     /// Where Enter goes from the new tab right now. Nil while there is nothing to send.
     var inputDestination: Destination? {
         guard let input = tab?.input else { return nil }
-        return InputModel.current(in: destinations(for: input.text), choice: input.choice)
+        // Tabs go to AI only, so with one of them Return always asks.
+        return InputModel.current(in: destinations(for: input.text), choice: input.sharedTabs.isEmpty ? input.choice : .ask)
     }
 
     /// Open tabs and commands that match, below the input of a new tab.
     var inputRows: [CommandBarItem] {
-        guard view == .start, let input = tab?.input, !input.text.isEmpty else { return [] }
+        guard view == .start, !picker.isOpen, let input = tab?.input, !input.text.isEmpty, input.sharedTabs.isEmpty else {
+            return []
+        }
         return items(for: input.text, mode: .address, destinations: []).prefix(4).map { $0 }
     }
 
@@ -276,7 +287,8 @@ final class ShellModel {
     func ask(_ text: String, sharing tabs: [TabID] = []) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let chats, let tab, !question.isEmpty else { return }
-        let picked = tab.input.sharedTabs.union(tabs)
+        picker.close()
+        let picked = Set(tab.input.sharedTabs + tabs)
         let shared = store.tabs.tabs.filter { picked.contains($0.id) }
         tab.input.clear()
         if view == .start {
@@ -334,9 +346,12 @@ final class ShellModel {
     }
 
     private func items(for query: String, mode: CommandBarMode, destinations: [Destination]) -> [CommandBarItem] {
-        CommandBar.items(
+        let order = Dictionary(uniqueKeysWithValues: store.recentIDs.enumerated().map { ($1, $0) })
+        let others = store.tabs.tabs.filter { $0.id != store.tabs.activeID && $0.url != nil }
+        return CommandBar.items(
             query: query, mode: mode, destinations: destinations,
-            tabs: store.tabs.tabs.filter { $0.id != store.tabs.activeID && $0.url != nil },
+            tabs: others.sorted { order[$0.id, default: .max] < order[$1.id, default: .max] },
+            pages: store.recentPages.filter { $0.url != store.activePage?.url },
             commands: BrowserCommand.allCases.filter { isAvailable($0) },
             chats: chats?.recentChats.filter { $0.id != chat?.id }.map { ($0.id, $0.title) } ?? []
         )
@@ -358,6 +373,7 @@ final class ShellModel {
     func run(_ action: CommandBarItem.Action, from origin: ActionOrigin) {
         switch action {
         case .go(let destination): go(to: destination, from: origin)
+        case .openPage(let url): load(url, from: origin)
         case .switchTo(let id):
             closeBar(from: origin)
             // The new tab was only used to find the other one.

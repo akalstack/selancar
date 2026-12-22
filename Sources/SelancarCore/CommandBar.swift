@@ -26,6 +26,27 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         }
     }
 
+    /// Its icon, from SF Symbols.
+    public var symbol: String {
+        switch self {
+        case .newTab: "plus"
+        case .closeTab: "xmark"
+        case .reopenTab: "arrow.uturn.backward"
+        case .togglePin: "pin"
+        case .back: "chevron.left"
+        case .forward: "chevron.right"
+        case .reload: "arrow.clockwise"
+        case .copyAddress: "link"
+        case .toggleSidebar: "sidebar.left"
+        case .settings: "gearshape"
+        case .setup: "slider.horizontal.3"
+        case .toggleAssistant: "sidebar.right"
+        case .toggleFullChat: "arrow.left.arrow.right"
+        case .newChat: "square.and.pencil"
+        case .stopAnswer: "stop.circle"
+        }
+    }
+
     /// The AI it belongs to. With that turned off, the command does not exist.
     public var feature: AIFeature? {
         switch self {
@@ -67,6 +88,7 @@ public struct CommandBarItem: Identifiable, Equatable, Sendable {
     public enum Action: Hashable, Sendable {
         case go(Destination)
         case switchTo(TabID)
+        case openPage(URL)
         case run(BrowserCommand)
         case openChat(ChatID)
     }
@@ -75,6 +97,19 @@ public struct CommandBarItem: Identifiable, Equatable, Sendable {
     public var title: String
     public var detail: String
     public var id: Action { action }
+}
+
+/// A page that was opened before.
+public struct RecentPage: Equatable, Sendable {
+    public var url: URL
+    public var title: String
+    public var visits: Int
+
+    public init(url: URL, title: String, visits: Int = 1) {
+        self.url = url
+        self.title = title
+        self.visits = visits
+    }
 }
 
 public enum CommandBar {
@@ -87,7 +122,8 @@ public enum CommandBar {
     /// - Parameters:
     ///   - query: What the person typed. Pass an empty string while the current address is still untouched.
     ///   - destinations: Where the typed text can go, from `EnterRouting`.
-    ///   - tabs: Open tabs, without the active one.
+    ///   - tabs: Open tabs, without the active one, used last first.
+    ///   - pages: Pages opened before, newest first.
     ///   - commands: Commands that can run right now.
     ///   - chats: Recent chats, newest first. Empty while AI chat is off.
     public static func items(
@@ -95,6 +131,7 @@ public enum CommandBar {
         mode: CommandBarMode,
         destinations: [Destination],
         tabs: [BrowserTab],
+        pages: [RecentPage] = [],
         commands: [BrowserCommand],
         chats: [(id: ChatID, title: String)] = []
     ) -> [CommandBarItem] {
@@ -115,13 +152,25 @@ public enum CommandBar {
             CommandBarItem(action: .openChat($0.id), title: $0.title, detail: "Chat")
         }
 
+        // What an open tab shows is listed there, and where Return goes is shown in the input.
+        let listed = Set(tabs.compactMap(\.url) + destinations.compactMap { if case .open(let url) = $0 { url } else { nil } })
+        let known = pages.filter { !listed.contains($0.url) }
+        let often = known.filter { $0.visits >= 3 }.sorted { $0.visits > $1.visits } + known.filter { $0.visits < 3 }
+        let pageItems = ranked(often, query: query) { [$0.title, $0.url.shortAddress] }.map {
+            CommandBarItem(
+                action: .openPage($0.url), title: $0.title.isEmpty ? $0.url.shortAddress : $0.title, detail: $0.url.siteName)
+        }
+
         let items: [CommandBarItem]
         switch mode {
         case .commands:
             let typed = destinations.map { CommandBarItem(action: .go($0), title: query, detail: $0.kind.title) }
             items = query.isEmpty ? commandItems : commandItems + tabItems + chatItems + typed
         case .address:
-            items = Array(tabItems.prefix(4)) + chatItems.prefix(2) + commandItems.prefix(query.isEmpty ? 3 : 2)
+            // Places to go. A command is there once its name is typed.
+            items =
+                Array(tabItems.prefix(4)) + pageItems.prefix(3) + chatItems.prefix(2)
+                + commandItems.prefix(query.isEmpty ? 0 : 2)
         }
         return Array(items.prefix(limit))
     }
