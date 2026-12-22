@@ -107,7 +107,8 @@ fi
 
 step "Make the feed, and small updates from older versions"
 if [ -n "${SELANCAR_OLD_RELEASES:-}" ]; then cp "$SELANCAR_OLD_RELEASES"/*.dmg "$work/feed/"; fi
-tools=.build/artifacts/selancar/Sparkle/bin
+# The folder in the middle has the name of the checkout.
+tools="$(ls -d .build/artifacts/*/Sparkle/bin)"
 # It keeps unpacked copies of every version in Library/Caches. Here they go with the rest of the working folder.
 CFFIXED_USER_HOME="$work/home" "$tools/generate_appcast" --ed-key-file "$SELANCAR_KEY_FILE" --download-url-prefix "${SELANCAR_DOWNLOADS_URL%/}/" \
   --maximum-deltas 3 "$work/feed"

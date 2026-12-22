@@ -30,7 +30,7 @@ stamp=$made/built-from
 # Fetches Sparkle once, after the core: the package cannot be read without it. By itself, SwiftPM would look for a GitHub
 # login in the Keychain first, and wait for an answer.
 finish() {
-  [ -d .build/artifacts/selancar/Sparkle ] || swift package --disable-keychain resolve
+  ls -d .build/artifacts/*/Sparkle >/dev/null 2>&1 || swift package --disable-keychain resolve
   exit 0
 }
 

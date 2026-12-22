@@ -18,7 +18,7 @@ HOME = Path.home() / "Library"
 #: Everything the test app leaves on this Mac. Nothing else has this name.
 LEFT = [HOME / "Application Support" / ID, HOME / "Caches" / ID, HOME / "WebKit" / ID, HOME / "HTTPStorages" / ID,
         HOME / "Preferences" / f"{ID}.plist", HOME / "Saved Application State" / f"{ID}.savedState"]
-TOOLS = Path(".build/artifacts/selancar/Sparkle/bin")
+TOOLS = next(Path(".build/artifacts").glob("*/Sparkle/bin"))
 source = Path(os.environ.get("SELANCAR_APP") or "build/Selancar.app")
 has_chromium = (source / "Contents/Frameworks/Chromium Framework.framework").exists()
 only_first_day = "--first-day" in sys.argv
