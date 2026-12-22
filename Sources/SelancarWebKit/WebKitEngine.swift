@@ -12,23 +12,26 @@ public final class WebKitEngine: BrowserEngine {
         configuration.preferences.isElementFullscreenEnabled = true
         // Without a browser name some sites send a reduced page.
         configuration.applicationNameForUserAgent = "Version/26.0 Safari/605.1.15"
+        IconWatch.install(in: configuration.userContentController)
     }
 
     public func makePage() -> any PageEngine { WebKitPage(configuration: configuration) }
 }
 
 final class WebKitPage: NSObject, PageEngine {
-    private let webView: WKWebView
+    fileprivate let webView: PageWebView
     private var observations: [NSKeyValueObservation] = []
     private var faviconTask: Task<Void, Never>?
     private(set) var state = PageState()
     weak var delegate: (any PageEngineDelegate)?
+    weak var linkCatcher: (any PageLinkCatcher)?
 
     var view: NSView { webView }
 
     init(configuration: WKWebViewConfiguration) {
-        webView = WKWebView(frame: .zero, configuration: configuration)
+        webView = PageWebView(frame: .zero, configuration: configuration)
         super.init()
+        webView.page = self
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
@@ -46,7 +49,7 @@ final class WebKitPage: NSObject, PageEngine {
     ) {
         // WebKit changes these on the main thread.
         observations.append(
-            webView.observe(keyPath) { [weak self] _, _ in
+            (webView as WKWebView).observe(keyPath) { [weak self] _, _ in
                 MainActor.assumeIsolated {
                     guard let self else { return }
                     self.change { apply(&$0, self.webView) }
@@ -101,21 +104,43 @@ final class WebKitPage: NSObject, PageEngine {
         webView.removeFromSuperview()
     }
 
-    private func loadFavicon() {
+    func activity() async -> PageActivity {
+        var activity = PageActivity()
+        activity.isPlayingMedia = await webView.requestMediaPlaybackState() == .playing
+        activity.isCapturing = webView.cameraCaptureState != .none || webView.microphoneCaptureState != .none
+        // Text that was changed since the page loaded, and an editor that is in use.
+        let script = """
+            const kinds = ['text', 'search', 'email', 'url', 'tel', 'number', 'textarea'];
+            const typed = [...document.querySelectorAll('input, textarea')]
+              .some(e => kinds.includes(e.type) && e.value.trim() !== '' && e.value !== e.defaultValue);
+            const editor = document.activeElement;
+            return typed || !!(editor && editor.isContentEditable && editor.innerText.trim() !== '');
+            """
+        let hasText = try? await webView.callAsyncJavaScript(script, contentWorld: .defaultClient)
+        activity.hasUnsentText = hasText as? Bool ?? false
+        return activity
+    }
+
+    /// - Parameter delay: A site that changes its icon often is asked only once in a while.
+    fileprivate func loadFavicon(after delay: Duration = .zero) {
         faviconTask?.cancel()
         faviconTask = Task { [weak self] in
-            guard let self, let icon = await self.findFavicon(), !Task.isCancelled else { return }
-            self.change { $0.favicon = icon }
+            if delay != .zero { try? await Task.sleep(for: delay) }
+            guard !Task.isCancelled, let self, let (icon, url) = await self.findFavicon(), !Task.isCancelled else { return }
+            self.change {
+                $0.favicon = icon
+                $0.faviconURL = url
+            }
         }
     }
 
-    private func findFavicon() async -> NSImage? {
+    private func findFavicon() async -> (NSImage, URL?)? {
         let script = """
             [...document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]')].map(l => l.href)
             """
         let links = (try? await webView.evaluateJavaScript(script)) as? [String] ?? []
         for link in links.prefix(3) where link.hasPrefix("data:") {
-            if let image = Self.inlineImage(link) { return image }
+            if let image = Self.inlineImage(link) { return (image, nil) }
         }
         var candidates = links.prefix(3).compactMap(URL.init(string:))
         if let page = webView.url, page.scheme?.hasPrefix("http") == true,
@@ -129,7 +154,7 @@ final class WebKitPage: NSObject, PageEngine {
                 (response as? HTTPURLResponse)?.statusCode ?? 200 == 200,
                 let image = NSImage(data: data), image.isValid, image.size.width > 0
             else { continue }
-            return image
+            return (image, url)
         }
         return nil
     }
@@ -143,6 +168,83 @@ final class WebKitPage: NSObject, PageEngine {
             ? Data(base64Encoded: content.removingPercentEncoding ?? content)
             : content.removingPercentEncoding.map { Data($0.utf8) }
         return data.flatMap(NSImage.init(data:))
+    }
+}
+
+/// Offers dragged links to the shell before the page gets them. Everything else goes to the page as usual.
+private final class PageWebView: WKWebView {
+    weak var page: WebKitPage?
+    private var isCaught = false
+
+    private func catches(_ sender: any NSDraggingInfo) -> Bool {
+        guard let page, let catcher = page.linkCatcher,
+            let url = NSURL(from: sender.draggingPasteboard) as URL?, ["http", "https"].contains(url.scheme)
+        else { return false }
+        return catcher.holdLink(url, over: page, at: sender.draggingLocation)
+    }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        isCaught = catches(sender)
+        return isCaught ? .link : super.draggingEntered(sender)
+    }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        let wasCaught = isCaught
+        isCaught = catches(sender)
+        if isCaught {
+            if !wasCaught { super.draggingExited(sender) }
+            // Whatever the source allows: a link can be copied, a bookmark may only be linked.
+            return sender.draggingSourceOperationMask.contains(.copy) ? .copy : .link
+        }
+        return wasCaught ? super.draggingEntered(sender) : super.draggingUpdated(sender)
+    }
+
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) {
+        isCaught = false
+        page?.linkCatcher?.releaseLink()
+        super.draggingExited(sender)
+    }
+
+    override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        isCaught || super.prepareForDragOperation(sender)
+    }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        guard isCaught else { return super.performDragOperation(sender) }
+        isCaught = false
+        return page?.linkCatcher?.dropLink() ?? false
+    }
+
+    override func concludeDragOperation(_ sender: (any NSDraggingInfo)?) {
+        page?.linkCatcher?.releaseLink()
+        super.concludeDragOperation(sender)
+    }
+}
+
+/// Tells a page when the site changed its icon. Some show unread messages that way.
+private final class IconWatch: NSObject, WKScriptMessageHandler {
+    private static let name = "selancarIcon"
+
+    static func install(in controller: WKUserContentController) {
+        controller.add(IconWatch(), contentWorld: .defaultClient, name: name)
+    }
+
+    static func start(on webView: WKWebView) {
+        let script = """
+            if (window.selancarWatches) return;
+            window.selancarWatches = true;
+            const icons = () => [...document.querySelectorAll('link[rel~="icon"]')].map(l => l.href).join(' ');
+            let last = icons();
+            new MutationObserver(() => {
+              const now = icons();
+              if (now !== last) { last = now; webkit.messageHandlers.\(name).postMessage(''); }
+            }).observe(document.head, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
+            """
+        webView.callAsyncJavaScript(script, in: nil, in: .defaultClient)
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        (message.webView as? PageWebView)?.page?.loadFavicon(after: .milliseconds(500))
     }
 }
 
@@ -197,10 +299,16 @@ extension WebKitPage: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-        change { $0.favicon = nil }
+        change {
+            $0.favicon = nil
+            $0.faviconURL = nil
+        }
     }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { loadFavicon() }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        loadFavicon()
+        IconWatch.start(on: webView)
+    }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {
         let error = error as NSError
@@ -221,10 +329,16 @@ extension WebKitPage: WKNavigationDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         let opensTab =
             action.navigationType == .linkActivated
-            && (action.modifierFlags.contains(.command) || action.buttonNumber == 4)
+            && (!action.modifierFlags.isDisjoint(with: [.command, .option]) || action.buttonNumber == 4)
         guard opensTab, let url = action.request.url else { return .allow }
         let page = WebKitPage(configuration: webView.configuration)
-        delegate?.page(self, didOpen: page, inBackground: !action.modifierFlags.contains(.shift))
+        let placement: LinkPlacement =
+            if action.modifierFlags.contains(.command) || action.buttonNumber == 4 {
+                action.modifierFlags.contains(.shift) ? .foreground : .background
+            } else {
+                .beside
+            }
+        delegate?.page(self, didOpen: page, placement: placement)
         page.load(url)
         return .cancel
     }
@@ -238,7 +352,7 @@ extension WebKitPage: WKUIDelegate {
         // WebKit loads the address into the view returned here.
         let page = WebKitPage(configuration: configuration)
         page.change { $0.url = action.request.url }
-        delegate?.page(self, didOpen: page, inBackground: false)
+        delegate?.page(self, didOpen: page, placement: .foreground)
         return page.webView
     }
 

@@ -1,25 +1,45 @@
 import SelancarCore
 import SwiftUI
 
-/// Back, forward and reload.
+/// The buttons the person chose: back, forward, reload and others.
 struct NavigationButtons: View {
     let shell: ShellModel
 
     var body: some View {
-        let page = shell.view == .page ? shell.store.activePage : nil
-        let isLoading = page?.isLoading ?? false
         // Each button brings half of the gap.
         HStack(spacing: 0) {
-            IconButton(symbol: "chevron.left", label: "Back") { shell.perform(.back, from: .pointer) }
-                .disabled(!shell.canGoBack)
-            IconButton(symbol: "chevron.right", label: "Forward") { shell.perform(.forward, from: .pointer) }
-                .disabled(!shell.canGoForward)
-            IconButton(symbol: isLoading ? "xmark" : "arrow.clockwise", label: isLoading ? "Stop" : "Reload") {
-                if let page, isLoading { page.engine.stopLoading() } else { shell.perform(.reload, from: .pointer) }
+            ForEach(shell.toolbarButtons) { button in
+                switch button {
+                case .reload: reload
+                default:
+                    IconButton(symbol: button.command.symbol, label: label(button)) {
+                        shell.perform(button.command, from: .pointer)
+                    }
+                    .disabled(!shell.isAvailable(button.command))
+                }
             }
-            .disabled(page == nil)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .contextMenu {
+            ForEach(ToolbarButton.allCases) { button in
+                Toggle(
+                    button.title,
+                    isOn: Binding(get: { shell.look.toolbar.contains(button) }, set: { shell.look.set(button, $0) }))
+            }
+        }
+    }
+
+    private func label(_ button: ToolbarButton) -> String {
+        shell.look.shortcuts[button.command].map { "\(button.title) (\($0.label))" } ?? button.title
+    }
+
+    private var reload: some View {
+        let page = shell.view == .page ? shell.store.activePage : nil
+        let isLoading = page?.isLoading ?? false
+        return IconButton(symbol: isLoading ? "xmark" : "arrow.clockwise", label: isLoading ? "Stop" : label(.reload)) {
+            if let page, isLoading { page.engine.stopLoading() } else { shell.perform(.reload, from: .pointer) }
+        }
+        .disabled(page == nil)
     }
 }
 
@@ -30,16 +50,13 @@ struct TabArea: View {
     @State private var scrolled: CGFloat = 0
     private nonisolated static let step: CGFloat = 200
 
+    @State private var place = ListPlace()
+
     static func arrangement(for shell: ShellModel) -> any TabArrangement {
-        switch shell.look.tabs {
-        case .vertical:
-            VerticalTabArrangement(width: ShellLayout.sidebarWidth - ShellLayout.margin * 2 - ShellLayout.tabInset * 2)
-        case .horizontal:
-            HorizontalTabArrangement(
-                width: ShellLayout(
-                    window: CGSize(width: shell.windowWidth, height: 0), tabs: .horizontal, isSidebarOpen: false,
-                    isAssistantOpen: false, isFullScreen: shell.isFullScreen
-                ).tabRowWidth)
+        let layout = shell.layout(in: CGSize(width: shell.windowWidth, height: 0))
+        return switch layout.tabs {
+        case .vertical: VerticalTabArrangement(width: layout.sidebar.width - ShellLayout.tabInset * 2, size: layout.tabSize)
+        case .horizontal: HorizontalTabArrangement(width: layout.tabRowWidth, size: layout.tabSize)
         }
     }
 
@@ -48,9 +65,9 @@ struct TabArea: View {
         GeometryReader { area in
             ScrollViewReader { scroll in
                 ScrollView(isVertical ? .vertical : .horizontal) {
-                    TabStrip(shell: shell, arrangement: Self.arrangement(for: shell), visible: visible(in: area.size)) {
-                        shell.perform(.newTab, from: .pointer)
-                    }
+                    TabStrip(
+                        shell: shell, arrangement: Self.arrangement(for: shell), visible: visible(in: area.size), place: place
+                    )
                     .background(alignment: .topLeading) { ScrollAnchors(shell: shell) }
                     .padding(.bottom, isVertical ? ShellLayout.tabInset : 0)
                     .onGeometryChange(for: CGFloat.self) { content in
@@ -60,19 +77,30 @@ struct TabArea: View {
                     } action: {
                         scrolled = $0
                     }
+                    // Exact, but nothing is drawn because of it.
+                    .onGeometryChange(for: CGPoint.self) {
+                        $0.frame(in: .named("tabArea")).origin
+                    } action: {
+                        place.content = $0
+                    }
                 }
                 .coordinateSpace(.named("tabArea"))
                 .scrollIndicators(.never)
                 // Tabs dragged up to be pinned pass over the window buttons, long lists do not.
                 .scrollClipDisabled(isVertical ? shell.store.tabs.tabs.count < 12 : true)
                 .scrollDisabled(!isVertical && shell.windowWidth == 0)
-                .onChange(of: shell.store.tabs.activeID) { _, id in
-                    if let id { scroll.scrollTo(id) }
+                .onChange(of: shell.store.tabs.activeID) { scroll.scrollTo(ScrollAnchors.active) }
+                .onChange(of: shell.store.selection.cursor) { _, row in if row != nil { scroll.scrollTo(ScrollAnchors.cursor) } }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if isVertical, let suggestion = shell.store.suggestion {
+                        SuggestionCard(shell: shell, suggestion: suggestion).padding(.bottom, ShellLayout.tabInset)
+                            .transition(.opacity)
+                    }
                 }
             }
         }
-        .onChange(of: shell.store.tabs.tabs.count) { (shell.stage as? StageView)?.fitTabs() }
-        .onChange(of: shell.store.tabs.pinned.count) { (shell.stage as? StageView)?.fitTabs() }
+        .onAppear { place.area = { [shell] in (shell.stage as? StageView)?.tabs.frame.origin ?? .zero } }
+        .onChange(of: isVertical ? nil : shell.store.outline) { (shell.stage as? StageView)?.fitTabs() }
     }
 
     /// Tabs outside this are not built.
@@ -83,20 +111,28 @@ struct TabArea: View {
     }
 }
 
-/// Tabs are placed with offsets, which scrolling to a view ignores. This has a real position.
+/// Tabs are placed with offsets, which scrolling to a view ignores. These have a real position.
 private struct ScrollAnchors: View {
+    static let active = "active", cursor = "cursor"
     let shell: ShellModel
 
     var body: some View {
-        let tabs = shell.store.tabs
-        let frames = TabArea.arrangement(for: shell).frames(pinned: tabs.pinned.map(\.id), regular: tabs.regular.map(\.id))
-        if let id = tabs.activeID, let frame = frames.tabs[id] {
-            Color.clear
-                .frame(width: frame.width, height: frame.height)
-                .id(id)
-                .padding(.leading, max(0, frame.minX))
-                .padding(.top, max(0, frame.minY))
-                .transaction { $0.animation = nil }
+        let outline = shell.store.outline
+        let frames = TabArea.arrangement(for: shell).frames(outline)
+        ZStack(alignment: .topLeading) {
+            if let frame = shell.store.tabs.activeID.flatMap(outline.row(of:)).flatMap({ frames.rows[$0] }) {
+                anchor(frame, Self.active)
+            }
+            if let frame = shell.store.selection.cursor.flatMap({ frames.rows[$0] }) { anchor(frame, Self.cursor) }
         }
+    }
+
+    private func anchor(_ frame: CGRect, _ id: String) -> some View {
+        Color.clear
+            .frame(width: frame.width, height: frame.height)
+            .id(id)
+            .padding(.leading, max(0, frame.minX))
+            .padding(.top, max(0, frame.minY))
+            .transaction { $0.animation = nil }
     }
 }

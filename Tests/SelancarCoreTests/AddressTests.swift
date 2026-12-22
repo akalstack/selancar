@@ -77,9 +77,11 @@ struct CommandBarTests {
     private func actions(
         _ query: String, _ mode: CommandBarMode, _ tabs: [BrowserTab] = [], ai: Bool = true
     ) -> [CommandBarItem.Action] {
-        CommandBar.items(
-            query: query, mode: mode, destinations: EnterRouting.destinations(for: query, allowsAI: ai), tabs: tabs,
-            commands: BrowserCommand.allCases.filter { ai || $0.feature == nil }
+        var sources = CommandBar.Sources()
+        sources.tabs = tabs
+        sources.commands = BrowserCommand.allCases.filter { ai || $0.feature == nil }
+        return CommandBar.items(
+            query: query, mode: mode, destinations: EnterRouting.destinations(for: query, allowsAI: ai), from: sources
         ).map(\.action)
     }
 
@@ -120,9 +122,11 @@ struct CommandBarTests {
             RecentPage(url: URL(string: "https://\($0)")!, title: $0, visits: $0 == "often.com" ? 4 : 1)
         }
         func made(_ query: String) -> [CommandBarItem.Action] {
-            CommandBar.items(
-                query: query, mode: .address, destinations: [], tabs: open, pages: pages, commands: BrowserCommand.allCases
-            ).map(\.action)
+            var sources = CommandBar.Sources()
+            sources.tabs = open
+            sources.pages = pages
+            sources.commands = BrowserCommand.allCases
+            return CommandBar.items(query: query, mode: .address, destinations: [], from: sources).map(\.action)
         }
         #expect(made("") == [.switchTo(open[0].id), .openPage(pages[2].url), .openPage(pages[1].url)])
         #expect(made("rare") == [.openPage(pages[1].url)])
@@ -136,10 +140,8 @@ struct CommandBarTests {
     }
 
     @Test func `better matches rank higher and ids stay unique`() {
-        #expect(CommandBar.score("Reload Page", "re") == 3)
-        #expect(CommandBar.score("Reload Page", "pa") == 2)
-        #expect(CommandBar.score("Reload Page", "load") == 1)
-        #expect(CommandBar.score("Reload Page", "x") == nil)
+        let ranks = ["re", "pa", "pa rel", "rp", "load", "relaod", "x"].map { CommandBar.score("Reload Page", $0) }
+        #expect(ranks == [7, 6, 5, 4, 3, 2, nil])
         let all = actions("e", .commands, tabs("A", "Bee", "Cee"))
         #expect(Set(all).count == all.count)
         #expect(all.count <= CommandBar.limit)
@@ -218,7 +220,76 @@ struct ShellLayoutTests {
     }
 }
 
+struct SidebarLayoutTests {
+    private let window = CGSize(width: 1200, height: 800)
+
+    @Test(arguments: SidebarSide.allCases, [100.0, 240, 390, 900])
+    func `nothing overlaps the sidebar on either side, at any width`(side: SidebarSide, width: Double) {
+        for size in [CGSize(width: 760, height: 480), window] {
+            for panel in [true, false] {
+                let layout = ShellLayout(
+                    window: size, isSidebarOpen: true, side: side, sidebarWidth: width, isAssistantOpen: panel)
+                #expect(CGRect(origin: .zero, size: size).contains(layout.sidebar))
+                #expect(!layout.card.intersects(layout.sidebar) && !layout.assistantPanel.intersects(layout.sidebar))
+                #expect(layout.card.width > size.width * 0.5)
+                for part in [layout.navigation, layout.addressBar] { #expect(!part.intersects(layout.sidebar)) }
+                #expect(!layout.navigation.intersects(layout.addressBar) && !layout.navigation.intersects(layout.sidebarButton))
+                #expect(
+                    layout.sidebarEdge.intersects(layout.sidebar)
+                        && !layout.sidebarEdge.intersects(layout.card.insetBy(dx: 2, dy: 0)))
+            }
+        }
+    }
+
+    @Test(arguments: SidebarSide.allCases) func `sliding out over the page moves nothing else`(side: SidebarSide) {
+        let hidden = ShellLayout(window: window, isSidebarOpen: false, side: side, isAssistantOpen: true)
+        var out = hidden
+        out.isSidebarPeeking = true
+        #expect(!CGRect(origin: .zero, size: window).intersects(hidden.sidebar))
+        #expect(CGRect(origin: .zero, size: window).contains(out.sidebar) && out.sidebar.intersects(out.card))
+        #expect(out.card == hidden.card && out.addressBar == hidden.addressBar && out.assistantPanel == hidden.assistantPanel)
+        #expect(out.peekArea.contains(out.sidebar) && out.peekArea.contains(out.peekStrip))
+        #expect(
+            !ShellLayout(window: window, tabs: .horizontal, isSidebarOpen: false, isSidebarPeeking: true, isAssistantOpen: false)
+                .isSidebarShown)
+    }
+
+    @Test(arguments: SidebarSide.allCases) func `dragging the edge to where it is changes nothing`(side: SidebarSide) {
+        let layout = ShellLayout(window: window, isSidebarOpen: true, side: side, sidebarWidth: 300, isAssistantOpen: false)
+        #expect(layout.sidebarWidth(draggedTo: side == .left ? layout.sidebar.maxX : layout.sidebar.minX) == 300)
+        #expect(layout.sidebarWidth(draggedTo: 600) == 400 || side == .right)
+    }
+
+    @Test func `the toolbar gives the room of missing buttons to the address bar`() {
+        func layout(_ count: Int, _ sidebar: Bool) -> ShellLayout {
+            ShellLayout(
+                window: CGSize(width: 700, height: 500), isSidebarOpen: false, toolbarButtons: count, hasSidebarButton: sidebar,
+                isAssistantOpen: false)
+        }
+        #expect(layout(0, true).navigation.width == 0)
+        #expect(layout(0, true).addressBar.minX < layout(3, true).addressBar.minX)
+        #expect(layout(3, false).navigation.minX == layout(3, true).sidebarButton.minX)
+    }
+}
+
 struct PageSizingTests {
+    @Test func `a page grows in steps while its edge is held, and fits at the end`() {
+        var sizing = PageSizing()
+        _ = sizing.begin(target: CGSize(width: 500, height: 700), isMoving: false)
+        var layouts = 0
+        for width in stride(from: 501.0, through: 800, by: 3) {
+            if case .resize(let size) = sizing.follow(CGSize(width: width, height: 700)) {
+                layouts += 1
+                #expect(size.width >= width)
+            }
+        }
+        #expect(layouts <= 2)
+        for width in stride(from: 800.0, through: 300, by: -3) {
+            #expect(sizing.follow(CGSize(width: width, height: 700)) == .keep)
+        }
+        #expect(sizing.end() == .settle(CGSize(width: 302, height: 700)))
+    }
+
     private let wide = CGSize(width: 1000, height: 700), narrow = CGSize(width: 650, height: 700)
 
     @Test func `shrinking lays out once, at the end`() {

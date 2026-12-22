@@ -1,0 +1,321 @@
+import AppKit
+import SelancarCore
+import SelancarEngine
+import SwiftUI
+
+/// All pages in view: one, or two to four side by side. It only decides which page is where.
+final class PagesView: NSView {
+    private let shell: ShellModel
+    /// Made when they are needed, and used again for other tabs.
+    private var hosts: [PageHostView]
+    private var dividers: [DividerView] = []
+    private let landing = SurfaceView(fill: Theme.accent.opacity(0.16), radius: Theme.pageRadius)
+    /// The pages as they are shown now, also while something is held over them.
+    private(set) var split: SplitLayout?
+    private(set) var area: CGRect = .zero
+
+    init(shell: ShellModel) {
+        self.shell = shell
+        hosts = [PageHostView(shell: shell)]
+        super.init(frame: .zero)
+        landing.alphaValue = 0
+        addSubview(landing)
+        addSubview(hosts[0])
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        return hit === self || hit === landing ? nil : hit
+    }
+
+    // MARK: Arranging
+
+    /// - Parameter preview: How it would be after letting go.
+    func arrange(_ layout: ShellLayout, preview: SplitPreview? = nil, _ movement: PageHostView.Movement) {
+        let store = shell.store
+        area = layout.page
+        split = layout.view == .page ? preview?.layout ?? shell.splitInView(in: area.size) : nil
+
+        guard let split else {
+            // One page, a chat with a page beside it, or nothing.
+            let id = store.tabs.activeID
+            let host = host(for: id)
+            host.arrange(
+                tab: id, page: shell.tab?.page, frame: area, rest: layout.pageRest,
+                offset: layout.view == .chat ? -layout.pageRest.width : 0, isHidden: layout.view == .start, movement)
+            host.setPart(ofSplit: false, isActive: false, isMoving: movement.spring != nil)
+            for other in hosts where other !== host { other.leave() }
+            return arrangeDividers(nil, movement)
+        }
+
+        let frames = split.frames(in: area)
+        let shown = split.panes.filter { store.models[$0] != nil && preview?.held.contains($0) != true }
+        // Pages that are here already keep their place in the window, the others take what is free.
+        let used = shown.map { host(for: $0, keeping: shown) }
+        for host in hosts where !used.contains(where: { $0 === host }) { host.leave() }
+        for (id, host) in zip(shown, used) {
+            guard let frame = frames[id] else { continue }
+            let wasHere = host.pane.tab == id && !host.isHidden
+            var movement = movement
+            if !wasHere, case .spring = movement { movement = .none }
+            host.arrange(tab: id, page: store.models[id]?.page, frame: frame, rest: frame.size, isHidden: false, movement)
+            host.setPart(ofSplit: true, isActive: id == store.tabs.activeID, isMoving: movement.spring != nil)
+            if !wasHere, self.isShown { host.fadeIn(over: MotionToken.fade) }
+        }
+        arrangeDividers(preview == nil ? split : nil, movement)
+    }
+
+    private var isShown: Bool { window != nil }
+
+    private func host(for id: TabID?, keeping others: [TabID] = []) -> PageHostView {
+        if let id, let host = hosts.first(where: { $0.pane.tab == id }) { return host }
+        if let free = hosts.first(where: { $0.pane.tab == nil || !others.contains($0.pane.tab!) }) {
+            // Claimed at once, so the next page does not take it too.
+            if !others.isEmpty { free.leave(); free.claim(id) }
+            return free
+        }
+        let host = PageHostView(shell: shell)
+        host.isHidden = true
+        host.claim(id)
+        hosts.append(host)
+        addSubview(host, positioned: .above, relativeTo: hosts[hosts.count - 2])
+        return host
+    }
+
+    func rest() {
+        for host in hosts where !host.isHidden { host.rest() }
+        // Out of sight, unless AI is working on it.
+        if shell.view == .chat, shell.chat?.isRunning != true { for host in hosts { host.isHidden = true } }
+    }
+
+    // MARK: Lines between pages
+
+    private func arrangeDividers(_ split: SplitLayout?, _ movement: PageHostView.Movement) {
+        let places = split?.dividers(in: area) ?? []
+        while dividers.count < places.count {
+            let view = DividerView(shell: shell)
+            dividers.append(view)
+            addSubview(view)
+        }
+        for (index, view) in dividers.enumerated() {
+            view.isHidden = index >= places.count
+            guard index < places.count else { continue }
+            view.divider = places[index].divider
+            view.move(to: places[index].frame, with: movement.spring)
+        }
+    }
+
+    // MARK: Landing
+
+    /// The soft field that shows where something lands.
+    func showLanding(_ frame: CGRect?, with spring: LayerSpring?) {
+        guard let frame else { return landing.fade(to: 0, over: MotionToken.fade) }
+        let isNew = landing.alphaValue == 0
+        landing.move(to: frame, with: isNew ? nil : spring)
+        landing.fade(to: 1, over: MotionToken.fade)
+        landing.layer?.zPosition = 0
+    }
+
+    // MARK: Finding pages
+
+    func tab(at point: CGPoint) -> TabID? { hosts.first { !$0.isHidden && $0.frame.contains(point) }?.pane.tab }
+
+    func frame(of page: any PageEngine) -> CGRect? {
+        hosts.first { !$0.isHidden && $0.pane.tab.flatMap { shell.store.models[$0]?.page?.engine } === page }?.frame
+    }
+
+    /// For measuring: where the page in view is on screen right now.
+    var frameOnScreenOfActive: CGRect {
+        (hosts.first { $0.pane.tab == shell.store.tabs.activeID } ?? hosts[0]).frameOnScreen
+    }
+}
+
+/// How the pages would be after letting go of what is held.
+struct SplitPreview: Equatable {
+    var drop: SplitDrop
+    var layout: SplitLayout
+    /// What is held is not shown as a page. A soft field stands in its place.
+    var held: Set<TabID>
+    var landing: CGRect
+}
+
+// MARK: - Line
+
+/// Drags the line between two pages. A double click makes them equal.
+private final class DividerView: NSView {
+    private let shell: ShellModel
+    var divider: SplitLayout.Divider = .column(0) {
+        didSet { if divider.isVertical != oldValue.isVertical { window?.invalidateCursorRects(for: self) } }
+    }
+    private let line = SurfaceView(fill: Theme.accent.opacity(0.8), radius: 1.5)
+    private var grip: CGFloat = 0
+
+    init(shell: ShellModel) {
+        self.shell = shell
+        super.init(frame: .zero)
+        line.alphaValue = 0
+        addSubview(line)
+        addTrackingArea(
+            NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
+        setAccessibilityElement(true)
+        setAccessibilityRole(.splitter)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    override var isFlipped: Bool { true }
+
+    override func accessibilityLabel() -> String? {
+        divider.isVertical ? "Line between pages, left and right" : "Line between pages, above and below"
+    }
+    override func accessibilityPerformIncrement() -> Bool { shell.nudge(divider, by: 40); return true }
+    override func accessibilityPerformDecrement() -> Bool { shell.nudge(divider, by: -40); return true }
+
+    override func layout() {
+        super.layout()
+        let length: CGFloat = min(44, max(bounds.width, bounds.height) * 0.4)
+        line.frame =
+            divider.isVertical
+            ? CGRect(x: bounds.midX - 1.5, y: bounds.midY - length / 2, width: 3, height: length)
+            : CGRect(x: bounds.midX - length / 2, y: bounds.midY - 1.5, width: length, height: 3)
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        needsLayout = true
+    }
+
+    override func resetCursorRects() { addCursorRect(bounds, cursor: divider.isVertical ? .resizeLeftRight : .resizeUpDown) }
+    override func mouseEntered(with event: NSEvent) { line.fade(to: 1, over: MotionToken.fade) }
+    override func mouseExited(with event: NSEvent) {
+        if NSEvent.pressedMouseButtons == 0 { line.fade(to: 0, over: MotionToken.fade) }
+    }
+
+    private func position(_ event: NSEvent) -> CGFloat {
+        let point = superview?.convert(event.locationInWindow, from: nil) ?? .zero
+        return divider.isVertical ? point.x : point.y
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2 { return shell.equalize(divider) }
+        grip = position(event) - (divider.isVertical ? frame.midX : frame.midY)
+    }
+
+    override func mouseDragged(with event: NSEvent) { shell.drag(divider, to: position(event) - grip) }
+
+    override func mouseUp(with event: NSEvent) {
+        shell.finishResizing()
+        if !bounds.contains(convert(event.locationInWindow, from: nil)) { line.fade(to: 0, over: MotionToken.fade) }
+    }
+}
+
+// MARK: - Handle
+
+/// The small grip at the top of a page in split view: drag it to move the page, click it for a menu.
+final class PaneHandle: NSView {
+    static let size = CGSize(width: 64, height: 18)
+    private let shell: ShellModel
+    private let pane: PaneModel
+    private let chip = SurfaceView(fill: Theme.input, radius: 5)
+    private let grip = SurfaceView(fill: Theme.quiet, radius: 1.5)
+    private var start: CGPoint?
+    private var isDragging = false
+    var isActive = false { didSet { grip.fill = isActive ? Theme.accent : Theme.quiet } }
+
+    init(shell: ShellModel, pane: PaneModel) {
+        self.shell = shell
+        self.pane = pane
+        super.init(frame: CGRect(origin: .zero, size: Self.size))
+        wantsLayer = true
+        chip.alphaValue = 0.92
+        addSubview(chip)
+        addSubview(grip)
+        layOut(isLarge: false, spring: nil)
+        addTrackingArea(
+            NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
+        setAccessibilityElement(true)
+        setAccessibilityRole(.popUpButton)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { !isHidden && frame.contains(point) ? self : nil }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { false }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
+
+    override func accessibilityLabel() -> String? {
+        "Move page: \(pane.tab.flatMap { shell.store.tabs[$0]?.displayTitle } ?? "")"
+    }
+    override func accessibilityPerformPress() -> Bool { showMenu(); return true }
+
+    private func layOut(isLarge: Bool, spring: LayerSpring?) {
+        let width: CGFloat = isLarge ? 34 : 26
+        chip.move(to: CGRect(x: (Self.size.width - width - 10) / 2, y: 4, width: width + 10, height: 10), with: spring)
+        grip.move(to: CGRect(x: (Self.size.width - width) / 2, y: 7.5, width: width, height: 3), with: spring)
+    }
+
+    override func mouseEntered(with event: NSEvent) { layOut(isLarge: true, spring: shell.motion.layerSpring(.toggle)) }
+    override func mouseExited(with event: NSEvent) { layOut(isLarge: false, spring: shell.motion.layerSpring(.toggle)) }
+
+    override func mouseDown(with event: NSEvent) {
+        start = event.locationInWindow
+        isDragging = false
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let start, let tab = pane.tab, let stage = shell.stage else { return }
+        let point = event.locationInWindow
+        if !isDragging {
+            guard hypot(point.x - start.x, point.y - start.y) > 4 else { return }
+            isDragging = true
+        }
+        _ = stage.hold(.pane(tab), at: point)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        defer { start = nil }
+        if isDragging { shell.stage?.letGo(drops: true) } else if start != nil { showMenu() }
+        isDragging = false
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? { makeMenu() }
+
+    private func showMenu() { makeMenu().popUp(positioning: nil, at: CGPoint(x: 8, y: Self.size.height + 4), in: self) }
+
+    private func makeMenu() -> NSMenu {
+        let menu = NSMenu()
+        guard let tab = pane.tab else { return menu }
+        shell.activate(tab)
+        for command in [BrowserCommand.movePageLeft, .movePageRight, .movePageUp, .movePageDown, .equalPages]
+        where shell.isAvailable(command) {
+            menu.add(command.title) { [shell] in shell.perform(command, from: .pointer) }
+        }
+        menu.addItem(.separator())
+        menu.add("Take Out of Split View") { [shell] in shell.takeOut(tab, from: .pointer) }
+        menu.add(BrowserCommand.separatePages.title) { [shell] in shell.perform(.separatePages, from: .pointer) }
+        menu.addItem(.separator())
+        menu.add("Close Page") { [shell] in shell.closeTabs([tab], from: .pointer) }
+        return menu
+    }
+}
+
+/// Menu items that run a closure.
+extension NSMenu {
+    private final class Runner: NSObject {
+        let run: () -> Void
+        init(_ run: @escaping () -> Void) { self.run = run }
+        @objc func choose() { run() }
+    }
+
+    func add(_ title: String, _ run: @escaping () -> Void) {
+        let runner = Runner(run)
+        let item = addItem(withTitle: title, action: #selector(Runner.choose), keyEquivalent: "")
+        item.target = runner
+        // The item only knows its target, this keeps it.
+        item.representedObject = runner
+    }
+}

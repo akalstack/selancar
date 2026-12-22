@@ -18,6 +18,25 @@ protocol ShellStage: AnyObject {
     var isSelectingTranscript: Bool { get }
     /// Someone could see the window.
     var isWindowVisible: Bool { get }
+
+    /// Where the pages are, one or several.
+    var pageArea: CGRect { get }
+    /// Only the pages move, for example while a line between two of them is dragged.
+    func arrangePages(_ movement: PageHostView.Movement)
+    /// Everything follows a hand that drags the edge of the sidebar.
+    func followHand()
+    func finishResizing()
+    /// The tab list takes the arrow keys.
+    func focusTabs()
+    /// Something is held over the window.
+    /// - Parameter point: In the coordinates of the window.
+    /// - Returns: Whether letting go here would do something.
+    @discardableResult
+    func hold(_ item: HeldPage, at point: CGPoint) -> Bool
+    @discardableResult
+    func letGo(drops: Bool) -> Bool
+    /// Nothing keeps a hidden sidebar out any more, unless the pointer is on it.
+    func settlePeek()
 }
 
 /// What is open in the window, and the commands that change it.
@@ -31,7 +50,18 @@ final class ShellModel {
     /// The list of tabs or of AIs beside the input.
     let picker = PickerModel()
 
-    private(set) var isSidebarOpen = true
+    /// The sidebar has its own place beside the page.
+    var isSidebarOpen: Bool { !look.hidesSidebar }
+    /// The hidden sidebar lies over the page right now.
+    private(set) var isPeeking = false
+    var notice: Notice?
+    var settingsPage = SettingsPage.general
+    /// A tab or a page is held. Escape puts it back.
+    @ObservationIgnored var cancelHold: (() -> Void)?
+    /// Pages that come into view next glide to their places instead of being there at once.
+    @ObservationIgnored var arrival: LayerSpring?
+    @ObservationIgnored private var lastID: TabID?
+    @ObservationIgnored private var usage = Preferences.load("usage", CommandUsage())
     /// Nil while AI chat is off: then nothing of it exists.
     private(set) var chats: ChatController?
     /// Chats outlive the switch, as plain values. Only the person deletes them.
@@ -45,11 +75,12 @@ final class ShellModel {
     var inputHeight = ShellLayout.inputHeight
 
     @ObservationIgnored weak var stage: (any ShellStage)?
-    @ObservationIgnored var openSettings: () -> Void = {}
+    @ObservationIgnored var showSettings: () -> Void = {}
     @ObservationIgnored var openSetup: () -> Void = {}
     @ObservationIgnored var closeWindow: () -> Void = {}
     /// The menu bar and the window title follow these.
     @ObservationIgnored var didChangeAI: () -> Void = {}
+    @ObservationIgnored var didChangeShortcuts: () -> Void = {}
 
     init(
         store: BrowserStore, motion: MotionSettings, ai: AISettings = AISettings(), look: LookSettings = LookSettings(),
@@ -63,8 +94,23 @@ final class ShellModel {
         store.openNewTab(from: .keyboard)
         store.viewChanged = { [unowned self] in tabCameIntoView() }
         store.didClose = { [unowned self] in chats?.detach($0) }
+        store.openBeside = { [unowned self] in openBeside($0, $1) }
+        store.splitChanged = { [unowned self] origin in
+            store.wakeActive()
+            stage?.arrange(motion.layerSpring(.makeRoom, from: origin))
+        }
         ai.didChange = { [unowned self] in applyAI() }
-        look.didChangeTabs = { [unowned self] in stage?.arrange(motion.layerSpring(.tabLayout)) }
+        look.didChangeTabs = { [unowned self] in
+            isPeeking = false
+            stage?.arrange(motion.layerSpring(.tabLayout))
+        }
+        look.didChangeFrame = { [unowned self] in
+            if isSidebarOpen { isPeeking = false }
+            stage?.arrange(motion.layerSpring(.tabLayout))
+        }
+        look.didChangeShortcuts = { [unowned self] in didChangeShortcuts() }
+        look.didChangeEarlier = { [unowned self] in tidyUp() }
+        tidyUp()
         applyAI()
     }
 
@@ -78,16 +124,43 @@ final class ShellModel {
 
     func layout(in window: CGSize) -> ShellLayout {
         ShellLayout(
-            window: window, tabs: look.tabs, isSidebarOpen: isSidebarOpen, isAssistantOpen: tab?.isPanelOpen ?? false,
+            window: window, tabs: look.tabs, isSidebarOpen: isSidebarOpen, isSidebarPeeking: isPeeking, side: look.side,
+            sidebarWidth: look.sidebarWidth, tabSize: look.tabSize, toolbarButtons: toolbarButtons.count,
+            hasSidebarButton: look.toolbar.contains(.sidebar), isAssistantOpen: tab?.isPanelOpen ?? false,
             hasAssistant: ai.isOn(.chat), view: view, hasPage: tab?.page != nil, isFullScreen: isFullScreen)
     }
+
+    /// The buttons before the address bar. The one for the sidebar has its own place.
+    var toolbarButtons: [ToolbarButton] { ToolbarButton.allCases.filter { $0 != .sidebar && look.toolbar.contains($0) } }
+
+    // MARK: Earlier
+
+    /// Unused tabs go to Earlier at the start, once an hour, and when the choice in Settings changes.
+    private func tidyUp() {
+        store.suggests = look.suggestsGroups
+        Task { await store.sweep(days: look.earlierDays) }
+        tidying?.cancel()
+        tidying = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(3600), tolerance: .seconds(300))
+                guard !Task.isCancelled, let self else { return }
+                await store.sweep(days: look.earlierDays)
+            }
+        }
+    }
+    @ObservationIgnored private var tidying: Task<Void, Never>?
 
     /// Switching tabs is instant, also halfway through a movement. The keyboard goes where the person works next.
     private func tabCameIntoView() {
         if bar.isOpen { shutBar(from: .keyboard) }
         picker.close()
         store.wakeActive()
-        stage?.arrange(nil)
+        // Pages side by side share one side panel.
+        if let lastID, let id = store.tabs.activeID, id != lastID, store.tabs.split(of: id)?.contains(lastID) == true {
+            store.models[id]?.isPanelOpen = store.models[lastID]?.isPanelOpen ?? false
+        }
+        lastID = store.tabs.activeID
+        stage?.arrange(arrival)
         focusForView()
     }
 
@@ -102,8 +175,28 @@ final class ShellModel {
 
     func toggleSidebar(from origin: ActionOrigin) {
         guard look.tabs == .vertical else { return }
-        withAnimation(motion.move(.slide, from: origin)) { isSidebarOpen.toggle() }
+        withAnimation(motion.move(.slide, from: origin)) {
+            isPeeking = false
+            look.setHidesSidebar(isSidebarOpen)
+        }
         stage?.arrange(motion.layerSpring(.slide, from: origin))
+    }
+
+    /// The hidden sidebar comes out over the page, or goes back.
+    func setPeeking(_ peeks: Bool, from origin: ActionOrigin) {
+        guard peeks != isPeeking, !peeks || (look.tabs == .vertical && look.hidesSidebar && !isInSetup) else { return }
+        withAnimation(motion.move(.slide, from: origin)) { isPeeking = peeks }
+        stage?.arrange(motion.layerSpring(.slide, from: origin))
+    }
+
+    func resizeSidebar(to width: CGFloat) {
+        look.setSidebarWidth(width, saves: false)
+        stage?.followHand()
+    }
+
+    func finishSidebar(at width: CGFloat? = nil) {
+        look.setSidebarWidth(width ?? look.sidebarWidth)
+        if width == nil { stage?.finishResizing() } else { stage?.arrange(motion.layerSpring(.slide)) }
     }
 
     // MARK: AI switches
@@ -193,7 +286,7 @@ final class ShellModel {
     }
 
     func showFullChat(from origin: ActionOrigin) {
-        guard chats != nil, chat != nil, view == .page else { return }
+        guard chats != nil, chat != nil, view == .page, !isInSplit else { return }
         move(to: .chat, .page, from: origin)
         stage?.focusInput(selectingAll: false)
     }
@@ -348,13 +441,16 @@ final class ShellModel {
     private func items(for query: String, mode: CommandBarMode, destinations: [Destination]) -> [CommandBarItem] {
         let order = Dictionary(uniqueKeysWithValues: store.recentIDs.enumerated().map { ($1, $0) })
         let others = store.tabs.tabs.filter { $0.id != store.tabs.activeID && $0.url != nil }
-        return CommandBar.items(
-            query: query, mode: mode, destinations: destinations,
-            tabs: others.sorted { order[$0.id, default: .max] < order[$1.id, default: .max] },
-            pages: store.recentPages.filter { $0.url != store.activePage?.url },
-            commands: BrowserCommand.allCases.filter { isAvailable($0) },
-            chats: chats?.recentChats.filter { $0.id != chat?.id }.map { ($0.id, $0.title) } ?? []
-        )
+        var sources = CommandBar.Sources()
+        sources.tabs = others.sorted { order[$0.id, default: .max] < order[$1.id, default: .max] }
+        sources.pages = store.recentPages.filter { $0.url != store.activePage?.url }
+        sources.commands = BrowserCommand.allCases.filter { $0 != .openCommands && isAvailable($0) }
+        sources.groups = store.tabs.groups.filter { $0.id != store.tabs.active?.groupID }
+        sources.settings = SettingsPlace.allCases.filter { $0 != .ai || !ai.features.isAllOff }
+        sources.chats = chats?.recentChats.filter { $0.id != chat?.id }.map { ($0.id, $0.title) } ?? []
+        sources.shortcuts = look.shortcuts
+        sources.usage = usage
+        return CommandBar.items(query: query, mode: mode, destinations: destinations, from: sources)
     }
 
     var barItems: [CommandBarItem] { items(for: bar.query, mode: bar.mode, destinations: barDestinations) }
@@ -387,7 +483,16 @@ final class ShellModel {
             // A command that opens the bar again must not find it open.
             closeBar(from: origin)
             if view == .start { tab?.input.clear() }
+            usage.use(command)
+            Preferences.save(usage, "usage")
             perform(command, from: origin)
+        case .moveToGroup(let id):
+            closeBar(from: origin)
+            let ids = chosenTabs
+            store.arrange(from: origin) { $0.add(ids, to: id) }
+        case .openSettings(let place):
+            closeBar(from: origin)
+            openSettings(place)
         }
     }
 
@@ -420,23 +525,29 @@ final class ShellModel {
 
     // MARK: Back and forward
 
+    func openSettings(_ place: SettingsPlace? = nil) {
+        settingsPage = place.map(SettingsPage.init) ?? .general
+        showSettings()
+    }
+
+    /// In a split view these are for the page alone. The others stay where they are.
     var canGoBack: Bool {
-        guard let tab, let back = tab.place.back else { return view == .page && store.activePage?.canGoBack == true }
+        guard !isInSplit, let tab, let back = tab.place.back else { return view == .page && store.activePage?.canGoBack == true }
         return back != .chat || chats != nil || tab.page?.canGoBack == true
     }
 
     var canGoForward: Bool {
-        (view == .page && store.activePage?.canGoForward == true) || tab?.place.forward != nil
+        (view == .page && store.activePage?.canGoForward == true) || (!isInSplit && tab?.place.forward != nil)
     }
 
     private func goBack(from origin: ActionOrigin) {
         if view == .page, let page = store.activePage, page.canGoBack { return page.engine.goBack() }
-        if let place = tab?.place.back { step(to: place, from: origin) }
+        if !isInSplit, let place = tab?.place.back { step(to: place, from: origin) }
     }
 
     private func goForward(from origin: ActionOrigin) {
         if view == .page, let page = store.activePage, page.canGoForward { return page.engine.goForward() }
-        if let place = tab?.place.forward { step(to: place, from: origin) }
+        if !isInSplit, let place = tab?.place.forward { step(to: place, from: origin) }
     }
 
     private func step(to next: TabPlace.View, from origin: ActionOrigin) {
@@ -469,9 +580,25 @@ final class ShellModel {
         case .forward: canGoForward
         case .reopenTab: store.tabs.canReopen
         case .toggleSidebar: look.tabs == .vertical
-        case .toggleFullChat: view == .chat ? tab?.page != nil : view == .page && chat != nil
+        case .toggleFullChat: view == .chat ? tab?.page != nil : view == .page && chat != nil && !isInSplit
         case .stopAnswer: chat?.isRunning == true
-        case .newTab, .settings, .setup, .toggleAssistant, .newChat: true
+        case .closeOtherTabs: !otherTabs.isEmpty
+        case .nextTab, .previousTab: store.tabs.tabs.count > 1
+        case .toggleApp: tab?.page?.url != nil
+        case .moveTabUp, .moveTabDown: !chosenTabs.isEmpty
+        case .groupTabs: chosenTabs.contains { store.tabs[$0]?.url != nil }
+        case .ungroupTabs, .nameGroup, .foldGroup: chosenGroup != nil
+        case .splitView: pagesForSplit.count > 1
+        case .separatePages: isInSplit
+        case .movePageLeft: movedPage(.left) != nil
+        case .movePageRight: movedPage(.right) != nil
+        case .movePageUp: movedPage(.top) != nil
+        case .movePageDown: movedPage(.bottom) != nil
+        case .widenPage, .narrowPage, .equalPages: split != nil
+        case .switchSidebarSide: look.tabs == .vertical
+        case .newTab, .openAddress, .openCommands, .focusTabs, .toggleTabLayout, .toggleTabSize, .settings, .setup,
+            .toggleAssistant, .newChat:
+            true
         }
     }
 
@@ -482,16 +609,48 @@ final class ShellModel {
         case .closeTab:
             // Nothing is left to close but the window.
             if store.tabs.tabs.count == 1, view == .start, tab?.input.text.isEmpty == true { return closeWindow() }
-            if let id = store.tabs.activeID { store.close(id, from: origin) }
+            if store.selection.isEmpty, let id = store.tabs.activeID {
+                closeTabs([id], from: origin)
+            } else {
+                closeTabs(chosenTabs, from: origin)
+            }
+        case .closeOtherTabs: closeTabs(otherTabs, from: origin)
         case .reopenTab: store.reopen(from: origin)
-        case .togglePin: if let tab = store.tabs.active { store.setPinned(!tab.isPinned, tab.id, from: origin) }
+        case .openAddress: openBar(.address, from: origin)
+        case .openCommands: openBar(.commands, from: origin)
+        case .nextTab: store.selectNeighbor(offset: 1)
+        case .previousTab: store.selectNeighbor(offset: -1)
+        case .focusTabs: focusTabs()
+        case .togglePin:
+            let ids = chosenTabs
+            store.setPinned(!ids.allSatisfy { store.tabs[$0]?.isPinned == true }, ids, from: origin)
+        case .toggleApp: if let id = store.tabs.activeID { toggleApp(id, from: origin) }
+        case .moveTabUp, .moveTabDown:
+            let ids = chosenTabs
+            store.arrange(from: origin) { $0.shift(ids, by: command == .moveTabUp ? -1 : 1) }
+        case .groupTabs: group(chosenTabs, from: origin)
+        case .ungroupTabs: if let id = chosenGroup { store.arrange(from: origin) { $0.ungroup(id) } }
+        case .nameGroup:
+            showSidebarForKeyboard()
+            store.renamedGroup = chosenGroup
+        case .foldGroup: if let id = chosenGroup { toggleFold(id, from: origin) }
+        case .splitView: openSideBySide(pagesForSplit, from: origin)
+        case .separatePages: separate(from: origin)
+        case .movePageLeft: movePage(.left, from: origin)
+        case .movePageRight: movePage(.right, from: origin)
+        case .movePageUp: movePage(.top, from: origin)
+        case .movePageDown: movePage(.bottom, from: origin)
+        case .widenPage: resizePage(by: 40)
+        case .narrowPage: resizePage(by: -40)
+        case .equalPages: equalizeAll(from: origin)
+        case .switchSidebarSide: look.set(look.side == .left ? SidebarSide.right : .left)
+        case .toggleTabLayout: look.set(look.tabs == .vertical ? TabLayout.horizontal : .vertical)
+        case .toggleTabSize: look.set(look.tabSize == .comfortable ? TabSize.compact : .comfortable)
         case .back: goBack(from: origin)
         case .forward: goForward(from: origin)
         case .reload: store.activePage?.engine.reload()
         case .copyAddress:
-            guard let url = store.activePage?.url else { return }
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(url.absoluteString, forType: .string)
+            if let id = store.tabs.activeID { copyAddress(of: id) }
         case .toggleSidebar: toggleSidebar(from: origin)
         case .settings: openSettings()
         case .setup: openSetup()

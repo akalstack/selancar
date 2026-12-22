@@ -5,12 +5,16 @@ public enum TabLayout: String, CaseIterable, Sendable, Identifiable {
     public var id: Self { self }
 }
 
+public enum SidebarSide: String, CaseIterable, Sendable, Identifiable {
+    case left, right
+    public var id: Self { self }
+}
+
 /// Where the parts of the window rest. Pure geometry: animation happens between two of these.
 public struct ShellLayout: Equatable, Sendable {
     public static let toolbarHeight: CGFloat = 52
-    /// How far the toolbar moves down to make room for tabs on top.
-    public static let tabRow: CGFloat = 38
     public static let sidebarWidth: CGFloat = 240
+    public static let sidebarWidths: ClosedRange<CGFloat> = 180...400
     public static let assistantWidth: CGFloat = 348
     public static let margin: CGFloat = 8
     /// What can be seen of a toolbar button. A click counts a little around it, up to the next button.
@@ -30,7 +34,17 @@ public struct ShellLayout: Equatable, Sendable {
 
     public var window: CGSize
     public var tabs: TabLayout
+    /// Beside the page. Closed, it can still slide out over it.
     public var isSidebarOpen: Bool
+    /// The hidden sidebar lies over the page for a moment, and nothing makes room for it.
+    public var isSidebarPeeking: Bool
+    public var side: SidebarSide
+    /// With the margins on both of its sides.
+    public var sidebarWidth: CGFloat
+    public var tabSize: TabSize
+    /// How many buttons there are before the address bar, and whether the one for the sidebar is shown.
+    public var toolbarButtons: Int
+    public var hasSidebarButton: Bool
     public var isAssistantOpen: Bool
     /// False when AI chat is off. The space of its button goes to the address bar.
     public var hasAssistant: Bool
@@ -40,12 +54,22 @@ public struct ShellLayout: Equatable, Sendable {
     public var isFullScreen: Bool
 
     public init(
-        window: CGSize, tabs: TabLayout = .vertical, isSidebarOpen: Bool, isAssistantOpen: Bool, hasAssistant: Bool = true,
+        window: CGSize, tabs: TabLayout = .vertical, isSidebarOpen: Bool, isSidebarPeeking: Bool = false,
+        side: SidebarSide = .left, sidebarWidth: CGFloat = Self.sidebarWidth, tabSize: TabSize = .comfortable,
+        toolbarButtons: Int = 3, hasSidebarButton: Bool = true, isAssistantOpen: Bool, hasAssistant: Bool = true,
         view: TabPlace.View = .page, hasPage: Bool = true, isFullScreen: Bool = false
     ) {
         self.window = window
         self.tabs = tabs
         self.isSidebarOpen = isSidebarOpen && tabs == .vertical
+        self.isSidebarPeeking = isSidebarPeeking && !isSidebarOpen && tabs == .vertical
+        self.side = side
+        // The page keeps most of a small window.
+        let widest = max(Self.sidebarWidths.lowerBound, min(Self.sidebarWidths.upperBound, window.width * 0.4))
+        self.sidebarWidth = min(max(sidebarWidth, Self.sidebarWidths.lowerBound), widest)
+        self.tabSize = tabSize
+        self.toolbarButtons = toolbarButtons
+        self.hasSidebarButton = hasSidebarButton && tabs == .vertical
         self.isAssistantOpen = isAssistantOpen && hasAssistant && view == .page
         self.hasAssistant = hasAssistant
         self.view = view
@@ -53,21 +77,56 @@ public struct ShellLayout: Equatable, Sendable {
         self.isFullScreen = isFullScreen
     }
 
-    private var top: CGFloat { tabs == .horizontal ? Self.tabRow : 0 }
+    /// How far the toolbar moves down to make room for tabs on top.
+    private var top: CGFloat { tabs == .vertical ? 0 : tabSize == .compact ? 34 : 38 }
     private var buttonTop: CGFloat { top + (Self.toolbarHeight - Self.button) / 2 }
     private var afterWindowButtons: CGFloat { isFullScreen ? Self.margin + Corner.gap : Self.windowButtons }
-    private var left: CGFloat { isSidebarOpen ? Self.sidebarWidth : Self.margin }
+    private var left: CGFloat { isSidebarOpen && side == .left ? sidebarWidth : Self.margin }
+    private var right: CGFloat { window.width - (isSidebarOpen && side == .right ? sidebarWidth : Self.margin) }
 
     // MARK: Tabs
 
-    /// The floating panel behind the tabs and the window buttons.
+    public var isSidebarShown: Bool { isSidebarOpen || isSidebarPeeking }
+
+    /// The floating panel behind the tabs and the window buttons. Hidden, it waits outside the window.
     public var sidebar: CGRect {
+        let x: CGFloat =
+            switch side {
+            case .left: isSidebarShown ? Self.margin : -sidebarWidth
+            case .right: isSidebarShown ? window.width - sidebarWidth + Self.margin : window.width + Self.margin
+            }
+        return CGRect(
+            x: x, y: Self.margin, width: sidebarWidth - Self.margin * 2, height: max(0, window.height - Self.margin * 2))
+    }
+
+    /// Reaching this strip brings out a hidden sidebar. Not beside the toolbar, where the window is moved.
+    public var peekStrip: CGRect {
         CGRect(
-            x: isSidebarOpen ? Self.margin : -Self.sidebarWidth,
-            y: Self.margin,
-            width: Self.sidebarWidth - Self.margin * 2,
-            height: max(0, window.height - Self.margin * 2)
-        )
+            x: side == .left ? 0 : window.width - 4, y: Self.toolbarHeight, width: 4,
+            height: max(0, window.height - Self.toolbarHeight))
+    }
+
+    /// While the pointer is in here, the sidebar stays out. A little wider than it is, so nobody loses it by accident.
+    public var peekArea: CGRect {
+        let reach: CGFloat = 16
+        let shown = CGRect(
+            x: side == .left ? 0 : window.width - sidebarWidth - reach + Self.margin, y: 0,
+            width: sidebarWidth + reach - Self.margin,
+            height: window.height)
+        return shown
+    }
+
+    /// The edge of the sidebar that changes its width.
+    public var sidebarEdge: CGRect {
+        CGRect(
+            x: side == .left ? sidebar.maxX - 3 : sidebar.minX - Self.margin + 1, y: Self.toolbarHeight, width: Self.margin + 2,
+            height: max(0, window.height - Self.toolbarHeight))
+    }
+
+    /// How wide the sidebar is when its edge is dragged to `x`.
+    public func sidebarWidth(draggedTo x: CGFloat) -> CGFloat {
+        let width = side == .left ? x + Self.margin : window.width - x + Self.margin
+        return min(max(width, Self.sidebarWidths.lowerBound), Self.sidebarWidths.upperBound)
     }
 
     /// Where the tab list is, in front of the sidebar or in the row beside the window buttons.
@@ -80,8 +139,10 @@ public struct ShellLayout: Equatable, Sendable {
                 x: sidebar.minX + Self.tabInset, y: top, width: sidebar.width - Self.tabInset * 2,
                 height: max(0, sidebar.maxY - top))
         case .horizontal:
+            let height = HorizontalTabArrangement.height(tabSize)
             return CGRect(
-                x: afterWindowButtons, y: 9, width: min(contentWidth, tabRowWidth), height: HorizontalTabArrangement.height)
+                x: afterWindowButtons, y: (Self.toolbarHeight - height) / 2, width: min(contentWidth, tabRowWidth), height: height
+            )
         }
     }
 
@@ -95,7 +156,7 @@ public struct ShellLayout: Equatable, Sendable {
         CGRect(
             x: left,
             y: top + Self.toolbarHeight,
-            width: max(0, window.width - Self.margin - left),
+            width: max(0, right - left),
             height: max(0, window.height - top - Self.toolbarHeight - Self.margin)
         )
     }
@@ -124,10 +185,14 @@ public struct ShellLayout: Equatable, Sendable {
         CGRect(x: afterWindowButtons, y: buttonTop, width: Self.button, height: Self.button)
     }
 
-    /// Back, forward and reload.
+    /// The buttons the person chose, such as back, forward and reload.
     public var navigation: CGRect {
-        let x = isSidebarOpen ? left : tabs == .horizontal ? Self.margin + Corner.gap : sidebarButton.maxX + Corner.gap
-        return CGRect(x: x, y: buttonTop, width: Self.button * 3 + Corner.gap * 2, height: Self.button)
+        let x: CGFloat =
+            if isSidebarOpen, side == .left { left } else if tabs == .horizontal { Self.margin + Corner.gap } else {
+                hasSidebarButton ? sidebarButton.maxX + Corner.gap : sidebarButton.minX
+            }
+        let count = CGFloat(toolbarButtons)
+        return CGRect(x: x, y: buttonTop, width: max(0, Self.button * count + Corner.gap * (count - 1)), height: Self.button)
     }
 
     /// In the corner of the side panel, also while the panel is closed: the same spot opens and closes it.
@@ -136,7 +201,7 @@ public struct ShellLayout: Equatable, Sendable {
     /// The closed address bar, centered over the page when there is room.
     public var addressBar: CGRect {
         let left = navigation.maxX + 8
-        let right = isAssistantOpen ? page.maxX : hasAssistant ? assistantButton.minX - 8 : window.width - Self.margin
+        let right = isAssistantOpen ? page.maxX : hasAssistant ? assistantButton.minX - 8 : right
         let width = min(460, max(64, right - left))
         let center = isAssistantOpen ? page.midX : card.midX
         let x = min(max(center - width / 2, left), max(left, right - width))
@@ -177,7 +242,7 @@ public struct ShellLayout: Equatable, Sendable {
     public var assistantPanel: CGRect {
         let width = min(Self.assistantWidth, max(260, window.width * 0.42))
         return CGRect(
-            x: window.width - Self.margin - width,
+            x: right - width,
             y: top + Self.margin,
             width: width,
             height: max(0, window.height - top - Self.margin * 2)
@@ -190,7 +255,7 @@ public struct ShellLayout: Equatable, Sendable {
         return assistantPanel.offsetBy(dx: isAssistantOpen || !slidesOut ? 0 : panelTravel, dy: 0)
     }
 
-    private var panelTravel: CGFloat { assistantPanel.width + Self.margin * 2 }
+    private var panelTravel: CGFloat { window.width - assistantPanel.minX + Self.margin }
 
     /// The one input: in the center of a new tab, or at the bottom of the chat.
     /// - Parameter height: Taller than `inputHeight` when the text has several lines.
@@ -237,6 +302,18 @@ public struct PageSizing: Equatable, Sendable {
         guard next != size else { return .keep }
         size = next
         return .resize(next)
+    }
+
+    /// A hand moves the edge. The page may be larger than its area for a while, and grows in steps: a page that
+    /// is laid out for every point of the way cannot follow the hand.
+    public mutating func follow(_ target: CGSize) -> Step {
+        self.target = target
+        guard target.width > size.width || target.height > size.height else { return .keep }
+        let step: CGFloat = 160
+        size = CGSize(
+            width: target.width > size.width ? target.width + step : size.width,
+            height: target.height > size.height ? target.height + step : size.height)
+        return .resize(size)
     }
 
     /// The movement ended and no other one began.

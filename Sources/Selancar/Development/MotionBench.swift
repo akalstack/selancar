@@ -497,7 +497,8 @@ final class MotionBench {
     /// Last, because the 300 tabs stay.
     private func pickerScenes() async {
         for index in 0..<300 {
-            store.addSleeping(URL(string: "https://site\(index % 40).example/\(index)")!, title: "Tab number \(index)")
+            store.addSleeping(
+                URL(string: "https://site\(index % 40).example/\(index)")!, title: "Tab number \(index)", asApp: false)
         }
         store.openNewTab(from: .keyboard)
         await pause(1)
@@ -575,8 +576,7 @@ final class MotionBench {
     private func center(ofTab index: Int) -> CGPoint { center(of: store.tabs.tabs[index].id) }
 
     private func center(of id: TabID) -> CGPoint {
-        let frames = TabArea.arrangement(for: shell).frames(
-            pinned: store.tabs.pinned.map(\.id), regular: store.tabs.regular.map(\.id))
+        let frames = TabArea.arrangement(for: shell).frames(store.outline)
         let frame = frames.tabs[id] ?? .zero
         let area = layout.tabArea(contentWidth: frames.size.width)
         return CGPoint(x: frame.midX + area.minX, y: frame.midY + area.minY)
@@ -707,7 +707,7 @@ final class MotionBench {
 }
 
 extension CGRect {
-    fileprivate var center: CGPoint { CGPoint(x: midX, y: midY) }
+    var center: CGPoint { CGPoint(x: midX, y: midY) }
 }
 
 /// Looks at the answer that is being written on every refresh and counts lines that changed their place or size.

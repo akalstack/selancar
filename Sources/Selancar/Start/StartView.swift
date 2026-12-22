@@ -146,6 +146,11 @@ private struct Apps: View {
                     VStack(spacing: 7) {
                         icon(tab).frame(width: 44, height: 44)
                             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.field))
+                            .overlay(alignment: .topTrailing) {
+                                if let unread = shell.store.models[tab.id]?.page?.unread {
+                                    UnreadBadge(unread: unread).offset(x: 4, y: -4)
+                                }
+                            }
                         Text(name(tab)).font(.system(size: 11)).foregroundStyle(Theme.quiet).lineLimit(1)
                     }
                     .frame(width: 66)
@@ -157,7 +162,7 @@ private struct Apps: View {
         }
     }
 
-    private func name(_ tab: BrowserTab) -> String { tab.url?.siteName ?? tab.title }
+    private func name(_ tab: BrowserTab) -> String { (tab.home ?? tab.url)?.siteName ?? tab.title }
 
     @ViewBuilder private func icon(_ tab: BrowserTab) -> some View {
         if let icon = shell.store.models[tab.id]?.page?.favicon {

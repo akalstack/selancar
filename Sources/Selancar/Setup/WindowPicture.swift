@@ -12,7 +12,8 @@ struct WindowPicture: View {
             let showsPage = model.step == .ai
             let ai = model.shell.ai
             let layout = ShellLayout(
-                window: window, tabs: model.shell.look.tabs, isSidebarOpen: true, isAssistantOpen: true,
+                window: window, tabs: model.shell.look.tabs, isSidebarOpen: true, side: model.shell.look.side,
+                isAssistantOpen: true,
                 hasAssistant: ai.isOn(.chat), view: showsPage ? .page : .start, hasPage: showsPage)
             ZStack(alignment: .topLeading) {
                 Theme.chrome

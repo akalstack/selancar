@@ -27,7 +27,9 @@ struct CommandBarView: View {
     }
 
     private static func openFrame(in layout: ShellLayout, mode: CommandBarMode, rows: Int) -> CGRect {
-        let height = inputHeight(mode) + (rows == 0 ? 0 : CGFloat(rows) * rowHeight + padding * 2)
+        // A longer list scrolls. That a row is cut in half shows that there is more.
+        let rows = rows > CommandBar.visible ? CGFloat(CommandBar.visible) + 0.5 : CGFloat(rows)
+        let height = inputHeight(mode) + (rows == 0 ? 0 : rows * rowHeight + padding * 2)
         return mode == .address ? layout.openAddressBar(height: height) : layout.commandBar(height: height)
     }
 
@@ -140,18 +142,15 @@ struct CommandBarView: View {
             .padding(.leading, 38)
             .padding(.trailing, buttonGap)
             .frame(height: inputHeight)
-            VStack(spacing: 0) {
-                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    CommandBarRow(
-                        shell: shell, item: item, isSelected: index == bar.selection,
-                        radius: Corner.radius(in: radius, gap: Self.padding)
-                    ) {
-                        shell.run(item.action, from: .pointer)
-                    }
-                    .frame(height: Self.rowHeight)
+            rows(items) { index, item in
+                CommandBarRow(
+                    shell: shell, item: item, isSelected: index == bar.selection,
+                    radius: Corner.radius(in: radius, gap: Self.padding)
+                ) {
+                    shell.run(item.action, from: .pointer)
                 }
+                .frame(height: Self.rowHeight)
             }
-            .padding(Self.padding)
             // Results change with every letter, so they switch at once. Only the surface resizes.
             .animation(nil, value: items)
         }
@@ -160,6 +159,25 @@ struct CommandBarView: View {
         .allowsHitTesting(bar.isOpen)
         .accessibilityHidden(!bar.isOpen)
         .disabled(!bar.isOpen)
+    }
+
+    @ViewBuilder
+    private func rows(_ items: [CommandBarItem], @ViewBuilder row: @escaping (Int, CommandBarItem) -> some View) -> some View {
+        let list = VStack(spacing: 0) { ForEach(Array(items.enumerated()), id: \.element.id) { index, item in row(index, item) } }
+            .padding(Self.padding)
+        if items.count > CommandBar.visible {
+            ScrollViewReader { scroll in
+                ScrollView { list }
+                    .scrollIndicators(.never)
+                    .frame(height: (CGFloat(CommandBar.visible) + 0.5) * Self.rowHeight + Self.padding * 2)
+                    .onChange(of: bar.selection) { _, index in
+                        if let index, items.indices.contains(index) { scroll.scrollTo(items[index].id) }
+                    }
+                    .onChange(of: bar.text) { if let first = items.first { scroll.scrollTo(first.id, anchor: .top) } }
+            }
+        } else {
+            list
+        }
     }
 
     private var placeholder: String {
@@ -216,7 +234,8 @@ struct CommandBarRow: View {
         case .go(let destination): destination.kind == .ask
         case .run(let command): command.feature != nil
         case .openChat: true
-        case .switchTo, .openPage: false
+        case .openSettings(let place): place == .ai
+        case .switchTo, .openPage, .moveToGroup: false
         }
     }
 
@@ -227,6 +246,10 @@ struct CommandBarRow: View {
         case .openPage(let url): SiteIcon(site: url.siteName, size: 16, store: shell.store)
         case .run(let command): symbol(command.symbol)
         case .openChat: symbol(Destination.Kind.ask.symbol)
+        case .openSettings: symbol("gearshape")
+        case .moveToGroup(let id):
+            RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                .fill(Theme.group(shell.store.tabs[group: id]?.color ?? .blue)).frame(width: 10, height: 10)
         }
     }
 

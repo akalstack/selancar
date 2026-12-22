@@ -28,6 +28,8 @@ enum Theme {
     static let input = dynamic(light: 0xFFFFFF, dark: 0x111723)
     /// Behind the active tab.
     static let highlight = dynamic(light: 0xFFFFFF, dark: 0x14213D)
+    /// Behind tabs that are selected together.
+    static let selected = dynamic(light: 0x1F57B8, dark: 0x6DB3FF, lightAlpha: 0.13, darkAlpha: 0.18)
     static let hover = dynamic(light: 0x102A60, dark: 0x96B9FF, lightAlpha: 0.08, darkAlpha: 0.11)
     static let field = dynamic(light: 0x102A60, dark: 0x96B9FF, lightAlpha: 0.06, darkAlpha: 0.08)
     /// The address bar while nobody uses it, on the frame of the window.
@@ -60,6 +62,19 @@ enum Theme {
         dynamic(light: 0xFF5F57, dark: 0xFF5F57), dynamic(light: 0xFEBC2E, dark: 0xFEBC2E),
         dynamic(light: 0x28C840, dark: 0x28C840),
     ]
+
+    static func group(_ color: TabGroup.Color) -> Color {
+        switch color {
+        case .blue: dynamic(light: 0x2F6FD6, dark: 0x78B4FF)
+        case .teal: dynamic(light: 0x13857F, dark: 0x5CCFC5)
+        case .green: dynamic(light: 0x3B8A46, dark: 0x82CF8B)
+        case .yellow: dynamic(light: 0xA9790A, dark: 0xE6C25F)
+        case .orange: dynamic(light: 0xC0621B, dark: 0xF2A56B)
+        case .pink: dynamic(light: 0xC04680, dark: 0xF295BF)
+        case .purple: dynamic(light: 0x7553C4, dark: 0xB69DF5)
+        case .grey: dynamic(light: 0x667288, dark: 0x9AA6BB)
+        }
+    }
 
     static let sidebarRadius: CGFloat = 14
     /// Toolbar buttons follow the corners of the sidebar and the side panel.

@@ -5,6 +5,9 @@ import SelancarCore
 ///
 ///     Selancar --steps "type:how do waves form; enter; wait:2; shot:/tmp/chat.png; quit"
 enum Rehearsal {
+    /// Where the pretend pointer is while it holds something.
+    private static var held = CGPoint.zero
+
     static func startIfRequested(shell: ShellModel, window: BrowserWindow) {
         guard let steps = LaunchOptions.value(after: "--steps") else { return }
         MotionBench.pretendToBeActive(window)
@@ -56,23 +59,66 @@ enum Rehearsal {
         case "tabs": if let tabs = TabLayout(rawValue: value) { shell.look.set(tabs) }
         case "look": if let look = Appearance(rawValue: value) { shell.look.set(look) }
         case "effects": shell.motion.choice = MotionSettings.Choice(rawValue: value) ?? .automatic
-        // The page as it will be below a sidebar that slides over it.
-        case "under":
-            window.stage.addSubview(window.stage.page, positioned: .below, relativeTo: window.stage.sidebar)
-            window.stage.page.frame = window.stage.bounds
-        // Many tabs that sleep, with long and short names. "300"
+        // The pointer goes to the edge of the window and waits, "edge:off" takes it away.
+        case "edge":
+            let strip = window.stage.layout.peekStrip
+            window.stage.pointer(at: value == "off" ? window.stage.layout.page.center : CGPoint(x: strip.midX, y: strip.midY))
+        case "side": if let side = SidebarSide(rawValue: value) { shell.look.set(side) }
+        case "width": shell.finishSidebar(at: CGFloat(Double(value) ?? 240))
+        case "tabsize": if let size = TabSize(rawValue: value) { shell.look.set(size) }
+        // "press:30,80; to:500,300; release" holds something, so a picture can be taken of it.
+        case "press" where numbers.count == 2:
+            held = CGPoint(x: numbers[0], y: numbers[1])
+            MotionBench.mouse(.leftMouseDown, held, in: window)
+        case "to" where numbers.count == 2:
+            let start = held
+            for step in 1...12 {
+                let t = Double(step) / 12
+                let point = CGPoint(x: start.x + (numbers[0] - start.x) * t, y: start.y + (numbers[1] - start.y) * t)
+                MotionBench.mouse(.leftMouseDragged, point, in: window)
+                await pause(0.016)
+            }
+            held = CGPoint(x: numbers[0], y: numbers[1])
+        case "release": MotionBench.mouse(.leftMouseUp, held, in: window)
+        // Tabs by their number in the list: "select:1,2,3", "group:1,2=Work", "split:1,2"
+        case "tab#": if let n = Int(value) { shell.store.select(shortcut: n) }
+        case "select":
+            let outline = shell.store.outline
+            for id in picked(numbers, shell) {
+                if let row = outline.row(of: id), !shell.store.selection.ids.contains(id) {
+                    shell.store.selection.toggle(row, in: outline, active: shell.store.tabs.activeID)
+                }
+            }
+        case "group":
+            let parts = value.split(separator: "=").map(String.init)
+            let ids = picked(parts[0].split(separator: ",").compactMap { Double($0) }, shell)
+            shell.store.arrange { $0.group(ids, name: parts.count > 1 ? parts[1] : "") }
+        // WebKit does not draw a page again while the screen is locked, unless it loads.
+        case "repaint":
+            for id in shell.split?.panes ?? [shell.store.tabs.activeID].compactMap({ $0 }) {
+                shell.store.models[id]?.page?.engine.reload()
+            }
+            await pause(1.2)
+        case "split": shell.openSideBySide(picked(numbers, shell), from: .pointer)
+        case "app": for id in picked(numbers, shell) { shell.toggleApp(id, from: .keyboard) }
+        case "rename": shell.store.renamedGroup = shell.store.tabs.groups.first?.id
+        case "bar": shell.openBar(value == "commands" ? .commands : .address, from: .keyboard)
+        case "options": shell.openSettings(SettingsPlace(rawValue: value))
+        // Many Apps that sleep, with long and short names. "300", or "300 tabs"
         case "many":
-            for index in 0..<(Int(value) ?? 30) {
+            for index in 0..<(value.split(separator: " ").first.flatMap { Int($0) } ?? 30) {
                 let site = ["reef", "tides", "boards", "forecast", "travel"][index % 5]
                 shell.store.addSleeping(
                     URL(string: "https://\(site).example/page/\(index)")!,
                     title: index % 7 == 3
                         ? "Everything about \(site), number \(index), with a title that is much longer than any list has room for"
-                        : "\(site.capitalized) \(index)")
+                        : "\(site.capitalized) \(index)",
+                    asApp: !value.hasSuffix("tabs"))
             }
         case "slow": shell.motion.isSlow = value != "off"
         case "setup": shell.openSetup()
         case "settings": shell.openSettings()
+        case "delete": MotionBench.key("\u{7F}", code: 51, modifiers: [], in: window)
         case "shot", "shotSettings":
             let window = name == "shot" ? window : NSApp.windows.first { $0 !== window && $0.isVisible } ?? window
             let shot = Process()
@@ -96,6 +142,10 @@ enum Rehearsal {
         case "quit": NSApp.terminate(nil)
         default: print("Unknown step: \(name)")
         }
+    }
+
+    private static func picked(_ numbers: [Double], _ shell: ShellModel) -> [TabID] {
+        numbers.compactMap { shell.store.tabs.tabs.indices.contains(Int($0) - 1) ? shell.store.tabs.tabs[Int($0) - 1].id : nil }
     }
 
     private static func pause(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds), tolerance: .zero) }

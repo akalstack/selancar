@@ -14,13 +14,18 @@ final class StageView: NSView, ShellStage {
     private let background: NSView
     private let dragArea = WindowDragView()
     let sidebar: NSView
-    private let tabs: NSView
+    private let sidebarEdge: SidebarEdge
+    let tabs: TabListView
     private let sidebarButton: NSView
     private let navigation: NSView
     /// White behind the new tab and a chat without a page.
     private let paper = SurfaceView(fill: Theme.surface, border: Theme.hairline, radius: Theme.pageRadius)
     private let start: NSView
-    let page: PageHostView
+    let pages: PagesView
+    let ghost: GhostView
+    private let notice: HostView<AnyView>
+    private lazy var holder = PageHolder(shell: shell, stage: self)
+    private lazy var peek = PeekWatch(shell: shell, stage: self)
     let input: InputBarView
     private let glow = GlowView()
     private let bar: HostView<AnyView>
@@ -41,12 +46,15 @@ final class StageView: NSView, ShellStage {
         func host(_ view: some View) -> HostView<AnyView> { HostView(rootView: AnyView(view.stageEnvironment(motion))) }
         background = host(ChromeBackground())
         sidebar = host(SidebarSurface())
-        tabs = host(TabArea(shell: shell))
+        sidebarEdge = SidebarEdge(shell: shell)
+        tabs = TabListView(shell: shell)
+        ghost = GhostView(shell: shell)
+        notice = host(NoticeArea(shell: shell))
         sidebarButton = host(
             IconButton(symbol: "sidebar.left", label: "Show or hide sidebar") { shell.toggleSidebar(from: .pointer) })
         navigation = host(NavigationButtons(shell: shell))
         start = host(StartView(shell: shell))
-        page = PageHostView(shell: shell)
+        pages = PagesView(shell: shell)
         input = InputBarView(shell: shell)
         bar = host(CommandBarView(shell: shell))
         picker = host(PickerView(shell: shell))
@@ -54,11 +62,16 @@ final class StageView: NSView, ShellStage {
         wantsLayer = true
         layer?.cornerCurve = .continuous
 
+        // The sidebar and its tabs lie above the pages, because a hidden sidebar slides out over them.
         for view in [
-            background, dragArea, sidebar, sidebarButton, navigation, paper, page, glow, start, input, tabs, picker, bar,
+            background, dragArea, navigation, paper, pages, glow, start, input, sidebar, sidebarEdge, sidebarButton, tabs,
+            notice, picker, bar, ghost,
         ] {
             addSubview(view)
         }
+        notice.clickArea = { [unowned self] in NoticeArea.frame(in: layout, shell: shell) }
+        shell.store.linkCatcher = holder
+        peek.start()
         bar.clickArea = { [unowned self] in
             shell.bar.isOpen
                 ? CommandBarView.openFrame(in: layout, shell: shell)
@@ -83,7 +96,9 @@ final class StageView: NSView, ShellStage {
 
     // MARK: Arranging
 
-    func arrange(_ spring: LayerSpring?) {
+    func arrange(_ spring: LayerSpring?) { arrange(spring, isLive: false) }
+
+    private func arrange(_ spring: LayerSpring?, isLive: Bool) {
         let old = layout
         layout = shell.layout(in: bounds.size)
         generation += 1
@@ -92,20 +107,26 @@ final class StageView: NSView, ShellStage {
         background.frame = bounds
         bar.frame = bounds
         picker.frame = bounds
+        notice.frame = bounds
+        pages.frame = bounds
         makeOrRemoveChat(spring)
 
         sidebar.isHidden = false
+        sidebarEdge.isHidden = !layout.isSidebarShown
+        sidebarEdge.frame = layout.sidebarEdge
         sidebar.move(to: layout.sidebar, with: spring)
         tabs.move(to: layout.tabArea(contentWidth: tabContentWidth), with: spring)
         sidebarButton.move(to: Self.reach(layout.sidebarButton), with: spring)
-        sidebarButton.isHidden = layout.tabs == .horizontal
+        // Beside the window buttons it stays in view, also in front of a sidebar that slid out.
+        sidebarButton.isHidden = !layout.hasSidebarButton
+        if fades, layout.isSidebarShown, !old.isSidebarShown { [sidebar, tabs].forEach { $0.fadeIn(over: MotionToken.fade) } }
         navigation.move(to: Self.reach(layout.navigation), with: spring)
         assistantButton?.move(to: Self.reach(layout.assistantButton), with: spring)
 
         paper.move(to: layout.card, with: spring)
         paper.isHidden = !(layout.view == .start || (layout.view == .chat && !layout.hasPage))
         arrangeStart(from: old, with: spring)
-        page.arrange(layout, page: shell.tab?.page, with: spring)
+        arrangePages(isLive ? .live : spring.map { .spring($0) } ?? .none)
         chat?.arrange(layout, from: old, with: spring, fades: fades, motion: motion)
         input.arrange(layout, with: spring, fades: fades)
         glow.isReduced = motion.effects == .reduced
@@ -129,13 +150,62 @@ final class StageView: NSView, ShellStage {
 
     /// After a movement: what cannot be seen stops drawing, and the page takes its final size.
     private func rest() {
-        sidebar.isHidden = !layout.isSidebarOpen
-        tabs.isHidden = layout.tabs == .vertical && !layout.isSidebarOpen
+        sidebar.isHidden = !layout.isSidebarShown
+        tabs.isHidden = layout.tabs == .vertical && !layout.isSidebarShown
         start.isHidden = layout.view != .start
         chat?.isHidden = layout.view == .start || (layout.view == .page && !layout.isAssistantOpen)
         input.isHidden = layout.view == .page && !layout.isAssistantOpen
-        page.rest()
+        if holder.item == nil, !isFollowingHand { pages.rest() }
     }
+
+    // MARK: Pages
+
+    var pageArea: CGRect { layout.page }
+
+    func arrangePages(_ movement: PageHostView.Movement) {
+        pages.arrange(layout, preview: holder.preview, movement)
+    }
+
+    /// The pages go back to where they belong after something was held over them.
+    func settlePages() { arrange(motion.layerSpring(.makeRoom)) }
+
+    @discardableResult
+    func hold(_ item: HeldPage, at point: CGPoint) -> Bool {
+        let point = convert(point, from: nil)
+        shell.cancelHold = { [weak self] in self?.holder.cancel() }
+        peek.pointer(at: point)
+        return holder.hold(item, at: point)
+    }
+
+    @discardableResult
+    func letGo(drops: Bool) -> Bool {
+        shell.cancelHold = nil
+        return holder.letGo(drops: drops)
+    }
+
+    func isOverTabs(_ point: CGPoint) -> Bool {
+        switch layout.tabs {
+        case .vertical: layout.isSidebarShown && layout.sidebar.insetBy(dx: -4, dy: -ShellLayout.margin).contains(point)
+        case .horizontal: point.y < layout.tabArea(contentWidth: 0).maxY + 8
+        }
+    }
+
+    private var isFollowingHand = false
+
+    func followHand() {
+        isFollowingHand = true
+        arrange(nil, isLive: true)
+    }
+
+    func finishResizing() {
+        isFollowingHand = false
+        pages.rest()
+    }
+
+    func settlePeek() { peek.settle() }
+
+    /// For looking at the app without a real pointer.
+    func pointer(at point: CGPoint) { peek.pointer(at: point) }
 
     private func arrangeStart(from old: ShellLayout, with spring: LayerSpring?) {
         start.move(to: layout.card, with: spring)
@@ -147,9 +217,7 @@ final class StageView: NSView, ShellStage {
 
     private var tabContentWidth: CGFloat {
         guard layout.tabs == .horizontal else { return 0 }
-        let list = shell.store.tabs
-        return HorizontalTabArrangement(width: layout.tabRowWidth)
-            .frames(pinned: list.pinned.map(\.id), regular: list.regular.map(\.id)).size.width
+        return HorizontalTabArrangement(width: layout.tabRowWidth, size: layout.tabSize).frames(shell.store.outline).size.width
     }
 
     /// The row on top is only as wide as its tabs, so the space beside them still moves the window.
@@ -171,7 +239,7 @@ final class StageView: NSView, ShellStage {
             let button = HostView(rootView: AssistantButton(shell: shell).stageEnvironment(motion))
             button.frame = Self.reach(layout.assistantButton)
             assistantButton = button
-            addSubview(button, positioned: .below, relativeTo: tabs)
+            addSubview(button, positioned: .below, relativeTo: sidebar)
             if spring != nil { button.fadeIn(over: MotionToken.fade) }
         } else if shell.chats == nil, let chat {
             self.chat = nil
@@ -203,6 +271,11 @@ final class StageView: NSView, ShellStage {
 
     func focusPage() { window?.makeFirstResponder(shell.view == .page ? shell.store.activePage?.engine.view : nil) }
 
+    func focusTabs() {
+        tabs.isHidden = false
+        window?.makeFirstResponder(tabs)
+    }
+
     func releaseFocus() { window?.makeFirstResponder(nil) }
 
     /// The list grows out of the corner that touches the input.
@@ -218,7 +291,7 @@ final class StageView: NSView, ShellStage {
 
     /// For measuring: where the large surfaces are on screen right now.
     var framesOnScreen: [String: CGRect] {
-        var frames = ["sidebar": sidebar.frameOnScreen, "page": page.frameOnScreen, "input": input.frameOnScreen]
+        var frames = ["sidebar": sidebar.frameOnScreen, "page": pages.frameOnScreenOfActive, "input": input.frameOnScreen]
         if let chat { frames["chat"] = chat.frameOnScreen }
         return frames
     }

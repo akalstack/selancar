@@ -3,13 +3,23 @@ import SelancarCore
 import SelancarEngine
 import SwiftUI
 
-/// The part of the window that shows the web page. Its layer moves; the page inside is laid out once per
+/// What the SwiftUI parts of a pane follow.
+@Observable
+final class PaneModel {
+    fileprivate(set) var tab: TabID?
+}
+
+/// The part of the window that shows one web page. Its layer moves; the page inside is laid out once per
 /// change, see `PageSizing`.
 final class PageHostView: SurfaceView {
     private let shell: ShellModel
+    let pane = PaneModel()
     /// The page and what lies on it. This slides when a chat makes room.
     private let content = SurfaceView()
     private let overlay: NSView
+    /// Says which page of a split view is active.
+    private let mark = SurfaceView(fill: Theme.accent)
+    let handle: PaneHandle
     private var page: (any PageEngine)?
     private var sizing = PageSizing()
     private let cover = SnapshotView()
@@ -20,38 +30,88 @@ final class PageHostView: SurfaceView {
 
     init(shell: ShellModel) {
         self.shell = shell
-        overlay = HostView(rootView: PageOverlay(shell: shell).stageEnvironment(shell.motion))
+        overlay = HostView(rootView: PageOverlay(shell: shell, pane: pane).stageEnvironment(shell.motion))
+        handle = PaneHandle(shell: shell, pane: pane)
         super.init(fill: Theme.surface, border: Theme.hairline, radius: Theme.pageRadius, clips: true)
         cover.isHidden = true
         content.addSubview(cover)
         content.addSubview(overlay)
         addSubview(content)
+        mark.alphaValue = 0
+        mark.setAccessibilityHidden(true)
+        addSubview(mark)
+        addSubview(handle)
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
 
     // MARK: Moving
 
-    func arrange(_ layout: ShellLayout, page model: PageModel?, with spring: LayerSpring?) {
+    enum Movement {
+        case spring(LayerSpring)
+        /// Something is held, and the pages only show how it would be. They are not laid out for that.
+        case preview(LayerSpring?)
+        /// A hand moves an edge.
+        case live
+        case none
+
+        var spring: LayerSpring? {
+            switch self {
+            case .spring(let spring): spring
+            case .preview(let spring): spring
+            case .live, .none: nil
+            }
+        }
+    }
+
+    /// - Parameters:
+    ///   - rest: The size the page has at the end of the movement.
+    ///   - offset: How far the page waits outside, beside a full chat.
+    func arrange(
+        tab: TabID?, page model: PageModel?, frame: CGRect, rest: CGSize, offset: CGFloat = 0, isHidden hides: Bool,
+        _ movement: Movement
+    ) {
         let isNew = model?.engine !== page
+        if pane.tab != tab { pane.tab = tab }
         show(model)
-        isHidden = model == nil || layout.view == .start
-        move(to: layout.page, with: spring)
+        isHidden = model == nil || hides
+        move(to: frame, with: movement.spring)
 
         if isNew { sizing = PageSizing() }
-        apply(sizing.begin(target: layout.pageRest, isMoving: spring != nil && !isNew))
-        // Beside a full chat the page waits outside, on the left.
-        let x = layout.view == .chat ? -layout.pageRest.width : 0
-        content.move(to: CGRect(origin: CGPoint(x: x, y: 0), size: sizing.size), with: spring)
-        overlay.frame = CGRect(origin: .zero, size: layout.pageRest)
+        switch movement {
+        case .preview where !isNew: break
+        case .live where !isNew: apply(sizing.follow(rest))
+        default:
+            let isMoving = if case .spring = movement { !isNew } else { false }
+            apply(sizing.begin(target: rest, isMoving: isMoving))
+        }
+        content.move(to: CGRect(origin: CGPoint(x: offset, y: 0), size: sizing.size), with: movement.spring)
+        overlay.frame = CGRect(origin: .zero, size: rest)
+        handle.frame = CGRect(
+            x: ((frame.width - PaneHandle.size.width) / 2).rounded(), y: 0, width: PaneHandle.size.width,
+            height: PaneHandle.size.height)
+        mark.frame = CGRect(x: 0, y: 0, width: frame.width, height: 2)
+    }
+
+    /// One page alone has neither a mark nor a handle.
+    func setPart(ofSplit isPart: Bool, isActive: Bool, isMoving: Bool) {
+        handle.isHidden = !isPart
+        handle.isActive = isActive
+        mark.fade(to: isPart && isActive ? 1 : 0, over: isMoving ? MotionToken.fade : nil)
     }
 
     /// The movement is over.
-    func rest() {
-        apply(sizing.end())
-        // Out of sight, unless AI is working on it.
-        if shell.view == .chat, shell.chat?.isRunning != true { isHidden = true }
+    func rest() { apply(sizing.end()) }
+
+    /// Another tab takes this place, or none.
+    func leave() {
+        isHidden = true
+        pane.tab = nil
+        show(nil)
     }
+
+    /// This place is taken, before the page is here.
+    func claim(_ tab: TabID?) { pane.tab = tab }
 
     private func show(_ model: PageModel?) {
         page?.view.isHidden = model?.failure != nil
@@ -66,7 +126,8 @@ final class PageHostView: SurfaceView {
             view.isHidden = model?.failure != nil
             content.addSubview(view, positioned: .below, relativeTo: cover)
         }
-        previous?.view.isHidden = true
+        // Only while it is still here: another part of the window may show it already.
+        if previous?.view.superview === content { previous?.view.isHidden = true }
     }
 
     // MARK: Laying out the page
@@ -172,20 +233,23 @@ private final class SnapshotView: NSView {
 /// What lies on the page: a message when it could not be shown, and the pointer of AI.
 private struct PageOverlay: View {
     let shell: ShellModel
+    let pane: PaneModel
+
+    private var page: PageModel? { pane.tab.flatMap { shell.store.models[$0]?.page } }
 
     var body: some View {
         ZStack {
-            if let page = shell.store.activePage, let failure = page.failure {
+            if let page, let failure = page.failure {
                 FailureView(failure: failure) { page.engine.reload() }
             }
             AIItem(.browsing, "pointer", shell.ai) {
-                if let id = shell.store.tabs.activeID, let presence = shell.chats?.presences[id] {
+                if let id = pane.tab, let presence = shell.chats?.presences[id] {
                     AgentPointer(presence: presence)
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .allowsHitTesting(shell.store.activePage?.failure != nil)
+        .allowsHitTesting(page?.failure != nil)
     }
 }
 

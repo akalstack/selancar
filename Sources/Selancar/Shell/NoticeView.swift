@@ -1,0 +1,108 @@
+import SelancarCore
+import SwiftUI
+
+/// At the bottom of the page: what just happened, with a way back. Tabs on top also offer groups here, because
+/// they have no sidebar with room for it.
+struct NoticeArea: View {
+    let shell: ShellModel
+    private static let height: CGFloat = 44
+
+    static func frame(in layout: ShellLayout, shell: ShellModel) -> CGRect {
+        guard shell.notice != nil || showsSuggestion(shell) else { return .zero }
+        let width = min(440, layout.card.width - 32)
+        return CGRect(x: layout.card.midX - width / 2, y: layout.card.maxY - 16 - height, width: width, height: height)
+    }
+
+    private static func showsSuggestion(_ shell: ShellModel) -> Bool {
+        shell.notice == nil && shell.look.tabs == .horizontal && shell.view == .page && shell.store.suggestion != nil
+    }
+
+    var body: some View {
+        GeometryReader { window in
+            let layout = shell.layout(in: window.size)
+            ZStack {
+                if let notice = shell.notice {
+                    NoticeCard(text: notice.text) {
+                        if let action = notice.action {
+                            NoticeButton(title: action.title, isMain: true) {
+                                shell.closeNotice()
+                                action.run()
+                            }
+                        }
+                    }
+                    .id(notice.id)
+                    .transition(.opacity)
+                } else if Self.showsSuggestion(shell), let suggestion = shell.store.suggestion {
+                    NoticeCard(text: SuggestionCard.question(suggestion)) {
+                        NoticeButton(title: "Not Now", isMain: false) { shell.store.answerSuggestion(false) }
+                        NoticeButton(title: "Group", isMain: true) { shell.store.answerSuggestion(true) }
+                    }
+                    .transition(.opacity)
+                }
+            }
+            .frame(width: max(0, layout.card.width - 32), height: Self.height)
+            .position(x: layout.card.midX, y: layout.card.maxY - 16 - Self.height / 2)
+        }
+    }
+}
+
+private struct NoticeCard<Buttons: View>: View {
+    let text: String
+    @ViewBuilder let buttons: Buttons
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(text).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1).padding(.trailing, 6)
+            buttons
+        }
+        .padding(.leading, 16).padding(.trailing, 8).frame(minHeight: 44)
+        .background(FloatingPanel(shape: RoundedRectangle(cornerRadius: 12, style: .continuous)))
+        .accessibilityElement(children: .contain)
+    }
+}
+
+struct NoticeButton: View {
+    let title: String
+    let isMain: Bool
+    let action: () -> Void
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(title).font(.system(size: 12.5, weight: .medium)).foregroundStyle(isMain ? Theme.accent : Theme.quiet)
+                .fixedSize()
+                .padding(.horizontal, 10).frame(height: 28)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(isHovering ? Theme.hover : Theme.field))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(scale: 0.96))
+        .onHover { isHovering = $0 }
+    }
+}
+
+/// Offers a group at the bottom of the sidebar. It never groups anything by itself.
+struct SuggestionCard: View {
+    let shell: ShellModel
+    let suggestion: TabSuggester.Suggestion
+
+    static func question(_ suggestion: TabSuggester.Suggestion) -> String {
+        "Group \(suggestion.tabs.count) tabs as “\(suggestion.name)”?"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(Self.question(suggestion)).font(.system(size: 12.5)).foregroundStyle(Theme.ink)
+                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 6) {
+                NoticeButton(title: "Group", isMain: true) { shell.store.answerSuggestion(true) }
+                NoticeButton(title: "Not Now", isMain: false) { shell.store.answerSuggestion(false) }
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous).fill(Theme.panel))
+        .background(RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous).fill(Theme.field))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Suggestion")
+    }
+}

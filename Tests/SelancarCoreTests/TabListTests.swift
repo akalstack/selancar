@@ -66,11 +66,13 @@ struct TabListTests {
         list.setPinned(true, ids[1])
         list.close(ids[1])
         #expect(list.canReopen)
-        #expect(list.reopen() == ids[1])
+        let back = list.reopen()
+        #expect(back == [ids[1]])
         #expect(titles(list) == ["b", "a", "c"])
         #expect(list[ids[1]]?.isPinned == true)
         #expect(list.activeID == ids[1])
-        #expect(list.reopen() == nil)
+        let nothing = list.reopen()
+        #expect(nothing.isEmpty)
     }
 
     @Test mutating func `number shortcuts`() {
@@ -127,11 +129,20 @@ struct TabListTests {
 
 struct TabArrangementTests {
     let arrangement = VerticalTabArrangement(width: 220)
-    let ids = (0..<7).map { _ in TabID() }
 
-    @Test func `rows sit below pinned tiles without overlapping`() {
-        let frames = arrangement.frames(pinned: Array(ids[0..<5]), regular: Array(ids[5...]))
-        let rects = ids.compactMap { frames.tabs[$0] } + [frames.newTabButton]
+    private func list(pinned: Int, regular: Int) -> TabList {
+        var list = TabList()
+        for index in 0..<(pinned + regular) {
+            let id = list.open(url: nil, title: "\(index)")
+            if index < pinned { list.setPinned(true, id) }
+        }
+        return list
+    }
+
+    @Test(arguments: TabSize.allCases) func `rows sit below pinned tiles without overlapping`(size: TabSize) {
+        let list = list(pinned: 5, regular: 2)
+        let frames = VerticalTabArrangement(width: 220, size: size).frames(list.outline())
+        let rects = list.tabs.compactMap { frames.tabs[$0.id] } + [frames.newTabButton]
         #expect(rects.count == 8)
         for (index, a) in rects.enumerated() {
             for b in rects[(index + 1)...] { #expect(!a.intersects(b)) }
@@ -139,46 +150,124 @@ struct TabArrangementTests {
         }
     }
 
-    @Test(arguments: [0, 1, 4, 5])
-    func `every resting tab is already in its nearest slot`(pinnedCount: Int) {
-        let pinned = Array(ids[0..<pinnedCount]), regular = Array(ids[pinnedCount...])
-        let frames = arrangement.frames(pinned: pinned, regular: regular)
-        for (index, id) in regular.enumerated() {
-            let rect = frames.tabs[id]!
+    /// Picks up every tab where it rests: it must already be in its own slot, so nothing jumps.
+    private func expectResting(_ list: TabList, _ arrangement: any TabArrangement, _ note: Comment) {
+        let outline = list.outline()
+        let frames = arrangement.frames(outline)
+        for unit in outline.units {
+            let rect = frames.rows[.unit(unit.id)]!
             let slot = arrangement.slot(
-                forCenter: CGPoint(x: rect.midX, y: rect.midY), pinnedCount: pinnedCount, regularCount: regular.count - 1)
-            #expect(slot == TabSlot(isPinned: false, index: min(index, regular.count - 1)))
+                for: rect, in: list.outline(without: Set(unit.tabs)), current: list.slot(of: unit.id), isGroup: false)
+            #expect(slot == list.slot(of: unit.id), note)
         }
-        for (index, id) in pinned.enumerated() where pinnedCount > 1 {
-            let rect = frames.tabs[id]!
-            // The dragged tile is left out of the count, so only slots on the same line are comparable.
-            guard pinnedCount <= 4 else { continue }
-            let slot = arrangement.slot(
-                forCenter: CGPoint(x: rect.midX, y: rect.midY), pinnedCount: pinnedCount - 1, regularCount: regular.count)
-            #expect(slot == TabSlot(isPinned: true, index: index))
+        for group in list.groups {
+            let folded = list.outline(foldedForDrag: group.id)
+            let rect = arrangement.frames(folded).rows[.group(group.id)]!
+            let slot = arrangement.slot(for: rect, in: list.outline(withoutGroup: group.id), current: nil, isGroup: true)
+            var moved = list
+            moved.move(group.id, to: slot.index)
+            #expect(slot.section == .list && moved == list, note)
         }
+    }
+
+    @Test(arguments: [0, 1, 4], TabSize.allCases)
+    func `everything at rest is already in its nearest slot`(pinned: Int, size: TabSize) {
+        var list = list(pinned: pinned, regular: 9)
+        let ids = list.regular.map(\.id)
+        let layouts: [any TabArrangement] = [
+            VerticalTabArrangement(width: 220, size: size), HorizontalTabArrangement(width: 2400, size: size),
+        ]
+        for each in layouts { expectResting(list, each, "loose tabs") }
+        list.group([ids[1], ids[2], ids[3]])
+        list.group([ids[4], ids[5]])
+        list.openSideBySide([ids[6], ids[7]])
+        list.select(ids[8])
+        for each in layouts { expectResting(list, each, "two groups side by side, and a split view") }
+        list.setFolded(true, list.groups[0].id)
+        for each in layouts { expectResting(list, each, "a folded group") }
+    }
+
+    @Test func `a group has a place inside at its end, and one below it`() throws {
+        var list = list(pinned: 0, regular: 5)
+        let ids = list.tabs.map(\.id)
+        let group = list.group([ids[1], ids[2]])!
+        let outline = list.outline(without: [ids[4]])
+        let last = arrangement.frames(outline).tabs[ids[2]]!
+        func slot(_ distance: CGFloat, from current: TabSlot) -> TabSlot {
+            arrangement.slot(for: last.offsetBy(dx: 0, dy: distance), in: outline, current: current, isGroup: false)
+        }
+        let inside = TabSlot(.group(group), 2), below = TabSlot(.list, 2)
+        #expect(slot(0, from: inside) == TabSlot(.group(group), 1))
+        #expect(slot(40, from: inside) == inside && slot(48, from: inside) == inside, "it stays inside")
+        #expect(slot(58, from: inside) == below, "until it is pulled out")
+        #expect(slot(44, from: below) == below && slot(36, from: below) == below, "it stays below")
+        #expect(slot(28, from: below) == inside, "until it is pulled in")
+        #expect(slot(90, from: below) == TabSlot(.list, 3))
+    }
+
+    @Test func `dropping on a folded group puts a tab into it`() throws {
+        var list = list(pinned: 0, regular: 5)
+        let ids = list.tabs.map(\.id)
+        let group = list.group([ids[1], ids[2]])!
+        list.setFolded(true, group)
+        let outline = list.outline(without: [ids[4]])
+        let heading = arrangement.frames(outline).rows[.group(group)]!
+        let slot = arrangement.slot(
+            for: heading.offsetBy(dx: 0, dy: 18), in: outline, current: list.slot(of: ids[4]), isGroup: false)
+        #expect(slot.section == .group(group))
+        list.move([ids[4]], to: slot)
+        #expect(list.tabs(in: group) == [ids[1], ids[2], ids[4]])
+    }
+
+    @Test func `the field of a group holds its rows and nothing else`() throws {
+        var list = list(pinned: 1, regular: 6)
+        let ids = list.regular.map(\.id)
+        let group = list.group([ids[1], ids[2]])!
+        for each in [arrangement as any TabArrangement, HorizontalTabArrangement(width: 1400)] {
+            let frames = each.frames(list.outline())
+            let field = frames.groups[group]!
+            for id in ids {
+                let isInside = field.contains(frames.tabs[id]!)
+                #expect(isInside == [ids[1], ids[2]].contains(id))
+                #expect(isInside || !field.intersects(frames.tabs[id]!))
+            }
+        }
+    }
+
+    @Test func `the pages of a split view share one row`() {
+        var list = list(pinned: 0, regular: 6)
+        let ids = list.tabs.map(\.id)
+        list.openSideBySide(Array(ids[1...4]))
+        let frames = arrangement.frames(list.outline())
+        let row = frames.rows[.unit(ids[1])]!
+        #expect(row.height == arrangement.rowHeight)
+        let parts = ids[1...4].map { frames.tabs[$0]! }
+        #expect(parts.reduce(CGRect.null) { $0.union($1) } == row)
+        list.setPinned(true, ids[1])
+        let tile = arrangement.frames(list.outline())
+        #expect(ids[1...4].allSatisfy { tile.rows[.unit(ids[1])]!.contains(tile.tabs[$0]!) })
     }
 
     @Test func `pulling a row above the list pins it`() {
-        let slot = arrangement.slot(forCenter: CGPoint(x: 100, y: -5), pinnedCount: 0, regularCount: 3)
-        #expect(slot == TabSlot(isPinned: true, index: 0))
+        let slot = arrangement.slot(
+            for: CGRect(x: 0, y: -23, width: 220, height: 36), in: list(pinned: 0, regular: 3).outline(), current: nil,
+            isGroup: false)
+        #expect(slot == TabSlot(.pinned, 0))
     }
 
     @Test(arguments: [0, 1, 4], [400.0, 900, 2000])
-    func `tabs on top do not overlap and know their slot`(pinnedCount: Int, width: Double) {
+    func `tabs on top do not overlap and know their slot`(pinned: Int, width: Double) {
         let row = HorizontalTabArrangement(width: width)
-        let pinned = Array(ids[0..<pinnedCount]), regular = Array(ids[pinnedCount...])
-        let frames = row.frames(pinned: pinned, regular: regular)
-        let rects = ids.compactMap { frames.tabs[$0] } + [frames.newTabButton]
-        #expect(rects.count == ids.count + 1)
+        let list = list(pinned: pinned, regular: 7 - pinned)
+        let frames = row.frames(list.outline())
+        let rects = list.tabs.compactMap { frames.tabs[$0.id] } + [frames.newTabButton]
+        #expect(rects.count == 8)
         for (a, b) in zip(rects, rects.dropFirst()) { #expect(a.maxX < b.minX) }
-        for (index, id) in regular.enumerated() {
-            let rect = frames.tabs[id]!
-            let slot = row.slot(
-                forCenter: CGPoint(x: rect.midX, y: rect.midY), pinnedCount: pinnedCount, regularCount: regular.count - 1)
-            #expect(slot == TabSlot(isPinned: false, index: index))
-        }
-        #expect(row.slot(forCenter: CGPoint(x: -5, y: 10), pinnedCount: 0, regularCount: 3) == TabSlot(isPinned: true, index: 0))
+        expectResting(list, row, "tabs on top")
+        let left = row.slot(
+            for: CGRect(x: -80, y: 0, width: 150, height: 34), in: self.list(pinned: 0, regular: 3).outline(), current: nil,
+            isGroup: false)
+        #expect(left == TabSlot(.pinned, 0))
     }
 
     @Test func `rubber band is exact inside and never runs away`() {

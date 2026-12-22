@@ -1,0 +1,314 @@
+import AppKit
+import SelancarCore
+import SelancarEngine
+import SwiftUI
+
+/// What is held over the pages.
+enum HeldPage: Equatable {
+    case tabs([TabID])
+    case link(URL)
+    /// A page of the split view in view, by its handle.
+    case pane(TabID)
+}
+
+/// Follows something that is held over the pages. They make room for it while it is still held, and letting go
+/// only makes that real.
+final class PageHolder {
+    /// Stands for a link that has no tab yet.
+    private static let linkTab = TabID()
+
+    private let shell: ShellModel
+    private unowned let stage: StageView
+    private(set) var item: HeldPage?
+    private(set) var preview: SplitPreview?
+    /// The pages before anything made room.
+    private var panes: [TabID: CGRect] = [:]
+    /// The tab to go back to when it is cancelled. Set when a held tab had to leave the view.
+    private var returnsTo: TabID?
+    private var isOverList = false
+    /// Escape was pressed. What the hand still does until it lets go means nothing.
+    private var isCancelled = false
+    private var didSay = false
+
+    init(shell: ShellModel, stage: StageView) {
+        self.shell = shell
+        self.stage = stage
+    }
+
+    private var store: BrowserStore { shell.store }
+
+    /// - Returns: False when the page does not take it here, so a link still reaches the website.
+    func hold(_ item: HeldPage, at point: CGPoint) -> Bool {
+        if isCancelled { return false }
+        if self.item != item { begin(item) }
+        stage.ghost.show(item, at: point, motion: shell.motion)
+
+        let area = stage.layout.page
+        var next: SplitPreview?
+        isOverList = false
+        if case .pane = item, stage.isOverTabs(point) {
+            isOverList = true
+        } else if shell.view == .page, area.contains(point), !panes.isEmpty {
+            let current = preview.map { ($0.drop, $0.landing) }
+            let isPane = if case .pane = item { true } else { false }
+            if let drop = SplitDrop.target(at: point, panes: panes, current: current, allowsSwap: isPane) {
+                next = make(drop, item, in: area)
+            }
+        }
+        if next != preview {
+            preview = next
+            let spring = shell.motion.layerSpring(.makeRoom)
+            stage.arrangePages(.preview(spring))
+            stage.pages.showLanding(next?.landing, with: spring)
+        }
+        stage.ghost.isOverTarget = preview != nil || isOverList
+        return preview != nil
+    }
+
+    private func begin(_ item: HeldPage) {
+        self.item = item
+        didSay = false
+        returnsTo = nil
+        if case .tabs(let ids) = item, let active = store.tabs.activeID, ids.contains(active) {
+            // The held tab was in view. Below it is the page the person came from.
+            let base = store.recentIDs.first {
+                !ids.contains($0) && store.models[$0]?.place.view == .page && store.tabs[$0] != nil
+            }
+            if let base {
+                returnsTo = active
+                store.select(base, from: .keyboard)
+            }
+        }
+        panes = shell.view == .page ? paneFrames() : [:]
+    }
+
+    private func paneFrames() -> [TabID: CGRect] {
+        let area = stage.layout.page
+        if let split = shell.splitInView(in: area.size) { return split.frames(in: area) }
+        return store.tabs.activeID.map { [$0: area] } ?? [:]
+    }
+
+    private func make(_ drop: SplitDrop, _ item: HeldPage, in area: CGRect) -> SplitPreview? {
+        let layout: SplitLayout?
+        let held: [TabID]
+        switch (item, drop) {
+        case (.tabs(let ids), .beside(let target, let edge)):
+            guard !ids.contains(target), ids.allSatisfy({ store.models[$0]?.place.view == .page }) else { return nil }
+            held = ids
+            layout = store.tabs.splitting(ids, edge, of: target)
+            if layout == nil { say("Up to four pages fit side by side") }
+        case (.link, .beside(let target, let edge)):
+            held = [Self.linkTab]
+            var next = store.tabs.split(of: target) ?? SplitLayout([target])
+            let fits = next.insert(Self.linkTab, edge, of: target)
+            layout = fits ? next : nil
+            if !fits { say("Up to four pages fit side by side") }
+        case (.pane(let id), .beside(let target, let edge)):
+            held = [id]
+            guard target != id, var next = store.tabs.split(of: id) else { return nil }
+            next.move(id, edge, of: target)
+            layout = next
+        case (.pane(let id), .swap(let target)):
+            held = [id]
+            guard target != id, var next = store.tabs.split(of: id) else { return nil }
+            next.swap(id, target)
+            layout = next
+        case (_, .swap): return nil
+        }
+        guard let layout else { return nil }
+        guard layout.fits(in: area.size) else {
+            say(ShellModel.tooNarrow(layout.panes.count))
+            return nil
+        }
+        let fitted = layout.fitted(in: area.size)
+        let frames = fitted.frames(in: area)
+        let landing = held.compactMap { frames[$0] }.reduce(CGRect.null) { $0.union($1) }
+        return SplitPreview(drop: drop, layout: fitted, held: Set(held), landing: landing)
+    }
+
+    /// Once for each time something is held.
+    private func say(_ text: String) {
+        guard !didSay else { return }
+        didSay = true
+        shell.notify(Notice(text: text))
+    }
+
+    /// - Parameter drops: False puts everything back.
+    /// - Returns: Whether something changed.
+    @discardableResult
+    func letGo(drops: Bool) -> Bool {
+        isCancelled = false
+        guard let item else { return false }
+        let done = preview, wasOverList = isOverList, returnsTo = returnsTo
+        self.item = nil
+        preview = nil
+        isOverList = false
+        self.returnsTo = nil
+        stage.pages.showLanding(nil, with: nil)
+        stage.ghost.hide(into: drops ? done?.landing : nil)
+
+        guard drops else {
+            stage.settlePages()
+            if let returnsTo { store.select(returnsTo, from: .keyboard) }
+            return false
+        }
+        if wasOverList, case .pane(let id) = item {
+            shell.takeOut(id, from: .pointer)
+            return true
+        }
+        guard let done else {
+            stage.settlePages()
+            if let returnsTo { store.select(returnsTo, from: .keyboard) }
+            return false
+        }
+        switch (item, done.drop) {
+        case (.tabs(let ids), .beside(let target, let edge)):
+            store.arrange { $0.split(ids, edge, of: target) }
+            shell.showSplit(activating: returnsTo.flatMap { ids.contains($0) ? $0 : nil } ?? ids[0])
+        case (.link(let url), .beside(let target, let edge)):
+            let id = store.open(url, activate: false, opener: target, from: .pointer)
+            store.arrange { $0.split([id], edge, of: target) }
+            shell.showSplit(activating: id)
+        case (.pane(let id), _):
+            store.arrange { $0.setLayout(done.layout) }
+            shell.showSplit(activating: id)
+        default: break
+        }
+        return true
+    }
+}
+
+extension PageHolder {
+    func cancel() {
+        guard item != nil else { return }
+        letGo(drops: false)
+        isCancelled = true
+    }
+}
+
+extension PageHolder: PageLinkCatcher {
+    func holdLink(_ url: URL, over page: any PageEngine, at point: NSPoint) -> Bool {
+        hold(.link(url), at: stage.convert(point, from: nil))
+    }
+
+    func releaseLink() {
+        // Also after Escape, so the next link can be held.
+        if case .link = item { letGo(drops: false) } else if item == nil { isCancelled = false }
+    }
+
+    func dropLink() -> Bool {
+        guard case .link = item, preview != nil else { return false }
+        return letGo(drops: true)
+    }
+}
+
+// MARK: - Ghost
+
+/// The card that follows the pointer outside the tab list. A layer of its own, so it is exactly where the hand is.
+final class GhostView: NSView {
+    @Observable
+    final class Model {
+        var item: HeldPage?
+        var isOverTarget = false
+    }
+
+    private let model = Model()
+    private let host: NSView
+    private static let size = CGSize(width: 210, height: 36)
+    var isOverTarget: Bool {
+        get { model.isOverTarget }
+        set { if model.isOverTarget != newValue { model.isOverTarget = newValue } }
+    }
+
+    init(shell: ShellModel) {
+        host = HostView(rootView: GhostCard(shell: shell, model: model).stageEnvironment(shell.motion))
+        super.init(frame: CGRect(origin: .zero, size: CGSize(width: Self.size.width + 40, height: Self.size.height + 40)))
+        wantsLayer = true
+        host.frame = bounds
+        addSubview(host)
+        isHidden = true
+        setAccessibilityHidden(true)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func show(_ item: HeldPage, at point: CGPoint, motion: MotionSettings) {
+        if model.item != item { model.item = item }
+        // Never outside the window, where it would be cut off at the pointer.
+        let room = superview?.bounds.width ?? .infinity
+        let origin = CGPoint(x: min(max(point.x - 34, -12), room - frame.width + 12), y: point.y - 38)
+        if isHidden || alphaValue == 0 {
+            stopMoving()
+            isHidden = false
+            alphaValue = 1
+            setFrameOrigin(origin)
+            pop(from: 0.94, at: CGPoint(x: 34, y: 38), with: motion.layerSpring(.pressUp), fade: 0.08)
+        } else {
+            setFrameOrigin(origin)
+        }
+    }
+
+    /// It fades where it was let go.
+    func hide(into landing: CGRect?) {
+        guard !isHidden else { return }
+        fade(to: 0, over: 0.12)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.13) { [weak self] in
+            guard let self, alphaValue == 0 else { return }
+            isHidden = true
+            model.item = nil
+        }
+    }
+
+    private struct GhostCard: View {
+        let shell: ShellModel
+        let model: Model
+
+        var body: some View {
+            let tabs = tabs
+            let shape = RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous)
+            HStack(spacing: 8) {
+                if let id = tabs.first {
+                    TabIcon(shell: shell, id: id, name: shell.store.tabs[id]?.url?.siteName ?? "", size: 16)
+                } else {
+                    Image(systemName: "link").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
+                }
+                Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
+                Spacer(minLength: 0)
+                if tabs.count > 1 { CountBadge(count: tabs.count) }
+            }
+            .padding(.horizontal, 10)
+            .frame(width: GhostView.size.width, height: GhostView.size.height)
+            .background(FloatingPanel(shape: shape))
+            .opacity(model.isOverTarget ? 1 : 0.86)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+
+        private var tabs: [TabID] {
+            switch model.item {
+            case .tabs(let ids): ids
+            case .pane(let id): [id]
+            case .link, nil: []
+            }
+        }
+
+        private var title: String {
+            if case .link(let url) = model.item { return url.shortAddress }
+            return tabs.first.flatMap { shell.store.tabs[$0]?.displayTitle } ?? ""
+        }
+    }
+}
+
+/// How many tabs are held together.
+struct CountBadge: View {
+    let count: Int
+
+    var body: some View {
+        Text("\(count)").font(.system(size: 11, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.onAccent)
+            .padding(.horizontal, 6).frame(minWidth: 18, minHeight: 18)
+            .background(Capsule().fill(Theme.accent))
+            .fixedSize()
+    }
+}

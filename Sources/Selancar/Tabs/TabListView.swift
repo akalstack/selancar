@@ -1,0 +1,170 @@
+import AppKit
+import SelancarCore
+import SwiftUI
+
+/// Holds the tab list. SwiftUI draws it; this takes the keyboard for it, and links that are dropped on it.
+final class TabListView: NSView {
+    private let shell: ShellModel
+    private let host: NSView
+    private var store: BrowserStore { shell.store }
+
+    init(shell: ShellModel) {
+        self.shell = shell
+        host = HostView(rootView: TabArea(shell: shell).stageEnvironment(shell.motion))
+        super.init(frame: .zero)
+        wantsLayer = true
+        addSubview(host)
+        registerForDraggedTypes([.URL, .string])
+        setAccessibilityElement(true)
+        setAccessibilityRole(.list)
+        setAccessibilityLabel("Tabs")
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    override var isFlipped: Bool { true }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        host.frame = bounds
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        return hit === self ? nil : hit
+    }
+
+    // MARK: Keyboard
+
+    override var acceptsFirstResponder: Bool { true }
+
+    override func becomeFirstResponder() -> Bool {
+        store.selection.beginKeyboard(in: store.outline, active: store.tabs.activeID)
+        store.showsCursor = true
+        return true
+    }
+
+    override func resignFirstResponder() -> Bool {
+        store.selection.endKeyboard()
+        shell.stage?.settlePeek()
+        return true
+    }
+
+    override func selectAll(_ sender: Any?) { store.selection.selectAll(in: store.outline) }
+
+    override func keyDown(with event: NSEvent) {
+        store.showsCursor = true
+        let flags = event.modifierFlags
+        let isVertical = shell.look.tabs == .vertical
+        switch event.specialKey {
+        case .upArrow, .leftArrow:
+            move(
+                by: flags.contains(.command) ? -100_000 : event.specialKey == .upArrow || !isVertical ? -1 : 0, flags, folds: true
+            )
+        case .downArrow, .rightArrow:
+            move(
+                by: flags.contains(.command) ? 100_000 : event.specialKey == .downArrow || !isVertical ? 1 : 0, flags,
+                folds: false)
+        case .home: move(by: -100_000, flags, folds: nil)
+        case .end: move(by: 100_000, flags, folds: nil)
+        case .carriageReturn, .enter: shell.openCursor()
+        case .delete, .deleteForward: closeChosen()
+        case .tab, .backTab: shell.focusForView()
+        default:
+            switch event.characters {
+            case " ": toggle()
+            case "\u{1B}":
+                if store.selection.isEmpty { shell.focusForView() } else { store.selection.clear() }
+            default: super.keyDown(with: event)
+            }
+        }
+    }
+
+    /// - Parameter folds: Left and right in the sidebar close and open a group.
+    private func move(by offset: Int, _ flags: NSEvent.ModifierFlags, folds: Bool?) {
+        if offset == 0 {
+            if let folds, let id = shell.chosenGroupAtCursor, store.tabs[group: id]?.isFolded == !folds {
+                shell.toggleFold(id, from: .keyboard)
+            }
+            return
+        }
+        if flags.contains(.option) {
+            let ids = shell.cursorTabs
+            store.arrange(from: .keyboard) { $0.shift(ids, by: offset < 0 ? -1 : 1) }
+            if let id = ids.first, let row = store.outline.row(of: id) { store.selection.point(at: row) }
+            return
+        }
+        store.selection.moveCursor(by: offset, extending: flags.contains(.shift), in: store.outline, active: store.tabs.activeID)
+        if let text = shell.cursorDescription { shell.announce(text) }
+    }
+
+    private func toggle() {
+        guard let row = store.selection.cursor else { return }
+        store.selection.toggle(row, in: store.outline, active: store.tabs.activeID)
+        shell.announce("\(store.selection.ids.count) selected")
+    }
+
+    private func closeChosen() {
+        let rows = store.outline.rowIDs
+        let index = store.selection.cursor.flatMap(rows.firstIndex)
+        shell.closeTabs(shell.cursorTabs, from: .keyboard)
+        // The keyboard stays in the list, on what took the place.
+        let next = store.outline.rowIDs
+        window?.makeFirstResponder(self)
+        if let index, !next.isEmpty { store.selection.point(at: next[min(index, next.count - 1)]) }
+    }
+
+    // MARK: Links
+
+    private func address(_ info: any NSDraggingInfo) -> URL? {
+        if let url = NSURL(from: info.draggingPasteboard) as URL?, url.scheme?.hasPrefix("http") == true { return url }
+        guard let text = info.draggingPasteboard.string(forType: .string) else { return nil }
+        if case .address(let url)? = AddressInput(text) { return url }
+        return nil
+    }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        guard address(sender) != nil else { return [] }
+        store.isLinkOverList = true
+        return .copy
+    }
+
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) { store.isLinkOverList = false }
+    override func draggingEnded(_ sender: any NSDraggingInfo) { store.isLinkOverList = false }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        guard let url = address(sender) else { return false }
+        store.open(url, activate: false, from: .pointer)
+        return true
+    }
+}
+
+extension ShellModel {
+    /// What Delete and Option with an arrow are about: the selection, or the row of the arrow keys.
+    var cursorTabs: [TabID] {
+        if !store.selection.isEmpty { return store.inOrder(store.selection.ids) }
+        return store.selection.cursor.map { store.outline.tabs(of: $0) } ?? []
+    }
+
+    var chosenGroupAtCursor: TabGroup.ID? {
+        switch store.selection.cursor {
+        case .group(let id): id
+        case .unit(let id): store.tabs[id]?.groupID
+        default: nil
+        }
+    }
+
+    /// What VoiceOver says when the arrow keys reach a row.
+    var cursorDescription: String? {
+        switch store.selection.cursor {
+        case .unit(let id):
+            store.outline.tabs(of: .unit(id)).compactMap { store.tabs[$0]?.displayTitle }.joined(
+                separator: ", side by side with ")
+                + (store.selection.ids.count > 1 ? ", \(store.selection.ids.count) selected" : "")
+        case .group(let id): store.tabs[group: id].map { "Group \($0.displayName), \($0.isFolded ? "folded" : "open")" }
+        case .newTab: "New Tab"
+        case .earlier: "Earlier"
+        case nil: nil
+        }
+    }
+}

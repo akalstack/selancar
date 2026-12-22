@@ -64,7 +64,8 @@ struct AIOffTests {
                 case .run(let command): command.feature == nil ? nil : command.title
                 case .openChat: item.title
                 case .go(let destination): destination.kind == .ask ? destination.kind.title : nil
-                case .switchTo, .openPage: nil
+                case .openSettings(let place): place == .ai ? place.title : nil
+                case .switchTo, .openPage, .moveToGroup: nil
                 }
             }
         }
@@ -215,7 +216,7 @@ struct AIOffTests {
 
     private static func titles(in menu: NSMenu) -> [String] { menu.items.flatMap { [$0.title] + ($0.submenu.map(titles) ?? []) } }
 
-    private static func press(_ key: String, _ modifiers: NSEvent.ModifierFlags) -> NSEvent {
+    static func press(_ key: String, _ modifiers: NSEvent.ModifierFlags) -> NSEvent {
         NSEvent.keyEvent(
             with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0, context: nil,
             characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: 0)!
@@ -223,14 +224,17 @@ struct AIOffTests {
 }
 
 /// Pages without content.
-private struct BlankEngine: BrowserEngine {
+struct BlankEngine: BrowserEngine {
     func makePage() -> any PageEngine { BlankPage() }
 }
 
-private final class BlankPage: PageEngine {
+final class BlankPage: PageEngine {
     let view = NSView()
     private(set) var state = PageState()
     weak var delegate: (any PageEngineDelegate)?
+    weak var linkCatcher: (any PageLinkCatcher)?
+    var activityNow = PageActivity()
+    func activity() async -> PageActivity { activityNow }
 
     func load(_ url: URL) {
         state.url = url

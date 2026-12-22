@@ -16,8 +16,8 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             menu.addItem(
                 withTitle: "About Selancar", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
             menu.addItem(.separator())
-            command(.settings, "Settings…", ",", in: menu)
-            command(.setup, "Show Setup Again…", "", in: menu)
+            command(.settings, "Settings…", in: menu)
+            command(.setup, "Show Setup Again…", in: menu)
             menu.addItem(.separator())
             menu.addItem(withTitle: "Hide Selancar", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
             let others = menu.addItem(
@@ -27,19 +27,9 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             menu.addItem(withTitle: "Quit Selancar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         }
         add("File", to: main) { menu in
-            command(.newTab, "New Tab", "t", in: menu)
-            item("Open Address…", "l", in: menu) { $0.openBar(.address, from: .keyboard) }
-            item("Commands…", "p", [.command, .shift], in: menu) { $0.openBar(.commands, from: .keyboard) }
+            for name in [BrowserCommand.newTab, .openAddress, .openCommands] { command(name, in: menu) }
             menu.addItem(.separator())
-            item("Close Tab", "w", in: menu) { shell in
-                // With no tab left, the same shortcut closes the window.
-                if shell.store.tabs.active == nil {
-                    NSApp.keyWindow?.performClose(nil)
-                } else {
-                    shell.perform(.closeTab, from: .keyboard)
-                }
-            }
-            command(.reopenTab, "Reopen Closed Tab", "t", [.command, .shift], in: menu)
+            for name in [BrowserCommand.closeTab, .closeOtherTabs, .reopenTab] { command(name, in: menu) }
         }
         add("Edit", to: main) { menu in
             menu.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
@@ -50,14 +40,14 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             menu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
             menu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
             menu.addItem(.separator())
-            command(.copyAddress, "Copy Address", "c", [.command, .shift], in: menu)
+            command(.copyAddress, in: menu)
         }
         add("View", to: main) { menu in
-            command(.toggleSidebar, "Show or Hide Sidebar", "s", in: menu)
+            for name in [BrowserCommand.toggleSidebar, .switchSidebarSide, .toggleTabLayout, .toggleTabSize] {
+                command(name, in: menu)
+            }
             menu.addItem(.separator())
-            command(.back, "Back", "[", in: menu)
-            command(.forward, "Forward", "]", in: menu)
-            command(.reload, "Reload Page", "r", in: menu)
+            for name in [BrowserCommand.back, .forward, .reload] { command(name, in: menu) }
             menu.addItem(.separator())
             item("Slow Motion", "m", [.command, .option], in: menu) { $0.motion.isSlow.toggle() }
             menu.addItem(withTitle: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
@@ -65,10 +55,7 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         }
         if shell.ai.isOn(.chat) {
             add("Chat", to: main) { menu in
-                command(.toggleAssistant, "Open or Close AI Panel", "e", in: menu)
-                command(.toggleFullChat, "Switch Between Chat and Page", "e", [.command, .shift], in: menu)
-                command(.newChat, "New Chat", "n", [.command, .option], in: menu)
-                command(.stopAnswer, "Stop AI", ".", in: menu)
+                for name in [BrowserCommand.toggleAssistant, .toggleFullChat, .newChat, .stopAnswer] { command(name, in: menu) }
                 menu.addItem(.separator())
                 let recent = NSMenu(title: "Recent Chats")
                 recent.delegate = self
@@ -76,14 +63,22 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             }
         }
         add("Tabs", to: main) { menu in
-            command(.togglePin, "Pin or Unpin Tab", "d", [.command, .shift], in: menu)
+            for name in [BrowserCommand.nextTab, .previousTab, .focusTabs] { command(name, in: menu) }
             menu.addItem(.separator())
-            item("Next Tab", "\t", [.control], in: menu) { $0.store.selectNeighbor(offset: 1) }
-            item("Previous Tab", "\t", [.control, .shift], in: menu) { $0.store.selectNeighbor(offset: -1) }
+            for name in [BrowserCommand.togglePin, .toggleApp, .moveTabUp, .moveTabDown] { command(name, in: menu) }
+            menu.addItem(.separator())
+            for name in [BrowserCommand.groupTabs, .ungroupTabs, .nameGroup, .foldGroup] { command(name, in: menu) }
             menu.addItem(.separator())
             for number in 1...9 {
                 item(number == 9 ? "Last Tab" : "Tab \(number)", "\(number)", in: menu) { $0.store.select(shortcut: number) }
             }
+        }
+        add("Split", to: main) { menu in
+            for name in [BrowserCommand.splitView, .separatePages] { command(name, in: menu) }
+            menu.addItem(.separator())
+            for name in [BrowserCommand.movePageLeft, .movePageRight, .movePageUp, .movePageDown] { command(name, in: menu) }
+            menu.addItem(.separator())
+            for name in [BrowserCommand.widenPage, .narrowPage, .equalPages] { command(name, in: menu) }
         }
         add("Window", to: main) { menu in
             menu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
@@ -113,11 +108,13 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         return item
     }
 
-    private func command(
-        _ command: BrowserCommand, _ title: String, _ key: String,
-        _ modifiers: NSEvent.ModifierFlags = .command, in menu: NSMenu
-    ) {
-        item(title, key, modifiers, in: menu) { $0.perform(command, from: .keyboard) }.representedObject = command.rawValue
+    /// The keys are the ones the person chose.
+    private func command(_ command: BrowserCommand, _ title: String? = nil, in menu: NSMenu) {
+        let shortcut = shell.look.shortcuts[command]
+        item(title ?? command.title, shortcut?.menuKey ?? "", shortcut?.menuModifiers ?? [], in: menu) {
+            $0.perform(command, from: .keyboard)
+        }
+        .representedObject = command.rawValue
     }
 
     @objc private func choose(_ item: NSMenuItem) { actions.first { $0.item === item }?.run() }
@@ -125,14 +122,17 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
     /// Runs a browser shortcut without going through the menu bar. The menu bar flashes its title for
     /// every shortcut and holds up the next frames by about 100 ms while it does.
     func handleShortcut(_ event: NSEvent) -> Bool {
-        let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
-        // Shift and Tab arrives as its own character.
-        guard let key = event.charactersIgnoringModifiers?.lowercased().replacingOccurrences(of: "\u{19}", with: "\t"),
-            !key.isEmpty
-        else { return false }
+        guard let shortcut = Shortcut(event: event) else { return false }
+        if let command = shell.look.shortcuts.command(for: shortcut) {
+            // What is turned off does not exist, and its keys belong to the page.
+            if let feature = command.feature, !shell.ai.isOn(feature) { return false }
+            shell.perform(command, from: .keyboard)
+            return true
+        }
         guard
             let action = actions.first(where: {
-                $0.item.keyEquivalent == key && $0.item.keyEquivalentModifierMask == modifiers
+                $0.item.representedObject == nil && $0.item.keyEquivalent == shortcut.menuKey
+                    && $0.item.keyEquivalentModifierMask == shortcut.menuModifiers
             })
         else { return false }
         if validateMenuItem(action.item) { action.run() }
@@ -152,5 +152,47 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             return !shell.isInSetup
         }
         return shell.isAvailable(command)
+    }
+}
+
+// MARK: - Keys
+
+extension Shortcut {
+    /// The keys without a character, as events and menus write them.
+    private static let special: [String: Int] = [
+        "left": NSLeftArrowFunctionKey, "right": NSRightArrowFunctionKey, "up": NSUpArrowFunctionKey,
+        "down": NSDownArrowFunctionKey,
+        "home": NSHomeFunctionKey, "end": NSEndFunctionKey, "pageup": NSPageUpFunctionKey, "pagedown": NSPageDownFunctionKey,
+        "tab": 9, "return": 13, "space": 32, "delete": 127,
+    ]
+
+    init?(event: NSEvent) {
+        guard var key = event.charactersIgnoringModifiers?.lowercased(), let first = key.unicodeScalars.first else { return nil }
+        if key == "\u{19}" {
+            // Shift and Tab arrives as its own character.
+            key = "\t"
+        } else if event.modifierFlags.contains(.shift), first.value > 32, first.value < 0xF700, !first.properties.isAlphabetic,
+            let plain = event.characters(byApplyingModifiers: []), !plain.isEmpty
+        {
+            // Shift changes digits and signs. Shortcuts are written without that.
+            key = plain
+        }
+        if let code = key.unicodeScalars.first?.value, let name = Self.special.first(where: { $0.value == Int(code) })?.key {
+            key = name
+        }
+        guard key.count == 1 || Self.named[key] != nil else { return nil }
+        var modifiers: Modifiers = []
+        for (flag, modifier) in Self.flags where event.modifierFlags.contains(flag) { modifiers.insert(modifier) }
+        self.init(key, modifiers)
+    }
+
+    private static let flags: [(NSEvent.ModifierFlags, Modifiers)] = [
+        (.control, .control), (.option, .option), (.shift, .shift), (.command, .command),
+    ]
+
+    var menuKey: String { Self.special[key].flatMap(UnicodeScalar.init).map { String(Character($0)) } ?? key }
+
+    var menuModifiers: NSEvent.ModifierFlags {
+        Self.flags.reduce(into: NSEvent.ModifierFlags()) { if modifiers.contains($1.1) { $0.insert($1.0) } }
     }
 }

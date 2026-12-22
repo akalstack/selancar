@@ -1,81 +1,5 @@
 import Foundation
 
-public enum BrowserCommand: String, CaseIterable, Sendable {
-    case newTab, closeTab, reopenTab, togglePin
-    case back, forward, reload, copyAddress
-    case toggleSidebar, settings, setup
-    case toggleAssistant, toggleFullChat, newChat, stopAnswer
-
-    public var title: String {
-        switch self {
-        case .newTab: "New Tab"
-        case .closeTab: "Close Tab"
-        case .reopenTab: "Reopen Closed Tab"
-        case .togglePin: "Pin or Unpin Tab"
-        case .back: "Back"
-        case .forward: "Forward"
-        case .reload: "Reload Page"
-        case .copyAddress: "Copy Address"
-        case .toggleSidebar: "Show or Hide Sidebar"
-        case .settings: "Settings"
-        case .setup: "Show Setup Again"
-        case .toggleAssistant: "Open or Close AI Panel"
-        case .toggleFullChat: "Switch Between Chat and Page"
-        case .newChat: "New Chat"
-        case .stopAnswer: "Stop AI"
-        }
-    }
-
-    /// Its icon, from SF Symbols.
-    public var symbol: String {
-        switch self {
-        case .newTab: "plus"
-        case .closeTab: "xmark"
-        case .reopenTab: "arrow.uturn.backward"
-        case .togglePin: "pin"
-        case .back: "chevron.left"
-        case .forward: "chevron.right"
-        case .reload: "arrow.clockwise"
-        case .copyAddress: "link"
-        case .toggleSidebar: "sidebar.left"
-        case .settings: "gearshape"
-        case .setup: "slider.horizontal.3"
-        case .toggleAssistant: "sidebar.right"
-        case .toggleFullChat: "arrow.left.arrow.right"
-        case .newChat: "square.and.pencil"
-        case .stopAnswer: "stop.circle"
-        }
-    }
-
-    /// The AI it belongs to. With that turned off, the command does not exist.
-    public var feature: AIFeature? {
-        switch self {
-        case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer: .chat
-        default: nil
-        }
-    }
-
-    public var shortcut: String? {
-        switch self {
-        case .newTab: "⌘T"
-        case .closeTab: "⌘W"
-        case .reopenTab: "⇧⌘T"
-        case .togglePin: "⇧⌘D"
-        case .back: "⌘["
-        case .forward: "⌘]"
-        case .reload: "⌘R"
-        case .copyAddress: "⇧⌘C"
-        case .toggleSidebar: "⌘S"
-        case .settings: "⌘,"
-        case .setup: nil
-        case .toggleAssistant: "⌘E"
-        case .toggleFullChat: "⇧⌘E"
-        case .newChat: "⌥⌘N"
-        case .stopAnswer: "⌘."
-        }
-    }
-}
-
 /// The ways to open the bar at the top. Cmd+T opens a new tab instead, with the input in its center.
 public enum CommandBarMode: Equatable, Sendable {
     /// Cmd+L: change the current address.
@@ -90,6 +14,8 @@ public struct CommandBarItem: Identifiable, Equatable, Sendable {
         case switchTo(TabID)
         case openPage(URL)
         case run(BrowserCommand)
+        case moveToGroup(TabGroup.ID)
+        case openSettings(SettingsPlace)
         case openChat(ChatID)
     }
 
@@ -112,8 +38,43 @@ public struct RecentPage: Equatable, Sendable {
     }
 }
 
+/// How often commands were chosen. What was used long ago counts less and less. Stays on this Mac.
+public struct CommandUsage: Equatable, Sendable, Codable {
+    private var scores: [String: Double] = [:]
+
+    public init() {}
+
+    public mutating func use(_ command: BrowserCommand) {
+        for name in scores.keys { scores[name]! *= 0.97 }
+        scores[command.rawValue, default: 0] += 1
+        scores = scores.filter { $0.value > 0.05 }
+    }
+
+    public subscript(command: BrowserCommand) -> Double { scores[command.rawValue] ?? 0 }
+}
+
 public enum CommandBar {
-    public static let limit = 7
+    /// Rows that show at once. A longer list scrolls.
+    public static let visible = 8
+    public static let limit = 40
+
+    /// Everything the bar can find.
+    public struct Sources: Sendable {
+        /// Open tabs, without the active one, used last first.
+        public var tabs: [BrowserTab] = []
+        /// Pages opened before, newest first.
+        public var pages: [RecentPage] = []
+        /// Commands that can run right now.
+        public var commands: [BrowserCommand] = []
+        /// Groups the active tab can move to.
+        public var groups: [TabGroup] = []
+        public var settings: [SettingsPlace] = []
+        /// Recent chats, newest first. Empty while AI chat is off.
+        public var chats: [(id: ChatID, title: String)] = []
+        public var shortcuts = ShortcutMap()
+        public var usage = CommandUsage()
+        public init() {}
+    }
 
     /// What the bar and the new tab list below the input.
     ///
@@ -122,76 +83,130 @@ public enum CommandBar {
     /// - Parameters:
     ///   - query: What the person typed. Pass an empty string while the current address is still untouched.
     ///   - destinations: Where the typed text can go, from `EnterRouting`.
-    ///   - tabs: Open tabs, without the active one, used last first.
-    ///   - pages: Pages opened before, newest first.
-    ///   - commands: Commands that can run right now.
-    ///   - chats: Recent chats, newest first. Empty while AI chat is off.
-    public static func items(
-        query: String,
-        mode: CommandBarMode,
-        destinations: [Destination],
-        tabs: [BrowserTab],
-        pages: [RecentPage] = [],
-        commands: [BrowserCommand],
-        chats: [(id: ChatID, title: String)] = []
-    ) -> [CommandBarItem] {
+    public static func items(query: String, mode: CommandBarMode, destinations: [Destination], from sources: Sources)
+        -> [CommandBarItem]
+    {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        let tabItems = ranked(tabs, query: query) { [$0.title, $0.url?.siteName ?? ""] }.map { tab in
-            CommandBarItem(
-                action: .switchTo(tab.id),
-                title: tab.title.isEmpty ? (tab.url?.siteName ?? "New Tab") : tab.title,
-                detail: "Switch to tab"
-            )
-        }
-        let commandItems = ranked(commands, query: query) { [$0.title] }.map {
-            CommandBarItem(action: .run($0), title: $0.title, detail: $0.shortcut ?? "")
+        let tabs = ranked(sources.tabs, query: query) { [$0.title, $0.url?.siteName ?? ""] }.map { tab in
+            CommandBarItem(action: .switchTo(tab.value.id), title: tab.value.displayTitle, detail: "Switch to tab")
         }
 
-        let chatItems = ranked(chats, query: query) { [$0.title] }.map {
-            CommandBarItem(action: .openChat($0.id), title: $0.title, detail: "Chat")
+        // Commands, groups to move to and settings are one list, so the best match is on top.
+        let commands = ranked(sources.commands, query: query, used: { sources.usage[$0] }) { [$0.title, $0.words] }.map {
+            (
+                score: $0.score,
+                item: CommandBarItem(
+                    action: .run($0.value), title: $0.value.title, detail: sources.shortcuts[$0.value]?.label ?? "")
+            )
+        }
+        let groups = ranked(sources.groups, query: query) { ["Move Tab to “\($0.displayName)”", $0.displayName] }.map {
+            (
+                score: $0.score,
+                item: CommandBarItem(
+                    action: .moveToGroup($0.value.id), title: "Move Tab to “\($0.value.displayName)”", detail: "Group")
+            )
+        }
+        let settings = ranked(sources.settings, query: query) { [$0.title, $0.words] }.map {
+            (score: $0.score, item: CommandBarItem(action: .openSettings($0.value), title: $0.value.title, detail: "Settings"))
+        }
+        let actions = stableSorted(commands + groups + (query.isEmpty ? [] : settings)) { $0.score > $1.score }.map(\.item)
+
+        let chats = ranked(sources.chats, query: query) { [$0.title] }.map {
+            CommandBarItem(action: .openChat($0.value.id), title: $0.value.title, detail: "Chat")
         }
 
         // What an open tab shows is listed there, and where Return goes is shown in the input.
-        let listed = Set(tabs.compactMap(\.url) + destinations.compactMap { if case .open(let url) = $0 { url } else { nil } })
-        let known = pages.filter { !listed.contains($0.url) }
+        let listed = Set(
+            sources.tabs.compactMap(\.url) + destinations.compactMap { if case .open(let url) = $0 { url } else { nil } })
+        let known = sources.pages.filter { !listed.contains($0.url) }
         let often = known.filter { $0.visits >= 3 }.sorted { $0.visits > $1.visits } + known.filter { $0.visits < 3 }
-        let pageItems = ranked(often, query: query) { [$0.title, $0.url.shortAddress] }.map {
+        let pages = ranked(often, query: query) { [$0.title, $0.url.shortAddress] }.map {
             CommandBarItem(
-                action: .openPage($0.url), title: $0.title.isEmpty ? $0.url.shortAddress : $0.title, detail: $0.url.siteName)
+                action: .openPage($0.value.url), title: $0.value.title.isEmpty ? $0.value.url.shortAddress : $0.value.title,
+                detail: $0.value.url.siteName)
         }
 
-        let items: [CommandBarItem]
         switch mode {
         case .commands:
             let typed = destinations.map { CommandBarItem(action: .go($0), title: query, detail: $0.kind.title) }
-            items = query.isEmpty ? commandItems : commandItems + tabItems + chatItems + typed
+            let rest = query.isEmpty ? [] : Array(tabs.prefix(5)) + pages.prefix(3) + chats.prefix(3) + typed
+            return Array((actions + rest).prefix(limit))
         case .address:
             // Places to go. A command is there once its name is typed.
-            items =
-                Array(tabItems.prefix(4)) + pageItems.prefix(3) + chatItems.prefix(2)
-                + commandItems.prefix(query.isEmpty ? 0 : 2)
+            let items = Array(tabs.prefix(4)) + pages.prefix(3) + chats.prefix(2) + actions.prefix(query.isEmpty ? 0 : 2)
+            return Array(items.prefix(visible))
         }
-        return Array(items.prefix(limit))
     }
 
-    private static func ranked<T>(_ values: [T], query: String, text: (T) -> [String]) -> [T] {
-        guard !query.isEmpty else { return values }
-        return values.enumerated()
-            .compactMap { index, value in
-                text(value).compactMap { score($0, query) }.max().map { (index, $0, value) }
-            }
-            .sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }
-            .map(\.2)
+    private static func ranked<T>(
+        _ values: [T], query: String, used: (T) -> Double = { _ in 0 }, text: (T) -> [String]
+    ) -> [(value: T, score: Int)] {
+        let found = values.compactMap { value -> (value: T, score: Int, used: Double)? in
+            // The first text is the title. A match in it counts more than one in the words beside it.
+            let scores = text(value).enumerated().compactMap { index, text in score(text, query).map { $0 * 2 - min(index, 1) } }
+            return scores.max().map { (value, $0, used(value)) }
+        }
+        return stableSorted(found) { $0.score != $1.score ? $0.score > $1.score : $0.used > $1.used }.map { ($0.value, $0.score) }
     }
 
-    /// 3 starts with the query, 2 a word starts with it, 1 contains it.
+    private static func stableSorted<T>(_ values: [T], _ isBefore: (T, T) -> Bool) -> [T] {
+        values.enumerated().sorted { a, b in
+            isBefore(a.element, b.element) || (!isBefore(b.element, a.element) && a.offset < b.offset)
+        }.map(\.element)
+    }
+
+    // MARK: Matching
+
+    /// How well a text fits: 7 starts with the query, 6 has a word that does, 5 has words for every word of it, 4 has
+    /// its first letters, 3 contains it, 2 fits with a typo. Nil does not fit. Everything fits an empty query.
     static func score(_ text: String, _ query: String) -> Int? {
-        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
-        guard let range = text.range(of: query, options: options) else { return nil }
-        if range.lowerBound == text.startIndex { return 3 }
-        let startsWord = text.split(whereSeparator: { !$0.isLetter && !$0.isNumber })
-            .contains { $0.range(of: query, options: options.union(.anchored)) != nil }
-        return startsWord ? 2 : 1
+        let text = plain(text), query = plain(query)
+        if query.isEmpty { return 1 }
+        if text.hasPrefix(query) { return 7 }
+        let words = split(text), asked = split(query)
+        if words.contains(where: { $0.hasPrefix(query) }) { return 6 }
+        if asked.count > 1, asked.allSatisfy({ part in words.contains { $0.hasPrefix(part) } }) { return 5 }
+        if query.count > 1, !query.contains(" "), String(words.compactMap(\.first)).hasPrefix(query) { return 4 }
+        if text.contains(query) { return 3 }
+        guard !asked.isEmpty, asked.contains(where: { $0.count >= 4 }) else { return nil }
+        let fits = asked.allSatisfy { part in
+            words.contains { word in
+                if word.hasPrefix(part) { return true }
+                let allowed = part.count >= 8 ? 2 : part.count >= 4 ? 1 : 0
+                // The word may still be unfinished, so only as much of it is compared as was typed.
+                return allowed > 0
+                    && (-1...1).contains { typos(part, String(word.prefix(max(0, part.count + $0)))) <= allowed }
+            }
+        }
+        return fits ? 2 : nil
+    }
+
+    private static func plain(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func split(_ text: String) -> [String] {
+        text.split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    }
+
+    /// Letters that are missing, extra, wrong or swapped with their neighbour.
+    static func typos(_ a: String, _ b: String) -> Int {
+        let a = Array(a), b = Array(b)
+        guard !a.isEmpty, !b.isEmpty else { return max(a.count, b.count) }
+        var rows = [[Int]](repeating: [Int](repeating: 0, count: b.count + 1), count: a.count + 1)
+        for i in 0...a.count { rows[i][0] = i }
+        for j in 0...b.count { rows[0][j] = j }
+        for i in 1...a.count {
+            for j in 1...b.count {
+                let cost = a[i - 1] == b[j - 1] ? 0 : 1
+                rows[i][j] = min(rows[i - 1][j] + 1, rows[i][j - 1] + 1, rows[i - 1][j - 1] + cost)
+                if i > 1, j > 1, a[i - 1] == b[j - 2], a[i - 2] == b[j - 1] {
+                    rows[i][j] = min(rows[i][j], rows[i - 2][j - 2] + 1)
+                }
+            }
+        }
+        return rows[a.count][b.count]
     }
 }

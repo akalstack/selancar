@@ -69,7 +69,7 @@ public struct Mention: Equatable, Sendable {
 
 extension URL {
     /// The site and what follows, without the parts nobody reads: "en.wikipedia.org/wiki/Wind_wave".
-    var shortAddress: String {
+    public var shortAddress: String {
         guard host() != nil else { return siteName }
         let rest = path(percentEncoded: false)
         return siteName + (rest == "/" ? "" : rest)

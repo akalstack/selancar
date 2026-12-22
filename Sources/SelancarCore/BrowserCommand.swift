@@ -1,0 +1,164 @@
+/// Everything Selancar can do on request: from the menus, the command bar, a shortcut or a button.
+public enum BrowserCommand: String, CaseIterable, Sendable {
+    case newTab, closeTab, closeOtherTabs, reopenTab, openAddress, openCommands
+    case back, forward, reload, copyAddress
+    case nextTab, previousTab, focusTabs, togglePin, toggleApp, moveTabUp, moveTabDown
+    case groupTabs, ungroupTabs, nameGroup, foldGroup
+    case splitView, separatePages, movePageLeft, movePageRight, movePageUp, movePageDown, widenPage, narrowPage, equalPages
+    case toggleSidebar, switchSidebarSide, toggleTabLayout, toggleTabSize
+    case settings, setup
+    case toggleAssistant, toggleFullChat, newChat, stopAnswer
+
+    private var facts: (title: String, symbol: String, shortcut: Shortcut?, words: String) {
+        switch self {
+        case .newTab: ("New Tab", "plus", Shortcut("t"), "")
+        case .closeTab: ("Close Tab", "xmark", Shortcut("w"), "")
+        case .closeOtherTabs: ("Close Other Tabs", "xmark.square", Shortcut("w", [.option, .command]), "")
+        case .reopenTab: ("Reopen Closed Tabs", "arrow.uturn.backward", Shortcut("t", [.shift, .command]), "undo restore")
+        case .openAddress: ("Open Address…", "character.cursor.ibeam", Shortcut("l"), "url search go")
+        case .openCommands: ("Commands…", "command", Shortcut("p", [.shift, .command]), "palette")
+        case .back: ("Back", "chevron.left", Shortcut("["), "")
+        case .forward: ("Forward", "chevron.right", Shortcut("]"), "")
+        case .reload: ("Reload Page", "arrow.clockwise", Shortcut("r"), "refresh")
+        case .copyAddress: ("Copy Address", "link", Shortcut("c", [.shift, .command]), "url link")
+        case .nextTab: ("Next Tab", "arrow.down.square", Shortcut("tab", .control), "")
+        case .previousTab: ("Previous Tab", "arrow.up.square", Shortcut("tab", [.control, .shift]), "")
+        case .focusTabs: ("Go to Tab List", "list.bullet", Shortcut("t", [.option, .command]), "select keyboard focus")
+        case .togglePin: ("Pin or Unpin Tab", "pin", Shortcut("d", [.shift, .command]), "")
+        case .toggleApp: ("Keep Site as App", "app.badge", nil, "pin remove app")
+        case .moveTabUp: ("Move Tab Up", "arrow.up", Shortcut("up", [.control, .command]), "left")
+        case .moveTabDown: ("Move Tab Down", "arrow.down", Shortcut("down", [.control, .command]), "right")
+        case .groupTabs: ("New Group with Tab", "folder.badge.plus", Shortcut("g", [.control, .command]), "group tabs selected")
+        case .ungroupTabs: ("Ungroup", "folder.badge.minus", Shortcut("g", [.control, .shift, .command]), "group remove")
+        case .nameGroup: ("Rename Group", "pencil", nil, "name")
+        case .foldGroup:
+            ("Fold or Open Group", "chevron.down.square", Shortcut("f", [.control, .shift, .command]), "collapse expand")
+        case .splitView: ("Open Side by Side", "rectangle.split.2x1", Shortcut("\\", [.option, .command]), "split view tile")
+        case .separatePages:
+            ("Separate Pages", "rectangle.on.rectangle", Shortcut("\\", [.option, .shift, .command]), "split view close end")
+        case .movePageLeft:
+            ("Move Page Left", "arrow.left.square", Shortcut("left", [.control, .option, .command]), "split swap")
+        case .movePageRight:
+            ("Move Page Right", "arrow.right.square", Shortcut("right", [.control, .option, .command]), "split swap")
+        case .movePageUp: ("Move Page Up", "arrow.up.to.line", Shortcut("up", [.control, .option, .command]), "split swap")
+        case .movePageDown:
+            ("Move Page Down", "arrow.down.to.line", Shortcut("down", [.control, .option, .command]), "split swap")
+        case .widenPage: ("Make Page Wider", "arrow.left.and.right", Shortcut("=", [.control, .command]), "split resize bigger")
+        case .narrowPage:
+            (
+                "Make Page Narrower", "arrow.right.and.line.vertical.and.arrow.left", Shortcut("-", [.control, .command]),
+                "split resize smaller"
+            )
+        case .equalPages: ("Make Pages Equal", "equal.square", Shortcut("0", [.control, .command]), "split resize same size")
+        case .toggleSidebar: ("Show or Hide Sidebar", "sidebar.left", Shortcut("s"), "")
+        case .switchSidebarSide: ("Move Sidebar to Other Side", "arrow.left.arrow.right.square", nil, "left right")
+        case .toggleTabLayout: ("Tabs on Top or in Sidebar", "menubar.rectangle", nil, "horizontal vertical layout")
+        case .toggleTabSize: ("Compact or Comfortable Tabs", "arrow.up.and.down.text.horizontal", nil, "size small dense")
+        case .settings: ("Settings", "gearshape", Shortcut(","), "preferences options")
+        case .setup: ("Show Setup Again", "slider.horizontal.3", nil, "welcome import")
+        case .toggleAssistant: ("Open or Close AI Panel", "sidebar.right", Shortcut("e"), "chat assistant")
+        case .toggleFullChat: ("Switch Between Chat and Page", "arrow.left.arrow.right", Shortcut("e", [.shift, .command]), "")
+        case .newChat: ("New Chat", "square.and.pencil", Shortcut("n", [.option, .command]), "")
+        case .stopAnswer: ("Stop AI", "stop.circle", Shortcut("."), "")
+        }
+    }
+
+    public var title: String { facts.title }
+    /// Its icon, from SF Symbols.
+    public var symbol: String { facts.symbol }
+    public var defaultShortcut: Shortcut? { facts.shortcut }
+    /// Other words people type for it.
+    public var words: String { facts.words }
+
+    /// The AI it belongs to. With that turned off, the command does not exist.
+    public var feature: AIFeature? {
+        switch self {
+        case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer: .chat
+        default: nil
+        }
+    }
+
+    /// For the list of shortcuts in Settings.
+    public enum Section: String, CaseIterable, Sendable {
+        case tabs = "Tabs", groups = "Groups", split = "Split view", page = "Page", window = "Window", chat = "Chat"
+    }
+
+    public var section: Section {
+        switch self {
+        case .newTab, .closeTab, .closeOtherTabs, .reopenTab, .nextTab, .previousTab, .focusTabs, .togglePin, .toggleApp,
+            .moveTabUp,
+            .moveTabDown:
+            .tabs
+        case .groupTabs, .ungroupTabs, .nameGroup, .foldGroup: .groups
+        case .splitView, .separatePages, .movePageLeft, .movePageRight, .movePageUp, .movePageDown, .widenPage, .narrowPage,
+            .equalPages:
+            .split
+        case .openAddress, .back, .forward, .reload, .copyAddress: .page
+        case .openCommands, .toggleSidebar, .switchSidebarSide, .toggleTabLayout, .toggleTabSize, .settings, .setup: .window
+        case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer: .chat
+        }
+    }
+}
+
+/// The buttons before the address bar. The person chooses which ones show.
+public enum ToolbarButton: String, CaseIterable, Sendable, Identifiable {
+    case sidebar, back, forward, reload, newTab, splitView, copyAddress
+    public var id: Self { self }
+
+    public var title: String {
+        switch self {
+        case .sidebar: "Sidebar"
+        case .back: "Back"
+        case .forward: "Forward"
+        case .reload: "Reload"
+        case .newTab: "New Tab"
+        case .splitView: "Side by Side"
+        case .copyAddress: "Copy Address"
+        }
+    }
+
+    public static let defaults: Set<ToolbarButton> = [.sidebar, .back, .forward, .reload]
+
+    public var command: BrowserCommand {
+        switch self {
+        case .sidebar: .toggleSidebar
+        case .back: .back
+        case .forward: .forward
+        case .reload: .reload
+        case .newTab: .newTab
+        case .splitView: .splitView
+        case .copyAddress: .copyAddress
+        }
+    }
+}
+
+/// A place in Settings that the command bar can open.
+public enum SettingsPlace: String, CaseIterable, Sendable {
+    case tabs, sidebar, earlier, appearance, toolbar, shortcuts, motion, ai
+
+    public var title: String {
+        switch self {
+        case .tabs: "Tabs"
+        case .sidebar: "Sidebar"
+        case .earlier: "Earlier Tabs"
+        case .appearance: "Light and Dark"
+        case .toolbar: "Toolbar Buttons"
+        case .shortcuts: "Shortcuts"
+        case .motion: "Motion"
+        case .ai: "AI Features"
+        }
+    }
+
+    public var words: String {
+        switch self {
+        case .tabs: "layout horizontal vertical size compact groups"
+        case .sidebar: "left right hide width"
+        case .earlier: "unused days tidy"
+        case .appearance: "theme color appearance"
+        case .toolbar: "customize"
+        case .shortcuts: "keyboard keys hotkeys"
+        case .motion: "animation effects reduce"
+        case .ai: "chat assistant turn off"
+        }
+    }
+}

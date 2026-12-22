@@ -57,11 +57,12 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
         guard event.window === self else { return event }
         if event.type == .otherMouseDown {
             guard event.buttonNumber == 2, let id = shell.store.hoveredID else { return event }
-            shell.store.close(id, from: .pointer)
+            shell.closeTabs([id], from: .pointer)
             return nil
         }
         closeBarIfOutside(event)
         closePickerIfOutside(event)
+        activatePage(event)
         return event
     }
 
@@ -71,6 +72,15 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
         let point = stage.convert(event.locationInWindow, from: nil)
         let bar = CommandBarView.openFrame(in: stage.layout, shell: shell)
         if !bar.contains(point) { shell.closeBar(from: .pointer) }
+    }
+
+    /// A click on a page of a split view makes it the active one, and still does what it does on the page.
+    private func activatePage(_ event: NSEvent) {
+        let point = stage.convert(event.locationInWindow, from: nil)
+        guard !shell.isInSetup, shell.isInSplit, let hit = stage.hitTest(stage.convert(point, to: stage.superview)),
+            hit.isDescendant(of: stage.pages), let id = stage.pages.tab(at: point), id != shell.store.tabs.activeID
+        else { return }
+        shell.activate(id)
     }
 
     private func closePickerIfOutside(_ event: NSEvent) {
@@ -116,12 +126,13 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
     /// wait here, so "Cmd+T, type, Return" works at any speed.
     override func sendEvent(_ event: NSEvent) {
         guard event.type == .keyDown else { return super.sendEvent(event) }
+        if let cancel = shell.cancelHold, event.characters == "\u{1B}" { return cancel() }
         if let setup, !event.modifierFlags.contains(.command) {
             if !setup.handle(event) { super.sendEvent(event) }
             return
         }
         // A new tab takes typing from anywhere, also after a click beside the input.
-        if shell.view == .start, !shell.bar.isOpen, !(firstResponder is NSTextView),
+        if shell.view == .start, !shell.bar.isOpen, !(firstResponder is NSTextView), !(firstResponder is TabListView),
             event.modifierFlags.isDisjoint(with: [.command, .control]), let key = event.characters?.unicodeScalars.first,
             !CharacterSet.controlCharacters.contains(key), key.value < 0xF700 || key.value > 0xF8FF
         {

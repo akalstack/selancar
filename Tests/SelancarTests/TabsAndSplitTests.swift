@@ -1,0 +1,207 @@
+import AppKit
+import SelancarCore
+import SelancarEngine
+import Testing
+
+@testable import Selancar
+
+/// Tabs, groups, split view and the sidebar in the real window, with pages that show nothing.
+@Suite(.serialized)
+struct TabsAndSplitTests {
+    private let shell: ShellModel
+    private let window: BrowserWindow
+    private let menu: MainMenu
+    private var store: BrowserStore { shell.store }
+    private var stage: StageView { window.stage }
+
+    init() {
+        Preferences.useScratch()
+        _ = BrowserApplication.shared
+        let motion = MotionSettings()
+        motion.override(.reduced)
+        shell = ShellModel(store: BrowserStore(engine: BlankEngine(), motion: motion), motion: motion)
+        window = BrowserWindow(shell: shell)
+        menu = MainMenu(shell: shell)
+        window.setContentSize(CGSize(width: 1200, height: 800))
+        window.orderFrontRegardless()
+    }
+
+    @discardableResult
+    private func open(_ count: Int) -> [TabID] {
+        (0..<count).map { store.open(URL(string: "https://site\($0).example/")!, from: .keyboard) }
+    }
+
+    private func inWindow(_ point: CGPoint) -> CGPoint { stage.convert(point, to: nil) }
+
+    private func key(_ characters: String, _ flags: NSEvent.ModifierFlags = []) {
+        stage.tabs.keyDown(with: AIOffTests.press(characters, flags))
+    }
+
+    // MARK: Split view
+
+    @Test func `a tab held at the side of a page opens there, and Escape leaves everything as it was`() {
+        let ids = open(3)
+        let area = stage.layout.page
+        let edge = inWindow(CGPoint(x: area.maxX - 30, y: area.midY))
+        #expect(stage.hold(.tabs([ids[2]]), at: edge))
+        #expect(store.tabs.activeID == ids[1], "below it is the page the person came from")
+        shell.cancelHold?()
+        #expect(store.tabs.activeID == ids[2] && !shell.isInSplit)
+        #expect(!stage.hold(.tabs([ids[2]]), at: edge), "the hand has to let go first")
+        stage.letGo(drops: true)
+        #expect(!shell.isInSplit)
+
+        stage.hold(.tabs([ids[2]]), at: edge)
+        #expect(stage.letGo(drops: true))
+        #expect(store.tabs.split(of: ids[1])?.panes == [ids[1], ids[2]])
+        #expect(store.tabs.activeID == ids[2] && stage.pages.split?.panes.count == 2)
+    }
+
+    @Test func `a link held at the side of a page opens beside it, and in the middle it is left to the page`() {
+        let ids = open(1)
+        let page = store.activePage!.engine
+        let area = stage.layout.page
+        let url = URL(string: "https://link.example/")!
+        #expect(page.linkCatcher?.holdLink(url, over: page, at: inWindow(area.center)) == false)
+        #expect(page.linkCatcher?.dropLink() == false)
+        #expect(page.linkCatcher?.holdLink(url, over: page, at: inWindow(CGPoint(x: area.minX + 20, y: area.midY))) == true)
+        #expect(page.linkCatcher?.dropLink() == true)
+        let split = store.tabs.split(of: ids[0])
+        #expect(split?.panes.count == 2 && split?.panes.last == ids[0])
+        #expect(store.activePage?.engine.state.url == url)
+    }
+
+    @Test func `pages side by side share the side panel, and Back stays inside the page`() {
+        shell.ai.set(.all)
+        let ids = open(2)
+        shell.openSideBySide(ids, from: .keyboard)
+        #expect(store.tabs.activeID == ids[1])
+        shell.toggleAssistant(from: .keyboard)
+        shell.activate(ids[0])
+        #expect(shell.isAssistantOpen)
+        #expect(!shell.canGoBack && !shell.isAvailable(.toggleFullChat))
+        shell.perform(.separatePages, from: .keyboard)
+        #expect(!shell.isInSplit && stage.pages.split == nil)
+    }
+
+    @Test func `the keyboard moves and resizes pages, and closing one leaves the rest`() {
+        let ids = open(3)
+        shell.openSideBySide(ids, from: .keyboard)
+        #expect(stage.pages.split?.panes == ids)
+        shell.perform(.movePageLeft, from: .keyboard)
+        #expect(shell.split?.panes == [ids[0], ids[2], ids[1]])
+        let before = stage.pages.split!.frames(in: stage.layout.page)[ids[2]]!.width
+        shell.perform(.widenPage, from: .keyboard)
+        #expect(stage.pages.split!.frames(in: stage.layout.page)[ids[2]]!.width > before)
+        shell.closeTabs([ids[1]], from: .pointer)
+        #expect(stage.pages.split?.panes == [ids[0], ids[2]])
+        shell.perform(.closeTab, from: .keyboard)
+        #expect(stage.pages.split == nil && store.tabs.activeID == ids[0])
+    }
+
+    @Test func `where the pages do not fit, only the active one shows and nothing is lost`() {
+        let ids = open(4)
+        shell.openSideBySide(ids, from: .keyboard)
+        #expect(stage.pages.split?.panes.count == 4)
+        window.setContentSize(CGSize(width: 760, height: 480))
+        stage.frame = window.contentView!.bounds
+        let fits = store.tabs.split(of: ids[0])!.fits(in: stage.layout.page.size)
+        #expect((stage.pages.split != nil) == fits)
+        #expect(store.tabs.split(of: ids[0])?.panes.count == 4)
+    }
+
+    // MARK: Several tabs
+
+    @Test func `closing several tabs can be undone at once`() {
+        let ids = open(4)
+        store.arrange { $0.group([ids[1], ids[2]], name: "Work") }
+        shell.closeTabs([ids[1], ids[2], ids[3]], from: .pointer)
+        #expect(shell.notice?.action?.title == "Undo")
+        shell.notice?.action?.run()
+        #expect(ids.allSatisfy { store.tabs[$0] != nil } && store.tabs.groups.first?.name == "Work")
+    }
+
+    @Test func `the tab list works with the keyboard alone`() {
+        let ids = open(4)
+        shell.perform(.focusTabs, from: .keyboard)
+        #expect(window.firstResponder === stage.tabs && store.selection.cursor == .unit(ids[3]))
+        key("\u{F700}", .shift)
+        key("\u{F700}", .shift)
+        #expect(store.selection.ids == [ids[1], ids[2], ids[3]])
+        #expect(store.tabs.activeID == ids[3], "the page in view stays")
+        shell.perform(.groupTabs, from: .keyboard)
+        #expect(store.tabs.groups.count == 1 && store.renamedGroup != nil)
+        shell.finishRenaming("Reef")
+        #expect(store.tabs.groups.first?.name == "Reef")
+
+        shell.perform(.focusTabs, from: .keyboard)
+        key("\u{F700}")
+        key("\r")
+        #expect(store.tabs.activeID == ids[2])
+        shell.perform(.focusTabs, from: .keyboard)
+        key("\u{7F}")
+        #expect(store.tabs[ids[2]] == nil && window.firstResponder === stage.tabs)
+        key("\u{1B}")
+        #expect(window.firstResponder !== stage.tabs && store.selection.cursor == nil)
+    }
+
+    @Test func `an App stays when it is closed`() async {
+        let ids = open(2)
+        shell.toggleApp(ids[0], from: .keyboard)
+        shell.closeTabs([ids[0]], from: .keyboard)
+        #expect(store.tabs[ids[0]]?.isApp == true && store.models[ids[0]]?.page == nil)
+        store.select(ids[0], from: .keyboard)
+        #expect(store.activePage?.engine.state.url == store.tabs[ids[0]]?.home, "it loads its own address again")
+    }
+
+    @Test func `unused tabs go to Earlier, but not one that plays sound`() async {
+        let ids = open(3)
+        (store.models[ids[0]]?.page?.engine as? BlankPage)?.activityNow.isPlayingMedia = true
+        await store.sweep(days: 3, now: .now.addingTimeInterval(4 * 86_400))
+        #expect(store.tabs[ids[0]]?.isEarlier == false && store.tabs[ids[1]]?.isEarlier == true)
+        #expect(store.tabs[ids[2]]?.isEarlier == false, "the one in view stays")
+    }
+
+    // MARK: Sidebar
+
+    @Test func `a hidden sidebar slides out over the page and nothing makes room`() async {
+        open(1)
+        shell.perform(.toggleSidebar, from: .keyboard)
+        #expect(!shell.isSidebarOpen && LookSettings().hidesSidebar)
+        let page = stage.layout.page
+        stage.pointer(at: CGPoint(x: 1, y: 300))
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(shell.isPeeking && stage.layout.page == page && !stage.sidebar.isHidden)
+        stage.pointer(at: page.center)
+        try? await Task.sleep(for: .milliseconds(600))
+        #expect(!shell.isPeeking && stage.sidebar.isHidden)
+        shell.perform(.switchSidebarSide, from: .keyboard)
+        shell.perform(.toggleSidebar, from: .keyboard)
+        #expect(stage.layout.sidebar.minX > stage.layout.page.maxX)
+    }
+
+    // MARK: Commands
+
+    @Test func `new keys work at once and the old ones do nothing`() {
+        open(1)
+        shell.look.changeShortcuts { $0.set(Shortcut("k"), for: .newTab) }
+        let count = store.tabs.tabs.count
+        #expect(!menu.handleShortcut(AIOffTests.press("t", .command)))
+        #expect(menu.handleShortcut(AIOffTests.press("k", .command)))
+        #expect(store.tabs.tabs.count == count + 1)
+    }
+
+    @Test func `every command runs in every place without trouble`() {
+        for prepare in [
+            {}, { _ = open(3) }, { shell.openSideBySide(Array(store.tabs.tabs.suffix(2).map(\.id)), from: .keyboard) },
+        ] {
+            prepare()
+            for command in BrowserCommand.allCases where ![.setup, .settings, .closeTab, .closeOtherTabs].contains(command) {
+                shell.perform(command, from: .keyboard)
+                shell.finishRenaming(nil)
+                shell.closeBar(from: .keyboard)
+            }
+        }
+        #expect(!store.tabs.tabs.isEmpty && store.active != nil)
+    }
+}

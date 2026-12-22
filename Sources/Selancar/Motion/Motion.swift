@@ -24,6 +24,8 @@ struct MotionToken {
     static let drop = MotionToken(response: 0.36, damping: 0.74)
 
     // Surfaces
+    /// Pages make room for another one, trade places and close up again.
+    static let makeRoom = MotionToken(response: 0.34, damping: 0.94)
     /// The sidebar from the left and the AI panel from the right.
     static let slide = MotionToken(response: 0.30, damping: 0.95)
     /// The input from the center of a new tab to the bottom of its chat, and back.

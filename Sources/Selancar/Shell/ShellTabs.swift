@@ -1,0 +1,136 @@
+import AppKit
+import SelancarCore
+import SwiftUI
+
+/// A short message at the bottom of the window. It goes away by itself.
+struct Notice: Identifiable {
+    let id = UUID()
+    let text: String
+    var action: (title: String, run: () -> Void)?
+}
+
+/// What can be done with one tab or with several.
+extension ShellModel {
+    // MARK: Closing
+
+    func closeTabs(_ ids: [TabID], from origin: ActionOrigin) {
+        let before = store.tabs.tabs.count
+        store.close(ids, from: origin)
+        let closed = before - store.tabs.tabs.count
+        guard ids.count > 1, closed > 1 else { return }
+        notify(Notice(text: "Closed \(closed) tabs", action: ("Undo", { [weak self] in self?.store.reopen(from: .pointer) })))
+    }
+
+    /// The tabs around the one in view. Pinned tabs and Apps stay, as they do in other browsers.
+    var otherTabs: [TabID] {
+        let kept = store.selection.ids.union(store.tabs.split(of: store.tabs.activeID)?.panes ?? [])
+        return store.tabs.regular.filter { $0.id != store.tabs.activeID && !kept.contains($0.id) && !$0.isEarlier }.map(\.id)
+    }
+
+    // MARK: What commands are about
+
+    /// The tabs selected together, or else the item in view.
+    var chosenTabs: [TabID] {
+        if !store.selection.isEmpty { return store.inOrder(store.selection.ids) }
+        return store.tabs.activeID.map { store.targets(for: $0) } ?? []
+    }
+
+    var chosenGroup: TabGroup.ID? {
+        if case .group(let id) = store.selection.cursor { return id }
+        return chosenTabs.first.flatMap { store.tabs[$0]?.groupID }
+    }
+
+    // MARK: Groups
+
+    /// Its name is typed right away. Without a name it is just a group.
+    func group(_ ids: [TabID], from origin: ActionOrigin) {
+        store.arrange(from: origin) { store.renamedGroup = $0.group(ids) }
+        store.selection.clear()
+        if origin == .keyboard { showSidebarForKeyboard() }
+    }
+
+    func closeGroup(_ id: TabGroup.ID, from origin: ActionOrigin) { closeTabs(store.tabs.tabs(in: id), from: origin) }
+
+    func toggleFold(_ id: TabGroup.ID, from origin: ActionOrigin) {
+        guard let group = store.tabs[group: id] else { return }
+        store.arrange(from: origin) { $0.setFolded(!group.isFolded, id) }
+        announce(group.isFolded ? "\(group.displayName) opened" : "\(group.displayName) folded")
+    }
+
+    /// - Parameter name: Nil keeps the old one.
+    func finishRenaming(_ name: String?) {
+        guard let id = store.renamedGroup else { return }
+        store.renamedGroup = nil
+        if let name { store.arrange { $0.rename(id, name.trimmingCharacters(in: .whitespacesAndNewlines)) } }
+        stage?.settlePeek()
+        focusForView()
+    }
+
+    // MARK: Apps
+
+    func toggleApp(_ id: TabID, from origin: ActionOrigin) {
+        guard let tab = store.tabs[id] else { return }
+        store.arrange(from: origin) {
+            // Its own start page, not the article that happens to be open.
+            $0.setHome(tab.isApp ? nil : tab.url, id)
+        }
+        announce(tab.isApp ? "\(tab.displayTitle) is an ordinary pinned tab" : "\(tab.displayTitle) is kept as an App")
+    }
+
+    func copyAddress(of id: TabID) {
+        guard let url = store.models[id]?.page?.url ?? store.tabs[id]?.url else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(url.absoluteString, forType: .string)
+        announce("Address copied")
+    }
+
+    // MARK: AI
+
+    /// The tabs lie in the input, and the question is still to be typed.
+    func askAbout(_ ids: [TabID]) {
+        guard chats != nil else { return }
+        if view == .page, tab?.isPanelOpen == false { toggleAssistant(from: .pointer) }
+        for id in ids where !isShared(id) { toggleShared(id) }
+        stage?.focusInput(selectingAll: false)
+    }
+
+    // MARK: Keyboard in the list
+
+    func focusTabs() {
+        showSidebarForKeyboard()
+        stage?.focusTabs()
+    }
+
+    func showSidebarForKeyboard() {
+        if look.tabs == .vertical, look.hidesSidebar { setPeeking(true, from: .keyboard) }
+    }
+
+    /// Return on the row of the arrow keys.
+    func openCursor() {
+        switch store.selection.cursor {
+        case .unit(let id):
+            if store.selection.ids.count > 1 { return }
+            if id == store.tabs.activeID { focusForView() } else { store.select(id, from: .keyboard) }
+        case .group(let id): toggleFold(id, from: .keyboard)
+        case .newTab: perform(.newTab, from: .keyboard)
+        case .earlier: store.toggleEarlier(from: .keyboard)
+        case nil: break
+        }
+    }
+
+    // MARK: Telling
+
+    func notify(_ next: Notice) {
+        withAnimation(motion.morph(.entry)) { notice = next }
+        announce(next.text)
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(next.action == nil ? 4 : 7))
+            guard let self, notice?.id == next.id else { return }
+            closeNotice()
+        }
+    }
+
+    func closeNotice() { withAnimation(motion.morph(.entry)) { notice = nil } }
+
+    func announce(_ text: String) { AccessibilityNotification.Announcement(text).post() }
+}

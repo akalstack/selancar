@@ -2,57 +2,104 @@ import SelancarCore
 import SwiftUI
 import os
 
-/// Draws tabs wherever an arrangement puts them, and handles dragging. It knows nothing about the
+/// Draws tabs wherever an arrangement puts them, and handles selecting and dragging. It knows nothing about the
 /// sidebar: horizontal tabs only need another `TabArrangement`.
 struct TabStrip: View {
     let shell: ShellModel
     let arrangement: any TabArrangement
     /// Tabs outside it are not built.
     let visible: CGRect
-    let openNewTab: () -> Void
+    /// Where the list begins in the window's content, while it scrolls.
+    let place: ListPlace
 
     private var store: BrowserStore { shell.store }
     @Environment(MotionSettings.self) private var motion
-    @State private var held: HeldTab?
-    /// Where each tab is on screen right now, so a tab can be caught while it moves.
+    @State private var held: Held?
+    /// Where each item is on screen right now, so it can be caught while it moves.
     @State private var positions = LivePositions()
 
-    /// A dragged tab carries its own card, so card and tab cannot drift apart. It keeps the card until
+    /// A dragged item carries its own card, so card and tab cannot drift apart. It keeps the card until
     /// another tab is selected, and then the shared highlight sets off from there.
     @State private var cardOwner: TabID?
 
-    /// The tab under the mouse button.
-    private struct HeldTab: Equatable {
-        var id: TabID
+    /// What is under the mouse button.
+    private struct Held: Equatable {
+        /// The row the pointer took: an item or the heading of a group.
+        var row: TabOutline.RowID
+        /// Everything that comes along, in the order of the list.
+        var tabs: [TabID]
+        /// The pages of the item under the pointer.
+        var unit: [TabID]
         var start: CGPoint
         var isDragging = false
+        /// Out over the pages, where the stage shows it. Its place in the list waits.
+        var isAway = false
         var pointer: CGPoint = .zero
-        /// Where in the tab the pointer took hold, as a fraction, so it still fits when a row becomes a tile.
+        /// Where in the item the pointer took hold, as a fraction, so it still fits when a row becomes a tile.
         var grip: CGPoint = .zero
+        /// Pressing one of several selected tabs keeps the selection until it is clear that nothing is dragged.
+        var selectsOnRelease: TabID?
+        var foldsOnRelease = false
 
+        var group: TabGroup.ID? { if case .group(let id) = row { id } else { nil } }
+        var isInList: Bool { isDragging && !isAway }
         func offset(in size: CGSize) -> CGPoint { CGPoint(x: -grip.x * size.width, y: -grip.y * size.height) }
     }
 
     private static let space = "tabs"
     private static let dragThreshold: CGFloat = 3
+    /// The list before something was dragged. Escape goes back to it.
+    @State private var before: TabList?
+
+    private var outline: TabOutline {
+        store.tabs.outline(isEarlierOpen: store.isEarlierOpen, foldedForDrag: held?.isDragging == true ? held?.group : nil)
+    }
 
     var body: some View {
-        let frames = arrangement.frames(pinned: store.tabs.pinned.map(\.id), regular: store.tabs.regular.map(\.id))
+        let outline = outline
+        let frames = arrangement.frames(outline)
+        let earlier = earlierTabs(outline)
         ZStack(alignment: .topLeading) {
+            groupFields(outline, frames)
             AIItem(.chat, "tab.group", shell.ai) { SharedChatGroups(shell: shell, frames: frames) }
-            highlight(frames)
+            highlight(outline, frames)
+            ForEach(outline.allUnits.filter { needsField($0) && isBuilt($0, frames) }) { unit in field(unit, frames) }
             ForEach(store.tabs.tabs.filter { isBuilt($0.id, frames) }) { tab in
-                if let model = store.models[tab.id], let frame = frames.tabs[tab.id] {
-                    cell(tab, model: model, frame: frame, frames: frames)
+                if let model = store.models[tab.id], let row = outline.row(of: tab.id), let unit = frames.rows[row],
+                    let frame = frames.tabs[tab.id]
+                {
+                    cell(
+                        tab, model: model, row: row, frame: frame, unit: unit, frames: frames, isEarlier: earlier.contains(tab.id)
+                    )
                 }
             }
-            NewTabButton(action: openNewTab)
+            ForEach(outline.rows.filter { if case .group = $0 { true } else { false } }, id: \.id) { row in
+                if case .group(let id, let name, let isFolded, let count) = row, let frame = frames.rows[row.id],
+                    frame.intersects(visible) || held?.group == id
+                {
+                    heading(id, name: name, isFolded: isFolded, count: count, frame: frame, frames: frames)
+                }
+            }
+            NewTabButton(isTarget: store.isLinkOverList) { shell.perform(.newTab, from: .pointer) }
                 .frame(width: frames.newTabButton.width, height: frames.newTabButton.height)
                 .offset(x: frames.newTabButton.minX, y: frames.newTabButton.minY)
+            if case .earlier(let count, let isOpen)? = outline.rows.first(where: { $0.id == .earlier }),
+                let frame = frames.rows[.earlier]
+            {
+                EarlierHeading(count: count, isOpen: isOpen, isRow: shell.look.tabs == .vertical) {
+                    store.toggleEarlier(from: .pointer)
+                }
+                .frame(width: frame.width, height: frame.height)
+                .offset(x: frame.minX, y: frame.minY)
+                .transition(.opacity)
+            }
+            if store.showsCursor, let row = store.selection.cursor, let frame = frames.rows[row] { CursorRing(frame: frame) }
         }
         .frame(width: frames.size.width, height: frames.size.height, alignment: .topLeading)
         .coordinateSpace(.named(Self.space))
         .onChange(of: store.tabs.activeID) {
+            // While tabs are held, the pages below them change and the card stays.
+            guard held?.isDragging != true else { return }
             var atOnce = Transaction(animation: nil)
             atOnce.disablesAnimations = true
             withTransaction(atOnce) { cardOwner = nil }
@@ -60,83 +107,262 @@ struct TabStrip: View {
     }
 
     private func isBuilt(_ id: TabID, _ frames: TabFrames) -> Bool {
-        id == held?.id || id == store.tabs.activeID || frames.tabs[id]?.intersects(visible) ?? false
+        id == store.tabs.activeID || held?.tabs.contains(id) == true || frames.tabs[id]?.intersects(visible) ?? false
     }
 
-    private func cell(_ tab: BrowserTab, model: TabModel, frame: CGRect, frames: TabFrames) -> some View {
-        let dragged = held.flatMap { $0.id == tab.id && $0.isDragging ? $0 : nil }
+    private func isBuilt(_ unit: TabOutline.Unit, _ frames: TabFrames) -> Bool { unit.tabs.contains { isBuilt($0, frames) } }
+
+    private func earlierTabs(_ outline: TabOutline) -> Set<TabID> {
+        guard store.isEarlierOpen, let index = outline.rows.firstIndex(where: { $0.id == .earlier }) else { return [] }
+        return Set(outline.rows[index...].flatMap { if case .unit(let unit) = $0 { unit.tabs } else { [TabID]() } })
+    }
+
+    // MARK: Places
+
+    /// Where something in a held item is: the pointer and the place in the item. The others lie in a stack behind it.
+    private struct Spot {
+        var pointer: CGPoint
+        var grip: CGPoint = .zero
+        var depth = 0
+    }
+
+    private func spot(of tabs: [TabID], frame: CGRect, unit: CGRect) -> Spot {
+        guard let held, held.isInList, held.group == nil, let id = tabs.first, held.tabs.contains(id) else {
+            return Spot(pointer: frame.origin)
+        }
+        let grip = held.offset(in: unit.size)
+        let inside = CGPoint(x: frame.minX - unit.minX, y: frame.minY - unit.minY)
+        let others = held.tabs.filter { !held.unit.contains($0) }
+        let depth = held.unit.contains(id) ? 0 : (others.firstIndex(of: id) ?? 0) + 1
+        let step = CGFloat(min(depth, 2)) * 5
+        return Spot(
+            pointer: CGPoint(x: held.pointer.x + inside.x, y: held.pointer.y + inside.y),
+            grip: CGPoint(x: grip.x + step * 0.6, y: grip.y + step), depth: depth)
+    }
+
+    private func isLifted(_ id: TabID) -> Bool { held?.isInList == true && held?.group == nil && held?.tabs.contains(id) == true }
+
+    private func scale(of id: TabID) -> CGFloat {
+        guard motion.effects != .reduced, let held, held.group == nil, held.unit.contains(id) else { return 1 }
+        return held.isInList ? 1.03 : held.isDragging ? 1 : 0.97
+    }
+
+    // MARK: Fields
+
+    /// Pinned tabs, pages side by side, selected tabs and whatever is lifted lie on a field of their own.
+    private func needsField(_ unit: TabOutline.Unit) -> Bool {
+        unit.tabs.count > 1 || store.tabs[unit.id]?.isPinned == true || unit.tabs.contains(where: store.selection.ids.contains)
+            || cardOwner.map(unit.tabs.contains) == true || isLifted(unit.id)
+    }
+
+    private func field(_ unit: TabOutline.Unit, _ frames: TabFrames) -> some View {
+        let frame = frames.rows[.unit(unit.id)] ?? .zero
+        let spot = spot(of: unit.tabs, frame: frame, unit: frame)
+        let hasCard = cardOwner.map(unit.tabs.contains) == true || isLifted(unit.id)
+        let isSelected = store.selection.ids.count > 1 && store.selection.ids.contains(unit.id)
+        return ZStack {
+            RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous)
+                .fill(unit.tabs.count > 1 || store.tabs[unit.id]?.isPinned == true ? Theme.field : .clear)
+            TabCard(isLifted: isLifted(unit.id)).opacity(hasCard ? 1 : 0)
+            RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous).fill(isSelected ? Theme.selected : .clear)
+        }
+        .frame(width: frame.width, height: frame.height)
+        .scaleEffect(scale(of: unit.id))
+        .animation(motion.move(held == nil ? .pressUp : .pressDown), value: scale(of: unit.id))
+        .opacity(spot.depth > 2 ? 0 : 1)
+        .modifier(LiveOffset(offset: spot.grip, live: nil, name: "field.grip"))
+        .modifier(LiveOffset(offset: spot.pointer, live: nil, name: "field"))
+        .zIndex(isLifted(unit.id) ? 10 - Double(min(spot.depth, 3)) * 2 : 0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .transition(.opacity)
+    }
+
+    private func groupFields(_ outline: TabOutline, _ frames: TabFrames) -> some View {
+        ForEach(store.tabs.groups) { group in
+            if let frame = frames.groups[group.id], frame.intersects(visible) || held?.group == group.id {
+                let isHeld = held?.group == group.id && held?.isInList == true
+                RoundedRectangle(cornerRadius: Theme.tabRadius + 2, style: .continuous)
+                    .fill(Theme.group(group.color).opacity(0.1))
+                    .background {
+                        if isHeld { TabCard(isLifted: true) }
+                    }
+                    .frame(width: frame.width, height: frame.height)
+                    .modifier(LiveOffset(offset: isHeld ? held!.offset(in: frame.size) : .zero, live: nil, name: "group.grip"))
+                    .modifier(LiveOffset(offset: isHeld ? held!.pointer : frame.origin, live: nil, name: "group"))
+                    .zIndex(isHeld ? 11 : 0)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    // MARK: Items
+
+    private func cell(
+        _ tab: BrowserTab, model: TabModel, row: TabOutline.RowID, frame: CGRect, unit: CGRect, frames: TabFrames, isEarlier: Bool
+    ) -> some View {
+        let spot = spot(of: [tab.id], frame: frame, unit: unit)
+        let isAway = held?.isAway == true && held?.tabs.contains(tab.id) == true
+        let badge = held.flatMap { $0.isInList && $0.unit.last == tab.id && $0.tabs.count > $0.unit.count ? $0.tabs.count : nil }
         return TabCell(
-            shell: shell, model: model, isActive: tab.id == store.tabs.activeID, isPinned: tab.isPinned,
-            isDragging: dragged != nil, hasCard: cardOwner == tab.id,
-            select: { store.select(tab.id, from: .keyboard) },
-            close: { store.close(tab.id, from: .pointer) },
-            setPinned: { store.setPinned($0, tab.id, from: .pointer) },
-            hover: { store.hover(tab.id, $0) }
+            shell: shell, model: model, tab: tab, isActive: tab.id == store.tabs.activeID,
+            isDragging: held?.isDragging == true, isPart: frame.width < unit.width || frame.height < unit.height, badge: badge
         )
         .frame(width: frame.width, height: frame.height)
         .scaleEffect(scale(of: tab.id))
         .animation(motion.move(held == nil ? .pressUp : .pressDown), value: scale(of: tab.id))
+        .opacity(isAway ? 0.35 : spot.depth > 0 ? 0 : isEarlier ? 0.72 : 1)
         // Two offsets: the first is the pointer and never animates during a drag, the second is the
         // grip and animates when the tab changes shape. Settling, both run on one spring.
         .modifier(
-            LiveOffset(
-                offset: dragged?.offset(in: frame.size) ?? .zero, live: positions.grip(tab.id),
-                name: "grip.\(tab.title) \(tab.id.hashValue % 1000)")
+            LiveOffset(offset: spot.grip, live: positions.grip(tab.id), name: "grip.\(tab.title) \(tab.id.hashValue % 1000)")
         )
         .modifier(
-            LiveOffset(
-                offset: dragged?.pointer ?? frame.origin, live: positions.origin(tab.id),
-                name: "tab.\(tab.title) \(tab.id.hashValue % 1000)")
+            LiveOffset(offset: spot.pointer, live: positions.origin(tab.id), name: "tab.\(tab.title) \(tab.id.hashValue % 1000)")
         )
-        .zIndex(dragged != nil ? 1 : 0)
-        .gesture(dragGesture(tab, frame: frame, frames: frames))
+        .zIndex(isLifted(tab.id) ? 10 : 0)
+        .gesture(dragGesture(row, tab: tab.id, frame: unit))
+        .contextMenu { TabMenu(shell: shell, id: tab.id) }
         .transition(motion.effects == .reduced ? .opacity : .scale(scale: 0.86).combined(with: .opacity))
     }
 
-    private func scale(of id: TabID) -> CGFloat {
-        guard motion.effects != .reduced, let held, held.id == id else { return 1 }
-        return held.isDragging ? 1.03 : 0.97
+    private func heading(
+        _ id: TabGroup.ID, name: String, isFolded: Bool, count: Int, frame: CGRect, frames: TabFrames
+    ) -> some View {
+        let isHeld = held?.group == id && held?.isInList == true
+        return GroupHeading(
+            shell: shell, id: id, name: name, isFolded: isFolded, count: count, isRow: shell.look.tabs == .vertical
+        )
+        .frame(width: frame.width, height: frame.height)
+        .modifier(LiveOffset(offset: isHeld ? held!.offset(in: frame.size) : .zero, live: nil, name: "heading.grip"))
+        .modifier(LiveOffset(offset: isHeld ? held!.pointer : frame.origin, live: nil, name: "heading"))
+        .zIndex(isHeld ? 12 : 0)
+        .gesture(dragGesture(.group(id), tab: nil, frame: frame), including: store.renamedGroup == id ? .subviews : .all)
+        .contextMenu { GroupMenu(shell: shell, id: id) }
+        .transition(.opacity)
     }
 
     // MARK: Highlight
 
     @ViewBuilder
-    private func highlight(_ frames: TabFrames) -> some View {
-        if let id = store.tabs.activeID, let frame = frames.tabs[id] {
+    private func highlight(_ outline: TabOutline, _ frames: TabFrames) -> some View {
+        if let id = store.tabs.activeID, let row = outline.row(of: id), let frame = frames.rows[row] {
             TabHighlight(rect: frame, glides: store.highlightGlides, scale: scale(of: id))
-                .opacity(cardOwner == id ? 0 : 1)
+                .opacity(cardOwner.map(outline.tabs(of: row).contains) == true || isLifted(id) ? 0 : 1)
                 .transition(.opacity)
         }
     }
 
-    // MARK: Dragging
+    // MARK: Pressing
 
-    private func dragGesture(_ tab: BrowserTab, frame: CGRect, frames: TabFrames) -> some Gesture {
-        DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
-            .onChanged { value in
-                if held?.id != tab.id {
-                    held = HeldTab(id: tab.id, start: value.startLocation)
-                    store.select(tab.id, from: .pointer)
-                }
-                follow(value.location, tab: tab.id, frame: frame, frames: frames)
+    private func press(_ row: TabOutline.RowID, _ id: TabID?, at start: CGPoint) {
+        let outline = outline
+        let flags = NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags
+        if store.renamedGroup != nil { shell.finishRenaming(nil) }
+        guard let id else {
+            // A heading.
+            guard case .group(let group) = row else { return }
+            held = Held(row: row, tabs: store.tabs.tabs(in: group), unit: [], start: start)
+            if NSApp.currentEvent?.clickCount == 2 {
+                store.renamedGroup = group
+            } else if flags.contains(.shift) || flags.contains(.command) {
+                select(row, flags, outline)
+            } else {
+                held?.foldsOnRelease = true
             }
-            .onEnded { _ in release() }
+            return
+        }
+        let unit = outline.tabs(of: row)
+        if flags.contains(.shift) || flags.contains(.command) {
+            select(row, flags, outline)
+            held = Held(row: row, tabs: store.targets(for: id), unit: unit, start: start)
+        } else if store.selection.ids.count > 1, store.selection.ids.contains(id) {
+            held = Held(row: row, tabs: store.targets(for: id), unit: unit, start: start, selectsOnRelease: id)
+        } else {
+            held = Held(row: row, tabs: unit, unit: unit, start: start)
+            store.selection.clear()
+            // Clicking pages side by side goes to the one that is clicked.
+            store.select(id, from: .pointer)
+        }
     }
 
-    private func follow(_ location: CGPoint, tab id: TabID, frame: CGRect, frames: TabFrames) {
+    private func select(_ row: TabOutline.RowID, _ flags: NSEvent.ModifierFlags, _ outline: TabOutline) {
+        withAnimation(motion.fade) {
+            if flags.contains(.shift) {
+                store.selection.extend(to: row, in: outline, active: store.tabs.activeID)
+            } else {
+                store.selection.toggle(row, in: outline, active: store.tabs.activeID)
+            }
+        }
+        // From here Delete, the arrow keys and Escape are about the list.
+        shell.stage?.focusTabs()
+        store.showsCursor = false
+        store.selection.point(at: row)
+    }
+
+    // MARK: Dragging
+
+    private func dragGesture(_ row: TabOutline.RowID, tab: TabID?, frame: CGRect) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
+            .onChanged { value in
+                if held == nil {
+                    // Escape ended it. The hand has to let go first.
+                    guard value.startLocation != cancelledAt else { return }
+                    press(row, tab, at: value.startLocation)
+                }
+                follow(value.location, frame: frame)
+            }
+            .onEnded { _ in
+                cancelledAt = nil
+                release()
+            }
+    }
+    @State private var cancelledAt: CGPoint?
+
+    private func follow(_ location: CGPoint, frame: CGRect) {
         guard var next = held else { return }
+        let lead = next.unit.first
         if !next.isDragging {
             guard hypot(location.x - next.start.x, location.y - next.start.y) > Self.dragThreshold else { return }
-            // Take hold where the tab is on screen, which may be halfway through settling.
-            let corner = positions.current(id) ?? frame.origin
+            // Take hold where it is on screen, which may be halfway through settling.
+            let corner = lead.flatMap(positions.current) ?? frame.origin
             next.grip = CGPoint(x: (location.x - corner.x) / frame.width, y: (location.y - corner.y) / frame.height)
             next.isDragging = true
+            before = store.tabs
+            let start = next.start
+            shell.cancelHold = { cancel(startedAt: start) }
             // The highlight may still be on its way here. It fades where it is and the card takes over.
-            withAnimation(.easeOut(duration: 0.08)) { cardOwner = id }
+            withAnimation(.easeOut(duration: 0.08)) { cardOwner = lead }
+        }
+
+        if next.group == nil, let stage = shell.stage as? StageView {
+            let point = place.inWindow(location)
+            let isAway = !stage.isOverTabs(point)
+            if isAway != next.isAway {
+                next.isAway = isAway
+                if isAway {
+                    withAnimation(motion.move(.drop)) {
+                        held = next
+                        if let before { store.arrange { $0.arrange(like: before) } }
+                    }
+                } else {
+                    stage.letGo(drops: false)
+                    let start = next.start
+                    shell.cancelHold = { cancel(startedAt: start) }
+                }
+            }
+            if isAway {
+                stage.hold(.tabs(next.tabs), at: stage.convert(point, to: nil))
+                let start = next.start
+                shell.cancelHold = { cancel(startedAt: start) }
+                return
+            }
         }
 
         let grip = next.offset(in: frame.size)
-        let bounds = arrangement.dragBounds(contentSize: frames.size)
+        let bounds = arrangement.dragBounds(contentSize: arrangement.frames(outline).size)
         let corner = CGPoint(
             x: Drag.rubberBand(location.x + grip.x, in: bounds.minX...max(bounds.minX, bounds.maxX - frame.width)),
             y: Drag.rubberBand(location.y + grip.y, in: bounds.minY...max(bounds.minY, bounds.maxY - frame.height))
@@ -148,20 +374,76 @@ struct TabStrip: View {
         exact.tracksVelocity = true
         withTransaction(exact) { held = next }
 
-        let isPinned = store.tabs[id]?.isPinned ?? false
-        store.move(
-            id,
-            to: arrangement.slot(
-                forCenter: CGPoint(x: corner.x + frame.width / 2, y: corner.y + frame.height / 2),
-                pinnedCount: store.tabs.pinned.count - (isPinned ? 1 : 0),
-                regularCount: store.tabs.regular.count - (isPinned ? 0 : 1)
-            ))
+        makeRoom(for: next, at: CGRect(origin: corner, size: frame.size))
+    }
+
+    /// The others close up and open a gap where it would land.
+    private func makeRoom(for held: Held, at frame: CGRect) {
+        if let group = held.group {
+            let rest = store.tabs.outline(isEarlierOpen: store.isEarlierOpen, withoutGroup: group)
+            let slot = arrangement.slot(for: frame, in: rest, current: nil, isGroup: true)
+            guard slot.section == .list else { return }
+            var moved = store.tabs
+            moved.move(group, to: slot.index)
+            if moved != store.tabs { store.arrange { $0.move(group, to: slot.index) } }
+            return
+        }
+        guard let lead = held.tabs.first else { return }
+        let rest = store.tabs.outline(isEarlierOpen: store.isEarlierOpen, without: Set(held.tabs))
+        let current = store.tabs.slot(of: lead)
+        let slot = arrangement.slot(for: frame, in: rest, current: current, isGroup: false)
+        var moved = store.tabs
+        moved.move(held.tabs, to: slot, keepsEmptyGroups: true)
+        if moved != store.tabs { store.arrange { $0.move(held.tabs, to: slot, keepsEmptyGroups: true) } }
     }
 
     private func release() {
         guard let held else { return }
-        // The spring starts with the speed the tab has now.
-        withAnimation(held.isDragging ? motion.move(.drop) : nil) { self.held = nil }
+        shell.cancelHold = nil
+        defer {
+            before = nil
+            shell.stage?.settlePeek()
+        }
+        if held.isAway {
+            withAnimation(motion.move(.drop)) { self.held = nil }
+            if shell.stage?.letGo(drops: true) == true { cardOwner = nil }
+            return
+        }
+        if held.isDragging {
+            // The spring starts with the speed the tab has now.
+            withAnimation(motion.move(.drop)) { self.held = nil }
+            store.arrange { $0.removeEmptyGroups() }
+        } else {
+            self.held = nil
+            if let id = held.selectsOnRelease {
+                store.selection.clear()
+                store.select(id, from: .pointer)
+            }
+            if held.foldsOnRelease, let group = held.group { shell.toggleFold(group, from: .pointer) }
+        }
+    }
+
+    /// Escape: everything goes back to where it was.
+    private func cancel(startedAt start: CGPoint) {
+        guard let held else { return }
+        cancelledAt = start
+        shell.cancelHold = nil
+        if held.isAway { shell.stage?.letGo(drops: false) }
+        withAnimation(motion.move(.drop)) { self.held = nil }
+        if let before { store.arrange { $0.arrange(like: before) } }
+        before = nil
+        shell.stage?.settlePeek()
+    }
+}
+
+/// Where the content of the list is in the window. Scrolling changes it without drawing anything anew.
+final class ListPlace {
+    var content: CGPoint = .zero
+    var area: () -> CGPoint = { .zero }
+
+    func inWindow(_ point: CGPoint) -> CGPoint {
+        let area = area()
+        return CGPoint(x: point.x + content.x + area.x, y: point.y + content.y + area.y)
     }
 }
 
@@ -265,8 +547,10 @@ private struct SharedChatGroups: View {
         guard let owners = shell.chats?.owners else { return [] }
         var groups: [[TabID]] = []
         var last: ChatID?
-        for tab in shell.store.tabs.regular {
-            let chat = owners[tab.id]
+        // Tabs in a group already lie on a field, and so do pages side by side.
+        for tab in shell.store.tabs.regular where !tab.isEarlier {
+            let isLoose = tab.groupID == nil && shell.store.tabs.split(of: tab.id) == nil
+            let chat = isLoose ? owners[tab.id] : nil
             if let chat, chat == last { groups[groups.count - 1].append(tab.id) } else { groups.append([tab.id]) }
             last = chat
         }
@@ -277,67 +561,93 @@ private struct SharedChatGroups: View {
 private struct TabCell: View {
     let shell: ShellModel
     let model: TabModel
+    let tab: BrowserTab
     let isActive: Bool
-    let isPinned: Bool
     let isDragging: Bool
-    let hasCard: Bool
-    let select: () -> Void
-    let close: () -> Void
-    let setPinned: (Bool) -> Void
-    let hover: (Bool) -> Void
+    /// One of several pages side by side.
+    let isPart: Bool
+    /// How many tabs are held together.
+    let badge: Int?
     @State private var isHovering = false
+
+    private var isPinned: Bool { tab.isPinned }
 
     var body: some View {
         GeometryReader { geometry in
-            HStack(spacing: 8) {
+            let size = geometry.size
+            // Pages side by side show their icons, and their names where there is room for them.
+            let showsTitle = !isPinned && size.width > 52
+            HStack(spacing: isPart ? 6 : 8) {
                 icon
                 Text(title)
                     .font(.system(size: 13, weight: isActive ? .medium : .regular))
                     .foregroundStyle(isActive ? Theme.ink : Theme.ink.opacity(0.78))
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .opacity(isPinned ? 0 : 1)
+                    .opacity(showsTitle ? 1 : 0)
             }
-            .padding(.leading, isPinned ? max(0, (geometry.size.width - 20) / 2) : 9)
-            .padding(.trailing, isPinned ? 0 : (showsClose ? 34 : 10))
-            .frame(width: geometry.size.width, height: geometry.size.height, alignment: .leading)
+            .padding(.leading, showsTitle ? (isPart ? 7 : 9) : max(0, (size.width - 20) / 2))
+            .padding(.trailing, showsTitle ? (showsClose ? size.height - 2 : 8) : 0)
+            .frame(width: size.width, height: size.height, alignment: .leading)
             .clipped()
         }
         .background {
             RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous)
-                .fill(isPinned ? Theme.field : (isHovering && !isActive ? Theme.hover : .clear))
-            TabCard(isLifted: isDragging).opacity(hasCard ? 1 : 0)
+                .fill(isHovering && !isActive && !isDragging ? Theme.hover : .clear)
         }
         .overlay(alignment: .trailing) {
             if showsClose {
                 GeometryReader { tab in
-                    IconButton(
-                        symbol: "xmark", label: "Close tab", size: max(0, tab.size.height - Corner.gap * 2), iconSize: 9.5,
-                        radius: Corner.radius(in: Theme.tabRadius), reach: Corner.gap, action: close
-                    )
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    if tab.size.width > 60 {
+                        IconButton(
+                            symbol: "xmark", label: "Close tab", size: max(0, tab.size.height - Corner.gap * 2), iconSize: 9.5,
+                            radius: Corner.radius(in: Theme.tabRadius), reach: Corner.gap, action: close
+                        )
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
                 }
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if let badge {
+                CountBadge(count: badge).offset(x: 7, y: -7)
+            } else if isPinned, let unread = page?.unread {
+                UnreadBadge(unread: unread).padding(3)
             }
         }
         .contentShape(Rectangle())
         .onHover {
             isHovering = $0
-            hover($0)
+            shell.store.hover(model.id, $0)
         }
         .help(title)
-        .contextMenu {
-            Button(isPinned ? "Unpin Tab" : "Pin Tab") { setPinned(!isPinned) }
-            if let page { Button("Reload") { page.engine.reload() } }
-            Divider()
-            Button("Close Tab", action: close)
-        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
-        .accessibilityValue(isPinned ? "Pinned" : "")
-        .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction(.default, select)
+        .accessibilityValue(facts)
+        .accessibilityAddTraits(isActive || isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction(.default) { shell.store.select(model.id, from: .keyboard) }
         .accessibilityAction(named: "Close tab", close)
-        .accessibilityAction(named: isPinned ? "Unpin tab" : "Pin tab") { setPinned(!isPinned) }
+        .accessibilityAction(named: isPinned ? "Unpin tab" : "Pin tab") {
+            shell.store.setPinned(!isPinned, [model.id], from: .keyboard)
+        }
+        .accessibilityAction(named: isSelected ? "Remove from selection" : "Add to selection") {
+            guard let row = shell.store.outline.row(of: model.id) else { return }
+            shell.store.selection.toggle(row, in: shell.store.outline, active: shell.store.tabs.activeID)
+        }
+    }
+
+    private func close() { shell.closeTabs([model.id], from: .pointer) }
+
+    private var isSelected: Bool { shell.store.selection.ids.contains(model.id) }
+
+    private var facts: String {
+        var facts: [String] = []
+        if tab.isApp { facts.append("App") } else if isPinned { facts.append("Pinned") }
+        if let group = tab.groupID.flatMap({ shell.store.tabs[group: $0] }) { facts.append("In group \(group.displayName)") }
+        if isPart { facts.append("Side by side") }
+        if tab.isEarlier { facts.append("Earlier") }
+        if let unread = page?.unread { facts.append(unread.spoken) }
+        return facts.joined(separator: ", ")
     }
 
     private var showsClose: Bool { !isPinned && isHovering && !isDragging }
@@ -349,6 +659,8 @@ private struct TabCell: View {
 
     private var title: String {
         if model.place.view == .chat, let chat { return chat.title }
+        // An App keeps its name while its page changes.
+        if tab.isApp, isPinned { return tab.home?.siteName ?? tab.displayTitle }
         if showsPage { return page?.displayTitle ?? "" }
         return isAsleep ? shell.store.tabs[model.id]?.title ?? "" : "New Tab"
     }
@@ -375,6 +687,8 @@ private struct TabCell: View {
 }
 
 private struct NewTabButton: View {
+    /// A link is held over the list.
+    let isTarget: Bool
     let action: () -> Void
     @State private var isHovering = false
 
@@ -391,7 +705,7 @@ private struct NewTabButton: View {
             .clipped()
             .background(
                 RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous)
-                    .fill(isHovering ? Theme.hover : .clear)
+                    .fill(isTarget ? Theme.selected : isHovering ? Theme.hover : .clear)
             )
             .contentShape(Rectangle())
         }
@@ -404,7 +718,7 @@ private struct NewTabButton: View {
 /// Moves a view and remembers where it is in this frame. SwiftUI does not tell this otherwise.
 private struct LiveOffset: GeometryEffect {
     var offset: CGPoint
-    let live: LivePosition
+    let live: LivePosition?
     let name: String
 
     var animatableData: CGPoint.AnimatableData {
@@ -413,7 +727,7 @@ private struct LiveOffset: GeometryEffect {
     }
 
     func effectValue(size: CGSize) -> ProjectionTransform {
-        live.value = offset
+        live?.value = offset
         MotionProbe.record(name, offset.y)
         return ProjectionTransform(CGAffineTransform(translationX: offset.x, y: offset.y))
     }

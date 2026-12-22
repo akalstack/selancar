@@ -23,8 +23,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         shell.look.appearance.apply()
         NSApp.mainMenu = menu.make()
         shell.didChangeAI = { [weak self] in NSApp.mainMenu = self?.menu.make() }
-        shell.openSettings = { [weak self] in
-            self?.settingsWindow.center()
+        shell.didChangeShortcuts = { [weak self] in NSApp.mainMenu = self?.menu.make() }
+        shell.showSettings = { [weak self] in
+            if self?.settingsWindow.isVisible != true { self?.settingsWindow.center() }
             self?.settingsWindow.makeKeyAndOrderFront(nil)
             // Tab begins at the top. Until then no row looks chosen.
             self?.settingsWindow.makeFirstResponder(nil)

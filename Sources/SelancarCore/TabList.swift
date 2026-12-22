@@ -1,52 +1,42 @@
 import Foundation
 
-public struct TabID: Hashable, Sendable {
-    private let rawValue = UUID()
-    public init() {}
-}
-
-public struct BrowserTab: Identifiable, Equatable, Sendable {
-    public let id: TabID
-    public var url: URL?
-    public var title: String
-    public fileprivate(set) var isPinned: Bool
-    /// The tab whose page opened this one. Closing this tab goes back there.
-    fileprivate var opener: TabID?
-
-    /// Written out for the tests: before Swift 6.4 the generated one is as private as `opener`.
-    init(id: TabID, url: URL?, title: String, isPinned: Bool, opener: TabID? = nil) {
-        self.id = id
-        self.url = url
-        self.title = title
-        self.isPinned = isPinned
-        self.opener = opener
-    }
-}
-
 /// A place in the tab list, independent of how the list is drawn.
 public struct TabSlot: Equatable, Sendable {
-    public var isPinned: Bool
-    /// Position inside its own section, counted without the tab being moved.
-    public var index: Int
+    public enum Section: Hashable, Sendable {
+        case pinned
+        /// Loose tabs and groups. A group counts as one.
+        case list
+        case group(TabGroup.ID)
+    }
 
-    public init(isPinned: Bool, index: Int) {
-        self.isPinned = isPinned
+    public var section: Section
+    /// Position inside its own section, counted without what is being moved. Earlier tabs do not count.
+    public var index: Int
+    public var isPinned: Bool { section == .pinned }
+
+    public init(_ section: Section, _ index: Int) {
+        self.section = section
         self.index = index
     }
+
+    public init(isPinned: Bool, index: Int) { self.init(isPinned ? .pinned : .list, index) }
 }
 
-/// The order, selection and pinning of tabs.
+/// The order, groups, split views and pinning of tabs, and which one is in view.
 ///
-/// Kept thin on purpose: in Stage 0B Chromium's own tab model becomes the source of truth.
-/// Pinned tabs always come first.
+/// Kept free of anything an engine knows: Chromium's own tab model can follow it, or lead it.
 public struct TabList: Equatable, Sendable {
+    private(set) var tree = TabTree() { didSet { tabs = tree.flat } }
+    /// Every tab in order, pinned ones first.
     public private(set) var tabs: [BrowserTab] = []
     public private(set) var activeID: TabID?
-    private var recentlyClosed: [ClosedTab] = []
+    private var recentlyClosed: [ClosedTabs] = []
 
-    private struct ClosedTab: Equatable, Sendable {
-        var tab: BrowserTab
-        var slot: TabSlot
+    /// The list as it was, so everything comes back where it belongs.
+    private struct ClosedTabs: Equatable, Sendable {
+        var ids: [TabID]
+        var before: TabTree
+        var active: TabID?
     }
 
     private static let closedLimit = 20
@@ -57,113 +47,494 @@ public struct TabList: Equatable, Sendable {
     public var pinned: [BrowserTab] { tabs.filter(\.isPinned) }
     public var regular: [BrowserTab] { tabs.filter { !$0.isPinned } }
     public var canReopen: Bool { !recentlyClosed.isEmpty }
+    public var groups: [TabGroup] { tree.groups }
 
     public subscript(id: TabID) -> BrowserTab? { tabs.first { $0.id == id } }
+    public subscript(group id: TabGroup.ID) -> TabGroup? { groups.first { $0.id == id } }
+
+    public func tabs(in group: TabGroup.ID) -> [TabID] { tabs.filter { $0.groupID == group }.map(\.id) }
 
     // MARK: Opening and closing
 
     /// Adds a tab at the end, or next to its opener when a page opened it.
     @discardableResult
-    public mutating func open(url: URL?, title: String = "", opener: TabID? = nil, activate: Bool = true) -> TabID {
-        let tab = BrowserTab(id: TabID(), url: url, title: title, isPinned: false, opener: opener)
-        tabs.insert(tab, at: insertionIndex(opener: opener))
-        if activate || activeID == nil { activeID = tab.id }
+    public mutating func open(
+        url: URL?, title: String = "", opener: TabID? = nil, origin: TabOrigin? = nil, activate: Bool = true, at now: Date = .now
+    ) -> TabID {
+        let tab = BrowserTab(id: TabID(), url: url, title: title, lastUsed: now, opener: opener, origin: origin)
+        insert(TabTree.Unit(tab), nextTo: opener)
+        if activate || activeID == nil { show(tab.id, at: now) }
         return tab.id
     }
 
     /// Several links opened from one page keep the order they were clicked in.
-    private func insertionIndex(opener: TabID?) -> Int {
-        guard let opener, let index = tabs.firstIndex(where: { $0.id == opener }) else { return tabs.count }
-        var next = max(index + 1, pinned.count)
-        while next < tabs.count, tabs[next].opener == opener { next += 1 }
-        return next
+    private mutating func insert(_ unit: TabTree.Unit, nextTo opener: TabID?) {
+        guard let opener, let from = self[opener] else { return tree.items.append(.unit(unit)) }
+        func place(in units: [TabTree.Unit?]) -> Int {
+            var next = (units.firstIndex { $0?.ids.contains(opener) ?? false } ?? -1) + 1
+            while next < units.count, units[next]?.tabs[0].opener == opener { next += 1 }
+            return next
+        }
+        if let group = from.groupID {
+            tree.update(group) { $0.units.insert(unit, at: place(in: $0.units)) }
+        } else {
+            let loose = tree.items.map { if case .unit(let unit) = $0 { unit } else { nil as TabTree.Unit? } }
+            tree.items.insert(.unit(unit), at: place(in: loose))
+        }
     }
 
     /// - Parameter remembers: False for a tab that was never used, so reopening skips it.
-    public mutating func close(_ id: TabID, remembers: Bool = true) {
-        guard let index = tabs.firstIndex(where: { $0.id == id }) else { return }
-        let tab = tabs[index]
-        if remembers { recentlyClosed.append(ClosedTab(tab: tab, slot: slot(of: id)!)) }
+    public mutating func close(_ id: TabID, remembers: Bool = true) { close([id], remembers: remembers) }
+
+    /// Closes several at once. They also come back together.
+    public mutating func close(_ ids: [TabID], remembers: Bool = true) {
+        let gone = Set(ids).intersection(tabs.map(\.id))
+        guard !gone.isEmpty else { return }
+        if remembers {
+            recentlyClosed.append(
+                ClosedTabs(ids: tabs.map(\.id).filter(gone.contains), before: tree, active: activeID))
+        }
         if recentlyClosed.count > Self.closedLimit { recentlyClosed.removeFirst() }
-        tabs.remove(at: index)
-        guard activeID == id else { return }
-        if let opener = tab.opener, self[opener] != nil {
-            activeID = opener
-        } else if tabs.isEmpty {
-            activeID = nil
-        } else {
-            activeID = tabs[min(index, tabs.count - 1)].id
-        }
+        let next = activeID.map { gone.contains($0) ? neighbor(ofClosing: $0, gone) : $0 } ?? nil
+        tree.mapUnits { $0.without(gone) }
+        tree.removeEmptyGroups()
+        activeID = next
+        if let next { show(next) }
     }
 
-    /// Brings back the last closed tab with the same identity, so a closing animation can turn around.
+    /// Where to go when the tab in view closes: another page of its split view, the page that opened it, the next
+    /// tab in the list, or the one before.
+    private func neighbor(ofClosing id: TabID, _ gone: Set<TabID>) -> TabID? {
+        if let unit = tree.unit(of: id), let mate = unit.ids.first(where: { !gone.contains($0) }) { return mate }
+        if let opener = self[id]?.opener, self[opener] != nil, !gone.contains(opener) { return opener }
+        let visible = outline().tabs
+        for order in [visible, tabs.map(\.id)] {
+            guard let index = order.firstIndex(of: id) else { continue }
+            if let next = order[index...].first(where: { !gone.contains($0) })
+                ?? order[..<index].last(where: { !gone.contains($0) })
+            {
+                return next
+            }
+        }
+        return tabs.first { !gone.contains($0.id) }?.id
+    }
+
+    /// Goes to the tab that would come after closing this one. An App stays in the list.
+    public mutating func leave(_ id: TabID) {
+        guard id == activeID, let next = neighbor(ofClosing: id, [id]) else { return }
+        show(next)
+    }
+
+    /// Brings back what was closed last with the same identity, so a closing animation can turn around.
     @discardableResult
-    public mutating func reopen() -> TabID? {
-        guard let closed = recentlyClosed.popLast() else { return nil }
-        tabs.append(closed.tab)
-        move(closed.tab.id, to: closed.slot)
-        activeID = closed.tab.id
-        return closed.tab.id
+    public mutating func reopen() -> [TabID] {
+        guard let closed = recentlyClosed.popLast() else { return [] }
+        for id in closed.ids where self[id] == nil { restore(id, from: closed.before) }
+        let ids = closed.ids.filter { self[$0] != nil }
+        // Not for tabs that closed in the background: those come back there.
+        if let id = closed.active.flatMap({ ids.contains($0) ? $0 : nil }) ?? (ids.count == 1 ? ids[0] : nil) { show(id) }
+        return ids
     }
 
-    // MARK: Selecting
+    /// Puts a tab back beside the ones that were its neighbours, wherever those are now.
+    private mutating func restore(_ id: TabID, from old: TabTree) {
+        guard let unit = old.unit(of: id), let tab = unit.tabs.first(where: { $0.id == id }) else { return }
+        // Its split view still has pages.
+        if let layout = unit.split, let mate = unit.ids.first(where: { self[$0] != nil }), let now = tree.unit(of: mate),
+            Set(now.ids).isSubset(of: unit.ids)
+        {
+            var next = layout
+            for other in layout.panes where other != id && self[other] == nil { next.remove(other) }
+            tree.mapUnits { $0.ids.contains(mate) ? TabTree.Unit($0.tabs + [tab], split: next) : $0 }
+            return
+        }
 
-    public mutating func select(_ id: TabID) {
-        guard self[id] != nil else { return }
-        activeID = id
-    }
-
-    /// Cmd+1 to Cmd+8 pick that tab, Cmd+9 always picks the last one.
-    public mutating func select(shortcut number: Int) {
-        guard !tabs.isEmpty, (1...9).contains(number) else { return }
-        if number == 9 {
-            activeID = tabs[tabs.count - 1].id
-        } else if number <= tabs.count {
-            activeID = tabs[number - 1].id
+        func place(among old: [[TabID]], now: [[TabID]]) -> Int {
+            let index = old.firstIndex { $0.contains(id) } ?? 0
+            for before in old[..<index].reversed() {
+                if let place = now.firstIndex(where: { !$0.filter(before.contains).isEmpty }) { return place + 1 }
+            }
+            return 0
+        }
+        let alone = TabTree.Unit(tab)
+        if old.pinned.contains(where: { $0.ids.contains(id) }) {
+            return tree.pinned.insert(alone, at: place(among: old.pinned.map(\.ids), now: tree.pinned.map(\.ids)))
+        }
+        guard let item = old.items.first(where: { $0.units.contains { $0.ids.contains(id) } }) else { return }
+        if case .group(let group) = item {
+            if self[group: group.group.id] == nil {
+                let index = place(
+                    among: old.items.map { $0.units.flatMap(\.ids) }, now: tree.items.map { $0.units.flatMap(\.ids) })
+                tree.items.insert(.group(TabTree.Group(group: group.group, units: [])), at: index)
+            }
+            tree.update(group.group.id) {
+                $0.units.insert(alone, at: place(among: group.units.map(\.ids), now: $0.units.map(\.ids)))
+            }
+        } else {
+            let index = place(among: old.items.map { $0.units.flatMap(\.ids) }, now: tree.items.map { $0.units.flatMap(\.ids) })
+            tree.items.insert(.unit(alone), at: index)
         }
     }
 
+    // MARK: Going to a tab
+
+    /// Every way to a tab ends here. An earlier one returns to its place in the list.
+    private mutating func show(_ id: TabID, at now: Date = .now) {
+        if let old = activeID, old != id, self[old] != nil { tree.update(old) { $0.lastUsed = now } }
+        activeID = id
+        tree.mapUnits { unit in
+            guard unit.ids.contains(id) else { return unit }
+            var unit = unit
+            unit.split?.lastActive = id
+            for index in unit.tabs.indices {
+                unit.tabs[index].isEarlier = false
+                unit.tabs[index].lastUsed = now
+            }
+            return unit
+        }
+    }
+
+    public mutating func select(_ id: TabID, at now: Date = .now) {
+        guard self[id] != nil else { return }
+        show(id, at: now)
+    }
+
+    /// A click on a split view goes to the page that was used last in it.
+    public func landing(for id: TabID) -> TabID {
+        guard let split = split(of: id) else { return id }
+        if let activeID, split.contains(activeID) { return id }
+        return split.lastActive ?? id
+    }
+
+    /// Cmd+1 to Cmd+8 pick what stands there in the list, Cmd+9 always the last one.
+    public mutating func select(shortcut number: Int) {
+        let units = outline().units
+        guard !units.isEmpty, (1...9).contains(number) else { return }
+        if number == 9 { show(landing(for: units[units.count - 1].tabs[0])) }
+        if number <= units.count, number < 9 { show(landing(for: units[number - 1].tabs[0])) }
+    }
+
+    /// Goes through what can be seen, also through the pages of a split view.
     public mutating func selectNeighbor(offset: Int) {
-        guard let activeID, let index = tabs.firstIndex(where: { $0.id == activeID }) else { return }
-        let count = tabs.count
-        self.activeID = tabs[((index + offset) % count + count) % count].id
+        let order = outline().tabs
+        guard let activeID, let index = order.firstIndex(of: activeID) else { return }
+        let count = order.count
+        show(order[((index + offset) % count + count) % count])
     }
 
     // MARK: Moving and pinning
 
     public func slot(of id: TabID) -> TabSlot? {
-        guard let tab = self[id] else { return nil }
-        let section = tab.isPinned ? pinned : regular
-        return section.firstIndex { $0.id == id }.map { TabSlot(isPinned: tab.isPinned, index: $0) }
+        func index(_ units: [TabTree.Unit]) -> Int? { units.filter(\.isVisible).firstIndex { $0.ids.contains(id) } }
+        if let index = index(tree.pinned) { return TabSlot(.pinned, index) }
+        for case .group(let group) in tree.items {
+            if let index = index(group.units) { return TabSlot(.group(group.group.id), index) }
+        }
+        return tree.items.filter(\.isVisible).firstIndex { $0.units.contains { $0.ids.contains(id) } }.map { TabSlot(.list, $0) }
     }
 
-    public mutating func move(_ id: TabID, to slot: TabSlot) {
-        guard let from = tabs.firstIndex(where: { $0.id == id }) else { return }
-        var tab = tabs.remove(at: from)
-        tab.isPinned = slot.isPinned
-        let pinnedCount = pinned.count
-        let index =
-            slot.isPinned
-            ? min(max(slot.index, 0), pinnedCount)
-            : min(pinnedCount + max(slot.index, 0), tabs.count)
-        tabs.insert(tab, at: index)
+    public mutating func move(_ id: TabID, to slot: TabSlot) { move([id], to: slot) }
+
+    /// Moves tabs there together, in the order they have. A split view always moves as a whole.
+    /// - Parameter keepsEmptyGroups: While dragging, a group that lost its last tab waits for it to come back.
+    public mutating func move(_ ids: [TabID], to slot: TabSlot, keepsEmptyGroups: Bool = false) {
+        let moving = Set(ids)
+        var units: [TabTree.Unit] = []
+        var next = tree
+        next.mapUnits { unit in
+            guard !moving.isDisjoint(with: unit.ids) else { return unit }
+            var unit = unit
+            for index in unit.tabs.indices { unit.tabs[index].isEarlier = false }
+            units.append(unit)
+            return nil
+        }
+        guard !units.isEmpty else { return }
+        switch slot.section {
+        case .pinned:
+            next.pinned.insert(contentsOf: units, at: min(max(slot.index, 0), next.pinned.count))
+        case .list:
+            let place = TabTree.position(slot.index, in: next.items, isVisible: \.isVisible)
+            next.items.insert(contentsOf: units.map(TabTree.Item.unit), at: place)
+        case .group(let id):
+            guard next.groups.contains(where: { $0.id == id }) else { return }
+            next.update(id) {
+                $0.units.insert(contentsOf: units, at: TabTree.position(slot.index, in: $0.units, isVisible: \.isVisible))
+            }
+        }
+        if !keepsEmptyGroups { next.removeEmptyGroups() }
+        if next != tree { tree = next }
     }
+
+    /// - Parameter index: Among loose tabs and groups, counted without this group.
+    public mutating func move(_ id: TabGroup.ID, to index: Int) {
+        guard let from = tree.items.firstIndex(where: { $0.groupID == id }) else { return }
+        var next = tree
+        let item = next.items.remove(at: from)
+        next.items.insert(item, at: TabTree.position(index, in: next.items, isVisible: \.isVisible))
+        if next != tree { tree = next }
+    }
+
+    public mutating func removeEmptyGroups() { tree.removeEmptyGroups() }
 
     /// Pinning adds to the end of the pinned tabs. Unpinning puts the tab first in the list.
-    public mutating func setPinned(_ isPinned: Bool, _ id: TabID) {
-        guard let tab = self[id], tab.isPinned != isPinned else { return }
-        move(id, to: TabSlot(isPinned: isPinned, index: isPinned ? pinned.count : 0))
+    public mutating func setPinned(_ isPinned: Bool, _ id: TabID) { setPinned(isPinned, [id]) }
+
+    public mutating func setPinned(_ isPinned: Bool, _ ids: [TabID]) {
+        let ids = ids.filter { self[$0].map { $0.isPinned != isPinned } ?? false }
+        move(ids, to: TabSlot(isPinned: isPinned, index: isPinned ? pinned.count : 0))
+    }
+
+    /// An App is pinned and has an address to go back to. Nil makes it an ordinary pinned tab.
+    public mutating func setHome(_ home: URL?, _ id: TabID) {
+        if home != nil { setPinned(true, id) }
+        tree.update(id) { $0.home = home }
+    }
+
+    /// One step up or down in the list, as it is shown: into an open group, through it and out again.
+    public mutating func shift(_ ids: [TabID], by offset: Int) {
+        guard let first = tabs.first(where: { ids.contains($0.id) }), let slot = slot(of: first.id) else { return }
+        let outline = outline(without: Set(tabs.filter { ids.contains($0.id) }.map(\.id)))
+        var slots: [TabSlot] = []
+        if first.isPinned {
+            slots = (0...outline.pinned.count).map { TabSlot(.pinned, $0) }
+        } else {
+            var top = 0
+            // What comes after the New Tab button is Earlier.
+            for row in outline.rows.prefix(while: { $0 != .newTab }) {
+                switch row {
+                case .unit(let unit) where unit.group == nil:
+                    slots.append(TabSlot(.list, top))
+                    top += 1
+                case .group(let id, _, let isFolded, let count):
+                    slots.append(TabSlot(.list, top))
+                    top += 1
+                    guard !isFolded || slot.section == .group(id) else { continue }
+                    let units = outline.rows.count { if case .unit(let unit) = $0 { unit.group == id } else { false } }
+                    slots += (0...(isFolded ? count : units)).map { TabSlot(.group(id), $0) }
+                case .unit, .newTab, .earlier: break
+                }
+            }
+            slots.append(TabSlot(.list, top))
+        }
+        guard let index = slots.firstIndex(of: slot), slots.indices.contains(index + offset) else { return }
+        move(ids, to: slots[index + offset])
+    }
+
+    /// Undoes a drag: the order, groups and split views of before, with what the pages did meanwhile.
+    public mutating func arrange(like old: TabList) {
+        guard Set(old.tabs.map(\.id)) == Set(tabs.map(\.id)) else { return removeEmptyGroups() }
+        let now = Dictionary(uniqueKeysWithValues: tabs.map { ($0.id, $0) })
+        var next = old.tree
+        next.mapUnits { unit in
+            var unit = unit
+            for index in unit.tabs.indices { unit.tabs[index] = now[unit.tabs[index].id] ?? unit.tabs[index] }
+            return unit
+        }
+        tree = next
+    }
+
+    // MARK: Groups
+
+    /// Puts tabs into a new group where the first of them is.
+    @discardableResult
+    public mutating func group(_ ids: [TabID], name: String = "", color: TabGroup.Color? = nil) -> TabGroup.ID? {
+        let ids = tabs.map(\.id).filter(Set(ids).contains)
+        guard let first = ids.first, let slot = slot(of: first) else { return nil }
+        let group = TabGroup(id: TabGroup.ID(), name: name, color: color ?? nextColor)
+        // Beside the group the first one was in, or on top of the list for pinned tabs.
+        var index = 0
+        switch slot.section {
+        case .pinned: break
+        case .list: index = tree.items.firstIndex { $0.units.contains { $0.ids.contains(first) } } ?? 0
+        case .group(let id): index = (tree.items.firstIndex { $0.groupID == id } ?? -1) + 1
+        }
+        tree.items.insert(.group(TabTree.Group(group: group, units: [])), at: index)
+        move(ids, to: TabSlot(.group(group.id), 0))
+        return group.id
+    }
+
+    /// The first color no other group has.
+    private var nextColor: TabGroup.Color {
+        let used = groups.map(\.color)
+        return TabGroup.Color.allCases.first { !used.contains($0) }
+            ?? TabGroup.Color.allCases[groups.count % TabGroup.Color.allCases.count]
+    }
+
+    public mutating func add(_ ids: [TabID], to group: TabGroup.ID) { move(ids, to: TabSlot(.group(group), .max)) }
+
+    /// Takes tabs out of their group and puts them below it.
+    public mutating func removeFromGroup(_ ids: [TabID]) {
+        for id in ids.reversed() {
+            guard let group = self[id]?.groupID,
+                let index = tree.items.filter(\.isVisible).firstIndex(where: { $0.groupID == group })
+            else { continue }
+            move(id, to: TabSlot(.list, index + 1))
+        }
+    }
+
+    /// The tabs stay where they are, without the group.
+    public mutating func ungroup(_ id: TabGroup.ID) {
+        tree.items = tree.items.flatMap { $0.groupID == id ? $0.units.map(TabTree.Item.unit) : [$0] }
+    }
+
+    public mutating func rename(_ id: TabGroup.ID, _ name: String) { tree.update(id) { $0.group.name = name } }
+    public mutating func setColor(_ color: TabGroup.Color, _ id: TabGroup.ID) { tree.update(id) { $0.group.color = color } }
+    public mutating func setFolded(_ isFolded: Bool, _ id: TabGroup.ID) { tree.update(id) { $0.group.isFolded = isFolded } }
+
+    // MARK: Split view
+
+    /// The split view this tab is in.
+    public func split(of id: TabID?) -> SplitLayout? { id.flatMap { tree.unit(of: $0)?.split } }
+
+    /// Puts tabs side by side where the first of them is. They must be two to four.
+    @discardableResult
+    public mutating func openSideBySide(_ ids: [TabID]) -> Bool {
+        let known = ids.filter { self[$0] != nil }
+        guard (2...SplitLayout.limit).contains(known.count), Set(known).count == known.count else { return false }
+        join(known, layout: SplitLayout(known), at: known[0])
+        return true
+    }
+
+    /// Puts a tab, or a whole split view, beside a page.
+    @discardableResult
+    public mutating func split(_ ids: [TabID], _ edge: SplitEdge, of target: TabID) -> Bool {
+        guard let layout = splitting(ids, edge, of: target) else { return false }
+        join(layout.panes, layout: layout, at: target)
+        return true
+    }
+
+    /// What `split` would make, for showing it before letting go.
+    public func splitting(_ ids: [TabID], _ edge: SplitEdge, of target: TabID) -> SplitLayout? {
+        guard self[target] != nil, !ids.isEmpty, ids.allSatisfy({ self[$0] != nil }) else { return nil }
+        var layout = split(of: target) ?? SplitLayout([target])
+        if ids.count == 1, layout.contains(ids[0]) {
+            layout.move(ids[0], edge, of: target)
+            return layout
+        }
+        guard !ids.contains(where: layout.contains), layout.panes.count + ids.count <= SplitLayout.limit else { return nil }
+        // Later ones follow the first, so they keep their order.
+        var last = target
+        for (index, id) in ids.enumerated() {
+            guard layout.insert(id, index == 0 ? edge : edge == .left ? .right : edge == .top ? .bottom : edge, of: last) else {
+                return nil
+            }
+            last = id
+        }
+        return layout
+    }
+
+    private mutating func join(_ ids: [TabID], layout: SplitLayout, at place: TabID) {
+        let members = ids.compactMap { self[$0] }
+        var layout = layout
+        layout.lastActive = activeID.flatMap { layout.contains($0) ? $0 : nil }
+        let others = Set(ids).subtracting([place])
+        tree.mapUnits { unit in
+            // The place keeps its own unit, which takes in the others.
+            guard let rest = unit.without(others) else { return nil }
+            guard unit.ids.contains(place) else { return rest }
+            return TabTree.Unit(members, split: layout)
+        }
+        tree.removeEmptyGroups()
+        // Pages in view are in use.
+        if let activeID, layout.contains(activeID) { show(activeID) }
+    }
+
+    /// Turns a split view back into tabs, where it was.
+    public mutating func separate(_ id: TabID) {
+        guard let unit = tree.unit(of: id), unit.split != nil else { return }
+        let alone = unit.tabs.map { TabTree.Unit($0) }
+        func apart(_ units: [TabTree.Unit]) -> [TabTree.Unit] { units.flatMap { $0 == unit ? alone : [$0] } }
+        tree.pinned = apart(tree.pinned)
+        tree.items = tree.items.flatMap { item -> [TabTree.Item] in
+            switch item {
+            case .unit(let other): return other == unit ? alone.map(TabTree.Item.unit) : [item]
+            case .group(var group):
+                group.units = apart(group.units)
+                return [.group(group)]
+            }
+        }
+    }
+
+    /// Takes one page out of its split view. It becomes a tab right after it.
+    public mutating func takeOut(_ id: TabID) {
+        guard let unit = tree.unit(of: id), unit.split != nil, let tab = unit.tabs.first(where: { $0.id == id }),
+            let rest = unit.without([id])
+        else { return }
+        func apart(_ units: [TabTree.Unit]) -> [TabTree.Unit] { units.flatMap { $0 == unit ? [rest, TabTree.Unit(tab)] : [$0] } }
+        tree.pinned = apart(tree.pinned)
+        tree.items = tree.items.flatMap { item -> [TabTree.Item] in
+            switch item {
+            case .unit(let other): return other == unit ? [.unit(rest), .unit(TabTree.Unit(tab))] : [item]
+            case .group(var group):
+                group.units = apart(group.units)
+                return [.group(group)]
+            }
+        }
+    }
+
+    /// Changes sizes and places inside a split view. It must have the same pages.
+    public mutating func setLayout(_ layout: SplitLayout) {
+        tree.mapUnits { unit in
+            guard let old = unit.split, old.id == layout.id, Set(old.panes) == Set(layout.panes) else { return unit }
+            var next = layout
+            next.lastActive = old.lastActive
+            return TabTree.Unit(unit.tabs, split: next)
+        }
+    }
+
+    // MARK: Earlier
+
+    /// Moves what was not used for `age` to the Earlier section. Nothing is closed, and pinned tabs stay.
+    /// - Parameters:
+    ///   - age: Nil turns it off, and everything returns to its place.
+    ///   - keeping: Tabs that are busy: playing, in a call, or with unsent text.
+    public mutating func sweep(olderThan age: TimeInterval?, now: Date = .now, keeping: Set<TabID> = []) {
+        var next = tree
+        next.mapUnits { unit in
+            var unit = unit
+            let isOld =
+                age.map { age in unit.tabs.allSatisfy { now.timeIntervalSince($0.lastUsed) >= age } } ?? false
+                && !unit.ids.contains { $0 == activeID || keeping.contains($0) }
+            for index in unit.tabs.indices { unit.tabs[index].isEarlier = isOld }
+            return unit
+        }
+        if next.flat != tabs { tree = next }
+    }
+
+    /// The tabs a sweep would move, to ask first whether they are busy.
+    public func old(olderThan age: TimeInterval, now: Date = .now) -> [TabID] {
+        tabs.filter { !$0.isPinned && !$0.isEarlier && $0.id != activeID && now.timeIntervalSince($0.lastUsed) >= age }.map(\.id)
     }
 
     // MARK: Page updates
 
     public mutating func update(_ id: TabID, url: URL?, title: String) {
-        guard let index = tabs.firstIndex(where: { $0.id == id }) else { return }
-        if tabs[index].url != url { tabs[index].url = url }
-        if tabs[index].title != title { tabs[index].title = title }
+        guard let tab = self[id], tab.url != url || tab.title != title else { return }
+        tree.update(id) {
+            $0.url = url
+            $0.title = title
+        }
     }
 }
 
-extension BrowserTab {
-    public var displayTitle: String { title.isEmpty ? (url?.siteName ?? "New Tab") : title }
+// MARK: - Saving
+
+/// What a restart needs. Stage 1B decides when it is written.
+extension TabList: Codable {
+    private enum CodingKeys: String, CodingKey { case tree, active }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        tree = try values.decode(TabTree.self, forKey: .tree)
+        tabs = tree.flat
+        activeID = try values.decodeIfPresent(TabID.self, forKey: .active).flatMap { id in
+            tabs.contains { $0.id == id } ? id : nil
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(tree, forKey: .tree)
+        try values.encodeIfPresent(activeID, forKey: .active)
+    }
 }
