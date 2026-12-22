@@ -12,6 +12,14 @@
 /ask        buttons for the camera, the microphone and the location
 /files      downloads: a small one, a slow one, one that breaks off, and one with a bad name
 /drafts     a button that asks before it deletes, and one that does not
+/work/<n>   the same page, but it keeps the page and the graphics busy without a pause
+/reloading/<n>  the same page, but it loads itself again and again
+/clock      like typing, and adds how many timers and frames it gets in a second
+/heavy      holds 300 MB, and writes how far it is scrolled in its title
+/typing     writes what is typed, scrolled and clicked in its title
+/ads        asks for an advertisement script, and writes in its title whether it came
+/cookie     keeps a cookie, and says in its title whether it was there
+/opener     a click opens a tab that closes itself
 /links      new windows, background tabs and a script that closes its own tab
 """
 import os
@@ -58,6 +66,41 @@ WAVES = f"""<!doctype html><meta charset=utf-8><title>Wind wave</title><style>
 </style><h1>Wind wave</h1>{("<p>" + TEXT * 3 + "</p>") * 6}
 <h2>Formation</h2>{("<p>" + TEXT * 2 + "</p>") * 2}<p>The distance the wind travels over open water is the
 <a href="/page/2">fetch</a>.</p>{("<p>" + TEXT * 3 + "</p>") * 8}"""
+
+# 12 ms of script in every frame, and a drawing that never rests.
+WORK = """<canvas id=c width=600 height=300 style="position:fixed;right:20px;bottom:20px"></canvas><script>
+const g = c.getContext('2d'); (function frame(t) {
+  const end = performance.now() + 12; let x = 0; while (performance.now() < end) x += Math.sqrt(x + 1);
+  for (let i = 0; i < 200; i++) { g.fillStyle = `hsl(${(i * 9 + t / 9) % 360} 80% 60%)`; g.fillRect((i * 37 + t / 5) % 600, i * 1.5, 40, 12) }
+  document.querySelectorAll('article')[Math.floor(t / 100) % 24].style.paddingLeft = (t % 20) + 'px';
+  requestAnimationFrame(frame) })(0)</script>"""
+RELOADING = "<script>setTimeout(() => location.reload(), 350)</script>"
+
+TYPING = f"""<!doctype html><meta charset=utf-8><title>|0|0</title><style>body {{ font: 18px/1.6 -apple-system; padding: 40px }}</style>
+<input id=i autofocus autocorrect=off autocapitalize=off spellcheck=false aria-label=Name> <a href="/page/1">Another page</a>
+<main>{"".join(f"<p>{TEXT}</p>" for _ in range(40))}</main><button id=b>Count</button>
+<script>let n = 0; const show = () => document.title = `${{i.value}}|${{Math.round(scrollY)}}|${{n}}`;
+i.oninput = show; onscroll = show; onclick = () => {{ n++; show() }}</script>"""
+
+# A strong background, so that a blank frame stands out in a recording.
+CLOCK = TYPING.replace("padding: 40px", "padding: 40px; background: #0b7a75; color: #fff").replace("</script>", """
+let timers = 0, frames = 0, rate = '0|0'; setInterval(() => timers++, 40);
+(function frame() { frames++; requestAnimationFrame(frame) })();
+let last = performance.now(); setInterval(() => { const s = (performance.now() - last) / 1000; last = performance.now();
+  rate = `${Math.round(timers / s)}|${Math.round(frames / s)}`; timers = frames = 0; tell() }, 500);
+const tell = () => document.title = `${i.value}|${Math.round(scrollY)}|${n}|${rate}|${innerWidth}`;
+i.oninput = tell; onscroll = tell; onclick = () => { n++; tell() }</script>""")
+
+HEAVY = page(3).replace("<title>Wind forecast</title>", "<title>Heavy 0</title>") + """<script>
+const held = Array.from({ length: 30 }, (_, i) => new Uint8Array(10 << 20).fill(i + 1));
+onscroll = () => document.title = `Heavy ${Math.round(scrollY)}`</script>"""
+
+ADS = """<!doctype html><meta charset=utf-8><title>Ads|waiting</title><h1>Ads</h1>
+<script src="https://acdn.adnxs.com/ast/ast.js" async
+ onload="document.title = 'Ads|came'" onerror="document.title = 'Ads|blocked'"></script>"""
+
+OPENER = """<!doctype html><meta charset=utf-8><title>Opener</title><body style="height:100vh;margin:0">
+<script>onclick = () => { onclick = null; const w = window.open('/closer'); document.title = w ? 'Opened' : 'Blocked'; setTimeout(() => w?.close(), 1500) }</script>"""
 
 
 STYLE = """<style>:root { color-scheme: light dark } body { font: 16px/1.6 -apple-system; margin: 0 auto; padding: 40px; max-width: 720px }
@@ -124,6 +167,23 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         if path.startswith("/page/"):
             self.send(page(int(path[6:] or 0)))
+        elif path.startswith("/work/"):
+            self.send(page(int(path[6:] or 0)) + WORK)
+        elif path.startswith("/reloading/"):
+            self.send(page(int(path[11:] or 0)) + RELOADING)
+        elif path == "/clock":
+            self.send(CLOCK)
+        elif path == "/heavy":
+            self.send(HEAVY)
+        elif path == "/typing":
+            self.send(TYPING)
+        elif path == "/cookie":
+            has = "seen=1" in (self.headers.get("Cookie") or "")
+            self.send(f"<!doctype html><title>Cookie {'yes' if has else 'no'}</title><h1>Cookie</h1>", "seen=1; Max-Age=3600")
+        elif path == "/ads":
+            self.send(ADS)
+        elif path == "/opener":
+            self.send(OPENER)
         elif path == "/busy":
             self.send(BUSY)
         elif path == "/inbox":
@@ -149,10 +209,13 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/slow":
             body = page(6).encode()
             self.start(len(body))
-            for i in range(12):
-                self.wfile.write(body[len(body) * i // 12:len(body) * (i + 1) // 12])
-                self.wfile.flush()
-                time.sleep(0.25)
+            try:
+                for i in range(12):
+                    self.wfile.write(body[len(body) * i // 12:len(body) * (i + 1) // 12])
+                    self.wfile.flush()
+                    time.sleep(0.25)
+            except ConnectionError:
+                pass  # The browser stopped loading, which is what this page is for.
         else:
             self.send_error(404)
 

@@ -19,14 +19,16 @@ for look in light dark; do
   take "look:$look;setup;wait:1.6;enter;wait:0.8;shot:$work/import-$look.png"
   take "look:$look;setup;wait:1.6;enter;wait:0.5;right;wait:0.9;shot:$work/ai-$look.png"
 done
+# 2 on a Retina screen, which gives sharper pictures.
+scale=$(($(sips -g pixelWidth "$work/ai-light.png" | awk '/pixelWidth/ { print $2 }') / 1200))
 for picture in "$work"/*.png; do
   # Of the setup only the left side, so its words stay readable in a small picture.
   case "$picture" in
-    */ai-* | */import-*) sips --cropToHeightWidth 1236 876 --cropOffset 150 72 "$picture" >/dev/null; width=876 ;;
-    *) width=1800 ;;
+    */ai-* | */import-*)
+      sips --cropToHeightWidth $((620 * scale)) $((420 * scale)) --cropOffset $((74 * scale)) $((44 * scale)) "$picture" >/dev/null
+      ;;
   esac
   # JPEG has no clear corners, and the page rounds them again.
-  sips -s format jpeg -s formatOptions 82 --resampleWidth $width "$picture" \
-    --out "website/images/$(basename "$picture" .png).jpg" >/dev/null
+  sips -s format jpeg -s formatOptions 88 "$picture" --out "website/images/$(basename "$picture" .png).jpg" >/dev/null
 done
 ls -l website/images

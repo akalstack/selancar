@@ -65,6 +65,7 @@ final class AICenter {
     /// The program of each is looked at right now.
     private(set) var looking: Set<String> = []
     private(set) var hasLooked = false
+    @ObservationIgnored private var lookWork: Task<Void, Never>?
     private(set) var apis: [ApiConnection] = []
     private(set) var logins: [Login] = []
     private(set) var settings: AiSettings?
@@ -217,7 +218,15 @@ final class AICenter {
     private static let apps: [AIProvider] = [.claude, .codex, .openCode]
 
     /// Asks the installed AI apps. This starts each of them for a moment, so it only happens when someone needs it.
+    /// Whoever asks while it is under way waits for the same answer.
     func look() async {
+        let task = lookWork ?? Task { await lookNow() }
+        lookWork = task
+        await task.value
+        if lookWork == task { lookWork = nil }
+    }
+
+    private func lookNow() async {
         guard home.api == nil, let engine = try? await open() else { return hasLooked = true }
         let wanted = Self.apps.map { ($0, nil as Login?) } + logins.map { (AIModels.provider(of: $0.kind), $0) }
         await withTaskGroup(of: (AIProvider, Login?, AppInfo?).self) { group in

@@ -5,7 +5,10 @@
 #
 # The test app has a name of its own, so it never touches the data of a real Selancar. Its signing key is made for this
 # run in a temporary folder, and everything is removed at the end.
+#
+# SELANCAR_APP takes an app that is built already, such as build/chromium-arm64/Selancar.app. With Chromium inside only
+# the first part runs, because every copy is so big.
 set -eu
 cd "$(dirname "$0")/.."
-scripts/build.sh --debug | tail -1
+[ -n "${SELANCAR_APP:-}" ] || scripts/build.sh --debug | tail -1
 exec python3 Tools/demo/try_update.py "$@"

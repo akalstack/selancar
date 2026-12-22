@@ -1,0 +1,4 @@
+module CSelancarBridge {
+  header "selancar_bridge.h"
+  export *
+}

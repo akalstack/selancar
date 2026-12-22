@@ -16,6 +16,8 @@ Things that could not be finished without the owner, another device or a paid ac
 
 ## Stage 0B
 - [ ] Test on a real Intel Mac
+- [ ] Try the Chromium version by hand for a while, on real sites and with real input methods. So far a program typed and clicked on local test pages, behind a locked screen
+- [ ] A Mac or build machine with at least 32 GB of memory for the official, fully optimized build. This Mac has too little
 
 ## Stage 1
 - [ ] Use Selancar as the main browser for one week

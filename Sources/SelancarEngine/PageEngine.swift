@@ -19,6 +19,10 @@ public struct PageState {
     /// Where the icon came from. Some sites show news only by changing it.
     public var faviconURL: URL?
     public var failure: Failure?
+    /// Unloaded from memory. It loads again when it is shown.
+    public var isAsleep = false
+    /// In bytes, while asleep.
+    public var memorySaved: UInt64 = 0
 
     public init() {}
 }
@@ -59,8 +63,7 @@ public enum LinkPlacement: Sendable {
     case beside
 }
 
-/// One web page. Stage 0A uses WebKit behind this, Stage 0B replaces it with Chromium.
-/// Nothing here may mention a type from a specific engine.
+/// One web page. Nothing here may mention a type from a specific engine.
 public protocol PageEngine: AnyObject {
     /// The view that shows the page. The shell decides its size and clips it.
     var view: NSView { get }
@@ -74,6 +77,10 @@ public protocol PageEngine: AnyObject {
     func goForward()
     func reload()
     func stopLoading()
+    /// Gives the page the keyboard.
+    func focus()
+    /// Unloads a page that is not shown. Returns why the engine refused, or nil.
+    func sleep() async -> String?
 
     /// The page as it looks now, or nil when it cannot be captured.
     func snapshot() async -> CGImage?
@@ -101,6 +108,11 @@ public protocol PageEngine: AnyObject {
     func close()
 }
 
+extension PageEngine {
+    public func focus() { view.window?.makeFirstResponder(view) }
+    public func sleep() async -> String? { "This engine cannot unload a page." }
+}
+
 public protocol PageEngineDelegate: AnyObject {
     func pageDidChange(_ page: any PageEngine)
     /// A link or script asked for a new window. The page already exists, because scripts may need
@@ -108,7 +120,7 @@ public protocol PageEngineDelegate: AnyObject {
     func page(_ page: any PageEngine, didOpen newPage: any PageEngine, placement: LinkPlacement)
     /// The person clicked an ordinary link. True opens it in a tab of its own, as if the site had asked for one.
     func page(_ page: any PageEngine, opensApart url: URL) -> Bool
-    /// A script closed its own window, or a new page turned out to be only a download.
+    /// A script closed its own window, an extension closed the page, or a new page turned out to be only a download.
     func pageDidClose(_ page: any PageEngine)
     /// What Selancar adds to the menu of a right click on selected text.
     func menuForSelection(in page: any PageEngine) -> [NSMenuItem]
@@ -116,6 +128,10 @@ public protocol PageEngineDelegate: AnyObject {
     /// - Parameter site: Its scheme, host and port.
     func page(_ page: any PageEngine, asksFor permissions: [PagePermission], site: URL) async -> Bool
     func page(_ page: any PageEngine, didStart download: any PageDownload)
+    /// An extension chose this page.
+    func pageDidActivate(_ page: any PageEngine)
+    /// An extension moved or pinned this page. The index counts all tabs, pinned ones first.
+    func page(_ page: any PageEngine, didMoveTo index: Int, isPinned: Bool)
 }
 
 /// A file on its way.
@@ -148,10 +164,64 @@ public protocol PageLinkCatcher: AnyObject {
 /// Makes the pages of one profile, or of one private window. They share cookies and everything else sites keep, and
 /// nothing with the pages of another engine.
 public protocol BrowserEngine: AnyObject {
+    var delegate: (any BrowserEngineDelegate)? { get set }
+    /// Nil when the engine has no extensions.
+    var extensions: (any ExtensionEngine)? { get }
+
     func makePage() -> any PageEngine
     /// Deletes what sites keep: cookies, storage and files.
     /// - Parameter time: Nil deletes everything.
     func clearData(since time: Date?) async
     /// - Parameter site: Such as "example.com", with all of its parts.
     func clearData(ofSite site: String) async
+    /// The shell's tabs in order, told after every change. Extensions see the same order.
+    func arrange(_ pages: [any PageEngine], pinnedCount: Int, active: (any PageEngine)?)
+    /// The window that shows the pages.
+    func attach(to window: NSWindow)
+    /// The engine unloads tabs that were not used for long by itself, and `sleep` keeps their page. Otherwise the shell
+    /// decides, and ends the page.
+    var hasMemorySaver: Bool { get }
+    func setMemorySaver(_ level: MemorySaver)
+    /// Measures how long the engine keeps the main thread, for the motion bench.
+    func recordWork(_ isOn: Bool)
+    func recordedWork() -> [EngineWork]
+    /// Ends the app, once everything is saved.
+    func quit()
+}
+
+extension BrowserEngine {
+    public var delegate: (any BrowserEngineDelegate)? {
+        get { nil }
+        set {}
+    }
+    public var extensions: (any ExtensionEngine)? { nil }
+    public func arrange(_ pages: [any PageEngine], pinnedCount: Int, active: (any PageEngine)?) {}
+    public func attach(to window: NSWindow) {}
+    public var hasMemorySaver: Bool { false }
+    public func setMemorySaver(_ level: MemorySaver) {}
+    public func recordWork(_ isOn: Bool) {}
+    public func recordedWork() -> [EngineWork] { [] }
+    public func quit() { NSApp.terminate(nil) }
+}
+
+public enum MemorySaver: Int { case off, light, balanced, maximum }
+
+/// A piece of the engine's own work on the main thread, which it shares with the shell.
+public struct EngineWork {
+    /// On the clock of `CACurrentMediaTime`.
+    public let start: Double
+    public let seconds: Double
+    /// The place in the engine's source that asked for it.
+    public let origin: String
+
+    public init(start: Double, seconds: Double, origin: String) {
+        self.start = start
+        self.seconds = seconds
+        self.origin = origin
+    }
+}
+
+public protocol BrowserEngineDelegate: AnyObject {
+    /// Something other than a page, such as an extension, opened a page.
+    func engineDidOpen(_ page: any PageEngine, inBackground: Bool)
 }

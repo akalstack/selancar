@@ -101,12 +101,13 @@ extension ShellModel {
         switch kind {
         case .tabs, .mention: searchTabs()
         case .providers:
-            picker.searchesModels = AIList.count(center?.sources ?? []) > 12
+            picker.searchesModels = needsModelSearch
             listModels()
             // The list is there at once, from the last time. What changed since follows.
             Task {
                 await center?.look()
-                if picker.kind == .providers { listModels(keepsPlace: true) }
+                guard picker.kind == .providers else { return }
+                listModels(keepsPlace: true)
             }
         case .permission: break
         case .add: picker.additions = Addition.allCases.filter(canAdd)
@@ -117,6 +118,8 @@ extension ShellModel {
         if origin != .keyboard { stage?.showPicker() }
     }
 
+    private var needsModelSearch: Bool { AIList.count(center?.sources ?? []) > 12 }
+
     private func searchTabs() {
         picker.rows = TabPicker.rows(
             tabs: store.tabs.tabs, active: store.tabs.activeID, recent: store.recentIDs, query: picker.query)
@@ -125,6 +128,10 @@ extension ShellModel {
 
     func listModels(keepsPlace: Bool = false) {
         picker.models = AIList.rows(center?.sources ?? [], isLooking: center?.looking ?? [], query: picker.query)
+        // They may arrive while the list is open.
+        if picker.kind == .providers, !picker.searchesModels, needsModelSearch {
+            withAnimation(motion.fade) { picker.searchesModels = true }
+        }
         countModelChoices()
         if !keepsPlace { picker.point(at: 0) }
     }

@@ -20,7 +20,7 @@ enum LaunchOptions {
 
     /// These runs begin with default choices and leave the person's own alone.
     static var usesScratch: Bool {
-        dataFolder == nil && !AppFolders.isTestBuild && (has("--bench") || has("--steps") || has("--scratch"))
+        dataFolder == nil && !AppFolders.isTestBuild && (isMeasuring || has("--scratch"))
     }
 
     /// Keeps everything in this folder instead of the usual place, also for the next run: for trying what a restart brings
@@ -30,7 +30,11 @@ enum LaunchOptions {
     /// A folder with made-up browsers, such as Tools/demo/browsers.py makes. The real ones are not looked at then.
     static let browsersFolder = value(after: "--browsers").map { URL(filePath: $0, directoryHint: .isDirectory) }
 
-    static var skipsSetup: Bool { (has("--bench") || has("--steps")) && !has("--setup") }
+    private static var isMeasuring: Bool {
+        ["--bench", "--steps", "--check-engine", "--watch-memory-saver"].contains(where: has)
+    }
+
+    static var skipsSetup: Bool { isMeasuring && !has("--setup") }
 
     /// Where the local test pages are. The pretend AI then works on them and needs no internet.
     static var localPages: URL? { value(after: "--pages").flatMap(URL.init) }

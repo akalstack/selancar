@@ -1,0 +1,95 @@
+# Copyright 2026 akalstack
+# SPDX-License-Identifier: GPL-3.0-only
+
+# What Chromium's own files include. Depends on nothing.
+source_set("hooks") {
+  sources = [
+    "hooks.cc",
+    "hooks.h",
+  ]
+}
+
+# Linked into the Chromium framework.
+source_set("bridge") {
+  sources = [
+    "bridge/browser_window.cc",
+    "bridge/browser_window.h",
+    "bridge/clear_data.cc",
+    "bridge/clear_data.h",
+    "bridge/engine.cc",
+    "bridge/engine.h",
+    "bridge/extension_buttons.cc",
+    "bridge/extension_buttons.h",
+    "bridge/image.cc",
+    "bridge/image.h",
+    "bridge/main.cc",
+    "bridge/native.h",
+    "bridge/page.cc",
+    "bridge/page.h",
+    "bridge/page_control.cc",
+    "bridge/page_control.h",
+    "bridge/stub_location_bar.cc",
+    "bridge/stub_location_bar.h",
+    "bridge/stub_side_panel.cc",
+    "bridge/stub_side_panel.h",
+    "bridge/task_clock.cc",
+    "bridge/task_clock.h",
+    "public/selancar_bridge.h",
+  ]
+  if (is_mac) {
+    sources += [ "bridge/native_mac.mm" ]
+    frameworks = [ "AppKit.framework" ]
+  }
+  deps = [
+    ":hooks",
+    "//base",
+    "//chrome/app:command_ids",
+    "//chrome/browser",
+    "//chrome/browser/browsing_data:constants",
+    "//chrome/browser/extensions",
+    "//chrome/browser/lifetime",
+    "//chrome/browser/media/webrtc",
+    "//chrome/browser/performance_manager",
+    "//chrome/browser/performance_manager/public/user_tuning",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/profiles/keep_alive",
+    "//chrome/browser/resource_coordinator",
+    "//chrome/browser/sharing_hub",
+    "//chrome/browser/themes",
+    "//chrome/browser/ui/autofill",
+    "//chrome/browser/ui/browser_active_state_manager",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/browser_window:create_browser_window",
+    "//chrome/browser/ui/exclusive_access",
+    "//chrome/browser/ui/extensions",
+    "//chrome/browser/ui/find_bar",
+    "//chrome/browser/ui/location_bar",
+    "//chrome/browser/ui/navigator",
+    "//chrome/browser/ui/side_panel",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/browser/ui/toolbar",
+    "//chrome/browser/ui/views:bubble_anchor_util_views",
+    "//chrome/browser/ui:browser_window_header",
+    "//chrome/browser:browser_process",
+    "//chrome/common",
+    "//components/favicon/content",
+    "//components/favicon/core",
+    "//components/input",
+    "//components/performance_manager",
+    "//components/prefs",
+    "//components/sessions",
+    "//components/viz/common",
+    "//components/web_modal",
+    "//content/public/browser",
+    "//extensions/browser",
+    "//extensions/common",
+    "//net",
+    "//skia",
+    "//ui/base",
+    "//ui/color",
+    "//ui/gfx",
+    "//ui/native_theme",
+    "//ui/views",
+    "//url",
+  ]
+}

@@ -123,7 +123,7 @@ main section + section { padding-top: clamp(88px, 13vw, 152px); }
 .intro + .shot { margin-top: 40px; }
 
 .pair { display: grid; gap: 40px; align-items: center; }
-.pair .shot { max-width: 420px; }
+.pair .shot { max-width: 380px; }
 .pair p { color: var(--quiet); margin-top: 16px; }
 
 .facts { display: grid; gap: 32px 40px; margin: 44px 0 0; }
@@ -139,13 +139,13 @@ main section + section { padding-top: clamp(88px, 13vw, 152px); }
   .not-yet li { grid-template-columns: 15em 1fr; }
 }
 @media (min-width: 940px) {
-  .pair { grid-template-columns: 1fr 420px; gap: 96px; }
+  .pair { grid-template-columns: 1fr 380px; gap: 96px; }
   .pair > div { max-width: 32em; }
 }
 
 footer { margin-top: clamp(96px, 14vw, 160px); border-top: 1px solid var(--line); color: var(--quiet); font-size: 0.9375rem; }
 footer .wide { display: flex; flex-wrap: wrap; gap: 4px 24px; padding-block: 24px 40px; align-items: center; }
-footer p { flex: 1 0 14em; }
+footer p { margin-right: auto; }
 footer a { color: inherit; padding-block: 10px; }
 
 /* The privacy page */
@@ -157,7 +157,8 @@ footer a { color: inherit; padding-block: 10px; }
 .text li + li { margin-top: 8px; }
 .draft { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; background: var(--frame); }
 
-@media (max-width: 420px) {
+@media (max-width: 480px) {
   .top { gap: 16px; }
   .button { width: 100%; }
+  footer p { width: 100%; }
 }

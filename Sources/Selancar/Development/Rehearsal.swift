@@ -176,6 +176,11 @@ enum Rehearsal {
         case "page":
             guard let picture = await shell.store.activePage?.engine.snapshot() else { return print("no picture") }
             try? NSBitmapImageRep(cgImage: picture).representation(using: .png, properties: [:])?.write(to: URL(filePath: value))
+        // What the page itself says, also while the screen is locked: "value:document.title"
+        case "value":
+            let said = try? await (shell.store.activePage?.engine as? any PageActions)?.run("return String(\(value))", [:])
+            print(value, "=", said ?? "nothing")
+            fflush(stdout)
         case "import": shell.openImport()
         // In setup: "bring:Safari" chooses it, "bringfile:/tmp/export.zip" stands for the file panel.
         case "bring":

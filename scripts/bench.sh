@@ -15,7 +15,7 @@ swift build --product FrameMeter >/dev/null
 python3 Tools/demo/server.py 8125 & server=$!
 trap 'kill $server 2>/dev/null || true' EXIT INT TERM
 # BENCH_ARCH=x86_64 runs the Intel half through Rosetta.
-arch -"${BENCH_ARCH:-arm64}" build/Selancar.app/Contents/MacOS/Selancar --bench "$out/$name.json" --pages http://127.0.0.1:8125 "$@" & app=$!
+arch -"${BENCH_ARCH:-arm64}" "${APP:-build/Selancar.app}"/Contents/MacOS/Selancar --bench "$out/$name.json" --pages http://127.0.0.1:8125 "$@" & app=$!
 .build/debug/FrameMeter $app 90 "$out/$name.mp4" "$out/$name-frames.json" || true
 wait $app
 python3 scripts/bench-report.py "$out/$name"

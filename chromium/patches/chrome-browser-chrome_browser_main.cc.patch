@@ -1,0 +1,23 @@
+diff --git a/chrome/browser/chrome_browser_main.cc b/chrome/browser/chrome_browser_main.cc
+index 41b28743df..f366e68d27 100644
+--- a/chrome/browser/chrome_browser_main.cc
++++ b/chrome/browser/chrome_browser_main.cc
+@@ -137,6 +137,7 @@
+ #include "net/base/module/net_module.h"
+ #include "pdf/buildflags.h"
+ #include "rlz/buildflags/buildflags.h"
++#include "selancar/hooks.h"
+ #include "services/network/public/cpp/network_switches.h"
+ #include "services/network/public/cpp/shared_url_loader_factory.h"
+ #include "services/on_device_model/public/cpp/buildflags.h"
+@@ -883,6 +884,10 @@ std::unique_ptr<content::BrowserMainParts> ChromeBrowserMainParts::Create(
+   main_parts->AddParts(
+       std::make_unique<ChromeBrowserMainExtraPartsSegmentationPlatform>());
+ 
++  if (const auto create = selancar::GetHooks().create_main_parts) {
++    main_parts->AddParts(create());
++  }
++
+   return main_parts;
+ }
+ 

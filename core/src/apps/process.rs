@@ -79,6 +79,8 @@ pub fn environment() -> Vec<(String, String)> {
 /// A running app. Dropping it ends it and everything it started.
 pub struct Running {
     child: Child,
+    /// Outlives a crash of Selancar for a moment. Dropped after `child`.
+    _guard: Option<Child>,
     pub pid: u32,
     stdin: Option<ChildStdin>,
     lines: tokio::io::Lines<BufReader<ChildStdout>>,
@@ -93,6 +95,7 @@ pub fn start(program: &Path, args: &[String], env: &[(String, String)], folder: 
     #[cfg(unix)]
     command.process_group(0);
     let mut child = command.spawn().map_err(|_| Problem::new(ProblemKind::NotInstalled, format!("{name} could not be started.")))?;
+    let guard = child.id().and_then(guard);
     let last_errors = Arc::new(Mutex::new(VecDeque::new()));
     if let Some(stderr) = child.stderr.take() {
         let keep = last_errors.clone();
@@ -112,8 +115,26 @@ pub fn start(program: &Path, args: &[String], env: &[(String, String)], folder: 
         stdin: child.stdin.take(),
         lines: BufReader::new(child.stdout.take().expect("piped")).lines(),
         child,
+        _guard: guard,
         last_errors,
     })
+}
+
+/// Ends the app when Selancar is gone without having ended it, as after a crash. A server such as OpenCode's would
+/// otherwise run on until the next restart of the computer. The guard only waits for its input to close, which the
+/// system does for a program that ends in any way.
+#[cfg(unix)]
+fn guard(app: u32) -> Option<Child> {
+    let mut command = Command::new("/bin/sh");
+    command.args(["-c", "while read -r _; do :; done; kill -KILL -- \"-$1\"", "selancar-guard", &app.to_string()]);
+    command.env_clear().current_dir("/").stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null());
+    command.kill_on_drop(true).process_group(0);
+    command.spawn().ok()
+}
+
+#[cfg(not(unix))]
+fn guard(_: u32) -> Option<Child> {
+    None
 }
 
 impl Running {
@@ -185,6 +206,30 @@ mod tests {
         for key in ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_OAUTH_TOKEN", "SSH_AUTH_SOCK"] {
             assert!(!KEPT.contains(&key) && !names.iter().any(|n| n == key));
         }
+    }
+
+    fn runs(pid: i32) -> bool {
+        unsafe { libc::kill(pid, 0) == 0 }
+    }
+
+    /// A crash closes the guard's input and nothing else.
+    #[tokio::test]
+    async fn the_app_ends_when_selancar_is_gone() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = start(Path::new("/bin/sh"), &["-c".into(), "sleep 300 & echo $!; wait".into()], &environment(), dir.path()).unwrap();
+        let helper: i32 = app.line().await.unwrap().trim().parse().unwrap();
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert!(app.is_alive() && runs(helper));
+        app._guard.as_mut().unwrap().stdin = None;
+        let ended = tokio::time::timeout(Duration::from_secs(5), app.child.wait()).await;
+        assert!(ended.is_ok(), "the app still runs");
+        for _ in 0..50 {
+            if !runs(helper) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        panic!("the helper still runs");
     }
 
     #[tokio::test]

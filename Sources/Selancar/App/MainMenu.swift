@@ -44,7 +44,9 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
                 withTitle: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
             others.keyEquivalentModifierMask = [.command, .option]
             menu.addItem(.separator())
-            menu.addItem(withTitle: "Quit Selancar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+            item("Quit Selancar", "q", in: menu) { [weak center] _ in
+                if let center { center.quit() } else { NSApp.terminate(nil) }
+            }
         }
         add("File", to: main) { menu in
             for name in [BrowserCommand.newTab, .newWindow, .newPrivateWindow] { command(name, in: menu) }

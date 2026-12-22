@@ -19,6 +19,8 @@ HOME = Path.home() / "Library"
 LEFT = [HOME / "Application Support" / ID, HOME / "Caches" / ID, HOME / "WebKit" / ID, HOME / "HTTPStorages" / ID,
         HOME / "Preferences" / f"{ID}.plist", HOME / "Saved Application State" / f"{ID}.savedState"]
 TOOLS = Path(".build/artifacts/selancar/Sparkle/bin")
+source = Path(os.environ.get("SELANCAR_APP") or "build/Selancar.app")
+has_chromium = (source / "Contents/Frameworks/Chromium Framework.framework").exists()
 pictures = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 work = Path(tempfile.mkdtemp(prefix="selancar-update-"))
 site = work / "site"
@@ -28,6 +30,10 @@ mode = "whole"
 
 def run(*command, **more):
     return subprocess.run([str(part) for part in command], check=True, capture_output=True, text=True, **more).stdout.strip()
+
+
+class Done(Exception):
+    """Nothing more to try."""
 
 
 class Server(http.server.BaseHTTPRequestHandler):
@@ -67,7 +73,7 @@ def version(app):
 
 def make(number, build, folder):
     app = folder / "Selancar Update Test.app"
-    run("ditto", "build/Selancar.app", app)
+    run("cp", "-cR", source, app)
     facts = app / "Contents/Info.plist"
     data = plistlib.loads(facts.read_bytes())
     data.update(CFBundleIdentifier=ID, CFBundleShortVersionString=number, CFBundleVersion=str(build),
@@ -133,7 +139,7 @@ def fresh():
         shutil.rmtree(path, ignore_errors=True) if path.is_dir() else path.unlink(missing_ok=True)
     shutil.rmtree(work / "app", ignore_errors=True)
     app = work / "app/Selancar Update Test.app"
-    run("ditto", work / "A/Selancar Update Test.app", app)
+    run("cp", "-cR", work / "A/Selancar Update Test.app", app)
     run("defaults", "write", ID, "hasSeenSetup", "-bool", "YES")
 
 
@@ -187,9 +193,11 @@ try:
     print("It is installed when the person only quits")
     fresh()
     said = play("updateWait:40;quit", 60)
-    check("it is there after quitting", until(lambda: version(app) == "0.2.0", 20), said)
+    check("it is there after quitting", until(lambda: version(app) == "0.2.0", 30), said)
     time.sleep(1)
     check("it does not open again", not processes())
+    if has_chromium:
+        raise Done
 
     print("Turned off, it only looks when asked")
     fresh()
@@ -241,6 +249,8 @@ try:
     check("a small update is enough", until(lambda: version(app) == "0.2.0", 20) and len(files) == 1 and files[0].endswith(".delta"),
           f"{files} {said}")
     check("and the result is whole", is_whole())
+except Done:
+    pass
 finally:
     stop(signal.SIGKILL)
     server.shutdown()

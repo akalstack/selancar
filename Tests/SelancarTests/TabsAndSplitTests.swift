@@ -16,7 +16,7 @@ extension AppTests {
 
         init() {
             Preferences.useScratch()
-            _ = BrowserApplication.shared
+            _ = NSApplication.shared
             let motion = MotionSettings()
             motion.override(.reduced)
             shell = ShellModel(store: BrowserStore(engine: BlankEngine(), motion: motion), motion: motion)

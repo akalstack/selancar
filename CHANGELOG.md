@@ -5,6 +5,9 @@
 Stage 3A: toward the public beta.
 
 - Import from Safari, Firefox, Arc, Dia and Zen, in the same screens as Chrome. Favorites of Arc become Apps, and its spaces become groups. Safari's files are closed to other apps, so Safari saves a file and Selancar reads it, without opening the passwords in it
+- Updates load quietly in the background, show one small sign in the toolbar, and take their place at the next restart, with every tab back. **Settings > General** has "Check now" and a switch. The question for updates only carries the version. Builds made from source do not look for updates
+- `make release` prepares a signed and notarized dmg, small updates from older versions and the signed feed. It never uploads anything, and practices without an account with `--dry-run`
+- A website in `website/`, without scripts, cookies or anything from other companies. It is not online
 
 Stage 2D: App actions and saved prompts.
 
@@ -18,12 +21,17 @@ Tidy tabs with AI.
 - AI only sees the titles and the names of the sites. Your own groups, pinned tabs, Apps and split views stay as they are. When AI does not answer, tabs are grouped by site
 - An option in Settings tidies new tabs by itself. It is off by default
 
+Stage 0B: our own Chromium, for developers.
+
+- Selancar can run on its own Chromium build instead of WebKit, with extensions, sleeping tabs and work in tabs that are not in view. It takes hours to build, see [docs/chromium.md](docs/chromium.md). `make dev` and `make build` still use WebKit
+
 Stage 2C: AI that acts.
 
 - AI clicks, types and fills in forms, within what the permission button allows: **Read only**, **Ask before acting**, **Auto** (the default) or **Full access for this task**, which is only given for the sites you pick and ends with the task
 - A card asks before AI buys, sends, posts, deletes, downloads, signs in or changes an account. It names the site and the button. A question the page itself asks, such as "Delete 3 drafts?", comes as a card too
 - After reading a site where you are signed in, AI asks before it takes anything from there to another site
 - A site you always allow shows in Settings at once, and can be removed there
+- When Selancar crashes or is forced to quit, the AI programs it started end with it. OpenCode used to run on
 
 Stage 1B: the everyday browser.
 

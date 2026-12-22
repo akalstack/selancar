@@ -34,6 +34,10 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
 
         contentView = root
         root.show(stage)
+        shell.extensions.anchor = { [weak self] index in
+            guard let stage = self?.stage else { return nil }
+            return (stage, stage.layout.extensionButton(at: index))
+        }
         clickMonitor = NSEvent.addLocalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
         ) { [weak self] event in self?.handleClick(event) ?? event }
@@ -248,13 +252,6 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
         if NSApp.mainMenu?.performKeyEquivalent(with: event) == true { return true }
         return super.performKeyEquivalent(with: event)
     }
-}
-
-/// SwiftUI ignores gestures while the app is not active, and a locked Mac never activates an app.
-/// Only the bench changes the answer.
-final class BrowserApplication: NSApplication {
-    var pretendsToBeActive = false
-    override var isActive: Bool { pretendsToBeActive || super.isActive }
 }
 
 /// The window's content, and setup in front of it while it is open.

@@ -31,6 +31,9 @@ public struct ShellLayout: Equatable, Sendable {
     public static let plainInputHeight: CGFloat = 56
     /// A chat's title and buttons, as high as a button with its gaps.
     public static let chatHeader: CGFloat = button + Corner.gap * 2
+    private static let smallestAddressBar: CGFloat = 64
+    /// From one extension to the next.
+    private static let extensionStep = button + Corner.gap
 
     public var window: CGSize
     public var tabs: TabLayout
@@ -52,12 +55,14 @@ public struct ShellLayout: Equatable, Sendable {
     public var hasPage: Bool
     /// The window buttons are away, and what is beside them takes their place.
     public var isFullScreen: Bool
+    public var extensionCount: Int
 
     public init(
         window: CGSize, tabs: TabLayout = .vertical, isSidebarOpen: Bool, isSidebarPeeking: Bool = false,
         side: SidebarSide = .left, sidebarWidth: CGFloat = Self.sidebarWidth, tabSize: TabSize = .comfortable,
         toolbarButtons: Int = 3, hasSidebarButton: Bool = true, isAssistantOpen: Bool, hasAssistant: Bool = true,
-        view: TabPlace.View = .page, hasPage: Bool = true, isFullScreen: Bool = false
+        view: TabPlace.View = .page, hasPage: Bool = true, isFullScreen: Bool = false,
+        extensionCount: Int = 0
     ) {
         self.window = window
         self.tabs = tabs
@@ -75,6 +80,7 @@ public struct ShellLayout: Equatable, Sendable {
         self.view = view
         self.hasPage = hasPage
         self.isFullScreen = isFullScreen
+        self.extensionCount = extensionCount
     }
 
     /// How far the toolbar moves down to make room for tabs on top.
@@ -198,11 +204,33 @@ public struct ShellLayout: Equatable, Sendable {
     /// In the corner of the side panel, also while the panel is closed: the same spot opens and closes it.
     public var assistantButton: CGRect { Corner.topRight(of: assistantPanel, size: Self.button) }
 
+    /// Where the parts between the page and the AI button stop.
+    private var toolbarEnd: CGFloat {
+        isAssistantOpen ? page.maxX : hasAssistant ? assistantButton.minX - 8 : right
+    }
+
+    /// The address comes first. Extensions that do not fit beside it are left out.
+    public var visibleExtensions: Int {
+        guard view == .page else { return 0 }
+        let room = toolbarEnd - navigation.maxX - 16 - Self.smallestAddressBar
+        return min(extensionCount, max(0, Int(room / Self.extensionStep)))
+    }
+
+    public var extensionButtons: CGRect {
+        let width = max(0, Self.extensionStep * CGFloat(visibleExtensions) - Corner.gap)
+        return CGRect(x: toolbarEnd - width, y: buttonTop, width: width, height: Self.button)
+    }
+
+    public func extensionButton(at index: Int) -> CGRect {
+        CGRect(
+            x: extensionButtons.minX + Self.extensionStep * CGFloat(index), y: buttonTop, width: Self.button, height: Self.button)
+    }
+
     /// The closed address bar, centered over the page when there is room.
     public var addressBar: CGRect {
         let left = navigation.maxX + 8
-        let right = isAssistantOpen ? page.maxX : hasAssistant ? assistantButton.minX - 8 : right
-        let width = min(460, max(64, right - left))
+        let right = visibleExtensions > 0 ? extensionButtons.minX - 8 : toolbarEnd
+        let width = min(460, max(Self.smallestAddressBar, right - left))
         let center = isAssistantOpen ? page.midX : card.midX
         let x = min(max(center - width / 2, left), max(left, right - width))
         return CGRect(x: x, y: top + (Self.toolbarHeight - 34) / 2, width: width, height: 34)

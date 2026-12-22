@@ -19,6 +19,7 @@ final class StageView: NSView, ShellStage {
     let tabs: TabListView
     private let sidebarButton: NSView
     private let navigation: NSView
+    private let extensions: NSView
     /// White behind the new tab and a chat without a page.
     private let paper = SurfaceView(fill: Theme.surface, border: Theme.hairline, radius: Theme.pageRadius)
     private let start: NSView
@@ -56,6 +57,7 @@ final class StageView: NSView, ShellStage {
         sidebarButton = host(
             IconButton(symbol: "sidebar.left", label: "Show or hide sidebar") { shell.toggleSidebar(from: .pointer) })
         navigation = host(NavigationButtons(shell: shell))
+        extensions = host(ExtensionButtons(shell: shell))
         start = host(StartView(shell: shell))
         pages = PagesView(shell: shell)
         input = InputBarView(shell: shell)
@@ -68,7 +70,8 @@ final class StageView: NSView, ShellStage {
         // The sidebar and its tabs lie above the pages, because a hidden sidebar slides out over them.
         backstage.setAccessibilityHidden(true)
         for view in [
-            backstage, background, dragArea, navigation, paper, pages, glow, start, input, sidebar, sidebarEdge, sidebarButton,
+            backstage, background, dragArea, navigation, extensions, paper, pages, glow, start, input, sidebar, sidebarEdge,
+            sidebarButton,
             tabs,
             notice, tools, picker, bar, ghost,
         ] {
@@ -129,6 +132,8 @@ final class StageView: NSView, ShellStage {
         sidebarButton.isHidden = !layout.hasSidebarButton
         if fades, layout.isSidebarShown, !old.isSidebarShown { [sidebar, tabs].forEach { $0.fadeIn(over: MotionToken.fade) } }
         navigation.move(to: Self.reach(layout.navigation), with: spring)
+        extensions.move(to: Self.reach(layout.extensionButtons), with: spring)
+        extensions.isHidden = layout.visibleExtensions == 0
         assistantButton?.move(to: Self.reach(layout.assistantButton), with: spring)
 
         paper.move(to: layout.card, with: spring)
@@ -277,7 +282,9 @@ final class StageView: NSView, ShellStage {
         if selectingAll { input.text.selectAll(nil) } else { input.text.moveToEndOfDocument(nil) }
     }
 
-    func focusPage() { window?.makeFirstResponder(shell.view == .page ? shell.store.activePage?.engine.view : nil) }
+    func focusPage() {
+        if shell.view == .page, let page = shell.store.activePage { page.engine.focus() } else { releaseFocus() }
+    }
 
     func focusTabs() {
         tabs.isHidden = false
