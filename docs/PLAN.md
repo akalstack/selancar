@@ -156,12 +156,12 @@ The input stays simple: **+**, the AI button, the permission button, and Send. W
 | Mode | What AI may do without asking |
 |---|---|
 | Read only | Read the tabs you share. It cannot open, click or type |
-| Ask first | Read, search and open pages. It asks once for each site before clicking or typing |
+| Ask before acting | Search, open pages, follow links, scroll and read. It asks once for each site before pressing buttons, typing or filling in forms there |
 | Auto (default) | Also click, type and fill in forms on any site, without asking for each one |
 | Full access for this task | Also the important steps, but only on the sites and for the task the person chose |
 
 - **Important steps ask in every mode except Full access:** buying, sending, posting, deleting, submitting personal data, uploading and downloading. The browser is signed in to the person's accounts, and any web page can try to trick the AI.
-- **Auto, one extra guard:** after a task has read a site where the person is signed in, AI asks before it goes to a site that is not part of the task. This stops a page from sending private data away.
+- **One extra guard, in Ask before acting and Auto:** after a task has read a site where the person is signed in, AI asks before it goes to a site that is not part of the task. This stops a page from sending private data away.
 - **Full access is for repeated work,** such as downloading 50 invoices, archiving old email, filling in the same form many times, or testing one's own website.
   - It is never a default and cannot be set in Settings. The person turns it on for one task, and sees and confirms its sites first.
   - It ends when the task ends, after an hour, or with Stop. On any other site the task works as in Auto.
