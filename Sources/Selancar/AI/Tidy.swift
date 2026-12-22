@@ -123,6 +123,7 @@ extension ShellModel {
 
 /// At the end of the row for a new tab. It is only there when there is something to tidy.
 struct TidyButton: View {
+    static let width: CGFloat = 32
     let shell: ShellModel
     @State private var isHovering = false
 

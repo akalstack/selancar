@@ -39,7 +39,7 @@ Waits for Chromium, see [the findings](stage-1-findings.md#what-changes-with-chr
 
 Can go on without the owner, in a later part of Stage 1:
 - [ ] Measure the new movements on a calm Mac with the screen unlocked
-- [ ] AI in several windows at once, and chats of their own for each profile. For now AI is in one window at a time, and all profiles share its chats
+- [ ] AI in several windows at once, and chats of their own for each profile. For now AI is in one window at a time, and all profiles share its chats. Stage 4B looked at it and left it for a stage of its own, see [why](stage-4b-findings.md#not-built-ai-in-several-windows)
 - [ ] Unread counts that a site only draws into its icon. Selancar only shows a dot, and only when the address of the icon says that something is new
 
 ## Stage 2
@@ -56,11 +56,6 @@ Can go on without the owner, in a later part of Stage 1:
 Waits for Chromium, see [the findings](stage-2-findings.md#what-an-engine-must-support):
 - [ ] Reading and using frames from other sites, such as some payment and login boxes
 - [ ] Real clicks. Clicks are made by a script now, and a few sites refuse those
-
-Can go on without the owner:
-- [ ] Drag tabs, links and text into the chat, favorite models first, a preview of attached cards, and keeping an unsent message over a restart
-- [ ] Hold a saved prompt to its sites also for **Try again** after a restart
-- [ ] A Tidy button when tabs are on top. The menu and the command bar have it
 
 ## Stage 3
 What was built and tried is in [the findings](stage-3-findings.md), and the steps are in [releasing.md](releasing.md).
@@ -79,6 +74,10 @@ What was built and tried is in [the findings](stage-3-findings.md), and the step
 - [ ] Decide who watches Chromium's security releases, and a machine that can build them within 72 hours
 
 ## Stage 4B
+What was built and tried is in [the findings](stage-4b-findings.md).
+
+- [ ] Try one or two connectors you really use, with their sign-in. Only pretend ones were used so far
+- [ ] A public page that describes Selancar to sign-in services (a "client ID metadata document"). It needs the website. Until then, a service that does not let new apps sign up by themselves asks for a client ID, which can be entered in Settings
 - [ ] Two weeks of routines running
 
 ## Stage 5

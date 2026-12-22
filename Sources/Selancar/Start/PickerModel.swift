@@ -15,6 +15,8 @@ final class PickerModel {
         case permission
         /// Files, a picture of the page, or tabs.
         case add
+        /// Which connectors this chat may use.
+        case connectors
 
         var isAboutTabs: Bool { self == .tabs || self == .mention }
     }
@@ -23,6 +25,7 @@ final class PickerModel {
     fileprivate(set) var rows: [TabPicker.Row] = []
     fileprivate(set) var models: [AIList.Row] = []
     fileprivate(set) var additions: [Addition] = []
+    fileprivate(set) var connectors: [ConnectorChoice] = []
     /// The sites for Full access, while the person confirms them.
     var fullAccess: FullAccessDraft?
     var query = "" { didSet { if query != oldValue { search() } } }
@@ -41,6 +44,8 @@ final class PickerModel {
         case .providers: models.count
         case .permission: fullAccess == nil ? Permission.allCases.count : 0
         case .add: additions.count
+        // The last row adds one.
+        case .connectors: connectors.count + 1
         case .tabs, .mention, nil: rows.count
         }
     }
@@ -90,7 +95,7 @@ extension ShellModel {
         if picker.kind == kind { return closePicker() }
         openPicker(kind, from: .pointer)
         // Arrow keys and Escape arrive at the input. The search field takes the keyboard itself.
-        if kind == .permission || kind == .add || kind == .providers && !picker.searchesModels {
+        if kind == .permission || kind == .add || kind == .connectors || kind == .providers && !picker.searchesModels {
             stage?.focusInput(selectingAll: false)
         }
     }
@@ -111,6 +116,7 @@ extension ShellModel {
             }
         case .permission: break
         case .add: picker.additions = Addition.allCases.filter(canAdd)
+        case .connectors: picker.connectors = connectorChoices
         }
         picker.kind = kind
         picker.point(at: kind == .permission ? Permission.allCases.firstIndex(of: permission) ?? 0 : 0)
@@ -127,7 +133,8 @@ extension ShellModel {
     }
 
     func listModels(keepsPlace: Bool = false) {
-        picker.models = AIList.rows(center?.sources ?? [], isLooking: center?.looking ?? [], query: picker.query)
+        picker.models = AIList.rows(
+            center?.sources ?? [], isLooking: center?.looking ?? [], favorites: center?.favorites ?? [], query: picker.query)
         // They may arrive while the list is open.
         if picker.kind == .providers, !picker.searchesModels, needsModelSearch {
             withAnimation(motion.fade) { picker.searchesModels = true }
@@ -194,6 +201,10 @@ extension ShellModel {
         case .providers where picker.models.indices.contains(index): pick(picker.models[index])
         case .permission: pick(Permission.allCases[index])
         case .add where picker.additions.indices.contains(index): add(picker.additions[index])
+        case .connectors where picker.connectors.indices.contains(index): toggle(picker.connectors[index])
+        case .connectors:
+            closePicker(returnsKeyboard: false)
+            openSettings(.ai)
         default: break
         }
     }

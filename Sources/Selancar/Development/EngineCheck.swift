@@ -23,9 +23,9 @@ final class EngineCheck {
     private static var running: EngineCheck?
 
     private let shell: ShellModel
-    private let window: BrowserWindow
+    let window: BrowserWindow
     private let output: URL
-    private let pages: URL
+    let pages: URL
     private var report: Report
 
     static func start(shell: ShellModel, window: BrowserWindow, output: URL, pages: URL) {
@@ -42,8 +42,8 @@ final class EngineCheck {
         report = Report(engine: "\(type(of: shell.store.space.engine))", architecture: MotionBench.architecture)
     }
 
-    private var store: BrowserStore { shell.store }
-    private var page: PageModel { store.activePage! }
+    var store: BrowserStore { shell.store }
+    var page: PageModel { store.activePage! }
 
     /// Leaves a hidden tab alone until Chromium's own Memory Saver unloads it, which takes two hours:
     ///   Selancar --watch-memory-saver <report.json>
@@ -79,7 +79,8 @@ final class EngineCheck {
         let parts: [(String, () async -> Void)] = [
             ("loading", loading), ("history", history), ("data", siteData), ("failures", failures), ("input", input),
             ("resizing", resizing),
-            ("windows", windows), ("control", control), ("crash", crash), ("hidden", hiddenControl), ("sleeping", sleeping),
+            ("windows", windows), ("control", control), ("actions", actions), ("crash", crash), ("hidden", hiddenControl),
+            ("sleeping", sleeping),
             ("tabs", manyTabs), ("extensions", tabExtension), ("blocker", adBlocker),
         ]
         // `--parts input,crash` runs only these, after the first page has loaded.
@@ -100,6 +101,7 @@ final class EngineCheck {
         check("the address is known", page.url?.path() == "/page/0", "\(page.url?.absoluteString ?? "none")")
         check("the site icon arrives", await wait { self.page.favicon != nil })
         let image = await page.engine.snapshot()
+        await checkWindowShowsPage("the page is in the window")
         check("a picture of the page can be taken", image != nil, image.map { "\($0.width) x \($0.height)" } ?? "none")
         if let image, let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) {
             try? png.write(to: output.deletingPathExtension().appendingPathExtension("png"))
@@ -266,6 +268,7 @@ final class EngineCheck {
         check("and works again afterwards", isBack, page.title)
         await page.engine.didRenderCurrentSize()
         check("and draws again", await page.engine.snapshot() != nil)
+        await checkWindowShowsPage("and is in the window again")
     }
 
     /// How many timers and frames the page at /clock gets in a second. It counts for half a second at
@@ -371,6 +374,7 @@ final class EngineCheck {
         await engine.didRenderCurrentSize()
         measure("a controlled page comes into view", since: start)
         await scrolling.value
+        await checkWindowShowsPage("and is really in the window")
         check(
             "it can still be controlled in view", await wait(2) { (Int(says()[1]) ?? 0) <= max(0, scrollBefore - 700) },
             "scrolled from \(scrollBefore) to \(says()[1])")
@@ -490,6 +494,10 @@ final class EngineCheck {
         for index in 1...5 { store.open(pages.appending(path: "page/\(index)"), activate: index == 5, from: .keyboard) }
         let areLoaded = await wait { self.store.models.values.compactMap(\.page).allSatisfy { !$0.isLoading } }
         check("background tabs load", areLoaded, "\(store.tabs.tabs.count) tabs")
+        store.select(store.tabs.tabs[2].id, from: .keyboard)
+        await page.engine.didRenderCurrentSize()
+        await pause(0.2)
+        await checkWindowShowsPage("a tab from the background is really in the window")
         store.setPinned(true, [store.tabs.tabs[3].id], from: .keyboard)
         store.select(first, from: .keyboard)
         let start = CACurrentMediaTime()
@@ -583,7 +591,7 @@ final class EngineCheck {
 
     // MARK: Helpers
 
-    private func show(_ path: String) async {
+    func show(_ path: String) async {
         page.engine.load(pages.appending(path: path))
         await pause(0.1)
         _ = await wait { !self.page.isLoading && self.page.url?.path() == "/\(path)" && self.page.title != "" }
@@ -591,7 +599,7 @@ final class EngineCheck {
         await page.engine.didRenderCurrentSize()
     }
 
-    private func check(_ name: String, _ isFine: Bool, _ detail: String = "") {
+    func check(_ name: String, _ isFine: Bool, _ detail: String = "") {
         report.checks.append(Check(name: name, isFine: isFine, detail: detail))
         print(isFine ? "ok      " : "FAILED  ", name, detail.isEmpty ? "" : "(\(detail))")
         fflush(stdout)
@@ -601,7 +609,7 @@ final class EngineCheck {
         report.milliseconds[name] = (CACurrentMediaTime() - start) * 1000
     }
 
-    private func wait(_ seconds: Double = 8, until isDone: () -> Bool) async -> Bool {
+    func wait(_ seconds: Double = 8, until isDone: () -> Bool) async -> Bool {
         let end = CACurrentMediaTime() + seconds
         while !isDone() {
             guard CACurrentMediaTime() < end else { return false }
@@ -610,7 +618,7 @@ final class EngineCheck {
         return true
     }
 
-    private func pause(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds), tolerance: .zero) }
+    func pause(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds), tolerance: .zero) }
 
     private func key(_ letter: String, _ code: UInt16, _ modifiers: NSEvent.ModifierFlags = []) {
         for type in [NSEvent.EventType.keyDown, .keyUp] {

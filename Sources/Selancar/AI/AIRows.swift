@@ -33,7 +33,9 @@ struct AIRows: View {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(picker.models.enumerated()), id: \.element.id) { index, row in
                             VStack(spacing: 0) {
-                                if row.isFirst, let source = row.source {
+                                if row.isFirst, row.isFavorite {
+                                    FavoritesHeading().frame(height: Self.heading)
+                                } else if row.isFirst, let source = row.source {
                                     SourceHeading(source: source).frame(height: Self.heading)
                                 }
                                 line(row, index)
@@ -60,16 +62,38 @@ struct AIRows: View {
         switch row.kind {
         case .model(let model):
             let isChosen = shell.isChosen(row)
+            let isFavorite = shell.isFavorite(row)
             PickerRow(shell: shell, index: index, height: Self.row) {
+                if row.isFavorite, let source = row.source { ProviderIcon(provider: source.provider, size: 14).frame(width: 16) }
                 Text(model.flatMap { model in row.source.map { $0.title(of: model) } } ?? "Default")
                     .font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
-                    .padding(.leading, 26)
+                    .padding(.leading, row.isFavorite ? 0 : 26)
+                if row.isFavorite, let name = row.source?.name { note(name) }
                 if let model, !model.canAct { note("Reads only") }
             } trailing: {
-                if isChosen { PickerCheck() }
+                HStack(spacing: 0) {
+                    if isChosen { PickerCheck() }
+                    Color.clear.frame(width: 24)
+                }
             }
-            .accessibilityLabel("\(row.source?.name ?? ""), \(model?.name ?? "default model")")
+            .accessibilityLabel("\(row.source?.name ?? ""), \(model?.name ?? "default model")\(isFavorite ? ", favorite" : "")")
             .accessibilityAddTraits(isChosen ? .isSelected : [])
+            .accessibilityAction(named: isFavorite ? "Remove from Favorites" : "Add to Favorites") { shell.toggleFavorite(row) }
+            // Beside the row and not in it: a button inside a button gets no clicks.
+            .overlay(alignment: .trailing) {
+                Button {
+                    withAnimation(motion.fade) { shell.toggleFavorite(row) }
+                } label: {
+                    Image(systemName: isFavorite ? "star.fill" : "star").font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(isFavorite ? Theme.accent : Theme.quiet)
+                        .frame(width: 28, height: Self.row).contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle(scale: 0.9))
+                .opacity(isFavorite || shell.picker.selection == index ? 1 : 0)
+                .padding(.trailing, 4)
+                .help(isFavorite ? "Remove from Favorites" : "Add to Favorites")
+                .accessibilityHidden(true)
+            }
         case .problem(let text):
             PickerRow(shell: shell, index: index, height: Self.row) {
                 Text(text).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.tail)
@@ -122,6 +146,19 @@ struct AIRows: View {
                 .accessibilityElement(children: .contain).accessibilityLabel("Fast mode")
             }
         }
+    }
+}
+
+private struct FavoritesHeading: View {
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "star.fill").font(.system(size: 11)).foregroundStyle(Theme.quiet).frame(width: 16)
+            Text("Favorites").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10).padding(.top, 8)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 

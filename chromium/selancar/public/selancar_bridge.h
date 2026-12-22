@@ -21,7 +21,7 @@ extern "C" {
 #endif
 
 // Change it with every change to this file. The engine refuses an interface with another version.
-#define SELANCAR_BRIDGE_VERSION 6
+#define SELANCAR_BRIDGE_VERSION 7
 
 // The same number that extensions see as the tab's id. 0 is no page.
 typedef int32_t SelancarPageID;
@@ -40,8 +40,29 @@ typedef enum SelancarMemorySaver {
   SELANCAR_MEMORY_SAVER_MAXIMUM = 3,
 } SelancarMemorySaver;
 
+// What a page asks before it goes on. All but the last only while it is guarded.
+typedef enum SelancarQuestion {
+  SELANCAR_QUESTION_OPEN = 0,      // go to `url`
+  SELANCAR_QUESTION_DOWNLOAD = 1,  // download `url` under the name in `text`
+  SELANCAR_QUESTION_CONFIRM = 2,   // the page's own question, in `text`
+  SELANCAR_QUESTION_ALERT = 3,     // the page says `text`. Yes when nobody has to see it
+  // Also of pages that are not guarded: the site in `url` wants what `text` lists, separated by commas:
+  // camera, microphone, location, notifications. The answer counts once.
+  SELANCAR_QUESTION_PERMISSION = 4,
+} SelancarQuestion;
+
+typedef enum SelancarAnswer {
+  SELANCAR_ANSWER_NO = 0,
+  SELANCAR_ANSWER_YES = 1,
+  // Go on as if nobody guarded the page. A question is shown to the person.
+  SELANCAR_ANSWER_NONE = 2,
+} SelancarAnswer;
+
 typedef struct SelancarPageState {
   const char* url;
+  // The document that is in the page now, while `url` may be one that is still on its way.
+  const char* document_url;
+  const char* previous_url;  // where Back leads, or empty
   const char* title;
   bool is_loading;
   double progress;  // 0 to 1
@@ -93,6 +114,13 @@ typedef struct SelancarClient {
   void (*page_replaced)(void* context, SelancarPageID old_page, SelancarPageID new_page);
 
   void (*page_changed)(void* context, SelancarPageID page, const SelancarPageState* state);
+  // The page waits. Every question needs one page_answer, now or later.
+  void (*page_asks)(void* context,
+                    SelancarPageID page,
+                    uint64_t id,
+                    SelancarQuestion question,
+                    const char* url,
+                    const char* text);
   void (*page_icon_changed)(void* context,
                             SelancarPageID page,
                             const char* url,
@@ -148,6 +176,9 @@ typedef struct SelancarEngine {
   // 0 for everything. site: such as "example.com", or NULL for all of them.
   void (*data_clear)(double since, const char* site, SelancarTextDone done, void* context);
 
+  // The cookies that a host would get, as JSON: [{"name": "...", "httpOnly": true}].
+  void (*cookies_list)(const char* host, SelancarTextDone done, void* context);
+
   void (*page_snapshot)(SelancarPageID page, SelancarImageDone done, void* context);
   // Calls back once a frame with the view's present size has been handed to the screen.
   void (*page_did_render)(SelancarPageID page, SelancarDone done, void* context);
@@ -166,6 +197,13 @@ typedef struct SelancarEngine {
   void (*page_type)(SelancarPageID page, const char* text, SelancarTextDone done, void* context);
   // Scrolls an element from the last read into view and clicks it as a person would.
   void (*page_click)(SelancarPageID page, int element, SelancarTextDone done, void* context);
+
+  // Runs a script that gives text or a promise of it, in a world that the page cannot see. `done` gets
+  // false when the page went away before the end.
+  void (*page_run)(SelancarPageID page, const char* script, SelancarTextDone done, void* context);
+  // A guarded page asks with page_asks before it leaves, downloads or shows a question.
+  void (*page_guard)(SelancarPageID page, bool on);
+  void (*page_answer)(uint64_t id, SelancarAnswer answer);
 
   void (*extensions_visit)(SelancarExtensionVisitor visitor, void* context);
   // As if the person pressed the extension's button.

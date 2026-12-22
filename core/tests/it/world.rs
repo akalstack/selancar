@@ -89,7 +89,7 @@ impl World {
     }
 
     pub async fn send(&self, chat: &str, text: &str) {
-        self.engine.send(chat.into(), text.into(), vec![], Delivery::WhenDone).await.unwrap();
+        self.engine.send(chat.into(), text.into(), vec![], vec![], Delivery::WhenDone).await.unwrap();
     }
 
     pub async fn read(&self, chat: &str) -> Chat {

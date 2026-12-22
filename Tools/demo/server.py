@@ -206,6 +206,10 @@ class Handler(BaseHTTPRequestHandler):
             self.file(path[6:])
         elif path == "/closer":
             self.send("<title>Closer</title><h1>This tab can close itself</h1><button onclick='window.close()'>Close</button>")
+        elif path == "/moved":
+            self.send_response(302)
+            self.send_header("Location", "/page/2")
+            self.end_headers()
         elif path == "/slow":
             body = page(6).encode()
             self.start(len(body))

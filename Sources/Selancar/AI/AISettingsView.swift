@@ -24,6 +24,7 @@ struct AISettingsView: View {
         }
         if let center = shell.center {
             WhoAnswers(center: center)
+            if shell.ai.isOn(.connectors) { ConnectorSettings(connectors: center.connectors) }
             NewChats(center: center)
             Permissions(center: center, shell: shell)
             PromptSettings(prompts: shell.prompts)

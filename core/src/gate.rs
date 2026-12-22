@@ -5,6 +5,7 @@
 //! No tool leads here, so an AI has no way to change a mode, a grant or a rule.
 
 use crate::actions::*;
+use crate::connectors::ConnectorTool;
 use crate::site::{self, Place};
 use crate::words;
 use serde::{Deserialize, Serialize};
@@ -39,7 +40,7 @@ pub enum Important {
 
 impl Important {
     /// Asked every single time, with Full access too.
-    fn always_asks(self) -> bool {
+    pub fn always_asks(self) -> bool {
         matches!(self, Self::Buy | Self::SignIn | Self::DeleteAccount)
     }
 }
@@ -68,7 +69,35 @@ pub enum Need {
     Review,
     /// Remove or install.
     Remove,
+    /// Read with a connector.
+    Connector(String),
+    /// Let a connector do something. Never covered by a mode or by Full access.
+    Tool(ToolNeed),
     Never(String),
+}
+
+/// One tool of one connector, and what it seems to do.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct ToolNeed {
+    pub connector: String,
+    pub tool: String,
+    /// Nil when it only reads.
+    pub kind: Option<Important>,
+}
+
+impl ToolNeed {
+    pub fn of(connector: &str, tool: &ConnectorTool, is_known: bool) -> Self {
+        let kind = words::important_tool(&tool.name, &tool.title, tool.says_reading && is_known);
+        Self { connector: connector.to_owned(), tool: tool.name.clone(), kind }
+    }
+
+    pub fn need(self) -> Need {
+        if self.kind.is_none() { Need::Connector(self.connector) } else { Need::Tool(self) }
+    }
+
+    fn always_asks(&self) -> bool {
+        self.kind.is_none_or(Important::always_asks)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -106,6 +135,8 @@ pub struct Grants {
     leave: BTreeSet<String>,
     network: BTreeSet<String>,
     steps: BTreeSet<(Important, String)>,
+    connectors: BTreeSet<String>,
+    tools: BTreeSet<(String, String)>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -138,12 +169,32 @@ pub enum Choice {
     DontAllow,
 }
 
+/// The sites a task may not leave, whatever anybody says while it runs.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Fence {
+    pub sites: Vec<String>,
+    /// Whether the chat's connectors may be used as well.
+    pub connectors: bool,
+}
+
+impl Fence {
+    fn holds(&self, url: &str) -> bool {
+        site::is_on(url, &self.sites)
+    }
+
+    pub fn words(&self) -> String {
+        format!("This saved prompt only works on {}.", self.sites.join(", "))
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Gate {
     pub mode: Mode,
     pub memory: Memory,
     grants: Grants,
     full: Option<FullAccess>,
+    /// Set when a task starts, and gone when it ends.
+    pub fence: Option<Fence>,
 }
 
 impl Gate {
@@ -173,10 +224,17 @@ impl Gate {
     pub fn end_task(&mut self) {
         self.full = None;
         self.grants = Grants::default();
+        self.fence = None;
     }
 
     pub fn can_see(&self, tab: &TabFacts) -> bool {
         self.memory.shared_tabs.contains(&tab.id) || self.memory.own_tabs.contains(&tab.id) && !tab.private
+    }
+
+    /// Whether private things came from anywhere but here. A connector is never one of the person's own sites:
+    /// they chose to use it, and not to give it everything else.
+    pub fn has_other_private(&self, place: &str) -> bool {
+        self.memory.private_sources.iter().any(|from| from != place)
     }
 
     pub fn has_attachment(&mut self) {
@@ -246,6 +304,8 @@ impl Gate {
             Need::Important(kind, s) => self.grants.steps.contains(&(*kind, s.clone())) || full(s) && !kind.always_asks() && *kind != Important::Unsure,
             Need::AfterPage => !self.memory.read_a_page,
             Need::History => rules.history_allowed,
+            Need::Connector(c) => auto || self.grants.connectors.contains(c),
+            Need::Tool(t) => !t.always_asks() && self.grants.tools.contains(&(t.connector.clone(), t.tool.clone())),
             Need::Review | Need::Remove | Need::Never(_) => false,
         }
     }
@@ -264,6 +324,8 @@ impl Gate {
                 (Need::Leave(s), Choice::AllowForThisTask) => drop(self.grants.leave.insert(s.clone())),
                 (Need::OwnNetwork(s), Choice::AllowForThisTask) => drop(self.grants.network.insert(s.clone())),
                 (Need::Important(kind, s), Choice::AllowForThisTask) => drop(self.grants.steps.insert((*kind, s.clone()))),
+                (Need::Connector(c), _) => drop(self.grants.connectors.insert(c.clone())),
+                (Need::Tool(t), Choice::AllowForThisTask) => drop(self.grants.tools.insert((t.connector.clone(), t.tool.clone()))),
                 (Need::History, _) => rules.history_allowed = true,
                 _ => {}
             }
@@ -277,7 +339,8 @@ fn options(needs: &[Need]) -> Vec<Choice> {
     let only_everyday = needs.iter().all(|n| matches!(n, Need::Act(_) | Need::SignedIn(_)));
     let for_task = needs.iter().all(|n| match n {
         Need::Important(kind, _) => !kind.always_asks(),
-        Need::Act(_) | Need::SignedIn(_) | Need::Leave(_) | Need::OwnNetwork(_) => true,
+        Need::Tool(tool) => !tool.always_asks(),
+        Need::Act(_) | Need::SignedIn(_) | Need::Leave(_) | Need::OwnNetwork(_) | Need::Connector(_) => true,
         _ => false,
     });
     if only_everyday {
@@ -440,6 +503,16 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
             needs.push(Need::Remove);
         }
     }
+    if let Some(fence) = &gate.fence {
+        // The page it works in, where it goes, and nothing of the browser itself.
+        let leaves = [facts.tab.as_ref().map(|t| t.url.as_str()), facts.target_url.as_deref(), address_of(action)]
+            .into_iter()
+            .flatten()
+            .any(|u| !u.starts_with("about:") && !fence.holds(u));
+        if leaves || matches!(level, Level::Find | Level::Selancar) && !matches!(action, A::ShowTab { .. }) {
+            needs.push(Need::Never(fence.words()));
+        }
+    }
     let mut seen = Vec::with_capacity(needs.len());
     for need in needs {
         if !seen.contains(&need) {
@@ -447,6 +520,13 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
         }
     }
     Check { level, needs: seen }
+}
+
+fn address_of(action: &BrowserAction) -> Option<&str> {
+    match action {
+        BrowserAction::OpenAddress { url, .. } => Some(url),
+        _ => None,
+    }
 }
 
 fn with_element(facts: &Facts, needs: &mut Vec<Need>, then: impl FnOnce(&ElementFacts, &mut Vec<Need>)) {
@@ -587,6 +667,9 @@ pub fn needs_of_event(event: &PageEvent, tab: &TabFacts, gate: &Gate) -> Check {
     let mut needs = Vec::new();
     match event {
         PageEvent::GoesTo { url, signed_in } => {
+            if let Some(fence) = gate.fence.as_ref().filter(|f| !f.holds(url)) {
+                needs.push(Need::Never(fence.words()));
+            }
             if site::site_of_text(url).as_deref() != Some(&site) {
                 go_to(url, *signed_in, gate, &mut needs);
             }
@@ -621,6 +704,20 @@ pub fn question(action: Option<&BrowserAction>, facts: &Facts, needs: &[Need]) -
                 Important::DeleteAccount => format!("Delete the account on {s}?"),
                 Important::Unsure => format!("Do this on {s}? Selancar is not sure what it does."),
             },
+            Need::Tool(tool) => {
+                let c = &tool.connector;
+                match tool.kind {
+                    Some(Important::Buy) => format!("Buy or pay with {c}?"),
+                    Some(Important::Send) => format!("Send something with {c}?"),
+                    Some(Important::Post) => format!("Post something with {c}?"),
+                    Some(Important::Delete) => format!("Delete something with {c}?"),
+                    Some(Important::SignIn) => format!("Sign in or give access with {c}?"),
+                    Some(Important::DeleteAccount) => format!("Delete an account with {c}?"),
+                    _ => format!("Let {c} do this?"),
+                }
+            }
+            Need::Connector(c) => format!("Look something up with {c}?"),
+            Need::Leave(s) if s.starts_with("the connector ") => format!("Send this to {s}? This task has read private things from elsewhere."),
             Need::Act(s) => format!("Press buttons and type on {s}?"),
             Need::SignedIn(s) => format!("Use {s}, where you are signed in?"),
             Need::Leave(s) => format!("Go on to {s}? This task has read private things, and that site is not part of it."),
@@ -683,6 +780,10 @@ fn weight(need: &Need) -> u8 {
         Need::Important(Important::DeleteAccount, _) => 90,
         Need::Important(Important::Buy, _) => 89,
         Need::Important(Important::SignIn, _) => 88,
+        Need::Tool(t) => match t.kind {
+            Some(kind) if kind.always_asks() => 87,
+            _ => 65,
+        },
         Need::Remove => 80,
         Need::Important(Important::Unsure, _) => 60,
         Need::Important(..) => 70,
@@ -690,13 +791,13 @@ fn weight(need: &Need) -> u8 {
         Need::OwnNetwork(_) => 45,
         Need::AfterPage | Need::Review | Need::History => 40,
         Need::SignedIn(_) => 30,
-        Need::Act(_) => 20,
+        Need::Act(_) | Need::Connector(_) => 20,
     }
 }
 
 /// The most serious kind among the needs, for marking a step as important.
 pub fn is_important(needs: &[Need]) -> bool {
-    needs.iter().any(|n| matches!(n, Need::Important(..) | Need::Remove))
+    needs.iter().any(|n| matches!(n, Need::Important(..) | Need::Remove | Need::Tool(_)))
 }
 
 #[cfg(test)]

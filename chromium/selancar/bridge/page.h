@@ -4,13 +4,17 @@
 #ifndef SELANCAR_BRIDGE_PAGE_H_
 #define SELANCAR_BRIDGE_PAGE_H_
 
+#include <stdint.h>
+
 #include <memory>
 #include <string>
 
+#include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "components/favicon/core/favicon_driver_observer.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "selancar/bridge/guard.h"
 #include "selancar/bridge/page_control.h"
 #include "selancar/public/selancar_bridge.h"
 
@@ -28,6 +32,7 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   Page(SelancarPageID id, content::WebContents* contents);
   ~Page() override;
 
+  SelancarPageID id() const { return id_; }
   content::WebContents* contents() { return web_contents(); }
   void* NativeView();
 
@@ -38,6 +43,16 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   void Reload();
   void Stop();
   void Sleep(SelancarTextDone done, void* context);
+  // Runs a script in the world of Selancar's own scripts, which the page cannot see. It may be a
+  // promise. The result has to be text.
+  void Run(const char* script, SelancarTextDone done, void* context);
+  // Asks the interface something that the page waits for. The answer never comes inside of this call.
+  using Answered = base::OnceCallback<void(SelancarAnswer)>;
+  void Ask(SelancarQuestion question, const GURL& url, const std::string& text, Answered next);
+  static void Answer(uint64_t id, SelancarAnswer answer);
+  static void AnswerSoon(Answered next, SelancarAnswer answer);
+  void SetGuarded(bool on);
+  Guard* guard() { return guard_.get(); }
   void SetControlled(bool on);
   page_control::Control* control() { return control_.get(); }
   void Activity(bool* is_playing, bool* is_capturing, bool* is_edited);
@@ -49,6 +64,8 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   void SendIfChanged();
 
  private:
+  static void AwaitPicture(base::WeakPtr<Page> page, SelancarDone done, void* context, int tries);
+
   // content::WebContentsObserver:
   void DidStartNavigation(content::NavigationHandle* navigation) override;
   void DidFinishNavigation(content::NavigationHandle* navigation) override;
@@ -70,6 +87,7 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   SelancarFailure failure_ = SELANCAR_FAILURE_NONE;
   std::string failure_reason_;
   bool has_changed_ = false;
+  std::unique_ptr<Guard> guard_;
   std::unique_ptr<page_control::Control> control_;
   base::ScopedObservation<favicon::FaviconDriver, favicon::FaviconDriverObserver> icons_{this};
   base::WeakPtrFactory<Page> weak_factory_{this};

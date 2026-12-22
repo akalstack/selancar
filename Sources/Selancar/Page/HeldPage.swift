@@ -26,6 +26,9 @@ final class PageHolder {
     /// The tab to go back to when it is cancelled. Set when a held tab had to leave the view.
     private var returnsTo: TabID?
     private var isOverList = false
+    private var isOverChat = false
+    /// Held over the AI button for a moment, the side panel opens.
+    private var opening: Task<Void, Never>?
     /// Where on the screen tabs are held outside the window. Letting go there moves them to a window.
     private var outside: CGPoint?
     /// Escape was pressed. What the hand still does until it lets go means nothing.
@@ -49,8 +52,12 @@ final class PageHolder {
         let area = stage.layout.page
         var next: SplitPreview?
         isOverList = false
+        isOverChat = stage.takesForChat(ChatDrop(item), at: point)
+        openChat(ifOver: point, with: item)
         if case .pane = item, stage.isOverTabs(point) {
             isOverList = true
+        } else if isOverChat {
+            // It goes with the question, and the pages stay as they are.
         } else if shell.view == .page, area.contains(point), !panes.isEmpty {
             let current = preview.map { ($0.drop, $0.landing) }
             let isPane = if case .pane = item { true } else { false }
@@ -64,8 +71,25 @@ final class PageHolder {
             stage.arrangePages(.preview(spring))
             stage.pages.showLanding(next?.landing, with: spring)
         }
-        stage.ghost.isOverTarget = preview != nil || isOverList
-        return preview != nil
+        stage.ghost.isOverTarget = preview != nil || isOverList || isOverChat
+        return preview != nil || isOverChat
+    }
+
+    private func openChat(ifOver point: CGPoint, with item: HeldPage) {
+        let isOver =
+            shell.view == .page && !shell.isAssistantOpen && stage.layout.assistantButton.insetBy(dx: -8, dy: -8).contains(point)
+            && ChatDrop(item).flatMap(shell.accepts) != nil
+        guard isOver else {
+            opening?.cancel()
+            return opening = nil
+        }
+        guard opening == nil else { return }
+        opening = Task {
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled, self.item != nil, !shell.isAssistantOpen else { return }
+            shell.toggleAssistant(from: .pointer)
+            panes = paneFrames()
+        }
     }
 
     /// A little past the edge does not count, or a quick hand would open windows by accident.
@@ -84,7 +108,9 @@ final class PageHolder {
         if case .tabs(let ids) = item, let active = store.tabs.activeID, ids.contains(active) {
             // The held tab was in view. Below it is the page the person came from.
             let base = store.recentIDs.first {
-                !ids.contains($0) && store.models[$0]?.place.view == .page && store.tabs[$0] != nil
+                // With a page, or with a chat that can take it.
+                !ids.contains($0) && store.tabs[$0] != nil
+                    && (store.models[$0]?.place.view == .page || store.models[$0]?.place.view == .chat && shell.center != nil)
             }
             if let base {
                 returnsTo = active
@@ -153,11 +179,15 @@ final class PageHolder {
     func letGo(drops: Bool) -> Bool {
         isCancelled = false
         guard let item else { return false }
-        let done = preview, wasOverList = isOverList, returnsTo = returnsTo, outside = outside
+        let done = preview, wasOverList = isOverList, wasOverChat = isOverChat, returnsTo = returnsTo, outside = outside
         self.outside = nil
         self.item = nil
         preview = nil
         isOverList = false
+        isOverChat = false
+        opening?.cancel()
+        opening = nil
+        stage.input.aim(nil)
         self.returnsTo = nil
         stage.pages.showLanding(nil, with: nil)
         stage.ghost.hide(into: drops ? done?.landing : nil)
@@ -166,6 +196,11 @@ final class PageHolder {
             stage.settlePages()
             if let returnsTo { store.select(returnsTo, from: .keyboard) }
             return false
+        }
+        if wasOverChat, let drop = ChatDrop(item) {
+            stage.settlePages()
+            shell.add(drop)
+            return true
         }
         if wasOverList, case .pane(let id) = item {
             shell.takeOut(id, from: .pointer)

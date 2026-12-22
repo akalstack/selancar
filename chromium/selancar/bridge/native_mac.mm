@@ -9,8 +9,33 @@
 
 namespace selancar::native {
 
-void* ToPointer(gfx::NativeView view) {
-  return (__bridge void*)view.GetNativeNSView();
+void* Hand(gfx::NativeView view) {
+  NSView* page = view.GetNativeNSView();
+  // The view of a tab that opens in the background starts hidden, and Chrome's own window shows it. Here
+  // nobody would, and the tab would stay empty.
+  page.hidden = NO;
+  return (__bridge void*)page;
+}
+
+namespace {
+
+// Chromium shows the pixels of the graphics process in a layer of its own, made when the first ones come.
+bool HasContent(CALayer* layer) {
+  if (layer.contents || [layer isKindOfClass:NSClassFromString(@"CALayerHost")]) {
+    return true;
+  }
+  for (CALayer* child in layer.sublayers) {
+    if (!child.hidden && HasContent(child)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+}  // namespace
+
+bool HasPicture(gfx::NativeView view) {
+  return HasContent(view.GetNativeNSView().layer);
 }
 
 void AttachAnchor(gfx::NativeWindow anchor, void* interface_window) {

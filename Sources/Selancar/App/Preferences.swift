@@ -57,7 +57,9 @@ final class AISettings {
 
     init() {
         let saved = Preferences.store.stringArray(forKey: "ai")
-        own = saved.map { AIFeatures(Set($0.compactMap(AIFeature.init))) } ?? .all
+        // Before there was such a list, there were these four.
+        let known = Preferences.store.stringArray(forKey: "aiKnown") ?? ["chat", "browsing", "writing", "tidy"]
+        own = saved.map { AIFeatures(saved: $0, known: known) } ?? .all
         shared = nil
         saves = true
     }
@@ -97,7 +99,10 @@ final class AISettings {
         if let shared { return shared.set(next) }
         guard next != own else { return }
         own = next
-        if saves { Preferences.store.set(next.chosen.map(\.rawValue).sorted(), forKey: "ai") }
+        if saves {
+            Preferences.store.set(next.chosen.map(\.rawValue).sorted(), forKey: "ai")
+            Preferences.store.set(AIFeature.allCases.map(\.rawValue), forKey: "aiKnown")
+        }
         didChange()
     }
 }

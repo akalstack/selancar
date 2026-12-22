@@ -4,6 +4,7 @@
 
 use crate::actions::*;
 use crate::chat::*;
+use crate::connectors::Hub;
 use crate::gate::{self, Check, Choice, Gate, Level, Need, PageEvent, Rules, Verdict};
 use crate::store::{Record, Settings, Store};
 use crate::tools::{self, Numbers, Request};
@@ -14,6 +15,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use tokio::sync::{mpsc, oneshot, watch};
+
+mod connect;
 
 /// A lock that goes on after a panic elsewhere, because one broken chat must not stop the others.
 pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -48,6 +51,7 @@ pub struct Shared {
     pub store: Store,
     pub settings: Mutex<Settings>,
     pub events: mpsc::UnboundedSender<(String, ChatEvent)>,
+    pub connectors: Hub,
 }
 
 impl Shared {
@@ -104,6 +108,7 @@ pub struct ChatState {
 pub struct Outgoing {
     pub text: String,
     pub attachments: Vec<Attachment>,
+    pub only_sites: Vec<String>,
 }
 
 /// What goes back to the AI.
@@ -130,6 +135,17 @@ const ACTION_TIME: Duration = Duration::from_secs(90);
 const REACTION_TIME: Duration = Duration::from_secs(10);
 /// Far above any normal task. It ends an AI app that runs in circles.
 const MAX_CALLS: u64 = 400;
+const SAID_NO: &str = "The person said no. Do not try this another way. Go on without it, or ask what they would like instead.";
+
+/// What a card shows.
+struct Card {
+    title: String,
+    details: Vec<String>,
+    site: Option<String>,
+    tab: Option<String>,
+    /// Asked for a page and not for a step.
+    by_page: bool,
+}
 
 impl ChatState {
     pub fn new(shared: Arc<Shared>, record: Record) -> Arc<Self> {
@@ -305,6 +321,8 @@ impl ChatState {
         let (action, part) = match request {
             Err(why) => return Reply::mistake(why),
             Ok(Request::ListTabs) => return self.list_tabs().await,
+            Ok(Request::ConnectorTools { connector, query }) => return self.connector_tools(&connector, &query).await,
+            Ok(Request::UseConnector { connector, tool, arguments }) => return self.use_connector(&connector, &tool, arguments).await,
             Ok(Request::Do { action, part }) => (action, part),
             Ok(Request::Upload { tab, element, attachment }) => match self.attachment(&attachment) {
                 Some((path, name)) => (BrowserAction::Upload { tab, element, path, name }, 1),
@@ -350,7 +368,7 @@ impl ChatState {
                         shown.ended_at = Some(now());
                         self.put_step(shown);
                         self.save();
-                        return Reply::error("The person said no. Do not try this another way. Go on without it, or ask what they would like instead.");
+                        return Reply::error(SAID_NO);
                     }
                     // The page may have changed while the card was open, so everything is looked at again.
                     allowed.extend(needs);
@@ -430,17 +448,16 @@ impl ChatState {
     /// Shows a card and waits. True when the person said yes in one of the offered ways.
     async fn ask(self: &Arc<Self>, action: Option<&BrowserAction>, facts: &Facts, needs: &[Need], choices: Vec<Choice>) -> bool {
         let (title, details) = gate::question(action, facts, needs);
-        let question = Question {
-            id: random_id(12),
-            title: title.clone(),
-            details,
-            site: facts.tab.as_ref().and_then(|t| site::site_of_text(&t.url)),
-            tab: facts.tab.as_ref().map(|t| t.id.clone()),
-            choices,
-            important: gate::is_important(needs),
-        };
+        let site = facts.tab.as_ref().and_then(|t| site::site_of_text(&t.url));
+        let tab = facts.tab.as_ref().map(|t| t.id.clone());
+        self.ask_card(Card { title, details, site, tab, by_page: action.is_none() }, needs, choices).await
+    }
+
+    async fn ask_card(self: &Arc<Self>, card: Card, needs: &[Need], choices: Vec<Choice>) -> bool {
+        let Card { title, details, site, tab, by_page } = card;
+        let question = Question { id: random_id(12), title: title.clone(), details, site, tab, choices, important: gate::is_important(needs) };
         let (answer, answered) = oneshot::channel();
-        *lock(&self.question) = Some(OpenQuestion { question: question.clone(), answer, by_page: action.is_none() });
+        *lock(&self.question) = Some(OpenQuestion { question: question.clone(), answer, by_page });
         self.status(Status::WaitingForPerson);
         self.emit(ChatEvent::Question { question: question.clone() });
         let choice = answered.await.unwrap_or(Choice::DontAllow);

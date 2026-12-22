@@ -1,6 +1,7 @@
 //! Chats and settings on disk. One folder for each chat, so deleting a chat is deleting its folder.
 
 use crate::chat::*;
+use crate::connectors::Connector;
 use crate::gate::{Memory, Mode, Rules};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::BTreeMap;
@@ -25,6 +26,9 @@ pub struct Record {
     /// Step id to the app's undo token.
     #[serde(default)]
     pub undo: BTreeMap<String, String>,
+    /// Ids of the connectors the person chose for this chat.
+    #[serde(default)]
+    pub connectors: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -46,6 +50,8 @@ pub struct Settings {
     pub logins: Vec<Login>,
     /// Chats of OpenCode that could not be removed yet, by login.
     pub leftovers: Vec<Leftover>,
+    pub connectors_on: bool,
+    pub connectors: Vec<Connector>,
 }
 
 impl Default for Settings {
@@ -59,6 +65,8 @@ impl Default for Settings {
             apis: vec![],
             logins: vec![],
             leftovers: vec![],
+            connectors_on: true,
+            connectors: vec![],
         }
     }
 }
@@ -263,6 +271,7 @@ mod tests {
             memory: Memory::default(),
             summary: None,
             undo: BTreeMap::new(),
+            connectors: vec![],
         }
     }
 

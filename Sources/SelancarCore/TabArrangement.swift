@@ -279,12 +279,15 @@ public struct HorizontalTabArrangement: TabArrangement, Equatable {
     public var widthRange: ClosedRange<CGFloat>
     public var gap: CGFloat = 4
     public var sectionGap: CGFloat = 10
+    /// Room after the button for a new tab, for another one.
+    public var extra: CGFloat = 0
 
     public static func height(_ size: TabSize) -> CGFloat { size == .compact ? 28 : 34 }
 
     /// - Parameter width: All the room there is. More tabs than fit scroll.
-    public init(width: CGFloat, size: TabSize = .comfortable) {
-        self.width = width
+    public init(width: CGFloat, size: TabSize = .comfortable, extra: CGFloat = 0) {
+        self.width = width - extra
+        self.extra = extra
         height = Self.height(size)
         pinnedWidth = size == .compact ? 34 : 40
         widthRange = size == .compact ? 60...170 : 72...200
@@ -343,7 +346,7 @@ public struct HorizontalTabArrangement: TabArrangement, Equatable {
             }
             x += width + gap
         }
-        frames.size = CGSize(width: x - gap, height: height)
+        frames.size = CGSize(width: x - gap + extra, height: height)
         return frames
     }
 

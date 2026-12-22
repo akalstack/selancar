@@ -113,6 +113,10 @@ pub struct Message {
     pub ai: Option<AiChoice>,
     /// How the answer ended. Nil while it is written, and for the person's messages.
     pub ending: Option<Ending>,
+    /// The only sites the AI may use for this message, from a saved prompt. Empty means anywhere.
+    #[serde(default)]
+    #[uniffi(default)]
+    pub only_sites: Vec<String>,
 }
 
 impl Message {
@@ -199,6 +203,9 @@ pub struct Chat {
     pub paused: bool,
     /// Messages that go out when the AI is done.
     pub waiting: Vec<String>,
+    /// Ids of the connectors it may use.
+    #[uniffi(default)]
+    pub connectors: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]

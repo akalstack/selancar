@@ -25,6 +25,8 @@ final class ChatModel: Identifiable {
     var ai: AIChoice?
     var mode = AIMode.auto
     var fullAccess: FullAccess?
+    /// Ids of the connectors it may use.
+    var connectors: [String] = []
     /// The person took over.
     private(set) var isPaused = false
     /// Tabs AI opened for this chat that are still there.

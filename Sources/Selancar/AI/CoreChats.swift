@@ -37,6 +37,8 @@ struct Question {
     var mode: Mode?
     /// Where the person gave Full access, for this task.
     var fullAccess: [String] = []
+    /// Connectors for a new chat.
+    var connectors: [String] = []
     /// AI stays on these until it is done. Empty means anywhere.
     var sites: [String] = []
     /// Waits until AI is done. Otherwise it joins at the next step.
@@ -91,6 +93,15 @@ final class CoreChats {
                     id: id, title: summary.title.isEmpty ? "Chat" : summary.title, startedAt: Self.date(summary.createdAt),
                     updatedAt: Self.date(summary.updatedAt)))
             controller.models[id]?.ai = summary.ai
+        }
+        // A message that was not sent goes back to its chat.
+        for tab in shell.store.tabs.tabs {
+            guard let model = shell.store.models[tab.id], let core = model.input.returnsTo else { continue }
+            model.input.returnsTo = nil
+            guard let id = appIDs[core], controller.owners[tab.id] == nil, !controller.owners.values.contains(id) else {
+                continue
+            }
+            shell.returnToChat(id, in: model)
         }
     }
 
@@ -165,11 +176,10 @@ final class CoreChats {
             core = try await engine.newChat(ai: ai, mode: question.mode)
             connect(id, core)
             controller.models[id]?.ai = ai
+            if !question.connectors.isEmpty { try await engine.setConnectors(chat: core, ids: question.connectors) }
             if !question.fullAccess.isEmpty { giveFullAccess(question.fullAccess, for: id) }
         }
         hands.begin(core, in: tab, watches: shell.store.models[tab]?.place.view != .page)
-        // A message in between does not open other sites.
-        if !isRunning { hands.stay(on: question.sites, core) }
 
         var shared: [TabFacts] = []
         for tab in question.tabs { if let facts = try? await hands.tabFacts(tab) { shared.append(facts) } }
@@ -180,7 +190,8 @@ final class CoreChats {
         }
         try Task.checkCancellation()
         try await engine.send(
-            chat: core, text: question.text, attachments: attachments, delivery: question.waits ? .whenDone : .nextStep)
+            chat: core, text: question.text, attachments: attachments, onlySites: question.sites,
+            delivery: question.waits ? .whenDone : .nextStep)
         if infos[id] == nil { await refresh(id) }
     }
 
@@ -292,6 +303,12 @@ final class CoreChats {
         Task { try? await center.engine?.setMode(chat: core, mode: mode) }
     }
 
+    func setConnectors(_ ids: [String], for id: ChatID) {
+        controller.models[id]?.connectors = ids
+        guard let core = coreIDs[id] else { return }
+        Task { try? await center.engine?.setConnectors(chat: core, ids: ids) }
+    }
+
     func giveFullAccess(_ sites: [String], for id: ChatID) {
         guard let core = coreIDs[id] else { return }
         run(id) { try await $0.giveFullAccess(chat: core, sites: sites) }
@@ -381,6 +398,7 @@ final class CoreChats {
             if model.ai != chat.ai { model.ai = chat.ai }
             if model.mode != chat.mode { model.mode = chat.mode }
             if model.fullAccess != chat.fullAccess { model.fullAccess = chat.fullAccess }
+            if model.connectors != chat.connectors { model.connectors = chat.connectors }
             let tabs = chat.aiTabs.compactMap(TabID.init(text:))
             if model.openedTabs != tabs { model.openedTabs = tabs }
         }

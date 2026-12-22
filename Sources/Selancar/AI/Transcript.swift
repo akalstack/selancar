@@ -306,7 +306,7 @@ nonisolated struct Transcript: Sendable {
             case .scroll: .scroll
             case .find: step.url == nil ? .look : .find
             case .look: .look
-            case .show, .organize, .setting, .create, .remove: .look
+            case .show, .organize, .setting, .create, .remove, .connector: .look
             }
         var result = WorkStep(
             id: id, action: action, subject: step.title, page: step.url.flatMap(URL.init(string:)),

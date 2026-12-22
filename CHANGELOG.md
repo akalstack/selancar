@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+Stage 4B: a better chat input, connectors and routines.
+
+- Drag tabs, links, text and files anywhere into the chat. The input says what letting go does, and Escape cancels
+- Favorite models stand first in the list of AIs, and a click on a card shows what is in it
+- A message that was not sent comes back after a restart, with its cards and its chat
+- A saved prompt stays on its sites also when it is tried again after a restart
+- The Tidy button is there with tabs on top, too
+- Connectors: add an MCP server, by command or web address, and choose which chat may use it. Every AI gets the same tools through the same cards. Looking things up may run by itself, everything else asks
+- App actions and saved prompts can be saved as a small text file and shared. You read the words and sites of one before it is added, and it never brings a permission
+
 Stage 3A: toward the public beta.
 
 - Import from Safari, Firefox, Arc, Dia and Zen, in the same screens as Chrome. Favorites of Arc become Apps, and its spaces become groups. Safari's files are closed to other apps, so Safari saves a file and Selancar reads it, without opening the passwords in it
@@ -26,7 +36,7 @@ Tidy tabs with AI.
 
 Stage 0B: our own Chromium, for developers.
 
-- Selancar can run on its own Chromium build instead of WebKit, with extensions, sleeping tabs and work in tabs that are not in view. It takes hours to build, see [docs/chromium.md](docs/chromium.md). `make dev` and `make build` still use WebKit
+- Selancar can run on its own Chromium build instead of WebKit, with extensions, sleeping tabs, and AI that reads and uses pages, also in tabs that are not in view. It takes hours to build, see [docs/chromium.md](docs/chromium.md). `make dev` and `make build` still use WebKit
 
 Stage 2C: AI that acts.
 

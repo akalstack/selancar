@@ -207,11 +207,22 @@ fn nobody() -> Result<Arc<crate::broker::ChatState>, Problem> {
             Err(crate::actions::BrowserError::TabIsClosed)
         }
     }
+    struct NoKeys;
+    impl crate::engine::KeyStorage for NoKeys {
+        fn read(&self, _: String) -> Option<String> {
+            None
+        }
+        fn write(&self, _: String, _: String) -> bool {
+            false
+        }
+        fn remove(&self, _: String) {}
+    }
     let folder = std::env::temp_dir().join(format!("selancar-check-{}", crate::random_id(8)));
     let store = crate::store::Store::open(folder.clone()).map_err(|_| Problem::new(ProblemKind::Other, "The check of the app could not be started."))?;
     let _ = std::fs::remove_dir_all(folder);
     let (events, _) = tokio::sync::mpsc::unbounded_channel();
-    let shared = crate::broker::Shared { browser: Arc::new(NoBrowser), store, settings: Mutex::default(), events };
+    let connectors = crate::connectors::Hub::new(Arc::new(NoKeys), &store);
+    let shared = crate::broker::Shared { browser: Arc::new(NoBrowser), store, settings: Mutex::default(), events, connectors };
     let record = crate::store::Record {
         id: "check".into(),
         title: String::new(),
@@ -223,6 +234,7 @@ fn nobody() -> Result<Arc<crate::broker::ChatState>, Problem> {
         memory: Default::default(),
         summary: None,
         undo: Default::default(),
+        connectors: vec![],
     };
     let chat = crate::broker::ChatState::new(Arc::new(shared), record);
     chat.deleted.store(true, std::sync::atomic::Ordering::SeqCst);

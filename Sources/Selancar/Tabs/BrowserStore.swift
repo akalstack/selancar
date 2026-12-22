@@ -306,6 +306,14 @@ final class BrowserStore {
             let model = TabModel(id: tab.id, place: tab.url == nil ? .newTab : .page)
             model.hasPicture = states[tab.id] != nil
             if let draft = window.drafts[tab.id] { model.input.text = draft }
+            if let input = window.inputs?[tab.id] {
+                model.input.sharedTabs = input.tabs.filter { tabs[$0] != nil }
+                model.input.returnsTo = input.chat
+            }
+            // Beside a page the message is in the side panel, so that is open again.
+            if tab.url != nil, !model.input.text.isEmpty || window.inputs?[tab.id]?.files.isEmpty == false {
+                model.isPanelOpen = true
+            }
             models[tab.id] = model
         }
         if tabs.activeID == nil, let first = tabs.tabs.first { tabs.select(first.id) }

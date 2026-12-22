@@ -37,7 +37,7 @@ public final class ChromiumEngine: BrowserEngine {
     /// moment without a new layout.
     @objc private func viewResized(_ notification: Notification) {
         guard let view = notification.object as? NSView, view === active?.view else { return }
-        for page in pages.values where page.isControlled && page !== active { page.view.setFrameSize(pageSize) }
+        for page in pages.values where page.isInUse && page !== active { page.view.setFrameSize(pageSize) }
     }
 
     public var hasMemorySaver: Bool { true }
@@ -153,6 +153,7 @@ public final class ChromiumEngine: BrowserEngine {
         pages[id] = page
         page.attach(id)
         listen {
+            page.guardian = pages[opener]?.guardian
             if let opener = pages[opener], let delegate = opener.delegate {
                 delegate.page(opener, didOpen: page, placement: isActive ? .foreground : .background)
             } else {
@@ -174,6 +175,8 @@ public final class ChromiumEngine: BrowserEngine {
         page.attach(new)
         pages[new] = page
     }
+
+    fileprivate func page(_ id: SelancarPageID) -> ChromiumPage? { pages[id] }
 
     fileprivate func with(_ id: SelancarPageID, _ body: (ChromiumPage) -> Void) {
         guard let page = pages[id] else { return }
@@ -303,6 +306,13 @@ private final class Session {
         client.page_changed = { context, id, state in
             guard let state = state?.pointee else { return }
             Session.engine(context)?.with(id) { $0.changed(state) }
+        }
+        client.page_asks = { context, id, question, kind, url, text in
+            guard let engine = Session.engine(context) else { return }
+            guard let page = engine.page(id) else { return engine.bridge.page_answer(question, SELANCAR_ANSWER_NONE) }
+            page.asked(
+                question, kind, url: url.flatMap { URL(string: String(cString: $0)) },
+                text: text.map { String(cString: $0) } ?? "")
         }
         client.page_icon_changed = { context, id, url, icon in
             Session.engine(context)?.with(id) { $0.iconChanged(icon?.pointee.image, url: url.map { String(cString: $0) }) }

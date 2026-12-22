@@ -63,6 +63,7 @@ On the Mac where this was built, Rust sits in `/Volumes/Drive/DeveloperData/sela
 | `backend.rs` | The one interface behind which every AI sits |
 | `agent.rs`, `api/` | Our own loop, and the client for APIs |
 | `apps/` | Claude Code, Codex, OpenCode, the private tool server, and the check of their tools |
+| `connectors/`, `broker/connect.rs` | Servers that speak MCP: the connection, the sign-in, what their tools may do, and the way a call takes through the gate |
 | `store.rs`, `chat.rs` | Chats and settings on disk, and the types for the interface |
 
 An action always goes the same way, whichever AI asked for it:
@@ -119,6 +120,9 @@ Everything that can take time is `async` and runs on the core's own threads, so 
 | Change of AI | First `sendsChatOnline`. If true, say that earlier messages go online. Then `setAi` |
 | Full access | Only after the person confirmed the list of sites: `giveFullAccess` |
 | AI off in Settings | `changeSettings` with `aiOn: false`. Everything stops and nothing is started or looked for |
+| Add, test, remove a connector | `readConnector`, `addConnector`, `lookAtConnector`, `removeConnector` |
+| Choose connectors for a chat | `setConnectors` |
+| Sign in to a connector | `beginConnectorSignIn` gives the address for a tab, `finishConnectorSignIn` waits for the end |
 | Quit | `shutDown`, and wait for it |
 
 - **Never load pictures or links from an answer by themselves.** An AI that was tricked could put private text into the address of a picture. Show links as text with their real address, and load nothing before a click.
@@ -136,6 +140,8 @@ It is in `gate.rs`, in our own code, and the same for every AI. No tool leads to
 | Use a site where the person is signed in | Only shared tabs | Asks once per site | Yes | Yes |
 | Press, type, choose | No | Asks once per site | Yes | Yes |
 | Send, post, delete, upload, download, personal data, account settings | No | Asks | Asks | Chosen sites: yes. Others: asks |
+| Look something up with a connector | No | Asks once per connector | Yes | Yes |
+| Let a connector do anything else | No | Asks | Asks | Asks |
 | Buy, sign in or give access, delete an account | No | Asks every time | Asks every time | Asks every time |
 | A final step that cannot be understood | No | Asks | Asks | Asks |
 | Leave for a new site after reading something private | No | Asks | Asks | Asks, except between chosen sites |

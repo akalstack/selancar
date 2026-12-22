@@ -11,6 +11,8 @@ final class InputBarView: SurfaceView {
     private let trailing: HostView<AnyView>
     private let rows: HostView<AnyView>
     private let cards: HostView<AnyView>
+    private let drop: HostView<AnyView>
+    private let dropModel = DropHint.Model()
     /// The light below follows this: nil without the keyboard, else how much is typed, from 0 to 1.
     var energyChanged: (Double?) -> Void = { _ in }
     private var isFocused = false { didSet { tellEnergy() } }
@@ -34,9 +36,12 @@ final class InputBarView: SurfaceView {
         trailing = host(InputActions(shell: shell))
         rows = host(InputRows(shell: shell))
         cards = host(SharedTabs(shell: shell))
+        drop = host(DropHint(model: dropModel))
         super.init(fill: Theme.input, border: Theme.hairline, radius: Theme.inputRadius)
         for view in [rows, cards, leading, trailing] { addSubview(view) }
         addSubview(text)
+        addSubview(drop)
+        drop.alphaValue = 0
         text.changed = { [unowned self] in
             model?.text = text.string
             measure()
@@ -49,7 +54,6 @@ final class InputBarView: SurfaceView {
         text.takesFiles = { [unowned shell] in shell.center != nil && shell.ai.isOn(.chat) }
         text.tookFiles = { [unowned shell] in shell.add($0) }
         text.setAccessibilityIdentifier("input")
-        registerForDraggedTypes([.fileURL, .png, .tiff])
         observe()
     }
 
@@ -125,6 +129,14 @@ final class InputBarView: SurfaceView {
         let selected = text.selectedRange()
         guard selected.length == 0, !text.hasMarkedText(), window?.firstResponder === text else { return nil }
         return Mention(in: text.string, cursor: selected.location)
+    }
+
+    func insert(_ added: String) {
+        let end = NSRange(location: text.string.utf16.count, length: 0)
+        let gap = text.string.isEmpty || text.string.last?.isWhitespace == true ? "" : added.contains("\n") ? "\n" : " "
+        guard text.shouldChangeText(in: end, replacementString: gap + added) else { return }
+        text.replaceCharacters(in: end, with: gap + added)
+        text.didChangeText()
     }
 
     func removeMention() {
@@ -236,36 +248,49 @@ final class InputBarView: SurfaceView {
         let right = layout.view == .start ? Self.trailingWidth : button.height + button.gap * 2
         leading.fill(CGRect(x: button.gap, y: row.minY, width: max(0, target.width - right - button.gap), height: row.height))
         rows.fill(CGRect(x: 0, y: inputHeight, width: target.width, height: extra))
+        drop.fill(CGRect(origin: .zero, size: target.size))
         // Its place belongs to the right edge, so it moves with that edge.
         trailing.move(
             to: CGRect(x: target.width - Self.trailingWidth, y: row.minY, width: Self.trailingWidth, height: row.height),
             with: moves ? spring : nil)
     }
 
-    // MARK: Files that are dragged here
+    // MARK: Something is held over the chat
 
-    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
-        guard shell.center != nil, shell.ai.isOn(.chat), Attachments.hasFiles(sender.draggingPasteboard) else { return [] }
-        isAimedAt = true
-        return .copy
+    /// The input says what letting go would do, and the light below comes up. Nothing changes its size or place.
+    func aim(_ next: ChatDrop?) {
+        guard next?.title != dropModel.drop?.title || (next == nil) != (drop.alphaValue == 0) else { return }
+        if let next { dropModel.drop = next }
+        let isAimedAt = next != nil
+        drop.fade(to: isAimedAt ? 1 : 0, over: MotionToken.fade)
+        for view in [text, leading, trailing, cards, rows] { view.fade(to: isAimedAt ? 0 : 1, over: MotionToken.fade) }
+        if isAimedAt { energyChanged(1) } else { tellEnergy() }
     }
-
-    override func draggingExited(_ sender: (any NSDraggingInfo)?) { isAimedAt = false }
-    override func draggingEnded(_ sender: any NSDraggingInfo) { isAimedAt = false }
-
-    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
-        let board = sender.draggingPasteboard, input = shell.tab?.input
-        guard Attachments.hasFiles(board) else { return false }
-        Task { shell.add(await Attachments.drafts(from: board), to: input) }
-        return true
-    }
-
-    /// The light below says that this is the place.
-    private var isAimedAt = false { didSet { energyChanged(isAimedAt ? 1 : nil); if !isAimedAt { tellEnergy() } } }
+    /// For tests.
+    var aimedAt: String? { drop.alphaValue == 0 ? nil : dropModel.drop?.title }
 
     override func mouseDown(with event: NSEvent) { window?.makeFirstResponder(text) }
     override func resetCursorRects() {
         addCursorRect(CGRect(x: 0, y: 0, width: bounds.width, height: text.frame.maxY), cursor: .iBeam)
+    }
+}
+
+/// What letting go does, in the place of the text.
+private struct DropHint: View {
+    @Observable final class Model { var drop: ChatDrop? }
+    let model: Model
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: model.drop?.symbol ?? "plus").font(.system(size: 13, weight: .medium))
+            Text(model.drop?.title ?? "").font(.system(size: 14, weight: .medium)).lineLimit(1)
+        }
+        .foregroundStyle(Theme.accent)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(RoundedRectangle(cornerRadius: Theme.inputRadius, style: .continuous).fill(Theme.accent.opacity(0.12)))
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -295,11 +320,11 @@ private struct InputPills: View {
                 Button {
                     shell.togglePicker(.add)
                 } label: {
-                    Pill(title: nil, isOpen: shell.picker.kind == .add || shell.picker.kind == .tabs) {
+                    Pill(title: nil, isOpen: [.add, .tabs, .connectors].contains(shell.picker.kind)) {
                         Image(systemName: "plus").font(.system(size: 11, weight: .semibold))
                     }
                 }
-                .help("Files, a picture or tabs for the question")
+                .help("Files, a picture, tabs or connectors for the question")
                 .accessibilityLabel("Add to the question")
             }
             if shell.view == .page, shell.center != nil, let input = shell.tab?.input {
@@ -318,6 +343,21 @@ private struct InputPills: View {
                     )
                     .accessibilityLabel("This page")
                     .accessibilityValue(input.includesPage ? "Shared" : "Not shared")
+                }
+            }
+            let connectors = shell.chosenConnectors
+            if !connectors.isEmpty {
+                AIItem(.connectors, "connectors", shell.ai) {
+                    let title = connectors.count == 1 ? connectors[0].name : "\(connectors.count) connectors"
+                    Button {
+                        shell.togglePicker(.connectors)
+                    } label: {
+                        Pill(title: names > 2 ? title : nil, isOpen: shell.picker.kind == .connectors) {
+                            Image(systemName: "powerplug.fill").font(.system(size: 11, weight: .medium))
+                        }
+                    }
+                    .help("This chat may use \(connectors.map(\.name).formatted(.list(type: .and)))")
+                    .accessibilityLabel("Connectors of this chat: \(connectors.map(\.name).formatted(.list(type: .and)))")
                 }
             }
             AIItem(.chat, "choice", shell.ai) {
@@ -385,6 +425,8 @@ private struct SharedTabs: View {
     static let height: CGFloat = 28
     let shell: ShellModel
     @Environment(MotionSettings.self) private var motion
+    /// The card that is looked at.
+    @State private var looksAt: AnyHashable?
 
     var body: some View {
         let _ = WorkCount.built("SharedTabs")
@@ -403,7 +445,10 @@ private struct SharedTabs: View {
                             shell.toggleShared(tab.id)
                         } icon: {
                             TabIcon(shell: shell, id: tab.id, name: tab.url?.siteName ?? tab.title, size: 14)
+                        } open: {
+                            looksAt = tab.id
                         }
+                        .popover(isPresented: isLooking(at: tab.id), arrowEdge: .top) { TabPreview(shell: shell, tab: tab) }
                         .transition(.opacity)
                     }
                 }
@@ -413,7 +458,10 @@ private struct SharedTabs: View {
                         shell.remove(draft)
                     } icon: {
                         DraftIcon(draft: draft)
+                    } open: {
+                        looksAt = draft.id
                     }
+                    .popover(isPresented: isLooking(at: draft.id), arrowEdge: .top) { DraftPreview(draft: draft) }
                     .transition(.opacity)
                 }
             }
@@ -425,6 +473,10 @@ private struct SharedTabs: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("What the question comes with")
         .accessibilityIdentifier(AIMark.prefix + "sharedTabs")
+    }
+
+    private func isLooking(at id: AnyHashable) -> Binding<Bool> {
+        Binding(get: { looksAt == id }, set: { if !$0, looksAt == id { looksAt = nil } })
     }
 
     private func card(
@@ -442,6 +494,7 @@ private struct SharedTabs: View {
             .onTapGesture { open?() }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(open == nil ? [] : .isButton)
+            .accessibilityAction { open?() }
             IconButton(symbol: "xmark", label: remove, size: 18, iconSize: 8, radius: 5, reach: 0, action: action)
         }
         .padding(.leading, 8).padding(.trailing, 5).frame(height: Self.height)

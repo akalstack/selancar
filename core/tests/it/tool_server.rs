@@ -4,6 +4,7 @@ use crate::world::World;
 use selancar_ai::apps::mcp::ToolServer;
 use selancar_ai::broker::{ChatState, Shared, Stop};
 use selancar_ai::chat::{AiChoice, AiKind};
+use selancar_ai::connectors::Hub;
 use selancar_ai::gate::Mode;
 use selancar_ai::store::{ApiStyle, Record, Store};
 use serde_json::{Value, json};
@@ -15,7 +16,9 @@ use std::sync::atomic::Ordering;
 pub fn chat(folder: &std::path::Path, browser: Arc<crate::browser::Pretend>, mode: Mode) -> Arc<ChatState> {
     let (events, received) = tokio::sync::mpsc::unbounded_channel();
     std::mem::forget(received);
-    let shared = Shared { browser, store: Store::open(folder.join("ai")).unwrap(), settings: Default::default(), events };
+    let store = Store::open(folder.join("ai")).unwrap();
+    let connectors = Hub::new(Arc::new(crate::world::Keys::default()), &store);
+    let shared = Shared { browser, store, settings: Default::default(), events, connectors };
     let record = Record {
         id: "chat".into(),
         title: String::new(),
@@ -27,6 +30,7 @@ pub fn chat(folder: &std::path::Path, browser: Arc<crate::browser::Pretend>, mod
         memory: Default::default(),
         summary: None,
         undo: Default::default(),
+        connectors: vec![],
     };
     ChatState::new(Arc::new(shared), record)
 }

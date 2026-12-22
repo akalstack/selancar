@@ -2,6 +2,7 @@
 
 mod apps;
 mod browser;
+mod connectors;
 mod hostile;
 mod installed;
 mod server;

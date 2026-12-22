@@ -7,7 +7,7 @@ import SwiftUI
 /// The surfaces get their final frame once, and Core Animation moves their layers there. A movement that has
 /// started keeps going while the main thread is busy, for example with Chromium.
 final class StageView: NSView, ShellStage {
-    private let shell: ShellModel
+    let shell: ShellModel
     private let motion: MotionSettings
     private(set) var layout: ShellLayout
 
@@ -92,6 +92,7 @@ final class StageView: NSView, ShellStage {
         }
         picker.clickArea = { [unowned self] in PickerView.frame(in: layout, shell: shell) }
         shell.bar.restChanged = { [unowned self] in address.isHidden = !$0 }
+        registerForDraggedTypes(Self.chatTypes)
         input.energyChanged = { [glow] in glow.energy = $0 }
         shell.stage = self
         arrange(nil)
@@ -242,7 +243,9 @@ final class StageView: NSView, ShellStage {
 
     private var tabContentWidth: CGFloat {
         guard layout.tabs == .horizontal else { return 0 }
-        return HorizontalTabArrangement(width: layout.tabRowWidth, size: layout.tabSize).frames(shell.store.outline).size.width
+        return HorizontalTabArrangement(
+            width: layout.tabRowWidth, size: layout.tabSize, extra: shell.ai.isOn(.tidy) ? TidyButton.width : 0
+        ).frames(shell.store.outline).size.width
     }
 
     /// The row on top is only as wide as its tabs, so the space beside them still moves the window.
@@ -315,6 +318,7 @@ final class StageView: NSView, ShellStage {
     }
 
     func removeMention() { input.removeMention() }
+    func insert(_ text: String) { input.insert(text) }
 
     /// For measuring: where the large surfaces are on screen right now.
     var framesOnScreen: [String: CGRect] {

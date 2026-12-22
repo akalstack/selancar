@@ -20,9 +20,11 @@ Not run here. It is what a released Selancar needs (`is_official_build = true`, 
 This Mac has 16 GB, less than the 20 GB for one link alone. An official build here would depend on heavy swapping, on an internal disk that has only a few GB free. Plan a machine with at least 32 GB for it, for both architectures.
 
 ## Where it stands
-**Measured:** a real Chromium tab runs in Selancar's Swift window on Apple silicon, through our own bridge. All 66 checks of `scripts/check-engine.sh` pass in one run: loading, back, forward, reload, stop, title, address, icon, typing, clicking, scrolling, resizing, pictures of a page, tabs, page control, a hidden page, sleeping, crash recovery and two extensions. The WebKit engine passes its 29.
+**Measured:** a real Chromium tab runs in Selancar's Swift window on Apple silicon, through our own bridge. All 89 checks of `scripts/check-engine.sh` pass in one run: loading, back, forward, reload, stop, title, address, icon, typing, clicking, scrolling, resizing, pictures of a page, tabs, page control, everything AI needs, a hidden page, sleeping, crash recovery and two extensions. The WebKit engine passes the 48 that apply to it.
 
-Still to come: motion, the main thread while pages load, the update to a newer Chromium, and Intel.
+**Measured:** movements of the window are as smooth with Chromium as with WebKit, also while six real sites load.
+
+Still to come: the update to a newer Chromium, and Intel.
 
 ## What it took
 | | Result |
@@ -31,13 +33,14 @@ Still to come: motion, the main thread while pages load, the update to a newer C
 | Our code and patches on top | About 1 minute |
 | Build folder | 8 GB |
 | `Selancar.app` with Chromium | 583 MB for one architecture, of which Chromium is 557 MB. Without it: 29 MB for both |
-| Changes to Chromium | 10 small patches. Everything else is in our own folder |
+| Changes to Chromium | 16 small patches with 64 changed lines together. Everything else is in our own folder |
 
 Things that cost time and are worth knowing:
 - **Chromium builds without Google's name switch on Google's running experiments.** One of them keeps the process of a closed page for another 23 seconds, so closing a tab seemed to free nothing. `disable_fieldtrial_testing_config = true` turns them all off. In the runs after that the app used less memory, and a hidden page came into view in about 20 ms instead of 168 ms.
-- **About 60 places in Chromium ask for Chrome's own window directly**, and many of them end the app when it is another one. Nearly all belong to buttons and bubbles that we do not have. The ones that touch normal tabs are handled: the page after a crash, the side panel and short messages. This is the first place to look after every update.
+- **About 60 places in Chromium ask for Chrome's own window directly**, and many of them end the app when it is another one. Nearly all belong to buttons and bubbles that we do not have. The ones that touch normal tabs are handled: the page after a crash, the side panel and short messages. Any question for a permission, even only for a second download, ended the app this way until the bridge asked our own cards instead. This is the first place to look after every update.
 - Chromium ends the app in its own way and never asks an app delegate. One patch asks the interface first, so open tabs are saved also when the Dock or macOS ends the app.
 - Chromium does not allow changes to its tabs while it makes or reports one. The bridge puts such changes off to the next turn of the main loop.
+- **A tab opened in the background stayed empty when it was chosen**, although Chromium itself had a fine picture of it. Chromium makes such a view hidden, and only Chrome's own window shows it. The first engine check missed this, because it asked Chromium for a picture. It now also looks at the window.
 - Chromium drops clicks and keys until a page has drawn for the first time.
 - Chromium lets go of the profile when the last tab closes. The bridge holds on to it until the app quits.
 - A new tab that is left within a second, in a covered window or behind a locked screen, counted as visible for good. It would never sleep. The bridge now tells Chromium itself which tab is shown.
@@ -72,7 +75,31 @@ Rules the bridge follows (`make check` looks for calls that wait):
 - No call waits for an answer. Whatever takes time comes back through a callback.
 - Changes of all pages are combined and sent at most once per frame at 60 Hz. The first change after a pause goes out at once.
 
-The motion bench now writes down every moment the main thread cannot draw, and how much of it is Chromium's own work, with the place in Chromium that asked for it.
+**Measured** with `scripts/bench.sh`: the same app, the same pages, WebKit and Chromium one after the other, release build on Apple silicon at 60 Hz. The screen was locked and other work was running, with a load of 5 to 19 on 10 cores. So compare the two columns with each other, not with other days.
+
+| Movement | Frames missed by the app, WebKit | Chromium | Missed on the screen while moving, both |
+|---|---|---|---|
+| Tabs: switch, open, close | 2 to 31 of about 700 | 1 to 12 of about 710 | 0 |
+| Drag a tab, pin it | 0 of 418 | 2 of 412 | 0 |
+| Sidebar, AI panel, command bar, window zoom | 48 to 60 of about 1,660 | 48 to 64 of about 1,650 | 0 |
+| Split view | 0 to 3 of about 1,110 | 0 to 4 of about 1,090 | 0 |
+| Six real sites load at once while the sidebar and the AI panel move, four runs | 18, 21, 30, 43 of about 550 | 0, 2, 16, 61 of about 550 | 0 and 0, in 1,200 frames each |
+
+Nearly all misses in the third row are the window zoom, a single block of about 370 ms that is just as long with WebKit. It is our own layout, not the engine.
+
+**How long Chromium keeps the main thread**, with tasks of 0.5 ms or more:
+
+| | Typical | 95 of 100 are under | Longest | Share of the time |
+|---|---|---|---|---|
+| Light local pages | 0.7 to 1.1 ms | 2 to 9 ms | 9 ms | 0.1 to 0.2% |
+| Six real sites at once, four runs | 0.9 to 1.0 ms | 3 to 11 ms | 11, 14, 17 and once 149 ms | 1.6 to 2.0% |
+
+- The 149 ms came once in four runs, on a Mac with a load of 18, while Chromium wrote its history. The task before and after took under 1 ms, so it probably waited for a processor. It can happen on a full Mac.
+- Most of the time goes to messages from pages and the network, a few hundred short ones.
+
+**What it means for our movements:** a typical task fits into a frame at 120 Hz (8.3 ms), but a few per page load do not. So the owner's rule stands: large movements (sidebar, AI panel, pages, split view, the drawer) run in Core Animation, which goes on during a block. They did, and lost no frame on the screen. Small SwiftUI effects can skip a frame while a heavy page loads. Nothing has to move to Core Animation because of Chromium.
+
+Not proven: 120 Hz. The display ran at 60 Hz while it was locked.
 
 ## Working in a tab that is not in view
 **Measured:** a hidden tab was typed into, scrolled and clicked through the bridge while another tab was typed into like a person does. The person's text was untouched. The keyboard, the pointer, the front app and the shown tab did not change.
@@ -82,18 +109,27 @@ The motion bench now writes down every moment the main thread cannot draw, and h
 | Left alone | 1 | 0 | 2.4% of one core, 208 MB |
 | Controlled | 25 | 60 | 7.9% of one core, 217 MB |
 
-- It is laid out in the size of the page in view, and came into view in 19 ms.
+- It is laid out in the size of the page in view, and came into view without an empty frame about 50 to 90 ms after it was chosen. The page before stays until the new one is there.
 - A very fast timer (every 10 ms) got 60 calls a second while hidden and about 70 in view.
 - Control uses Chromium's official way (`Emulation.setFocusEmulationEnabled` of its DevTools protocol). The page then counts as visible and believes it has the keyboard. Clicks and keys go straight to the page's process.
 - We switch it on only while a page is controlled, because the page then costs as much as a page in view. Chromium does not put such a page to sleep.
 
-Still to check in a recording: that no blank frame shows when it comes into view.
+**Measured** in a recording of the window: the frame after the old page is the full new page. Before the fix there was one white frame. In ordinary tab switches there is none either. During very quick switching (every 0.1 s) a single empty frame can still slip through, as with WebKit.
+
+## AI in Chromium pages
+**Measured:** Selancar's own AI core, with a pretend AI, filled in a form in a Chromium page. In a shop it opened a tab of its own that was not in view, pressed **Add to cart**, showed the card before **Buy now**, and bought only after **Allow once**. The check covers each part, and WebKit passes the same ones:
+- Our scripts run in a world of their own that the page cannot see. They can wait, and their errors come back. Chromium's official call for this does not wait for a result, which one changed line adds.
+- While AI works in a page, the page asks before it goes to another address, follows a redirect, opens a window or starts a download, and waits for the answer. Its own questions and messages go to AI as well.
+- Pages that Chromium would load ahead are turned off for such a page, because they would leave without a question.
+- The bridge says which cookies a site has, never their values.
+
+A script that AI runs counts as an action of the person, as in WebKit. Without that Chromium blocks new windows.
 
 ## Known gaps
 What the shell got for WebKit meanwhile and the bridge does not answer yet. Everything else of the app works, these just do nothing with Chromium. The table in [the Stage 1 findings](stage-1-findings.md#what-changes-with-chromium) says what Chromium should bring for each:
 - Find in page, zoom, printing, and coming back to the same place in the history after a restart (the tab itself comes back)
-- Permissions and downloads: Chromium handles them in its own way and not through our cards and lists
-- Reading and using pages with AI (`PageActions`)
+- Downloads: Chromium handles them in its own way and not through our list
+- Permissions other than camera, microphone, location and notifications, such as reading the clipboard, are refused without a question. A yes to notifications stays in Chromium until site data is cleared
 - A link that leaves an App opens in the same tab and not in a tab of its own
 
 About windows and profiles:

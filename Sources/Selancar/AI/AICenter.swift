@@ -69,6 +69,7 @@ final class AICenter {
     private(set) var apis: [ApiConnection] = []
     private(set) var logins: [Login] = []
     private(set) var settings: AiSettings?
+    @ObservationIgnored private(set) var connectors: Connectors!
     @ObservationIgnored private var settingsWork: Task<Void, Never>?
     /// Why the core could not be opened.
     private(set) var failure: String?
@@ -78,6 +79,7 @@ final class AICenter {
         self.shell = shell
         sources = home.isTemporary ? [] : Preferences.load("aiSources", [AISource]())
         hands = BrowserHands(shell: shell, center: self)
+        connectors = Connectors(center: self, shell: shell)
     }
 
     // MARK: On and off
@@ -123,6 +125,7 @@ final class AICenter {
         var settings = try await engine.settings()
         settings.aiOn = true
         settings.browsingOn = shell.ai.isOn(.browsing)
+        settings.connectorsOn = shell.ai.isOn(.connectors)
         settings.searchSite = AddressInput.searchURL(for: "").host()
         try await engine.changeSettings(new: settings)
         if let api = home.api, try await engine.apis().isEmpty {
@@ -136,6 +139,7 @@ final class AICenter {
         }
         self.settings = settings
         logins = try await engine.logins()
+        await connectors.read(engine)
         await refreshAPIs(engine)
     }
 
@@ -156,9 +160,12 @@ final class AICenter {
         looking = []
     }
 
-    func browsingChanged() {
-        let isOn = shell.ai.isOn(.browsing)
-        changeSettings { $0.browsingOn = isOn }
+    func featuresChanged() {
+        let ai = shell.ai.features
+        changeSettings {
+            $0.browsingOn = ai.isOn(.browsing)
+            $0.connectorsOn = ai.isOn(.connectors)
+        }
     }
 
     // MARK: Settings
@@ -184,6 +191,9 @@ final class AICenter {
             if self.engine != nil { settings = fresh }
         }
     }
+
+    /// Models the person wants first in the list, by `AIList.key`.
+    var favorites: [String] = Preferences.load("favoriteModels", []) { didSet { Preferences.save(favorites, "favoriteModels") } }
 
     /// Who answers in a new chat.
     var defaultChoice: AiChoice? {

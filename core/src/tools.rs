@@ -13,10 +13,12 @@ pub struct ToolSet {
     /// A short list for small local models.
     pub small: bool,
     pub pictures: bool,
+    /// The person chose connectors for this chat.
+    pub connectors: bool,
 }
 
 impl ToolSet {
-    pub const ALL: Self = Self { browsing: true, acting: true, small: false, pictures: true };
+    pub const ALL: Self = Self { browsing: true, acting: true, small: false, pictures: true, connectors: true };
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -159,8 +161,25 @@ pub fn tools(set: ToolSet) -> Vec<Tool> {
             "Installs an extension by its store id. The person is always asked.",
             object(json!({"id": text("The id.")}), &["id"]),
         ),
+        (
+            (false, true, true),
+            "connector_tools",
+            "Lists what a connector of this chat can do, with the arguments each tool takes.",
+            object(json!({"connector": text("The connector's name."), "query": text("Words to look for. Leave out for all.")}), &["connector"]),
+        ),
+        (
+            (false, true, true),
+            "use_connector",
+            "Uses one tool of a connector of this chat. Look at its tools first.",
+            object(
+                json!({"connector": text("The connector's name."), "tool": text("The tool's exact name."),
+                "arguments": {"type": "object", "description": "What the tool takes.", "additionalProperties": true}}),
+                &["connector", "tool"],
+            ),
+        ),
     ];
     all.into_iter()
+        .filter(|(_, name, ..)| set.connectors || !matches!(*name, "connector_tools" | "use_connector"))
         .filter(|((browsing, acting, small), name, ..)| {
             (set.browsing || !browsing) && (set.acting || !acting) && (!set.small || *small) && (set.pictures || *name != "take_picture")
         })
@@ -206,6 +225,15 @@ impl Numbers {
 #[derive(Debug, PartialEq)]
 pub enum Request {
     ListTabs,
+    ConnectorTools {
+        connector: String,
+        query: String,
+    },
+    UseConnector {
+        connector: String,
+        tool: String,
+        arguments: Value,
+    },
     Do {
         action: BrowserAction,
         part: usize,
@@ -253,6 +281,23 @@ pub fn parse(name: &str, args: &Value, numbers: &Numbers) -> Result<Request, Str
     let mut part = 1;
     let action = match name {
         "list_tabs" => return Ok(Request::ListTabs),
+        "connector_tools" => {
+            let query = args.get("query").and_then(Value::as_str).unwrap_or_default().to_owned();
+            return Ok(Request::ConnectorTools { connector: string(args, "connector")?, query });
+        }
+        "use_connector" => {
+            // Small models write the inner object as text.
+            let arguments = match args.get("arguments") {
+                None | Some(Value::Null) => json!({}),
+                Some(Value::String(s)) if s.trim().is_empty() => json!({}),
+                Some(Value::String(s)) => serde_json::from_str(s).unwrap_or(Value::Null),
+                Some(v) => v.clone(),
+            };
+            if !arguments.is_object() {
+                return Err("\"arguments\" must be a JSON object.".into());
+            }
+            return Ok(Request::UseConnector { connector: string(args, "connector")?, tool: string(args, "tool")?, arguments });
+        }
         "read_page" => {
             part = number(args, "part")?.unwrap_or(1).max(1) as usize;
             BrowserAction::ReadPage { tab: numbers.tab(args)? }
@@ -544,7 +589,7 @@ mod tests {
     fn read_only_and_small_lists_are_shorter() {
         let names = |s| tools(s).iter().map(|t| t.name).collect::<Vec<_>>();
         assert_eq!(names(ToolSet { acting: false, ..ToolSet::ALL }), ["list_tabs", "read_page", "take_picture", "find_in_page", "scroll"]);
-        assert!(names(ToolSet { small: true, ..ToolSet::ALL }).len() <= 8);
+        assert!(names(ToolSet { small: true, connectors: false, ..ToolSet::ALL }).len() <= 8);
         assert!(!names(ToolSet { browsing: false, ..ToolSet::ALL }).contains(&"click"));
         // Nothing here can touch permissions, files or commands.
         for name in names(ToolSet::ALL) {

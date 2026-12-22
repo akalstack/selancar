@@ -1,19 +1,27 @@
 // Copyright 2026 akalstack
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "selancar/bridge/clear_data.h"
+#include "selancar/bridge/site_data.h"
 
 #include <memory>
 #include <string>
 #include <utility>
 
+#include "base/functional/bind.h"
+#include "base/json/json_writer.h"
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
+#include "base/values.h"
 #include "chrome/browser/browsing_data/chrome_browsing_data_remover_constants.h"
 #include "chrome/browser/profiles/profile.h"
 #include "content/public/browser/browsing_data_filter_builder.h"
 #include "content/public/browser/browsing_data_remover.h"
+#include "content/public/browser/storage_partition.h"
+#include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
+#include "net/cookies/canonical_cookie.h"
+#include "net/cookies/cookie_util.h"
+#include "services/network/public/mojom/cookie_manager.mojom.h"
 
 namespace selancar {
 namespace {
@@ -60,6 +68,26 @@ void ClearData(Profile* profile, double since, const char* site, SelancarTextDon
   auto filter = content::BrowsingDataFilterBuilder::Create(content::BrowsingDataFilterBuilder::Mode::kDelete);
   filter->AddRegisterableDomain(domain.empty() ? site : domain);
   remover->RemoveWithFilterAndReply(start, base::Time::Max(), kinds, origins, std::move(filter), answer);
+}
+
+void ListCookies(Profile* profile, const char* host, SelancarTextDone done, void* context) {
+  profile->GetDefaultStoragePartition()->GetCookieManagerForBrowserProcess()->GetAllCookies(
+      mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+          base::BindOnce(
+              [](std::string host, SelancarTextDone done, void* context,
+                 const net::CookieList& cookies) {
+                base::ListValue list;
+                for (const net::CanonicalCookie& cookie : cookies) {
+                  if (net::cookie_util::IsDomainMatch(cookie.Domain(), host)) {
+                    list.Append(base::DictValue()
+                                    .Set("name", cookie.Name())
+                                    .Set("httpOnly", cookie.IsHttpOnly()));
+                  }
+                }
+                done(context, true, base::WriteJson(list).value_or("[]").c_str());
+              },
+              std::string(host), done, context),
+          net::CookieList()));
 }
 
 }  // namespace selancar

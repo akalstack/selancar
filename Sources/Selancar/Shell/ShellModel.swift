@@ -15,6 +15,8 @@ protocol ShellStage: AnyObject {
     func showPicker()
     /// Takes "@" and what follows it out of the input: the tab it found is a card now.
     func removeMention()
+    /// At the end of what is typed, as if the person had typed it.
+    func insert(_ text: String)
     /// Whether text in the transcript is selected, or being selected.
     var isSelectingTranscript: Bool { get }
     /// Someone could see the window.
@@ -348,7 +350,7 @@ final class ShellModel {
                 self.chats = nil
             }
         }
-        center?.browsingChanged()
+        center?.featuresChanged()
         stage?.arrange(motion.layerSpring(.slide))
         didChangeAI()
     }
@@ -435,6 +437,14 @@ final class ShellModel {
         tab.input.clear()
         if view == .start { beginChat(in: tab) }
         stage?.focusInput(selectingAll: false)
+    }
+
+    /// After a restart, with what was typed there.
+    func returnToChat(_ id: ChatID, in tab: TabModel) {
+        chats?.attach(tab.id, to: id)
+        chats?.core?.open(id)
+        if tab.place.view == .start { tab.place.startChat() }
+        stage?.arrange(nil)
     }
 
     private func beginChat(in tab: TabModel) {
@@ -526,6 +536,7 @@ final class ShellModel {
         question.ai = tab.input.ai
         question.mode = tab.input.mode
         question.fullAccess = tab.input.fullAccessSites
+        question.connectors = tab.input.connectors
         question.sites = sites
         tab.input.clear()
         if view == .start {
