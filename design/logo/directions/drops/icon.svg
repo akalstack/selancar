@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Selancar app icon, flat">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFCB45"/><stop offset="1" stop-color="#FFB61F"/></linearGradient></defs>
+  <path id="background" fill="url(#g)" d="M0 0H1024V1024H0Z"/>
+  <path id="lower" fill="#0E3B36" d="M262.81 284.38A337.5 337.5 0 0 0 512 849.5A150 150 0 0 0 512 549.5A225 225 0 0 1 288.76 296.38A15 15 0 0 0 262.81 284.38Z"/>
+  <path id="upper" fill="#FFFFFF" d="M761.19 739.62A337.5 337.5 0 0 0 512 174.5A150 150 0 0 0 512 474.5A225 225 0 0 1 735.24 727.63A15 15 0 0 0 761.19 739.62Z"/>
+</svg>
