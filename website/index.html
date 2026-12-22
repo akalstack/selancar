@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Selancar, an open source browser for Mac</title>
+  <meta name="description" content="A calm, open source browser for Mac, with AI that you can turn off completely.">
+  <meta name="theme-color" content="#fcfdff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#040609" media="(prefers-color-scheme: dark)">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the content</a>
+  <header class="wide top">
+    <a class="name" href="index.html"><img src="images/logo.svg" width="30" height="30" alt="">Selancar</a>
+    <a href="#not-yet">What is missing</a>
+    <a href="privacy.html">Privacy</a>
+  </header>
+
+  <main id="main">
+    <section class="wide hero">
+      <h1><span>A calm browser for Mac.</span> <em>AI only if you want it.</em></h1>
+      <p class="lead">Selancar keeps your tabs in order and stays out of the way. It is open source, and made by akalstack.</p>
+      <div class="get">
+        <button class="button" type="button" aria-disabled="true" aria-describedby="when">Download for Mac: not out yet</button>
+        <p id="when">There is no date yet. It will need macOS 14 or later.</p>
+      </div>
+      <figure class="shot">
+        <picture>
+          <source srcset="images/window-dark.jpg" media="(prefers-color-scheme: dark)">
+          <img src="images/window-light.jpg" width="1800" height="1152" alt="The window of Selancar. Tabs stand in a sidebar on the left, some of them in named groups, and a page about waves fills the rest.">
+        </picture>
+      </figure>
+    </section>
+
+    <section class="wide">
+      <div class="intro">
+        <h2>Tabs that stay tidy</h2>
+        <p>Put tabs into groups, pin the sites you use every day, or see up to four pages side by side. Tabs you have not used for a while sleep to save memory, and wake up where you left them.</p>
+      </div>
+      <figure class="shot">
+        <picture>
+          <source srcset="images/split-dark.jpg" media="(prefers-color-scheme: dark)">
+          <img src="images/split-light.jpg" width="1800" height="1152" loading="lazy" alt="A tide table and an article side by side in one Selancar window.">
+        </picture>
+      </figure>
+    </section>
+
+    <section class="wide pair">
+      <div>
+        <h2>AI with an off switch</h2>
+        <p>Ask about a page, or let AI click through a site while you watch. It asks before it buys, sends or deletes something.</p>
+        <p>Use the AI you already have, such as Claude Code, Codex or OpenCode, or a model that runs on your own Mac.</p>
+        <p>Don't want any of it? Choose <strong>No AI</strong>, and every AI button disappears.</p>
+      </div>
+      <figure class="shot">
+        <picture>
+          <source srcset="images/ai-dark.jpg" media="(prefers-color-scheme: dark)">
+          <img src="images/ai-light.jpg" width="876" height="1236" loading="lazy" alt="A setup screen that asks how much AI you want, with three choices: all AI features, choose what I want, and no AI.">
+        </picture>
+      </figure>
+    </section>
+
+    <section class="wide pair">
+      <div>
+        <h2>Bring your old browser along</h2>
+        <p>Selancar takes over bookmarks and history from Chrome, Safari, Firefox, Arc, Dia and others. Open tabs come too, where your old browser allows it.</p>
+        <p>Nothing is changed in your old browser, so you can always go back.</p>
+      </div>
+      <figure class="shot">
+        <picture>
+          <source srcset="images/import-dark.jpg" media="(prefers-color-scheme: dark)">
+          <img src="images/import-light.jpg" width="876" height="1236" loading="lazy" alt="A setup screen that lists Chrome, Safari, Firefox, Arc and Dia to import from.">
+        </picture>
+      </figure>
+    </section>
+
+    <section class="wide">
+      <div class="intro">
+        <h2>What you do stays on your Mac</h2>
+      </div>
+      <dl class="facts">
+        <div><dt>No tracking</dt><dd>Selancar does not count what you do, and has no account to sign in to.</dd></div>
+        <div><dt>Your history is a file on your Mac</dt><dd>Bookmarks, tabs and chats too. Deleted history is overwritten.</dd></div>
+        <div><dt>AI only sees what you give it</dt><dd>If you use an online AI, your question and the pages it works with go to that company. A model on your Mac keeps them there.</dd></div>
+        <div><dt>You can check all of this</dt><dd>The source code is under the GPL-3.0 license. The <a href="privacy.html">privacy page</a> lists every connection it makes.</dd></div>
+      </dl>
+    </section>
+
+    <section class="wide" id="not-yet">
+      <div class="intro">
+        <h2>What does not work yet</h2>
+        <p>Selancar is early. Please don't use it for banking or as your only browser.</p>
+      </div>
+      <ul class="not-yet">
+        <li><strong>Its own engine</strong><span>Today it shows pages with the WebKit engine of macOS. It will move to its own build of Chromium.</span></li>
+        <li><strong>Passwords</strong><span>It cannot save or fill in passwords yet, or import them.</span></li>
+        <li><strong>Extensions</strong><span>Chrome extensions need the new engine first.</span></li>
+        <li><strong>Notifications</strong><span>Sites cannot send them yet.</span></li>
+        <li><strong>Protected video</strong><span>Some streaming services may not play in Selancar once it uses its own engine.</span></li>
+        <li><strong>Intel Macs</strong><span>It is built for them, but nobody has tried it on a real one yet.</span></li>
+        <li><strong>Windows and Linux</strong><span>Only Mac for now.</span></li>
+      </ul>
+    </section>
+
+    <section class="wide">
+      <div class="intro">
+        <h2>Open source, in the open</h2>
+        <p>Read the code, build it yourself, or tell us what feels wrong. Bug reports and ideas help most right now. Code from others has to wait until the contributor agreement is ready.</p>
+        <p><a href="https://github.com/akalstack/selancar">Selancar on GitHub</a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wide">
+      <p>Selancar by akalstack</p>
+      <a href="privacy.html">Privacy</a>
+      <a href="https://github.com/akalstack/selancar/blob/main/LICENSE">License</a>
+      <a href="fonts/PlusJakartaSans-OFL.txt">Font license</a>
+    </div>
+  </footer>
+</body>
+</html>

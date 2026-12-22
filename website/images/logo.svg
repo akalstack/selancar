@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="Selancar">
+  <!-- Two drops lie apart like a calm wave, glide together, turn upright, run a touch far and settle into the S.
+       Plays once, 1.8 s. The last frame is mark/mark-color.svg. -->
+  <style>
+    g, path { transform-box: view-box; transform-origin: 48px 48px }
+    #lower { fill: url(#lower-fill) } #upper { fill: url(#upper-fill) }
+    #turn { animation: turn 1.8s both, appear .3s cubic-bezier(.23,1,.32,1) both }
+    #lower { animation: low 1.1s cubic-bezier(.77,0,.175,1) both }
+    #upper { animation: up 1.1s cubic-bezier(.77,0,.175,1) both }
+    @keyframes turn {
+      0%, 12% { transform: rotate(-42deg); animation-timing-function: cubic-bezier(.77,0,.175,1) }
+      72% { transform: rotate(4deg); animation-timing-function: cubic-bezier(.77,0,.175,1) }
+      100% { transform: rotate(0deg) }
+    }
+    @keyframes low { from { transform: translate(-5px, 5px) scale(.86) } }
+    @keyframes up { from { transform: translate(5px, -5px) scale(.86) } }
+    @keyframes appear { from { opacity: 0 } }
+    #lower-fill .tail { stop-color: #2268D6 } #lower-fill .head { stop-color: #4B94F0 }
+    #upper-fill .tail { stop-color: #33599B } #upper-fill .head { stop-color: #122850 }
+    @media (prefers-color-scheme: dark) {
+      #lower-fill .tail { stop-color: #3C95FF } #lower-fill .head { stop-color: #97D1FF }
+      #upper-fill .tail { stop-color: #9CC4F5 } #upper-fill .head { stop-color: #FFFFFF }
+    }
+    @media (prefers-reduced-motion: reduce) { #turn { animation: appear .3s ease both } #lower, #upper { animation: none } }
+  </style>
+  <defs>
+    <linearGradient id="lower-fill" gradientUnits="userSpaceOnUse" x1="13" y1="20" x2="60" y2="88"><stop class="tail" offset=".1"/><stop class="head" offset="1"/></linearGradient>
+    <linearGradient id="upper-fill" gradientUnits="userSpaceOnUse" x1="83" y1="76" x2="36" y2="8"><stop class="tail" offset=".1"/><stop class="head" offset="1"/></linearGradient>
+  </defs>
+  <g id="turn">
+    <path id="lower" d="M12.98 19.74A45 45 0 0 0 48 93A19.5 19.5 0 0 0 48 54A31.5 31.5 0 0 1 16.53 21.09A2 2 0 0 0 12.98 19.74Z"/>
+    <path id="upper" d="M83.02 76.26A45 45 0 0 0 48 3A19.5 19.5 0 0 0 48 42A31.5 31.5 0 0 1 79.47 74.91A2 2 0 0 0 83.02 76.26Z"/>
+  </g>
+</svg>

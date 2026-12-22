@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy in Selancar</title>
+  <meta name="description" content="What Selancar keeps on your Mac, and every connection it makes.">
+  <meta name="theme-color" content="#fcfdff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#040609" media="(prefers-color-scheme: dark)">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the content</a>
+  <header class="wide top">
+    <a class="name" href="index.html"><img src="images/logo.svg" width="30" height="30" alt="">Selancar</a>
+    <a href="index.html#not-yet">What is missing</a>
+    <a href="privacy.html" aria-current="page">Privacy</a>
+  </header>
+  <main class="text" id="main">
+    <h1>Privacy</h1>
+    <p>What you do in Selancar stays on your Mac, unless you send it somewhere. This page says when that happens.</p>
+    <p class="draft"><strong>This is a draft</strong> from December 2026, before the first public version. It describes how the app works today and has not been checked by a lawyer.</p>
+
+    <h2>What akalstack gets</h2>
+    <p>Nothing. There is no account, no tracking, no usage statistics and no automatic crash reports.</p>
+
+    <h2>What is kept on your Mac</h2>
+    <ul>
+      <li>History, bookmarks, open tabs, downloads, settings and chats, in the Library folder of your Mac account.</li>
+      <li>Cookies and data of websites, apart for each profile.</li>
+      <li>API keys for AI, if you add any, in the macOS Keychain.</li>
+    </ul>
+    <p>You can delete history and website data in Settings. A private window forgets everything when it closes, except files you downloaded and bookmarks you added.</p>
+
+    <h2>When Selancar connects to something</h2>
+    <ul>
+      <li><strong>Websites you open,</strong> with their icons. They see what any browser shows them, such as your internet address.</li>
+      <li><strong>Search.</strong> When you search, your words go to DuckDuckGo. They are only sent when you press Return, not while you type.</li>
+      <li><strong>AI, if you use it.</strong> Your message, and the pages, tabs and files you work on together, go to the AI you chose, under the terms of its company. With a model on your own Mac they stay there. AI only gets a page when you ask for something, and Selancar asks before it takes something from a site you are signed in to over to another site.</li>
+      <li><strong>Tidy tabs with AI, if you use it.</strong> It sends the titles of your tabs and the names of their sites, not the pages.</li>
+      <li><strong>Updates.</strong> Selancar asks a server which version is the newest. That request carries the version you have and, as every request, your internet address. You can turn automatic checks off. Today's builds do not look for updates at all.</li>
+    </ul>
+
+    <h2>Importing from another browser</h2>
+    <p>Selancar reads the files of the browser you pick, on your Mac, and changes nothing there. Passwords are not imported. If you export a file from Safari, it also holds your passwords, so Selancar offers to move it to the Trash afterwards.</p>
+
+    <h2>Turning AI off</h2>
+    <p>With all AI features off, no AI program is started and nothing is sent to one. AI is always off in a private window until you turn it on there.</p>
+
+    <h2>This website</h2>
+    <p>It has no cookies, no scripts and no tracking, and loads nothing from other companies. The company that hosts it may see your internet address, as with any website. It is not chosen yet and will be named here.</p>
+
+    <h2>Questions</h2>
+    <p>Security problems can be reported <a href="https://github.com/akalstack/selancar/security">privately on GitHub</a>. An address for questions about privacy will stand here before the first public version.</p>
+  </main>
+  <footer>
+    <div class="wide">
+      <p>Selancar by akalstack</p>
+      <a href="https://github.com/akalstack/selancar/blob/main/LICENSE">License</a>
+      <a href="fonts/PlusJakartaSans-OFL.txt">Font license</a>
+    </div>
+  </footer>
+</body>
+</html>

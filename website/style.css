@@ -1,0 +1,163 @@
+/* The colors are those of the app, in Sources/Selancar/Shell/Theme.swift. */
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("fonts/PlusJakartaSans-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --ground: #fcfdff;
+  --frame: #e9edf4;
+  --ink: #0e1729;
+  --quiet: #56647d;
+  --accent: #1f57b8;
+  --on-accent: #ffffff;
+  --from: #0e1f45;
+  --to: #1f57b8;
+  --line: rgb(16 34 72 / 0.12);
+  --glow: rgb(90 150 240 / 0.3);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #040609;
+    --frame: #0b0f17;
+    --ink: #edf2fb;
+    --quiet: #93a3bf;
+    --accent: #6db3ff;
+    --on-accent: #05101f;
+    --from: #ffffff;
+    --to: #9ccbff;
+    --line: rgb(150 185 255 / 0.14);
+    --glow: rgb(46 108 214 / 0.42);
+  }
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 1.0625rem/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  overflow-x: hidden;
+}
+
+h1, h2 {
+  font-family: "Plus Jakarta Sans", -apple-system, system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  margin: 0;
+}
+
+h1 { font-size: clamp(2.5rem, 8vw, 4.5rem); line-height: 1.06; }
+h2 { font-size: clamp(1.75rem, 4.4vw, 2.5rem); line-height: 1.15; }
+h3 { font-size: 1.0625rem; font-weight: 600; margin: 0; }
+p { margin: 0; text-wrap: pretty; }
+
+a { color: var(--accent); text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+
+.skip { position: absolute; left: 16px; top: -80px; padding: 10px 14px; background: var(--ground); z-index: 1; }
+.skip:focus { top: 12px; }
+
+.wide, .text { margin-inline: auto; padding-inline: 24px; }
+.wide { max-width: 1120px; }
+.text { max-width: 720px; }
+
+/* Top */
+
+.top { display: flex; align-items: center; gap: 24px; min-height: 72px; }
+.name {
+  display: flex; align-items: center; gap: 10px; margin-right: auto; min-height: 44px;
+  font: 500 1.1875rem "Plus Jakarta Sans", system-ui, sans-serif; letter-spacing: -0.03em; color: var(--ink); text-decoration: none;
+}
+.top a:not(.name) { color: var(--quiet); text-decoration: none; padding-block: 10px; font-size: 1rem; }
+.top a:not(.name):hover { color: var(--ink); }
+
+/* First view */
+
+.hero { padding-top: clamp(40px, 8vw, 88px); }
+.hero h1 span { color: var(--quiet); display: block; }
+.hero h1 em {
+  font-style: normal; color: var(--to);
+  background: linear-gradient(90deg, var(--from), var(--to)); background-clip: text; -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent; padding-bottom: 0.08em;
+}
+.hero .lead { font-size: clamp(1.125rem, 2.4vw, 1.3125rem); line-height: 1.5; color: var(--quiet); max-width: 34em; margin-top: 24px; }
+
+.get { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 32px; }
+.button {
+  font: 600 1rem/1 -apple-system, system-ui, sans-serif; min-height: 48px; padding: 0 22px; border: 0; border-radius: 10px;
+  background: var(--accent); color: var(--on-accent);
+}
+.button[aria-disabled="true"] { background: var(--frame); color: var(--quiet); cursor: not-allowed; }
+.get p { color: var(--quiet); font-size: 1rem; }
+
+/* Pictures of the app. Each has the light of the new tab below it. */
+
+.shot { position: relative; margin: 0; }
+.shot img {
+  display: block; width: 100%; height: auto; border-radius: clamp(8px, 1.6vw, 18px);
+  box-shadow: 0 0 0 1px var(--line), 0 24px 60px -30px rgb(20 50 110 / 0.4);
+}
+.shot::after {
+  content: ""; position: absolute; z-index: -1; inset: auto 6% -7%; height: 40%;
+  background: radial-gradient(50% 50% at 50% 60%, var(--glow), transparent); pointer-events: none;
+}
+.shot figcaption { color: var(--quiet); font-size: 0.9375rem; margin-top: 14px; }
+.hero .shot { margin-top: clamp(48px, 7vw, 80px); }
+
+/* Parts of the page */
+
+main section + section { padding-top: clamp(88px, 13vw, 152px); }
+.intro { max-width: 40em; }
+.intro p { color: var(--quiet); margin-top: 16px; }
+.intro + .shot { margin-top: 40px; }
+
+.pair { display: grid; gap: 40px; align-items: center; }
+.pair .shot { max-width: 420px; }
+.pair p { color: var(--quiet); margin-top: 16px; }
+
+.facts { display: grid; gap: 32px 40px; margin: 44px 0 0; }
+.facts dt { font-weight: 600; }
+.facts dd { margin: 4px 0 0; color: var(--quiet); }
+
+.not-yet { margin: 32px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.not-yet li { border-bottom: 1px solid var(--line); padding: 18px 0; display: grid; gap: 2px 32px; }
+.not-yet span { color: var(--quiet); }
+
+@media (min-width: 760px) {
+  .facts { grid-template-columns: 1fr 1fr; }
+  .not-yet li { grid-template-columns: 15em 1fr; }
+}
+@media (min-width: 940px) {
+  .pair { grid-template-columns: 1fr 420px; gap: 96px; }
+  .pair > div { max-width: 32em; }
+}
+
+footer { margin-top: clamp(96px, 14vw, 160px); border-top: 1px solid var(--line); color: var(--quiet); font-size: 0.9375rem; }
+footer .wide { display: flex; flex-wrap: wrap; gap: 4px 24px; padding-block: 24px 40px; align-items: center; }
+footer p { flex: 1 0 14em; }
+footer a { color: inherit; padding-block: 10px; }
+
+/* The privacy page */
+
+.text h1 { font-size: clamp(2.25rem, 6vw, 3.25rem); padding-top: clamp(32px, 6vw, 64px); }
+.text h2 { font-size: 1.5rem; margin-top: 56px; }
+.text p, .text ul { margin-top: 14px; }
+.text ul { padding-left: 1.2em; }
+.text li + li { margin-top: 8px; }
+.draft { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; background: var(--frame); }
+
+@media (max-width: 420px) {
+  .top { gap: 16px; }
+  .button { width: 100%; }
+}
