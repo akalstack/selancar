@@ -11,6 +11,7 @@ Stage 4B: a better chat input, connectors and routines.
 - The Tidy button is there with tabs on top, too
 - Connectors: add an MCP server, by command or web address, and choose which chat may use it. Every AI gets the same tools through the same cards. Looking things up may run by itself, everything else asks
 - App actions and saved prompts can be saved as a small text file and shared. You read the words and sites of one before it is added, and it never brings a permission
+- Routines: AI does a task again when you click it, at set times, or when a page changes. Each has its own sites, connectors and limits, works in its own group of tabs behind your back, and keeps its past runs on a page of its own. Buying, sending, posting and deleting always wait for you
 
 Stage 3A: toward the public beta.
 

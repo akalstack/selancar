@@ -78,7 +78,9 @@ What was built and tried is in [the findings](stage-4b-findings.md).
 
 - [ ] Try one or two connectors you really use, with their sign-in. Only pretend ones were used so far
 - [ ] A public page that describes Selancar to sign-in services (a "client ID metadata document"). It needs the website. Until then, a service that does not let new apps sign up by themselves asks for a client ID, which can be entered in Settings
-- [ ] Two weeks of routines running
+- [ ] Two weeks of routines running, with the Mac asleep at night
+- [ ] Say yes to notifications when Selancar asks, and see one arrive from a routine
+- [ ] Decide whether routines should also run while Selancar is closed. For now one run catches up at the next start
 
 ## Stage 5
 - [ ] The phone app's license

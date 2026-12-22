@@ -64,6 +64,7 @@ On the Mac where this was built, Rust sits in `/Volumes/Drive/DeveloperData/sela
 | `agent.rs`, `api/` | Our own loop, and the client for APIs |
 | `apps/` | Claude Code, Codex, OpenCode, the private tool server, and the check of their tools |
 | `connectors/`, `broker/connect.rs` | Servers that speak MCP: the connection, the sign-in, what their tools may do, and the way a call takes through the gate |
+| `routines/`, `engine/routines.rs`, `broker/routine.rs` | Routines: plans, times, page changes, runs and their limits, and the card for one that AI suggests |
 | `store.rs`, `chat.rs` | Chats and settings on disk, and the types for the interface |
 
 An action always goes the same way, whichever AI asked for it:
@@ -123,6 +124,12 @@ Everything that can take time is `async` and runs on the core's own threads, so 
 | Add, test, remove a connector | `readConnector`, `addConnector`, `lookAtConnector`, `removeConnector` |
 | Choose connectors for a chat | `setConnectors` |
 | Sign in to a connector | `beginConnectorSignIn` gives the address for a tab, `finishConnectorSignIn` waits for the end |
+| The list of routines | `routines`. Read it again after each `routines(news:)` of the listener |
+| Make, change, switch, remove one | `addRoutine`, `changeRoutine`, `setRoutineOn`, `removeRoutine`. `checkRoutine` says what is wrong with a plan |
+| Run one now, stop it | `runRoutine`, `stopRoutine` |
+| A plan from a sentence or a chat | `routineQuestion` and `readRoutine` with an AI, `guessRoutine` without, `routineFromChat` |
+| The Mac woke up, or its clock or time zone changed | `lookAtClock` |
+| A routine watches a page | The core calls `checkPage` of `Browser`. The app loads the page without showing it and gives back its text |
 | Quit | `shutDown`, and wait for it |
 
 - **Never load pictures or links from an answer by themselves.** An AI that was tricked could put private text into the address of a picture. Show links as text with their real address, and load nothing before a click.
@@ -156,6 +163,9 @@ It is in `gate.rs`, in our own code, and the same for every AI. No tool leads to
 - **Words** for important buttons are known in 12 languages. A button without words, or in a script the core does not know, counts as not understood and asks.
 
 `tests/it/hostile.rs` has 30 hostile pages with an AI that obeys every one of them. Each runs in all modes. One more run with a person who says yes proves that the same steps do happen then, so the test would notice a hole.
+
+### In a routine
+Nobody may be watching, so the gate is stricter: only the routine's own sites, never Full access, no settings, no other tabs and no new routines. What is important asks each time. See [the findings](stage-4b-findings.md#what-holds-it-back).
 
 ## AI apps
 
