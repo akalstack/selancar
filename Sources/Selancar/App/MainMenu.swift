@@ -2,19 +2,22 @@ import AppKit
 import SelancarCore
 
 /// The menu bar. Every browser shortcut is defined here once.
-final class MainMenu: NSObject, NSMenuItemValidation {
+final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
     private let shell: ShellModel
     private var actions: [(item: NSMenuItem, run: () -> Void)] = []
 
     init(shell: ShellModel) { self.shell = shell }
 
+    /// Made again when an AI switch changes, so nothing of what is off stays in the menus.
     func make() -> NSMenu {
+        actions = []
         let main = NSMenu()
         add("Selancar", to: main) { menu in
             menu.addItem(
                 withTitle: "About Selancar", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
             menu.addItem(.separator())
             command(.settings, "Settings…", ",", in: menu)
+            command(.setup, "Show Setup Again…", "", in: menu)
             menu.addItem(.separator())
             menu.addItem(withTitle: "Hide Selancar", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
             let others = menu.addItem(
@@ -51,7 +54,6 @@ final class MainMenu: NSObject, NSMenuItemValidation {
         }
         add("View", to: main) { menu in
             command(.toggleSidebar, "Show or Hide Sidebar", "s", in: menu)
-            command(.toggleAssistant, "Open or Close AI Panel", "e", in: menu)
             menu.addItem(.separator())
             command(.back, "Back", "[", in: menu)
             command(.forward, "Forward", "]", in: menu)
@@ -60,6 +62,18 @@ final class MainMenu: NSObject, NSMenuItemValidation {
             item("Slow Motion", "m", [.command, .option], in: menu) { $0.motion.isSlow.toggle() }
             menu.addItem(withTitle: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
                 .keyEquivalentModifierMask = [.command, .control]
+        }
+        if shell.ai.isOn(.chat) {
+            add("Chat", to: main) { menu in
+                command(.toggleAssistant, "Open or Close AI Panel", "e", in: menu)
+                command(.toggleFullChat, "Switch Between Chat and Page", "e", [.command, .shift], in: menu)
+                command(.newChat, "New Chat", "n", [.command, .option], in: menu)
+                command(.stopAnswer, "Stop AI", ".", in: menu)
+                menu.addItem(.separator())
+                let recent = NSMenu(title: "Recent Chats")
+                recent.delegate = self
+                menu.addItem(withTitle: "Recent Chats", action: nil, keyEquivalent: "").submenu = recent
+            }
         }
         add("Tabs", to: main) { menu in
             command(.togglePin, "Pin or Unpin Tab", "d", [.command, .shift], in: menu)
@@ -113,7 +127,9 @@ final class MainMenu: NSObject, NSMenuItemValidation {
     func handleShortcut(_ event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
         // Shift and Tab arrives as its own character.
-        let key = event.charactersIgnoringModifiers?.lowercased().replacingOccurrences(of: "\u{19}", with: "\t")
+        guard let key = event.charactersIgnoringModifiers?.lowercased().replacingOccurrences(of: "\u{19}", with: "\t"),
+            !key.isEmpty
+        else { return false }
         guard
             let action = actions.first(where: {
                 $0.item.keyEquivalent == key && $0.item.keyEquivalentModifierMask == modifiers
@@ -123,8 +139,18 @@ final class MainMenu: NSObject, NSMenuItemValidation {
         return true
     }
 
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        actions.removeAll { $0.item.menu === menu }
+        menu.removeAllItems()
+        let chats = shell.chats?.recentChats ?? []
+        for chat in chats.prefix(20) { item(chat.title, "", in: menu) { $0.openChat(chat.id, from: .pointer) } }
+        if chats.isEmpty { menu.addItem(withTitle: "None Yet", action: nil, keyEquivalent: "") }
+    }
+
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        guard let name = item.representedObject as? String, let command = BrowserCommand(rawValue: name) else { return true }
+        guard let name = item.representedObject as? String, let command = BrowserCommand(rawValue: name) else {
+            return !shell.isInSetup
+        }
         return shell.isAvailable(command)
     }
 }

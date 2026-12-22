@@ -1,0 +1,105 @@
+import AppKit
+import SelancarCore
+import SwiftUI
+
+/// The transcript of the tab in view. It fills the tab or it is the side panel: one surface that moves.
+///
+/// Its lines are wrapped once, for the width where the movement ends. The first line keeps its left edge and
+/// the last line keeps its distance to the input, so the text travels with the surface.
+final class ChatSurface: SurfaceView {
+    private let shell: ShellModel
+    private let paper = SurfaceView(fill: Theme.surface)
+    private let transcript: HostView<AnyView>
+    private let title: HostView<AnyView>
+    private let actions: HostView<AnyView>
+    /// The mouse went down in the transcript and is still down.
+    private(set) var isPressed = false
+
+    init(shell: ShellModel, chats: ChatController) {
+        self.shell = shell
+        func host(_ view: some View) -> HostView<AnyView> { HostView(rootView: AnyView(view.stageEnvironment(shell.motion))) }
+        transcript = host(TranscriptView(shell: shell, chats: chats))
+        title = host(ChatTitle(shell: shell, chats: chats))
+        actions = host(ChatActions(shell: shell, chats: chats))
+        super.init(fill: Theme.panel, border: Theme.hairline, radius: Theme.pageRadius, clips: true)
+        for view in [paper, transcript, title, actions] { addSubview(view) }
+        setAccessibilityIdentifier(AIMark.prefix + "chat")
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
+        setAccessibilityLabel("Chat")
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    static func columnLeft(_ width: CGFloat) -> CGFloat { max(16, (width - TranscriptView.columnWidth) / 2) }
+
+    func arrange(_ layout: ShellLayout, from old: ShellLayout, with spring: LayerSpring?, fades: Bool, motion: MotionSettings) {
+        let slides = motion.effects != .reduced
+        let target = layout.chat(slidesOut: slides)
+        let isShown = layout.view == .chat || layout.isAssistantOpen
+        let before = frame.size
+        if isShown || layout.view == .page { isHidden = isHidden && !isShown }
+
+        move(to: target, with: spring)
+        setCornerRadius(layout.view == .page ? Theme.sidebarRadius : Theme.pageRadius, with: spring)
+        fade(to: layout.view == .start || (!slides && !isShown) ? 0 : 1, over: chatFade(layout, spring))
+        paper.move(to: CGRect(origin: .zero, size: CGSize(width: 4000, height: 4000)), with: nil)
+        paper.fade(to: layout.view == .page ? 0 : 1, over: spring == nil ? nil : 0.25)
+        if fades, isShown { fadeIn(over: MotionToken.fade) }
+
+        // Everything inside belongs to one of the edges of the surface and moves with it.
+        let bar = ShellLayout.chatHeader
+        let header = bar + 6
+        title.move(to: CGRect(x: 0, y: 0, width: target.width, height: bar), with: spring)
+        actions.move(
+            to: CGRect(x: target.width - ChatActions.width, y: 0, width: ChatActions.width, height: bar), with: spring)
+        let body = CGRect(x: 0, y: header, width: target.width, height: max(0, target.height - header))
+        let isNewWidth = before.width != target.width && before.width > 0
+        transcript.move(
+            to: body, with: spring,
+            shift: isNewWidth
+                ? CGPoint(
+                    x: Self.columnLeft(before.width) - Self.columnLeft(target.width),
+                    // A short chat hangs from the top, a long one stands on the input.
+                    y: shell.chat?.isLong == true ? before.height - target.height : 0) : .zero)
+        if isNewWidth, spring != nil, isShown { transcript.fadeIn(over: MotionToken.rewrap) }
+    }
+
+    /// Between the input and its chat the surface looks like the paper below it, so it appears at once and
+    /// only its words fade. On the way back it fades away over the paper.
+    private func chatFade(_ layout: ShellLayout, _ spring: LayerSpring?) -> Double? {
+        if layout.view == .start { return spring == nil ? nil : 0.18 }
+        return layout.view == .page && spring == nil ? MotionToken.fade : nil
+    }
+
+    /// AI chat was turned off.
+    func leave(_ layout: ShellLayout, with spring: LayerSpring) {
+        if layout.view == .page {
+            move(to: frame.offsetBy(dx: frame.width + ShellLayout.margin * 2, dy: 0), with: spring)
+        } else {
+            fade(to: 0, over: MotionToken.fade)
+        }
+    }
+
+    var scrollOffset: CGFloat {
+        func find(_ view: NSView) -> NSScrollView? {
+            (view as? NSScrollView) ?? view.subviews.lazy.compactMap(find).first
+        }
+        return find(transcript)?.contentView.bounds.minY ?? 0
+    }
+
+    // MARK: Selecting text
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        if NSApp.currentEvent?.type == .leftMouseDown, let hit, hit.isDescendant(of: transcript) {
+            isPressed = true
+            // The mouse is captured until it goes up, wherever that is.
+            Task {
+                while NSEvent.pressedMouseButtons & 1 == 1 { try? await Task.sleep(for: .milliseconds(50)) }
+                isPressed = false
+            }
+        }
+        return hit
+    }
+}

@@ -36,36 +36,129 @@ final class PageModel {
     var displayTitle: String { title.isEmpty ? (url?.siteName ?? "Untitled") : title }
 }
 
+/// One tab: what it shows, its page if it has one, and what is typed in its input.
+@Observable
+final class TabModel {
+    let id: TabID
+    var place: TabPlace
+    var page: PageModel?
+    var isPanelOpen = false
+    let input = InputModel()
+
+    init(id: TabID, place: TabPlace, page: PageModel? = nil) {
+        self.id = id
+        self.place = place
+        self.page = page
+    }
+}
+
 /// Open tabs and their pages. State changes at once; the animation only shows it.
 @Observable
 final class BrowserStore {
     private(set) var tabs = TabList()
-    private(set) var pages: [TabID: PageModel] = [:]
+    private(set) var models: [TabID: TabModel] = [:]
     /// True when the last change was a click on another tab: the highlight travels on its own.
     /// False when the highlight belongs to a tab that moves: it stays with the tab.
     private(set) var highlightGlides = false
 
     /// The tab under the pointer. SwiftUI has no middle click, so the window asks for this.
     @ObservationIgnored private(set) var hoveredID: TabID?
+    /// Another tab came into view, or the one in view has a different page.
+    @ObservationIgnored var didChangeView: () -> Void = {}
+    @ObservationIgnored var didClose: (TabID) -> Void = { _ in }
 
     @ObservationIgnored private let engine: any BrowserEngine
     @ObservationIgnored private let motion: MotionSettings
+    @ObservationIgnored private var visits: [String: Int] = [:]
+    /// Pages with news that the interface has not taken over yet.
+    @ObservationIgnored private var changed: Set<TabID> = []
 
     init(engine: any BrowserEngine, motion: MotionSettings) {
         self.engine = engine
         self.motion = motion
     }
 
-    var activePage: PageModel? { tabs.activeID.flatMap { pages[$0] } }
+    var active: TabModel? { tabs.activeID.flatMap { models[$0] } }
+    /// The page of the tab in view, also while a chat covers it.
+    var activePage: PageModel? { active?.page }
 
-    // MARK: Tabs
+    /// Sites opened at least three times in this run.
+    var frequentSites: [String] {
+        visits.filter { $0.value >= 3 }.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.map(\.key)
+    }
+
+    // MARK: Opening
 
     @discardableResult
-    func open(_ url: URL, activate: Bool = true, from origin: ActionOrigin) -> TabID {
+    func open(
+        _ url: URL, activate: Bool = true, opener: TabID? = nil, from origin: ActionOrigin
+    ) -> TabID {
         let page = engine.makePage()
-        let id = add(page, url: url, opener: nil, activate: activate, from: origin)
+        let id = add(page, url: url, opener: opener, activate: activate, from: origin)
         page.load(url)
         return id
+    }
+
+    /// Cmd+T. No page is made until there is something to show.
+    @discardableResult
+    func openNewTab(from origin: ActionOrigin) -> TabID {
+        let opener = tabs.activeID
+        let id = change(.neighbors, from: origin, glides: true) {
+            let id = tabs.open(url: nil)
+            models[id] = TabModel(id: id, place: .newTab)
+            return id
+        }
+        lastBeforeNewTab = opener
+        didChangeView()
+        return id
+    }
+    @ObservationIgnored private var lastBeforeNewTab: TabID?
+
+    /// Escape in an empty new tab: as if it had never been opened.
+    func cancelNewTab(_ id: TabID) {
+        let previous = lastBeforeNewTab.flatMap { tabs[$0] == nil ? nil : $0 }
+        close(id, from: .keyboard)
+        if let previous { select(previous, from: .keyboard) }
+    }
+
+    /// Gives a tab a page. A tab that begins again gets a new one, without the old page's history.
+    func load(_ url: URL, in id: TabID, fresh: Bool = false) {
+        guard let model = models[id] else { return }
+        if fresh { removePage(of: id) }
+        if model.page == nil {
+            let page = engine.makePage()
+            page.delegate = self
+            model.page = PageModel(engine: page)
+        }
+        model.page?.engine.load(url)
+    }
+
+    /// A pinned tab that loads when it is first looked at.
+    func addSleeping(_ url: URL, title: String) {
+        guard !tabs.tabs.contains(where: { $0.url == url }) else { return }
+        change(.neighbors, from: .pointer, glides: false) {
+            let id = tabs.open(url: url, title: title, activate: false)
+            tabs.setPinned(true, id)
+            models[id] = TabModel(id: id, place: .page)
+        }
+    }
+
+    /// The tab in view has an address and no page yet.
+    func wakeActive() {
+        guard let model = active, model.page == nil, model.place.view == .page, let url = tabs[model.id]?.url else { return }
+        load(url, in: model.id)
+    }
+
+    func removePage(of id: TabID) {
+        guard let model = models[id], let page = model.page else { return }
+        model.page = nil
+        end(page)
+        tabs.update(id, url: nil, title: "")
+    }
+
+    private func end(_ page: PageModel) {
+        page.engine.delegate = nil
+        page.engine.close()
     }
 
     private func add(
@@ -73,34 +166,46 @@ final class BrowserStore {
     ) -> TabID {
         page.delegate = self
         let model = PageModel(engine: page)
-        return change(.neighbors, from: origin, glides: activate) {
+        let id = change(.neighbors, from: origin, glides: activate) {
             let id = tabs.open(url: url, title: model.title, opener: opener, activate: activate)
-            pages[id] = model
+            models[id] = TabModel(id: id, place: .page, page: model)
             return id
         }
+        if activate { didChangeView() }
+        return id
     }
 
+    // MARK: Closing
+
+    /// There is always a tab: closing the last one leaves an empty one.
     func close(_ id: TabID, from origin: ActionOrigin) {
-        guard let page = pages[id] else { return }
-        change(.neighbors, from: origin, glides: id == tabs.activeID) {
-            tabs.close(id)
-            pages[id] = nil
+        guard let model = models[id] else { return }
+        let wasInView = id == tabs.activeID
+        change(.neighbors, from: origin, glides: wasInView) {
+            tabs.close(id, remembers: model.page != nil)
+            models[id] = nil
+            if tabs.tabs.isEmpty {
+                let next = tabs.open(url: nil)
+                models[next] = TabModel(id: next, place: .newTab)
+            }
         }
-        page.engine.delegate = nil
-        page.engine.close()
+        if let page = model.page { end(page) }
+        didClose(id)
+        if wasInView { didChangeView() }
     }
 
     func reopen(from origin: ActionOrigin) {
         guard tabs.canReopen else { return }
-        let page = engine.makePage()
-        page.delegate = self
         let id = change(.neighbors, from: origin, glides: true) {
             let id = tabs.reopen()
-            if let id { pages[id] = PageModel(engine: page) }
+            if let id { models[id] = TabModel(id: id, place: .page) }
             return id
         }
-        if let id, let url = tabs[id]?.url { page.load(url) }
+        if let id, let url = tabs[id]?.url { load(url, in: id) }
+        didChangeView()
     }
+
+    // MARK: Selecting and moving
 
     /// From the keyboard the switch is instant.
     func select(_ id: TabID, from origin: ActionOrigin) {
@@ -112,12 +217,14 @@ final class BrowserStore {
     func selectNeighbor(offset: Int) { select(from: .keyboard) { $0.selectNeighbor(offset: offset) } }
 
     private func select(from origin: ActionOrigin, _ body: (inout TabList) -> Void) {
+        let before = tabs.activeID
         if origin == .keyboard {
             highlightGlides = false
             body(&tabs)
         } else {
             change(.highlightLead, from: origin, glides: true) { body(&tabs) }
         }
+        if tabs.activeID != before { didChangeView() }
     }
 
     func hover(_ id: TabID, _ isInside: Bool) {
@@ -140,16 +247,39 @@ final class BrowserStore {
         return withAnimation(motion.move(token, from: origin), body)
     }
 
-    private func id(of page: any PageEngine) -> TabID? { pages.first { $0.value.engine === page }?.key }
+    private func id(of page: any PageEngine) -> TabID? { models.first { $0.value.page?.engine === page }?.key }
+
+    // MARK: News from pages
+
+    /// Loading reports many small steps. They reach the interface at most once per frame.
+    private func takeOverChanges() {
+        let changed = changed
+        self.changed = []
+        for id in changed {
+            guard let model = models[id], let page = model.page else { continue }
+            let hadFailed = page.failure != nil
+            page.refresh()
+            if tabs[id]?.url != page.url || tabs[id]?.title != page.title {
+                if let site = page.url?.siteName, site != tabs[id]?.url?.siteName, page.url?.host() != nil {
+                    visits[site, default: 0] += 1
+                }
+                tabs.update(id, url: page.url, title: page.title)
+            }
+            if hadFailed != (page.failure != nil), id == tabs.activeID { didChangeView() }
+        }
+    }
 }
 
 extension BrowserStore: PageEngineDelegate {
     func pageDidChange(_ page: any PageEngine) {
-        guard let id = id(of: page), let model = pages[id] else { return }
-        model.refresh()
-        if tabs[id]?.url != model.url || tabs[id]?.title != model.title {
-            tabs.update(id, url: model.url, title: model.title)
+        guard let id = id(of: page) else { return }
+        if changed.isEmpty {
+            Task {
+                try? await Task.sleep(for: .milliseconds(8), tolerance: .zero)
+                takeOverChanges()
+            }
         }
+        changed.insert(id)
     }
 
     func page(_ page: any PageEngine, didOpen newPage: any PageEngine, inBackground: Bool) {

@@ -1,0 +1,17 @@
+import CoreGraphics
+
+/// How a button sits in the corner of a rounded surface: the same gap on both sides, and a radius that follows
+/// the corner. Every such button takes its place and its radius from here.
+public enum Corner {
+    /// Between a surface's edge and a toolbar button in it, and between two toolbar buttons.
+    public static let gap: CGFloat = 4
+
+    public static func radius(in surface: CGFloat, gap: CGFloat = gap) -> CGFloat { max(0, surface - gap) }
+
+    /// The gap that centers a button in a row, so it can have the same one at the end of the row.
+    public static func gap(of button: CGFloat, in row: CGFloat) -> CGFloat { (row - button) / 2 }
+
+    public static func topRight(of surface: CGRect, size: CGFloat, gap: CGFloat = gap) -> CGRect {
+        CGRect(x: surface.maxX - gap - size, y: surface.minY + gap, width: size, height: size)
+    }
+}

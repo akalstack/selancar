@@ -70,10 +70,11 @@ public struct TabList: Equatable, Sendable {
         return next
     }
 
-    public mutating func close(_ id: TabID) {
+    /// - Parameter remembers: False for a tab that was never used, so reopening skips it.
+    public mutating func close(_ id: TabID, remembers: Bool = true) {
         guard let index = tabs.firstIndex(where: { $0.id == id }) else { return }
         let tab = tabs[index]
-        recentlyClosed.append(ClosedTab(tab: tab, slot: slot(of: id)!))
+        if remembers { recentlyClosed.append(ClosedTab(tab: tab, slot: slot(of: id)!)) }
         if recentlyClosed.count > Self.closedLimit { recentlyClosed.removeFirst() }
         tabs.remove(at: index)
         guard activeID == id else { return }
@@ -152,4 +153,8 @@ public struct TabList: Equatable, Sendable {
         if tabs[index].url != url { tabs[index].url = url }
         if tabs[index].title != title { tabs[index].title = title }
     }
+}
+
+extension BrowserTab {
+    public var displayTitle: String { title.isEmpty ? (url?.siteName ?? "New Tab") : title }
 }

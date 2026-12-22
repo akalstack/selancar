@@ -1,52 +1,313 @@
 import AppKit
+import SelancarAssistant
 import SelancarCore
 import SwiftUI
+
+/// The AppKit side of the window. It owns the large surfaces and moves them.
+protocol ShellStage: AnyObject {
+    /// Puts every surface where the state says it belongs.
+    func arrange(_ spring: LayerSpring?)
+    func focusInput(selectingAll: Bool)
+    func focusPage()
+    func releaseFocus()
+    /// Whether text in the transcript is selected, or being selected.
+    var isSelectingTranscript: Bool { get }
+    /// Someone could see the window.
+    var isWindowVisible: Bool { get }
+}
 
 /// What is open in the window, and the commands that change it.
 @Observable
 final class ShellModel {
     let store: BrowserStore
     let motion: MotionSettings
+    let ai: AISettings
+    let look: LookSettings
     let bar = CommandBarModel()
 
     private(set) var isSidebarOpen = true
-    private(set) var isAssistantOpen = false
-    /// 0 is outside the window, 1 is open. Separate from the flag, because Reduce Motion fades the panel
-    /// and does not move the page.
-    private(set) var assistantProgress: CGFloat = 0
-    var draft = ""
+    /// Nil while AI chat is off: then nothing of it exists.
+    private(set) var chats: ChatController?
+    /// Chats outlive the switch, as plain values. Only the person deletes them.
+    @ObservationIgnored private var keptChats = ChatBook()
+    @ObservationIgnored private let makeAssistant: () -> any Assistant
 
+    /// Set by the stage. Tabs on top share this width.
+    var windowWidth: CGFloat = 0
+    var isFullScreen = false { didSet { if isFullScreen != oldValue { stage?.arrange(nil) } } }
+    /// The transcript keeps clear of the input, which grows with its text.
+    var inputHeight = ShellLayout.inputHeight
+
+    @ObservationIgnored weak var stage: (any ShellStage)?
     @ObservationIgnored var openSettings: () -> Void = {}
-    /// Moves the keyboard to the page.
-    @ObservationIgnored var focusPage: () -> Void = {}
-    /// Takes the keyboard away from whatever has it.
-    @ObservationIgnored var releaseFocus: () -> Void = {}
+    @ObservationIgnored var openSetup: () -> Void = {}
+    @ObservationIgnored var closeWindow: () -> Void = {}
+    /// The menu bar and the window title follow these.
+    @ObservationIgnored var didChangeAI: () -> Void = {}
 
-    init(store: BrowserStore, motion: MotionSettings) {
+    init(
+        store: BrowserStore, motion: MotionSettings, ai: AISettings = AISettings(), look: LookSettings = LookSettings(),
+        makeAssistant: @escaping () -> any Assistant = { DemoAssistant() }
+    ) {
         self.store = store
         self.motion = motion
+        self.ai = ai
+        self.look = look
+        self.makeAssistant = makeAssistant
+        store.openNewTab(from: .keyboard)
+        store.didChangeView = { [unowned self] in tabCameIntoView() }
+        store.didClose = { [unowned self] in chats?.detach($0) }
+        ai.didChange = { [unowned self] in applyAI() }
+        look.didChangeTabs = { [unowned self] in stage?.arrange(motion.layerSpring(.tabLayout)) }
+        applyAI()
     }
 
-    // MARK: Sidebar and AI panel
+    // MARK: The tab in view
+
+    var tab: TabModel? { store.active }
+    var view: TabPlace.View { tab?.place.view ?? .start }
+    var isAssistantOpen: Bool { chats != nil && view == .page && tab?.isPanelOpen == true }
+    /// The chat of the tab in view, in full or in the side panel.
+    var chat: ChatModel? { chats?.model(of: store.tabs.activeID) }
+
+    func layout(in window: CGSize) -> ShellLayout {
+        ShellLayout(
+            window: window, tabs: look.tabs, isSidebarOpen: isSidebarOpen, isAssistantOpen: tab?.isPanelOpen ?? false,
+            hasAssistant: ai.isOn(.chat), view: view, hasPage: tab?.page != nil, isFullScreen: isFullScreen)
+    }
+
+    /// Switching tabs is instant, also halfway through a movement. The keyboard goes where the person works next.
+    private func tabCameIntoView() {
+        if bar.isOpen { shutBar(from: .keyboard) }
+        store.wakeActive()
+        stage?.arrange(nil)
+        focusForView()
+    }
+
+    func focusForView() {
+        switch view {
+        case .start, .chat: stage?.focusInput(selectingAll: false)
+        case .page: stage?.focusPage()
+        }
+    }
+
+    // MARK: Sidebar
 
     func toggleSidebar(from origin: ActionOrigin) {
+        guard look.tabs == .vertical else { return }
         withAnimation(motion.move(.slide, from: origin)) { isSidebarOpen.toggle() }
+        stage?.arrange(motion.layerSpring(.slide, from: origin))
     }
 
-    func toggleAssistant(from origin: ActionOrigin) {
-        let opens = !isAssistantOpen
-        withAnimation(motion.move(.slide, from: origin)) { isAssistantOpen = opens }
-        withAnimation(motion.morph(.slide, from: origin)) { assistantProgress = opens ? 1 : 0 }
-        if !opens { focusPage() }
+    // MARK: AI switches
+
+    /// Follows the switches at once. Running tasks stop first, then everything of AI leaves the window.
+    private func applyAI() {
+        if ai.isOn(.chat), chats == nil {
+            let chats = ChatController(book: keptChats, shell: self, makeAssistant: makeAssistant)
+            withAnimation(motion.morph(.slide)) { self.chats = chats }
+        } else if !ai.isOn(.chat), let chats {
+            chats.stopAll()
+            for id in Array(store.models.keys) { chats.detach(id) }
+            keptChats = chats.book
+            withAnimation(motion.morph(.slide)) {
+                for model in store.models.values {
+                    let wasChat = model.place.view == .chat
+                    model.place.removeChat()
+                    model.isPanelOpen = false
+                    if wasChat { model.input.clear() }
+                }
+                self.chats = nil
+            }
+        }
+        stage?.arrange(motion.layerSpring(.slide))
+        didChangeAI()
     }
+
+    // MARK: Side panel
+
+    /// The button at the top right and Cmd+E. On a page it opens the panel, elsewhere the chat is already
+    /// the main thing, so it only takes the keyboard there.
+    func toggleAssistant(from origin: ActionOrigin) {
+        guard chats != nil, let tab else { return }
+        switch view {
+        case .page:
+            tab.isPanelOpen.toggle()
+            stage?.arrange(motion.layerSpring(.slide, from: origin))
+            if tab.isPanelOpen { stage?.focusInput(selectingAll: false) } else { stage?.focusPage() }
+        case .chat:
+            if tab.page != nil { showPage(from: origin) } else { stage?.focusInput(selectingAll: false) }
+        case .start:
+            tab.input.choose(tab.input.choice == .ask ? .search : .ask)
+            stage?.focusInput(selectingAll: false)
+        }
+    }
+
+    // MARK: Chat and page
+
+    var isWindowVisible: Bool { stage?.isWindowVisible ?? false }
+
+    var allowsSwitch: Bool {
+        AttentionGuard(
+            hasDraft: !(tab?.input.text.isEmpty ?? true) || bar.isOpen,
+            isSelectingText: stage?.isSelectingTranscript ?? false,
+            isScrolledBack: view == .chat && chat?.isScrolledBack == true
+        ).allowsSwitch
+    }
+
+    /// A page is loading behind the transcript.
+    func didAddPage(to id: TabID) {
+        if id == store.tabs.activeID { stage?.arrange(nil) }
+    }
+
+    /// AI wants to show its page. It never takes the transcript away from someone who is using it: then the
+    /// Show page button is there instead.
+    func showPageForAI(in id: TabID) {
+        guard let model = store.models[id], model.page != nil else { return }
+        if id != store.tabs.activeID {
+            model.place.show(.page)
+            model.isPanelOpen = true
+        } else if allowsSwitch {
+            showPage(from: .pointer)
+        }
+    }
+
+    func showPage(from origin: ActionOrigin) {
+        guard let tab, tab.page != nil, view == .chat else { return }
+        tab.isPanelOpen = true
+        move(to: .page, .page, from: origin)
+    }
+
+    func showFullChat(from origin: ActionOrigin) {
+        guard chats != nil, chat != nil, view == .page else { return }
+        move(to: .chat, .page, from: origin)
+        stage?.focusInput(selectingAll: false)
+    }
+
+    private func move(to view: TabPlace.View, _ token: MotionToken, from origin: ActionOrigin) {
+        withAnimation(motion.move(token, from: origin)) { tab?.place.show(view) }
+        stage?.arrange(motion.layerSpring(token, from: origin))
+    }
+
+    /// Brings back an earlier chat, in this tab or in the one that still has it.
+    func openChat(_ id: ChatID, from origin: ActionOrigin) {
+        guard let chats, let tab else { return }
+        if let other = store.tabs.tabs.first(where: { chats.owners[$0.id] == id }) {
+            return store.select(other.id, from: origin)
+        }
+        chats.attach(tab.id, to: id)
+        tab.input.clear()
+        if view == .start { beginChat(in: tab) }
+        stage?.focusInput(selectingAll: false)
+    }
+
+    private func beginChat(in tab: TabModel) {
+        store.removePage(of: tab.id)
+        withAnimation(motion.move(.send)) { tab.place.startChat() }
+        stage?.arrange(motion.layerSpring(.send))
+    }
+
+    /// A page the person picked in the chat opens beside it.
+    func openFromChat(_ url: URL) {
+        guard let chats, let tab, let chat else { return }
+        if tab.place.isFromChat, tab.page == nil {
+            store.load(url, in: tab.id)
+            tab.place.addPage()
+            stage?.arrange(nil)
+            // One turn later, so the page's place beside the chat is where the movement begins.
+            Task { showPage(from: .pointer) }
+        } else {
+            let id = store.open(url, activate: false, opener: tab.id, from: .pointer)
+            store.models[id]?.isPanelOpen = true
+            chats.attach(id, to: chat.id)
+            store.select(id, from: .pointer)
+        }
+    }
+
+    func newChat() {
+        guard let chats, let tab else { return }
+        switch view {
+        case .page:
+            chats.detach(tab.id)
+            if !tab.isPanelOpen { toggleAssistant(from: .keyboard) }
+        case .chat where !tab.place.isFromChat: chats.detach(tab.id)
+        case .start, .chat: store.openNewTab(from: .keyboard)
+        }
+        self.tab?.input.choose(.ask)
+        stage?.focusInput(selectingAll: false)
+    }
+
+    // MARK: The input of a tab
+
+    func destinations(for text: String) -> [Destination] {
+        EnterRouting.destinations(for: text, frequentSites: store.frequentSites, allowsAI: ai.isOn(.chat))
+    }
+
+    /// Where Enter goes from the new tab right now. Nil while there is nothing to send.
+    var inputDestination: Destination? {
+        guard let input = tab?.input else { return nil }
+        return InputModel.current(in: destinations(for: input.text), choice: input.choice)
+    }
+
+    /// Open tabs and commands that match, below the input of a new tab.
+    var inputRows: [CommandBarItem] {
+        guard view == .start, let input = tab?.input, !input.text.isEmpty else { return [] }
+        return items(for: input.text, mode: .address, destinations: []).prefix(4).map { $0 }
+    }
+
+    func submitInput() {
+        guard let tab else { return }
+        if view == .start {
+            let rows = inputRows
+            if let row = tab.input.row, rows.indices.contains(row) { return run(rows[row].action, from: .keyboard) }
+            if let destination = inputDestination { go(to: destination, from: .keyboard) }
+        } else {
+            ask(tab.input.text)
+        }
+    }
+
+    /// - Parameter tabs: What the question comes with, besides the tabs picked in the input.
+    func ask(_ text: String, sharing tabs: [TabID] = []) {
+        let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let chats, let tab, !question.isEmpty else { return }
+        let picked = tab.input.sharedTabs.union(tabs)
+        let shared = store.tabs.tabs.filter { picked.contains($0.id) }
+        tab.input.clear()
+        if view == .start {
+            chats.detach(tab.id)
+            chats.ask(question, sharing: shared, in: tab.id)
+            beginChat(in: tab)
+        } else {
+            chats.ask(question, sharing: shared, in: tab.id)
+        }
+    }
+
+    /// Escape steps back one thing at a time.
+    func escapeInput() {
+        guard let tab else { return }
+        if let chat, chat.isRunning, view != .start { return stopAnswer() }
+        switch view {
+        case .start:
+            if !tab.input.text.isEmpty {
+                tab.input.clear()
+            } else if store.tabs.tabs.count > 1, tab.place.forward == nil {
+                store.cancelNewTab(tab.id)
+            }
+        case .chat: break
+        case .page: toggleAssistant(from: .keyboard)
+        }
+    }
+
+    func stopAnswer() { if let chat { chats?.stop(chat.id) } }
 
     // MARK: Command bar
 
     func openBar(_ mode: CommandBarMode, from origin: ActionOrigin) {
         // The same shortcut again closes it, a different one changes what it is for.
         if bar.isOpen, bar.mode == mode { return closeBar(from: origin) }
-        if !bar.isOpen { releaseFocus() }
-        let address = store.activePage?.url?.absoluteString ?? ""
+        if mode == .address, view == .start { stage?.focusInput(selectingAll: true); return }
+        if !bar.isOpen { stage?.releaseFocus() }
+        let address = view == .page ? store.activePage?.url?.absoluteString ?? "" : ""
         withAnimation(origin == .keyboard ? nil : motion.move(.commandBar)) {
             bar.prepare(mode, text: mode == .address ? address : "")
             bar.isOpen = true
@@ -56,83 +317,176 @@ final class ShellModel {
 
     func closeBar(from origin: ActionOrigin) {
         guard bar.isOpen else { return }
-        withAnimation(origin == .keyboard ? nil : motion.move(.commandBar)) { bar.isOpen = false }
-        withAnimation(origin == .keyboard ? nil : motion.morph(.commandBar)) { bar.progress = 0 }
-        focusPage()
+        shutBar(from: origin)
+        focusForView()
     }
 
-    var barItems: [CommandBarItem] {
+    private func shutBar(from origin: ActionOrigin) {
+        withAnimation(origin == .keyboard ? nil : motion.move(.commandBar)) { bar.isOpen = false }
+        withAnimation(origin == .keyboard ? nil : motion.morph(.commandBar)) { bar.progress = 0 }
+        bar.rest()
+    }
+
+    private func items(for query: String, mode: CommandBarMode, destinations: [Destination]) -> [CommandBarItem] {
         CommandBar.items(
-            query: bar.query, mode: bar.mode,
-            tabs: store.tabs.tabs.filter { $0.id != store.tabs.activeID },
-            commands: BrowserCommand.allCases.filter { isAvailable($0) && !($0 == .newTab && bar.mode == .newTab) }
+            query: query, mode: mode, destinations: destinations,
+            tabs: store.tabs.tabs.filter { $0.id != store.tabs.activeID && $0.url != nil },
+            commands: BrowserCommand.allCases.filter { isAvailable($0) },
+            chats: chats?.recentChats.filter { $0.id != chat?.id }.map { ($0.id, $0.title) } ?? []
         )
     }
+
+    var barItems: [CommandBarItem] { items(for: bar.query, mode: bar.mode, destinations: barDestinations) }
+    var barDestinations: [Destination] { destinations(for: bar.query) }
+    var barDestination: Destination? { InputModel.current(in: destinations(for: bar.text), choice: bar.choice) }
 
     func submitBar(from origin: ActionOrigin) {
         let items = barItems
         if let index = bar.selection, items.indices.contains(index) {
             run(items[index].action, from: origin)
-        } else if let input = AddressInput(bar.text) {
-            go(to: input.url, from: origin)
+        } else if let destination = barDestination {
+            go(to: destination, from: origin)
         }
     }
 
     func run(_ action: CommandBarItem.Action, from origin: ActionOrigin) {
         switch action {
-        case .open(let url), .search(_, let url):
-            go(to: url, from: origin)
+        case .go(let destination): go(to: destination, from: origin)
         case .switchTo(let id):
             closeBar(from: origin)
+            // The new tab was only used to find the other one.
+            let used = view == .start && tab?.page == nil ? tab?.id : nil
             store.select(id, from: origin)
+            if let used { store.close(used, from: origin) }
+        case .openChat(let id):
+            closeBar(from: origin)
+            openChat(id, from: origin)
         case .run(let command):
             // A command that opens the bar again must not find it open.
             closeBar(from: origin)
+            if view == .start { tab?.input.clear() }
             perform(command, from: origin)
         }
     }
 
-    private func go(to url: URL, from origin: ActionOrigin) {
-        if bar.mode != .newTab, let page = store.activePage {
-            page.engine.load(url)
-        } else {
-            store.open(url, from: origin)
+    private func go(to destination: Destination, from origin: ActionOrigin) {
+        switch destination {
+        case .open(let url), .search(_, let url): load(url, from: origin)
+        case .ask(let question):
+            closeBar(from: origin)
+            if view == .page, tab?.isPanelOpen == false { toggleAssistant(from: .pointer) }
+            ask(question)
         }
-        closeBar(from: origin)
+    }
+
+    private func load(_ url: URL, from origin: ActionOrigin) {
+        guard let tab else { return }
+        let begins = view == .start
+        if begins {
+            chats?.detach(tab.id)
+            tab.isPanelOpen = false
+        }
+        store.load(url, in: tab.id, fresh: begins)
+        let wasChat = view == .chat
+        if wasChat { tab.isPanelOpen = true; stage?.arrange(nil) }
+        withAnimation(wasChat ? motion.move(.page, from: origin) : nil) { tab.place.openPage() }
+        tab.input.clear()
+        stage?.arrange(wasChat ? motion.layerSpring(.page, from: origin) : nil)
+        if bar.isOpen { shutBar(from: origin) }
+        stage?.focusPage()
+    }
+
+    // MARK: Back and forward
+
+    var canGoBack: Bool {
+        guard let tab, let back = tab.place.back else { return view == .page && store.activePage?.canGoBack == true }
+        return back != .chat || chats != nil || tab.page?.canGoBack == true
+    }
+
+    var canGoForward: Bool {
+        (view == .page && store.activePage?.canGoForward == true) || tab?.place.forward != nil
+    }
+
+    private func goBack(from origin: ActionOrigin) {
+        if view == .page, let page = store.activePage, page.canGoBack { return page.engine.goBack() }
+        if let place = tab?.place.back { step(to: place, from: origin) }
+    }
+
+    private func goForward(from origin: ActionOrigin) {
+        if view == .page, let page = store.activePage, page.canGoForward { return page.engine.goForward() }
+        if let place = tab?.place.forward { step(to: place, from: origin) }
+    }
+
+    private func step(to next: TabPlace.View, from origin: ActionOrigin) {
+        guard let tab else { return }
+        let old = view
+        if old == .chat, next == .page { tab.isPanelOpen = true }
+        // Between the input and a page there is nothing to carry over, so it switches at once.
+        let isInstant = Set([old, next]) == [.start, .page]
+        let token: MotionToken = old == .start || next == .start ? .send : .page
+        withAnimation(isInstant ? nil : motion.move(token, from: origin)) { tab.place.show(next) }
+        stage?.arrange(isInstant ? nil : motion.layerSpring(token, from: origin))
+        focusForView()
     }
 
     // MARK: Commands
 
+    /// Setup covers the window. Browser shortcuts must not change what is behind it.
+    @ObservationIgnored var isInSetup = false
+
     func isAvailable(_ command: BrowserCommand) -> Bool {
-        let page = store.activePage
+        if isInSetup { return command == .settings }
+        if let feature = command.feature, !ai.isOn(feature) { return false }
+        let page = view == .page ? store.activePage : nil
         return switch command {
-        case .closeTab, .togglePin, .reload: page != nil
+        case .closeTab: tab != nil
+        case .togglePin: tab?.page != nil
+        case .reload: page != nil
         case .copyAddress: page?.url != nil
-        case .back: page?.canGoBack ?? false
-        case .forward: page?.canGoForward ?? false
+        case .back: canGoBack
+        case .forward: canGoForward
         case .reopenTab: store.tabs.canReopen
-        case .newTab, .toggleSidebar, .toggleAssistant, .settings: true
+        case .toggleSidebar: look.tabs == .vertical
+        case .toggleFullChat: view == .chat ? tab?.page != nil : view == .page && chat != nil
+        case .stopAnswer: chat?.isRunning == true
+        case .newTab, .settings, .setup, .toggleAssistant, .newChat: true
         }
     }
 
     func perform(_ command: BrowserCommand, from origin: ActionOrigin) {
         guard isAvailable(command) else { return }
-        let page = store.activePage
         switch command {
-        case .newTab: openBar(.newTab, from: origin)
-        case .closeTab: if let id = store.tabs.activeID { store.close(id, from: origin) }
+        case .newTab: openNewTab(from: origin)
+        case .closeTab:
+            // Nothing is left to close but the window.
+            if store.tabs.tabs.count == 1, view == .start, tab?.input.text.isEmpty == true { return closeWindow() }
+            if let id = store.tabs.activeID { store.close(id, from: origin) }
         case .reopenTab: store.reopen(from: origin)
         case .togglePin: if let tab = store.tabs.active { store.setPinned(!tab.isPinned, tab.id, from: origin) }
-        case .back: page?.engine.goBack()
-        case .forward: page?.engine.goForward()
-        case .reload: page?.engine.reload()
+        case .back: goBack(from: origin)
+        case .forward: goForward(from: origin)
+        case .reload: store.activePage?.engine.reload()
         case .copyAddress:
-            guard let url = page?.url else { return }
+            guard let url = store.activePage?.url else { return }
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(url.absoluteString, forType: .string)
         case .toggleSidebar: toggleSidebar(from: origin)
-        case .toggleAssistant: toggleAssistant(from: origin)
         case .settings: openSettings()
+        case .setup: openSetup()
+        case .toggleAssistant: toggleAssistant(from: origin)
+        case .toggleFullChat: view == .chat ? showPage(from: origin) : showFullChat(from: origin)
+        case .newChat: newChat()
+        case .stopAnswer: stopAnswer()
+        }
+    }
+
+    /// One empty tab is enough: asking for another only takes the keyboard to it.
+    private func openNewTab(from origin: ActionOrigin) {
+        if bar.isOpen { shutBar(from: .keyboard) }
+        if view == .start, let tab, tab.input.text.isEmpty, tab.place.forward == nil {
+            stage?.focusInput(selectingAll: false)
+        } else {
+            store.openNewTab(from: origin)
         }
     }
 }
@@ -142,24 +496,49 @@ final class CommandBarModel {
     fileprivate(set) var isOpen = false
     fileprivate(set) var progress: CGFloat = 0
     fileprivate(set) var mode = CommandBarMode.address
+    /// Closed for a moment already: nothing of the last time is kept.
+    fileprivate(set) var isAtRest = true
+    @ObservationIgnored private var closings = 0
     private(set) var isEdited = false
-    /// Nil until something is typed or chosen, so Return never picks a result nobody looked at.
+    /// The row below the input. Nil means that Enter goes where the input says.
     var selection: Int?
+    /// What the person picked with Tab.
+    private(set) var choice: Destination.Kind?
     var text = "" {
         didSet {
             guard text != oldValue else { return }
             isEdited = true
-            selection = text.isEmpty && mode != .commands ? nil : 0
+            selection = mode == .commands ? 0 : nil
+            if text.isEmpty { choice = nil }
         }
     }
 
     var query: String { isEdited ? text : "" }
 
+    fileprivate func rest() {
+        closings += 1
+        Task { [closings] in
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !isOpen, closings == self.closings else { return }
+            prepare(.address, text: "")
+            isAtRest = true
+        }
+    }
+
     fileprivate func prepare(_ mode: CommandBarMode, text: String) {
+        isAtRest = false
         self.mode = mode
         self.text = text
         isEdited = false
         selection = mode == .commands ? 0 : nil
+        choice = nil
+    }
+
+    func cycle(_ destinations: [Destination]) {
+        guard let current = InputModel.current(in: destinations, choice: choice), let index = destinations.firstIndex(of: current)
+        else { return }
+        choice = destinations[(index + 1) % destinations.count].kind
+        selection = nil
     }
 
     func moveSelection(by offset: Int, count: Int) {

@@ -35,6 +35,17 @@ for scene in bench["scenes"]:
     print(f"| {scene['name']} | {len(inside)} | {missed} | {late:.1f} ms | {len(shown)} | {lost} | {scene['pageLayouts']} |")
 print(f"| **All** | {totals[0]} | {totals[1]} | | {totals[2]} | {totals[3]} | |")
 
+work = bench["probes"].pop("mainThread.ms", [])
+if work:
+    # One entry per time the main thread woke up. A frame at 120 Hz has 8.3 ms, and the page needs some of it.
+    print("\nMain thread while something moves: longest, 95 of 100 are below, and how many took more than 4 ms")
+    for scene in bench["scenes"]:
+        times = sorted(v for t, v in work if any(a <= t <= b for a, b in scene["moves"]))
+        if times:
+            print(f"  {scene['name']}: {times[-1]:.1f} ms, {percentile(times, 0.95):.1f} ms, {sum(t > 4 for t in times)} of {len(times)}")
+for name in [n for n in bench["probes"] if n.endswith(".ms")]:
+    print(f"\n{name[:-3]}: {max(v for _, v in bench['probes'].pop(name)):.1f} ms at most")
+
 print("\nChecks")
 for name, passed in sorted(bench["checks"].items()):
     print(f"  {'ok  ' if passed else 'FAIL'} {name}")

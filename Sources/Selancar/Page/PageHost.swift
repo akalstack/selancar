@@ -1,34 +1,16 @@
+import AppKit
 import SelancarCore
 import SelancarEngine
 import SwiftUI
 
-/// The part of the window that shows the web page. AppKit, because every engine draws in an NSView.
-struct PageHost: NSViewRepresentable {
-    let page: (any PageEngine)?
-    /// Where the page area stops when the current animation ends.
-    let restingSize: CGSize
-    let crossfades: Bool
-
-    func makeNSView(context: Context) -> PageHostView { PageHostView() }
-
-    func updateNSView(_ view: PageHostView, context: Context) {
-        view.crossfades = crossfades
-        view.restingSize = restingSize
-        view.show(page)
-        view.layOutPage()
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: PageHostView, context: Context) -> CGSize? {
-        proposal.replacingUnspecifiedDimensions()
-    }
-}
-
-/// Clips the page while the area around it moves. SwiftUI changes this view's size on every frame,
-/// the page inside keeps its own. See `PageSizing` for when the page is laid out.
-final class PageHostView: NSView {
-    var crossfades = true
-    var restingSize: CGSize = .zero
-    private(set) var page: (any PageEngine)?
+/// The part of the window that shows the web page. Its layer moves; the page inside is laid out once per
+/// change, see `PageSizing`.
+final class PageHostView: SurfaceView {
+    private let shell: ShellModel
+    /// The page and what lies on it. This slides when a chat makes room.
+    private let content = SurfaceView()
+    private let overlay: NSView
+    private var page: (any PageEngine)?
     private var sizing = PageSizing()
     private let cover = SnapshotView()
     /// Goes up with every new size or page, so late snapshot work can tell that it is outdated.
@@ -36,46 +18,60 @@ final class PageHostView: NSView {
     /// How often a page got a new size. Read by the measurements.
     private(set) static var layoutCount = 0
 
-    override var isFlipped: Bool { true }
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        wantsLayer = true
-        layer?.cornerRadius = Theme.pageRadius
-        layer?.cornerCurve = .continuous
-        layer?.masksToBounds = true
+    init(shell: ShellModel) {
+        self.shell = shell
+        overlay = HostView(rootView: PageOverlay(shell: shell).stageEnvironment(shell.motion))
+        super.init(fill: Theme.surface, border: Theme.hairline, radius: Theme.pageRadius, clips: true)
         cover.isHidden = true
-        addSubview(cover)
+        content.addSubview(cover)
+        content.addSubview(overlay)
+        addSubview(content)
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
 
-    func show(_ next: (any PageEngine)?) {
-        guard next !== page else { return }
+    // MARK: Moving
+
+    func arrange(_ layout: ShellLayout, page model: PageModel?, with spring: LayerSpring?) {
+        let isNew = model?.engine !== page
+        show(model)
+        isHidden = model == nil || layout.view == .start
+        move(to: layout.page, with: spring)
+
+        if isNew { sizing = PageSizing() }
+        apply(sizing.begin(target: layout.pageRest, isMoving: spring != nil && !isNew))
+        // Beside a full chat the page waits outside, on the left.
+        let x = layout.view == .chat ? -layout.pageRest.width : 0
+        content.move(to: CGRect(origin: CGPoint(x: x, y: 0), size: sizing.size), with: spring)
+        overlay.frame = CGRect(origin: .zero, size: layout.pageRest)
+    }
+
+    /// The movement is over.
+    func rest() {
+        apply(sizing.end())
+        // Out of sight, unless AI is working on it.
+        if shell.view == .chat, shell.chat?.isRunning != true { isHidden = true }
+    }
+
+    private func show(_ model: PageModel?) {
+        page?.view.isHidden = model?.failure != nil
+        guard model?.engine !== page else { return }
         let previous = page
-        page = next
+        page = model?.engine
         generation += 1
         cover.isHidden = true
-        if let view = next?.view {
+        if let view = page?.view {
             view.autoresizingMask = []
             view.setFrameOrigin(.zero)
-            setPageSize(sizing.size)
-            view.isHidden = false
-            addSubview(view, positioned: .below, relativeTo: cover)
+            view.isHidden = model?.failure != nil
+            content.addSubview(view, positioned: .below, relativeTo: cover)
         }
         previous?.view.isHidden = true
     }
 
-    override func setFrameSize(_ newSize: NSSize) {
-        super.setFrameSize(newSize)
-        MotionProbe.record("page.width", newSize.width)
-        layOutPage()
-    }
+    // MARK: Laying out the page
 
-    func layOutPage() {
-        guard restingSize != .zero, bounds.size != .zero else { return }
-        let step = sizing.update(
-            visible: bounds.size, target: restingSize, isWindowResizing: window?.inLiveResize ?? false)
+    private func apply(_ step: PageSizing.Step) {
         switch step {
         case .keep:
             break
@@ -85,12 +81,17 @@ final class PageHostView: NSView {
             setPageSize(size)
         case .settle(let size):
             generation += 1
-            if crossfades, let page { settle(page, at: size, generation: generation) } else { setPageSize(size) }
+            content.frame.size = size
+            if shell.motion.effects == .full, let page {
+                settle(page, at: size, generation: generation)
+            } else {
+                setPageSize(size)
+            }
         }
     }
 
     private func setPageSize(_ size: CGSize) {
-        guard let view = page?.view, view.frame.size != size, size != .zero else { return }
+        guard let view = page?.view, view.frame.size != size, size.width > 0, size.height > 0 else { return }
         view.setFrameSize(size)
         Self.layoutCount += 1
     }
@@ -165,5 +166,92 @@ private final class SnapshotView: NSView {
         fade.isRemovedOnCompletion = false
         layer?.add(fade, forKey: "fade")
         CATransaction.commit()
+    }
+}
+
+/// What lies on the page: a message when it could not be shown, and the pointer of AI.
+private struct PageOverlay: View {
+    let shell: ShellModel
+
+    var body: some View {
+        ZStack {
+            if let page = shell.store.activePage, let failure = page.failure {
+                FailureView(failure: failure) { page.engine.reload() }
+            }
+            AIItem(.browsing, "pointer", shell.ai) {
+                if let id = shell.store.tabs.activeID, let presence = shell.chats?.presences[id] {
+                    AgentPointer(presence: presence)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .allowsHitTesting(shell.store.activePage?.failure != nil)
+    }
+}
+
+/// Shows what AI is about to do: the pointer glides there and the target lights up before the click.
+private struct AgentPointer: View {
+    let presence: AgentPresence
+    @Environment(MotionSettings.self) private var motion
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Color.clear
+            if let target = presence.target {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Theme.accent.opacity(0.16))
+                    .strokeBorder(Theme.accent, lineWidth: 2)
+                    .frame(width: target.width + 12, height: target.height + 8)
+                    .offset(x: target.minX - 6, y: target.minY - 4)
+                    .transition(.opacity)
+            }
+            if let pointer = presence.pointer {
+                Image(systemName: "cursorarrow")
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
+                    .shadow(color: Theme.shadow.opacity(0.35), radius: 3, y: 1)
+                    .scaleEffect(presence.isPressing ? 0.8 : 1, anchor: .topLeading)
+                    .animation(motion.move(presence.isPressing ? .pressDown : .pressUp), value: presence.isPressing)
+                    .offset(x: pointer.x - 2, y: pointer.y - 2)
+                    .transition(.opacity)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("AI is working on this page")
+    }
+}
+
+private struct FailureView: View {
+    let failure: PageState.Failure
+    let retry: () -> Void
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text(title).font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.ink)
+            Text(detail).font(.system(size: 13)).foregroundStyle(Theme.quiet)
+                .multilineTextAlignment(.center).frame(maxWidth: 380)
+            Button(action: retry) {
+                Text("Try Again").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 14).frame(height: 32)
+                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.field))
+            }
+            .buttonStyle(PressStyle(scale: 0.96))
+            .padding(.top, 8)
+        }
+        .padding(24)
+    }
+
+    private var title: String {
+        switch failure {
+        case .couldNotLoad(let url, _): "Could not open \(url?.siteName ?? "this page")"
+        case .crashed: "This page stopped working"
+        }
+    }
+
+    private var detail: String {
+        switch failure {
+        case .couldNotLoad(_, let reason): reason
+        case .crashed: "Load it again to continue."
+        }
     }
 }

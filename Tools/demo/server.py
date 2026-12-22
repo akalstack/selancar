@@ -3,6 +3,7 @@
 /page/<n>   an ordinary page that counts how often it was laid out at a new size
 /slow       takes about three seconds to load
 /busy       bright colors and dense text, to check what floats above a page
+/waves      what the pretend AI works on during measurements: a heading and a link far down the page
 /links      new windows, background tabs and a script that closes its own tab
 """
 import sys
@@ -42,6 +43,13 @@ LINKS = """<!doctype html><meta charset=utf-8><title>Links</title><body style="f
 <a href="http://127.0.0.1:1/">Broken link</a>"""
 
 
+WAVES = f"""<!doctype html><meta charset=utf-8><title>Wind wave</title><style>
+:root {{ color-scheme: light dark }} body {{ font: 16px/1.6 -apple-system; margin: 0 auto; padding: 40px; max-width: 760px }}
+</style><h1>Wind wave</h1>{("<p>" + TEXT * 3 + "</p>") * 6}
+<h2>Formation</h2>{("<p>" + TEXT * 2 + "</p>") * 2}<p>The distance the wind travels over open water is the
+<a href="/page/2">fetch</a>.</p>{("<p>" + TEXT * 3 + "</p>") * 8}"""
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?")[0]
@@ -49,6 +57,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(page(int(path[6:] or 0)))
         elif path == "/busy":
             self.send(BUSY)
+        elif path == "/waves":
+            self.send(WAVES)
         elif path == "/links":
             self.send(LINKS)
         elif path == "/closer":

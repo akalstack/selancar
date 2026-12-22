@@ -1,0 +1,181 @@
+import AppKit
+import SelancarAssistant
+import SelancarCore
+import SelancarEngine
+import SwiftUI
+import Testing
+
+@testable import Selancar
+
+/// Opens the real window with an engine that shows nothing, and goes through everything a person can reach.
+@Suite(.serialized)
+struct AIOffTests {
+    private let shell: ShellModel
+    private let window: BrowserWindow
+    private let menu: MainMenu
+
+    init() {
+        Preferences.useScratch()
+        _ = BrowserApplication.shared
+        let motion = MotionSettings()
+        motion.override(.reduced)
+        shell = ShellModel(store: BrowserStore(engine: BlankEngine(), motion: motion), motion: motion)
+        window = BrowserWindow(shell: shell)
+        menu = MainMenu(shell: shell)
+        shell.openSetup = { [weak window] in window?.showSetup() }
+        window.setContentSize(CGSize(width: 1200, height: 800))
+        window.orderFrontRegardless()
+        // SwiftUI describes its views only once an assistive app is there.
+        NSApp.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
+    }
+
+    /// Every place where AI could show up, by name, with the AI items found there.
+    private func aiItems() async -> [String: [String]] {
+        var found: [String: [String]] = [:]
+        func look(_ place: String) async {
+            try? await Task.sleep(for: .milliseconds(120))
+            window.contentView?.layoutSubtreeIfNeeded()
+            found[place] = Self.aiItems(in: window.contentView!).sorted()
+        }
+        shell.store.openNewTab(from: .keyboard)
+        await look("new tab")
+        // Words that would be a question if there were someone to ask.
+        shell.tab?.input.text = "why do waves break"
+        await look("new tab while typing")
+        found["where Return goes"] = shell.destinations(for: "why do waves break").filter { $0.kind == .ask }.map(\.kind.title)
+        shell.tab?.input.clear()
+
+        shell.store.open(URL(string: "https://example.com")!, from: .keyboard)
+        await look("page")
+        if shell.isAvailable(.toggleAssistant) {
+            shell.perform(.toggleAssistant, from: .keyboard)
+            await look("page with panel")
+            shell.perform(.toggleAssistant, from: .keyboard)
+        }
+        shell.openBar(.address, from: .keyboard)
+        shell.bar.text = "why do waves break"
+        await look("command bar")
+        shell.closeBar(from: .keyboard)
+        shell.openBar(.commands, from: .keyboard)
+        for query in ["", "ai", "chat", "ask"] {
+            shell.bar.text = query
+            found["commands for “\(query)”"] = shell.barItems.compactMap { item in
+                switch item.action {
+                case .run(let command): command.feature == nil ? nil : command.title
+                case .openChat: item.title
+                case .go(let destination): destination.kind == .ask ? destination.kind.title : nil
+                case .switchTo: nil
+                }
+            }
+        }
+        shell.closeBar(from: .keyboard)
+        shell.look.set(TabLayout.horizontal)
+        try? await Task.sleep(for: .milliseconds(800))
+        await look("tabs on top")
+        shell.look.set(TabLayout.vertical)
+
+        found["menus"] = Self.titles(in: menu.make()).filter(Self.speaksOfAI)
+        found["shortcuts"] = [
+            ("e", NSEvent.ModifierFlags.command), ("e", [.command, .shift]), ("n", [.command, .option]), (".", .command),
+        ]
+        .filter { key, modifiers in menu.handleShortcut(Self.press(key, modifiers)) }.map(\.0)
+        return found
+    }
+
+    @Test func `with AI on, the search finds AI everywhere`() async {
+        shell.ai.set(.all)
+        let found = await aiItems()
+        for place in [
+            "new tab", "new tab while typing", "page", "page with panel", "where Return goes", "menus", "shortcuts",
+            "tabs on top",
+        ] {
+            #expect(found[place]?.isEmpty == false, "no AI item in \(place): the search does not work")
+        }
+        #expect(found["commands for “ai”"]?.isEmpty == false)
+    }
+
+    @Test func `with AI off, nothing of it is left anywhere`() async {
+        let made = DemoAssistant.madeCount
+        shell.ai.set(.none)
+        for (place, items) in await aiItems() { #expect(items.isEmpty, "\(place): \(items)") }
+        #expect(shell.chats == nil && window.stage.chat == nil && window.stage.assistantButton == nil)
+        shell.ask("Is anyone there?")
+        #expect(DemoAssistant.madeCount == made, "no AI object may be created")
+    }
+
+    @Test func `turning AI off while it answers removes it at once, and on again it comes back`() async {
+        shell.ai.set(.all)
+        shell.ask("Show me how waves form")
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(shell.chat?.isRunning == true && shell.view == .chat)
+        shell.ai.set(.none)
+        #expect(shell.view == .start && shell.chats == nil)
+        for (place, items) in await aiItems() { #expect(items.isEmpty, "\(place): \(items)") }
+        shell.ai.set(.all)
+        #expect(shell.chats?.recentChats.first?.title == "Show me how waves form", "the chat was kept")
+        #expect(shell.chats?.recentChats.first?.isRunning == false, "and does not go on by itself")
+    }
+
+    // MARK: Looking
+
+    /// Everything marked as AI, and everything whose words speak of it without a mark.
+    private static func aiItems(in view: NSView) -> [String] {
+        var result: [String] = []
+        var seen: Set<ObjectIdentifier> = []
+        func visit(_ element: Any, depth: Int) {
+            guard depth < 60, let object = element as? NSObject, seen.insert(ObjectIdentifier(object)).inserted else { return }
+            if let view = object as? NSView, view.isHidden || view.alphaValue == 0 { return }
+            // SwiftUI's elements answer these without saying that they follow the protocol.
+            func ask(_ name: String) -> Any? {
+                object.responds(to: Selector(name)) ? object.perform(Selector(name))?.takeUnretainedValue() : nil
+            }
+            let name = ask("accessibilityIdentifier") as? String ?? ""
+            let words = ["accessibilityLabel", "accessibilityValue", "accessibilityHelp"].compactMap { ask($0) as? String }
+            if name.hasPrefix(AIMark.prefix) {
+                result.append(name)
+            } else if let word = words.first(where: speaksOfAI) {
+                result.append("unmarked: \(word)")
+            }
+            for child in ask("accessibilityChildren") as? [Any] ?? [] { visit(child, depth: depth + 1) }
+            for view in (object as? NSView)?.subviews ?? [] { visit(view, depth: depth + 1) }
+        }
+        visit(view, depth: 0)
+        return result
+    }
+
+    private static func speaksOfAI(_ text: String) -> Bool {
+        text.split { !$0.isLetter }.contains { ["AI", "Chat", "Chats", "Assistant", "Ask", "ask"].contains($0) }
+    }
+
+    private static func titles(in menu: NSMenu) -> [String] { menu.items.flatMap { [$0.title] + ($0.submenu.map(titles) ?? []) } }
+
+    private static func press(_ key: String, _ modifiers: NSEvent.ModifierFlags) -> NSEvent {
+        NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0, context: nil,
+            characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: 0)!
+    }
+}
+
+/// Pages without content.
+private struct BlankEngine: BrowserEngine {
+    func makePage() -> any PageEngine { BlankPage() }
+}
+
+private final class BlankPage: PageEngine {
+    let view = NSView()
+    private(set) var state = PageState()
+    weak var delegate: (any PageEngineDelegate)?
+
+    func load(_ url: URL) {
+        state.url = url
+        state.title = "Blank"
+        delegate?.pageDidChange(self)
+    }
+    func goBack() {}
+    func goForward() {}
+    func reload() {}
+    func stopLoading() {}
+    func snapshot() async -> CGImage? { nil }
+    func didRenderCurrentSize() async {}
+    func close() {}
+}

@@ -1,0 +1,361 @@
+import SelancarCore
+import SwiftUI
+
+/// One choice per screen: words and choices on the left, a small picture of the window on the right that
+/// follows every choice. At the end the picture opens into the real window.
+struct SetupView: View {
+    let model: SetupModel
+    @Environment(MotionSettings.self) private var motion
+
+    private static let columnWidth: CGFloat = 340
+
+    private static func columnLeft(_ size: CGSize) -> CGFloat { max(36, size.width * 0.07) }
+
+    /// Where the picture is. It has the shape of the window, because it becomes the window.
+    static func picture(in size: CGSize) -> CGRect {
+        let left = columnLeft(size) + columnWidth + max(32, size.width * 0.05)
+        let width = min(size.width - left - max(24, size.width * 0.05), (size.height - 120) * size.width / max(size.height, 1))
+        let height = width * size.height / max(size.width, 1)
+        return CGRect(x: left, y: (size.height - height) / 2, width: width, height: height)
+    }
+
+    var body: some View {
+        GeometryReader { window in
+            let size = window.size
+            let isWelcome = model.step == .welcome
+            let picture = Self.picture(in: size)
+            let left = Self.columnLeft(size)
+            ZStack(alignment: .topLeading) {
+                Theme.chrome.accessibilityHidden(true)
+
+                WindowPicture(model: model, window: size)
+                    .frame(width: picture.width, height: picture.height)
+                    .offset(x: picture.minX + (isWelcome && motion.effects != .reduced ? 60 : 0), y: picture.minY)
+                    .opacity(isWelcome ? 0 : 1)
+                    .accessibilityHidden(true)
+
+                // The same logo the whole way.
+                let logo: CGFloat = isWelcome ? 132 : 40
+                LogoView(motion: .settle)
+                    .frame(width: logo, height: logo)
+                    .offset(x: isWelcome ? (size.width - logo) / 2 : left, y: isWelcome ? size.height / 2 - 170 : columnTop(size))
+                    .accessibilityHidden(true)
+
+                Welcome(model: model)
+                    .frame(width: size.width, height: size.height)
+                    .opacity(isWelcome ? 1 : 0)
+                    .allowsHitTesting(isWelcome)
+                    .accessibilityHidden(!isWelcome)
+
+                steps
+                    .frame(width: Self.columnWidth, height: size.height - columnTop(size) * 2 - 56 - 52, alignment: .topLeading)
+                    .offset(x: left, y: columnTop(size) + 56)
+
+                if !isWelcome {
+                    Buttons(model: model)
+                        .frame(width: Self.columnWidth)
+                        .offset(x: left, y: size.height - columnTop(size) - 36)
+                        .transition(.opacity)
+                }
+            }
+        }
+        .background(Theme.chrome)
+        .ignoresSafeArea()
+    }
+
+    private func columnTop(_ size: CGSize) -> CGFloat { max(52, size.height * 0.13) }
+
+    private var steps: some View {
+        ZStack(alignment: .topLeading) {
+            switch model.step {
+            case .welcome: EmptyView()
+            case .bring: BringStep(model: model).transition(slide)
+            case .ai: AIStep(model: model).transition(slide)
+            case .look: LookStep(model: model).transition(slide)
+            case .ready: ReadyStep(model: model).transition(slide)
+            }
+        }
+    }
+
+    private var slide: AnyTransition {
+        guard motion.effects != .reduced else { return .opacity }
+        let distance: CGFloat = model.goesForward ? 28 : -28
+        // The logo passes here on its way to the corner.
+        let isFirst = model.step == .bring && model.goesForward
+        // The old words are gone before the new ones can be read, or two texts lie on each other.
+        let arrives = AnyTransition.opacity.animation(.easeOut(duration: 0.18).delay(isFirst ? 0.24 : 0.08))
+        let leaves = AnyTransition.opacity.animation(.easeOut(duration: 0.08))
+        return .asymmetric(
+            insertion: .offset(x: distance).combined(with: arrives), removal: .offset(x: -distance).combined(with: leaves))
+    }
+}
+
+private struct Welcome: View {
+    let model: SetupModel
+    @Environment(MotionSettings.self) private var motion
+    @State private var isHere = false
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Theme.title("Welcome to Selancar", size: 33).foregroundStyle(Theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text("Set it up in under a minute, or skip and change it later.")
+                .font(.system(size: 14)).foregroundStyle(Theme.quiet)
+            HStack(spacing: 8) {
+                QuietButton(title: "Skip setup") { model.finish() }
+                MainButton(title: "Get started") { model.next() }
+            }
+            .padding(.top, 18)
+        }
+        .padding(.top, 180)
+        // The words follow the drops, but the button works from the first moment.
+        .opacity(isHere ? 1 : 0.001)
+        .onAppear { withAnimation(.easeOut(duration: 0.5).delay(motion.effects == .reduced ? 0 : 0.35)) { isHere = true } }
+    }
+}
+
+private struct Buttons: View {
+    let model: SetupModel
+
+    var body: some View {
+        HStack(spacing: 8) {
+            IconButton(symbol: "chevron.left", label: "Back", iconSize: 12) { model.back() }
+            HStack(spacing: 5) {
+                ForEach(SetupModel.Step.allCases.dropFirst(), id: \.self) { step in
+                    Capsule().fill(step == model.step ? Theme.accent : Theme.hairline)
+                        .frame(width: step == model.step ? 16 : 6, height: 6)
+                }
+            }
+            .accessibilityElement()
+            .accessibilityLabel("Step \(model.step.rawValue) of 4")
+            Spacer()
+            if model.step != .ready, !(model.step == .bring && model.hasImported) {
+                QuietButton(title: "Skip") { model.skip() }
+            }
+            MainButton(title: title) { model.next() }
+        }
+    }
+
+    private var title: String {
+        switch model.step {
+        case .bring: model.hasImported ? "Continue" : "Import sample"
+        case .ready: "Start browsing"
+        default: "Continue"
+        }
+    }
+}
+
+private struct MainButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.onAccent)
+                .padding(.horizontal, 16).frame(height: 34)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.accent))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(scale: 0.96))
+    }
+}
+
+private struct QuietButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
+                .padding(.horizontal, 14).frame(height: 34)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.field))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(scale: 0.96))
+    }
+}
+
+// MARK: Steps
+
+private struct StepText: View {
+    let title: String
+    let detail: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Theme.title(title, size: 26).foregroundStyle(Theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text(detail).font(.system(size: 13)).foregroundStyle(Theme.quiet).lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        // Other words take the place at once and fade in.
+        .id(title)
+        .transition(.asymmetric(insertion: .opacity, removal: .identity))
+        .padding(.bottom, 16)
+    }
+}
+
+/// One of several choices.
+private struct Choice<Icon: View>: View {
+    let title: String
+    var detail = ""
+    let isChosen: Bool
+    var height: CGFloat = 52
+    let action: () -> Void
+    @ViewBuilder let icon: () -> Icon
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 11) {
+                icon()
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
+                    if !detail.isEmpty { Text(detail).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1) }
+                }
+                Spacer(minLength: 0)
+                Circle().strokeBorder(isChosen ? Theme.accent : Theme.quiet.opacity(0.5), lineWidth: isChosen ? 5 : 1.5)
+                    .frame(width: 17, height: 17)
+            }
+            .padding(.horizontal, 13).frame(height: height)
+            .background(
+                RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Theme.surface)
+                    .strokeBorder(isChosen ? Theme.accent : Theme.hairline, lineWidth: isChosen ? 1.5 : 1)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(scale: 0.985))
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
+    }
+}
+
+private struct BringStep: View {
+    let model: SetupModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            StepText(
+                title: model.hasImported ? "This is how it will feel" : "Bring your things",
+                detail: "A demo for now: nothing is read from your other browsers. It adds four sample sites to the sidebar.")
+            ScrollView {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(model.browsers) { browser in
+                        Choice(title: browser.name, isChosen: browser == model.browser, height: 42) {
+                            model.browser = browser
+                        } icon: {
+                            Image(nsImage: browser.icon).resizable().frame(width: 24, height: 24)
+                        }
+                    }
+                    HStack(spacing: 6) {
+                        ForEach(SetupModel.Bring.allCases) { item in
+                            let isOn = model.brings.contains(item)
+                            Button {
+                                if isOn { model.brings.remove(item) } else { model.brings.insert(item) }
+                            } label: {
+                                Text(item.rawValue).font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(isOn ? Theme.accent : Theme.quiet)
+                                    .padding(.horizontal, 9).frame(height: 26)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                            .fill(isOn ? Theme.accent.opacity(0.13) : Theme.field))
+                            }
+                            .buttonStyle(PressStyle(scale: 0.96))
+                            .accessibilityAddTraits(isOn ? .isSelected : [])
+                        }
+                    }
+                    .padding(.top, 8)
+                }
+            }
+            .scrollIndicators(.never)
+        }
+    }
+}
+
+private struct AIStep: View {
+    let model: SetupModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            StepText(
+                title: "How much AI do you want?",
+                detail: "On means ready to use, not running. What you turn off disappears from the window.")
+            ScrollView {
+                VStack(spacing: 6) {
+                    option(.all, "All AI features", "Chat, browsing and small helpers")
+                    option(.some, "Choose what I want", "Turn single features on or off")
+                    if model.aiChoice == .some {
+                        VStack(spacing: 10) { AISwitches(ai: model.shell.ai) }
+                            .font(.system(size: 13)).foregroundStyle(Theme.ink)
+                            .toggleStyle(WideSwitch())
+                            .padding(.horizontal, 14).padding(.vertical, 6)
+                            .transition(.opacity)
+                    }
+                    option(.none, "No AI", "A plain browser, with nothing of AI in it")
+                }
+            }
+            .scrollIndicators(.never)
+        }
+    }
+
+    private func option(_ choice: SetupModel.AIChoice, _ title: String, _ detail: String) -> some View {
+        Choice(title: title, detail: detail, isChosen: model.aiChoice == choice) {
+            model.choose(choice)
+        } icon: {
+            EmptyView()
+        }
+    }
+}
+
+/// The words on the left, the switch at the right edge.
+private struct WideSwitch: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack {
+            configuration.label
+            Spacer(minLength: 8)
+            Toggle("", isOn: configuration.$isOn).labelsHidden().toggleStyle(.switch).controlSize(.small)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct LookStep: View {
+    let model: SetupModel
+
+    var body: some View {
+        let look = model.shell.look
+        VStack(alignment: .leading, spacing: 0) {
+            StepText(title: "Make it yours", detail: "Both keep every tab and pin. You can switch at any time in Settings.")
+            VStack(spacing: 6) {
+                Choice(
+                    title: "Tabs in the sidebar", detail: "Room for many tabs and long titles", isChosen: look.tabs == .vertical
+                ) {
+                    model.choose(.vertical)
+                } icon: {
+                    Image(systemName: "sidebar.left").font(.system(size: 16)).foregroundStyle(Theme.quiet).frame(width: 24)
+                }
+                Choice(title: "Tabs on top", detail: "More width for the page", isChosen: look.tabs == .horizontal) {
+                    model.choose(.horizontal)
+                } icon: {
+                    Image(systemName: "menubar.rectangle").font(.system(size: 16)).foregroundStyle(Theme.quiet).frame(width: 24)
+                }
+            }
+            Picker("Appearance", selection: Binding(get: { look.appearance }, set: { look.set($0) })) {
+                ForEach(Appearance.allCases) { Text($0.rawValue.capitalized).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.top, 18)
+        }
+    }
+}
+
+private struct ReadyStep: View {
+    let model: SetupModel
+
+    var body: some View {
+        StepText(
+            title: "Ready",
+            detail: "Type an address, a few words to search"
+                + (model.shell.ai.isOn(.chat) ? ", or a question for AI" : "")
+                + ". The input shows where Return goes, and Tab changes it.")
+    }
+}

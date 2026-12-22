@@ -3,7 +3,8 @@ import Foundation
 public enum BrowserCommand: String, CaseIterable, Sendable {
     case newTab, closeTab, reopenTab, togglePin
     case back, forward, reload, copyAddress
-    case toggleSidebar, toggleAssistant, settings
+    case toggleSidebar, settings, setup
+    case toggleAssistant, toggleFullChat, newChat, stopAnswer
 
     public var title: String {
         switch self {
@@ -16,8 +17,20 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .reload: "Reload Page"
         case .copyAddress: "Copy Address"
         case .toggleSidebar: "Show or Hide Sidebar"
-        case .toggleAssistant: "Open or Close AI Panel"
         case .settings: "Settings"
+        case .setup: "Show Setup Again"
+        case .toggleAssistant: "Open or Close AI Panel"
+        case .toggleFullChat: "Switch Between Chat and Page"
+        case .newChat: "New Chat"
+        case .stopAnswer: "Stop AI"
+        }
+    }
+
+    /// The AI it belongs to. With that turned off, the command does not exist.
+    public var feature: AIFeature? {
+        switch self {
+        case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer: .chat
+        default: nil
         }
     }
 
@@ -32,28 +45,30 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .reload: "⌘R"
         case .copyAddress: "⇧⌘C"
         case .toggleSidebar: "⌘S"
-        case .toggleAssistant: "⌘E"
         case .settings: "⌘,"
+        case .setup: nil
+        case .toggleAssistant: "⌘E"
+        case .toggleFullChat: "⇧⌘E"
+        case .newChat: "⌥⌘N"
+        case .stopAnswer: "⌘."
         }
     }
 }
 
-/// The three ways to open the one command bar.
+/// The ways to open the bar at the top. Cmd+T opens a new tab instead, with the input in its center.
 public enum CommandBarMode: Equatable, Sendable {
     /// Cmd+L: change the current address.
     case address
-    /// Cmd+T: the choice opens in a new tab.
-    case newTab
     /// Cmd+Shift+P: commands come first.
     case commands
 }
 
 public struct CommandBarItem: Identifiable, Equatable, Sendable {
     public enum Action: Hashable, Sendable {
-        case open(URL)
-        case search(String, URL)
+        case go(Destination)
         case switchTo(TabID)
         case run(BrowserCommand)
+        case openChat(ChatID)
     }
 
     public var action: Action
@@ -65,22 +80,30 @@ public struct CommandBarItem: Identifiable, Equatable, Sendable {
 public enum CommandBar {
     public static let limit = 7
 
+    /// What the bar and the new tab list below the input.
+    ///
+    /// Where Enter goes is shown inside the input, so it is not listed again. Only when commands come
+    /// first do the destinations need rows of their own.
     /// - Parameters:
     ///   - query: What the person typed. Pass an empty string while the current address is still untouched.
+    ///   - destinations: Where the typed text can go, from `EnterRouting`.
     ///   - tabs: Open tabs, without the active one.
     ///   - commands: Commands that can run right now.
+    ///   - chats: Recent chats, newest first. Empty while AI chat is off.
     public static func items(
         query: String,
         mode: CommandBarMode,
+        destinations: [Destination],
         tabs: [BrowserTab],
-        commands: [BrowserCommand]
+        commands: [BrowserCommand],
+        chats: [(id: ChatID, title: String)] = []
     ) -> [CommandBarItem] {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
 
         let tabItems = ranked(tabs, query: query) { [$0.title, $0.url?.siteName ?? ""] }.map { tab in
             CommandBarItem(
                 action: .switchTo(tab.id),
-                title: tab.title.isEmpty ? (tab.url?.siteName ?? "Untitled") : tab.title,
+                title: tab.title.isEmpty ? (tab.url?.siteName ?? "New Tab") : tab.title,
                 detail: "Switch to tab"
             )
         }
@@ -88,22 +111,18 @@ public enum CommandBar {
             CommandBarItem(action: .run($0), title: $0.title, detail: $0.shortcut ?? "")
         }
 
-        guard let input = AddressInput(query) else {
-            let items = mode == .commands ? commandItems : Array(tabItems.prefix(4)) + commandItems.prefix(3)
-            return Array(items.prefix(limit))
+        let chatItems = ranked(chats, query: query) { [$0.title] }.map {
+            CommandBarItem(action: .openChat($0.id), title: $0.title, detail: "Chat")
         }
 
-        var typed: [CommandBarItem] = []
-        if case .address(let url) = input {
-            typed.append(CommandBarItem(action: .open(url), title: query, detail: "Open"))
+        let items: [CommandBarItem]
+        switch mode {
+        case .commands:
+            let typed = destinations.map { CommandBarItem(action: .go($0), title: query, detail: $0.kind.title) }
+            items = query.isEmpty ? commandItems : commandItems + tabItems + chatItems + typed
+        case .address:
+            items = Array(tabItems.prefix(4)) + chatItems.prefix(2) + commandItems.prefix(query.isEmpty ? 3 : 2)
         }
-        typed.append(CommandBarItem(action: .search(query, AddressInput.searchURL(for: query)), title: query, detail: "Search"))
-
-        let items =
-            mode == .commands
-            ? commandItems + tabItems + typed
-                // Return always does what was typed, so results never steal it.
-            : typed + tabItems.prefix(3) + commandItems.prefix(2)
         return Array(items.prefix(limit))
     }
 

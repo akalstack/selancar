@@ -57,15 +57,19 @@ struct CommandBarTests {
         return list.tabs
     }
 
-    private func actions(_ query: String, _ mode: CommandBarMode, _ tabs: [BrowserTab] = []) -> [CommandBarItem.Action] {
-        CommandBar.items(query: query, mode: mode, tabs: tabs, commands: BrowserCommand.allCases).map(\.action)
+    private func actions(
+        _ query: String, _ mode: CommandBarMode, _ tabs: [BrowserTab] = [], ai: Bool = true
+    ) -> [CommandBarItem.Action] {
+        CommandBar.items(
+            query: query, mode: mode, destinations: EnterRouting.destinations(for: query, allowsAI: ai), tabs: tabs,
+            commands: BrowserCommand.allCases.filter { ai || $0.feature == nil }
+        ).map(\.action)
     }
 
-    @Test func `return opens what was typed`() {
+    @Test func `typed text is not listed twice`() {
         let open = tabs("Example")
-        #expect(actions("example.com", .address, open).first == .open(URL(string: "https://example.com")!))
-        #expect(actions("example", .newTab, open).first == .search("example", AddressInput.searchURL(for: "example")))
-        #expect(actions("example", .newTab, open).contains(.switchTo(open[0].id)))
+        #expect(actions("example", .address, open) == [.switchTo(open[0].id)])
+        #expect(actions("weather jakarta", .address, open).isEmpty)
     }
 
     @Test func `commands come first in command mode`() {
@@ -73,12 +77,29 @@ struct CommandBarTests {
         #expect(actions("reload", .commands).first == .run(.reload))
         #expect(
             actions("nothing like it", .commands).first
-                == .search("nothing like it", AddressInput.searchURL(for: "nothing like it")))
+                == .go(.search("nothing like it", AddressInput.searchURL(for: "nothing like it"))))
+    }
+
+    @Test(arguments: ["", "a", "chat", "ai", "stop", "how do I fix this"])
+    func `without AI nothing in the bar mentions it`(query: String) {
+        for mode in [CommandBarMode.address, .commands] {
+            for action in actions(query, mode, ai: false) {
+                if case .run(let command) = action { #expect(command.feature == nil) }
+                if case .go(let destination) = action { #expect(destination.kind != .ask) }
+            }
+        }
+    }
+
+    @Test func `every command that mentions AI belongs to a switch`() {
+        for command in BrowserCommand.allCases {
+            let mentions = ["AI", "Chat"].contains { command.title.contains($0) }
+            #expect(mentions == (command.feature != nil), "\(command.title)")
+        }
     }
 
     @Test func `an empty query shows open tabs first`() {
         let open = tabs("One", "Two")
-        #expect(actions("", .newTab, open).prefix(2) == [.switchTo(open[0].id), .switchTo(open[1].id)])
+        #expect(actions("", .address, open).prefix(2) == [.switchTo(open[0].id), .switchTo(open[1].id)])
     }
 
     @Test func `better matches rank higher and ids stay unique`() {
@@ -103,6 +124,22 @@ struct ShellLayoutTests {
         }
     }
 
+    @Test(arguments: TabLayout.allCases, [true, false])
+    func `buttons in a corner have the same gap on both sides`(tabs: TabLayout, isFullScreen: Bool) {
+        let layout = ShellLayout(
+            window: window, tabs: tabs, isSidebarOpen: true, isAssistantOpen: true, isFullScreen: isFullScreen)
+        let panel = layout.assistantPanel, button = layout.assistantButton
+        #expect(button.minY - panel.minY == Corner.gap && panel.maxX - button.maxX == Corner.gap)
+        #expect(Corner.radius(in: 14) == 10)
+        #expect(button.midY == layout.navigation.midY && button.midY == layout.addressBar.midY)
+        // The mark macOS puts around the window buttons of a recorded window ends at 87.5.
+        let first = tabs == .vertical ? layout.sidebarButton : layout.tabArea(contentWidth: 100)
+        #expect(isFullScreen ? first.minX == ShellLayout.margin + Corner.gap : first.minX > 88)
+        var closed = layout
+        closed.isAssistantOpen = false
+        #expect(closed.assistantButton == button)
+    }
+
     @Test(arguments: [720.0, 900, 1200, 2400], [true, false])
     func `toolbar parts never overlap`(width: Double, assistant: Bool) {
         for sidebar in [true, false] {
@@ -114,41 +151,67 @@ struct ShellLayoutTests {
             #expect(CGRect(x: 0, y: 0, width: width, height: 600).contains(layout.commandBar(height: 300)))
         }
     }
+
+    @Test(arguments: TabLayout.allCases, [true, false])
+    func `the chat, its input and the page share the window`(tabs: TabLayout, sidebar: Bool) {
+        for size in [CGSize(width: 760, height: 480), CGSize(width: 1280, height: 820), CGSize(width: 2560, height: 1400)] {
+            func layout(_ view: TabPlace.View, _ hasPage: Bool, panel: Bool = true) -> ShellLayout {
+                ShellLayout(
+                    window: size, tabs: tabs, isSidebarOpen: sidebar, isAssistantOpen: panel, view: view, hasPage: hasPage)
+            }
+            for each in [layout(.start, false), layout(.chat, false), layout(.chat, true), layout(.page, true)] {
+                #expect(CGRect(origin: .zero, size: size).contains(each.input()))
+                #expect(each.view == .start || each.chat().contains(each.input()))
+            }
+            let full = layout(.chat, true), side = layout(.page, true)
+            // The page and the chat touch the same moving edge at both ends.
+            #expect(full.chat().minX - full.page.maxX == ShellLayout.margin)
+            #expect(side.chat().minX - side.page.maxX == ShellLayout.margin)
+            #expect(full.pageRest == side.page.size)
+            #expect(layout(.page, true, panel: false).chat().minX >= size.width)
+        }
+    }
+
+    @Test func `without AI its button leaves no gap`() {
+        let on = ShellLayout(window: CGSize(width: 800, height: 600), isSidebarOpen: true, isAssistantOpen: false)
+        let off = ShellLayout(
+            window: CGSize(width: 800, height: 600), isSidebarOpen: true, isAssistantOpen: true, hasAssistant: false)
+        #expect(!off.isAssistantOpen)
+        #expect(off.addressBar.maxX > on.addressBar.maxX)
+        #expect(off.page.width == on.page.width)
+    }
 }
 
 struct PageSizingTests {
     private let wide = CGSize(width: 1000, height: 700), narrow = CGSize(width: 650, height: 700)
 
-    private func run(_ sizing: inout PageSizing, from: CGSize, to: CGSize, until end: Double = 1) -> [PageSizing.Step] {
-        stride(from: 0, through: end, by: 0.05).map { t in
-            let width = from.width + (to.width - from.width) * t
-            return sizing.update(visible: CGSize(width: width, height: 700), target: to)
-        }.filter { $0 != .keep }
-    }
-
     @Test func `shrinking lays out once, at the end`() {
         var sizing = PageSizing()
-        #expect(sizing.update(visible: wide, target: wide) == .resize(wide))
-        #expect(run(&sizing, from: wide, to: narrow, until: 0.9).isEmpty)
-        #expect(sizing.update(visible: narrow, target: narrow) == .settle(narrow))
+        #expect(sizing.begin(target: wide, isMoving: true) == .resize(wide))
+        #expect(sizing.begin(target: narrow, isMoving: true) == .keep)
+        #expect(sizing.end() == .settle(narrow))
+        #expect(sizing.end() == .keep)
     }
 
     @Test func `growing lays out once, at the start`() {
         var sizing = PageSizing()
-        _ = sizing.update(visible: narrow, target: narrow)
-        #expect(run(&sizing, from: narrow, to: wide) == [.resize(wide)])
+        _ = sizing.begin(target: narrow, isMoving: false)
+        #expect(sizing.begin(target: wide, isMoving: true) == .resize(wide))
+        #expect(sizing.end() == .keep)
     }
 
     @Test func `turning around halfway does not lay out again`() {
         var sizing = PageSizing()
-        _ = sizing.update(visible: wide, target: wide)
-        #expect(run(&sizing, from: wide, to: narrow, until: 0.5).isEmpty)
-        #expect(run(&sizing, from: CGSize(width: 825, height: 700), to: wide).isEmpty)
+        _ = sizing.begin(target: wide, isMoving: false)
+        #expect(sizing.begin(target: narrow, isMoving: true) == .keep)
+        #expect(sizing.begin(target: wide, isMoving: true) == .keep)
+        #expect(sizing.end() == .keep)
     }
 
     @Test func `the page follows a window resize`() {
         var sizing = PageSizing()
-        _ = sizing.update(visible: wide, target: wide)
-        #expect(sizing.update(visible: narrow, target: narrow, isWindowResizing: true) == .resize(narrow))
+        _ = sizing.begin(target: wide, isMoving: false)
+        #expect(sizing.begin(target: narrow, isMoving: false) == .resize(narrow))
+        #expect(sizing.end() == .keep)
     }
 }

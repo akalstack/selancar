@@ -47,45 +47,33 @@ final class MotionBench {
     private var checks: [String: Bool] = [:]
     private var link: CADisplayLink?
     private var metronome: CALayer?
+    /// Blocks the main thread this long during every large movement, in seconds. Layers have to go on without it.
+    private let block = (LaunchOptions.value(after: "--block").flatMap(Double.init) ?? 0) / 1000
+    private var watcher: AnswerWatcher?
 
     private static var running: MotionBench?
 
     static func startIfRequested(shell: ShellModel, window: BrowserWindow) {
-        let arguments = CommandLine.arguments
-        func value(after name: String) -> String? {
-            arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
-        }
-        if let choice = value(after: "--motion").flatMap(MotionSettings.Choice.init) { shell.motion.override(choice) }
-        if arguments.contains("--no-glass") { shell.motion.allowsGlass = false }
-        if let name = value(after: "--appearance").flatMap(Appearance.init) { name.apply() }
-        guard let output = value(after: "--bench") else {
-            for argument in arguments.dropFirst() where argument.hasPrefix("http") {
-                if let url = URL(string: argument) { shell.store.open(url, from: .keyboard) }
-            }
-            // Opens the floating parts, to look at them over a page.
-            if arguments.contains("--pose") {
-                Task {
-                    pretendToBeActive(window)
-                    try? await Task.sleep(for: .seconds(3), tolerance: .zero)
-                    if value(after: "--pose") == "page" { return }
-                    if value(after: "--pose") == "settings" { return shell.perform(.settings, from: .keyboard) }
-                    shell.toggleAssistant(from: .keyboard)
-                    shell.openBar(.newTab, from: .keyboard)
-                }
+        let value = LaunchOptions.value(after:)
+        if let choice = value("--motion").flatMap(MotionSettings.Choice.init) { shell.motion.override(choice) }
+        if let name = value("--appearance").flatMap(Appearance.init) { name.apply() }
+        guard let output = value("--bench") else {
+            for argument in LaunchOptions.arguments.dropFirst() where argument.hasPrefix("http") {
+                if argument != value("--pages"), let url = URL(string: argument) { shell.store.open(url, from: .keyboard) }
             }
             return
         }
-        if arguments.contains("--probe") { MotionProbe.start() }
+        if LaunchOptions.has("--probe") { MotionProbe.start() }
         let bench = MotionBench(
             shell: shell, window: window, output: URL(fileURLWithPath: output),
-            pages: URL(string: value(after: "--pages") ?? "http://127.0.0.1:8124")!)
-        if arguments.contains("--metronome") { bench.addMetronome() }
+            pages: LaunchOptions.localPages ?? URL(string: "http://127.0.0.1:8124")!)
+        if LaunchOptions.has("--metronome") { bench.addMetronome() }
         pretendToBeActive(window)
         running = bench
         Task { await bench.run() }
     }
 
-    private static func pretendToBeActive(_ window: BrowserWindow) {
+    static func pretendToBeActive(_ window: BrowserWindow) {
         window.pretendsToBeActive = true
         (NSApp as? BrowserApplication)?.pretendsToBeActive = true
         // Said out loud, or SwiftUI finds out during the first click and takes it as the one that activates.
@@ -93,6 +81,8 @@ final class MotionBench {
         NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
         NotificationCenter.default.post(name: NSWindow.didBecomeMainNotification, object: window)
     }
+
+    private var waiting: [CheckedContinuation<Void, Never>] = []
 
     private init(shell: ShellModel, window: BrowserWindow, output: URL, pages: URL) {
         self.shell = shell
@@ -116,6 +106,17 @@ final class MotionBench {
         CATransaction.setDisableActions(true)
         metronome?.backgroundColor = frames.count.isMultiple(of: 2) ? NSColor.black.cgColor : NSColor.white.cgColor
         CATransaction.commit()
+        if MotionProbe.isOn {
+            for (name, frame) in window.stage.framesOnScreen {
+                MotionProbe.record(name + ".x", frame.minX)
+                MotionProbe.record(name + ".y", frame.minY)
+                MotionProbe.record(name + ".width", frame.width)
+            }
+        }
+        watcher?.look()
+        let ready = waiting
+        waiting = []
+        for each in ready { each.resume() }
     }
 
     private func run() async {
@@ -126,7 +127,12 @@ final class MotionBench {
         // Runs one group of movements, such as "surfaces", while working on it.
         let only = CommandLine.arguments.firstIndex(of: "--only").map { CommandLine.arguments[$0 + 1] }
         for index in 0..<6 { store.open(pages.appending(path: "page/\(index)"), activate: index == 0, from: .keyboard) }
+        // The empty new tab the window starts with.
+        if let first = store.tabs.tabs.first(where: { store.models[$0.id]?.place.view == .start }) {
+            store.close(first.id, from: .keyboard)
+        }
         await pause(2.5)
+        MainThreadWatch.start()
         let link = window.displayLink(target: self, selector: #selector(tick))
         link.add(to: .main, forMode: .common)
         self.link = link
@@ -138,6 +144,9 @@ final class MotionBench {
         if only == nil || only == "drag" { await dragScenes() }
         if only == nil || only == "surfaces" { await surfaceScenes() }
         if only == nil || only == "loading" { await loadingScene() }
+        if only == nil || only == "chat" { await chatScenes() }
+        if only == nil || only == "answers" { await answerScenes() }
+        if only == nil || only == "setup" { await setupScenes() }
         await idle()
 
         link.invalidate()
@@ -215,7 +224,7 @@ final class MotionBench {
 
     private func surfaceScenes() async {
         await scene("AI panel open and close") { _ in
-            for _ in 0..<4 { click(layout.assistantButton.center); await pause(0.9) }
+            for _ in 0..<4 { large(); click(layout.assistantButton.center); await pause(0.9) }
             check("AI panel closed after four clicks", !shell.isAssistantOpen)
         }
         await scene("AI panel interrupted") { scene in
@@ -228,7 +237,7 @@ final class MotionBench {
             await pause(0.9)
         }
         await scene("Sidebar hide and show") { _ in
-            for _ in 0..<2 { click(layout.sidebarButton.center); await pause(0.8) }
+            for _ in 0..<2 { large(); click(layout.sidebarButton.center); await pause(0.8) }
         }
         await scene("Double click on empty toolbar space") { _ in
             let size = window.frame.size
@@ -270,7 +279,12 @@ final class MotionBench {
         await scene("Command bar by keyboard") { _ in
             key("t")
             await pause(0.4)
-            check("Cmd+T opens the bar for a new tab", shell.bar.isOpen && shell.bar.mode == .newTab)
+            check("Cmd+T opens a new tab with the keyboard in its input", shell.view == .start && isInputFocused)
+            key("l")
+            await pause(0.2)
+            check("Cmd+L in a new tab stays in its input", !shell.bar.isOpen && isInputFocused)
+            key("w")
+            await pause(0.3)
             key("l")
             await pause(0.4)
             check("Cmd+L changes the bar to the address", shell.bar.isOpen && shell.bar.mode == .address)
@@ -282,10 +296,200 @@ final class MotionBench {
             key("h", code: 4, modifiers: [])
             key("i", code: 34, modifiers: [])
             await pause(0.4)
-            check("letters typed right after Cmd+T are not lost", shell.bar.text == "hi")
+            check("letters typed right after Cmd+T are not lost", shell.tab?.input.text == "hi")
+            key("\u{1B}", code: 53, modifiers: [])
+            await pause(0.3)
+            check("Escape clears the input", shell.tab?.input.text == "")
+            key("w")
+            await pause(0.3)
+            key("l")
+            key("h", code: 4, modifiers: [])
+            key("i", code: 34, modifiers: [])
+            await pause(0.4)
+            check("letters typed right after Cmd+L are not lost", shell.bar.text == "hi")
             key("\u{1B}", code: 53, modifiers: [])
             await pause(0.3)
             check("Escape closes the bar", !shell.bar.isOpen)
+        }
+        await scene("Tabs to the top and back") { scene in
+            for _ in 0..<2 {
+                large(); shell.look.set(TabLayout.horizontal); moved(); await pause(0.7); large();
+                shell.look.set(TabLayout.vertical); moved(); await pause(0.7)
+            }
+            for _ in 0..<2 {
+                interrupt(&scene)
+                shell.look.set(TabLayout.horizontal); moved(); await pause(0.12)
+                interrupt(&scene)
+                shell.look.set(TabLayout.vertical); moved(); await pause(0.12)
+            }
+            await pause(0.6)
+            check("tabs are back in the sidebar", shell.look.tabs == .vertical && layout.tabs == .vertical)
+        }
+    }
+
+    private var isInputFocused: Bool { window.firstResponder is InputTextView }
+
+    /// Opens a new tab, types and presses Return, as a person would.
+    private func ask(_ question: String) async {
+        key("t")
+        for character in question { key(String(character), code: 200, modifiers: []) }
+        await pause(0.25)
+        large()
+        key("\r", code: 36, modifiers: [])
+        moved()
+    }
+
+    private func until(_ seconds: Double = 8, _ condition: () -> Bool) async -> Bool {
+        let end = CACurrentMediaTime() + seconds
+        while CACurrentMediaTime() < end { if condition() { return true }; await pause(0.01) }
+        return condition()
+    }
+
+    private func chatScenes() async {
+        await scene("New tab, ready to type") { _ in
+            var slowest = 0.0
+            for _ in 0..<3 {
+                let start = CACurrentMediaTime()
+                key("t")
+                key("a", code: 200, modifiers: [])
+                if shell.tab?.input.text == "a", isInputFocused {
+                    slowest = max(slowest, CACurrentMediaTime() - start)
+                } else {
+                    slowest = 9
+                }
+                await pause(0.3)
+                key("\u{1B}", code: 53, modifiers: [])
+                key("w")
+                await pause(0.3)
+            }
+            MotionProbe.record("newTab.ms", slowest * 1000)
+            check("a new tab takes letters within 100 ms", slowest < 0.1)
+        }
+        await scene("Ask, and the page slides in") { _ in
+            await ask("Show me how waves form")
+            await pause(0.5)
+            check("the question opens the chat in the same tab", shell.view == .chat)
+            check("the input keeps the keyboard on its way", isInputFocused)
+            let didSlide = await until { shell.view == .page }
+            large()
+            moved()
+            await pause(0.8)
+            check("the page of AI slides in", didSlide)
+            check("the chat is beside its page", shell.isAssistantOpen && isInputFocused)
+        }
+        await scene("Chat and page interrupted") { scene in
+            for index in 0..<6 {
+                interrupt(&scene)
+                if index.isMultiple(of: 2) { shell.showFullChat(from: .pointer) } else { shell.showPage(from: .pointer) }
+                moved()
+                await pause(0.13)
+            }
+            await pause(0.8)
+            check("the last of six turns wins", shell.view == .page)
+            large(); shell.showFullChat(from: .pointer); moved()
+            await pause(0.8)
+            large(); shell.perform(.back, from: .pointer); moved()
+            await pause(0.8)
+            check("Back leads to the input", shell.view == .start)
+            large(); shell.perform(.forward, from: .pointer); moved()
+            await pause(0.8)
+            check("Forward leads to the chat again", shell.view == .chat)
+        }
+        await scene("Stopping") { _ in
+            await ask("Show me how waves form")
+            await pause(0.3)
+            key(".")
+            await pause(0.4)
+            check("Cmd+. stops the answer and moves nothing", shell.view == .chat && shell.chat?.isRunning == false)
+        }
+        await scene("Typing holds the page back") { _ in
+            await ask("Show me how waves form")
+            await pause(0.35)
+            key("x", code: 200, modifiers: [])
+            _ = await until { shell.tab?.place.forward == .page && shell.tab?.page?.isLoading == false }
+            await pause(1.5)
+            check("no page slides in while someone types", shell.view == .chat && shell.tab?.input.text == "x")
+            key("\u{7F}", code: 51, modifiers: [])
+            large(); shell.showPage(from: .pointer); moved()
+            await pause(0.8)
+            check("Show page shows it", shell.view == .page)
+            key(".")
+        }
+        await scene("Leaving halfway") { _ in
+            await ask("Compare three places to surf")
+            await pause(0.1)
+            let tab = store.tabs.activeID
+            let chat = shell.chat?.id
+            key("1")
+            await pause(0.4)
+            check("switching tabs halfway shows the other page", shell.view == .page)
+            if let tab { store.select(tab, from: .keyboard) }
+            await pause(0.4)
+            check("the chat is there when its tab comes back", shell.view == .chat && shell.chat?.id == chat)
+            if let tab { store.close(tab, from: .pointer) }
+            await pause(0.4)
+            check("a closed tab leaves its chat in the history", shell.chats?.closedChats.contains { $0.id == chat } == true)
+            check("and stops it", shell.chats?.closedChats.first { $0.id == chat }?.isRunning == false)
+        }
+    }
+
+    private func answerScenes() async {
+        await scene("A long answer in bursts") { _ in
+            await ask("Write a surf guide with a tide table")
+            let watcher = AnswerWatcher(window: window)
+            self.watcher = watcher
+            _ = await until { shell.chat?.isRunning == true }
+            let start = CACurrentMediaTime()
+            _ = await until(20) { shell.chat?.isRunning == false }
+            moves.append([start, CACurrentMediaTime()])
+            await pause(0.4)
+            self.watcher = nil
+            check("the answer was seen while it grew", watcher.looks > 60)
+            check("no line that was shown moved", watcher.moved == 0)
+            check(
+                "the end of a long answer is in view", shell.chat?.isScrolledBack == false && window.stage.transcriptOffset > 100)
+        }
+        await scene("Reading back while text arrives") { _ in
+            shell.ask("Write a surf guide with a tide table")
+            _ = await until { (shell.chat?.entries.last?.isAnswer ?? false) }
+            await pause(1.5)
+            for _ in 0..<12 { Self.scroll(60, at: layout.page.center, in: window); await pause(0.016) }
+            await pause(0.5)
+            let before = window.stage.transcriptOffset
+            await pause(1.5)
+            check("the transcript stays where someone reads", abs(window.stage.transcriptOffset - before) < 1)
+            check("it knows that someone reads", shell.chat?.isScrolledBack == true)
+            key(".")
+            await pause(0.2)
+        }
+        await scene("A hundred steps") { _ in
+            await ask("Check 40 surf spots for this weekend")
+            _ = await until { shell.chat?.liveSteps != nil }
+            if let id = shell.chat?.liveSteps?.id { shell.chat?.folds.toggle("group \(id)") }
+            let start = CACurrentMediaTime()
+            _ = await until(25) { shell.chat?.isRunning == false }
+            moves.append([start, CACurrentMediaTime()])
+            check("a hundred steps were taken", shell.chat?.isRunning == false)
+            await pause(0.3)
+        }
+    }
+
+    private func setupScenes() async {
+        await scene("Setup, step by step") { _ in
+            shell.openSetup()
+            await pause(1.2)
+            for _ in 0..<5 { key("\r", code: 36, modifiers: []); moved(); await pause(0.6) }
+            large()
+            key("\r", code: 36, modifiers: [])
+            moved()
+            await pause(1)
+            check("setup ends in the window", !window.isSetupOpen)
+        }
+        await scene("Setup without waiting") { _ in
+            shell.openSetup()
+            for _ in 0..<6 { key("\r", code: 36, modifiers: []); moved(); await pause(0.04) }
+            await pause(1)
+            check("clicking ahead never waits", !window.isSetupOpen)
         }
     }
 
@@ -304,11 +508,7 @@ final class MotionBench {
 
     // MARK: Helpers
 
-    private var layout: ShellLayout {
-        ShellLayout(
-            window: window.contentView?.bounds.size ?? .zero,
-            isSidebarOpen: shell.isSidebarOpen, isAssistantOpen: shell.isAssistantOpen)
-    }
+    private var layout: ShellLayout { window.stage.layout }
 
     private func scene(_ name: String, _ body: (inout Scene) async -> Void) async {
         var scene = Scene(name: name, start: CACurrentMediaTime())
@@ -322,6 +522,15 @@ final class MotionBench {
         await pause(0.35)
     }
 
+    /// Something large is about to move. With `--block` the main thread stands still shortly after it began.
+    private func large() {
+        guard block > 0 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [block] in
+            let end = CACurrentMediaTime() + block
+            while CACurrentMediaTime() < end {}
+        }
+    }
+
     private func interrupt(_ scene: inout Scene) { scene.interruptions.append(CACurrentMediaTime()) }
 
     private func check(_ name: String, _ passed: Bool) { checks[name] = (checks[name] ?? true) && passed }
@@ -331,9 +540,11 @@ final class MotionBench {
     private func center(ofTab index: Int) -> CGPoint { center(of: store.tabs.tabs[index].id) }
 
     private func center(of id: TabID) -> CGPoint {
-        let frames = Sidebar.arrangement.frames(pinned: store.tabs.pinned.map(\.id), regular: store.tabs.regular.map(\.id))
+        let frames = TabArea.arrangement(for: shell).frames(
+            pinned: store.tabs.pinned.map(\.id), regular: store.tabs.regular.map(\.id))
         let frame = frames.tabs[id] ?? .zero
-        return CGPoint(x: frame.midX + ShellLayout.margin + Sidebar.inset, y: frame.midY + ShellLayout.toolbarHeight)
+        let area = layout.tabArea(contentWidth: frames.size.width)
+        return CGPoint(x: frame.midX + area.minX, y: frame.midY + area.minY)
     }
 
     private func click(tab index: Int) { click(center(ofTab: index)) }
@@ -343,11 +554,21 @@ final class MotionBench {
 
     private func click(_ point: CGPoint) {
         moved()
-        mouse(.leftMouseDown, point)
-        mouse(.leftMouseUp, point)
+        Self.click(point, in: window)
     }
 
-    private func mouse(_ type: NSEvent.EventType, _ point: CGPoint) {
+    private func mouse(_ type: NSEvent.EventType, _ point: CGPoint) { Self.mouse(type, point, in: window) }
+
+    private func key(_ character: String, code: UInt16 = 0, modifiers: NSEvent.ModifierFlags = .command) {
+        Self.key(character, code: code, modifiers: modifiers, in: window)
+    }
+
+    static func click(_ point: CGPoint, in window: BrowserWindow) {
+        mouse(.leftMouseDown, point, in: window)
+        mouse(.leftMouseUp, point, in: window)
+    }
+
+    static func mouse(_ type: NSEvent.EventType, _ point: CGPoint, in window: BrowserWindow) {
         let height = window.contentView?.bounds.height ?? 0
         guard
             let event = NSEvent.mouseEvent(
@@ -358,7 +579,21 @@ final class MotionBench {
         NSApp.postEvent(event, atStart: false)
     }
 
-    private func key(_ character: String, code: UInt16 = 0, modifiers: NSEvent.ModifierFlags = .command) {
+    /// Whole lines, as a mouse wheel sends them. Positive goes back up.
+    static func scroll(_ lines: Int32, at point: CGPoint, in window: BrowserWindow) {
+        guard
+            let wheel = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: lines, wheel2: 0, wheel3: 0),
+            let content = window.contentView, let screen = window.screen
+        else { return }
+        let place = window.convertPoint(toScreen: CGPoint(x: point.x, y: content.bounds.height - point.y))
+        wheel.location = CGPoint(x: place.x, y: (NSScreen.screens.first ?? screen).frame.maxY - place.y)
+        guard let event = NSEvent(cgEvent: wheel) else { return }
+        content.hitTest(CGPoint(x: point.x, y: content.bounds.height - point.y))?.scrollWheel(with: event)
+    }
+
+    static func key(
+        _ character: String, code: UInt16 = 0, modifiers: NSEvent.ModifierFlags = .command, in window: BrowserWindow
+    ) {
         guard
             let event = NSEvent.keyEvent(
                 with: .keyDown, location: .zero, modifierFlags: modifiers,
@@ -382,7 +617,7 @@ final class MotionBench {
                 drag.append(DragSample(time: CACurrentMediaTime(), pointer: point.y))
                 mouse(.leftMouseDragged, point)
                 if t >= 1 { break }
-                await pause(0.008)
+                await nextFrame()
             }
             origin.x += leg.x
             origin.y += leg.y
@@ -390,6 +625,10 @@ final class MotionBench {
         mouse(.leftMouseUp, origin)
         moved(since: pressed)
     }
+
+    /// A hand moves the pointer once per refresh. A timer cannot stand in for it: macOS wakes the timers of an
+    /// app in the background up to 40 ms late.
+    private func nextFrame() async { await withCheckedContinuation { waiting.append($0) } }
 
     private func save() {
         #if arch(arm64)
@@ -414,4 +653,56 @@ final class MotionBench {
 
 extension CGRect {
     fileprivate var center: CGPoint { CGPoint(x: midX, y: midY) }
+}
+
+/// Looks at the answer that is being written on every refresh and counts lines that changed their place or size.
+private final class AnswerWatcher {
+    private(set) var looks = 0
+    private(set) var moved = 0
+    private weak var view: AnswerTextView?
+    private let window: BrowserWindow
+    private var lines: [CGRect] = []
+    private var top: CGFloat?
+
+    init(window: BrowserWindow) { self.window = window }
+
+    func look() {
+        if view?.window == nil { view = find(in: window.contentView); lines = []; top = nil }
+        guard let view, let manager = view.layoutManager, view.textStorage?.length ?? 0 > 0 else { return }
+        looks += 1
+        var now: [CGRect] = []
+        manager.enumerateLineFragments(forGlyphRange: NSRange(location: 0, length: manager.numberOfGlyphs)) { _, used, _, _, _ in
+            now.append(used)
+        }
+        // The last line may still grow to the right, but its height and beginning hold.
+        for (old, new) in zip(lines, now) where old.minX != new.minX || old.minY != new.minY || new.width < old.width {
+            moved += 1
+        }
+        if now.count < lines.count { moved += 1 }
+        lines = now
+        let place = view.convert(CGPoint.zero, to: view.enclosingScrollView?.documentView).y
+        if let top, abs(top - place) > 0.5 { moved += 1 }
+        top = place
+    }
+
+    private func find(in view: NSView?) -> AnswerTextView? {
+        guard let view, !view.isHidden else { return nil }
+        if let found = view as? AnswerTextView { return found }
+        return view.subviews.lazy.compactMap { self.find(in: $0) }.first
+    }
+}
+
+/// How long the main thread works before it rests again. More than 4 ms during a movement can cost a frame.
+private enum MainThreadWatch {
+    static func start() {
+        guard MotionProbe.isOn else { return }
+        var woke = CACurrentMediaTime()
+        let observer = CFRunLoopObserverCreateWithHandler(
+            nil, CFRunLoopActivity([.afterWaiting, .beforeWaiting]).rawValue, true, .max
+        ) { _, activity in
+            let now = CACurrentMediaTime()
+            if activity == .afterWaiting { woke = now } else { MotionProbe.record("mainThread.ms", (now - woke) * 1000) }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+    }
 }

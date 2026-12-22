@@ -17,13 +17,19 @@ let package = Package(
         .target(name: "SelancarEngine", swiftSettings: mainActorByDefault),
         // The temporary engine. The only target allowed to import WebKit.
         .target(name: "SelancarWebKit", dependencies: ["SelancarEngine"], swiftSettings: mainActorByDefault),
+        // What the shell needs from an AI, and the pretend one that stands in until Stage 2.
+        .target(name: "SelancarAssistant", dependencies: ["SelancarCore"], swiftSettings: mainActorByDefault),
         .executableTarget(
             name: "Selancar",
-            dependencies: ["SelancarCore", "SelancarEngine", "SelancarWebKit"],
+            dependencies: ["SelancarCore", "SelancarEngine", "SelancarWebKit", "SelancarAssistant"],
             swiftSettings: mainActorByDefault
         ),
         // Development tool: records a window and the time of every frame. Not part of the app.
         .executableTarget(name: "FrameMeter", path: "Tools/FrameMeter"),
         .testTarget(name: "SelancarCoreTests", dependencies: ["SelancarCore"]),
+        // Opens the real window with a fake engine and goes through the interface.
+        .testTarget(
+            name: "SelancarTests", dependencies: ["Selancar", "SelancarCore", "SelancarEngine", "SelancarAssistant"],
+            swiftSettings: mainActorByDefault),
     ]
 )

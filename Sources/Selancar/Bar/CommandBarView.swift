@@ -4,7 +4,6 @@ import SwiftUI
 /// The address bar and the command bar are one surface with two sizes.
 struct CommandBarView: View {
     let shell: ShellModel
-    let layout: ShellLayout
 
     @Environment(MotionSettings.self) private var motion
     @FocusState private var isFocused: Bool
@@ -12,6 +11,9 @@ struct CommandBarView: View {
     private static let inputHeight: CGFloat = 50
     private static let rowHeight: CGFloat = 36
     private static let padding: CGFloat = 6
+    private static let radius: CGFloat = 14
+    private static let button: CGFloat = 34
+    private static let buttonGap = Corner.gap(of: button, in: inputHeight)
 
     private var bar: CommandBarModel { shell.bar }
 
@@ -20,26 +22,37 @@ struct CommandBarView: View {
     }
 
     var body: some View {
-        let items = shell.barItems
+        GeometryReader { window in
+            surface(shell.layout(in: window.size))
+                // In a new tab the input in the center is the bar.
+                .opacity(shell.view == .start && !bar.isOpen ? 0 : 1)
+                .accessibilityHidden(shell.view == .start && !bar.isOpen)
+        }
+    }
+
+    private func surface(_ layout: ShellLayout) -> some View {
+        let items = bar.isAtRest ? [] : shell.barItems
         let open = layout.commandBar(height: Self.height(rows: items.count))
-        MorphSurface(
+        return MorphSurface(
             progress: bar.progress, closed: layout.addressBar, open: open,
-            closedRadius: 10, openRadius: 14,
+            closedRadius: 10, openRadius: Self.radius,
             effects: motion.effects, isOpen: bar.isOpen
         ) { progress in
             ZStack(alignment: .topLeading) {
-                closedContent(progress: progress)
+                closedContent(layout, progress: progress)
                 openContent(items, width: open.width, progress: progress)
             }
         }
         .animation(motion.move(.commandBarResults), value: items.count)
+        // Another tab is there at once, also when it puts the bar elsewhere.
+        .transaction(value: shell.store.tabs.activeID) { $0.animation = nil }
         .onChange(of: bar.isOpen) { _, isOpen in isFocused = isOpen }
         // The same bar opened for something else: select its text again.
         .onChange(of: bar.mode) { if bar.isOpen { isFocused = true } }
     }
 
-    private func closedContent(progress: CGFloat) -> some View {
-        let page = shell.store.activePage
+    private func closedContent(_ layout: ShellLayout, progress: CGFloat) -> some View {
+        let page = shell.view == .page ? shell.store.activePage : nil
         let top = (layout.addressBar.height - 20) / 2
         return Button {
             shell.openBar(.address, from: .pointer)
@@ -71,26 +84,39 @@ struct CommandBarView: View {
 
     private func openContent(_ items: [CommandBarItem], width: CGFloat, progress: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            TextField(placeholder, text: Bindable(bar).text)
-                .textFieldStyle(.plain)
-                .font(.system(size: 16))
-                .foregroundStyle(Theme.ink)
-                .focused($isFocused)
-                .autocorrectionDisabled()
-                .onSubmit { shell.submitBar(from: .keyboard) }
-                .onKeyPress(.downArrow) {
-                    bar.moveSelection(by: 1, count: items.count); return .handled
+            HStack(spacing: 0) {
+                TextField(placeholder, text: Bindable(bar).text)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 16))
+                    .foregroundStyle(Theme.ink)
+                    .focused($isFocused)
+                    .autocorrectionDisabled()
+                    .onSubmit { shell.submitBar(from: .keyboard) }
+                    .onKeyPress(.downArrow) {
+                        bar.moveSelection(by: 1, count: items.count); return .handled
+                    }
+                    .onKeyPress(.upArrow) {
+                        bar.moveSelection(by: -1, count: items.count); return .handled
+                    }
+                    .onKeyPress(.tab) {
+                        bar.cycle(shell.destinations(for: bar.text)); return .handled
+                    }
+                    .onExitCommand { shell.closeBar(from: .keyboard) }
+                    .accessibilityHint(shell.barDestination.map { "Return: \($0.kind.title). Tab changes it." } ?? "")
+                if bar.isEdited, bar.selection == nil, let destination = shell.barDestination {
+                    DestinationPill(
+                        kind: destination.kind, height: Self.button, radius: Corner.radius(in: Self.radius, gap: Self.buttonGap)
+                    ) { shell.submitBar(from: .pointer) }
                 }
-                .onKeyPress(.upArrow) {
-                    bar.moveSelection(by: -1, count: items.count); return .handled
-                }
-                .onExitCommand { shell.closeBar(from: .keyboard) }
-                .padding(.leading, 38)
-                .padding(.trailing, 14)
-                .frame(height: Self.inputHeight)
+            }
+            .padding(.leading, 38)
+            .padding(.trailing, Self.buttonGap)
+            .frame(height: Self.inputHeight)
             VStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    CommandBarRow(item: item, isSelected: index == bar.selection) {
+                    CommandBarRow(
+                        item: item, isSelected: index == bar.selection, radius: Corner.radius(in: Self.radius, gap: Self.padding)
+                    ) {
                         shell.run(item.action, from: .pointer)
                     }
                     .frame(height: Self.rowHeight)
@@ -110,15 +136,16 @@ struct CommandBarView: View {
 
     private var placeholder: String {
         switch bar.mode {
-        case .address, .newTab: "Search or enter address"
+        case .address: "Search or enter address"
         case .commands: "Run a command"
         }
     }
 }
 
-private struct CommandBarRow: View {
+struct CommandBarRow: View {
     let item: CommandBarItem
     let isSelected: Bool
+    let radius: CGFloat
     let action: () -> Void
 
     var body: some View {
@@ -135,19 +162,29 @@ private struct CommandBarRow: View {
             .padding(.horizontal, 6)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(isSelected ? Theme.hover : .clear)
+                RoundedRectangle(cornerRadius: radius, style: .continuous).fill(isSelected ? Theme.hover : .clear)
             )
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.985))
+        .accessibilityIdentifier(isAI ? AIMark.prefix + "row" : "row")
+    }
+
+    private var isAI: Bool {
+        switch item.action {
+        case .go(let destination): destination.kind == .ask
+        case .run(let command): command.feature != nil
+        case .openChat: true
+        case .switchTo: false
+        }
     }
 
     private var symbol: String {
         switch item.action {
-        case .open: "globe"
-        case .search: "magnifyingglass"
+        case .go(let destination): destination.kind.symbol
         case .switchTo: "square.on.square"
         case .run: "command"
+        case .openChat: Destination.Kind.ask.symbol
         }
     }
 }

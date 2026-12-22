@@ -5,11 +5,16 @@ import SwiftUI
 /// The main window. AppKit, so the shell controls the title bar and the order of keyboard shortcuts.
 final class BrowserWindow: NSWindow, NSWindowDelegate {
     private let shell: ShellModel
+    let stage: StageView
+    private let root = RootView()
+    var isSetupOpen: Bool { root.isCovered }
+    private(set) var setup: SetupModel?
     private var clickMonitor: Any?
     var handleShortcut: (NSEvent) -> Bool = { _ in false }
 
     init(shell: ShellModel) {
         self.shell = shell
+        stage = StageView(shell: shell)
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: 1280, height: 820),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -24,14 +29,8 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
         delegate = self
         showTitleBarSpace()
 
-        let content = ShellHostingView(rootView: ShellView(shell: shell).environment(shell.motion))
-        content.sizingOptions = []
-        contentView = content
-
-        shell.focusPage = { [weak self] in
-            _ = self?.makeFirstResponder(shell.store.activePage?.engine.view)
-        }
-        shell.releaseFocus = { [weak self] in _ = self?.makeFirstResponder(nil) }
+        contentView = root
+        root.show(stage)
         clickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .otherMouseDown]) { [weak self] event in
             self?.handleClick(event) ?? event
         }
@@ -45,7 +44,13 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
         toolbarStyle = .unified
     }
 
-    func windowWillEnterFullScreen(_ notification: Notification) { toolbar = nil }
+    func windowWillEnterFullScreen(_ notification: Notification) {
+        toolbar = nil
+        shell.isFullScreen = true
+    }
+
+    // Before the window buttons are back, so nothing is ever below them.
+    func windowWillExitFullScreen(_ notification: Notification) { shell.isFullScreen = false }
     func windowDidExitFullScreen(_ notification: Notification) { showTitleBarSpace() }
 
     private func handleClick(_ event: NSEvent) -> NSEvent? {
@@ -61,13 +66,33 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
 
     /// The click still reaches what is under it.
     private func closeBarIfOutside(_ event: NSEvent) {
-        guard shell.bar.isOpen, let content = contentView else { return }
-        let size = content.bounds.size
-        let point = CGPoint(x: event.locationInWindow.x, y: size.height - event.locationInWindow.y)
-        let layout = ShellLayout(
-            window: size, isSidebarOpen: shell.isSidebarOpen, isAssistantOpen: shell.isAssistantOpen)
-        let bar = layout.commandBar(height: CommandBarView.height(rows: shell.barItems.count))
+        guard shell.bar.isOpen else { return }
+        let point = stage.convert(event.locationInWindow, from: nil)
+        let bar = stage.layout.commandBar(height: CommandBarView.height(rows: shell.barItems.count))
         if !bar.contains(point) { shell.closeBar(from: .pointer) }
+    }
+
+    // MARK: Setup
+
+    func showSetup() {
+        guard setup == nil else { return }
+        let model = SetupModel(shell: shell)
+        model.finish = { [weak self] in self?.finishSetup() }
+        setup = model
+        shell.isInSetup = true
+        _ = makeFirstResponder(nil)
+        root.cover(with: HostView(rootView: SetupView(model: model).stageEnvironment(shell.motion)), motion: shell.motion)
+    }
+
+    /// The small picture of the window grows into the real one. Typing works from the first moment.
+    private func finishSetup() {
+        guard let setup else { return }
+        let picture = setup.step == .welcome ? nil : SetupView.picture(in: root.bounds.size)
+        self.setup = nil
+        shell.isInSetup = false
+        Preferences.hasSeenSetup = true
+        root.open(from: picture, motion: shell.motion)
+        shell.focusForView()
     }
 
     // MARK: Typing right after a shortcut
@@ -78,6 +103,17 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
     /// wait here, so "Cmd+T, type, Return" works at any speed.
     override func sendEvent(_ event: NSEvent) {
         guard event.type == .keyDown else { return super.sendEvent(event) }
+        if let setup, !event.modifierFlags.contains(.command) {
+            if !setup.handle(event) { super.sendEvent(event) }
+            return
+        }
+        // A new tab takes typing from anywhere, also after a click beside the input.
+        if shell.view == .start, !shell.bar.isOpen, !(firstResponder is NSTextView),
+            event.modifierFlags.isDisjoint(with: [.command, .control]), let key = event.characters?.unicodeScalars.first,
+            !CharacterSet.controlCharacters.contains(key), key.value < 0xF700 || key.value > 0xF8FF
+        {
+            stage.focusInput(selectingAll: false)
+        }
         let isWaiting = shell.bar.isOpen && !(firstResponder is NSTextView)
         let isLate = earlyKeys.first.map { event.timestamp - $0.timestamp > 0.5 } ?? false
         if isWaiting, !isLate, !event.modifierFlags.contains(.command) {
@@ -147,8 +183,70 @@ final class BrowserApplication: NSApplication {
     override var isActive: Bool { pretendsToBeActive || super.isActive }
 }
 
-private final class ShellHostingView<Content: View>: NSHostingView<Content> {
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
-        (window as? BrowserWindow)?.pretendsToBeActive ?? false || super.acceptsFirstMouse(for: event)
+/// The window's content, and setup in front of it while it is open.
+final class RootView: NSView {
+    private var stage: NSView?
+    private var cover: NSView?
+
+    override var isFlipped: Bool { true }
+    var isCovered: Bool { cover != nil }
+
+    func show(_ stage: NSView) {
+        wantsLayer = true
+        self.stage = stage
+        addSubview(stage)
+        stage.frame = bounds
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        stage?.frame = bounds
+        cover?.frame = bounds
+    }
+
+    func cover(with view: NSView, motion: MotionSettings) {
+        cover?.removeFromSuperview()
+        cover = view
+        view.frame = bounds
+        addSubview(view)
+        view.fadeIn(over: MotionToken.fade)
+        stage?.setAccessibilityHidden(true)
+        // Nothing behind setup draws or plays.
+        DispatchQueue.main.asyncAfter(deadline: .now() + MotionToken.fade) { [weak self] in
+            if self?.cover === view { self?.stage?.isHidden = true }
+        }
+    }
+
+    /// - Parameter picture: Where the small picture of the window is. Nil when it was not on screen.
+    func open(from picture: CGRect?, motion: MotionSettings) {
+        guard let stage, let layer = stage.layer, let cover else { return }
+        self.cover = nil
+        stage.isHidden = false
+        stage.setAccessibilityHidden(false)
+        cover.setAccessibilityHidden(true)
+        addSubview(stage, positioned: .above, relativeTo: cover)
+        stage.fadeIn(over: 0.26)
+
+        var duration = 0.3
+        if let spring = motion.layerSpring(.opening) {
+            let from = picture ?? bounds.insetBy(dx: bounds.width * 0.04, dy: bounds.height * 0.04)
+            let scale = from.width / max(bounds.width, 1)
+            layer.masksToBounds = true
+            // Core Animation plays both, so a busy start of the app cannot hold them up.
+            let growth = spring.animation("transform")
+            growth.fromValue = CATransform3DConcat(
+                CATransform3DMakeScale(scale, scale, 1), CATransform3DMakeTranslation(from.minX, from.minY, 0))
+            let corners = spring.animation("cornerRadius")
+            corners.fromValue = 12 / scale
+            for animation in [growth, corners] {
+                animation.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+                layer.add(animation, forKey: "open." + (animation.keyPath ?? ""))
+            }
+            duration = spring.duration
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration) {
+            layer.masksToBounds = false
+            cover.removeFromSuperview()
+        }
     }
 }

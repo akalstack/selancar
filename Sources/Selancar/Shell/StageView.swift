@@ -1,0 +1,231 @@
+import AppKit
+import SelancarCore
+import SwiftUI
+
+/// The window's content: a few large surfaces, each with SwiftUI inside.
+///
+/// The surfaces get their final frame once, and Core Animation moves their layers there. A movement that has
+/// started keeps going while the main thread is busy, for example with Chromium.
+final class StageView: NSView, ShellStage {
+    private let shell: ShellModel
+    private let motion: MotionSettings
+    private(set) var layout: ShellLayout
+
+    private let background: NSView
+    private let dragArea = WindowDragView()
+    private let sidebar = SurfaceView(fill: Theme.panel, border: Theme.hairline, radius: Theme.sidebarRadius)
+    private let tabs: NSView
+    private let sidebarButton: NSView
+    private let navigation: NSView
+    /// White behind the new tab and a chat without a page.
+    private let paper = SurfaceView(fill: Theme.surface, border: Theme.hairline, radius: Theme.pageRadius)
+    private let start: NSView
+    let page: PageHostView
+    let input: InputBarView
+    private let glow = GlowView()
+    private let bar: HostView<AnyView>
+    /// Both exist only while AI chat is on.
+    private(set) var chat: ChatSurface?
+    private(set) var assistantButton: NSView?
+
+    /// Goes up with every movement, so what comes after one can tell that another has begun.
+    private var generation = 0
+
+    init(shell: ShellModel) {
+        self.shell = shell
+        let motion = shell.motion
+        self.motion = motion
+        layout = shell.layout(in: .zero)
+
+        func host(_ view: some View) -> HostView<AnyView> { HostView(rootView: AnyView(view.stageEnvironment(motion))) }
+        background = host(ChromeBackground())
+        tabs = host(TabArea(shell: shell))
+        sidebarButton = host(
+            IconButton(symbol: "sidebar.left", label: "Show or hide sidebar") { shell.toggleSidebar(from: .pointer) })
+        navigation = host(NavigationButtons(shell: shell))
+        start = host(StartView(shell: shell))
+        page = PageHostView(shell: shell)
+        input = InputBarView(shell: shell)
+        bar = host(CommandBarView(shell: shell))
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerCurve = .continuous
+
+        for view in [background, dragArea, sidebar, sidebarButton, navigation, paper, page, glow, start, input, tabs, bar] {
+            addSubview(view)
+        }
+        bar.clickArea = { [unowned self] in
+            shell.bar.isOpen
+                ? layout.commandBar(height: CommandBarView.height(rows: shell.barItems.count))
+                : shell.view == .start ? .zero : layout.addressBar
+        }
+        input.energyChanged = { [glow] in glow.energy = $0 }
+        shell.stage = self
+        arrange(nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    override var isFlipped: Bool { true }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        guard newSize != layout.window else { return }
+        shell.windowWidth = newSize.width
+        arrange(nil)
+    }
+
+    // MARK: Arranging
+
+    func arrange(_ spring: LayerSpring?) {
+        let old = layout
+        layout = shell.layout(in: bounds.size)
+        generation += 1
+        let fades = motion.effects == .reduced && layout != old && layout.window == old.window
+        dragArea.frame = bounds
+        background.frame = bounds
+        bar.frame = bounds
+        makeOrRemoveChat(spring)
+
+        sidebar.isHidden = false
+        sidebar.move(to: layout.sidebar, with: spring)
+        tabs.move(to: layout.tabArea(contentWidth: tabContentWidth), with: spring)
+        sidebarButton.move(to: Self.reach(layout.sidebarButton), with: spring)
+        sidebarButton.isHidden = layout.tabs == .horizontal
+        navigation.move(to: Self.reach(layout.navigation), with: spring)
+        assistantButton?.move(to: Self.reach(layout.assistantButton), with: spring)
+
+        paper.move(to: layout.card, with: spring)
+        paper.isHidden = !(layout.view == .start || (layout.view == .chat && !layout.hasPage))
+        arrangeStart(from: old, with: spring)
+        page.arrange(layout, page: shell.tab?.page, with: spring)
+        chat?.arrange(layout, from: old, with: spring, fades: fades, motion: motion)
+        input.arrange(layout, with: spring, fades: fades)
+        glow.isReduced = motion.effects == .reduced
+        glow.arrange(layout, input: layout.input(height: shell.inputHeight), with: spring)
+
+        let current = generation
+        if let spring {
+            DispatchQueue.main.asyncAfter(deadline: .now() + spring.duration) { [weak self] in
+                guard let self, current == generation else { return }
+                rest()
+            }
+        } else {
+            rest()
+        }
+    }
+
+    /// Where a click counts for buttons.
+    private static func reach(_ frame: CGRect) -> CGRect {
+        frame.insetBy(dx: -ShellLayout.buttonReach, dy: -ShellLayout.buttonReach)
+    }
+
+    /// After a movement: what cannot be seen stops drawing, and the page takes its final size.
+    private func rest() {
+        sidebar.isHidden = !layout.isSidebarOpen
+        tabs.isHidden = layout.tabs == .vertical && !layout.isSidebarOpen
+        start.isHidden = layout.view != .start
+        chat?.isHidden = layout.view == .start || (layout.view == .page && !layout.isAssistantOpen)
+        input.isHidden = layout.view == .page && !layout.isAssistantOpen
+        page.rest()
+    }
+
+    private func arrangeStart(from old: ShellLayout, with spring: LayerSpring?) {
+        start.move(to: layout.card, with: spring)
+        let isShown = layout.view == .start
+        if isShown { start.isHidden = false }
+        start.fade(to: isShown ? 1 : 0, over: spring == nil ? nil : isShown ? 0.24 : 0.12)
+        tabs.isHidden = false
+    }
+
+    private var tabContentWidth: CGFloat {
+        guard layout.tabs == .horizontal else { return 0 }
+        let list = shell.store.tabs
+        return HorizontalTabArrangement(width: layout.tabRowWidth)
+            .frames(pinned: list.pinned.map(\.id), regular: list.regular.map(\.id)).size.width
+    }
+
+    /// The row on top is only as wide as its tabs, so the space beside them still moves the window.
+    func fitTabs() {
+        guard layout.tabs == .horizontal else { return }
+        tabs.move(to: layout.tabArea(contentWidth: tabContentWidth), with: nil)
+    }
+
+    // MARK: AI comes and goes
+
+    private func makeOrRemoveChat(_ spring: LayerSpring?) {
+        if let chats = shell.chats, chat == nil {
+            let surface = ChatSurface(shell: shell, chats: chats)
+            chat = surface
+            addSubview(surface, positioned: .below, relativeTo: glow)
+            surface.frame = layout.chat()
+            surface.alphaValue = 0
+
+            let button = HostView(rootView: AssistantButton(shell: shell).stageEnvironment(motion))
+            button.frame = Self.reach(layout.assistantButton)
+            assistantButton = button
+            addSubview(button, positioned: .below, relativeTo: tabs)
+            if spring != nil { button.fadeIn(over: MotionToken.fade) }
+        } else if shell.chats == nil, let chat {
+            self.chat = nil
+            let button = assistantButton
+            assistantButton = nil
+            guard let spring, !chat.isHidden else {
+                chat.removeFromSuperview()
+                button?.removeFromSuperview()
+                return
+            }
+            // They leave on their own layers. Nothing of them can be clicked or read any more.
+            for view in [chat, button].compactMap({ $0 }) { view.setAccessibilityHidden(true) }
+            button?.fade(to: 0, over: MotionToken.fade)
+            chat.leave(layout, with: spring)
+            DispatchQueue.main.asyncAfter(deadline: .now() + spring.duration) {
+                chat.removeFromSuperview()
+                button?.removeFromSuperview()
+            }
+        }
+    }
+
+    // MARK: Keyboard
+
+    func focusInput(selectingAll: Bool) {
+        input.isHidden = false
+        window?.makeFirstResponder(input.text)
+        if selectingAll { input.text.selectAll(nil) } else { input.text.moveToEndOfDocument(nil) }
+    }
+
+    func focusPage() { window?.makeFirstResponder(shell.view == .page ? shell.store.activePage?.engine.view : nil) }
+
+    func releaseFocus() { window?.makeFirstResponder(nil) }
+
+    /// For measuring: where the large surfaces are on screen right now.
+    var framesOnScreen: [String: CGRect] {
+        var frames = ["sidebar": sidebar.frameOnScreen, "page": page.frameOnScreen, "input": input.frameOnScreen]
+        if let chat { frames["chat"] = chat.frameOnScreen }
+        return frames
+    }
+
+    /// For measuring: how far the transcript is scrolled.
+    var transcriptOffset: CGFloat { chat?.scrollOffset ?? 0 }
+
+    var isWindowVisible: Bool { window?.occlusionState.contains(.visible) ?? false }
+
+    var isSelectingTranscript: Bool {
+        guard let chat, let responder = window?.firstResponder as? NSView, responder.isDescendant(of: chat) else { return false }
+        if chat.isPressed { return true }
+        guard let text = responder as? NSTextView else { return false }
+        return text.selectedRange().length > 0
+    }
+}
+
+extension View {
+    func stageEnvironment(_ motion: MotionSettings) -> some View { environment(motion).tint(Theme.accent) }
+}
+
+/// Empty toolbar space moves the window, as in any Mac app.
+final class WindowDragView: NSView {
+    override func mouseDown(with event: NSEvent) {
+        (window as? BrowserWindow)?.lastEmptyClick = event.timestamp
+        if event.clickCount == 2 { window?.performZoom(nil) } else { window?.performDrag(with: event) }
+    }
+}

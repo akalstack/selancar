@@ -19,7 +19,10 @@ struct IconButton: View {
     let symbol: String
     let label: String
     var size: CGFloat = ShellLayout.button
-    var iconSize: CGFloat = 14
+    var iconSize: CGFloat = 13
+    var radius: CGFloat?
+    /// How far around the drawn button a click still counts.
+    var reach = ShellLayout.buttonReach
     let action: () -> Void
 
     @Environment(\.isEnabled) private var isEnabled
@@ -32,9 +35,10 @@ struct IconButton: View {
                 .foregroundStyle(Theme.ink.opacity(isEnabled ? 0.8 : 0.28))
                 .frame(width: size, height: size)
                 .background(
-                    RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+                    RoundedRectangle(cornerRadius: radius ?? min(Theme.buttonRadius, size * 0.36), style: .continuous)
                         .fill(isHovering && isEnabled ? Theme.hover : .clear)
                 )
+                .padding(reach)
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
@@ -86,25 +90,8 @@ struct MorphSurface<Content: View>: View, Animatable {
             .frame(width: open.width, height: open.height, alignment: .topLeading)
             .frame(width: rect.width, height: rect.height, alignment: .topLeading)
             .clipShape(shape)
-            .floatingSurface(shape, for: .reading)
+            .floatingSurface(shape)
             .offset(x: rect.minX, y: rect.minY)
-    }
-}
-
-/// Empty toolbar space moves the window, as in any Mac app.
-struct WindowDragArea: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSView { DragView() }
-    func updateNSView(_ view: NSView, context: Context) {}
-
-    private final class DragView: NSView {
-        override func mouseDown(with event: NSEvent) {
-            (window as? BrowserWindow)?.lastEmptyClick = event.timestamp
-            if event.clickCount == 2 {
-                window?.performZoom(nil)
-            } else {
-                window?.performDrag(with: event)
-            }
-        }
     }
 }
 

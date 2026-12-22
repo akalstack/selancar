@@ -54,8 +54,53 @@ public enum AddressInput: Equatable, Sendable {
         if host == "localhost" || host.hasSuffix(".localhost") || isIPv4(host) {
             return URL(string: "http://" + text)
         }
-        guard isDomain(host) else { return nil }
+        guard isDomain(host), let ending = host.split(separator: ".").last.map(String.init) else { return nil }
+        // Names on the home or office network have no certificate.
+        if localEndings.contains(ending) { return URL(string: "http://" + text) }
+        // A path, a port or "www." says it is a page. A bare "a.b" has to look like one.
+        let isClear = end != text.endIndex || parts.count == 2 || host.hasPrefix("www.")
+        guard isClear || (isKnownEnding(ending) && !isFileName(String(authority), ending: ending)) else { return nil }
         return URL(string: "https://" + text)
+    }
+
+    private static let localEndings: Set<String> = ["local", "localhost", "test", "internal", "lan", "home"]
+
+    /// Common endings with more than two letters. All two-letter endings are countries. An address with a
+    /// rarer ending still opens with "https://", "www." or a path.
+    private static let endings: Set<String> = [
+        "com", "org", "net", "edu", "gov", "mil", "int", "info", "biz", "name", "pro", "app", "dev", "xyz", "online", "site",
+        "shop", "store", "tech", "blog", "cloud", "page", "web", "wiki", "news", "live", "world", "life", "space", "design",
+        "studio", "agency", "digital", "media", "email", "game", "games", "art", "music", "video", "film", "jobs", "mobi",
+        "travel", "museum", "aero", "asia", "coop", "academy", "school", "health", "care", "bank", "money", "finance", "fund",
+        "social", "chat", "community", "network", "systems", "software", "solutions", "services", "support", "tools", "run",
+        "build", "codes", "code", "land", "house", "city", "earth", "eco", "green", "energy", "zone", "today", "team",
+        "work", "works", "company", "global", "group", "club", "fun", "one", "top", "vip", "link", "click", "events",
+        "photos", "photography", "gallery", "fashion", "style", "fit", "yoga", "coffee", "pizza", "beer", "restaurant",
+        "surf", "beach", "bike", "cars", "auto", "google", "apple", "microsoft", "amazon", "zip", "mov", "ventures", "vc",
+        "capital", "exchange", "market", "marketing", "press", "review", "reviews", "guide", "how", "foo", "new", "day",
+    ]
+
+    private static func isKnownEnding(_ ending: String) -> Bool {
+        endings.contains(ending) || ending.count == 2 || ending.hasPrefix("xn--") || !ending.allSatisfy(\.isASCII)
+    }
+
+    private static let fileOnlyEndings: Set<String> = ["ts", "js", "cs", "hs", "kt", "rb", "gz", "go"]
+    /// File types that are also countries or public endings.
+    private static let fileOrSiteEndings: Set<String> = [
+        "md", "py", "rs", "sh", "pl", "cc", "ps", "ml", "mk", "zip", "mov", "app", "so",
+    ]
+
+    /// "report.pdf" and "README.md" are files, "bun.sh" and "docs.rs" are sites.
+    private static func isFileName(_ name: String, ending: String) -> Bool {
+        if fileOnlyEndings.contains(ending) { return true }
+        guard fileOrSiteEndings.contains(ending) else { return false }
+        let stem = name.dropLast(ending.count + 1)
+        let common: Set<String> = [
+            "readme", "main", "index", "setup", "install", "test", "tests", "app", "lib", "mod", "license", "changelog",
+            "config", "script", "run", "build", "utils", "server", "todo", "notes", "makefile", "archive", "backup", "agents",
+            "claude",
+        ]
+        return common.contains(stem.lowercased()) || stem.contains("_") || stem.contains(where: \.isUppercase)
     }
 
     private static func isIPv4(_ host: String) -> Bool {

@@ -5,10 +5,13 @@ import os
 /// Draws tabs wherever an arrangement puts them, and handles dragging. It knows nothing about the
 /// sidebar: horizontal tabs only need another `TabArrangement`.
 struct TabStrip: View {
-    let store: BrowserStore
+    let shell: ShellModel
     let arrangement: any TabArrangement
+    /// Tabs outside it are not built.
+    let visible: CGRect
     let openNewTab: () -> Void
 
+    private var store: BrowserStore { shell.store }
     @Environment(MotionSettings.self) private var motion
     @State private var held: HeldTab?
     /// Where each tab is on screen right now, so a tab can be caught while it moves.
@@ -36,10 +39,11 @@ struct TabStrip: View {
     var body: some View {
         let frames = arrangement.frames(pinned: store.tabs.pinned.map(\.id), regular: store.tabs.regular.map(\.id))
         ZStack(alignment: .topLeading) {
+            AIItem(.chat, "tab.group", shell.ai) { SharedChatGroups(shell: shell, frames: frames) }
             highlight(frames)
-            ForEach(store.tabs.tabs) { tab in
-                if let page = store.pages[tab.id], let frame = frames.tabs[tab.id] {
-                    cell(tab, page: page, frame: frame, frames: frames)
+            ForEach(store.tabs.tabs.filter { isBuilt($0.id, frames) }) { tab in
+                if let model = store.models[tab.id], let frame = frames.tabs[tab.id] {
+                    cell(tab, model: model, frame: frame, frames: frames)
                 }
             }
             NewTabButton(action: openNewTab)
@@ -55,10 +59,14 @@ struct TabStrip: View {
         }
     }
 
-    private func cell(_ tab: BrowserTab, page: PageModel, frame: CGRect, frames: TabFrames) -> some View {
+    private func isBuilt(_ id: TabID, _ frames: TabFrames) -> Bool {
+        id == held?.id || id == store.tabs.activeID || frames.tabs[id]?.intersects(visible) ?? false
+    }
+
+    private func cell(_ tab: BrowserTab, model: TabModel, frame: CGRect, frames: TabFrames) -> some View {
         let dragged = held.flatMap { $0.id == tab.id && $0.isDragging ? $0 : nil }
         return TabCell(
-            page: page, isActive: tab.id == store.tabs.activeID, isPinned: tab.isPinned,
+            shell: shell, model: model, isActive: tab.id == store.tabs.activeID, isPinned: tab.isPinned,
             isDragging: dragged != nil, hasCard: cardOwner == tab.id,
             select: { store.select(tab.id, from: .keyboard) },
             close: { store.close(tab.id, from: .pointer) },
@@ -71,9 +79,15 @@ struct TabStrip: View {
         // Two offsets: the first is the pointer and never animates during a drag, the second is the
         // grip and animates when the tab changes shape. Settling, both run on one spring.
         .modifier(
-            LiveOffset(offset: dragged?.offset(in: frame.size) ?? .zero, live: positions.grip(tab.id), name: "grip.\(tab.title)")
+            LiveOffset(
+                offset: dragged?.offset(in: frame.size) ?? .zero, live: positions.grip(tab.id),
+                name: "grip.\(tab.title) \(tab.id.hashValue % 1000)")
         )
-        .modifier(LiveOffset(offset: dragged?.pointer ?? frame.origin, live: positions.origin(tab.id), name: "tab.\(tab.title)"))
+        .modifier(
+            LiveOffset(
+                offset: dragged?.pointer ?? frame.origin, live: positions.origin(tab.id),
+                name: "tab.\(tab.title) \(tab.id.hashValue % 1000)")
+        )
         .zIndex(dragged != nil ? 1 : 0)
         .gesture(dragGesture(tab, frame: frame, frames: frames))
         .transition(motion.effects == .reduced ? .opacity : .scale(scale: 0.86).combined(with: .opacity))
@@ -228,8 +242,41 @@ private struct AnimatedValue<Content: View>: View {
     }
 }
 
+/// Tabs that belong to one chat lie on one field, so it shows which pages AI opened for it.
+private struct SharedChatGroups: View {
+    let shell: ShellModel
+    let frames: TabFrames
+
+    var body: some View {
+        ForEach(groups, id: \.first) { group in
+            let area = group.compactMap { frames.tabs[$0] }.reduce(CGRect.null) { $0.union($1) }
+            RoundedRectangle(cornerRadius: Theme.tabRadius + 2, style: .continuous)
+                .fill(Theme.field)
+                .frame(width: area.width, height: area.height + 4)
+                .offset(x: area.minX, y: area.minY - 2)
+                .transition(.opacity)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// Neighbours with the same chat, two or more.
+    private var groups: [[TabID]] {
+        guard let owners = shell.chats?.owners else { return [] }
+        var groups: [[TabID]] = []
+        var last: ChatID?
+        for tab in shell.store.tabs.regular {
+            let chat = owners[tab.id]
+            if let chat, chat == last { groups[groups.count - 1].append(tab.id) } else { groups.append([tab.id]) }
+            last = chat
+        }
+        return groups.filter { $0.count > 1 }
+    }
+}
+
 private struct TabCell: View {
-    let page: PageModel
+    let shell: ShellModel
+    let model: TabModel
     let isActive: Bool
     let isPinned: Bool
     let isDragging: Bool
@@ -243,11 +290,8 @@ private struct TabCell: View {
     var body: some View {
         GeometryReader { geometry in
             HStack(spacing: 8) {
-                LoadingGlyph(
-                    icon: page.favicon, isLoading: page.isLoading, progress: page.progress,
-                    hasFailed: page.failure != nil
-                )
-                Text(page.displayTitle)
+                icon
+                Text(title)
                     .font(.system(size: 13, weight: isActive ? .medium : .regular))
                     .foregroundStyle(isActive ? Theme.ink : Theme.ink.opacity(0.78))
                     .lineLimit(1)
@@ -255,7 +299,7 @@ private struct TabCell: View {
                     .opacity(isPinned ? 0 : 1)
             }
             .padding(.leading, isPinned ? max(0, (geometry.size.width - 20) / 2) : 9)
-            .padding(.trailing, isPinned ? 0 : (showsClose ? 32 : 10))
+            .padding(.trailing, isPinned ? 0 : (showsClose ? 34 : 10))
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .leading)
             .clipped()
         }
@@ -266,8 +310,13 @@ private struct TabCell: View {
         }
         .overlay(alignment: .trailing) {
             if showsClose {
-                IconButton(symbol: "xmark", label: "Close tab", size: 22, iconSize: 9.5, action: close)
-                    .padding(.trailing, 7)
+                GeometryReader { tab in
+                    IconButton(
+                        symbol: "xmark", label: "Close tab", size: max(0, tab.size.height - Corner.gap * 2), iconSize: 9.5,
+                        radius: Corner.radius(in: Theme.tabRadius), reach: Corner.gap, action: close
+                    )
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                }
             }
         }
         .contentShape(Rectangle())
@@ -275,15 +324,15 @@ private struct TabCell: View {
             isHovering = $0
             hover($0)
         }
-        .help(page.displayTitle)
+        .help(title)
         .contextMenu {
             Button(isPinned ? "Unpin Tab" : "Pin Tab") { setPinned(!isPinned) }
-            Button("Reload") { page.engine.reload() }
+            if let page { Button("Reload") { page.engine.reload() } }
             Divider()
             Button("Close Tab", action: close)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(page.displayTitle)
+        .accessibilityLabel(title)
         .accessibilityValue(isPinned ? "Pinned" : "")
         .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(.default, select)
@@ -292,6 +341,37 @@ private struct TabCell: View {
     }
 
     private var showsClose: Bool { !isPinned && isHovering && !isDragging }
+
+    private var page: PageModel? { model.page }
+    private var chat: ChatModel? { shell.chats?.model(of: model.id) }
+    private var showsPage: Bool { page != nil && model.place.view != .start }
+    private var isAsleep: Bool { page == nil && model.place.view == .page }
+
+    private var title: String {
+        if model.place.view == .chat, let chat { return chat.title }
+        if showsPage { return page?.displayTitle ?? "" }
+        return isAsleep ? shell.store.tabs[model.id]?.title ?? "" : "New Tab"
+    }
+
+    @ViewBuilder private var icon: some View {
+        if model.place.view == .chat, let chat {
+            AIItem(.chat, "tab.icon", shell.ai) {
+                if chat.isRunning {
+                    LogoView(motion: .working).frame(width: 15, height: 15).frame(width: 20, height: 20)
+                } else {
+                    Image(systemName: Destination.Kind.ask.symbol).font(.system(size: 13)).foregroundStyle(Theme.quiet)
+                        .frame(width: 20, height: 20)
+                }
+            }
+        } else if showsPage, let page {
+            LoadingGlyph(
+                icon: page.favicon, isLoading: page.isLoading, progress: page.progress, hasFailed: page.failure != nil)
+        } else if isAsleep {
+            SiteTile(name: title, size: 18).frame(width: 20, height: 20)
+        } else {
+            LogoView().frame(width: 15, height: 15).frame(width: 20, height: 20)
+        }
+    }
 }
 
 private struct NewTabButton: View {
@@ -302,12 +382,13 @@ private struct NewTabButton: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 Image(systemName: "plus").font(.system(size: 12, weight: .medium)).frame(width: 20)
-                Text("New Tab").font(.system(size: 13))
-                Spacer(minLength: 0)
+                Text("New Tab").font(.system(size: 13)).lineLimit(1).fixedSize()
             }
             .foregroundStyle(Theme.quiet)
-            .padding(.horizontal, 9)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.horizontal, 7)
+            // On top there is only room for the symbol.
+            .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .clipped()
             .background(
                 RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous)
                     .fill(isHovering ? Theme.hover : .clear)
@@ -315,6 +396,7 @@ private struct NewTabButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.97))
+        .accessibilityLabel("New Tab")
         .onHover { isHovering = $0 }
     }
 }

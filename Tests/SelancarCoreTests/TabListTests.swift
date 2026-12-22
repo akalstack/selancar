@@ -107,6 +107,15 @@ struct TabListTests {
         #expect(titles(list) == ["c", "a", "b", "d"])
     }
 
+    @Test mutating func `an unused tab is not reopened`() {
+        let ids = open("a", "b")
+        list.close(ids[0])
+        list.close(ids[1], remembers: false)
+        list.reopen()
+        #expect(titles(list) == ["a"])
+        #expect(!list.canReopen)
+    }
+
     @Test mutating func `a slot read back moves nothing`() throws {
         let ids = open("a", "b", "c")
         list.setPinned(true, ids[2])
@@ -153,6 +162,23 @@ struct TabArrangementTests {
     @Test func `pulling a row above the list pins it`() {
         let slot = arrangement.slot(forCenter: CGPoint(x: 100, y: -5), pinnedCount: 0, regularCount: 3)
         #expect(slot == TabSlot(isPinned: true, index: 0))
+    }
+
+    @Test(arguments: [0, 1, 4], [400.0, 900, 2000])
+    func `tabs on top do not overlap and know their slot`(pinnedCount: Int, width: Double) {
+        let row = HorizontalTabArrangement(width: width)
+        let pinned = Array(ids[0..<pinnedCount]), regular = Array(ids[pinnedCount...])
+        let frames = row.frames(pinned: pinned, regular: regular)
+        let rects = ids.compactMap { frames.tabs[$0] } + [frames.newTabButton]
+        #expect(rects.count == ids.count + 1)
+        for (a, b) in zip(rects, rects.dropFirst()) { #expect(a.maxX < b.minX) }
+        for (index, id) in regular.enumerated() {
+            let rect = frames.tabs[id]!
+            let slot = row.slot(
+                forCenter: CGPoint(x: rect.midX, y: rect.midY), pinnedCount: pinnedCount, regularCount: regular.count - 1)
+            #expect(slot == TabSlot(isPinned: false, index: index))
+        }
+        #expect(row.slot(forCenter: CGPoint(x: -5, y: 10), pinnedCount: 0, regularCount: 3) == TabSlot(isPinned: true, index: 0))
     }
 
     @Test func `rubber band is exact inside and never runs away`() {

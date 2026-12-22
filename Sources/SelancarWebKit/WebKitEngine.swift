@@ -146,6 +146,43 @@ final class WebKitPage: NSObject, PageEngine {
     }
 }
 
+extension WebKitPage: PageActions {
+    private static let find = """
+        const wanted = text.toLowerCase();
+        const found = [...document.querySelectorAll(isLink ? 'a[href]' : 'h1, h2, h3')].find(element =>
+          element.textContent.trim().toLowerCase() === wanted && element.getClientRects().length > 0);
+        """
+
+    func reveal(_ text: String, isLink: Bool) async -> CGRect? {
+        let script =
+            Self.find + """
+                if (!found) return null;
+                const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+                found.scrollIntoView({ block: 'center', behavior: calm ? 'instant' : 'smooth' });
+                let last = null;
+                for (let i = 0; i < 40; i++) {
+                  await new Promise(done => setTimeout(done, 50));
+                  const top = found.getBoundingClientRect().top;
+                  if (top === last) break;
+                  last = top;
+                }
+                const box = found.getClientRects()[0];
+                return [box.left, box.top, box.width, box.height];
+                """
+        let result = try? await webView.callAsyncJavaScript(
+            script, arguments: ["text": text, "isLink": isLink], contentWorld: .defaultClient)
+        guard let box = result as? [Double], box.count == 4 else { return nil }
+        return CGRect(x: box[0], y: box[1], width: box[2], height: box[3])
+    }
+
+    func clickLink(_ text: String) async -> Bool {
+        let result = try? await webView.callAsyncJavaScript(
+            Self.find + "if (!found) return false; found.click(); return true;", arguments: ["text": text, "isLink": true],
+            contentWorld: .defaultClient)
+        return result as? Bool ?? false
+    }
+}
+
 extension URLSession {
     fileprivate static let favicons: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral

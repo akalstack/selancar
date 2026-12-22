@@ -1,0 +1,50 @@
+import SelancarCore
+import SwiftUI
+
+/// What is typed in one tab, and where Enter would take it.
+@Observable
+final class InputModel {
+    var text = "" {
+        didSet {
+            guard text != oldValue else { return }
+            row = nil
+            if text.isEmpty { choice = nil }
+        }
+    }
+    /// Open tabs the next question comes with.
+    var sharedTabs: Set<TabID> = []
+    /// What the person picked with Tab. It holds until the input is empty again.
+    private(set) var choice: Destination.Kind?
+    /// The row below the input that the arrow keys are on.
+    var row: Int?
+
+    /// Where Enter goes, first in the list, then what Tab offers.
+    static func current(in destinations: [Destination], choice: Destination.Kind?) -> Destination? {
+        destinations.first { $0.kind == choice } ?? destinations.first
+    }
+
+    func cycle(_ destinations: [Destination], by step: Int = 1) {
+        guard let current = Self.current(in: destinations, choice: choice),
+            let index = destinations.firstIndex(of: current)
+        else { return }
+        choice = destinations[(index + step + destinations.count) % destinations.count].kind
+        row = nil
+    }
+
+    func choose(_ kind: Destination.Kind) { choice = kind }
+
+    func clear() {
+        text = ""
+        choice = nil
+        row = nil
+        sharedTabs = []
+    }
+
+    func moveRow(by step: Int, count: Int) {
+        guard count > 0 else { return }
+        guard let row else { return self.row = step > 0 ? 0 : count - 1 }
+        // Past either end, Enter goes back to what was typed.
+        let next = row + step
+        self.row = (0..<count).contains(next) ? next : nil
+    }
+}

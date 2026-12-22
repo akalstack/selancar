@@ -22,6 +22,19 @@ struct MotionToken {
     // Surfaces
     /// The sidebar from the left and the AI panel from the right.
     static let slide = MotionToken(response: 0.30, damping: 0.95)
+    /// The input from the center of a new tab to the bottom of its chat, and back.
+    static let send = MotionToken(response: 0.38, damping: 0.88)
+    /// A page and a chat trade places.
+    static let page = MotionToken(response: 0.42, damping: 0.94)
+    /// Tabs move between the sidebar and the top.
+    static let tabLayout = MotionToken(response: 0.40, damping: 0.92)
+    /// Setup opens into the window, and its steps follow each other.
+    static let opening = MotionToken(response: 0.62, damping: 0.95)
+    static let setupStep = MotionToken(response: 0.40, damping: 0.92)
+    /// The pretend pointer glides to its next target.
+    static let agentPointer = MotionToken(response: 0.55, damping: 0.86)
+    /// New lines of a chat.
+    static let entry = MotionToken(response: 0.30, damping: 0.95)
     static let commandBar = MotionToken(response: 0.36, damping: 0.84)
     static let commandBarResults = MotionToken(response: 0.14, damping: 1)
 
@@ -37,6 +50,8 @@ struct MotionToken {
     static let fade = 0.16
     /// Hides the one moment where the web page changes its layout.
     static let pageCrossfade = 0.2
+    /// Softens the one moment where a transcript wraps its lines for a new width.
+    static let rewrap = 0.24
 }
 
 enum ActionOrigin { case pointer, keyboard }
@@ -51,14 +66,14 @@ final class MotionSettings {
     }
 
     var choice: Choice {
-        didSet { UserDefaults.standard.set(choice.rawValue, forKey: "motion") }
+        didSet { Preferences.store.set(choice.rawValue, forKey: "motion") }
     }
     /// Plays everything slowly, to judge a movement or find a jump.
     var isSlow = false
     private(set) var systemReducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
 
     init() {
-        choice = UserDefaults.standard.string(forKey: "motion").flatMap(Choice.init) ?? .automatic
+        choice = Preferences.store.string(forKey: "motion").flatMap(Choice.init) ?? .automatic
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -83,14 +98,7 @@ final class MotionSettings {
         }
     }
 
-    /// For measuring what glass costs.
-    var allowsGlass = true
-
-    var surfaceMaterial: SurfaceMaterial {
-        if effects == .lighter { return .solid }
-        if #available(macOS 26, *), allowsGlass { return .glass }
-        return .blurred
-    }
+    var surfaceMaterial: SurfaceMaterial { effects == .lighter ? .solid : .blurred }
 
     static var isIntel: Bool {
         #if arch(x86_64)
@@ -113,6 +121,13 @@ final class MotionSettings {
     /// For surfaces that come and go. With Reduce Motion they fade in place.
     func morph(_ token: MotionToken, from origin: ActionOrigin = .pointer) -> Animation {
         move(token, from: origin) ?? fade
+    }
+
+    /// The same springs for layers, which keep moving while the main thread is busy.
+    func layerSpring(_ token: MotionToken, from origin: ActionOrigin = .pointer) -> LayerSpring? {
+        guard effects != .reduced else { return nil }
+        let token = origin == .keyboard ? .keyboard : token
+        return LayerSpring(response: token.response * (isSlow ? MotionToken.slowMotionFactor : 1), damping: token.damping)
     }
 
     var fade: Animation { .easeOut(duration: MotionToken.fade * (isSlow ? MotionToken.slowMotionFactor : 1)) }
