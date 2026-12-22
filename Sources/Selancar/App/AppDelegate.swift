@@ -7,7 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let motion = MotionSettings()
     private lazy var shell = ShellModel(
         store: BrowserStore(engine: WebKitEngine(), motion: motion), motion: motion,
-        makeAssistant: { LaunchOptions.makeAssistant() })
+        aiHome: LaunchOptions.aiHome, makeAssistant: { LaunchOptions.makeAssistant() })
     private lazy var menu = MainMenu(shell: shell)
     private lazy var window = BrowserWindow(shell: shell)
     private lazy var settingsWindow: NSWindow = {
@@ -30,6 +30,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // Tab begins at the top. Until then no row looks chosen.
             self?.settingsWindow.makeFirstResponder(nil)
         }
+        shell.showSettingsQuietly = { [weak self] in
+            if self?.settingsWindow.isVisible != true { self?.settingsWindow.center() }
+            self?.settingsWindow.orderFront(nil)
+        }
         shell.closeWindow = { [weak self] in self?.window.performClose(nil) }
         shell.openSetup = { [weak self] in self?.window.showSetup() }
         window.handleShortcut = { [weak self] in self?.menu.handleShortcut($0) ?? false }
@@ -40,6 +44,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         MotionBench.startIfRequested(shell: shell, window: window)
         Rehearsal.startIfRequested(shell: shell, window: window)
+    }
+
+    /// AI programs end before the app does, but quitting never hangs on one of them.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard shell.center != nil || shell.closing != nil else { return .terminateNow }
+        Task {
+            let ending = Task { await shell.endAI() }
+            let limit = Task {
+                try? await Task.sleep(for: .seconds(3))
+                if !Task.isCancelled { sender.reply(toApplicationShouldTerminate: true) }
+            }
+            await ending.value
+            guard !limit.isCancelled else { return }
+            limit.cancel()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
     }
 
     func applicationWillTerminate(_ notification: Notification) {

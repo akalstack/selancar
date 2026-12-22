@@ -1,0 +1,86 @@
+import SelancarCore
+
+/// The settings a chat can find and change, by name. Everything about AI, permissions, passwords, privacy and
+/// security is only listed, so AI can show the person where it is.
+struct SettingsCatalog {
+    struct Item {
+        var key: String
+        var title: String
+        /// Other words for it.
+        var words: String
+        var place: SettingsPlace
+        var values: [String]
+        var isProtected = false
+        var get: () -> String
+        var set: (String) -> Void = { _ in }
+    }
+
+    let items: [Item]
+
+    init(shell: ShellModel) {
+        let look = shell.look, motion = shell.motion
+        func isOn(_ value: Bool) -> String { value ? "on" : "off" }
+        var items = [
+            Item(
+                key: "tab-layout", title: "Tab layout", words: "tabs top sidebar vertical horizontal", place: .tabs,
+                values: TabLayout.allCases.map(\.rawValue), get: { look.tabs.rawValue },
+                set: { TabLayout(rawValue: $0).map(look.set) }),
+            Item(
+                key: "tab-size", title: "Tab size", words: "compact comfortable small dense", place: .tabs,
+                values: TabSize.allCases.map(\.rawValue), get: { look.tabSize.rawValue },
+                set: { TabSize(rawValue: $0).map(look.set) }),
+            Item(
+                key: "group-suggestions", title: "Suggest groups", words: "tabs groups", place: .tabs, values: ["on", "off"],
+                get: { isOn(look.suggestsGroups) }, set: { look.setSuggestsGroups($0 == "on") }),
+            Item(
+                key: "earlier-days", title: "Days until an unused tab goes to Earlier", words: "unused old tidy never",
+                place: .earlier, values: LookSettings.earlierChoices.map { $0 == 0 ? "never" : String($0) },
+                get: { look.earlierDays == 0 ? "never" : String(look.earlierDays) },
+                set: { look.setEarlierDays(Int($0) ?? 0) }),
+            Item(
+                key: "sidebar-side", title: "Side of the sidebar", words: "left right", place: .sidebar,
+                values: SidebarSide.allCases.map(\.rawValue), get: { look.side.rawValue },
+                set: { SidebarSide(rawValue: $0).map(look.set) }),
+            Item(
+                key: "sidebar-hidden", title: "Hide the sidebar", words: "show slide", place: .sidebar, values: ["on", "off"],
+                get: { isOn(look.hidesSidebar) }, set: { look.changeHidesSidebar($0 == "on") }),
+            Item(
+                key: "theme", title: "Light or dark", words: "appearance color theme dark light automatic", place: .appearance,
+                values: Appearance.allCases.map(\.rawValue), get: { look.appearance.rawValue },
+                set: { Appearance(rawValue: $0).map(look.set) }),
+        ]
+        items += ToolbarButton.allCases.map { button in
+            Item(
+                key: "toolbar-\(button.rawValue)", title: "Toolbar button: \(button.title)", words: "customize show hide",
+                place: .toolbar, values: ["on", "off"], get: { isOn(look.toolbar.contains(button)) },
+                set: { look.set(button, $0 == "on") })
+        }
+        items.append(
+            Item(
+                key: "motion", title: "Motion", words: "animation effects reduce", place: .motion,
+                values: MotionSettings.Choice.allCases.map(\.rawValue), get: { motion.choice.rawValue },
+                set: { MotionSettings.Choice(rawValue: $0).map { motion.choice = $0 } }))
+        items.append(
+            Item(
+                key: "shortcuts", title: "Keyboard shortcuts", words: "keys hotkeys", place: .shortcuts, values: [],
+                isProtected: true, get: { "see Settings" }))
+        items.append(
+            Item(
+                key: "ai", title: "AI, its permissions and allowed sites",
+                words: "assistant model permission mode approval sites",
+                place: .ai, values: [], isProtected: true, get: { "only the person" }))
+        self.items = items
+    }
+
+    subscript(key: String) -> Item? { items.first { $0.key == key } }
+
+    func find(_ query: String) -> [Item] {
+        let words = query.lowercased().split(separator: " ")
+        guard !words.isEmpty else { return items }
+        return items.map { item -> (Item, Int) in
+            let text = "\(item.key) \(item.title) \(item.words)".lowercased()
+            return (item, words.count { text.contains($0) })
+        }
+        .filter { $0.1 > 0 }.sorted { $0.1 > $1.1 }.map(\.0)
+    }
+}

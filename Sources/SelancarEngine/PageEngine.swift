@@ -72,6 +72,8 @@ public protocol PageEngineDelegate: AnyObject {
     func page(_ page: any PageEngine, didOpen newPage: any PageEngine, placement: LinkPlacement)
     /// A script closed its own window.
     func pageDidClose(_ page: any PageEngine)
+    /// What Selancar adds to the menu of a right click on selected text.
+    func menuForSelection(in page: any PageEngine) -> [NSMenuItem]
 }
 
 /// Takes a link that is held at the side of a page, before the page itself gets it.

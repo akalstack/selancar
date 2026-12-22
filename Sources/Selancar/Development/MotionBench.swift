@@ -60,7 +60,7 @@ final class MotionBench {
         if let choice = value("--motion").flatMap(MotionSettings.Choice.init) { shell.motion.override(choice) }
         if let name = value("--appearance").flatMap(Appearance.init) { name.apply() }
         guard let output = value("--bench") else {
-            for argument in LaunchOptions.arguments.dropFirst() where argument.hasPrefix("http") {
+            for argument in LaunchOptions.pages {
                 if argument != value("--pages"), let url = URL(string: argument) { shell.store.open(url, from: .keyboard) }
             }
             return

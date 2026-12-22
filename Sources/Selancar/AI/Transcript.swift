@@ -1,0 +1,393 @@
+import Foundation
+import SelancarAI
+import SelancarCore
+
+/// What the core says about one chat, as the entries the interface shows.
+///
+/// Only the message that changed is made again, so a long chat stays quick while an answer is written.
+nonisolated struct Transcript: Sendable {
+    private(set) var messages: [CoreMessage] = []
+    private(set) var entries: [ChatEntry] = []
+    /// How many entries each message has.
+    private var counts: [Int] = []
+    private(set) var question: CoreQuestion?
+    private(set) var status: CoreStatus?
+    private(set) var isWorking = false
+    /// A name of its own for everything that is shown, so it stays the same view while it changes.
+    private var ids: [String: Int] = [:]
+    private var nextID = 0
+    /// Cards that were answered in this run. The disk only keeps their question.
+    private var answered: [String: (details: String, tab: String?)] = [:]
+    private var lastClosed: (question: CoreQuestion, entry: Int)?
+    /// What is on screen but not in the core: a question on its way there, or why it did not get there.
+    private var tail: [ChatEntry] = []
+    /// The names of the tabs a question came with. Only for this run.
+    private var tabs: [String: [String]] = [:]
+
+    init() {}
+
+    init(_ chat: CoreChat) {
+        messages = chat.messages
+        question = chat.question
+        isWorking = chat.working
+        if isWorking { status = chat.paused ? .paused : .thinking }
+        rebuild()
+    }
+
+    // MARK: Events
+
+    /// - Returns: False when something came that does not fit. The chat then has to be read again.
+    mutating func apply(_ event: ChatEvent) -> Bool {
+        switch event {
+        case .messageAdded(let message):
+            guard !messages.contains(where: { $0.id == message.id }) else { return true }
+            dropQuestion()
+            if message.author == .person, let sent = tail.first {
+                ids[message.id] = sent.id
+                tabs[message.id] = sent.sharedTabs
+            }
+            dropTail()
+            messages.append(message)
+            counts.append(0)
+            if message.author == .ai {
+                isWorking = true
+                if status == nil { status = .thinking }
+            }
+            // The message before may have looked unfinished.
+            if messages.count > 1 { rebuild(messages.count - 2) }
+            rebuild(messages.count - 1)
+            showQuestion()
+        case .status(let next):
+            // A late word from a task that is over.
+            guard isWorking else { return true }
+            status = next
+        case .text(let id, let text):
+            return change(id) { message in
+                if case .text(let old) = message.parts.last {
+                    message.parts[message.parts.count - 1] = .text(text: old + text)
+                } else {
+                    message.parts.append(.text(text: text))
+                }
+            }
+        case .stepChanged(let id, let step):
+            return change(id) { message in
+                let index = message.parts.lastIndex { if case .step(let old) = $0 { old.id == step.id } else { false } }
+                if let index { message.parts[index] = .step(step: step) } else { message.parts.append(.step(step: step)) }
+            }
+        case .partAdded(let id, let part): return change(id) { $0.parts.append(part) }
+        case .question(let question):
+            dropQuestion()
+            self.question = question
+            showQuestion()
+        case .questionClosed(let id):
+            guard question?.id == id, let question, let entry = entries.last else { return true }
+            // The answered card takes its place, so it stays where it is.
+            lastClosed = (question, entry.id)
+            dropQuestion()
+        case .ended(let id, let ending):
+            isWorking = false
+            status = nil
+            dropQuestion()
+            return change(id) { $0.ending = ending }
+        case .usage, .changed, .notSent: break
+        }
+        return true
+    }
+
+    /// The question shows at once. The core has it a moment later.
+    mutating func expect(_ question: String, tabs: [String], files: [String]) {
+        dropQuestion()
+        dropTail()
+        defer { nextID += 1 }
+        tail = [ChatEntry(id: nextID, content: .question(question), sharedTabs: tabs, files: files)]
+        entries += tail
+        isWorking = true
+        status = .thinking
+    }
+
+    /// The question did not get to the core.
+    mutating func fail(_ content: ChatEntry.Content, _ offers: [ChatEntry.Offer]) {
+        dropQuestion()
+        defer { nextID += 1 }
+        let entry = ChatEntry(id: nextID, content: content, offers: offers)
+        tail.append(entry)
+        entries.append(entry)
+        isWorking = false
+        status = nil
+    }
+
+    var isExpecting: Bool { !tail.isEmpty }
+
+    private mutating func dropTail() {
+        entries.removeLast(tail.count)
+        tail = []
+    }
+
+    /// The last question is asked again, so its answer goes away.
+    mutating func rewind() {
+        guard let last = messages.lastIndex(where: { $0.author == .person }) else { return }
+        dropQuestion()
+        dropTail()
+        entries.removeLast(counts[last...].reduce(0, +))
+        messages.removeSubrange(last...)
+        counts.removeSubrange(last...)
+    }
+
+    /// How it is written on the disk, with the names that are on screen already.
+    func renewed(from chat: CoreChat) -> Transcript {
+        guard messages != chat.messages || isWorking != chat.working || question != chat.question else { return self }
+        var next = self
+        next.messages = chat.messages
+        next.question = chat.question
+        next.tail = []
+        next.isWorking = chat.working
+        if !chat.working { next.status = nil }
+        next.rebuild()
+        return next
+    }
+
+    var lastQuestion: String? { messages.last { $0.author == .person }?.text }
+
+    var isPaused: Bool { status == .paused }
+
+    // MARK: Making entries
+
+    private mutating func change(_ id: String, _ body: (inout CoreMessage) -> Void) -> Bool {
+        guard let index = messages.lastIndex(where: { $0.id == id }) else { return false }
+        body(&messages[index])
+        rebuild(index)
+        return true
+    }
+
+    private mutating func dropQuestion() {
+        guard question != nil else { return }
+        question = nil
+        if case .request(let request) = entries.last?.content, request.answer == nil { entries.removeLast() }
+    }
+
+    private mutating func showQuestion() {
+        guard let question else { return }
+        let request = ChatRequest(
+            .approval, question.title, detail: question.details.joined(separator: "\n"),
+            options: question.choices.map(Self.title), tab: question.tab)
+        entries.append(ChatEntry(id: id("question " + question.id), content: .request(request)))
+    }
+
+    private mutating func id(_ name: String) -> Int {
+        if let id = ids[name] { return id }
+        defer { nextID += 1 }
+        ids[name] = nextID
+        return nextID
+    }
+
+    private mutating func rebuild() {
+        entries = []
+        counts = []
+        for index in messages.indices {
+            let new = entries(of: index)
+            entries += new
+            counts.append(new.count)
+        }
+        showQuestion()
+    }
+
+    private mutating func rebuild(_ index: Int) {
+        let new = entries(of: index)
+        // Nearly always the last one.
+        let after = counts[(index + 1)...].reduce(0, +) + tail.count + (hasOpenRequest ? 1 : 0)
+        let end = entries.count - after
+        let range = (end - counts[index])..<end
+        entries.replaceSubrange(range, with: new)
+        counts[index] = new.count
+    }
+
+    private var hasOpenRequest: Bool {
+        if question != nil, case .request(let request) = entries.last?.content { request.answer == nil } else { false }
+    }
+
+    private mutating func entries(of index: Int) -> [ChatEntry] {
+        let message = messages[index]
+        if message.author == .person {
+            return [
+                ChatEntry(
+                    id: id(message.id), content: .question(message.text), sharedTabs: tabs[message.id] ?? [],
+                    files: message.attachments.map(\.name))
+            ]
+        }
+        var result: [ChatEntry] = []
+        var steps: [WorkStep] = []
+        var firstStep = ""
+        let isLast = index == messages.count - 1
+        let isOpen = isLast && isWorking && message.ending == nil
+
+        func close(_ settled: Bool) {
+            guard !steps.isEmpty else { return }
+            result.append(ChatEntry(id: id("work " + firstStep), content: .work(StepGroup(steps, isSettled: settled))))
+            steps = []
+        }
+        for (number, part) in message.parts.enumerated() {
+            let name = "\(message.id) \(number)"
+            switch part {
+            case .text(let text):
+                close(true)
+                if !text.isEmpty { result.append(ChatEntry(id: id(name), content: .answer(text))) }
+            case .step(let step):
+                if step.state == .notAllowed { continue }
+                if let entry = Self.standsAlone(step) {
+                    close(true)
+                    result.append(ChatEntry(id: id("step " + step.id), content: entry))
+                } else {
+                    if steps.isEmpty { firstStep = step.id }
+                    steps.append(Self.step(step, id: id("line " + step.id)))
+                }
+            case .answered(let title, let choice):
+                close(true)
+                if let closed = lastClosed, closed.question.title == title, ids[name] == nil {
+                    ids[name] = closed.entry
+                    answered[name] = (closed.question.details.joined(separator: "\n"), closed.question.tab)
+                    lastClosed = nil
+                }
+                let request = ChatRequest(
+                    .approval, title, detail: answered[name]?.details ?? "", options: [], answer: Self.title(choice),
+                    tab: answered[name]?.tab)
+                result.append(ChatEntry(id: id(name), content: .request(request)))
+            case .notice(let notice):
+                close(true)
+                result.append(ChatEntry(id: id(name), content: .notice(Self.words(notice))))
+            }
+        }
+        close(!isOpen)
+        if let ending = message.ending, let entry = Self.entry(ending) {
+            let offers = isLast ? entry.offers : []
+            result.append(ChatEntry(id: id(message.id + " end"), content: entry.content, offers: offers))
+        }
+        return result
+    }
+
+    // MARK: Words
+
+    private static func standsAlone(_ step: CoreStep) -> ChatEntry.Content? {
+        switch step.state {
+        case .done, .undone: break
+        case .running, .waitingForPerson, .failed, .notAllowed: return nil
+        }
+        switch step.kind {
+        case .organize, .setting, .create, .remove:
+            return .change(
+                BrowserChange(
+                    step: step.id, title: step.title, before: step.before, after: step.after, canUndo: step.canUndo,
+                    isUndone: step.state == .undone))
+        default: return step.important ? .done(ImportantAction(kind(of: step), step.title)) : nil
+        }
+    }
+
+    private static func kind(of step: CoreStep) -> ImportantAction.Kind {
+        if step.kind == .upload { return .submitted }
+        let title = step.title.lowercased()
+        for (words, kind) in [
+            (["buy", "pay", "order", "checkout", "purchase"], ImportantAction.Kind.bought),
+            (["delete", "remove", "archive"], .deleted),
+            (["download", "export", "save"], .downloaded), (["post", "publish", "share", "tweet"], .posted),
+            (["send", "reply"], .sent),
+        ] where words.contains(where: title.contains) {
+            return kind
+        }
+        return .submitted
+    }
+
+    private static func step(_ step: CoreStep, id: Int) -> WorkStep {
+        let action: WorkStep.Action =
+            switch step.kind {
+            case .read: .read
+            case .open, .back: .open
+            case .search: .search
+            case .click: .click
+            case .type, .choose, .upload: .fill
+            case .scroll: .scroll
+            case .find: step.url == nil ? .look : .find
+            case .look: .look
+            case .show, .organize, .setting, .create, .remove: .look
+            }
+        var result = WorkStep(
+            id: id, action: action, subject: step.title, page: step.url.flatMap(URL.init(string:)),
+            startedAt: Date(timeIntervalSince1970: TimeInterval(step.startedAt)), title: step.title)
+        result.endedAt = step.endedAt.map { Date(timeIntervalSince1970: TimeInterval($0)) }
+        result.state =
+            switch step.state {
+            case .running, .waitingForPerson: .running
+            case .done, .undone: .done
+            case .failed, .notAllowed: .failed
+            }
+        return result
+    }
+
+    static func entry(_ ending: Ending) -> (content: ChatEntry.Content, offers: [ChatEntry.Offer])? {
+        switch ending {
+        case .done: return nil
+        case .stopped: return (.stopped, [.goOn])
+        case .stepLimit: return (.failed("This took many steps, so AI stopped to ask you."), [.goOn])
+        case .stuck(let reason): return (.failed(reason), [.goOn, .otherAI])
+        case .failed(let problem):
+            let offers: [ChatEntry.Offer] =
+                switch problem.kind {
+                case .notInstalled, .notSafe, .limitReached, .modelMissing: [.otherAI]
+                case .notSignedIn, .keyRefused: [.settings, .otherAI]
+                case .notReachable, .badAnswer, .appEnded, .other: [.tryAgain, .otherAI]
+                }
+            return (.failed(problem.text), offers)
+        }
+    }
+
+    static func words(_ notice: SelancarAI.Notice) -> String {
+        switch notice {
+        case .shortened: "Earlier messages were shortened so the chat can go on"
+        case .aiChanged(_, let to): "\(AIModels.name(of: to)) answers from here"
+        case .fullAccess(let sites, _): "Full access on \(sites.formatted(.list(type: .and))) for this task"
+        case .fullAccessEnded: "Full access ended"
+        case .notReadable(let name): "\(name) could not be read by this AI"
+        }
+    }
+
+    static func title(_ choice: Choice) -> String {
+        switch choice {
+        case .allowOnce: "Allow once"
+        case .alwaysOnThisSite: "Always on this site"
+        case .allowForThisTask: "Allow for this task"
+        case .dontAllow: "Don’t allow"
+        }
+    }
+
+    static func title(_ choice: ChoiceMade) -> String {
+        switch choice {
+        case .allowedOnce: "Allowed once"
+        case .alwaysOnThisSite: "Always allowed on this site"
+        case .allowedForThisTask: "Allowed for this task"
+        case .notAllowed: "Not allowed"
+        }
+    }
+
+    /// The one status line.
+    var words: String? {
+        guard isWorking, let status else { return nil }
+        // The newest step says more than "Reading".
+        if case .work(let steps) = entries.last?.content, let step = steps.steps.last, step.state == .running,
+            status != .paused, status != .waitingForPerson
+        {
+            return step.words
+        }
+        return switch status {
+        case .thinking: "Thinking"
+        case .reading(let site): "Reading" + (site.map { " \($0)" } ?? "")
+        case .acting(let site): "Working" + (site.map { " on \($0)" } ?? "")
+        case .writing: "Writing"
+        case .waitingForPerson: "Needs you"
+        case .paused: "Paused. You’re in control"
+        }
+    }
+}
+
+extension CoreMessage {
+    nonisolated var text: String {
+        parts.compactMap { if case .text(let text) = $0 { text } else { nil } }.joined(separator: "\n\n")
+    }
+}

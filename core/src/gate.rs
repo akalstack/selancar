@@ -205,6 +205,9 @@ impl Gate {
         if let (BrowserAction::OpenAddress { tab: None, .. } | BrowserAction::Search { tab: None, .. }, Some(tab)) = (action, &outcome.tab) {
             self.memory.own_tabs.insert(tab.id.clone());
         }
+        if let Some(tab) = &outcome.opened {
+            self.memory.own_tabs.insert(tab.id.clone());
+        }
     }
 
     /// `once` holds what the person just allowed for this very step.
@@ -569,6 +572,10 @@ pub enum PageEvent {
         url: String,
         name: String,
     },
+    /// A question of the page itself, such as "Delete 3 messages?". Yes is what the AI would press.
+    Asks {
+        question: String,
+    },
     /// The page wants a file, the camera, a payment sheet, or to open another app.
     WantsMore {
         what: String,
@@ -585,6 +592,11 @@ pub fn needs_of_event(event: &PageEvent, tab: &TabFacts, gate: &Gate) -> Check {
             }
         }
         PageEvent::Downloads { .. } => needs.push(Need::Important(Important::Download, site)),
+        // Its words count like those of a button. Whatever they do not say, the person decides.
+        PageEvent::Asks { question } => {
+            let yes = ElementFacts { role: ElementRole::Button, label: question.clone(), ..Default::default() };
+            needs.push(Need::Important(words::important_click(&yes).unwrap_or(Important::Unsure), site));
+        }
         PageEvent::WantsMore { .. } => needs.push(Need::Never("A page cannot open other things while AI works in it.".into())),
     }
     Check { level: Level::Navigate, needs }

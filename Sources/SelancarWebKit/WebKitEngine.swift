@@ -25,6 +25,8 @@ final class WebKitPage: NSObject, PageEngine {
     private(set) var state = PageState()
     weak var delegate: (any PageEngineDelegate)?
     weak var linkCatcher: (any PageLinkCatcher)?
+    weak var guardian: (any PageGuardian)?
+    private(set) var documentURL: URL?
 
     var view: NSView { webView }
 
@@ -35,7 +37,11 @@ final class WebKitPage: NSObject, PageEngine {
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
-        observe(\.url) { $0.url = $1.url ?? $0.url }
+        observe(\.url) { [weak self] state, view in
+            state.url = view.url ?? state.url
+            // A page that changes its own address stays the same document.
+            if !view.isLoading { self?.documentURL = view.url }
+        }
         observe(\.title) { $0.title = $1.title ?? "" }
         observe(\.isLoading) { $0.isLoading = $1.isLoading }
         observe(\.estimatedProgress) { $0.progress = $1.estimatedProgress }
@@ -183,6 +189,15 @@ private final class PageWebView: WKWebView {
         return catcher.holdLink(url, over: page, at: sender.draggingLocation)
     }
 
+    override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
+        super.willOpenMenu(menu, with: event)
+        // WebKit offers Copy only when text is selected.
+        guard let page, let copy = menu.items.firstIndex(where: { $0.identifier?.rawValue == "WKMenuItemIdentifierCopy" }),
+            let items = page.delegate?.menuForSelection(in: page), !items.isEmpty
+        else { return }
+        for (index, item) in ([NSMenuItem.separator()] + items).enumerated() { menu.insertItem(item, at: copy + 1 + index) }
+    }
+
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
         isCaught = catches(sender)
         return isCaught ? .link : super.draggingEntered(sender)
@@ -249,40 +264,30 @@ private final class IconWatch: NSObject, WKScriptMessageHandler {
 }
 
 extension WebKitPage: PageActions {
-    private static let find = """
-        const wanted = text.toLowerCase();
-        const found = [...document.querySelectorAll(isLink ? 'a[href]' : 'h1, h2, h3')].find(element =>
-          element.textContent.trim().toLowerCase() === wanted && element.getClientRects().length > 0);
-        """
-
-    func reveal(_ text: String, isLink: Bool) async -> CGRect? {
-        let script =
-            Self.find + """
-                if (!found) return null;
-                const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-                found.scrollIntoView({ block: 'center', behavior: calm ? 'instant' : 'smooth' });
-                let last = null;
-                for (let i = 0; i < 40; i++) {
-                  await new Promise(done => setTimeout(done, 50));
-                  const top = found.getBoundingClientRect().top;
-                  if (top === last) break;
-                  last = top;
-                }
-                const box = found.getClientRects()[0];
-                return [box.left, box.top, box.width, box.height];
-                """
-        let result = try? await webView.callAsyncJavaScript(
-            script, arguments: ["text": text, "isLink": isLink], contentWorld: .defaultClient)
-        guard let box = result as? [Double], box.count == 4 else { return nil }
-        return CGRect(x: box[0], y: box[1], width: box[2], height: box[3])
+    func run(_ script: String, _ values: [String: any Sendable]) async throws -> String? {
+        do {
+            return try await webView.callAsyncJavaScript(script, arguments: values, contentWorld: .selancar) as? String
+        } catch let error as WKError where error.code == .javaScriptExceptionOccurred {
+            throw PageScriptError(message: error.userInfo["WKJavaScriptExceptionMessage"] as? String ?? "")
+        }
     }
 
-    func clickLink(_ text: String) async -> Bool {
-        let result = try? await webView.callAsyncJavaScript(
-            Self.find + "if (!found) return false; found.click(); return true;", arguments: ["text": text, "isLink": true],
-            contentWorld: .defaultClient)
-        return result as? Bool ?? false
+    var previousURL: URL? { webView.backForwardList.backItem?.url }
+
+    func cookies(for url: URL) async -> [PageCookie] {
+        guard let host = url.host()?.lowercased() else { return [] }
+        let all = await webView.configuration.websiteDataStore.httpCookieStore.allCookies()
+        return all.filter { cookie in
+            let domain = cookie.domain.lowercased().drop { $0 == "." }
+            return host == domain || host.hasSuffix("." + domain)
+        }
+        .map { PageCookie(name: $0.name, isHTTPOnly: $0.isHTTPOnly) }
     }
+}
+
+extension WKContentWorld {
+    /// Apart from the page and from other parts of Selancar that look at pages.
+    fileprivate static let selancar = WKContentWorld.world(name: "selancar")
 }
 
 extension URLSession {
@@ -299,6 +304,7 @@ extension WebKitPage: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        documentURL = webView.url
         change {
             $0.favicon = nil
             $0.faviconURL = nil
@@ -330,8 +336,9 @@ extension WebKitPage: WKNavigationDelegate {
         let opensTab =
             action.navigationType == .linkActivated
             && (!action.modifierFlags.isDisjoint(with: [.command, .option]) || action.buttonNumber == 4)
-        guard opensTab, let url = action.request.url else { return .allow }
+        guard opensTab, let url = action.request.url else { return await guarded(action) ? .allow : .cancel }
         let page = WebKitPage(configuration: webView.configuration)
+        page.guardian = guardian
         let placement: LinkPlacement =
             if action.modifierFlags.contains(.command) || action.buttonNumber == 4 {
                 action.modifierFlags.contains(.shift) ? .foreground : .background
@@ -342,6 +349,22 @@ extension WebKitPage: WKNavigationDelegate {
         page.load(url)
         return .cancel
     }
+
+    private func guarded(_ action: WKNavigationAction) async -> Bool {
+        guard let guardian, let url = action.request.url else { return true }
+        if action.shouldPerformDownload { return await guardian.page(self, mayDownload: url, name: url.lastPathComponent) }
+        // A frame inside the page may change by itself. It sees nothing of what AI knows.
+        guard action.targetFrame?.isMainFrame != false else { return true }
+        return await guardian.page(self, mayOpen: url)
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor answer: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        guard let guardian, let url = answer.response.url else { return .allow }
+        let header = (answer.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
+        guard !answer.canShowMIMEType || header.lowercased().hasPrefix("attachment") else { return .allow }
+        let name = answer.response.suggestedFilename ?? url.lastPathComponent
+        return await guardian.page(self, mayDownload: url, name: name) ? .allow : .cancel
+    }
 }
 
 extension WebKitPage: WKUIDelegate {
@@ -351,6 +374,7 @@ extension WebKitPage: WKUIDelegate {
     ) -> WKWebView? {
         // WebKit loads the address into the view returned here.
         let page = WebKitPage(configuration: configuration)
+        page.guardian = guardian
         page.change { $0.url = action.request.url }
         delegate?.page(self, didOpen: page, placement: .foreground)
         return page.webView
@@ -361,13 +385,15 @@ extension WebKitPage: WKUIDelegate {
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo)
         async
     {
+        if guardian?.page(self, says: message) == true { return }
         _ = await ask(message, frame: frame, buttons: ["OK"])
     }
 
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo)
         async -> Bool
     {
-        await ask(message, frame: frame, buttons: ["OK", "Cancel"]) == .alertFirstButtonReturn
+        if let answer = await guardian?.page(self, asks: message) { return answer }
+        return await ask(message, frame: frame, buttons: ["OK", "Cancel"]) == .alertFirstButtonReturn
     }
 
     private func ask(_ message: String, frame: WKFrameInfo, buttons: [String]) async -> NSApplication.ModalResponse {

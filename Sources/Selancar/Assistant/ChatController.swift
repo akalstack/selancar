@@ -21,6 +21,18 @@ final class ChatModel: Identifiable {
     var isScrolledBack = false
     /// More than fits.
     @ObservationIgnored var isLong = false
+    /// Who answers from the next question on. Nil for the demo.
+    var ai: AIChoice?
+    var mode = AIMode.auto
+    var fullAccess: FullAccess?
+    /// The person took over.
+    private(set) var isPaused = false
+    /// Tabs AI opened for this chat that are still there.
+    var openedTabs: [TabID] = []
+    /// Messages that go out when AI is done.
+    private(set) var waiting: [String] = []
+
+    func setPaused(_ isPaused: Bool) { if self.isPaused != isPaused { self.isPaused = isPaused } }
 
     /// The answer that is appearing.
     @ObservationIgnored private var pace: (entry: Int, text: TextPace, bytes: Int)?
@@ -42,6 +54,7 @@ final class ChatModel: Identifiable {
         if liveSteps != live { liveSteps = live }
         if startedAt != chat.startedAt { startedAt = chat.startedAt }
         if isRunning != chat.isRunning { isRunning = chat.isRunning }
+        if waiting != chat.waiting { waiting = chat.waiting }
         let needsAnswer = chat.openRequest != nil
         if self.needsAnswer != needsAnswer { self.needsAnswer = needsAnswer }
         // Many quick steps would make the line flicker. It names the newest one a few times a second.
@@ -115,8 +128,19 @@ final class ChatController {
     private(set) var recentIDs: [ChatID] = []
     private(set) var presences: [TabID: AgentPresence] = [:]
 
+    /// What AI does with each tab.
+    var marks: [TabID: AgentMark] = [:]
+
     @ObservationIgnored private(set) var book: ChatBook
-    @ObservationIgnored private unowned let shell: ShellModel
+    @ObservationIgnored unowned let shell: ShellModel
+    /// The real AI. Without it the demo answers, in development and tests.
+    @ObservationIgnored private(set) var core: CoreChats?
+    /// The chat whose work the view follows.
+    var watchedID: ChatID?
+    /// Rewritten text can go back to where it was selected.
+    var replaces: [ChatID: TabID] = [:]
+    /// AI moves the view right now, so that is not the person leaving.
+    @ObservationIgnored var isFollowing = false
     @ObservationIgnored private let makeAssistant: () -> any Assistant
     /// Made for the first question.
     @ObservationIgnored private(set) var assistant: (any Assistant)?
@@ -128,10 +152,11 @@ final class ChatController {
     private(set) var pictures: [StepID: NSImage] = [:]
     @ObservationIgnored private var pictureOrder: [StepID] = []
 
-    init(book: ChatBook, shell: ShellModel, makeAssistant: @escaping () -> any Assistant) {
+    init(book: ChatBook, shell: ShellModel, center: AICenter? = nil, makeAssistant: @escaping () -> any Assistant) {
         self.book = book
         self.shell = shell
         self.makeAssistant = makeAssistant
+        core = center.map { CoreChats(controller: self, shell: shell, center: $0) }
         for chat in book.chats { models[chat.id] = ChatModel(chat) }
         recentIDs = book.recent.map(\.id)
     }
@@ -176,7 +201,16 @@ final class ChatController {
 
     // MARK: Asking and stopping
 
-    func ask(_ question: String, sharing shared: [BrowserTab] = [], in tab: TabID) {
+    func ask(_ question: Question, in tab: TabID) {
+        if let core {
+            core.ask(question, in: tab)
+        } else {
+            ask(question.text, sharing: question.tabs.compactMap { shell.store.tabs[$0] }, in: tab)
+        }
+    }
+
+    /// The demo answers.
+    private func ask(_ question: String, sharing shared: [BrowserTab], in tab: TabID) {
         if let waiting = book.chatID(of: tab), answers[waiting] != nil { return answer(question, for: waiting) }
         if let running = book.chatID(of: tab) { end(running) }
         let id = book.ask(question, sharing: shared.map(\.displayTitle), in: tab)
@@ -211,13 +245,36 @@ final class ChatController {
     }
 
     func stop(_ id: ChatID) {
+        if let core { return core.stop(id) }
         guard runs[id] != nil else { return }
         end(id)
         book.update(id) { $0.stop(at: .now) }
         refresh(id)
     }
 
-    func stopAll() { for id in Array(runs.keys) { stop(id) } }
+    func stopAll() {
+        core?.stopAll()
+        for id in Array(runs.keys) { stop(id) }
+    }
+
+    /// How a chat of the core looks now.
+    func put(_ chat: Chat) {
+        let isNew = models[chat.id] == nil
+        book.put(chat)
+        if isNew { models[chat.id] = ChatModel(chat) } else { refresh(chat.id) }
+        let recent = book.recent.map(\.id)
+        if recentIDs != recent { recentIDs = recent }
+    }
+
+    func delete(_ id: ChatID) {
+        stop(id)
+        core?.delete(id)
+        book.remove(id)
+        models[id] = nil
+        takeOverOwners()
+    }
+
+    func deleteAll() { for id in Array(models.keys) { delete(id) } }
 
     private func end(_ id: ChatID) {
         runs[id]?.cancel()
@@ -290,6 +347,7 @@ final class ChatController {
     }
 
     func answer(_ text: String, for id: ChatID) {
+        if let core { return core.answer(text, for: id) }
         guard let waiting = answers.removeValue(forKey: id) else { return }
         book.update(id) { $0.answerRequest(text) }
         refresh(id)
@@ -310,7 +368,7 @@ final class ChatController {
     }
 
     /// Keeps a picture for the step that just ran. Only the newest twenty stay in memory.
-    fileprivate func keepPicture(_ picture: NSImage, for id: ChatID) {
+    func keepPicture(_ picture: NSImage, for id: ChatID) {
         flush(id)
         guard let chat = book[id], case .work(let group) = chat.entries.last?.content,
             let step = group.steps.last(where: { !$0.action.isMinor })
@@ -329,8 +387,8 @@ final class ChatController {
         return presence
     }
 
-    private func hidePointers(of chat: ChatID) {
-        for tab in book.tabs(of: chat) { presences[tab] = nil }
+    func hidePointers(of chat: ChatID) {
+        for tab in book.tabs(of: chat) where presences[tab] != nil { presences[tab] = nil }
     }
 }
 
@@ -359,20 +417,9 @@ private final class TabTools: AssistantTools {
 
     /// So a person can see later what the page looked like.
     private func keepPicture() async {
-        guard let page = await store.models[tab]?.page?.engine.snapshot(), let small = await Self.shrink(page) else { return }
+        guard let page = await store.models[tab]?.page?.engine.snapshot(), let small = await Picture.shrink(page, width: 480)
+        else { return }
         controller.keepPicture(NSImage(cgImage: small, size: .zero), for: chat)
-    }
-
-    /// Small enough to keep twenty of them, and never on the main thread.
-    @concurrent private static nonisolated func shrink(_ image: CGImage) async -> CGImage? {
-        let width = 480
-        let height = image.height * width / max(1, image.width)
-        let context = CGContext(
-            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-        context?.interpolationQuality = .medium
-        context?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        return context?.makeImage()
     }
 
     private func check() throws {
@@ -415,7 +462,10 @@ private final class TabTools: AssistantTools {
         try await waitUntilLoaded()
         // An engine without page actions still opened the page. That is all it can show.
         guard let actions = store.models[tab]?.page?.engine as? any PageActions else { return }
-        guard let box = await actions.reveal(text, isLink: false) else { throw AssistantToolError.notFound(text) }
+        let values: [String: any Sendable] = ["text": text, "isLink": false, "isCalm": shell.motion.effects == .reduced]
+        guard let box = PageReader.box(try? await actions.run(PageScript.revealText, values)) else {
+            throw AssistantToolError.notFound(text)
+        }
         try check()
         glide(to: CGPoint(x: box.minX + min(box.width, 220) + 14, y: box.midY))
         await keepPicture()
@@ -424,7 +474,10 @@ private final class TabTools: AssistantTools {
     func click(link text: String) async throws {
         try await waitUntilLoaded()
         guard let actions = store.models[tab]?.page?.engine as? any PageActions else { return }
-        guard let box = await actions.reveal(text, isLink: true) else { throw AssistantToolError.notFound(text) }
+        let values: [String: any Sendable] = ["text": text, "isLink": true, "isCalm": shell.motion.effects == .reduced]
+        guard let box = PageReader.box(try? await actions.run(PageScript.revealText, values)) else {
+            throw AssistantToolError.notFound(text)
+        }
         try check()
         let presence = controller.presence(of: tab)
         glide(to: CGPoint(x: box.midX, y: box.midY))
@@ -435,7 +488,9 @@ private final class TabTools: AssistantTools {
         try await Task.sleep(for: .milliseconds(140))
         presence.isPressing = false
         try check()
-        guard await actions.clickLink(text) else { throw AssistantToolError.notFound(text) }
+        guard (try? await actions.run(PageScript.clickText, ["text": text])) == "yes" else {
+            throw AssistantToolError.notFound(text)
+        }
         withAnimation(shell.motion.fade) { presence.target = nil }
         try await Task.sleep(for: .milliseconds(250))
         try await waitUntilLoaded()

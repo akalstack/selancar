@@ -121,7 +121,8 @@ final class PageHostView: SurfaceView {
 
     private func show(_ model: PageModel?) {
         page?.view.isHidden = model?.failure != nil
-        guard model?.engine !== page else { return }
+        // AI may have used the page behind the window meanwhile.
+        guard model?.engine !== page || (page.map { $0.view.superview !== content } ?? false) else { return }
         let previous = page
         page = model?.engine
         generation += 1

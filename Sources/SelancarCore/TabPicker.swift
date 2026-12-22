@@ -76,8 +76,8 @@ extension URL {
     }
 }
 
-/// Who can answer. For now only the demo does.
-public enum AIProvider: String, CaseIterable, Identifiable, Sendable {
+/// Who can answer. The demo is only for development and tests.
+public enum AIProvider: String, CaseIterable, Identifiable, Codable, Sendable {
     case demo, claude, codex, openCode, other
     public var id: Self { self }
 
@@ -87,10 +87,7 @@ public enum AIProvider: String, CaseIterable, Identifiable, Sendable {
         case .claude: "Claude"
         case .codex: "Codex"
         case .openCode: "OpenCode"
-        case .other: "Local model or API"
+        case .other: "Added models"
         }
     }
-
-    /// The others come in Stage 2.
-    public var isReady: Bool { self == .demo }
 }

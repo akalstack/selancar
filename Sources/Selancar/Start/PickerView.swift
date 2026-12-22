@@ -7,15 +7,17 @@ struct PickerView: View {
 
     static let row: CGFloat = 40
     static let heading: CGFloat = 24
-    private static let padding: CGFloat = 6
-    private static let search: CGFloat = 40
+    static let padding: CGFloat = 6
+    static let search: CGFloat = 40
     private static let radius: CGFloat = 14
 
     /// About eight rows. More of them scroll.
     private static func size(_ picker: PickerModel) -> CGSize {
         switch picker.kind {
-        case .providers, nil: return CGSize(width: 270, height: CGFloat(AIProvider.allCases.count) * row + padding * 2)
-        case .tabs, .mention:
+        case .providers: return AIRows.size(picker)
+        case .permission: return PermissionRows.size(picker)
+        case .add: return CGSize(width: 220, height: CGFloat(picker.additions.count) * row + padding * 2)
+        case .tabs, .mention, nil:
             let headings = picker.rows.prefix(8).count { $0.heading != nil }
             let list = CGFloat(min(8, max(1, picker.rows.count))) * row + CGFloat(headings) * heading
             // Searching makes the list shorter, but a list that jumps with every letter is hard to read. So the one with
@@ -43,24 +45,41 @@ struct PickerView: View {
                     .transition(.asymmetric(insertion: .identity, removal: .opacity))
                     .offset(x: frame.minX, y: frame.minY)
                     .accessibilityElement(children: .contain)
-                    .accessibilityLabel(shell.picker.kind == .providers ? "Who answers" : "Tabs to add")
+                    .accessibilityLabel(label)
                     .accessibilityIdentifier(AIMark.prefix + "picker")
             }
         }
     }
 
+    private var label: String {
+        switch shell.picker.kind {
+        case .providers: "Who answers"
+        case .permission: "What AI may do"
+        case .add: "Add to the question"
+        case .tabs, .mention, nil: "Tabs to add"
+        }
+    }
+
     @ViewBuilder private var content: some View {
-        if shell.picker.kind == .providers {
+        switch shell.picker.kind {
+        case .providers: AIRows(shell: shell)
+        case .permission: PermissionRows(shell: shell)
+        case .add:
             VStack(spacing: 0) {
-                ForEach(Array(AIProvider.allCases.enumerated()), id: \.element) { index, provider in
-                    ProviderRow(shell: shell, provider: provider, index: index)
+                ForEach(Array(shell.picker.additions.enumerated()), id: \.element) { index, addition in
+                    PickerRow(shell: shell, index: index) {
+                        Image(systemName: addition.symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.quiet)
+                            .frame(width: 18)
+                        Text(addition.title).font(.system(size: 13)).foregroundStyle(Theme.ink)
+                    } trailing: {
+                    }
                 }
             }
             .padding(Self.padding)
-        } else {
+        case .tabs, .mention, nil:
             VStack(spacing: 0) {
                 if shell.picker.kind == .tabs {
-                    SearchField(shell: shell).frame(height: Self.search)
+                    PickerSearch(shell: shell, prompt: "Search tabs").frame(height: Self.search)
                     Rectangle().fill(Theme.hairline).frame(height: 1)
                 }
                 TabRows(shell: shell, padding: Self.padding)
@@ -69,8 +88,9 @@ struct PickerView: View {
     }
 }
 
-private struct SearchField: View {
+struct PickerSearch: View {
     let shell: ShellModel
+    let prompt: String
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -78,7 +98,7 @@ private struct SearchField: View {
         HStack(spacing: 9) {
             Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
                 .accessibilityHidden(true)
-            TextField("Search tabs", text: Bindable(picker).query)
+            TextField(prompt, text: Bindable(picker).query)
                 .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.ink)
                 .focused($isFocused)
                 .autocorrectionDisabled()
@@ -162,38 +182,17 @@ private struct TabRow: View {
     }
 }
 
-private struct ProviderRow: View {
-    let shell: ShellModel
-    let provider: AIProvider
-    let index: Int
-
-    var body: some View {
-        PickerRow(shell: shell, index: index) {
-            ProviderIcon(provider: provider, size: 16).frame(width: 18).opacity(provider.isReady ? 1 : 0.75)
-            Text(provider.title).font(.system(size: 13)).foregroundStyle(provider.isReady ? Theme.ink : Theme.quiet).lineLimit(1)
-        } trailing: {
-            if provider.isReady {
-                PickerCheck()
-            } else {
-                Text("Coming later").font(.system(size: 11)).foregroundStyle(Theme.quiet).fixedSize()
-            }
-        }
-        .disabled(!provider.isReady)
-        .accessibilityLabel(provider.isReady ? provider.title : "\(provider.title), coming later")
-        .accessibilityAddTraits(provider.isReady ? .isSelected : [])
-    }
-}
-
-private struct PickerCheck: View {
+struct PickerCheck: View {
     var body: some View {
         Image(systemName: "checkmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent)
             .transition(.opacity)
     }
 }
 
-private struct PickerRow<Content: View, Trailing: View>: View {
+struct PickerRow<Content: View, Trailing: View>: View {
     let shell: ShellModel
     let index: Int
+    var height = PickerView.row
     @ViewBuilder let content: Content
     @ViewBuilder let trailing: Trailing
 
@@ -207,7 +206,7 @@ private struct PickerRow<Content: View, Trailing: View>: View {
                 Spacer(minLength: 0)
                 trailing
             }
-            .padding(.horizontal, 10).frame(height: PickerView.row)
+            .padding(.horizontal, 10).frame(height: height)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(shell.picker.selection == index ? Theme.hover : .clear)

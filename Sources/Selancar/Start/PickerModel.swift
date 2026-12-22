@@ -9,11 +9,22 @@ final class PickerModel {
         case tabs
         /// "@" in the input. The keyboard stays there, and what follows it is the search.
         case mention
+        /// Who answers.
         case providers
+        /// What AI may do.
+        case permission
+        /// Files, a picture of the page, or tabs.
+        case add
+
+        var isAboutTabs: Bool { self == .tabs || self == .mention }
     }
 
     fileprivate(set) var kind: Kind?
     fileprivate(set) var rows: [TabPicker.Row] = []
+    fileprivate(set) var models: [AIList.Row] = []
+    fileprivate(set) var additions: [Addition] = []
+    /// The sites for Full access, while the person confirms them.
+    var fullAccess: FullAccessDraft?
     var query = "" { didSet { if query != oldValue { search() } } }
     var selection = 0
     /// The keyboard moved the selection, so the list has to follow it. The pointer is already there.
@@ -25,12 +36,28 @@ final class PickerModel {
     @ObservationIgnored fileprivate var search: () -> Void = {}
 
     var isOpen: Bool { kind != nil }
-    var count: Int { kind == .providers ? AIProvider.allCases.count : rows.count }
+    var count: Int {
+        switch kind {
+        case .providers: models.count
+        case .permission: fullAccess == nil ? Permission.allCases.count : 0
+        case .add: additions.count
+        case .tabs, .mention, nil: rows.count
+        }
+    }
+    /// Rows below the models: how long the chosen one thinks, and its fast mode.
+    fileprivate(set) var modelChoices = 0
+    /// The next AI that is chosen gets the last question once more.
+    @ObservationIgnored var triesAgain = false
+    /// Many models are easier to find by name.
+    fileprivate(set) var searchesModels = false
 
     func close() {
         guard kind != nil else { return }
         kind = nil
         rows = []
+        models = []
+        fullAccess = nil
+        triesAgain = false
         query = ""
         selection = 0
     }
@@ -63,14 +90,30 @@ extension ShellModel {
         if picker.kind == kind { return closePicker() }
         openPicker(kind, from: .pointer)
         // Arrow keys and Escape arrive at the input. The search field takes the keyboard itself.
-        if kind == .providers { stage?.focusInput(selectingAll: false) }
+        if kind == .permission || kind == .add || kind == .providers && !picker.searchesModels {
+            stage?.focusInput(selectingAll: false)
+        }
     }
 
     private func openPicker(_ kind: PickerModel.Kind, from origin: ActionOrigin) {
-        picker.search = { [weak self] in self?.searchTabs() }
+        picker.search = { [weak self] in kind == .providers ? self?.listModels() : self?.searchTabs() }
+        picker.fullAccess = nil
+        switch kind {
+        case .tabs, .mention: searchTabs()
+        case .providers:
+            picker.searchesModels = AIList.count(center?.sources ?? []) > 12
+            listModels()
+            // The list is there at once, from the last time. What changed since follows.
+            Task {
+                await center?.look()
+                if picker.kind == .providers { listModels(keepsPlace: true) }
+            }
+        case .permission: break
+        case .add: picker.additions = Addition.allCases.filter(canAdd)
+        }
         picker.kind = kind
-        if kind != .providers { searchTabs() }
-        picker.point(at: 0)
+        picker.point(at: kind == .permission ? Permission.allCases.firstIndex(of: permission) ?? 0 : 0)
+        if kind == .providers, let index = picker.models.firstIndex(where: { isChosen($0) }) { picker.point(at: index) }
         if origin != .keyboard { stage?.showPicker() }
     }
 
@@ -80,10 +123,21 @@ extension ShellModel {
         picker.point(at: 0)
     }
 
+    func listModels(keepsPlace: Bool = false) {
+        picker.models = AIList.rows(center?.sources ?? [], isLooking: center?.looking ?? [], query: picker.query)
+        countModelChoices()
+        if !keepsPlace { picker.point(at: 0) }
+    }
+
+    func countModelChoices() {
+        let model = currentModel
+        picker.modelChoices = (model?.efforts.isEmpty == false ? 1 : 0) + (model?.fast == true ? 1 : 0)
+    }
+
     func closePicker(returnsKeyboard: Bool = true) {
         let kind = picker.kind
         withAnimation(motion.fade) { picker.close() }
-        if returnsKeyboard, kind == .tabs { stage?.focusInput(selectingAll: false) }
+        if returnsKeyboard, kind == .tabs || kind == .providers { stage?.focusInput(selectingAll: false) }
     }
 
     /// Follows an "@" while it is typed.
@@ -130,9 +184,9 @@ extension ShellModel {
             if !isShared(id) { toggleShared(id) }
             picker.close()
             stage?.removeMention()
-        case .providers:
-            // Only the demo can answer, and it is already chosen.
-            if AIProvider.allCases[index].isReady { closePicker() }
+        case .providers where picker.models.indices.contains(index): pick(picker.models[index])
+        case .permission: pick(Permission.allCases[index])
+        case .add where picker.additions.indices.contains(index): add(picker.additions[index])
         default: break
         }
     }

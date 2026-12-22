@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+Stage 2A: chat with a real AI.
+
+- Chat with Claude Code, Codex or OpenCode through the login they already have, or with a local model or an API. The list shows each AI with its models, how much of its plan is used, effort and fast mode. The demo is only left for development
+- AI starts with the first question. Chats are kept on this Mac, and keys in the Keychain
+- The page beside the chat and other tabs can be shared, or left out. Files, pictures and long texts are added by dragging, pasting or with the + button
+- Explain, rewrite or ask about selected text. Only the selection goes to AI
+- A question can be edited, asked again, or given to another AI. Messages sent while AI works are read at its next step, or with Option-Return when it is done
+- Settings: add a model and test it, a default AI and permission for new chats, sites that are always allowed, and deleting all chats
+
 Stage 1A: tabs and layout.
 
 - Several tabs can be selected with Shift, Command or the keyboard, then moved, grouped, pinned, opened side by side or closed together. Closing shows Undo

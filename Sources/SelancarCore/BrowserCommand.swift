@@ -7,7 +7,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     case splitView, separatePages, movePageLeft, movePageRight, movePageUp, movePageDown, widenPage, narrowPage, equalPages
     case toggleSidebar, switchSidebarSide, toggleTabLayout, toggleTabSize
     case settings, setup
-    case toggleAssistant, toggleFullChat, newChat, stopAnswer
+    case toggleAssistant, toggleFullChat, newChat, stopAnswer, explainSelection, rewriteSelection
 
     private var facts: (title: String, symbol: String, shortcut: Shortcut?, words: String) {
         switch self {
@@ -60,6 +60,8 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .toggleFullChat: ("Switch Between Chat and Page", "arrow.left.arrow.right", Shortcut("e", [.shift, .command]), "")
         case .newChat: ("New Chat", "square.and.pencil", Shortcut("n", [.option, .command]), "")
         case .stopAnswer: ("Stop AI", "stop.circle", Shortcut("."), "")
+        case .explainSelection: ("Explain Selection with AI", "text.magnifyingglass", nil, "ai selection meaning")
+        case .rewriteSelection: ("Rewrite Selection with AI", "pencil.line", nil, "ai selection improve writing")
         }
     }
 
@@ -74,6 +76,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     public var feature: AIFeature? {
         switch self {
         case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer: .chat
+        case .explainSelection, .rewriteSelection: .writing
         default: nil
         }
     }
@@ -95,7 +98,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
             .split
         case .openAddress, .back, .forward, .reload, .copyAddress: .page
         case .openCommands, .toggleSidebar, .switchSidebarSide, .toggleTabLayout, .toggleTabSize, .settings, .setup: .window
-        case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer: .chat
+        case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer, .explainSelection, .rewriteSelection: .chat
         }
     }
 }

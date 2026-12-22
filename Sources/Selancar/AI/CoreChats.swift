@@ -1,0 +1,402 @@
+import AppKit
+import SelancarAI
+import SelancarCore
+
+/// What AI does with a tab right now, for its mark.
+enum AgentMark: Equatable {
+    case working, needsAnswer, paused
+
+    /// A folded group shows the most important one of its tabs.
+    var weight: Int {
+        switch self {
+        case .needsAnswer: 2
+        case .working: 1
+        case .paused: 0
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .working: "AI is using this tab"
+        case .needsAnswer: "AI needs an answer"
+        case .paused: "AI is paused here"
+        }
+    }
+}
+
+/// What a question comes with.
+struct Question {
+    var text: String
+    var tabs: [TabID] = []
+    var drafts: [Draft] = []
+    var ai: AiChoice?
+    var mode: Mode?
+    /// Where the person gave Full access, for this task.
+    var fullAccess: [String] = []
+    /// Waits until AI is done. Otherwise it joins at the next step.
+    var waits = false
+}
+
+/// The chats of the AI core, as the interface sees them. The core owns them; here is only how they look.
+final class CoreChats {
+    private unowned let controller: ChatController
+    private unowned let shell: ShellModel
+    let center: AICenter
+    private var hands: BrowserHands { center.hands }
+    private var transcripts: [ChatID: Transcript] = [:]
+    private var infos: [ChatID: CoreChat] = [:]
+    /// The first question of a new chat is on screen before the core gave it a name.
+    private var coreIDs: [ChatID: String] = [:]
+    private var appIDs: [String: ChatID] = [:]
+    private var sending: [ChatID: Task<Void, Never>] = [:]
+
+    init(controller: ChatController, shell: ShellModel, center: AICenter) {
+        self.controller = controller
+        self.shell = shell
+        self.center = center
+        center.heard = { [weak self] in self?.heard($0, $1) }
+    }
+
+    // MARK: Names
+
+    func core(_ id: ChatID) -> String? { coreIDs[id] }
+    func app(_ core: String) -> ChatID? { appIDs[core] }
+
+    private func connect(_ id: ChatID, _ core: String) {
+        coreIDs[id] = core
+        appIDs[core] = id
+    }
+
+    func isWorking(_ core: String) -> Bool { app(core).flatMap { transcripts[$0]?.isWorking } ?? false }
+    func isPaused(_ core: String) -> Bool { app(core).flatMap { transcripts[$0]?.isPaused } ?? false }
+
+    // MARK: The list
+
+    /// The chats on the disk. Their words are read when one is opened.
+    func load() async {
+        guard let engine = try? await center.open(), let all = try? await engine.chats() else { return }
+        for summary in all where appIDs[summary.id] == nil {
+            let id = ChatID(summary.id)
+            connect(id, summary.id)
+            controller.put(
+                SelancarCore.Chat(
+                    id: id, title: summary.title.isEmpty ? "Chat" : summary.title, startedAt: Self.date(summary.createdAt),
+                    updatedAt: Self.date(summary.updatedAt)))
+            controller.models[id]?.ai = summary.ai
+        }
+    }
+
+    /// Reads a chat when it comes into view for the first time.
+    func open(_ id: ChatID) {
+        guard transcripts[id] == nil, let core = coreIDs[id] else { return }
+        Task {
+            guard let engine = try? await center.open(), let chat = try? await engine.chat(chat: core) else { return }
+            let transcript = await Self.read(chat)
+            // Something may have been asked meanwhile.
+            guard transcripts[id] == nil else { return }
+            transcripts[id] = transcript
+            take(chat, for: id)
+        }
+    }
+
+    @concurrent nonisolated private static func read(_ chat: CoreChat) async -> Transcript { Transcript(chat) }
+
+    // MARK: Asking
+
+    func ask(_ question: Question, in tab: TabID) {
+        let id = controller.owners[tab] ?? ChatID()
+        if controller.owners[tab] == nil {
+            controller.put(SelancarCore.Chat(id: id, title: Self.title(question), startedAt: .now, updatedAt: .now))
+            controller.attach(tab, to: id)
+            transcripts[id] = Transcript()
+        }
+        controller.models[id]?.isScrolledBack = false
+        let isRunning = transcripts[id]?.isWorking == true
+        if isRunning, transcripts[id]?.question != nil {
+            // Words instead of a yes: not like this, but in another way.
+            answer(.dontAllow, for: id)
+        }
+        let names = question.tabs.compactMap { shell.store.tabs[$0]?.displayTitle }
+        if !isRunning {
+            transcripts[id, default: Transcript()].expect(question.text, tabs: names, files: question.drafts.map(\.name))
+            show(id)
+        }
+        let before = sending[id]
+        sending[id] = Task {
+            await before?.value
+            do {
+                try await send(question, to: id, from: tab, isRunning: isRunning)
+            } catch is CancellationError {
+                transcripts[id]?.fail(.stopped, [])
+                show(id)
+            } catch let error as NobodyThere {
+                transcripts[id]?.fail(.failed(error.words), [.settings])
+                show(id)
+            } catch {
+                transcripts[id]?.fail(.failed(AICenter.words(error)), [.tryAgain, .otherAI])
+                show(id)
+            }
+        }
+    }
+
+    private struct NobodyThere: Error { var words: String }
+
+    private func send(_ question: Question, to id: ChatID, from tab: TabID, isRunning: Bool) async throws {
+        let engine = try await center.open()
+        try Task.checkCancellation()
+        let core: String
+        if let known = coreIDs[id] {
+            core = known
+        } else {
+            var ai = question.ai ?? center.defaultChoice
+            if ai == nil || center.source(of: ai!)?.isReady != true {
+                await center.look()
+                ai = question.ai ?? center.defaultChoice
+            }
+            guard let ai else {
+                throw NobodyThere(
+                    words:
+                        "No AI is ready yet. Install and sign in to Claude Code, Codex or OpenCode, or add a model in Settings.")
+            }
+            try Task.checkCancellation()
+            core = try await engine.newChat(ai: ai, mode: question.mode)
+            connect(id, core)
+            controller.models[id]?.ai = ai
+            if !question.fullAccess.isEmpty { giveFullAccess(question.fullAccess, for: id) }
+        }
+        hands.begin(core, in: tab, watches: shell.store.models[tab]?.place.view != .page)
+
+        var shared: [TabFacts] = []
+        for tab in question.tabs { if let facts = try? await hands.tabFacts(tab) { shared.append(facts) } }
+        if !shared.isEmpty { try await engine.shareTabs(chat: core, tabs: shared) }
+        var attachments: [Attachment] = []
+        for draft in question.drafts where draft.problem == nil {
+            attachments.append(try await engine.attach(chat: core, attachment: Attachments.forCore(draft)))
+        }
+        try Task.checkCancellation()
+        try await engine.send(
+            chat: core, text: question.text, attachments: attachments, delivery: question.waits ? .whenDone : .nextStep)
+        if infos[id] == nil { await refresh(id) }
+    }
+
+    private static func title(_ question: Question) -> String {
+        let line =
+            question.text.split(whereSeparator: \.isNewline).first.map(String.init) ?? question.drafts.first?.name ?? "Chat"
+        let title = line.prefix(1).uppercased() + line.dropFirst()
+        return title.count > 60 ? title.prefix(59) + "…" : title
+    }
+
+    /// The group of the task has little room.
+    func shortName(of core: String) -> String {
+        let title = app(core).flatMap { controller.models[$0]?.title } ?? "AI"
+        guard title.count > 24 else { return title }
+        let words = title.prefix(24).split(separator: " ")
+        return words.dropLast(words.count > 1 ? 1 : 0).joined(separator: " ")
+    }
+
+    // MARK: While it works
+
+    func stop(_ id: ChatID) {
+        sending[id]?.cancel()
+        if let core = coreIDs[id] { center.engine?.stop(chat: core) }
+    }
+
+    func stopAll() { for (id, transcript) in transcripts where transcript.isWorking { stop(id) } }
+
+    /// The person clicked or typed where AI works.
+    func pause(_ core: String) {
+        guard isWorking(core), !isPaused(core) else { return }
+        center.engine?.pause(chat: core)
+    }
+
+    func goOn(_ id: ChatID) {
+        guard let core = coreIDs[id] else { return }
+        if transcripts[id]?.isPaused == true { return center.engine?.unpause(chat: core) ?? () }
+        run(id) { try await $0.goOn(chat: core) }
+    }
+
+    func answer(_ choice: Choice, for id: ChatID) {
+        guard let core = coreIDs[id], let question = transcripts[id]?.question else { return }
+        _ = center.engine?.answer(chat: core, question: question.id, choice: choice)
+    }
+
+    /// - Parameter title: As it stands on the button.
+    func answer(_ title: String, for id: ChatID) {
+        guard let choice = transcripts[id]?.question?.choices.first(where: { Transcript.title($0) == title }) else { return }
+        answer(choice, for: id)
+    }
+
+    // MARK: Again
+
+    func tryAgain(_ id: ChatID, with ai: AiChoice? = nil) {
+        guard let core = coreIDs[id], let question = transcripts[id]?.lastQuestion else {
+            // It never got to the core, so it is asked anew.
+            guard let tab = controller.owners.first(where: { $0.value == id })?.key,
+                case .question(let text) = controller.book[id]?.entries.last(where: {
+                    if case .question = $0.content { true } else { false }
+                })?.content
+            else { return }
+            return ask(Question(text: text, ai: ai), in: tab)
+        }
+        restart(id, question)
+        run(id) { try await $0.tryAgain(chat: core, ai: ai) }
+    }
+
+    func edit(_ id: ChatID, _ text: String) {
+        guard let core = coreIDs[id] else { return }
+        restart(id, text)
+        run(id) { try await $0.editLast(chat: core, text: text) }
+    }
+
+    private func restart(_ id: ChatID, _ question: String) {
+        transcripts[id]?.rewind()
+        transcripts[id]?.expect(question, tabs: [], files: [])
+        show(id)
+    }
+
+    /// Something that can fail, with the reason in the chat.
+    private func run(_ id: ChatID, _ body: @escaping (Engine) async throws -> Void) {
+        Task {
+            do {
+                try await body(try await center.open())
+            } catch {
+                transcripts[id]?.fail(.failed(AICenter.words(error)), [.tryAgain, .otherAI])
+                show(id)
+            }
+        }
+    }
+
+    // MARK: The chat itself
+
+    func setAI(_ ai: AiChoice, for id: ChatID) {
+        controller.models[id]?.ai = ai
+        guard let core = coreIDs[id] else { return }
+        Task { try? await center.engine?.setAi(chat: core, ai: ai) }
+    }
+
+    /// Earlier messages stayed on this Mac so far, and would now go online.
+    func sendsOnline(_ ai: AiChoice, for id: ChatID) async -> Bool {
+        guard let core = coreIDs[id] else { return false }
+        return (try? await center.engine?.sendsChatOnline(chat: core, ai: ai)) ?? false
+    }
+
+    func setMode(_ mode: Mode, for id: ChatID) {
+        controller.models[id]?.mode = mode
+        controller.models[id]?.fullAccess = nil
+        guard let core = coreIDs[id] else { return }
+        Task { try? await center.engine?.setMode(chat: core, mode: mode) }
+    }
+
+    func giveFullAccess(_ sites: [String], for id: ChatID) {
+        guard let core = coreIDs[id] else { return }
+        run(id) { try await $0.giveFullAccess(chat: core, sites: sites) }
+    }
+
+    func rename(_ id: ChatID, _ title: String) {
+        guard let core = coreIDs[id] else { return }
+        Task { try? await center.engine?.renameChat(chat: core, title: title) }
+    }
+
+    func delete(_ id: ChatID) {
+        sending[id]?.cancel()
+        sending[id] = nil
+        transcripts[id] = nil
+        infos[id] = nil
+        guard let core = coreIDs.removeValue(forKey: id) else { return }
+        appIDs[core] = nil
+        hands.forget(core)
+        Task { try? await center.engine?.deleteChat(chat: core) }
+    }
+
+    func activity(_ id: ChatID) async -> [CoreStep] {
+        guard let core = coreIDs[id], let engine = try? await center.open() else { return [] }
+        return (try? await engine.activity(chat: core)) ?? []
+    }
+
+    func undo(_ step: String, in id: ChatID) {
+        guard let core = coreIDs[id] else { return }
+        Task {
+            do { try await center.engine?.undo(chat: core, step: step) } catch {
+                shell.notify(Notice(text: "This can no longer be undone"))
+            }
+        }
+    }
+
+    func undoAll(_ id: ChatID) async -> Int {
+        guard let core = coreIDs[id] else { return 0 }
+        return Int((try? await center.engine?.undoAll(chat: core)) ?? 0)
+    }
+
+    func didClose(_ tab: TabID) {
+        hands.didClose(tab)
+        for (id, info) in infos where info.sharedTabs.contains(tab.text) || info.aiTabs.contains(tab.text) {
+            guard let core = coreIDs[id] else { continue }
+            Task { try? await center.engine?.unshareTab(chat: core, tab: tab.text) }
+        }
+    }
+
+    func question(of id: ChatID) -> CoreQuestion? { transcripts[id]?.question }
+    func isRunning(_ id: ChatID) -> Bool { transcripts[id]?.isWorking ?? false }
+
+    // MARK: Hearing
+
+    private func heard(_ core: String, _ events: [ChatEvent]) {
+        guard let id = appIDs[core], transcripts[id] != nil else { return }
+        var needsReading = false, isOver = false
+        for event in events {
+            if transcripts[id]?.apply(event) == false { needsReading = true }
+            switch event {
+            case .changed: needsReading = true
+            case .usage(let usage): if let ai = infos[id]?.ai ?? controller.models[id]?.ai { center.take(usage, for: ai) }
+            case .notSent(let texts): controller.giveBack(texts, to: id)
+            case .ended(_, let ending):
+                isOver = true
+                hands.didEnd(core)
+                controller.didEnd(id, ending)
+            case .question(let question): controller.didAsk(id, question)
+            default: break
+            }
+        }
+        show(id)
+        controller.showPlace(of: core)
+        if needsReading || isOver { Task { await refresh(id) } }
+    }
+
+    /// The title, the AI and the permissions. After an answer also the words, in case one was missed.
+    private func refresh(_ id: ChatID) async {
+        guard let core = coreIDs[id], let engine = center.engine, let chat = try? await engine.chat(chat: core) else { return }
+        take(chat, for: id)
+    }
+
+    private func take(_ chat: CoreChat, for id: ChatID) {
+        infos[id] = chat
+        if let model = controller.models[id] {
+            if model.ai != chat.ai { model.ai = chat.ai }
+            if model.mode != chat.mode { model.mode = chat.mode }
+            if model.fullAccess != chat.fullAccess { model.fullAccess = chat.fullAccess }
+            let tabs = chat.aiTabs.compactMap(TabID.init(text:))
+            if model.openedTabs != tabs { model.openedTabs = tabs }
+        }
+        // While words arrive, the events are newer than this.
+        if !chat.working, transcripts[id]?.isWorking == false, transcripts[id]?.isExpecting == false {
+            transcripts[id] = transcripts[id]?.renewed(from: chat)
+        }
+        show(id)
+    }
+
+    private func show(_ id: ChatID) {
+        guard let transcript = transcripts[id] else { return }
+        let info = infos[id]
+        let asked = transcript.messages.last { $0.author == .person }.map { Self.date($0.at) } ?? .now
+        let title = info?.title.isEmpty == false ? info!.title : controller.book[id]?.title ?? "Chat"
+        controller.models[id]?.setPaused(transcript.isPaused)
+        controller.put(
+            SelancarCore.Chat(
+                id: id, title: title, entries: transcript.entries, status: transcript.words,
+                startedAt: transcript.isExpecting ? controller.book[id]?.startedAt ?? .now : asked,
+                updatedAt: transcript.isWorking ? .now : info.map { Self.date($0.updatedAt) } ?? .now,
+                waiting: info?.waiting ?? []))
+    }
+
+    private static func date(_ seconds: UInt64) -> Date { Date(timeIntervalSince1970: TimeInterval(seconds)) }
+}

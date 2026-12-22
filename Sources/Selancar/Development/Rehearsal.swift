@@ -50,7 +50,12 @@ enum Rehearsal {
             window.center()
         case "open": if let url = URL(string: value) { shell.store.open(url, from: .keyboard) }
         case "ask": shell.ask(value)
-        case "list": shell.togglePicker(value == "providers" ? .providers : .tabs)
+        case "list":
+            let kinds: [String: PickerModel.Kind] = ["providers": .providers, "permission": .permission, "add": .add]
+            shell.togglePicker(kinds[value] ?? .tabs)
+        // What the person answers on a card, by the words on the button.
+        case "answer": if let chat = shell.chat { shell.chats?.answer(value, for: chat.id) }
+        case "add": shell.add(files: value.split(separator: ",").map { URL(fileURLWithPath: String($0)) })
         case "space": MotionBench.key(" ", code: 49, modifiers: [], in: window)
         // Everything, nothing, or a list: "chat browsing".
         case "ai":
@@ -139,6 +144,8 @@ enum Rehearsal {
             shot.arguments = ["-x", "-o", "-l\(window.windowNumber)", value]
             try? shot.run()
             while shot.isRunning { await pause(0.02) }
+        case "models":
+            for row in shell.picker.models { print(row.id, row.source?.models.count ?? 0, row.kind) }
         case "print":
             print(
                 "view \(shell.view), tabs \(shell.store.tabs.tabs.count), panel \(shell.isAssistantOpen), focus",
@@ -152,7 +159,8 @@ enum Rehearsal {
                 for child in layer.sublayers ?? [] { walk(child, path) }
             }
             if let layer = window.contentView?.superview?.layer { walk(layer, "") }
-        case "quit": NSApp.terminate(nil)
+        // Not from inside a task: the app waits for others of them while it ends.
+        case "quit": RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } }
         default: print("Unknown step: \(name)")
         }
     }

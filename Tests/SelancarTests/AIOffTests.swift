@@ -19,7 +19,9 @@ struct AIOffTests {
         _ = BrowserApplication.shared
         let motion = MotionSettings()
         motion.override(.reduced)
-        shell = ShellModel(store: BrowserStore(engine: BlankEngine(), motion: motion), motion: motion)
+        shell = ShellModel(
+            store: BrowserStore(engine: BlankEngine(), motion: motion), motion: motion,
+            aiHome: .temporary(api: PretendAI.shared.api))
         window = BrowserWindow(shell: shell)
         menu = MainMenu(shell: shell)
         shell.openSetup = { [weak window] in window?.showSetup() }
@@ -104,7 +106,8 @@ struct AIOffTests {
         #expect(DemoAssistant.madeCount == made, "no AI object may be created")
     }
 
-    @Test func `turning AI off while it answers removes it at once, and on again it comes back`() async {
+    @Test func `turning AI off while it answers removes it at once, and on again it comes back`() async throws {
+        try await PretendAI.shared.will(.endless)
         shell.ai.set(.all)
         shell.ask("Show me how waves form")
         try? await Task.sleep(for: .milliseconds(200))
@@ -113,6 +116,7 @@ struct AIOffTests {
         #expect(shell.view == .start && shell.chats == nil)
         for (place, items) in await aiItems() { #expect(items.isEmpty, "\(place): \(items)") }
         shell.ai.set(.all)
+        for _ in 0..<200 where shell.chats?.recentChats.isEmpty != false { try? await Task.sleep(for: .milliseconds(20)) }
         #expect(shell.chats?.recentChats.first?.title == "Show me how waves form", "the chat was kept")
         #expect(shell.chats?.recentChats.first?.isRunning == false, "and does not go on by itself")
     }

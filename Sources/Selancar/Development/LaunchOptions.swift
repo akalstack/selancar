@@ -11,6 +11,13 @@ enum LaunchOptions {
         arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
     }
 
+    /// Addresses to open. One after an option belongs to that option.
+    static var pages: [String] {
+        arguments.indices.dropFirst().filter { arguments[$0].hasPrefix("http") && !arguments[$0 - 1].hasPrefix("--") }.map {
+            arguments[$0]
+        }
+    }
+
     /// These runs begin with default choices and leave the person's own alone.
     static var usesScratch: Bool { has("--bench") || has("--steps") || has("--scratch") }
 
@@ -21,6 +28,15 @@ enum LaunchOptions {
 
     /// To see the greetings of other times of the day.
     static let hour = value(after: "--hour").flatMap { Int($0) }
+
+    /// The real AI, unless a run asks for the demo. Measuring always uses the demo, so every run is the same.
+    static var aiHome: AICenter.Home? {
+        if let api = value(after: "--ai-api") { return .temporary(api: api) }
+        if has("--demo") || has("--bench") { return nil }
+        // Runs that leave nothing behind also keep no chats.
+        if usesScratch { return has("--ai") ? .temporary() : nil }
+        return .ofThePerson
+    }
 
     static func makeAssistant() -> any Assistant {
         guard let pages = localPages else { return DemoAssistant() }

@@ -3,6 +3,13 @@ import Foundation
 public struct TabID: Hashable, Sendable, Codable {
     let rawValue: UUID
     public init() { rawValue = UUID() }
+
+    /// How the AI core names it.
+    public var text: String { rawValue.uuidString }
+    public init?(text: String) {
+        guard let value = UUID(uuidString: text) else { return nil }
+        rawValue = value
+    }
 }
 
 public struct BrowserTab: Identifiable, Equatable, Sendable, Codable {

@@ -12,6 +12,10 @@ final class InputTextView: NSTextView {
     /// Returns true when it used the key.
     var command: (Selector) -> Bool = { _ in false }
 
+    /// Whether files and long texts are taken as cards.
+    var takesFiles: () -> Bool = { false }
+    var tookFiles: ([Draft]) -> Void = { _ in }
+
     static let lineHeight: CGFloat = 20
 
     static func make() -> InputTextView {
@@ -108,6 +112,27 @@ final class InputTextView: NSTextView {
     override func doCommand(by selector: Selector) {
         if !command(selector) { super.doCommand(by: selector) }
     }
+
+    // MARK: Files, pictures and long texts
+
+    override var readablePasteboardTypes: [NSPasteboard.PasteboardType] {
+        super.readablePasteboardTypes + (takesFiles() ? [.fileURL, .png, .tiff] : [])
+    }
+
+    override func paste(_ sender: Any?) {
+        let board = NSPasteboard.general
+        guard takesFiles() else { return pasteAsPlainText(sender) }
+        if Attachments.hasFiles(board) {
+            Task { tookFiles(await Attachments.drafts(from: board)) }
+        } else if let text = board.string(forType: .string), Attachments.isLong(text) {
+            tookFiles([Attachments.draft(ofText: text)])
+        } else {
+            pasteAsPlainText(sender)
+        }
+    }
+
+    /// The stage takes files for the whole input. Here only text is dropped.
+    override var acceptableDragTypes: [NSPasteboard.PasteboardType] { [.string] }
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)

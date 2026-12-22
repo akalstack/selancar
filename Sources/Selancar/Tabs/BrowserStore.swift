@@ -93,6 +93,10 @@ final class BrowserStore {
     @ObservationIgnored var didClose: (TabID) -> Void = { _ in }
     /// The same tab is in view, but other pages are beside it.
     @ObservationIgnored var splitChanged: (ActionOrigin) -> Void = { _ in }
+    /// AI works in the tab that opens another one. The new one then stays behind.
+    @ObservationIgnored var selectionMenu: () -> [NSMenuItem] = { [] }
+    @ObservationIgnored var keepsBehind: (TabID) -> Bool = { _ in false }
+    @ObservationIgnored var didOpen: (TabID, _ opener: TabID) -> Void = { _, _ in }
     /// A link asked for split view.
     @ObservationIgnored var openBeside: (TabID, _ page: TabID) -> Void = { _, _ in }
     @ObservationIgnored weak var linkCatcher: (any PageLinkCatcher)?
@@ -142,10 +146,12 @@ final class BrowserStore {
 
     @discardableResult
     func open(
-        _ url: URL, activate: Bool = true, opener: TabID? = nil, from origin: ActionOrigin
+        _ url: URL, activate: Bool = true, opener: TabID? = nil, from origin: ActionOrigin,
+        prepare: (TabID, any PageEngine) -> Void = { _, _ in }
     ) -> TabID {
         let page = engine.makePage()
         let id = add(page, url: url, opener: opener, activate: activate, from: origin)
+        prepare(id, page)
         page.load(url)
         return id
     }
@@ -173,7 +179,8 @@ final class BrowserStore {
     }
 
     /// Gives a tab a page. A tab that begins again gets a new one, without the old page's history.
-    func load(_ url: URL, in id: TabID, fresh: Bool = false) {
+    /// - Parameter prepare: Runs before the page loads.
+    func load(_ url: URL, in id: TabID, fresh: Bool = false, prepare: (any PageEngine) -> Void = { _ in }) {
         guard let model = models[id] else { return }
         if fresh { removePage(of: id) }
         if model.page == nil {
@@ -182,8 +189,12 @@ final class BrowserStore {
             page.linkCatcher = linkCatcher
             model.page = PageModel(engine: page)
         }
+        if let engine = model.page?.engine { prepare(engine) }
         model.page?.engine.load(url)
     }
+
+    /// Some page that is open.
+    var anyPage: (any PageEngine)? { (activePage ?? models.values.lazy.compactMap(\.page).first)?.engine }
 
     /// A pinned site that loads when it is first looked at.
     func addSleeping(_ url: URL, title: String, asApp: Bool = true) {
@@ -281,6 +292,16 @@ final class BrowserStore {
         }
         // The others load when they are looked at.
         if tabs.activeID != before || ids.contains(where: { $0 == tabs.activeID }) { didChangeView() }
+    }
+
+    /// Undoes one closing, also when more was closed since. The tab in view stays.
+    func reopen(_ ids: Set<TabID>) -> Bool {
+        let back = change(.neighbors, from: .pointer, glides: false) {
+            let back = tabs.reopen(ids)
+            for id in back { models[id] = TabModel(id: id, place: .page) }
+            return back
+        }
+        return !back.isEmpty
     }
 
     // MARK: Selecting and moving
@@ -438,9 +459,16 @@ extension BrowserStore: PageEngineDelegate {
     func page(_ page: any PageEngine, didOpen newPage: any PageEngine, placement: LinkPlacement) {
         let opener = id(of: page)
         let source = opener.map { TabOrigin(tab: $0, url: page.state.url, title: page.state.title) }
+        let isBehind = opener.map(keepsBehind) ?? false
         let id = add(
-            newPage, url: newPage.state.url, opener: opener, source: source, activate: placement == .foreground, from: .pointer)
-        if placement == .beside, let opener { openBeside(id, opener) }
+            newPage, url: newPage.state.url, opener: opener, source: source, activate: placement == .foreground && !isBehind,
+            from: .pointer)
+        if let opener { didOpen(id, opener) }
+        if placement == .beside, !isBehind, let opener { openBeside(id, opener) }
+    }
+
+    func menuForSelection(in page: any PageEngine) -> [NSMenuItem] {
+        id(of: page) == tabs.activeID ? selectionMenu() : []
     }
 
     func pageDidClose(_ page: any PageEngine) {

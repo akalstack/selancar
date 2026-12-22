@@ -530,7 +530,33 @@ fn pages_cannot_leave_or_save_files_by_themselves() {
         assert_ne!(check(PageEvent::Downloads { url: "https://mail.com/a".into(), name: "a.dmg".into() }), Verdict::Allow);
         assert!(denied(&check(PageEvent::WantsMore { what: "camera".into() })));
         assert!(denied(&check(PageEvent::GoesTo { url: "facetime://x".into(), signed_in: false })));
+        for question in ["Delete 3 messages?", "Are you sure?", "Weiter?"] {
+            assert_ne!(check(PageEvent::Asks { question: question.into() }), Verdict::Allow);
+        }
     }
+}
+
+#[test]
+fn a_yes_to_delete_covers_the_question_of_the_page_about_it() {
+    let g = gate(Mode::Auto);
+    let from = tab("https://mail.com");
+    let once = [Need::Important(Important::Delete, "mail.com".into())];
+    let check = |question: &str| {
+        let event = PageEvent::Asks { question: question.into() };
+        g.check(&needs_of_event(&event, &from, &g), &Rules::default(), &once, NOW)
+    };
+    assert_eq!(check("Delete 3 messages?"), Verdict::Allow);
+    assert_ne!(check("Delete your account?"), Verdict::Allow);
+    assert_ne!(check("Pay 20 EUR now?"), Verdict::Allow);
+}
+
+#[test]
+fn a_tab_that_the_page_opened_belongs_to_the_task() {
+    let mut g = gate(Mode::Auto);
+    let new = TabFacts { id: "new".into(), url: "https://shop.com/cart".into(), ..Default::default() };
+    assert!(!g.can_see(&new));
+    g.learned(&click(), &Outcome { opened: Some(new.clone()), ..Default::default() });
+    assert!(g.can_see(&new));
 }
 
 #[test]

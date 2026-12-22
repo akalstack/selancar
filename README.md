@@ -4,7 +4,7 @@ An open source browser for Mac, by akalstack.
 
 Selancar is at an early stage. What you find here is **Stage 0A** and **Stage 0C**: the native interface, its motion, and the chat with a pretend AI. It browses real sites through the WebKit that comes with macOS. That engine is temporary: the plan is to replace it with Selancar's own Chromium in Stage 0B. The [complete plan](docs/PLAN.md) says what comes when, and the findings of [Stage 0A](docs/stage-0a-findings.md) and [Stage 0C](docs/stage-0c-findings.md) say what works, what was measured and what was not tested.
 
-**Not ready for daily use.** Nothing is saved: cookies, sign-ins and tabs are gone when you quit. AI is a demo with prepared answers and is not connected to any service.
+**Not ready for daily use.** Nothing is saved: cookies, sign-ins and tabs are gone when you quit. AI answers with Claude Code, Codex or OpenCode if they are installed, or with a local model or API you add in Settings.
 
 ## Run it
 

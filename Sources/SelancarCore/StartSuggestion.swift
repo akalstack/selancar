@@ -16,11 +16,16 @@ public struct StartSuggestion: Equatable, Sendable, Identifiable {
 
     public static let limit = 3
 
+    /// Something to begin with, when nothing is open yet.
+    public static let first = ["What can you do in this browser?", "Help me plan a weekend by the sea", "Make Selancar dark"]
+
     /// - Parameters:
     ///   - tabs: Open tabs that show a page.
     ///   - chats: Newest first, without the ones a tab still shows.
     ///   - samples: Fill what is left.
-    public static func make(tabs: [BrowserTab], chats: [(id: ChatID, title: String)], samples: [String]) -> [StartSuggestion] {
+    public static func make(tabs: [BrowserTab], chats: [(id: ChatID, title: String)], samples: [String], areDemo: Bool = true)
+        -> [StartSuggestion]
+    {
         var result: [StartSuggestion] = []
         let pages = tabs.filter { $0.url?.host() != nil }
 
@@ -41,7 +46,7 @@ public struct StartSuggestion: Equatable, Sendable, Identifiable {
         }
         let known = Set(chats.map(\.title))
         for sample in samples where !known.contains(sample) {
-            result.append(StartSuggestion(title: sample, action: .ask(sample, sharing: []), isSample: true))
+            result.append(StartSuggestion(title: sample, action: .ask(sample, sharing: []), isSample: areDemo))
         }
         return Array(result.prefix(limit))
     }

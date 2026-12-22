@@ -1,0 +1,357 @@
+import SelancarAI
+import SelancarCore
+import SwiftUI
+
+/// Everything about AI in one place: the switches, who can answer, and what it may do.
+struct AISettingsView: View {
+    let shell: ShellModel
+
+    var body: some View {
+        // The one place where AI is still named when it is off: here it can be turned on again.
+        Section {
+            AISwitches(ai: shell.ai)
+        } footer: {
+            Text("On means ready, not running. AI starts with the first question.").modifier(SettingsFooter())
+        }
+        if let center = shell.center {
+            WhoAnswers(center: center)
+            NewChats(center: center)
+            Permissions(center: center, shell: shell)
+        }
+    }
+}
+
+private struct WhoAnswers: View {
+    let center: AICenter
+    @State private var isAdding = false
+
+    var body: some View {
+        Section {
+            ForEach(center.sources.filter { $0.provider != .other }) { row($0) }
+            if center.sources.allSatisfy({ $0.provider == .other }) {
+                Text(center.failure ?? "Looking for AI apps on this Mac…").foregroundStyle(.secondary)
+            }
+        } header: {
+            HStack {
+                Text("AI apps on this Mac")
+                Spacer()
+                if center.looking.isEmpty {
+                    Button("Look Again") { Task { await center.look() } }.buttonStyle(.link).font(.callout)
+                } else {
+                    ProgressView().controlSize(.small)
+                }
+            }
+        } footer: {
+            Text("Selancar uses the login and plan these apps already have. It never sees their passwords.")
+                .modifier(SettingsFooter())
+        }
+        .task { await center.look() }
+        Section {
+            ForEach(center.sources.filter { $0.provider == .other }) { source in
+                LabeledContent {
+                    Button("Remove") { if let id = source.connection { Task { await center.removeAPI(id) } } }
+                } label: {
+                    Text(source.name)
+                    Text(details(source)).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            LabeledContent {
+                Button("Add a Model…") { isAdding = true }
+            } label: {
+                Text("Local model or API")
+                Text("Ollama, LM Studio, OpenAI, Anthropic and others").font(.caption).foregroundStyle(.secondary)
+            }
+        } header: {
+            Text("Added models")
+        } footer: {
+            Text("Keys are kept in the Mac's Keychain.").modifier(SettingsFooter())
+        }
+        .sheet(isPresented: $isAdding) { AddModel(center: center) { isAdding = false } }
+    }
+
+    private func details(_ source: AISource) -> String {
+        let models = source.models.count == 1 ? source.models[0].name : "\(source.models.count) models"
+        return [models, source.place, source.models.allSatisfy(\.canAct) ? nil : "some only read"].compactMap { $0 }
+            .joined(separator: ", ")
+    }
+
+    private func row(_ source: AISource) -> some View {
+        LabeledContent {
+            HStack(spacing: 8) {
+                if source.isReady {
+                    Text("Ready").foregroundStyle(.secondary)
+                } else if center.looking.contains(source.id) {
+                    ProgressView().controlSize(.small)
+                }
+                Menu {
+                    Button("Add Another Login…") { addLogin(source.provider) }
+                    if let login = source.connection {
+                        Button("Remove This Login") { Task { await center.removeLogin(login) } }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel("More for \(source.name)")
+            }
+        } label: {
+            HStack(spacing: 10) {
+                ProviderIcon(provider: source.provider, size: 16).frame(width: 20)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(source.name)
+                    let detail =
+                        source.isReady ? AIList.usage(of: source) ?? source.version.map { "Version \($0)" } : source.problem
+                    if let detail {
+                        Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Another account of the same app lives in a settings folder of its own.
+    private func addLogin(_ provider: AIProvider) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.showsHiddenFiles = true
+        panel.message = "Choose the settings folder of the other \(provider.title) login."
+        panel.prompt = "Use This Login"
+        guard panel.runModal() == .OK, let folder = panel.url else { return }
+        let name = "\(provider.title) (\(folder.lastPathComponent.trimmingCharacters(in: ["."])))"
+        Task {
+            do {
+                try await center.addLogin(provider, name: name, folder: folder)
+            } catch {
+                let alert = NSAlert()
+                alert.messageText = "This login cannot be used"
+                alert.informativeText = AICenter.words(error)
+                alert.runModal()
+            }
+        }
+    }
+}
+
+private struct NewChats: View {
+    let center: AICenter
+
+    var body: some View {
+        Section("New chats") {
+            Picker(
+                "Who answers",
+                selection: Binding(
+                    get: {
+                        center.defaultChoice.map {
+                            AIChoice(kind: $0.kind, connection: $0.connection, model: $0.model, effort: nil, fast: false)
+                        }
+                    },
+                    set: { choice in center.changeSettings { $0.defaultAi = choice } })
+            ) {
+                if center.defaultChoice == nil { Text("Nobody is ready").tag(nil as AIChoice?) }
+                ForEach(center.sources.filter(\.isReady)) { source in
+                    if source.provider != .other { Text(source.name).tag(center.choice(for: source) as AIChoice?) }
+                    ForEach(source.models) { model in
+                        Text("\(source.name) · \(source.title(of: model))").tag(
+                            center.choice(for: source, model: model) as AIChoice?)
+                    }
+                }
+            }
+            Picker(
+                "What it may do",
+                selection: Binding(
+                    get: { Permission(center.settings?.defaultMode ?? .auto) },
+                    set: { choice in if let mode = choice.mode { center.changeSettings { $0.defaultMode = mode } } })
+            ) {
+                // Full access is only ever given to one task.
+                ForEach(Permission.allCases.filter { $0 != .fullAccess }, id: \.self) { Text($0.title).tag($0) }
+            }
+        }
+    }
+}
+
+private struct Permissions: View {
+    let center: AICenter
+    let shell: ShellModel
+    @State private var isDeleting = false
+
+    var body: some View {
+        let sites = center.settings?.alwaysAllowedSites ?? []
+        Section {
+            SwitchRow(
+                title: "Search my history", detail: "AI asks the first time it needs it",
+                isOn: center.settings?.historyAllowed ?? false
+            ) { isOn in center.changeSettings { $0.historyAllowed = isOn } }
+            ForEach(sites, id: \.self) { site in
+                LabeledContent(site) {
+                    Button("Remove") { center.changeSettings { $0.alwaysAllowedSites.removeAll { $0 == site } } }
+                        .accessibilityLabel("Remove \(site)")
+                }
+            }
+            if sites.isEmpty { Text("No site is always allowed").foregroundStyle(.secondary) }
+        } header: {
+            Text("What AI may do without asking")
+        } footer: {
+            Text("Sites come here when you choose “Always on this site”. Buying, sending and deleting still ask.")
+                .modifier(SettingsFooter())
+        }
+        Section {
+            LabeledContent("Chats on this Mac") {
+                Button("Delete All…", role: .destructive) { isDeleting = true }
+            }
+        }
+        .confirmationDialog("Delete all chats?", isPresented: $isDeleting) {
+            Button("Delete All Chats", role: .destructive) { shell.chats?.deleteAll() }
+        } message: {
+            Text("This cannot be undone.")
+        }
+    }
+}
+
+/// Finds local apps by itself. For the rest: a name, an address and perhaps a key. Nothing is added before it was tried.
+private struct AddModel: View {
+    let center: AICenter
+    let close: () -> Void
+    @State private var local: [LocalApp] = []
+    @State private var name = ""
+    @State private var address = ""
+    @State private var key = ""
+    @State private var report: TestReport?
+    @State private var problem: String?
+    @State private var isBusy = false
+    @State private var work: Task<Void, Never>?
+
+    private static let known = [
+        ("OpenAI", "https://api.openai.com/v1"), ("Anthropic", "https://api.anthropic.com/v1"),
+        ("OpenRouter", "https://openrouter.ai/api/v1"),
+        ("Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai"),
+    ]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Form {
+                Section {
+                    ForEach(local, id: \.address) { app in
+                        LabeledContent {
+                            Button("Use") { fill(app.name, app.address, tests: true) }
+                        } label: {
+                            Text(app.name)
+                            Text("Running on this Mac").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    LabeledContent("Online service") {
+                        Menu("Choose") {
+                            ForEach(Self.known, id: \.0) { service in
+                                Button(service.0) { fill(service.0, service.1, tests: false) }
+                            }
+                        }
+                        .fixedSize()
+                    }
+                }
+                Section {
+                    TextField("Name", text: $name, prompt: Text("My model"))
+                    TextField("Address", text: $address, prompt: Text("http://127.0.0.1:11434"))
+                    SecureField("Key", text: $key, prompt: Text("Only if it needs one"))
+                } footer: {
+                    Text(destination).modifier(SettingsFooter())
+                }
+                Section { result }
+            }
+            .formStyle(.grouped)
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) {
+                    work?.cancel(); close()
+                }.keyboardShortcut(.cancelAction)
+                if report?.problem == nil, report != nil {
+                    Button("Add", action: add).keyboardShortcut(.defaultAction)
+                } else {
+                    Button("Test", action: test).keyboardShortcut(.defaultAction).disabled(address.isEmpty || isBusy)
+                }
+            }
+            .padding(16)
+        }
+        .frame(width: 440, height: 480)
+        .task { local = await center.localApps() }
+        .onChange(of: [address, key]) {
+            report = nil
+            problem = nil
+        }
+    }
+
+    /// Said before anything is sent.
+    private var destination: String {
+        guard !address.isEmpty else { return "Your questions and what AI reads go to this address." }
+        return "Your questions and what AI reads go to: \(AICenter.place(of: address))."
+    }
+
+    @ViewBuilder private var result: some View {
+        if isBusy {
+            HStack(spacing: 10) {
+                ProgressView().controlSize(.small)
+                Text("Trying it…").foregroundStyle(.secondary)
+            }
+        } else if let problem {
+            Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warning)
+        } else if let report {
+            check("It answers", true)
+            check(report.models.count == 1 ? "1 model" : "\(report.models.count) models", true)
+            if let model = report.model {
+                check(
+                    model.canAct == false ? "\(model.id) can only read and chat" : "\(model.id) can use pages",
+                    model.canAct != false)
+                check(
+                    model.readsPictures == true ? "It reads pictures" : "It does not read pictures", model.readsPictures == true)
+            }
+        } else {
+            Text("Test checks the connection, finds the models and tries a small action.").foregroundStyle(.secondary)
+        }
+    }
+
+    private func check(_ text: String, _ isGood: Bool) -> some View {
+        Label(text, systemImage: isGood ? "checkmark" : "minus").foregroundStyle(isGood ? Theme.ink : Theme.quiet)
+    }
+
+    private func fill(_ name: String, _ address: String, tests: Bool) {
+        self.name = name
+        self.address = address
+        if tests { test() }
+    }
+
+    private func test() {
+        isBusy = true
+        problem = nil
+        report = nil
+        work = Task {
+            defer { isBusy = false }
+            do {
+                let next = try await center.testAPI(address: address, key: key.isEmpty ? nil : key)
+                guard !Task.isCancelled else { return }
+                report = next
+                problem = next.problem?.text
+            } catch {
+                problem = AICenter.words(error)
+            }
+        }
+    }
+
+    private func add() {
+        guard let report else { return }
+        Task {
+            do {
+                try await center.addAPI(
+                    name: name.isEmpty ? report.place : name, report: report, address: address, key: key.isEmpty ? nil : key)
+                close()
+            } catch {
+                self.report = nil
+                problem = AICenter.words(error)
+            }
+        }
+    }
+}
+
+/// Below a group, on the same left edge as its titles.
+struct SettingsFooter: ViewModifier {
+    func body(content: Content) -> some View {
+        content.font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}

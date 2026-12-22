@@ -129,6 +129,21 @@ public struct TabList: Equatable, Sendable {
     @discardableResult
     public mutating func reopen() -> [TabID] {
         guard let closed = recentlyClosed.popLast() else { return [] }
+        return reopen(closed)
+    }
+
+    /// Brings back tabs that were closed together, also when others were closed since. The tab in view stays.
+    public mutating func reopen(_ ids: Set<TabID>) -> [TabID] {
+        guard let index = recentlyClosed.lastIndex(where: { !ids.isDisjoint(with: $0.ids) }) else { return [] }
+        var closed = recentlyClosed.remove(at: index)
+        let view = activeID
+        closed.active = nil
+        let back = reopen(closed)
+        activeID = view ?? activeID
+        return back
+    }
+
+    private mutating func reopen(_ closed: ClosedTabs) -> [TabID] {
         for id in closed.ids where self[id] == nil { restore(id, from: closed.before) }
         let ids = closed.ids.filter { self[$0] != nil }
         // Not for tabs that closed in the background: those come back there.
@@ -330,6 +345,22 @@ public struct TabList: Equatable, Sendable {
             for index in unit.tabs.indices { unit.tabs[index] = now[unit.tabs[index].id] ?? unit.tabs[index] }
             return unit
         }
+        tree = next
+    }
+
+    /// Undoes a change that was made a while ago: everything goes back to its place then. What was closed since stays
+    /// closed, and what was opened since comes after the rest.
+    public mutating func goBack(to old: TabList) {
+        let now = Dictionary(uniqueKeysWithValues: tabs.map { ($0.id, $0) })
+        var next = old.tree
+        next.mapUnits { unit in
+            guard var left = unit.without(Set(unit.ids.filter { now[$0] == nil })) else { return nil }
+            for index in left.tabs.indices { left.tabs[index] = now[left.tabs[index].id] ?? left.tabs[index] }
+            return left
+        }
+        next.removeEmptyGroups()
+        let known = Set(old.tabs.map(\.id))
+        for tab in tabs where !known.contains(tab.id) { next.items.append(.unit(TabTree.Unit(tab))) }
         tree = next
     }
 

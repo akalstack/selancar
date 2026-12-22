@@ -45,7 +45,11 @@ final class InputBarView: SurfaceView {
         text.cursorMoved = { [unowned self] in shell.mention(mention) }
         text.focusChanged = { [unowned self] in isFocused = $0 }
         text.command = { [unowned self] in handle($0) }
+        // Files, pictures and long texts become cards.
+        text.takesFiles = { [unowned shell] in shell.center != nil && shell.ai.isOn(.chat) }
+        text.tookFiles = { [unowned shell] in shell.add($0) }
         text.setAccessibilityIdentifier("input")
+        registerForDraggedTypes([.fileURL, .png, .tiff])
         observe()
     }
 
@@ -73,7 +77,7 @@ final class InputBarView: SurfaceView {
             describe()
             _ = shell.inputRows.count
             _ = shell.ai.isOn(.chat)
-            hasCards = shell.ai.isOn(.chat) && !shell.sharedTabs.isEmpty
+            hasCards = shell.ai.isOn(.chat) && (!shell.sharedTabs.isEmpty || shell.tab?.input.drafts.isEmpty == false)
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.observe()
@@ -101,7 +105,9 @@ final class InputBarView: SurfaceView {
     private func describe() {
         let asks = shell.view != .start
         text.placeholder =
-            asks ? "Reply" : shell.ai.isOn(.chat) ? "Search, open a site or ask" : "Search or open a site"
+            asks
+            ? (shell.chat == nil ? "Ask about this page" : "Reply")
+            : shell.ai.isOn(.chat) ? "Search, open a site or ask" : "Search or open a site"
         text.setAccessibilityLabel(asks ? "Message to AI" : text.placeholder)
         let destination = asks ? nil : shell.inputDestination
         let help = destination.map { "Return: \($0.kind.title). Tab changes it." } ?? ""
@@ -149,6 +155,10 @@ final class InputBarView: SurfaceView {
         let count = shell.inputRows.count
         switch selector {
         case #selector(NSResponder.insertNewline(_:)): shell.submitInput()
+        // Option-Return.
+        case #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:))
+        where shell.view != .start && shell.chat?.isRunning == true:
+            shell.ask(text.string, waits: true)
         case #selector(NSResponder.cancelOperation(_:)): shell.escapeInput()
         case #selector(NSResponder.insertTab(_:)) where shell.view == .start && !text.string.isEmpty:
             model?.cycle(shell.destinations(for: text.string))
@@ -229,55 +239,110 @@ final class InputBarView: SurfaceView {
             with: moves ? spring : nil)
     }
 
+    // MARK: Files that are dragged here
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        guard shell.center != nil, shell.ai.isOn(.chat), Attachments.hasFiles(sender.draggingPasteboard) else { return [] }
+        isAimedAt = true
+        return .copy
+    }
+
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) { isAimedAt = false }
+    override func draggingEnded(_ sender: any NSDraggingInfo) { isAimedAt = false }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        let board = sender.draggingPasteboard, input = shell.tab?.input
+        guard Attachments.hasFiles(board) else { return false }
+        Task { shell.add(await Attachments.drafts(from: board), to: input) }
+        return true
+    }
+
+    /// The light below says that this is the place.
+    private var isAimedAt = false { didSet { energyChanged(isAimedAt ? 1 : nil); if !isAimedAt { tellEnergy() } } }
+
     override func mouseDown(with event: NSEvent) { window?.makeFirstResponder(text) }
     override func resetCursorRects() {
         addCursorRect(CGRect(x: 0, y: 0, width: bounds.width, height: text.frame.maxY), cursor: .iBeam)
     }
 }
 
-/// What a question comes with, and who answers it. Where there is little room the names go away, one after the other.
+/// What a question comes with, who answers it and what that one may do. Where there is little room the names go
+/// away, one after the other.
 private struct InputPills: View {
     let shell: ShellModel
     @Environment(MotionSettings.self) private var motion
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            pills(showsAdd: true, showsAI: true)
-            pills(showsAdd: false, showsAI: true)
-            pills(showsAdd: false, showsAI: false)
+            pills(names: 3)
+            pills(names: 2)
+            pills(names: 1)
+            pills(names: 0)
         }
         .buttonStyle(PressStyle(scale: 0.96))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .animation(motion.fade, value: shell.hasPages)
     }
 
-    private func pills(showsAdd: Bool, showsAI: Bool) -> some View {
+    /// The name of the AI goes last: it says where the words are sent.
+    private func pills(names: Int) -> some View {
         HStack(spacing: 7) {
-            // With no page open there is nothing to add.
-            if shell.hasPages {
-                AIItem(.chat, "addTabs", shell.ai) {
+            AIItem(.chat, "add", shell.ai) {
+                Button {
+                    shell.togglePicker(.add)
+                } label: {
+                    Pill(title: nil, isOpen: shell.picker.kind == .add || shell.picker.kind == .tabs) {
+                        Image(systemName: "plus").font(.system(size: 11, weight: .semibold))
+                    }
+                }
+                .help("Files, a picture or tabs for the question")
+                .accessibilityLabel("Add to the question")
+            }
+            if shell.view == .page, shell.center != nil, let input = shell.tab?.input {
+                AIItem(.chat, "thisPage", shell.ai) {
                     Button {
-                        shell.togglePicker(.tabs)
+                        input.includesPage.toggle()
                     } label: {
-                        Pill(title: showsAdd ? "Add tabs" : nil, isOpen: shell.picker.kind == .tabs) {
-                            Image(systemName: "plus").font(.system(size: 10, weight: .semibold))
+                        Pill(title: names > 2 ? "This page" : nil, isOpen: false, isOn: input.includesPage) {
+                            Image(systemName: input.includesPage ? "doc.text.fill" : "doc.text").font(
+                                .system(size: 11, weight: .medium))
                         }
                     }
-                    .help("Open tabs the question comes with")
-                    .accessibilityLabel("Add tabs")
+                    .help(
+                        input.includesPage
+                            ? "AI may read this page. Click to leave it out." : "AI does not get this page. Click to add it."
+                    )
+                    .accessibilityLabel("This page")
+                    .accessibilityValue(input.includesPage ? "Shared" : "Not shared")
                 }
-                .transition(.opacity)
             }
             AIItem(.chat, "choice", shell.ai) {
                 Button {
                     shell.togglePicker(.providers)
                 } label: {
-                    Pill(title: showsAI ? AIProvider.demo.title : nil, isOpen: shell.picker.kind == .providers) {
-                        ProviderIcon(provider: .demo, size: 14)
+                    Pill(title: names > 0 ? shell.currentAIName : nil, isOpen: shell.picker.kind == .providers) {
+                        ProviderIcon(provider: shell.currentProvider, size: 14)
                     }
                 }
                 .help("Who answers")
-                .accessibilityLabel("AI that answers: \(AIProvider.demo.title)")
+                .accessibilityLabel("AI that answers: \(shell.currentAIName)")
+            }
+            if shell.center != nil {
+                AIItem(.browsing, "permission", shell.ai) {
+                    let permission = shell.permission
+                    Button {
+                        shell.togglePicker(.permission)
+                    } label: {
+                        Pill(
+                            title: names > 1 ? permission.short : nil, isOpen: shell.picker.kind == .permission,
+                            isOn: permission == .fullAccess
+                        ) {
+                            Image(systemName: permission.symbol).font(.system(size: 11, weight: .medium))
+                        }
+                    }
+                    .help(permission.summary)
+                    .accessibilityLabel("What AI may do: \(permission.title)")
+                }
             }
         }
         .fixedSize()
@@ -287,6 +352,8 @@ private struct InputPills: View {
 private struct Pill<Icon: View>: View {
     let title: String?
     let isOpen: Bool
+    /// Something that is switched on.
+    var isOn = false
     @ViewBuilder let icon: Icon
     @State private var isHovering = false
 
@@ -294,9 +361,9 @@ private struct Pill<Icon: View>: View {
         let button = InputBarView.button(hasAI: true)
         HStack(spacing: 6) {
             icon
-            if let title { Text(title).font(.system(size: 12.5)).fixedSize() }
+            if let title { Text(title).font(.system(size: 12.5)).lineLimit(1).frame(maxWidth: 170).fixedSize() }
         }
-        .foregroundStyle(Theme.quiet)
+        .foregroundStyle(isOn ? Theme.accent : Theme.quiet)
         .padding(.horizontal, title == nil ? 0 : 10)
         .frame(minWidth: button.height).frame(height: button.height)
         .background(
@@ -308,47 +375,60 @@ private struct Pill<Icon: View>: View {
     }
 }
 
-/// The tabs that go with the question: up to three by name, more as a number.
+/// The tabs, files and pictures that go with the question. More than three tabs are one card, and what does not fit
+/// can be scrolled to.
 private struct SharedTabs: View {
     static let height: CGFloat = 28
     let shell: ShellModel
 
     var body: some View {
         let tabs = shell.sharedTabs
-        HStack(spacing: 6) {
-            if tabs.count > 3 {
-                card(title: "\(tabs.count) tabs", remove: "Remove all tabs", action: shell.removeShared) {
-                    Image(systemName: "square.on.square").font(.system(size: 11)).foregroundStyle(Theme.quiet)
-                } open: {
-                    shell.togglePicker(.tabs)
+        ScrollView(.horizontal) {
+            HStack(spacing: 6) {
+                if tabs.count > 3 {
+                    card(title: "\(tabs.count) tabs", remove: "Remove all tabs", action: shell.removeShared) {
+                        Image(systemName: "square.on.square").font(.system(size: 11)).foregroundStyle(Theme.quiet)
+                    } open: {
+                        shell.togglePicker(.tabs)
+                    }
+                } else {
+                    ForEach(tabs) { tab in
+                        card(title: tab.displayTitle, remove: "Remove \(tab.displayTitle)") {
+                            shell.toggleShared(tab.id)
+                        } icon: {
+                            TabIcon(shell: shell, id: tab.id, name: tab.url?.siteName ?? tab.title, size: 14)
+                        }
+                        .transition(.opacity)
+                    }
                 }
-            } else {
-                ForEach(tabs) { tab in
-                    card(title: tab.displayTitle, remove: "Remove \(tab.displayTitle)") {
-                        shell.toggleShared(tab.id)
+                ForEach(shell.tab?.input.drafts ?? []) { draft in
+                    let problem = shell.problem(of: draft)
+                    card(title: draft.name, note: problem, remove: "Remove \(draft.name)") {
+                        shell.remove(draft)
                     } icon: {
-                        TabIcon(shell: shell, id: tab.id, name: tab.url?.siteName ?? tab.title, size: 14)
+                        DraftIcon(draft: draft)
                     }
                     .transition(.opacity)
                 }
             }
         }
+        .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Tabs the question comes with")
+        .accessibilityLabel("What the question comes with")
         .accessibilityIdentifier(AIMark.prefix + "sharedTabs")
     }
 
     private func card(
-        title: String, remove: String, action: @escaping () -> Void, @ViewBuilder icon: () -> some View,
+        title: String, note: String? = nil, remove: String, action: @escaping () -> Void, @ViewBuilder icon: () -> some View,
         open: (() -> Void)? = nil
     ) -> some View {
-        // Its natural width, and shorter only when three of them need the room.
-        let short = title.count > 28 ? title.prefix(27).trimmingCharacters(in: .whitespaces) + "…" : title
+        let short = title.count > 26 ? title.prefix(25).trimmingCharacters(in: .whitespaces) + "…" : title
         return HStack(spacing: 6) {
             HStack(spacing: 6) {
                 icon()
-                Text(short).font(.system(size: 12)).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.tail)
+                Text(short).font(.system(size: 12)).foregroundStyle(note == nil ? Theme.ink : Theme.quiet).lineLimit(1)
+                if let note { Text(note).font(.system(size: 11)).foregroundStyle(Theme.warning).lineLimit(1) }
             }
             .contentShape(Rectangle())
             .onTapGesture { open?() }
@@ -358,7 +438,28 @@ private struct SharedTabs: View {
         }
         .padding(.leading, 8).padding(.trailing, 5).frame(height: Self.height)
         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.field).strokeBorder(Theme.hairline))
-        .help(title)
+        .help(note.map { "\(title). \($0)" } ?? title)
+        .fixedSize()
+    }
+}
+
+/// A small look at a picture, or the kind of a file.
+private struct DraftIcon: View {
+    let draft: Draft
+    @State private var picture: NSImage?
+
+    var body: some View {
+        Group {
+            if let picture {
+                Image(nsImage: picture).resizable().scaledToFill().frame(width: 18, height: 18)
+                    .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+            } else {
+                Image(systemName: draft.isPicture ? "photo" : draft.mime == "application/pdf" ? "doc.richtext" : "doc.text")
+                    .font(.system(size: 11)).foregroundStyle(Theme.quiet).frame(width: 18)
+            }
+        }
+        .accessibilityHidden(true)
+        .task { if draft.isPicture { picture = await Picture.small(draft.content) } }
     }
 }
 

@@ -1,0 +1,161 @@
+import Foundation
+import SelancarAI
+import SelancarCore
+
+/// The rows of the list of AIs. Every AI stands above its models.
+enum AIList {
+    struct Row: Identifiable, Equatable {
+        enum Kind: Equatable {
+            /// Nil is what the AI takes by itself.
+            case model(AISource.Model?)
+            /// Not ready. The row says why.
+            case problem(String)
+            case looking
+            /// Settings, to add a model.
+            case addModel
+        }
+
+        var id: String
+        var source: AISource?
+        var kind: Kind
+        /// The first row of an AI carries its name.
+        var isFirst = false
+    }
+
+    static func count(_ sources: [AISource]) -> Int { sources.reduce(0) { $0 + max(1, $1.models.count) } }
+
+    static func rows(_ sources: [AISource], isLooking: Set<String>, query: String) -> [Row] {
+        let words = query.lowercased().split(separator: " ")
+        func fits(_ source: AISource, _ model: AISource.Model) -> Bool {
+            let text = "\(source.name) \(model.name) \(model.id)".lowercased()
+            return words.allSatisfy { text.contains($0) }
+        }
+        var rows: [Row] = []
+        for source in sources {
+            var own: [Row] = []
+            if !source.isReady {
+                if words.isEmpty {
+                    let isNew = source.problem == nil || isLooking.contains(source.id) && source.version == nil
+                    own = [Row(id: source.id, source: source, kind: isNew ? .looking : .problem(source.problem ?? ""))]
+                }
+            } else {
+                if words.isEmpty, source.provider != .other {
+                    own.append(Row(id: source.id, source: source, kind: .model(nil)))
+                }
+                // Claude also lists its own default under that name.
+                own += source.models.filter { $0.id != "default" && fits(source, $0) }.map {
+                    Row(id: source.id + " " + $0.id, source: source, kind: .model($0))
+                }
+            }
+            if !own.isEmpty { own[0].isFirst = true }
+            rows += own
+        }
+        if sources.isEmpty, !isLooking.isEmpty { rows.append(Row(id: "looking", kind: .looking)) }
+        if words.isEmpty { rows.append(Row(id: "add", kind: .addModel)) }
+        return rows
+    }
+
+    /// "5 hours 32%, Week 10%", or when a used-up plan starts again.
+    static func usage(of source: AISource, now: Date = .now) -> String? {
+        if source.isUsedUp {
+            let next =
+                source.usage.filter { $0.percent >= 99 }.compactMap(\.resetsAt).max() ?? source.usage.compactMap(\.resetsAt).min()
+            return next.map { "Used up until \(when($0, now: now))" } ?? "Plan used up"
+        }
+        guard !source.usage.isEmpty else { return source.place }
+        return source.usage.prefix(2).map { "\($0.name) \(Int($0.percent.rounded()))%" }.joined(separator: ", ") + " used"
+    }
+
+    static func when(_ date: Date, now: Date = .now) -> String {
+        Calendar.current.isDate(date, inSameDayAs: now)
+            ? date.formatted(date: .omitted, time: .shortened)
+            : date.formatted(.dateTime.day().month(.abbreviated).hour().minute())
+    }
+}
+
+/// What AI may do in one chat, as the person chooses it.
+enum Permission: CaseIterable {
+    case readOnly, askBeforeActing, auto, fullAccess
+
+    init(_ mode: AIMode) {
+        self =
+            switch mode {
+            case .readOnly: .readOnly
+            case .askBeforeActing: .askBeforeActing
+            case .auto: .auto
+            }
+    }
+
+    var mode: AIMode? {
+        switch self {
+        case .readOnly: .readOnly
+        case .askBeforeActing: .askBeforeActing
+        case .auto: .auto
+        case .fullAccess: nil
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .readOnly: "Read only"
+        case .askBeforeActing: "Ask before acting"
+        case .auto: "Auto"
+        case .fullAccess: "Full access for this task"
+        }
+    }
+
+    /// On the button there is room for one or two words.
+    var short: String {
+        switch self {
+        case .readOnly: "Read only"
+        case .askBeforeActing: "Ask first"
+        case .auto: "Auto"
+        case .fullAccess: "Full access"
+        }
+    }
+
+    var summary: String {
+        switch self {
+        case .readOnly: "Reads the tabs you share. Cannot open, click or type"
+        case .askBeforeActing: "Opens and reads pages. Asks once for each site before it clicks or types"
+        case .auto: "Also clicks and types. Asks before it buys, sends, deletes and the like"
+        case .fullAccess: "Also the important steps, only on sites you choose"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .readOnly: "eye"
+        case .askBeforeActing: "hand.raised"
+        case .auto: "wand.and.sparkles"
+        case .fullAccess: "lock.open"
+        }
+    }
+}
+
+struct FullAccessDraft: Equatable {
+    var sites: [String]
+    var chosen: Set<String>
+    var typed = ""
+}
+
+/// What the "+" button offers.
+enum Addition: CaseIterable {
+    case files, picture, tabs
+
+    var title: String {
+        switch self {
+        case .files: "Files…"
+        case .picture: "Picture of this page"
+        case .tabs: "Tabs…"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .files: "paperclip"
+        case .picture: "camera.viewfinder"
+        case .tabs: "square.on.square"
+        }
+    }
+}

@@ -1,8 +1,10 @@
 import Foundation
 
 public struct ChatID: Hashable, Sendable {
-    private let rawValue = UUID()
-    public init() {}
+    public let rawValue: String
+    public init() { rawValue = UUID().uuidString }
+    /// One that is on the disk already.
+    public init(_ rawValue: String) { self.rawValue = rawValue }
 }
 
 public struct ChatEntry: Equatable, Sendable, Identifiable {
@@ -20,12 +22,49 @@ public struct ChatEntry: Equatable, Sendable, Identifiable {
         case stopped
         /// Something ended the task.
         case failed(String)
+        /// Never folded away: something in Selancar itself that was changed, with a way back.
+        case change(BrowserChange)
+        /// One quiet line, such as "Earlier messages were shortened".
+        case notice(String)
     }
+
+    /// A way on, below something that ended early.
+    public enum Offer: Equatable, Sendable { case goOn, tryAgain, otherAI, settings }
 
     public let id: Int
     public var content: Content
     /// The names of the tabs a question came with.
     public var sharedTabs: [String] = []
+    public var files: [String] = []
+    public var offers: [Offer] = []
+
+    public init(id: Int, content: Content, sharedTabs: [String] = [], files: [String] = [], offers: [Offer] = []) {
+        self.id = id
+        self.content = content
+        self.sharedTabs = sharedTabs
+        self.files = files
+        self.offers = offers
+    }
+}
+
+/// Tabs or a setting that AI changed.
+public struct BrowserChange: Equatable, Sendable {
+    /// The step it can be undone with.
+    public var step: String
+    public var title: String
+    public var before: String?
+    public var after: String?
+    public var canUndo: Bool
+    public var isUndone: Bool
+
+    public init(step: String, title: String, before: String? = nil, after: String? = nil, canUndo: Bool, isUndone: Bool = false) {
+        self.step = step
+        self.title = title
+        self.before = before
+        self.after = after
+        self.canUndo = canUndo
+        self.isUndone = isUndone
+    }
 }
 
 /// A question or an approval. The task waits for the answer.
@@ -38,13 +77,19 @@ public struct ChatRequest: Equatable, Sendable {
     public var detail: String
     /// The first one is the suggested one.
     public var options: [String]
-    public internal(set) var answer: String?
+    public var answer: String?
+    /// The tab it is about, when that is not the one in view.
+    public var tab: String?
 
-    public init(_ kind: Kind, _ text: String, detail: String = "", options: [String]) {
+    public init(
+        _ kind: Kind, _ text: String, detail: String = "", options: [String], answer: String? = nil, tab: String? = nil
+    ) {
         self.kind = kind
         self.text = text
         self.detail = detail
         self.options = options
+        self.answer = answer
+        self.tab = tab
     }
 }
 
@@ -89,6 +134,23 @@ public struct Chat: Equatable, Sendable, Identifiable {
     public private(set) var startedAt: Date
     public private(set) var updatedAt: Date
     private var nextID = 0
+    /// Messages that go out when AI is done.
+    public var waiting: [String] = []
+
+    /// One that is kept elsewhere: this is only how it looks now.
+    public init(
+        id: ChatID, title: String, entries: [ChatEntry] = [], status: String? = nil, startedAt: Date, updatedAt: Date,
+        waiting: [String] = []
+    ) {
+        self.id = id
+        self.title = title
+        self.entries = entries
+        self.status = status
+        self.startedAt = startedAt
+        self.updatedAt = updatedAt
+        self.waiting = waiting
+        nextID = (entries.map(\.id).max() ?? -1) + 1
+    }
 
     public init(id: ChatID = ChatID(), question: String, sharing tabs: [String] = [], at date: Date) {
         self.id = id
@@ -231,6 +293,16 @@ public struct ChatBook: Equatable, Sendable {
     public mutating func update(_ id: ChatID, _ body: (inout Chat) -> Void) {
         guard let index = chats.firstIndex(where: { $0.id == id }) else { return }
         body(&chats[index])
+    }
+
+    /// Adds a chat that is kept elsewhere, or takes over how it is now.
+    public mutating func put(_ chat: Chat) {
+        if let index = chats.firstIndex(where: { $0.id == chat.id }) { chats[index] = chat } else { chats.append(chat) }
+    }
+
+    public mutating func remove(_ id: ChatID) {
+        chats.removeAll { $0.id == id }
+        owners = owners.filter { $0.value != id }
     }
 
     /// A tab opened from a chat shares it.

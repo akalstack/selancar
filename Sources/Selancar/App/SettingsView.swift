@@ -35,7 +35,7 @@ struct SettingsView: View {
                 case .general: GeneralSettings(shell: shell)
                 case .tabs: TabSettings(look: shell.look)
                 case .shortcuts: ShortcutSettings(shell: shell)
-                case .ai: AISection(ai: shell.ai)
+                case .ai: AISettingsView(shell: shell)
                 }
             }
             .formStyle(.grouped)
@@ -83,7 +83,7 @@ private struct GeneralSettings: View {
                     ? "Reduce Motion is on in System Settings, so Selancar fades instead of moving."
                     : "Automatic uses full motion, and lighter effects on Intel Macs."
             )
-            .modifier(Footer())
+            .modifier(SettingsFooter())
         }
         Section {
             LabeledContent("Setup and import") { Button("Show Setup Again") { shell.openSetup() } }
@@ -115,7 +115,7 @@ private struct TabSettings: View {
             } header: {
                 Text("Sidebar")
             } footer: {
-                Text("Drag its edge to change the width. A double click brings back the usual one.").modifier(Footer())
+                Text("Drag its edge to change the width. A double click brings back the usual one.").modifier(SettingsFooter())
             }
         }
         Section {
@@ -133,7 +133,7 @@ private struct TabSettings: View {
             Text("Tidying")
         } footer: {
             Text("Nothing is closed. Pinned tabs, groups you have open and pages that play sound stay where they are.")
-                .modifier(Footer())
+                .modifier(SettingsFooter())
         }
     }
 }
@@ -271,28 +271,5 @@ private struct KeyCatcher: NSViewRepresentable {
 
     static func dismantleNSView(_ view: NSView, coordinator: Coordinator) {
         if let monitor = coordinator.monitor { NSEvent.removeMonitor(monitor) }
-    }
-}
-
-// MARK: - AI
-
-/// The one place where AI is still named when it is off: here it can be turned on again.
-private struct AISection: View {
-    let ai: AISettings
-
-    var body: some View {
-        Section {
-            AISwitches(ai: ai)
-        } footer: {
-            Text("On means ready, not running. Answers are a demo for now: no AI is connected.").modifier(Footer())
-        }
-    }
-}
-
-/// Below a group, on the same left edge as its titles.
-private struct Footer: ViewModifier {
-    func body(content: Content) -> some View {
-        content.font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

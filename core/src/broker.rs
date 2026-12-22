@@ -246,6 +246,10 @@ impl ChatState {
     }
 
     pub fn status(&self, status: Status) {
+        // What still ends while the person is in control must not look like work.
+        if status != Status::Paused && *self.paused.borrow() {
+            return;
+        }
         self.emit(ChatEvent::Status { status });
     }
 
@@ -478,6 +482,7 @@ impl ChatState {
         facts.changes = match event {
             PageEvent::GoesTo { url, .. } => vec![tools::clip(&url, 300)],
             PageEvent::Downloads { name, .. } => vec![format!("File: {}", tools::clip(&tools::visible(&name), 120))],
+            PageEvent::Asks { question } => vec![format!("The page asks: “{}”", tools::clip(&tools::visible(&question), 300))],
             PageEvent::WantsMore { .. } => vec![],
         };
         tokio::select! {
@@ -537,6 +542,12 @@ impl ChatState {
                 text.push(format!("Done. Tab {n} now shows {}", tools::clip(&tab.url, 300)));
             }
             None => {}
+        }
+        if let Some(tab) = &outcome.opened {
+            let mut numbers = lock(&self.numbers);
+            let n = numbers.tab_number(&tab.id);
+            numbers.current = Some(tab.id.clone());
+            text.push(format!("It opened a new tab, {n}, with {}", tools::clip(&tab.url, 300)));
         }
         if matches!(action, BrowserAction::FindTabs { .. }) {
             text.push(self.tab_list(&outcome.tabs, "No tab fits."));

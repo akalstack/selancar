@@ -53,11 +53,6 @@ struct TabPickerTests {
         #expect(Mention(in: "ab", cursor: 2) == nil)
     }
 
-    @Test func `only the demo can answer for now`() {
-        #expect(AIProvider.allCases.map(\.title) == ["Demo", "Claude", "Codex", "OpenCode", "Local model or API"])
-        #expect(AIProvider.allCases.filter(\.isReady) == [.demo])
-    }
-
     @Test(arguments: [CGSize(width: 1200, height: 800), CGSize(width: 760, height: 480), CGSize(width: 480, height: 300)])
     func `the list stays inside the window and off the input`(window: CGSize) {
         let layout = ShellLayout(window: window, isSidebarOpen: true, isAssistantOpen: true)

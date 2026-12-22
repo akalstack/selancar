@@ -30,13 +30,18 @@ private struct ChatScroll: View {
             let height = area.size.height
             ScrollViewReader { scroll in
                 ScrollView(.vertical) {
+                    let lastQuestion = chat.entries.last(where: \.isQuestion)?.id
                     LazyVStack(alignment: .leading, spacing: 18) {
                         ForEach(chat.entries) { entry in
-                            EntryView(shell: shell, chats: chats, chat: chat, entry: entry, isGrowing: isGrowing(entry))
-                                .equatable()
-                                .transition(arrival(of: entry))
+                            EntryView(
+                                shell: shell, chats: chats, chat: chat, entry: entry, isGrowing: isGrowing(entry),
+                                isLastQuestion: chats.core != nil && entry.id == lastQuestion
+                            )
+                            .equatable()
+                            .transition(arrival(of: entry))
                         }
                         StatusLine(shell: shell, chats: chats, chat: chat)
+                        if !chat.waiting.isEmpty { WaitingMessages(texts: chat.waiting) }
                     }
                     .animation(motion.morph(.entry), value: chat.entries.count)
                     .padding(.top, 10)
@@ -120,29 +125,28 @@ private struct EntryView: View, Equatable {
     let chat: ChatModel
     let entry: ChatEntry
     let isGrowing: Bool
+    /// The one that can be changed or asked again.
+    let isLastQuestion: Bool
 
-    nonisolated static func == (a: EntryView, b: EntryView) -> Bool { a.entry == b.entry && a.isGrowing == b.isGrowing }
+    nonisolated static func == (a: EntryView, b: EntryView) -> Bool {
+        a.entry == b.entry && a.isGrowing == b.isGrowing && a.isLastQuestion == b.isLastQuestion
+    }
+
+    /// The ways on. Only the newest entry has them, a new question takes them away.
+    @ViewBuilder private var offers: some View {
+        if !entry.offers.isEmpty, chat.entries.last?.id == entry.id, !chat.isRunning {
+            HStack(spacing: 8) {
+                ForEach(entry.offers, id: \.self) { offer in
+                    ChoiceButton(title: offer.title, isMain: false) { shell.take(offer, in: chat.id) }
+                }
+            }
+        }
+    }
 
     var body: some View {
         switch entry.content {
         case .question(let text):
-            VStack(alignment: .trailing, spacing: 5) {
-                Text(text)
-                    .font(.system(size: 14)).foregroundStyle(Theme.ink)
-                    .textSelection(.enabled)
-                    .padding(.horizontal, 14).padding(.vertical, 9)
-                    .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Theme.bubble))
-                if !entry.sharedTabs.isEmpty {
-                    Label(
-                        "With \(entry.sharedTabs.formatted(.list(type: .and).locale(Locale(identifier: "en"))))",
-                        systemImage: "square.on.square"
-                    )
-                    .font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(2).multilineTextAlignment(.trailing)
-                }
-            }
-            .padding(.leading, 40)
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .accessibilityLabel("You asked: \(text)")
+            QuestionRow(chats: chats, chat: chat, entry: entry, text: text, isLast: isLastQuestion)
         case .work(let steps):
             FinishedSteps(shell: shell, chats: chats, chat: chat, id: entry.id, steps: steps)
         case .answer(let text):
@@ -152,9 +156,129 @@ private struct EntryView: View, Equatable {
         case .request(let request): RequestCard(request: request) { chats.answer($0, for: chat.id) }
         case .done(let action): ActionRow(action: action)
         case .problem(let text): ProblemRow(text: text)
-        case .stopped: Text("Stopped").font(.system(size: 13)).foregroundStyle(Theme.quiet)
-        case .failed(let reason): ProblemRow(text: reason)
+        case .stopped:
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Stopped").font(.system(size: 13)).foregroundStyle(Theme.quiet)
+                offers
+            }
+        case .failed(let reason):
+            VStack(alignment: .leading, spacing: 10) {
+                ProblemRow(text: reason)
+                offers
+            }
+        case .change(let change):
+            ChangeRow(change: change) { chats.core?.undo(change.step, in: chat.id) }
+        case .notice(let text): Text(text).font(.system(size: 12)).foregroundStyle(Theme.quiet)
         }
+    }
+}
+
+extension ChatEntry.Offer {
+    fileprivate var title: String {
+        switch self {
+        case .goOn: "Go on"
+        case .tryAgain: "Try again"
+        case .otherAI: "Use another AI"
+        case .settings: "Open Settings"
+        }
+    }
+}
+
+/// What the person said. The last one can be changed or asked again, with buttons that appear under the pointer.
+private struct QuestionRow: View {
+    let chats: ChatController
+    let chat: ChatModel
+    let entry: ChatEntry
+    let text: String
+    let isLast: Bool
+    @State private var isHovering = false
+    /// What is being written instead. Nil while nothing is.
+    @State private var draft: String?
+    @FocusState private var isWriting: Bool
+    @Environment(MotionSettings.self) private var motion
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 5) {
+            if draft != nil {
+                editor
+            } else {
+                HStack(spacing: 2) {
+                    if isLast, !chat.isRunning {
+                        Group {
+                            IconButton(symbol: "arrow.clockwise", label: "Ask again", size: 26, iconSize: 11, reach: 0) {
+                                chats.core?.tryAgain(chat.id)
+                            }
+                            IconButton(symbol: "pencil", label: "Edit the question", size: 26, iconSize: 11, reach: 0) {
+                                draft = text
+                                isWriting = true
+                            }
+                        }
+                        .opacity(isHovering ? 1 : 0)
+                    }
+                    if !text.isEmpty {
+                        Text(text)
+                            .font(.system(size: 14)).foregroundStyle(Theme.ink)
+                            .textSelection(.enabled)
+                            .padding(.horizontal, 14).padding(.vertical, 9)
+                            .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Theme.bubble))
+                            .accessibilityLabel("You asked: \(text)")
+                    }
+                }
+            }
+            let with = entry.sharedTabs + entry.files
+            if !with.isEmpty {
+                Label(
+                    "With \(with.formatted(.list(type: .and).locale(Locale(identifier: "en"))))",
+                    systemImage: entry.sharedTabs.isEmpty ? "paperclip" : "square.on.square"
+                )
+                .font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(2).multilineTextAlignment(.trailing)
+            }
+        }
+        .padding(.leading, isLast ? 0 : 40)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .contentShape(Rectangle())
+        .onHover { isHovering = $0 }
+        .animation(motion.fade, value: isHovering)
+    }
+
+    private var editor: some View {
+        VStack(alignment: .trailing, spacing: 8) {
+            TextField("Question", text: Binding(get: { draft ?? "" }, set: { draft = $0 }), axis: .vertical)
+                .textFieldStyle(.plain).font(.system(size: 14)).foregroundStyle(Theme.ink).lineLimit(1...10)
+                .focused($isWriting)
+                .onSubmit(send)
+                .onExitCommand { draft = nil }
+                .padding(.horizontal, 14).padding(.vertical, 9)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.bubble))
+            HStack(spacing: 8) {
+                ChoiceButton(title: "Cancel", isMain: false) { draft = nil }
+                ChoiceButton(title: "Send", isMain: true, action: send)
+            }
+        }
+    }
+
+    private func send() {
+        let next = (draft ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        draft = nil
+        if !next.isEmpty { chats.core?.edit(chat.id, next) }
+    }
+}
+
+/// Sent while AI works, and read when it is done.
+private struct WaitingMessages: View {
+    let texts: [String]
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 6) {
+            ForEach(Array(texts.enumerated()), id: \.offset) { _, text in
+                Text(text).font(.system(size: 14)).foregroundStyle(Theme.quiet)
+                    .padding(.horizontal, 14).padding(.vertical, 9)
+                    .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Theme.bubble.opacity(0.6)))
+            }
+            Text("Sent when AI is done").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+        }
+        .padding(.leading, 40)
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 }
 
@@ -199,7 +323,7 @@ struct ChatTitle: View {
         HStack(spacing: 8) {
             Text(chats.model(of: shell.store.tabs.activeID)?.title ?? "Ask")
                 .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
-            DemoTag()
+            if chats.core == nil { DemoTag() }
         }
         .padding(.leading, 16)
         // The name gets shorter before it touches a button.
@@ -334,7 +458,8 @@ struct ChatSuggestions: View {
         let recent = Array(chats.recentChats.filter { $0.id != shell.chat?.id }.prefix(limit))
         let asked = Set(chats.recentChats.map(\.title))
         let demo =
-            showsDemo || recent.isEmpty ? Array(DemoAssistant.suggestions.filter { !asked.contains($0) }.prefix(demoLimit)) : []
+            chats.core == nil && (showsDemo || recent.isEmpty)
+            ? Array(DemoAssistant.suggestions.filter { !asked.contains($0) }.prefix(demoLimit)) : []
         VStack(alignment: .leading, spacing: 14) {
             if !recent.isEmpty {
                 section("Continue", isDemo: false) {
@@ -342,6 +467,14 @@ struct ChatSuggestions: View {
                         SuggestionRow(symbol: Destination.Kind.ask.symbol, title: chat.title) {
                             shell.openChat(chat.id, from: .pointer)
                         }
+                    }
+                }
+            }
+            if chats.core != nil, shell.view == .page, shell.tab?.input.includesPage == true {
+                section("This page", isDemo: false) {
+                    ForEach(["Summarize this page", "What are the key points?", "Explain it in simple words"], id: \.self) {
+                        question in
+                        SuggestionRow(symbol: "arrow.turn.down.right", title: question) { shell.ask(question) }
                     }
                 }
             }

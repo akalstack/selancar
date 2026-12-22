@@ -5,6 +5,8 @@ public struct WorkStep: Equatable, Sendable, Identifiable {
     public enum Action: Equatable, Sendable, CaseIterable {
         case search, read, open, click, fill
         case find, scroll, wait
+        /// Showed something of the browser, or looked through tabs and history.
+        case look
 
         /// Small actions get no line of their own. They count under the step before them.
         public var isMinor: Bool { self == .find || self == .scroll || self == .wait }
@@ -20,8 +22,11 @@ public struct WorkStep: Equatable, Sendable, Identifiable {
     public var state = State.running
     public var startedAt: Date
     public var endedAt: Date?
+    /// What it is called when that is known already: "Clicked Add to cart on tokopedia.com".
+    public var title: String?
 
-    public init(id: Int, action: Action, subject: String, page: URL? = nil, startedAt: Date) {
+    public init(id: Int, action: Action, subject: String, page: URL? = nil, startedAt: Date, title: String? = nil) {
+        self.title = title
         self.id = id
         self.action = action
         self.subject = subject
@@ -37,6 +42,11 @@ public struct WorkStep: Equatable, Sendable, Identifiable {
     /// - Parameter namesSite: False below a line that already names it.
     public func words(namesSite: Bool) -> String {
         let place = namesSite ? site.map { " on \($0)" } ?? "" : ""
+        if let title {
+            let end = site.map { " on \($0)" } ?? ""
+            let short = !namesSite && title.hasSuffix(end) ? String(title.dropLast(end.count)) : title
+            return Self.words(short, state)
+        }
         return switch (action, state) {
         case (.search, .running): "Searching for “\(subject)”"
         case (.search, .done): "Searched for “\(subject)”"
@@ -58,7 +68,27 @@ public struct WorkStep: Equatable, Sendable, Identifiable {
         case (.find, .failed): "Could not find “\(subject)”"
         case (.scroll, _): "Scrolled"
         case (.wait, _): "Waited for the page"
+        case (.look, _): subject
         }
+    }
+
+    /// Every title begins with what was done: now, done, and how it reads after "Could not".
+    private static let verbs: [(done: String, now: String, base: String)] = [
+        ("Read", "Reading", "read"), ("Looked", "Looking", "look"), ("Scrolled", "Scrolling", "scroll"),
+        ("Opened", "Opening", "open"), ("Searched", "Searching", "search"), ("Went", "Going", "go"),
+        ("Clicked", "Clicking", "click"), ("Typed", "Typing", "type"), ("Filled", "Filling", "fill"),
+        ("Chose", "Choosing", "choose"), ("Uploaded", "Uploading", "upload"), ("Showed", "Showing", "show"),
+        ("Closed", "Closing", "close"), ("Grouped", "Grouping", "group"), ("Pinned", "Pinning", "pin"),
+        ("Unpinned", "Unpinning", "unpin"), ("Moved", "Moving", "move"), ("Bookmarked", "Bookmarking", "bookmark"),
+        ("Changed", "Changing", "change"), ("Saved", "Saving", "save"), ("Removed", "Removing", "remove"),
+        ("Installed", "Installing", "install"),
+    ]
+
+    public static func words(_ title: String, _ state: State) -> String {
+        guard state != .done, let verb = verbs.first(where: { title == $0.done || title.hasPrefix($0.done + " ") }) else {
+            return title
+        }
+        return (state == .running ? verb.now : "Could not " + verb.base) + title.dropFirst(verb.done.count)
     }
 
     /// The same action several times: "Read 12 pages".
@@ -73,6 +103,7 @@ public struct WorkStep: Equatable, Sendable, Identifiable {
         case .find: "Looked for something \(times)"
         case .scroll: "Scrolled \(times)"
         case .wait: "Waited \(times)"
+        case .look: "Looked through the browser \(times)"
         }
     }
 }
@@ -89,6 +120,12 @@ public struct StepGroup: Equatable, Sendable {
     public private(set) var isSettled = false
 
     public init() {}
+
+    /// Steps that are kept elsewhere.
+    public init(_ steps: [WorkStep], isSettled: Bool) {
+        self.steps = steps
+        self.isSettled = isSettled
+    }
 
     mutating func begin(_ step: WorkStep) {
         end(.done, at: step.startedAt)

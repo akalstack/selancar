@@ -30,6 +30,9 @@ struct StatusLine: View {
                     IconButton(symbol: "square.on.square", label: "Copy the answer", size: 24, iconSize: 11, reach: 0) {
                         chats.copyAnswer(of: chat.id)
                     }
+                    if chats.replaces[chat.id] != nil, chat.entries.last?.isAnswer == true {
+                        ChoiceButton(title: "Replace the text", isMain: false) { shell.replaceSelection(in: chat.id) }
+                    }
                 }
             }
             .frame(height: 24)
@@ -246,7 +249,7 @@ private struct StepRow: View, Equatable {
         case .open: "arrow.up.right.square"
         case .click: "cursorarrow"
         case .fill: "character.cursor.ibeam"
-        case .find, .scroll, .wait: "eye"
+        case .find, .scroll, .wait, .look: "eye"
         }
     }
 }
@@ -333,11 +336,9 @@ struct RequestCard: View {
                 Label(answer, systemImage: "checkmark").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accent)
                     .accessibilityLabel("You answered: \(answer)")
             } else {
-                HStack(spacing: 8) {
-                    ForEach(Array(request.options.enumerated()), id: \.offset) { index, option in
-                        // For a question every option is as good. An approval has one that goes ahead.
-                        ChoiceButton(title: option, isMain: request.kind == .approval && index == 0) { answer(option) }
-                    }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { options }
+                    VStack(alignment: .leading, spacing: 8) { options }
                 }
             }
         }
@@ -349,9 +350,16 @@ struct RequestCard: View {
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.hairline))
         .accessibilityElement(children: .contain)
     }
+
+    private var options: some View {
+        ForEach(Array(request.options.enumerated()), id: \.offset) { index, option in
+            // For a question every option is as good. An approval has one that goes ahead.
+            ChoiceButton(title: option, isMain: request.kind == .approval && index == 0) { answer(option) }
+        }
+    }
 }
 
-private struct ChoiceButton: View {
+struct ChoiceButton: View {
     let title: String
     let isMain: Bool
     let action: () -> Void
@@ -397,6 +405,37 @@ struct ActionRow: View {
         case .deleted: "trash"
         case .downloaded: "arrow.down"
         }
+    }
+}
+
+/// Tabs or a setting that AI changed, with the way back.
+struct ChangeRow: View {
+    let change: BrowserChange
+    let undo: () -> Void
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 10) {
+            Image(systemName: change.isUndone ? "arrow.uturn.backward" : "checkmark").font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(change.isUndone ? Theme.quiet : Theme.accent)
+                .frame(width: 28, height: 28).background(
+                    Circle().fill(change.isUndone ? Theme.field : Theme.accent.opacity(0.13)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(change.title).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.ink)
+                if let detail { Text(detail).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(2) }
+            }
+            .accessibilityElement(children: .combine)
+            if change.canUndo, !change.isUndone {
+                Spacer(minLength: 8)
+                ChoiceButton(title: "Undo", isMain: false, action: undo)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var detail: String? {
+        if change.isUndone { return "Changed back" }
+        guard let after = change.after, !after.isEmpty else { return change.before }
+        return change.before.flatMap { $0.isEmpty ? nil : "\($0) → \(after)" } ?? after
     }
 }
 

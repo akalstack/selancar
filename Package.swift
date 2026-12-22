@@ -34,7 +34,8 @@ let package = Package(
         .testTarget(name: "SelancarCoreTests", dependencies: ["SelancarCore"]),
         // Opens the real window with a fake engine and goes through the interface.
         .testTarget(
-            name: "SelancarTests", dependencies: ["Selancar", "SelancarCore", "SelancarEngine", "SelancarAssistant"],
+            name: "SelancarTests",
+            dependencies: ["Selancar", "SelancarCore", "SelancarEngine", "SelancarAssistant", "SelancarWebKit"],
             swiftSettings: mainActorByDefault),
     ]
 )

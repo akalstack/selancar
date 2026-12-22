@@ -1,0 +1,68 @@
+import Foundation
+import SelancarCore
+import SelancarEngine
+
+/// Stands between a page and everything outside of it, while AI works there. A button could carry private text to
+/// another site by itself, so the page asks here first.
+final class PageWatch: PageGuardian {
+    let chat: String
+    let tab: TabID
+    private unowned let hands: BrowserHands
+    /// Addresses the permission gate has agreed to for the step under way.
+    var allowed: [URL] = []
+    /// The page waits for the person right now.
+    private(set) var isAsking = false
+    /// Called once when the page begins to ask.
+    var didAsk: (() -> Void)?
+    /// What the page said by itself, for the AI's next look.
+    private(set) var messages: [String] = []
+
+    init(chat: String, tab: TabID, hands: BrowserHands) {
+        self.chat = chat
+        self.tab = tab
+        self.hands = hands
+    }
+
+    func takeMessages() -> String? {
+        defer { messages = [] }
+        return messages.isEmpty ? nil : messages.joined(separator: " ")
+    }
+
+    func page(_ page: any PageEngine, mayOpen url: URL) async -> Bool {
+        guard hands.holds(tab, for: chat) else { return true }
+        if url.scheme == "about" { return true }
+        let now = (page as? any PageActions)?.documentURL
+        if let now, now.scheme == url.scheme, now.host() == url.host(), now.port == url.port { return true }
+        if allowed.contains(where: { Self.leads($0, to: url) }) { return true }
+        return await ask { await hands.may(.goesTo(url), in: tab, for: chat) }
+    }
+
+    func page(_ page: any PageEngine, mayDownload url: URL, name: String) async -> Bool {
+        guard hands.holds(tab, for: chat) else { return true }
+        return await ask { await hands.may(.downloads(url, name: name), in: tab, for: chat) }
+    }
+
+    func page(_ page: any PageEngine, asks question: String) async -> Bool? {
+        guard hands.holds(tab, for: chat) else { return nil }
+        messages.append("The page asked “\(question.prefix(200))”.")
+        return await ask { await hands.may(.asks(question), in: tab, for: chat) }
+    }
+
+    func page(_ page: any PageEngine, says message: String) -> Bool {
+        guard hands.holds(tab, for: chat) else { return false }
+        if messages.count < 5 { messages.append("The page says “\(message.prefix(200))”.") }
+        return true
+    }
+
+    private func ask(_ question: () async -> Bool) async -> Bool {
+        isAsking = true
+        didAsk?()
+        defer { isAsking = false }
+        return await question()
+    }
+
+    /// A form adds what was typed to its address. Everything before that has to be the same.
+    private static func leads(_ allowed: URL, to url: URL) -> Bool {
+        allowed.scheme == url.scheme && allowed.host() == url.host() && allowed.port == url.port && allowed.path == url.path
+    }
+}

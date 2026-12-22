@@ -295,6 +295,9 @@ pub struct Outcome {
     pub page: Vec<PagePart>,
     #[uniffi(default)]
     pub tabs: Vec<TabFacts>,
+    /// A new tab the page itself opened because of this action. From then on it belongs to the task.
+    #[uniffi(default)]
+    pub opened: Option<TabFacts>,
     #[uniffi(default)]
     pub found: Vec<Found>,
     /// PNG or JPEG. The app covers password and card fields before taking it.

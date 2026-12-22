@@ -1,0 +1,654 @@
+import AppKit
+import SelancarAI
+import SelancarCore
+import SelancarEngine
+
+/// The core asks from its own threads. Everything about tabs and pages happens on the main thread.
+nonisolated final class CoreBrowser: Browser {
+    private let hands: BrowserHands
+
+    init(_ hands: BrowserHands) { self.hands = hands }
+
+    func facts(chat: String, action: BrowserAction) async throws -> Facts { try await hands.facts(chat, action) }
+    func perform(chat: String, action: BrowserAction, expected: Facts) async throws -> Outcome {
+        try await hands.perform(chat, action, expected)
+    }
+    func undo(token: String) async throws { try await hands.undo(token) }
+}
+
+/// Where one task works.
+struct AgentWork {
+    /// The tab the chat was started in.
+    var home: TabID?
+    /// Tabs AI opened for it, in their order.
+    var opened: [TabID] = []
+    var group: TabGroup.ID?
+    /// Where AI is now.
+    var current: TabID?
+    /// The view follows AI.
+    var isWatched = false
+    var lastAction = Date.distantPast
+    var watches: [TabID: PageWatch] = [:]
+}
+
+/// Does in the browser what the core has allowed. It reports only what the page and the tab list say themselves,
+/// compares again right before it acts, and never takes the keyboard, the pointer or the front window.
+final class BrowserHands {
+    unowned let shell: ShellModel
+    private unowned let center: AICenter
+    private var store: BrowserStore { shell.store }
+    private var chats: ChatController? { shell.chats }
+    let signIns = SignIns()
+    private(set) var works: [String: AgentWork] = [:]
+    /// How to take a change back. Only for this run: later the tabs are not the same any more.
+    private var undos: [String: () -> Bool] = [:]
+    private var undoOrder: [String] = []
+
+    init(shell: ShellModel, center: AICenter) {
+        self.shell = shell
+        self.center = center
+    }
+
+    // MARK: Which tabs belong to AI
+
+    /// From the first step in a tab until ten seconds after the last one, unless the person took over.
+    func holds(_ tab: TabID, for chat: String) -> Bool {
+        guard let work = works[chat], work.watches[tab] != nil, let chats, !chats.isPaused(chat) else { return false }
+        return chats.isWorking(chat) || Date.now.timeIntervalSince(work.lastAction) < 10
+    }
+
+    /// The task that uses this tab right now.
+    func chat(using tab: TabID) -> String? { works.first { $0.value.current == tab && chats?.isWorking($0.key) == true }?.key }
+
+    func change(_ chat: String, _ body: (inout AgentWork) -> Void) {
+        body(&works[chat, default: AgentWork(home: chats?.home(of: chat))])
+    }
+
+    /// A question was asked in this tab.
+    func begin(_ chat: String, in tab: TabID, watches: Bool) {
+        change(chat) { work in
+            if work.home == nil || !work.opened.contains(tab) { work.home = tab }
+            if work.current == nil { work.current = tab }
+            work.isWatched = watches
+        }
+        if watches { chats?.watchedID = chats?.owners[tab] }
+    }
+
+    func stopWatching() { for chat in works.keys where works[chat]?.isWatched == true { works[chat]?.isWatched = false } }
+
+    /// AI was turned off.
+    func stop() {
+        for chat in Array(works.keys) { forget(chat) }
+        undos = [:]
+        undoOrder = []
+    }
+
+    func didClose(_ tab: TabID) {
+        for chat in works.keys {
+            works[chat]?.opened.removeAll { $0 == tab }
+            works[chat]?.watches[tab] = nil
+            if works[chat]?.current == tab { works[chat]?.current = nil }
+            if works[chat]?.home == tab { works[chat]?.home = nil }
+        }
+    }
+
+    /// The task is over. Its pages stay guarded for ten more seconds, then they are ordinary pages again.
+    func didEnd(_ chat: String) {
+        guard let work = works[chat] else { return }
+        for tab in work.watches.keys { rest(tab) }
+        Task {
+            try? await Task.sleep(for: .seconds(10))
+            guard chats?.isWorking(chat) != true else { return }
+            for tab in work.watches.keys { release(tab, of: chat) }
+        }
+    }
+
+    func forget(_ chat: String) {
+        for tab in Array(works[chat]?.watches.keys ?? [:].keys) { release(tab, of: chat) }
+        works[chat] = nil
+    }
+
+    private func release(_ tab: TabID, of chat: String) {
+        if let watch = works[chat]?.watches.removeValue(forKey: tab),
+            let page = store.models[tab]?.page?.engine as? any PageActions,
+            page.guardian === watch
+        {
+            page.guardian = nil
+        }
+        rest(tab)
+    }
+
+    private func watch(_ tab: TabID, _ page: any PageActions, for chat: String) -> PageWatch {
+        change(chat) { $0.lastAction = .now }
+        let watch = works[chat]?.watches[tab] ?? PageWatch(chat: chat, tab: tab, hands: self)
+        works[chat]?.watches[tab] = watch
+        page.guardian = watch
+        return watch
+    }
+
+    enum Wish { case goesTo(URL), downloads(URL, name: String), asks(String) }
+
+    /// Asks the core about something the page does by itself. A card may open.
+    func may(_ wish: Wish, in tab: TabID, for chat: String) async -> Bool {
+        guard let engine = center.engine, let facts = try? await tabFacts(tab) else { return false }
+        let event: PageEvent =
+            switch wish {
+            case .goesTo(let url):
+                .goesTo(url: url.absoluteString, signedIn: await signIns.isSignedIn(url, in: store.models[tab]?.page?.engine))
+            case .downloads(let url, let name): .downloads(url: url.absoluteString, name: name)
+            case .asks(let question): .asks(question: question)
+            }
+        return await engine.pageMay(chat: chat, tab: facts, event: event)
+    }
+
+    // MARK: A page nobody looks at
+
+    /// A page has to be in the window and have a size to work normally. While AI works in one that is not in view, it
+    /// lies behind everything else.
+    private func wake(_ tab: TabID) {
+        guard let view = store.models[tab]?.page?.engine.view, let stage = shell.stage else { return }
+        guard view.superview == nil || view.isHiddenOrHasHiddenAncestor, !isInView(tab) else { return }
+        let area = stage.pageArea.size
+        let size = area.width > 200 && area.height > 200 ? area : CGSize(width: 1200, height: 800)
+        view.autoresizingMask = []
+        view.isHidden = false
+        stage.backstage.addSubview(view)
+        view.frame = CGRect(origin: .zero, size: size)
+    }
+
+    /// Pages that AI uses go on behind the window when their tab leaves the view.
+    func viewChanged() {
+        for (chat, work) in works where chats?.isWorking(chat) == true { if let tab = work.current { wake(tab) } }
+    }
+
+    private func rest(_ tab: TabID) {
+        guard let view = store.models[tab]?.page?.engine.view, let stage = shell.stage, view.superview === stage.backstage else {
+            return
+        }
+        view.removeFromSuperview()
+    }
+
+    /// On screen, with or without a chat beside it.
+    func isInView(_ tab: TabID) -> Bool {
+        let pages = store.tabs.split(of: store.tabs.activeID)?.panes ?? [store.tabs.activeID].compactMap { $0 }
+        return pages.contains(tab) && shell.view == .page && shell.isWindowVisible
+    }
+
+    // MARK: Facts
+
+    private func page(_ tab: TabID) throws -> any PageActions & PageEngine {
+        guard let model = store.models[tab] else { throw BrowserError.TabIsClosed }
+        guard let page = model.page?.engine as? any PageActions & PageEngine else {
+            throw BrowserError.NotPossible(reason: "This page is not loaded.")
+        }
+        return page
+    }
+
+    private func id(_ text: String) throws -> TabID {
+        guard let id = TabID(text: text), store.tabs[id] != nil else { throw BrowserError.TabIsClosed }
+        return id
+    }
+
+    /// - Parameter page: What the page just said about itself. Without it, the page is asked.
+    func tabFacts(_ id: TabID, _ said: PageReader.Page? = nil) async throws -> TabFacts {
+        guard let tab = store.tabs[id] else { throw BrowserError.TabIsClosed }
+        let engine = store.models[id]?.page?.engine
+        guard let page = engine as? any PageActions, let url = page.documentURL else {
+            let url = tab.url
+            return TabFacts(
+                id: id.text, url: url?.absoluteString ?? "", title: tab.title,
+                signedIn: await url.async { await signIns.isSignedIn($0, in: engine) } ?? false, private: false)
+        }
+        var said = said
+        if said == nil {
+            said = try? await page.run(PageScript.facts, ["ids": "[]"]).async { try await PageReader.page($0) }
+        }
+        let now = said.flatMap { URL(string: $0.url) } ?? url
+        return TabFacts(
+            id: id.text, url: said?.url ?? url.absoluteString, title: said?.title ?? tab.title,
+            signedIn: await signIns.isSignedIn(now, in: engine, pageSaysSo: said?.signsIn ?? true), private: false)
+    }
+
+    /// - Parameter elements: They come back in the same order.
+    private func facts(_ tab: String, elements: [UInt64] = []) async throws -> Facts {
+        let id = try id(tab)
+        guard !elements.isEmpty else { return Facts(tab: try await tabFacts(id), targetSignedIn: false) }
+        let page = try page(id)
+        let json: String?
+        do { json = try await page.run(PageScript.facts, ["ids": PageReader.list(elements)]) } catch { throw Self.explain(error) }
+        guard let json else { throw BrowserError.PageChanged }
+        let said = try await PageReader.page(json)
+        return Facts(tab: try await tabFacts(id, said), elements: said.elements, targetSignedIn: false)
+    }
+
+    private static func explain(_ error: any Error) -> BrowserError {
+        if let error = error as? BrowserError { return error }
+        if let error = error as? PageScriptError, error.message.contains("secret") {
+            return .NotPossible(reason: "Passwords and cards are only typed by the person.")
+        }
+        return .PageChanged
+    }
+
+    func facts(_ chat: String, _ action: BrowserAction) async throws -> Facts {
+        var facts: Facts
+        var target: URL?
+        switch action {
+        case .readPage(let tab), .takePicture(let tab), .findInPage(let tab, _), .scroll(let tab, .up), .scroll(let tab, .down),
+            .scroll(let tab, .top), .scroll(let tab, .bottom):
+            return try await self.facts(tab)
+        case .scroll(let tab, .element(let element)): return try await self.facts(tab, elements: [element])
+        case .openAddress(let tab, let url):
+            facts = try await tab.async { try await self.facts($0) } ?? Facts(targetSignedIn: false)
+            target = URL(string: url)
+        case .search(let tab, let query):
+            facts = try await tab.async { try await self.facts($0) } ?? Facts(targetSignedIn: false)
+            target = AddressInput.searchURL(for: query)
+        case .goBack(let tab):
+            facts = try await self.facts(tab)
+            target = try page(id(tab)).previousURL
+        case .click(let tab, let element), .typeText(let tab, let element, _, _), .choose(let tab, let element, _),
+            .upload(let tab, let element, _, _):
+            facts = try await self.facts(tab, elements: [element])
+            let touched = facts.elements.first
+            facts.targetUrl = touched?.href
+            let leads = touched?.href ?? touched?.form?.actionUrl ?? facts.tab?.url
+            facts.targetSignedIn = await isSignedIn(leads.flatMap(URL.init(string:)), near: tab)
+            return facts
+        case .fillIn(let tab, let fields):
+            facts = try await self.facts(tab, elements: fields.map(\.element))
+            facts.targetSignedIn = facts.tab?.signedIn ?? true
+            return facts
+        case .changeSetting(let key, let value):
+            facts = Facts(targetSignedIn: false)
+            guard let item = SettingsCatalog(shell: shell)[key] else { return facts }
+            let new = value.trimmingCharacters(in: .whitespaces).lowercased()
+            if !item.isProtected, !item.values.contains(new) {
+                throw BrowserError.NotPossible(reason: "\(item.title) can be: \(item.values.joined(separator: ", ")).")
+            }
+            facts.setting = SettingFacts(
+                key: item.key, title: item.title, value: item.get(), newValue: new, protected: item.isProtected)
+            return facts
+        case .remove(let kind, let ids): return Facts(targetSignedIn: false, changes: removals(kind, ids))
+        case .findTabs, .findHistory, .findBookmarks, .findDownloads, .findSettings, .show, .showTab, .closeTabs, .groupTabs,
+            .pinTabs, .moveTabs, .splitTabs, .saveBookmark, .savePrompt, .installExtension:
+            return Facts(targetSignedIn: false)
+        }
+        facts.targetUrl = target?.absoluteString
+        facts.targetSignedIn = await isSignedIn(target, near: facts.tab?.id)
+        return facts
+    }
+
+    /// Any page can say which cookies the browser keeps.
+    private func isSignedIn(_ url: URL?, near tab: String?) async -> Bool {
+        guard let url else { return true }
+        let page = tab.flatMap(TabID.init(text:)).flatMap { store.models[$0]?.page?.engine } ?? store.anyPage
+        await signIns.willOpen(url, in: page, isKnown: isKnown(url))
+        return await signIns.isSignedIn(url, in: page)
+    }
+
+    /// The person was on this site in this run, in a tab of their own.
+    private func isKnown(_ url: URL) -> Bool {
+        let mine = Set(
+            works.values.flatMap(\.opened)
+                + works.values.compactMap { $0.home }.filter { store.models[$0]?.place.isFromChat == true })
+        return store.tabs.tabs.contains { !mine.contains($0.id) && $0.url?.siteName == url.siteName }
+    }
+
+    // MARK: Doing
+
+    func perform(_ chat: String, _ action: BrowserAction, _ expected: Facts) async throws -> Outcome {
+        defer { chats?.showPlace(of: chat) }
+        switch action {
+        case .readPage(let tab): return try await read(id(tab), expected, chat)
+        case .takePicture(let tab): return try await takePicture(id(tab), expected, chat)
+        case .findInPage(let tab, let text): return try await find(text, id(tab), expected, chat)
+        case .scroll(let tab, let to): return try await scroll(id(tab), to, expected, chat)
+        case .openAddress(let tab, _), .search(let tab, _):
+            guard let url = expected.targetUrl.flatMap(URL.init(string:)) else { throw BrowserError.PageChanged }
+            return try await open(url, in: tab.map(id), expected, chat)
+        case .goBack(let tab): return try await goBack(id(tab), expected, chat)
+        case .click(let tab, let element):
+            let id = try id(tab)
+            try await aim(at: element, in: id, chat, presses: true)
+            return try await act(PageScript.press, elements: [element], in: id, expected, chat)
+        case .typeText(let tab, let element, let text, let submit):
+            let id = try id(tab)
+            try await aim(at: element, in: id, chat)
+            return try await act(
+                PageScript.type, elements: [element], ["texts": PageReader.list([text]), "submits": submit], in: id, expected,
+                chat)
+        case .fillIn(let tab, let fields):
+            let id = try id(tab)
+            if let first = fields.first { try await aim(at: first.element, in: id, chat) }
+            return try await act(
+                PageScript.type, elements: fields.map(\.element),
+                ["texts": PageReader.list(fields.map(\.text)), "submits": false], in: id, expected, chat)
+        case .choose(let tab, let element, let option):
+            let id = try id(tab)
+            try await aim(at: element, in: id, chat)
+            return try await act(PageScript.choose, elements: [element], ["option": option], in: id, expected, chat)
+        case .upload(let tab, let element, let path, let name):
+            let id = try id(tab)
+            let file = try await Self.file(at: path)
+            try await aim(at: element, in: id, chat)
+            return try await act(
+                PageScript.upload, elements: [element], ["name": name, "mime": file.mime, "data": file.data], in: id, expected,
+                chat)
+        default: return try await operate(chat, action, expected)
+        }
+    }
+
+    @concurrent private static func file(at path: String) async throws -> (data: String, mime: String) {
+        let url = URL(fileURLWithPath: path)
+        guard let data = try? Data(contentsOf: url) else { throw BrowserError.NotFound(what: "the file") }
+        return (data.base64EncodedString(), Attachments.mime(of: url))
+    }
+
+    /// The person can stop or take over at any moment, also between two halves of a step.
+    private func check(_ chat: String) throws {
+        try Task.checkCancellation()
+        guard let chats, chats.isWorking(chat), shell.ai.isOn(.browsing) else { throw CancellationError() }
+        if chats.isPaused(chat) { throw BrowserError.PageChanged }
+    }
+
+    /// The page has to be loaded and awake, and AI is there from now on.
+    private func enter(_ tab: TabID, _ chat: String) async throws -> (page: any PageActions & PageEngine, watch: PageWatch) {
+        try check(chat)
+        if store.models[tab]?.page == nil, let url = store.tabs[tab]?.url { store.load(url, in: tab) }
+        let page = try page(tab)
+        let watch = watch(tab, page, for: chat)
+        change(chat) { $0.current = tab }
+        wake(tab)
+        chats?.showPlace(of: chat)
+        try await waitUntilLoaded(tab, watch)
+        return (page, watch)
+    }
+
+    /// Some pages never stop loading. What is there after a while is enough.
+    private func waitUntilLoaded(_ tab: TabID, _ watch: PageWatch) async throws {
+        let start = ContinuousClock.now
+        while true {
+            guard let model = store.models[tab]?.page else { throw BrowserError.TabIsClosed }
+            switch model.engine.state.failure {
+            case .couldNotLoad(_, let reason): throw BrowserError.CouldNotLoad(reason: reason)
+            case .crashed: throw BrowserError.CouldNotLoad(reason: "The page stopped working.")
+            case nil: break
+            }
+            if !model.engine.state.isLoading || watch.isAsking { return }
+            let time = ContinuousClock.now - start
+            let isThere = (model.engine as? any PageActions)?.documentURL != nil
+            if isThere, time > .seconds(6) { return }
+            if time > .seconds(25) { throw BrowserError.CouldNotLoad(reason: "It took too long.") }
+            try await Task.sleep(for: .milliseconds(40))
+        }
+    }
+
+    private func settle(_ page: any PageActions, quiet: Int = 200, limit: Int = 1200) async {
+        _ = try? await page.run(PageScript.settle, ["quiet": quiet, "limit": limit])
+    }
+
+    private func outcome(_ tab: TabID, _ watch: PageWatch, note: String? = nil) async throws -> Outcome {
+        change(watch.chat) { $0.lastAction = .now }
+        let notes = [note, watch.takeMessages()].compactMap { $0 }.joined(separator: " ")
+        return Outcome(tab: try await tabFacts(tab), note: notes.isEmpty ? nil : notes)
+    }
+
+    /// The site the person allowed is not the one that is there now.
+    private func compare(_ expected: Facts, _ url: String) throws {
+        guard let old = expected.tab.flatMap({ URL(string: $0.url) }) else { return }
+        if let now = URL(string: url), now.siteName == old.siteName || old.absoluteString == "about:blank" { return }
+        throw BrowserError.PageChanged
+    }
+
+    private func read(_ tab: TabID, _ expected: Facts, _ chat: String) async throws -> Outcome {
+        let (page, watch) = try await enter(tab, chat)
+        await settle(page)
+        guard let json = try? await page.run(PageScript.read, [:]) else { throw BrowserError.PageChanged }
+        let said = try await PageReader.page(json)
+        try compare(expected, said.url)
+        try check(chat)
+        change(chat) { $0.lastAction = .now }
+        return Outcome(tab: try await tabFacts(tab, said), page: said.parts, note: watch.takeMessages())
+    }
+
+    private func takePicture(_ tab: TabID, _ expected: Facts, _ chat: String) async throws -> Outcome {
+        let (page, watch) = try await enter(tab, chat)
+        await settle(page)
+        guard (try? await page.run(PageScript.cover, [:])) != nil else { throw BrowserError.PageChanged }
+        await page.didRenderCurrentSize()
+        let image = await page.snapshot()
+        _ = try? await page.run(PageScript.uncover, [:])
+        guard let image, let data = await Picture.jpeg(image, width: 1280) else {
+            throw BrowserError.NotPossible(reason: "This page cannot be shown as a picture.")
+        }
+        var outcome = try await outcome(tab, watch)
+        try compare(expected, outcome.tab?.url ?? "")
+        outcome.picture = data
+        return outcome
+    }
+
+    private func find(_ text: String, _ tab: TabID, _ expected: Facts, _ chat: String) async throws -> Outcome {
+        let (page, watch) = try await enter(tab, chat)
+        let isCalm = !isInView(tab) || shell.motion.effects == .reduced
+        let json = try? await page.run(PageScript.find, ["text": text, "isCalm": isCalm])
+        guard let found = PageReader.decode(PageReader.Found.self, json) else { throw BrowserError.PageChanged }
+        if let box = found.box.flatMap(PageReader.rect), isInView(tab) { chats?.point(at: box, in: tab) }
+        let note =
+            found.count == 0
+            ? "“\(text)” is not on this page." : "Found \(found.count) times. Near it: " + found.near.joined(separator: " … ")
+        let outcome = try await outcome(tab, watch, note: note)
+        try compare(expected, outcome.tab?.url ?? "")
+        return outcome
+    }
+
+    private func scroll(_ tab: TabID, _ to: ScrollTo, _ expected: Facts, _ chat: String) async throws -> Outcome {
+        let (page, watch) = try await enter(tab, chat)
+        let isCalm = !isInView(tab) || shell.motion.effects == .reduced
+        let place: String
+        switch to {
+        case .up: place = "up"
+        case .down: place = "down"
+        case .top: place = "top"
+        case .bottom: place = "bottom"
+        case .element(let element):
+            let box = try? await page.run(PageScript.reveal, ["id": Int(element), "isCalm": isCalm])
+            guard let box = PageReader.box(box) else { throw BrowserError.PageChanged }
+            if isInView(tab) { chats?.point(at: box, in: tab) }
+            return try await outcome(tab, watch)
+        }
+        guard let percent = try? await page.run(PageScript.scroll, ["to": place, "isCalm": isCalm]) else {
+            throw BrowserError.PageChanged
+        }
+        await settle(page, quiet: 120, limit: 600)
+        return try await outcome(tab, watch, note: "The page is scrolled to \(percent) percent.")
+    }
+
+    // MARK: Opening
+
+    private func open(_ url: URL, in given: TabID?, _ expected: Facts, _ chat: String) async throws -> Outcome {
+        try check(chat)
+        let tab: TabID
+        if let given {
+            tab = given
+            let now = try await tabFacts(given)
+            guard now.url == expected.tab?.url else { throw BrowserError.PageChanged }
+            let page = try page(given)
+            watch(given, page, for: chat).allowed = [url]
+            page.load(url)
+        } else {
+            tab = openTab(url, for: chat)
+        }
+        // The engine says that it is loading a moment later.
+        try await Task.sleep(for: .milliseconds(60))
+        let (page, watch) = try await enter(tab, chat)
+        // What slides into view is not empty.
+        chats?.follow(chat, to: tab)
+        await settle(page, quiet: 150, limit: 800)
+        return try await outcome(tab, watch, note: watch.isAsking ? "The page waits for the person's answer." : nil)
+    }
+
+    /// The first page of a chat that fills its tab opens beside it. All others open behind, in the group of the task.
+    private func openTab(_ url: URL, for chat: String) -> TabID {
+        change(chat) { _ in }
+        let guarded: (TabID, any PageEngine) -> Void = { [self] tab, engine in
+            guard let page = engine as? any PageActions else { return }
+            watch(tab, page, for: chat).allowed = [url]
+        }
+        if let home = works[chat]?.home, let model = store.models[home], model.place.isFromChat, model.page == nil {
+            store.load(url, in: home, prepare: { guarded(home, $0) })
+            model.place.addPage()
+            shell.didAddPage(to: home)
+            return home
+        }
+        let from = works[chat]?.current ?? works[chat]?.home
+        let tab = store.open(
+            url, activate: false, opener: from.flatMap { store.tabs[$0] == nil ? nil : $0 }, from: .pointer, prepare: guarded)
+        join(tab, chat)
+        return tab
+    }
+
+    /// The tab belongs to the task from now on.
+    func join(_ tab: TabID, _ chat: String) {
+        change(chat) { $0.opened.append(tab) }
+        chats?.attach(tab, toCore: chat)
+        store.models[tab]?.isPanelOpen = true
+        if let group = works[chat]?.group, store.tabs[group: group] != nil {
+            store.arrange { $0.add([tab], to: group) }
+        } else {
+            var ids = [tab]
+            // A tab that began with this chat belongs to it as well. The person's own page stays where it is.
+            if let home = works[chat]?.home, let first = store.tabs[home], store.models[home]?.place.isFromChat == true,
+                first.groupID == nil, !first.isPinned
+            {
+                ids.insert(home, at: 0)
+            }
+            var group: TabGroup.ID?
+            store.arrange { group = $0.group(ids, name: chats?.shortName(of: chat) ?? "") }
+            works[chat]?.group = group
+        }
+    }
+
+    /// A page of AI opened a new tab by itself. It stays behind.
+    func pageOpened(_ tab: TabID, from opener: TabID) {
+        guard let (chat, _) = works.first(where: { $0.value.watches[opener] != nil && holds(opener, for: $0.key) }) else {
+            return
+        }
+        join(tab, chat)
+        news[opener] = tab
+        if let page = store.models[tab]?.page?.engine as? any PageActions { _ = watch(tab, page, for: chat) }
+        wake(tab)
+    }
+    /// New tabs that pages opened, by the page they came from.
+    private var news: [TabID: TabID] = [:]
+
+    private func goBack(_ tab: TabID, _ expected: Facts, _ chat: String) async throws -> Outcome {
+        let (page, watch) = try await enter(tab, chat)
+        guard let back = page.previousURL, back.absoluteString == expected.targetUrl else { throw BrowserError.PageChanged }
+        watch.allowed = [back]
+        page.goBack()
+        try await Task.sleep(for: .milliseconds(120))
+        try await waitUntilLoaded(tab, watch)
+        await settle(page, quiet: 150, limit: 800)
+        return try await outcome(tab, watch)
+    }
+
+    // MARK: Pressing and typing
+
+    /// Shows where AI acts, but only to someone who looks.
+    private func aim(at element: UInt64, in tab: TabID, _ chat: String, presses: Bool = false) async throws {
+        let (page, _) = try await enter(tab, chat)
+        guard isInView(tab) else { return }
+        let isCalm = shell.motion.effects == .reduced
+        guard let box = PageReader.box(try? await page.run(PageScript.reveal, ["id": Int(element), "isCalm": isCalm])) else {
+            return
+        }
+        await chats?.aim(at: box, in: tab, presses: presses)
+        try check(chat)
+    }
+
+    private func act(
+        _ script: String, elements: [UInt64], _ values: [String: any Sendable] = [:], in tab: TabID, _ expected: Facts,
+        _ chat: String
+    ) async throws -> Outcome {
+        try check(chat)
+        let page = try page(tab)
+        let watch = watch(tab, page, for: chat)
+        watch.allowed = expected.elements.flatMap { [$0.href, $0.form?.actionUrl] }.compactMap { $0 }.compactMap(
+            URL.init(string:))
+        news[tab] = nil
+        var values = values
+        values["ids"] = PageReader.list(elements)
+        values["expected"] = try await PageReader.expected(expected)
+        try check(chat)
+
+        let answer = try await run(script, values, on: page, watch)
+        switch answer {
+        case "changed": throw BrowserError.PageChanged
+        case "disabled":
+            throw BrowserError.NotPossible(reason: "This cannot be used right now. The page may want something else first.")
+        case "no option": throw BrowserError.NotFound(what: "that option")
+        default: break
+        }
+        chats?.didPress(in: tab)
+        // What a page does because of it begins a moment later.
+        try await Task.sleep(for: .milliseconds(130))
+        try await waitUntilLoaded(tab, watch)
+        if !watch.isAsking { await settle(page) }
+        var outcome = try await outcome(tab, watch, note: watch.isAsking ? "The page waits for the person's answer." : nil)
+        if let opened = news.removeValue(forKey: tab), store.tabs[opened] != nil {
+            if let watch = works[chat]?.watches[opened] { try? await waitUntilLoaded(opened, watch) }
+            outcome.opened = try? await tabFacts(opened)
+            change(chat) { $0.current = opened }
+            chats?.follow(chat, to: opened)
+        }
+        return outcome
+    }
+
+    /// Ends when the script is done, when the page went on to another one, or when the page waits for the person.
+    private func run(_ script: String, _ values: [String: any Sendable], on page: any PageActions, _ watch: PageWatch)
+        async throws
+        -> String?
+    {
+        let (answers, answer) = AsyncStream<Result<String?, any Error>>.makeStream(bufferingPolicy: .bufferingOldest(1))
+        watch.didAsk = { answer.yield(.success("asks")) }
+        defer { watch.didAsk = nil }
+        let before = page.documentURL
+        Task {
+            do { answer.yield(.success(try await page.run(script, values))) } catch { answer.yield(.failure(error)) }
+            answer.finish()
+        }
+        for await result in answers {
+            switch result {
+            case .success(let text): return text
+            case .failure(let error as PageScriptError): throw Self.explain(error)
+            // The press worked so well that its page is gone.
+            case .failure: if page.documentURL != before || (page as? any PageEngine)?.state.isLoading == true { return "done" }
+            }
+        }
+        throw BrowserError.PageChanged
+    }
+
+    // MARK: Undo
+
+    func keepUndo(_ body: @escaping () -> Bool) -> String {
+        let token = UUID().uuidString
+        undos[token] = body
+        undoOrder.append(token)
+        if undoOrder.count > 200 { undos[undoOrder.removeFirst()] = nil }
+        return token
+    }
+
+    func undo(_ token: String) throws {
+        guard let body = undos.removeValue(forKey: token), body() else {
+            throw BrowserError.NotPossible(reason: "This can no longer be undone.")
+        }
+    }
+}
+
+extension Optional {
+    /// `map` for work that waits.
+    func async<Result>(_ body: (Wrapped) async throws -> Result) async rethrows -> Result? {
+        guard let self else { return nil }
+        return try await body(self)
+    }
+}

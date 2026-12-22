@@ -13,6 +13,7 @@ final class StageView: NSView, ShellStage {
 
     private let background: NSView
     private let dragArea = WindowDragView()
+    let backstage = NSView()
     let sidebar: NSView
     private let sidebarEdge: SidebarEdge
     let tabs: TabListView
@@ -63,8 +64,10 @@ final class StageView: NSView, ShellStage {
         layer?.cornerCurve = .continuous
 
         // The sidebar and its tabs lie above the pages, because a hidden sidebar slides out over them.
+        backstage.setAccessibilityHidden(true)
         for view in [
-            background, dragArea, navigation, paper, pages, glow, start, input, sidebar, sidebarEdge, sidebarButton, tabs,
+            backstage, background, dragArea, navigation, paper, pages, glow, start, input, sidebar, sidebarEdge, sidebarButton,
+            tabs,
             notice, picker, bar, ghost,
         ] {
             addSubview(view)
@@ -105,6 +108,7 @@ final class StageView: NSView, ShellStage {
         let fades = motion.effects == .reduced && layout != old && layout.window == old.window
         dragArea.frame = bounds
         background.frame = bounds
+        backstage.frame = bounds
         bar.frame = bounds
         picker.frame = bounds
         notice.frame = bounds

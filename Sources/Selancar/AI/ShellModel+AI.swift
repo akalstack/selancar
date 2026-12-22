@@ -1,0 +1,217 @@
+import AppKit
+import SelancarAI
+import SelancarCore
+import SwiftUI
+
+/// The choices beside the input: who answers, what it may do, and what the question comes with.
+extension ShellModel {
+    // MARK: Who answers
+
+    /// Of the chat in view, or for the one that begins with the next question. Nil for the demo, and while nobody is ready.
+    var currentAI: AIChoice? {
+        // A new tab is about its next chat, not about the one behind it.
+        if view != .start, let ai = chat?.ai { return ai }
+        return tab?.input.ai ?? center?.defaultChoice
+    }
+
+    var currentAIName: String {
+        guard let center else { return AIProvider.demo.title }
+        return currentAI.map(center.name(of:)) ?? "Choose AI"
+    }
+
+    var currentProvider: AIProvider {
+        guard center != nil else { return .demo }
+        return currentAI.map { AIModels.provider(of: $0.kind) } ?? .other
+    }
+
+    func isChosen(_ row: AIList.Row) -> Bool {
+        guard case .model(let model) = row.kind, let source = row.source, let current = currentAI else { return false }
+        return source.kind == current.kind && source.connection == current.connection && model?.id == current.model
+    }
+
+    func pick(_ row: AIList.Row) {
+        guard let center else { return closePicker() }
+        switch row.kind {
+        case .addModel, .problem:
+            closePicker(returnsKeyboard: false)
+            openSettings(.ai)
+        case .looking: break
+        case .model(let model):
+            guard let source = row.source else { return }
+            var choice = center.choice(for: source, model: model)
+            // What was chosen for one model stays, where the next one has it too.
+            if let old = currentAI, let model {
+                choice.effort = old.effort.flatMap { model.efforts.contains($0) ? $0 : nil }
+                choice.fast = old.fast && model.fast
+            }
+            choose(choice, triesAgain: picker.triesAgain)
+            closePicker()
+        }
+    }
+
+    /// For the chat in view, or for the next one. The last choice is also how new chats begin.
+    func choose(_ choice: AIChoice, triesAgain: Bool = false) {
+        guard let center else { return }
+        if view != .start, let chat, let core = chats?.core {
+            Task {
+                if await core.sendsOnline(choice, for: chat.id) {
+                    let name = center.source(of: choice)?.name ?? "an online AI"
+                    guard await confirmGoingOnline(name) else { return }
+                }
+                core.setAI(choice, for: chat.id)
+                if triesAgain { core.tryAgain(chat.id, with: choice) }
+                listModelChoices()
+            }
+        } else {
+            tab?.input.ai = choice
+            center.changeSettings { $0.defaultAi = choice }
+            listModelChoices()
+        }
+    }
+
+    private func listModelChoices() { if picker.kind == .providers { countModelChoices() } }
+
+    /// Below something that did not work.
+    func take(_ offer: ChatEntry.Offer, in chat: ChatID) {
+        switch offer {
+        case .goOn: chats?.core?.goOn(chat)
+        case .tryAgain: chats?.core?.tryAgain(chat)
+        case .otherAI:
+            togglePicker(.providers)
+            picker.triesAgain = true
+        case .settings: openSettings(.ai)
+        }
+    }
+
+    private func confirmGoingOnline(_ name: String) async -> Bool {
+        guard let window = (stage as? NSView)?.window else { return false }
+        let alert = NSAlert()
+        alert.messageText = "Send this chat to \(name)?"
+        alert.informativeText = "Its earlier messages stayed on this Mac so far. \(name) needs them to continue."
+        alert.addButton(withTitle: "Continue Online")
+        alert.addButton(withTitle: "Cancel")
+        return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
+    }
+
+    /// The model in use, for its effort and fast mode.
+    var currentModel: AISource.Model? {
+        guard let center, let choice = currentAI, let source = center.source(of: choice) else { return nil }
+        return source.models.first { $0.id == choice.model } ?? (choice.model == nil ? source.models.first : nil)
+    }
+
+    func setEffort(_ effort: String?) {
+        guard var choice = currentAI else { return }
+        choice.effort = effort
+        choose(choice)
+    }
+
+    func setFast(_ isFast: Bool) {
+        guard var choice = currentAI else { return }
+        choice.fast = isFast
+        choose(choice)
+    }
+
+    // MARK: What it may do
+
+    var permission: Permission {
+        if view != .start, let chat { return chat.fullAccess != nil ? .fullAccess : Permission(chat.mode) }
+        return Permission(tab?.input.mode ?? center?.settings?.defaultMode ?? .auto)
+    }
+
+    func pick(_ permission: Permission) {
+        guard let mode = permission.mode else {
+            withAnimation(motion.fade) { picker.fullAccess = fullAccessDraft() }
+            return
+        }
+        if view != .start, let chat, let core = chats?.core { core.setMode(mode, for: chat.id) } else { tab?.input.mode = mode }
+        closePicker()
+    }
+
+    /// The sites this task already knows. The person takes some out or adds others.
+    private func fullAccessDraft() -> FullAccessDraft {
+        var ids = tab?.input.sharedTabs ?? []
+        if let chat { ids += chats?.tabs(of: chat.id).map { $0 } ?? [] }
+        if let id = store.tabs.activeID { ids.insert(id, at: 0) }
+        var sites: [String] = []
+        for site in ids.compactMap({ store.tabs[$0]?.url }).filter({ $0.host() != nil }).map(\.siteName)
+        where !sites.contains(site) {
+            sites.append(site)
+        }
+        return FullAccessDraft(sites: sites, chosen: [])
+    }
+
+    func confirmFullAccess() {
+        guard let draft = picker.fullAccess, !draft.chosen.isEmpty else { return }
+        let sites = draft.sites.filter(draft.chosen.contains)
+        if view != .start, let chat, let core = chats?.core {
+            core.giveFullAccess(sites, for: chat.id)
+        } else {
+            tab?.input.fullAccessSites = sites
+        }
+        closePicker()
+    }
+
+    // MARK: What a question comes with
+
+    func canAdd(_ addition: Addition) -> Bool {
+        switch addition {
+        case .files: center != nil
+        case .picture: center != nil && view == .page && store.activePage != nil
+        case .tabs: hasPages
+        }
+    }
+
+    func add(_ addition: Addition) {
+        closePicker()
+        switch addition {
+        case .files: chooseFiles()
+        case .picture: Task { await addPicture() }
+        case .tabs: Task { togglePicker(.tabs) }
+        }
+    }
+
+    private func chooseFiles() {
+        guard let window = (stage as? NSView)?.window, let input = tab?.input else { return }
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.prompt = "Add"
+        panel.beginSheetModal(for: window) { [self] answer in
+            guard answer == .OK else { return }
+            add(files: panel.urls, to: input)
+        }
+    }
+
+    func add(files: [URL], to input: InputModel? = nil) {
+        guard let input = input ?? tab?.input else { return }
+        Task {
+            var drafts: [Draft] = []
+            for file in files.prefix(20) { if let draft = await Attachments.draft(of: file) { drafts.append(draft) } }
+            add(drafts, to: input)
+        }
+    }
+
+    func add(_ drafts: [Draft], to input: InputModel? = nil) {
+        guard center != nil, !drafts.isEmpty, let input = input ?? tab?.input else { return }
+        withAnimation(motion.morph(.entry)) { input.drafts += drafts }
+        stage?.focusInput(selectingAll: false)
+    }
+
+    func remove(_ draft: Draft) { withAnimation(motion.morph(.entry)) { tab?.input.drafts.removeAll { $0.id == draft.id } } }
+
+    private func addPicture() async {
+        guard let page = store.activePage, let input = tab?.input, let image = await page.engine.snapshot(),
+            let data = await Picture.jpeg(image, width: 1600)
+        else { return }
+        var draft = Attachments.draft(ofPicture: data, name: "\(page.displayTitle).jpg")
+        draft.mime = "image/jpeg"
+        add([draft], to: input)
+    }
+
+    /// Said on a card before it is sent: this model cannot see pictures.
+    func problem(of draft: Draft) -> String? {
+        if let problem = draft.problem { return problem }
+        guard draft.isPicture, let model = currentModel, !model.readsPictures else { return nil }
+        return "\(currentAIName) cannot read pictures"
+    }
+}

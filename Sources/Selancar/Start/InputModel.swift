@@ -13,6 +13,14 @@ final class InputModel {
     }
     /// Open tabs the next question comes with, in the order they were added.
     var sharedTabs: [TabID] = []
+    /// Files, pictures and long texts for the next question.
+    var drafts: [Draft] = []
+    /// In the side panel, AI may read the page beside it.
+    var includesPage = true
+    /// Who answers and what it may do, chosen before the chat began.
+    var ai: AIChoice?
+    var mode: AIMode?
+    var fullAccessSites: [String] = []
     /// What the person picked with Tab. It holds until the input is empty again.
     private(set) var choice: Destination.Kind?
     /// The row below the input that the arrow keys are on.
@@ -38,6 +46,8 @@ final class InputModel {
         choice = nil
         row = nil
         sharedTabs = []
+        drafts = []
+        fullAccessSites = []
     }
 
     func moveRow(by step: Int, count: Int) {

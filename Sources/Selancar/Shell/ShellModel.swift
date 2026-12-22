@@ -21,6 +21,8 @@ protocol ShellStage: AnyObject {
 
     /// Where the pages are, one or several.
     var pageArea: CGRect { get }
+    /// Behind everything else. Pages that AI uses while nobody looks at them live here.
+    var backstage: NSView { get }
     /// Only the pages move, for example while a line between two of them is dragged.
     func arrangePages(_ movement: PageHostView.Movement)
     /// Everything follows a hand that drags the edge of the sidebar.
@@ -69,6 +71,11 @@ final class ShellModel {
     /// Chats outlive the switch, as plain values. Only the person deletes them.
     @ObservationIgnored private var keptChats = ChatBook()
     @ObservationIgnored private let makeAssistant: () -> any Assistant
+    /// Nil when the demo answers, in development and tests.
+    @ObservationIgnored private let aiHome: AICenter.Home?
+    /// The real AI. Like the chats, it only exists while AI chat is on.
+    private(set) var center: AICenter?
+    let prompts = Prompts()
 
     /// Set by the stage. Tabs on top share this width.
     var windowWidth: CGFloat = 0
@@ -78,6 +85,7 @@ final class ShellModel {
 
     @ObservationIgnored weak var stage: (any ShellStage)?
     @ObservationIgnored var showSettings: () -> Void = {}
+    @ObservationIgnored var showSettingsQuietly: () -> Void = {}
     @ObservationIgnored var openSetup: () -> Void = {}
     @ObservationIgnored var closeWindow: () -> Void = {}
     /// The menu bar and the window title follow these.
@@ -86,8 +94,9 @@ final class ShellModel {
 
     init(
         store: BrowserStore, motion: MotionSettings, ai: AISettings = AISettings(), look: LookSettings = LookSettings(),
-        makeAssistant: @escaping () -> any Assistant = { DemoAssistant() }
+        aiHome: AICenter.Home? = nil, makeAssistant: @escaping () -> any Assistant = { DemoAssistant() }
     ) {
+        self.aiHome = aiHome
         self.store = store
         self.motion = motion
         self.ai = ai
@@ -95,7 +104,13 @@ final class ShellModel {
         self.makeAssistant = makeAssistant
         store.openNewTab(from: .keyboard)
         store.viewChanged = { [unowned self] in tabCameIntoView() }
-        store.didClose = { [unowned self] in chats?.detach($0) }
+        store.didClose = { [unowned self] in
+            chats?.core?.didClose($0)
+            chats?.detach($0)
+        }
+        store.selectionMenu = { [unowned self] in selectionMenu() }
+        store.keepsBehind = { [unowned self] tab in center?.hands.chat(using: tab) != nil }
+        store.didOpen = { [unowned self] in center?.hands.pageOpened($0, from: $1) }
         store.openBeside = { [unowned self] in openBeside($0, $1) }
         store.splitChanged = { [unowned self] origin in
             store.wakeActive()
@@ -163,8 +178,11 @@ final class ShellModel {
             store.models[id]?.isPanelOpen = store.models[lastID]?.isPanelOpen ?? false
         }
         lastID = store.tabs.activeID
+        chats?.viewChanged()
         stage?.arrange(arrival)
-        focusForView()
+        center?.hands.viewChanged()
+        // The view went along with AI. The keyboard stays with the person.
+        if chats?.isFollowing != true { focusForView() }
     }
 
     func focusForView() {
@@ -202,18 +220,38 @@ final class ShellModel {
         if width == nil { stage?.finishResizing() } else { stage?.arrange(motion.layerSpring(.slide)) }
     }
 
+    /// The core of an AI that was turned off comes to its end.
+    @ObservationIgnored private(set) var closing: Task<Void, Never>?
+
+    /// Selancar quits. Chats are saved and AI programs end.
+    func endAI() async {
+        await closing?.value
+        chats?.stopAll()
+        await center?.close()
+        center = nil
+        if let aiHome, aiHome.isTemporary { try? FileManager.default.removeItem(at: aiHome.folder) }
+    }
+
     // MARK: AI switches
 
     /// Follows the switches at once. Running tasks stop first, then everything of AI leaves the window.
     private func applyAI() {
         if ai.isOn(.chat), chats == nil {
-            let chats = ChatController(book: keptChats, shell: self, makeAssistant: makeAssistant)
+            let center = aiHome.map { AICenter(home: $0, shell: self) }
+            self.center = center
+            let chats = ChatController(
+                book: center == nil ? keptChats : ChatBook(), shell: self, center: center, makeAssistant: makeAssistant)
             withAnimation(motion.morph(.slide)) { self.chats = chats }
+            if let core = chats.core { Task { await core.load() } }
         } else if !ai.isOn(.chat), let chats {
             picker.close()
             chats.stopAll()
             for id in Array(store.models.keys) { chats.detach(id) }
-            keptChats = chats.book
+            keptChats = chats.core == nil ? chats.book : ChatBook()
+            if let center {
+                self.center = nil
+                closing = Task { await center.close() }
+            }
             withAnimation(motion.morph(.slide)) {
                 for model in store.models.values {
                     let wasChat = model.place.view == .chat
@@ -224,6 +262,7 @@ final class ShellModel {
                 self.chats = nil
             }
         }
+        center?.browsingChanged()
         stage?.arrange(motion.layerSpring(.slide))
         didChangeAI()
     }
@@ -306,6 +345,7 @@ final class ShellModel {
             return store.select(other.id, from: origin)
         }
         chats.attach(tab.id, to: id)
+        chats.core?.open(id)
         tab.input.clear()
         if view == .start { beginChat(in: tab) }
         stage?.focusInput(selectingAll: false)
@@ -356,13 +396,18 @@ final class ShellModel {
     /// Where Enter goes from the new tab right now. Nil while there is nothing to send.
     var inputDestination: Destination? {
         guard let input = tab?.input else { return nil }
-        // Tabs go to AI only, so with one of them Return always asks.
-        return InputModel.current(in: destinations(for: input.text), choice: input.sharedTabs.isEmpty ? input.choice : .ask)
+        // Files can be sent without a word.
+        if input.text.isEmpty, !input.drafts.isEmpty { return .ask("") }
+        // Tabs and files go to AI only, so with one of them Return always asks.
+        let isForAI = !input.sharedTabs.isEmpty || !input.drafts.isEmpty
+        return InputModel.current(in: destinations(for: input.text), choice: isForAI ? .ask : input.choice)
     }
 
     /// Open tabs and commands that match, below the input of a new tab.
     var inputRows: [CommandBarItem] {
-        guard view == .start, !picker.isOpen, let input = tab?.input, !input.text.isEmpty, input.sharedTabs.isEmpty else {
+        guard view == .start, !picker.isOpen, let input = tab?.input, !input.text.isEmpty, input.sharedTabs.isEmpty,
+            input.drafts.isEmpty
+        else {
             return []
         }
         return items(for: input.text, mode: .address, destinations: []).prefix(4).map { $0 }
@@ -380,19 +425,27 @@ final class ShellModel {
     }
 
     /// - Parameter tabs: What the question comes with, besides the tabs picked in the input.
-    func ask(_ text: String, sharing tabs: [TabID] = []) {
-        let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let chats, let tab, !question.isEmpty else { return }
+    /// - Parameter waits: While AI works, the question waits until it is done.
+    func ask(
+        _ text: String, sharing tabs: [TabID] = [], with drafts: [Draft] = [], includesPage: Bool = true, waits: Bool = false
+    ) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let chats, let tab, !text.isEmpty || !tab.input.drafts.isEmpty || !drafts.isEmpty else { return }
         picker.close()
-        let picked = Set(tab.input.sharedTabs + tabs)
-        let shared = store.tabs.tabs.filter { picked.contains($0.id) }
+        var picked = Set(tab.input.sharedTabs + tabs)
+        if view == .page, includesPage, tab.input.includesPage, chats.core != nil { picked.insert(tab.id) }
+        var question = Question(text: text, tabs: store.tabs.tabs.map(\.id).filter(picked.contains), waits: waits)
+        question.drafts = tab.input.drafts + drafts
+        question.ai = tab.input.ai
+        question.mode = tab.input.mode
+        question.fullAccess = tab.input.fullAccessSites
         tab.input.clear()
         if view == .start {
             chats.detach(tab.id)
-            chats.ask(question, sharing: shared, in: tab.id)
+            chats.ask(question, in: tab.id)
             beginChat(in: tab)
         } else {
-            chats.ask(question, sharing: shared, in: tab.id)
+            chats.ask(question, in: tab.id)
         }
     }
 
@@ -528,6 +581,12 @@ final class ShellModel {
 
     // MARK: Back and forward
 
+    /// AI shows where a setting is. The window comes up, but the keyboard stays where it was.
+    func pointToSettings(_ place: SettingsPlace?) {
+        settingsPage = place.map(SettingsPage.init) ?? .general
+        showSettingsQuietly()
+    }
+
     func openSettings(_ place: SettingsPlace? = nil) {
         settingsPage = place.map(SettingsPage.init) ?? .general
         showSettings()
@@ -585,6 +644,7 @@ final class ShellModel {
         case .toggleSidebar: look.tabs == .vertical
         case .toggleFullChat: view == .chat ? tab?.page != nil : view == .page && chat != nil && !isInSplit
         case .stopAnswer: chat?.isRunning == true
+        case .explainSelection, .rewriteSelection: canUseSelection
         case .closeOtherTabs: !otherTabs.isEmpty
         case .nextTab, .previousTab: store.tabs.tabs.count > 1
         case .toggleApp: tab?.page?.url != nil
@@ -661,6 +721,8 @@ final class ShellModel {
         case .toggleFullChat: view == .chat ? showPage(from: origin) : showFullChat(from: origin)
         case .newChat: newChat()
         case .stopAnswer: stopAnswer()
+        case .explainSelection: explainSelection()
+        case .rewriteSelection: rewriteSelection(.clearer)
         }
     }
 
