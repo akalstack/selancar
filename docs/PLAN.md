@@ -137,6 +137,24 @@ AI works in its own tabs without getting in the way. The person can watch at any
 
 **Stop** always means stop the task. Leaving the view needs no button.
 
+**Marks on tabs**
+
+The website's icon always stays, so tabs are easy to recognise. A small mark sits at its corner only when it means something now.
+
+| Tab | Mark |
+|---|---|
+| AI is using it | The logo's two drops, circling slowly |
+| AI needs an answer | A blue dot, and the tab's group shows it too |
+| Paused, the person took over | The two drops, still |
+| AI is done with it | None. It is a normal tab again |
+
+- **Group:** tabs opened by AI sit together under the task's short name, such as "Compare laptops". A folded group shows the most important mark of its tabs: needs an answer, then working, then paused.
+- **In the page:** while AI controls the page in view, a thin blue line surrounds it, next to the "Watching AI" text. Both are drawn by Selancar outside the page, so a website cannot fake or hide them.
+- **The person's own tab** gets the same mark while AI uses it, so it is always clear which tabs AI is touching.
+- **Reading only:** tabs shared with a chat are listed in the chat, not marked in the sidebar.
+- **After a task:** the chat offers **Close 6 tabs AI opened**, with Undo. Tabs the person opened, used or pinned are not included, and nothing closes by itself.
+- **Accessible:** each mark differs in shape as well as color, has a tooltip and a VoiceOver label, and stands still with Reduce Motion.
+
 ### Turning AI off
 AI can be off completely, or only in part. Every switch is on by default. The choice is offered during setup and stays in Settings.
 
