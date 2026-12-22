@@ -144,6 +144,7 @@ The input stays simple: **+**, the AI button, the permission button, and Send. W
 
 **Choosing the AI**
 - One button shows the AI in use, such as "Claude · Opus". It opens a short list: favorites first, then Claude Code, Codex and Ollama with their models, and search when the list is long.
+- Claude, Codex and Ollama each show their own icon, in the button, the list and the chat, so it is always clear who answers.
 - **Effort** (how long AI thinks) and **Fast mode** sit in the same menu, and only for models that have them.
 - The list comes from what is installed and signed in, so new models appear without a Selancar update. An AI that is not ready shows one line on how to fix it.
 - Each model shows what matters here: reads pictures, can browse, runs on this Mac.
@@ -167,6 +168,18 @@ The input stays simple: **+**, the AI button, the permission button, and Send. W
 - Edit the last message, try again, or try again with another AI.
 - **Plan usage:** what is left of the Claude or Codex plan is shown in the AI menu when the provider reports it. At the limit, the chat says when it resets and offers another AI. It never switches by itself.
 - Long chats are shortened automatically so they can continue, with one line that says so.
+
+**Adding tabs**
+One small list that works for 3 tabs or 300. It opens from **Add tabs**, or by typing `@` in the input.
+
+- **Search first:** type part of a title or address. The arrow keys, Return and Escape work.
+- **Order:** the current tab, then recently used, then the rest by group. A whole group can be added in one click.
+- Each row has the site icon, title and address, with a check when added. The list stays open to choose several.
+- **Fixed height:** about eight rows, then it scrolls. Only visible rows are drawn, so many tabs do not slow it down.
+- **In the input:** up to three tabs show as small cards with an icon and an x. More become "8 tabs", which opens the list again.
+- **Too much for the AI:** when the tabs hold more than the chosen AI can read, the input says so before sending.
+- **No tabs open:** the button is hidden, since there is nothing to add.
+- **Narrow panel:** the buttons under the input shrink to icons one by one, and never wrap or push Send away.
 
 ### Attachments
 Files, pictures, text and parts of a page can be added to any chat, in the new tab and in the side panel.
