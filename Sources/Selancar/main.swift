@@ -14,6 +14,7 @@ if ChromiumEngine.isBundled, !LaunchOptions.has("--webkit") {
     let code = ChromiumEngine.run(folder: AppFolders.root.appending(path: "Chromium", directoryHint: .isDirectory)) {
         // Chromium keeps its own app delegate, for links and files from other apps.
         delegate = AppDelegate(engine: $0)
+        $0.quitAsked = { delegate?.quit() }
         delegate?.start()
     }
     delegate?.cleanUp()

@@ -79,6 +79,8 @@ typedef struct SelancarClient {
   void (*ready)(void* context);
   // The engine is about to stop. No call may follow.
   void (*will_quit)(void* context);
+  // The Dock, macOS or the menu ends the app. The interface saves what it has and calls `quit`.
+  void (*quit_asked)(void* context);
 
   // A page, script or extension opened a page. `opener` is 0 when there is none.
   void (*page_opened)(void* context, SelancarPageID page, SelancarPageID opener, int index, bool active);

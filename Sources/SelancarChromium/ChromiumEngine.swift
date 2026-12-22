@@ -14,7 +14,10 @@ public final class ChromiumEngine: BrowserEngine {
     private var order: [ChromiumPage] = []
     private var pinnedCount = 0
     private weak var active: ChromiumPage?
-    /// Chromium does not allow a change to its tabs while it reports one.
+    /// The Dock, macOS or the menu ends the app. Save, then call `quit`.
+    public var quitAsked: () -> Void = {}
+    /// Chromium does not allow a change to its tabs while it makes or reports one. A change can bring the window
+    /// forward, and the shell answers to that at once.
     private var isListening = false
     private var isButtonUpdatePlanned = false
 
@@ -93,19 +96,25 @@ public final class ChromiumEngine: BrowserEngine {
     // MARK: Pages
 
     /// A page exists in Chromium from its first address on.
-    func open(_ page: ChromiumPage, url: String) {
-        let id = bridge.page_open(url, page === active)
-        guard id != 0 else { return }
-        pages[id] = page
-        page.attach(id)
-        applyOrder()
+    func open(_ page: ChromiumPage) {
+        afterListening { [weak self, weak page] in
+            guard let self, let page, page.id == 0, let url = page.firstURL else { return }
+            page.firstURL = nil
+            var id: SelancarPageID = 0
+            listen { id = self.bridge.page_open(url, page === self.active) }
+            guard id != 0 else { return }
+            pages[id] = page
+            page.attach(id)
+            applyOrder()
+        }
     }
 
     func close(_ page: ChromiumPage) {
+        page.firstURL = nil
         guard pages.removeValue(forKey: page.id) != nil else { return }
         let id = page.id
         page.detach()
-        afterListening { [self] in bridge.page_close(id) }
+        afterListening { [self] in listen { bridge.page_close(id) } }
     }
 
     public func arrange(_ pages: [any PageEngine], pinnedCount: Int, active: (any PageEngine)?) {
@@ -117,11 +126,13 @@ public final class ChromiumEngine: BrowserEngine {
 
     /// Cheap when nothing changed: Chromium ignores a move to the same place.
     private func applyOrder() {
-        for (index, page) in order.filter({ $0.id != 0 }).enumerated() {
-            let isPinned = order.prefix(pinnedCount).contains { $0 === page }
-            bridge.page_move(page.id, Int32(index), isPinned)
+        listen {
+            for (index, page) in order.filter({ $0.id != 0 }).enumerated() {
+                let isPinned = order.prefix(pinnedCount).contains { $0 === page }
+                bridge.page_move(page.id, Int32(index), isPinned)
+            }
+            if let active, active.id != 0 { bridge.page_activate(active.id) }
         }
-        if let active, active.id != 0 { bridge.page_activate(active.id) }
     }
 
     private func afterListening(_ body: @escaping @MainActor @Sendable () -> Void) {
@@ -280,6 +291,7 @@ private final class Session {
         client.version = SELANCAR_BRIDGE_VERSION
         client.context = Unmanaged.passUnretained(self).toOpaque()
         client.ready = { Unmanaged<Session>.fromOpaque($0!).takeUnretainedValue().start() }
+        client.quit_asked = { Session.engine($0)?.quitAsked() }
         client.will_quit = { Unmanaged<Session>.fromOpaque($0!).takeUnretainedValue().engine = nil }
         client.page_opened = { Session.engine($0)?.opened($1, opener: $2, isActive: $4) }
         client.page_closed = { Session.engine($0)?.closed($1) }

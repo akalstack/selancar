@@ -18,6 +18,9 @@ struct Hooks {
   // Returns null when Chromium should make its own window, as it does for pop-ups and DevTools.
   BrowserWindow* (*create_window)(BrowserWindowInterface* browser) = nullptr;
   std::unique_ptr<ChromeBrowserMainExtraParts> (*create_main_parts)() = nullptr;
+  // Asked when macOS or the person ends the app. False when the interface wants to save something
+  // first. It then ends the app itself.
+  bool (*may_quit)() = nullptr;
 };
 
 Hooks& GetHooks();

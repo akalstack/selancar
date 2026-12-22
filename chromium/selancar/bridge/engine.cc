@@ -209,7 +209,7 @@ const SelancarEngine kTable = {
     .tasks_record = [](bool on) { Engine::Get().task_clock().Record(on); },
     .tasks_visit = [](SelancarTaskVisitor visitor,
                       void* context) { Engine::Get().task_clock().Visit(visitor, context); },
-    .quit = [] { chrome::AttemptUserExit(); },
+    .quit = [] { Engine::Get().Quit(); },
 };
 
 }  // namespace
@@ -285,6 +285,22 @@ TabStripModel* Engine::tabs() {
 int Engine::IndexOf(SelancarPageID id) {
   Page* page = Find(id);
   return page && tabs() ? tabs()->GetIndexOfWebContents(page->contents()) : TabStripModel::kNoTab;
+}
+
+void Engine::Quit() {
+  is_quitting_ = true;
+  chrome::AttemptUserExit();
+}
+
+// static
+bool Engine::MayQuit() {
+  Engine& engine = Get();
+  // Before the start and after the end there is nobody to ask.
+  if (engine.is_quitting_ || !engine.profile_) {
+    return true;
+  }
+  engine.client_->quit_asked(engine.client_->context);
+  return false;
 }
 
 void Engine::SetWindow(void* native_window) {

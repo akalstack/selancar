@@ -16,7 +16,8 @@ int SelancarMain(int argc, const char** argv, const SelancarClient* client) {
     return -1;
   }
   selancar::Engine::Get().SetClient(client);
-  selancar::GetHooks() = {&selancar::Engine::CreateWindow, &selancar::Engine::CreateMainParts};
+  selancar::GetHooks() = {&selancar::Engine::CreateWindow, &selancar::Engine::CreateMainParts,
+                          &selancar::Engine::MayQuit};
 
   // SAFETY: the main function of a program gets this array with this length.
   const auto given = UNSAFE_BUFFERS(base::span(argv, static_cast<size_t>(argc)));

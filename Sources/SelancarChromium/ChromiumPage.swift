@@ -17,6 +17,9 @@ final class ChromiumPage: PageEngine {
     private let engine: ChromiumEngine
     private var bridge: SelancarEngine { engine.bridge }
 
+    /// Until Chromium has made the page.
+    var firstURL: String?
+
     init(engine: ChromiumEngine, size: CGSize) {
         self.engine = engine
         view = NSView(frame: CGRect(origin: .zero, size: size))
@@ -71,7 +74,12 @@ final class ChromiumPage: PageEngine {
         state.url = url
         state.failure = nil
         delegate?.pageDidChange(self)
-        if id == 0 { engine.open(self, url: url.absoluteString) } else { bridge.page_load(id, url.absoluteString) }
+        if id == 0 {
+            firstURL = url.absoluteString
+            engine.open(self)
+        } else {
+            bridge.page_load(id, url.absoluteString)
+        }
     }
 
     func goBack() { bridge.page_back(id) }

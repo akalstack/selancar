@@ -18,15 +18,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         super.init()
         center.engine = engine
         guard let engine else { return }
-        center.quit = { [unowned self] in
-            guard mayQuit() else { return }
-            Task {
-                await center.prepareToQuit()
-                engine.quit()
-            }
-        }
+        self.engine = engine
+        center.quit = { [unowned self] in quit() }
         center.lastClosed = center.quit
     }
+
+    /// For an engine that ends the app itself: everything is saved first.
+    func quit() {
+        guard !isQuitting, mayQuit() else { return }
+        isQuitting = true
+        Task {
+            await center.prepareToQuit()
+            engine?.quit()
+        }
+    }
+    private var isQuitting = false
+    private var engine: (any BrowserEngine)?
 
     func applicationDidFinishLaunching(_ notification: Notification) { start() }
 

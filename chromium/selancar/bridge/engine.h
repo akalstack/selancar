@@ -67,6 +67,9 @@ class Engine : public TabStripModelObserver {
   // The window object is going away, because its last tab closed or the app quits.
   void WindowGone(SelancarWindow* window);
 
+  void Quit();
+  // The hook for a quit that did not come from the interface.
+  static bool MayQuit();
   void SetWindow(void* native_window);
   void SetActive(bool active);
   SelancarPageID Open(const char* url, bool active);
@@ -96,6 +99,7 @@ class Engine : public TabStripModelObserver {
   std::unique_ptr<ScopedProfileKeepAlive> profile_keep_alive_;
   raw_ptr<SelancarWindow> window_ = nullptr;
   raw_ptr<void> native_window_ = nullptr;
+  bool is_quitting_ = false;
   bool is_active_ = false;
   // Set while the interface itself changes the tabs. It must not hear its own changes back.
   bool interface_acts_ = false;

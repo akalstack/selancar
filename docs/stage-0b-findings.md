@@ -20,7 +20,7 @@ Not run here. It is what a released Selancar needs (`is_official_build = true`, 
 This Mac has 16 GB, less than the 20 GB for one link alone. An official build here would depend on heavy swapping, on an internal disk that has only a few GB free. Plan a machine with at least 32 GB for it, for both architectures.
 
 ## Where it stands
-**Measured:** a real Chromium tab runs in Selancar's Swift window on Apple silicon, through our own bridge. All 61 checks of `scripts/check-engine.sh` pass in one run: loading, back, forward, reload, stop, title, address, icon, typing, clicking, scrolling, resizing, pictures of a page, tabs, page control, a hidden page, sleeping, crash recovery and two extensions. The WebKit engine passes its 24.
+**Measured:** a real Chromium tab runs in Selancar's Swift window on Apple silicon, through our own bridge. All 66 checks of `scripts/check-engine.sh` pass in one run: loading, back, forward, reload, stop, title, address, icon, typing, clicking, scrolling, resizing, pictures of a page, tabs, page control, a hidden page, sleeping, crash recovery and two extensions. The WebKit engine passes its 29.
 
 Still to come: motion, the main thread while pages load, the update to a newer Chromium, and Intel.
 
@@ -31,11 +31,13 @@ Still to come: motion, the main thread while pages load, the update to a newer C
 | Our code and patches on top | About 1 minute |
 | Build folder | 8 GB |
 | `Selancar.app` with Chromium | 583 MB for one architecture, of which Chromium is 557 MB. Without it: 29 MB for both |
-| Changes to Chromium | 9 small patches. Everything else is in our own folder |
+| Changes to Chromium | 10 small patches. Everything else is in our own folder |
 
 Things that cost time and are worth knowing:
 - **Chromium builds without Google's name switch on Google's running experiments.** One of them keeps the process of a closed page for another 23 seconds, so closing a tab seemed to free nothing. `disable_fieldtrial_testing_config = true` turns them all off. In the runs after that the app used less memory, and a hidden page came into view in about 20 ms instead of 168 ms.
 - **About 60 places in Chromium ask for Chrome's own window directly**, and many of them end the app when it is another one. Nearly all belong to buttons and bubbles that we do not have. The ones that touch normal tabs are handled: the page after a crash, the side panel and short messages. This is the first place to look after every update.
+- Chromium ends the app in its own way and never asks an app delegate. One patch asks the interface first, so open tabs are saved also when the Dock or macOS ends the app.
+- Chromium does not allow changes to its tabs while it makes or reports one. The bridge puts such changes off to the next turn of the main loop.
 - Chromium drops clicks and keys until a page has drawn for the first time.
 - Chromium lets go of the profile when the last tab closes. The bridge holds on to it until the app quits.
 - A new tab that is left within a second, in a covered window or behind a locked screen, counted as visible for good. It would never sleep. The bridge now tells Chromium itself which tab is shown.
@@ -88,10 +90,21 @@ The motion bench now writes down every moment the main thread cannot draw, and h
 Still to check in a recording: that no blank frame shows when it comes into view.
 
 ## Known gaps
-- One browser window. Pop-ups and developer tools still open in Chromium's own window
+What the shell got for WebKit meanwhile and the bridge does not answer yet. Everything else of the app works, these just do nothing with Chromium. The table in [the Stage 1 findings](stage-1-findings.md#what-changes-with-chromium) says what Chromium should bring for each:
+- Find in page, zoom, printing, and coming back to the same place in the history after a restart (the tab itself comes back)
+- Permissions and downloads: Chromium handles them in its own way and not through our cards and lists
+- Reading and using pages with AI (`PageActions`)
+
+About windows and profiles:
+- **Only the first profile runs on Chromium.** Other profiles and private windows use WebKit, so nothing of them can reach the first one. A check opens a private window beside a Chromium one and sees that it does not know the cookie
+- Several windows of the first profile work, but extensions see them as one. Pop-ups and developer tools still open in Chromium's own window
+- Sleeping follows Chromium's own times (6, 4 and 2 hours), not the shorter ones in Settings. Sites that should always stay awake are not told to Chromium yet
+- Chromium keeps its own list of visited pages beside ours. Clearing cookies and site data empties it too, deleting single pages from our history does not
+
+Other:
 - Full screen video fills only the page area
-- No find in page, no messages from Chromium's side panel or short notices, no address and card suggestions
-- Page control does not read frames from other sites
+- No address and card suggestions, and no messages from Chromium's side panel or short notices
+- The bridge's own page control does not read frames from other sites
 - Dragging a link to the edge for split view works with WebKit only
 - Chromium still loads parts of Google's own features, such as its AI assistant extension. Stage 1 should turn off what Selancar does not use
-- The app uses a pretend keychain (`--use-mock-keychain`) until it is signed. Saved passwords are therefore not protected yet. **This must go before anybody uses it with real accounts**
+- The app uses a pretend keychain (`--use-mock-keychain`) until it is signed. Saved passwords and cookies are therefore not protected yet. **This must go before anybody uses it with real accounts**
