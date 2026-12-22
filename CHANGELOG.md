@@ -34,7 +34,7 @@ Tidy tabs with AI.
 
 Stage 0B: our own Chromium, for developers.
 
-- Selancar can run on its own Chromium build instead of WebKit, with extensions, sleeping tabs and work in tabs that are not in view. It takes hours to build, see [docs/chromium.md](docs/chromium.md). `make dev` and `make build` still use WebKit
+- Selancar can run on its own Chromium build instead of WebKit, with extensions, sleeping tabs, and AI that reads and uses pages, also in tabs that are not in view. It takes hours to build, see [docs/chromium.md](docs/chromium.md). `make dev` and `make build` still use WebKit
 
 Stage 2C: AI that acts.
 

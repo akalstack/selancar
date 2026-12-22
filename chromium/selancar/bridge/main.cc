@@ -6,7 +6,10 @@
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "selancar/bridge/engine.h"
+#include "selancar/bridge/guard.h"
+#include "selancar/bridge/permission_prompt.h"
 #include "selancar/hooks.h"
+#include "selancar/permission_hook.h"
 #include "selancar/public/selancar_bridge.h"
 
 extern "C" int ChromeMain(int argc, const char** argv);
@@ -16,8 +19,14 @@ int SelancarMain(int argc, const char** argv, const SelancarClient* client) {
     return -1;
   }
   selancar::Engine::Get().SetClient(client);
-  selancar::GetHooks() = {&selancar::Engine::CreateWindow, &selancar::Engine::CreateMainParts,
-                          &selancar::Engine::MayQuit};
+  selancar::GetHooks() = {.create_window = &selancar::Engine::CreateWindow,
+                          .create_main_parts = &selancar::Engine::CreateMainParts,
+                          .may_quit = &selancar::Engine::MayQuit,
+                          .add_throttles = &selancar::Guard::AddThrottles,
+                          .check_download = &selancar::Guard::CheckDownload,
+                          .dialog_manager = &selancar::Guard::DialogManager};
+
+  selancar::create_permission_prompt = &selancar::CreatePermissionPrompt;
 
   // SAFETY: the main function of a program gets this array with this length.
   const auto given = UNSAFE_BUFFERS(base::span(argv, static_cast<size_t>(argc)));

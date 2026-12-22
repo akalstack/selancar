@@ -3,19 +3,24 @@
 
 #include "selancar/bridge/page.h"
 
+#include <map>
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/no_destructor.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/bind_post_task.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
+#include "base/values.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
 #include "chrome/browser/performance_manager/public/user_tuning/user_performance_tuning_manager.h"
 #include "chrome/browser/performance_manager/public/user_tuning/user_tuning_utils.h"
 #include "chrome/browser/resource_coordinator/lifecycle_unit_state.mojom.h"
 #include "chrome/browser/resource_coordinator/tab_lifecycle_unit_external.h"
+#include "chrome/common/chrome_isolated_world_ids.h"
 #include "components/favicon/content/content_favicon_driver.h"
 #include "components/favicon/core/favicon_driver.h"
 #include "components/performance_manager/public/graph/page_node.h"
@@ -28,10 +33,12 @@
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
+#include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "net/base/net_errors.h"
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/image.h"
 #include "selancar/bridge/native.h"
+#include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
@@ -45,6 +52,17 @@ namespace {
 bool IsAsleep(content::WebContents* contents) {
   auto* unit = resource_coordinator::TabLifecycleUnitExternal::FromWebContents(contents);
   return unit && unit->GetTabState() == mojom::LifecycleUnitState::DISCARDED;
+}
+
+// The questions that the interface has not answered yet.
+struct Questions {
+  uint64_t last_id = 0;
+  std::map<uint64_t, Page::Answered> open;
+};
+
+Questions& OpenQuestions() {
+  static base::NoDestructor<Questions> questions;
+  return *questions;
 }
 
 }  // namespace
@@ -114,6 +132,60 @@ void Page::Sleep(SelancarTextDone done, void* context) {
   done(context, is_asleep, is_asleep ? "" : reasons.c_str());
 }
 
+void Page::Run(const char* script, SelancarTextDone done, void* context) {
+  content::RenderFrameHost* frame = contents()->GetPrimaryMainFrame();
+  if (!frame->IsRenderFrameLive()) {
+    done(context, false, "The page is gone.");
+    return;
+  }
+  if (guard_) {
+    // What AI does for the person counts as done by the person. The guard asks before a page can
+    // use it to go somewhere.
+    frame->NotifyUserActivation(blink::mojom::UserActivationNotificationType::kInteraction);
+  }
+  // Without an answer the document went away, for example because the script pressed a link.
+  frame->ExecuteJavaScriptInIsolatedWorld(
+      base::UTF8ToUTF16(script),
+      mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+          base::BindOnce(
+              [](SelancarTextDone done, void* context, base::Value result) {
+                const std::string* text = result.GetIfString();
+                done(context, text, text ? text->c_str() : "The page went on to another one.");
+              },
+              done, context),
+          base::Value()),
+      ISOLATED_WORLD_ID_CHROME_INTERNAL);
+}
+
+void Page::Ask(SelancarQuestion question, const GURL& url, const std::string& text, Answered next) {
+  Questions& questions = OpenQuestions();
+  const uint64_t id = ++questions.last_id;
+  questions.open[id] = std::move(next);
+  const SelancarClient& client = Engine::Get().client();
+  client.page_asks(client.context, id_, id, question, url.spec().c_str(), text.c_str());
+}
+
+// static
+void Page::Answer(uint64_t id, SelancarAnswer answer) {
+  if (auto found = OpenQuestions().open.extract(id)) {
+    AnswerSoon(std::move(found.mapped()), answer);
+  }
+}
+
+// static
+void Page::AnswerSoon(Answered next, SelancarAnswer answer) {
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(std::move(next), answer));
+}
+
+void Page::SetGuarded(bool on) {
+  if (!on) {
+    guard_.reset();
+  } else if (!guard_) {
+    guard_ = std::make_unique<Guard>(*this);
+  }
+}
+
 void Page::SetControlled(bool on) {
   if (!on) {
     control_.reset();
@@ -163,12 +235,20 @@ void Page::SendIfChanged() {
     return;
   }
   const std::string url = contents()->GetVisibleURL().possibly_invalid_spec();
+  content::NavigationController& history = contents()->GetController();
+  const std::string document = contents()->GetLastCommittedURL().possibly_invalid_spec();
+  content::NavigationEntry* before_entry =
+      history.CanGoBack() ? history.GetEntryAtOffset(-1) : nullptr;
+  const std::string previous =
+      before_entry ? before_entry->GetURL().possibly_invalid_spec() : std::string();
   const std::string title = base::UTF16ToUTF8(contents()->GetTitle());
   const bool is_asleep = IsAsleep(contents());
   const auto* before = performance_manager::user_tuning::UserPerformanceTuningManager::
       PreDiscardResourceUsage::FromWebContents(contents());
   const SelancarPageState state = {
       .url = url.c_str(),
+      .document_url = document.c_str(),
+      .previous_url = previous.c_str(),
       .title = title.c_str(),
       .is_loading = contents()->IsLoading(),
       .progress = contents()->GetLoadProgress(),

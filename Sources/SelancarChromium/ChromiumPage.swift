@@ -11,11 +11,14 @@ final class ChromiumPage: PageEngine {
     weak var linkCatcher: (any PageLinkCatcher)?
 
     private(set) var id: SelancarPageID = 0
-    var isControlled = false {
-        didSet { if isControlled != oldValue { bridge.page_control(id, isControlled) } }
-    }
+    var isControlled = false { didSet { control() } }
+    weak var guardian: (any PageGuardian)? { didSet { control() } }
+    private(set) var documentURL: URL?
+    private(set) var previousURL: URL?
+    /// Somebody other than the person works in it, so it runs at full speed also when it is not in view.
+    var isInUse: Bool { isControlled || guardian != nil }
     private let engine: ChromiumEngine
-    private var bridge: SelancarEngine { engine.bridge }
+    var bridge: SelancarEngine { engine.bridge }
 
     /// Until Chromium has made the page.
     var firstURL: String?
@@ -28,7 +31,7 @@ final class ChromiumPage: PageEngine {
 
     func attach(_ id: SelancarPageID) {
         self.id = id
-        if isControlled { bridge.page_control(id, true) }
+        if isInUse { control() }
         guard let pointer = bridge.page_view(id) else { return }
         let page = Unmanaged<NSView>.fromOpaque(pointer).takeUnretainedValue()
         page.frame = view.bounds
@@ -41,10 +44,17 @@ final class ChromiumPage: PageEngine {
         view.subviews.forEach { $0.removeFromSuperview() }
     }
 
+    private func control() {
+        bridge.page_control(id, isInUse)
+        bridge.page_guard(id, guardian != nil)
+    }
+
     // MARK: Changes
 
     func changed(_ new: SelancarPageState) {
         state.url = new.url.flatMap { URL(string: String(cString: $0)) } ?? state.url
+        documentURL = new.document_url.flatMap { URL(string: String(cString: $0)) }
+        previousURL = new.previous_url.flatMap { URL(string: String(cString: $0)) }
         state.title = new.title.map { String(cString: $0) } ?? ""
         state.isLoading = new.is_loading
         state.progress = new.progress

@@ -1,0 +1,27 @@
+diff --git a/chrome/browser/ui/views/bubble_anchor_util_views.cc b/chrome/browser/ui/views/bubble_anchor_util_views.cc
+index 97995fe36d..7dff960bcf 100644
+--- a/chrome/browser/ui/views/bubble_anchor_util_views.cc
++++ b/chrome/browser/ui/views/bubble_anchor_util_views.cc
+@@ -138,6 +138,11 @@ AnchorConfiguration GetPageInfoAnchorConfiguration(
+     }
+   }
+ 
++  // Selancar's window has no toolbar to point at.
++  if (!browser_view) {
++    return {};
++  }
++
+   if (anchor == Anchor::kLocationBar && browser_view->GetIsFloatingType()) {
+     auto* frame_view = static_cast<PictureInPictureBrowserFrameView*>(
+         browser_view->browser_widget()->GetFrameView());
+@@ -280,6 +285,10 @@ gfx::Rect GetPageInfoAnchorRect(BrowserWindowInterface* browser) {
+         base::NotFatalUntil::M162);
+ 
+   BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser);
++  if (!browser_view) {
++    const gfx::Rect bounds = browser->GetWindow()->GetBounds();
++    return gfx::Rect(bounds.top_center(), gfx::Size());
++  }
+   // Get position in view (taking RTL UI into account).
+   int x_within_browser_view = browser_view->GetMirroredXInView(
+       bubble_anchor_util::kNoToolbarLeftOffset);

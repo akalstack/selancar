@@ -1,0 +1,24 @@
+diff --git a/chrome/browser/download/chrome_download_manager_delegate.cc b/chrome/browser/download/chrome_download_manager_delegate.cc
+index d652fd1930..22fc268e7d 100644
+--- a/chrome/browser/download/chrome_download_manager_delegate.cc
++++ b/chrome/browser/download/chrome_download_manager_delegate.cc
+@@ -101,6 +101,7 @@
+ #include "net/base/filename_util.h"
+ #include "net/base/mime_util.h"
+ #include "net/base/network_change_notifier.h"
++#include "selancar/hooks.h"
+ #include "ui/base/l10n/l10n_util.h"
+ #include "ui/base/mojom/window_open_disposition.mojom.h"
+ #include "ui/base/page_transition_types.h"
+@@ -2555,6 +2556,11 @@ void ChromeDownloadManagerDelegate::CheckDownloadAllowed(
+     return;
+   }
+ 
++  if (const auto check = selancar::GetHooks().check_download) {
++    check_download_allowed_cb =
++        check(web_contents, url, std::move(check_download_allowed_cb));
++  }
++
+   // Check whether download is restricted for saved tab groups.
+   if (tab_groups::RestrictDownloadOnSyncedTabs() &&
+       TabGroupSyncTabState::FromWebContents(web_contents)) {

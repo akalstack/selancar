@@ -6,9 +6,18 @@
 
 #include <memory>
 
+#include "base/functional/callback_forward.h"
+
 class BrowserWindow;
 class BrowserWindowInterface;
 class ChromeBrowserMainExtraParts;
+class GURL;
+
+namespace content {
+class JavaScriptDialogManager;
+class NavigationThrottleRegistry;
+class WebContents;
+}  // namespace content
 
 // The only thing Chromium's own files know about Selancar. When nobody sets these, the build
 // behaves like plain Chromium. This target depends on nothing, so that any layer may use it.
@@ -21,6 +30,14 @@ struct Hooks {
   // Asked when macOS or the person ends the app. False when the interface wants to save something
   // first. It then ends the app itself.
   bool (*may_quit)() = nullptr;
+  // For pages that ask the interface before they leave, download or show a question.
+  void (*add_throttles)(content::NavigationThrottleRegistry& registry) = nullptr;
+  // Returns what Chromium should call with its own decision.
+  base::OnceCallback<void(bool)> (*check_download)(content::WebContents* contents,
+                                                   const GURL& url,
+                                                   base::OnceCallback<void(bool)> next) = nullptr;
+  // Null for Chromium's own.
+  content::JavaScriptDialogManager* (*dialog_manager)(content::WebContents* contents) = nullptr;
 };
 
 Hooks& GetHooks();

@@ -1,0 +1,24 @@
+diff --git a/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc b/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
+index f36f7bd328..a873bda09d 100644
+--- a/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
++++ b/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
+@@ -106,6 +106,7 @@
+ #include "third_party/blink/public/mojom/frame/fullscreen.mojom.h"
+ #include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom.h"
+ #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
++#include "selancar/hooks.h"
+ #include "ui/base/base_window.h"
+ #include "ui/base/mojom/window_open_disposition.mojom.h"
+ #include "ui/base/page_transition_types.h"
+@@ -1186,6 +1187,11 @@ BrowserWebContentsDelegate::GetJavaScriptDialogManager(
+           actor::JavaScriptDialogInterceptor::MaybeGetForWebContents(source)) {
+     return interceptor;
+   }
++  if (const auto find = selancar::GetHooks().dialog_manager) {
++    if (content::JavaScriptDialogManager* manager = find(source)) {
++      return manager;
++    }
++  }
+   return javascript_dialogs::TabModalDialogManager::FromWebContents(source);
+ }
+ 
