@@ -80,7 +80,23 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 - **Without AI:** Tidy tabs groups by site and activity instead.
 - **Suggestions stay quiet:** one at a time, and dismissing a kind of suggestion a few times stops it.
 - **Earlier** never takes pinned tabs, Apps, playing media, calls, or pages with unsent text. Opening a tab brings it back to its place. The time can be 1, 3, 7 or 30 days, or off.
-- **Memory:** tabs that have not been used for a while sleep to save memory, and reload when opened.
+
+### Sleeping tabs (memory saving)
+Like Chrome's Memory Saver, so many tabs can stay open. A tab that has not been used for a while is unloaded from memory but keeps its place, title and icon. Clicking it loads the page again.
+
+| Setting | Default | Choices |
+|---|---|---|
+| Memory saving | Balanced | Light (sleeps later), Balanced, Maximum (sleeps sooner) or off |
+| Always keep awake | Empty | Sites the person adds |
+
+- **Sooner when memory is short:** the tabs unused for longest sleep first.
+- **After a restart:** restored tabs start asleep and load only when clicked. Only the tab in view loads right away.
+- **Never sleeps by itself:** the page in view, playing media, calls, screen sharing, pages with unsent text, running downloads, pages the AI is working on, and pinned tabs and Apps.
+- **Waking up:** a picture of the page shows at once while it loads, then it returns to the same scroll position where the site allows it.
+- **Clear but quiet:** a sleeping tab looks slightly faded, and pointing at it shows how much memory it saved.
+- **By hand:** **Sleep tab** and **Sleep other tabs** in the tab menu and command bar.
+- **With AI:** AI wakes a sleeping tab only when it needs to read it, and says so.
+- **Built on Chromium's own tab unloading**, not a separate system. Sleep saves memory and **Earlier** keeps the list tidy; they work separately.
 - **Automatic Tidy** is an option, off by default. It sorts only new loose tabs, never while the person is using the tab list.
 
 ### Apps, extensions and connectors
@@ -294,6 +310,7 @@ Each stage ends with a check. We do not continue until it passes.
 - Show a real Chromium tab inside the Swift window through the bridge
 - Test extensions with uBlock Origin Lite and one extension that uses tabs
 - Test that Selancar can read, scroll and click a page, with no AI yet
+- Put a tab to sleep and wake it through the bridge, and measure the memory it frees
 - Move our patches to a newer Chromium version once, and record how long it takes
 
 **Pass when:** Swift and Chromium work smoothly together, both builds work, and the update test shows we can keep up.
@@ -307,9 +324,10 @@ Each stage ends with a check. We do not continue until it passes.
 - Full command bar, horizontal tabs and the layout options in section 2
 - Pinned Apps with unread counts
 - Tab groups by hand, suggestions by activity, and the Earlier section
+- Sleeping tabs, with the settings in section 2
 - Common video formats (H.264 and AAC), after checking their patent licensing
 
-**Pass when:** you can use it as your main browser for a full week without going back.
+**Pass when:** you can use it as your main browser for a full week without going back, and 100 open tabs use no more memory than the same tabs in Chrome with Memory Saver on.
 
 ### Stage 2: AI chat and browsing
 - **2A, Read:** page and tab chat, summarize and rewrite, plus the find, show, organize and settings tools with Undo
