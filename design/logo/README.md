@@ -22,6 +22,7 @@ The mark is 90 units wide and made only of circles.
 - The gap that forms the S is 10 wide at the center.
 - The tail tips are rounded with a radius of 2.
 - One drop is the other turned by 180 degrees.
+- In the app icon, the mark is 66% of the icon's width. The smallest sizes use a larger one so the S stays open.
 
 ## Colors
 
