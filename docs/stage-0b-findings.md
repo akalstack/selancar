@@ -94,6 +94,7 @@ What the shell got for WebKit meanwhile and the bridge does not answer yet. Ever
 - Find in page, zoom, printing, and coming back to the same place in the history after a restart (the tab itself comes back)
 - Permissions and downloads: Chromium handles them in its own way and not through our cards and lists
 - Reading and using pages with AI (`PageActions`)
+- A link that leaves an App opens in the same tab and not in a tab of its own
 
 About windows and profiles:
 - **Only the first profile runs on Chromium.** Other profiles and private windows use WebKit, so nothing of them can reach the first one. A check opens a private window beside a Chromium one and sees that it does not know the cookie
