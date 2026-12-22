@@ -12,7 +12,7 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 | Phone app | Companion to the desktop browser, after Mac 1.0 and before Windows | Decided |
 | Phone connection | Works like Ramu Link | Decided |
 | License | GPL-3.0 | Decided |
-| AI | Claude Code, Codex and Ollama | Decided |
+| AI | Claude Code, Codex, OpenCode, and any local model or API the person adds | Decided |
 | Engine | Our own Chromium build, without CEF | Decided |
 | Mac interface | SwiftUI first, with AppKit only where it is needed | Decided |
 | Shared logic | Rust core for the AI part, added in Stage 2 | Proposed |
@@ -117,7 +117,7 @@ Several tabs side by side in one window, such as a document beside a video, or s
 - Ask about the current page
 - Ask across tabs you select with `@`
 - Summarize a page, and explain or rewrite selected text
-- Choose Claude Code, Codex or Ollama for each chat
+- Choose Claude Code, Codex, OpenCode, a local model or your own API for each chat
 - Saved prompts for things you ask often
 - **Navigate the current page:** scroll, find a section, open links, go back
 - **Browse for you:** search, open tabs, compare several sites and report back with links
@@ -143,8 +143,8 @@ A chat is one task. It belongs to the tab it started in and to the tabs AI opens
 The input stays simple: **+**, the AI button, the permission button, and Send. While AI works, Send becomes Stop.
 
 **Choosing the AI**
-- One button shows the AI in use, such as "Claude · Opus". It opens a short list: favorites first, then Claude Code, Codex and Ollama with their models, and search when the list is long.
-- Claude, Codex and Ollama each show their own icon, in the button, the list and the chat, so it is always clear who answers.
+- One button shows the AI in use, such as "Claude · Opus". It opens a short list: favorites first, then Claude Code, Codex, OpenCode, local models and added APIs, and search when the list is long.
+- Each AI shows its own icon, or a plain symbol for an API the person added, in the button, the list and the chat, so it is always clear who answers.
 - **Effort** (how long AI thinks) and **Fast mode** sit in the same menu, and only for models that have them.
 - The list comes from what is installed and signed in, so new models appear without a Selancar update. An AI that is not ready shows one line on how to fix it.
 - Each model shows what matters here: reads pictures, can browse, runs on this Mac.
@@ -194,7 +194,7 @@ Files, pictures, text and parts of a page can be added to any chat, in the new t
 - **Before sending:** each attachment is a small card with a picture or icon, name and size. Click to preview, or remove it. Cards glide in and close up smoothly.
 - **Attachments go to AI only.** With one attached, Enter always asks AI and never searches the web.
 - **Kinds at first:** pictures, PDF, plain text, code and CSV. Word and Excel files come later.
-- **Clear limits:** if a file is too large, or the chosen AI cannot read it (such as pictures with some Ollama models), the card says so before sending.
+- **Clear limits:** if a file is too large, or the chosen AI cannot read it (such as pictures with some local models), the card says so before sending.
 - **Drafts stay:** text and attachments that were not sent remain when switching tabs or restarting. Private windows forget them on close.
 - **Copy out:** answers, code and tables have a copy button, and pictures can be dragged out of the chat.
 
@@ -300,7 +300,7 @@ AI can be off completely, or only in part. Every switch is on by default. The ch
 
 - **On means ready to use, not running:** AI starts only when the person asks, or by a routine they made. Asking before acting on a site and before important steps stays the same (section 5).
 - AI browsing, routines and connectors need AI chat, so they turn off with it.
-- **All off means off:** no AI process starts, Selancar does not look for Claude Code, Codex or Ollama, and nothing asks to turn AI on again.
+- **All off means off:** no AI process starts, Selancar does not look for AI apps or local models, and nothing asks to turn AI on again.
 - Turning a part off removes its buttons at once, with the space closing smoothly. No greyed-out icons stay behind.
 - Running AI tasks stop first. Old chats stay until the person deletes them.
 
@@ -496,8 +496,24 @@ A short recording of the Duet animations you like will guide the final feel.
 
 ## 5. AI design
 
-- **Claude Code and Codex:** Selancar finds the installed tool and uses its existing login. It never reads or stores the login itself.
-- **Ollama:** connects to the local Ollama app for offline use. It will be slower on Intel Macs.
+There are two ways to connect an AI. The chat looks and works the same with both.
+
+| | AI apps | Models through an API |
+|---|---|---|
+| Which | Claude Code, Codex, OpenCode | Local: Ollama, LM Studio, llama.cpp, vLLM and others. Online: any provider with a common API |
+| Who pays | The person's existing plan or login in that app | Free for local models. Online, the provider bills the person's key by use |
+| Who plans the steps | The app. Selancar only gives it the browser actions | Selancar itself, because an API only answers one message at a time |
+| Setup | Found automatically | Local ones found automatically, others by address, key and model |
+
+- **AI apps:** Selancar uses the app's own login and never reads or stores it. The app's own file and shell tools are turned off. An app where that cannot be done reliably is not offered.
+- **OpenCode:** used in the same way, with the models and logins the person set up there.
+- **How an API works:** Selancar sends the chat, the shared page text and the list of allowed browser actions. The model answers with text or asks for an action, such as "open this link". Selancar checks the permission, does it, sends back the result, and repeats until the task is done, stopped, or at its step limit.
+- **One general connection, not one for each app:** most local apps and many online ones offer the same OpenAI-style API. The Anthropic-style API is supported too. New apps then work without a Selancar update.
+- **Adding one:** Settings, **Add a model**. Known local apps are listed by name when they are running. For others: name, address and, if needed, a key. **Test** checks the connection, finds the models, and tries a small action and a picture.
+- **What works is shown:** a model that cannot use actions gets chat and summaries only, and says so. Long pages are shortened to fit small models.
+- **Keys** stay in the Mac's Keychain. They never go to the AI, web pages, logs or sync. Addresses outside this Mac and the home network must use a secure connection (https).
+- **Where data goes** is shown beside each model: "On this Mac", "On your network", or the name of the online service.
+- **Local models** use a lot of memory and are slower on Intel Macs. Selancar does not download or run models itself.
 - **No AI installed, or AI turned off:** the browser still works fully, and AI stays out of the way.
 
 **Safety**
@@ -505,7 +521,7 @@ A short recording of the Duet animations you like will guide the final feel.
 - The AI tools get no file or shell access. They can use only the browser actions Selancar gives them.
 - An attachment gives AI a copy of that one file, not its folder. Its text is untrusted, like page text. Deleting the chat deletes the copy.
 - Before a chat starts, you see which tabs will be shared.
-- With Claude Code or Codex, shared page text goes to Anthropic or OpenAI. With a local Ollama model, it stays on the Mac.
+- With Claude Code or Codex, shared page text goes to Anthropic or OpenAI. With OpenCode or an online API, it goes to the chosen provider. With a model on this Mac, it stays here.
 - AI is off in private windows unless you turn it on.
 
 ### AI browsing
@@ -524,7 +540,7 @@ Selancar gives the AI a small set of browser actions through a private local con
 - **Logins:** you sign in yourself. The AI never sees saved passwords, and password and card fields are blocked.
 - **Signed-in sites:** the AI asks before using a site where you are signed in, unless the chat is in Auto.
 - **Limits of this protection:** a hostile page may still mislead the AI, and Selancar may not recognise every important button. When it is unsure, it asks.
-- **Model quality:** Claude Code and Codex should handle browsing best. Small Ollama models may only be reliable for reading and simple navigation, so we test and label them.
+- **Model quality:** Claude Code and Codex should handle browsing best. Small local models may only be reliable for reading and simple navigation, so we test and label them.
 
 ### Chat can operate Selancar
 
@@ -554,7 +570,7 @@ As in Ramu, the chat has tools for the browser itself, not only for web pages. T
 - **Clear questions:** choices and approvals appear as cards, not as text the AI could imitate.
 - **Tools load when needed,** so chats stay fast and use less of the person's plan.
 - **Routines and the phone** use the same tools and the same gate.
-- **Ollama:** small models get a shorter list of tools.
+- **Small local models** get a shorter list of tools.
 
 **To check before building:** whether each provider's terms allow a third-party app to use the installed tool and its subscription login.
 
@@ -611,13 +627,13 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 
 ### Stage 2: AI chat and browsing
 - **Rust core** for AI connections, permission checks and chats, so Windows and Linux can reuse it later
-- **2A, Read:** page and tab chat, choosing the AI, permission modes, plan usage, attachments (drag, paste, long text and the **+** button), summarize and rewrite, plus the find, show, organize and settings tools with Undo
+- **2A, Read:** Claude Code, Codex, OpenCode, local models and APIs; page and tab chat, choosing the AI, permission modes, plan usage, attachments (drag, paste, long text and the **+** button), summarize and rewrite, plus the find, show, organize and settings tools with Undo
 - **2B, Navigate:** move around the current page, search, open links and compare sites, in the background or watched
 - **2C, Act:** click, type and fill in forms, with permissions, plus the tools that always ask
 - **2D, App actions:** ready AI actions for a few popular Apps, starting with Gmail
 - **Tidy tabs** with AI
 
-**Pass when:** Claude Code and Codex complete a fixed set of browsing tasks, Ollama works for chat, and hostile test pages cannot trigger an important action or change Selancar without your approval. Every tool has a test for its permission and, where it applies, its Undo.
+**Pass when:** Claude Code and Codex complete a fixed set of browsing tasks, OpenCode and two different local apps work for chat, a local model that supports actions completes the simple tasks, and hostile test pages cannot trigger an important action or change Selancar without your approval. Every tool has a test for its permission and, where it applies, its Undo.
 
 ### Stage 3: Public Mac beta
 - Signed and notarized downloads, automatic updates, website and contributor guide
@@ -791,7 +807,7 @@ A change that makes a target worse is fixed or removed before release.
 | Possible paid service | Free part |
 |---|---|
 | Selancar Sync with more storage or devices | The browser, and possibly a small free amount of Sync |
-| AI included, without a Claude or Codex plan | Using your own Claude Code, Codex or Ollama |
+| AI included, without a Claude or Codex plan | Using your own Claude Code, Codex, OpenCode, local model or API key |
 | More phone connection capacity | Home network, Tailscale or your own link service |
 | Team features and business support | Everything for one person |
 
