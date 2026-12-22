@@ -36,11 +36,28 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 - Automatic updates
 
 ### Command bar (command palette)
-- **Cmd+T** opens it for a new tab, **Cmd+L** for the current address, and **Cmd+Shift+P** with commands first. It is the same bar each time.
+- **Cmd+T** opens a new tab with it in the center, **Cmd+L** for the current address, and **Cmd+Shift+P** with commands first. It is the same bar each time.
 - **Finds:** open tabs, history, bookmarks, settings, extensions, connected devices and saved AI prompts.
 - **Runs commands:** such as pin tab, split view, move tab to a group, switch profile, clear site data, send to device or change the tab layout.
-- **Asks AI:** type a question and choose Ask AI. Typed text goes to AI only when the person chooses that.
+- **Asks AI:** see "Where Enter goes" below.
 - Tolerates typos, puts often-used results first, and shows each command's shortcut.
+
+**Where Enter goes**
+
+| Typed | Enter goes to |
+|---|---|
+| An address, or a site visited often | That page |
+| A few search words, such as "weather jakarta" | Search |
+| A clear question or task, such as "compare these 3 laptops and pick one" | AI |
+| Something unclear | Search, because it is fast and uses no AI plan |
+
+- The bar always shows **Open**, **Search** or **Ask AI** before Enter is pressed, and **Tab** switches between them.
+- The choice is made on the Mac with simple rules. Nothing is sent to AI while typing.
+- With AI chat turned off, Ask AI is gone and only Open and Search remain.
+
+### New tab
+- One centered input with the logo moving softly above it, pinned Apps, and **Continue** for recent chats. No news or ads.
+- Ready to type at once. The animation never delays typing.
 
 ### Layout and appearance
 | Option | Choices |
@@ -66,6 +83,38 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 - **Navigate the current page:** scroll, find a section, open links, go back
 - **Browse for you:** search, open tabs, compare several sites and report back with links
 - **Act on a page:** click, type and fill in forms, asking first for important steps
+
+### Chats and tabs
+A chat is one task. It belongs to the tab it started in and to the tabs AI opens for it.
+
+- The side panel shows the chat of the tab in view, and changes with it.
+- Tabs that AI opens form a group and share the same chat.
+- Closing a tab keeps its chat in history, where it can be opened again.
+- Other tabs are added to a chat with `@`.
+
+**From chat to page**
+1. On Enter, the input glides from the center to the bottom and the transcript fills the tab.
+2. While AI only looks things up, the transcript stays, and pages it reads appear as small cards.
+3. When AI opens a page for the person or acts on one, the page slides in and the same transcript becomes the side panel.
+4. One button brings the full transcript back.
+
+- It never switches while the person is typing, selecting text or scrolling back. A **Show page** button appears instead.
+
+### Turning AI off
+AI can be off completely, or only in part. The choice is offered during setup and stays in Settings.
+
+| Switch | What disappears when it is off |
+|---|---|
+| AI chat | The button at the top right, the side panel, Ask AI in the bar, recent chats, and AI items in menus and shortcuts |
+| AI browsing | Navigating and acting on pages. Chat can still read the tabs it is given |
+| Writing help | Explain and rewrite for selected text |
+| Tidy tabs | The Tidy button and its command. Grouping by hand stays |
+| Routines and connectors | Their pages and commands, once they exist (Stage 4B) |
+
+- AI browsing, routines and connectors need AI chat, so they turn off with it.
+- **All off means off:** no AI process starts, Selancar does not look for Claude Code, Codex or Ollama, and nothing asks to turn AI on again.
+- Turning a part off removes its buttons at once, with the space closing smoothly. No greyed-out icons stay behind.
+- Running AI tasks stop first. Old chats stay until the person deletes them.
 
 ### Tab organizing
 | Way | Default | What it does |
@@ -127,6 +176,18 @@ A routine is an AI task that runs by itself. Same name and idea as in Ramu.
 - **Page checks without AI:** simple change checks run without AI, and AI starts only when something changed.
 
 ### First-run setup and import
+**Steps**
+1. **Welcome:** the two drops of the logo glide in, circle each other and settle into the S.
+2. **Import:** choose a browser and what to bring (below).
+3. **AI:** **All AI features**, **Choose what I want** or **No AI**. A small picture of the window changes with the choice, so the AI button visibly comes and goes.
+4. **Look:** vertical or horizontal tabs, and light, dark or automatic.
+5. **Ready:** the setup screen opens into the real window, ending on the new tab input.
+
+- One choice per screen, under a minute in total. Every step can be skipped, and clicking ahead never waits for an animation.
+- Skipping the AI step leaves only AI chat on. It does nothing until used.
+- With Reduce Motion, screens fade instead of moving.
+
+**Import**
 1. Selancar finds the browsers installed on the Mac and suggests the default one.
 2. The person picks a browser, a profile and what to bring.
 3. Items move into place with a short animation, and setup ends on a working sidebar. Every step can be skipped, and import is always available later in Settings.
@@ -208,6 +269,9 @@ This is the main thing that should make Selancar feel special.
 | Press a button | It compresses slightly, then springs back |
 | Switch tab | The highlight glides from the old tab to the new one |
 | Open or close a tab | Neighbours make room, then settle |
+| First start | The logo's drops settle into the S, then setup opens into the window |
+| Send from a new tab | The input glides from the center to the bottom, and the transcript appears above it |
+| AI opens a page | The page slides in while the transcript becomes the side panel |
 | Open AI | The panel slides in from the right while the page makes room, like the sidebar on the left |
 | Focus the address bar | It expands into the command bar |
 | Drag a tab | It follows the pointer exactly and keeps its speed when released |
@@ -234,7 +298,7 @@ A short recording of the Duet animations you like will guide the final feel.
 
 - **Claude Code and Codex:** Selancar finds the installed tool and uses its existing login. It never reads or stores the login itself.
 - **Ollama:** connects to the local Ollama app for offline use. It will be slower on Intel Macs.
-- **No AI installed:** the browser still works fully, and AI stays out of the way.
+- **No AI installed, or AI turned off:** the browser still works fully, and AI stays out of the way.
 
 **Safety**
 - Page text can contain hidden instructions, so it is always treated as untrusted.
@@ -316,6 +380,15 @@ Each stage ends with a check. We do not continue until it passes.
 **Pass when:** Swift and Chromium work smoothly together, both builds work, and the update test shows we can keep up.
 
 0A and 0B can run at the same time once there is enough disk space.
+
+### Stage 0C: New tab, chat flow and setup
+Runs beside 0B in the current app, with a pretend AI that plays prepared answers. No real AI and no real import yet.
+
+- New tab with the centered input, and where Enter goes
+- Chat from full transcript to side panel, with chats that follow their tabs
+- Setup with the logo animation, and the AI switches working across the whole interface
+
+**Pass when:** motion meets the Stage 0A target, no AI item is left on screen when AI is off, and you approve the feel.
 
 ### Stage 1: Daily browser
 - The browsing features in section 2, plus the Rust core
