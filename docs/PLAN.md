@@ -255,7 +255,8 @@ A shared Rust core sits beside the bridge for AI connections and Selancar's own 
 - **How we store it:** the repository holds our interface, the bridge and a small set of patches. A script downloads the matching Chromium source. This keeps the repository small.
 - **SwiftUI first:** the sidebar, tabs, address bar, AI panel, settings and animations start in SwiftUI.
 - **AppKit from day one:** only the main window and the area that shows the web page, because Chromium's page is an AppKit view.
-- **When to move a part to AppKit:** only when a test shows a problem, such as missing the frame rate target or tab dragging that does not follow the pointer closely. Tab dragging is the most likely one.
+- **Large movements:** Core Animation from the start, on the layers of AppKit views that hold the SwiftUI content (section 7).
+- **When to move another part to AppKit:** only when a test shows a problem, such as missing the frame rate target or tab dragging that does not follow the pointer closely. Tab dragging is the most likely one.
 - **Keep parts separate:** the tab list and other parts can each be replaced without changing the rest.
 - **Main rule:** put new code in our own folders and change as few Chromium files as possible, so updates stay manageable.
 - **Why Rust comes in Stage 2:** until then, Chromium and Swift cover what is needed. Rust does not make pages or animations faster.
@@ -523,7 +524,10 @@ Every Mac app draws its windows and handles clicks on one main thread. That is n
 
 **Animation**
 - Large movements (sidebar, AI panel, page, setup) move and fade finished layers. They do not lay out text or web pages again on each frame.
-- SwiftUI comes first. If a large movement misses its target while Chromium is busy, that movement goes to Core Animation, which keeps running when the main thread is busy.
+- **Large movements use Core Animation from the start:** sidebar, AI panel, page, new tab to transcript, and the end of setup. Once started, they keep moving when the main thread is busy. What is inside them stays SwiftUI.
+- **Everything else uses SwiftUI:** buttons, tab highlight, making room for tabs, dragging, text and small changes. They are short, or follow the pointer, which needs the main thread in any framework.
+- **Why the split:** on Mac, SwiftUI calculates its animations on the main thread, so they stop when it is blocked. Chromium shares that thread.
+- **When a Core Animation movement is interrupted,** the new one starts from the position and speed on screen, so it never jumps.
 - Springs keep their speed when interrupted. Nothing blocks a click until an animation ends.
 - Blur, glass and shadows stay small in area and never sit behind something being dragged.
 - Hidden, idle or covered parts do not animate, so an idle window uses almost no processor time.
