@@ -1,0 +1,467 @@
+# Selancar: complete plan
+
+Updated 2026-12-22. **Stage 0A is in progress.** Later stages have not started.
+
+## 1. Summary
+
+Selancar is an open source Mac browser from akalstack. It is simple like Dia, moves beautifully, and can use the AI already on your Mac.
+
+| Topic | Decision | Status |
+|---|---|---|
+| Platforms | Mac first (Apple silicon and Intel), then Windows, then Linux | Decided |
+| Phone app | Companion to the desktop browser, after Mac 1.0 and before Windows | Decided |
+| Phone connection | Works like Ramu Link | Decided |
+| License | GPL-3.0 | Decided |
+| AI | Claude Code, Codex and Ollama | Decided |
+| Engine | Our own Chromium build, without CEF | Decided |
+| Mac interface | SwiftUI first, with AppKit only where it is needed | Decided |
+| Shared logic | Rust core, added after the prototype | Proposed |
+
+**Not a goal:** a coding environment. No Git, terminals, worktrees, threads or pull requests. That is Ramu's job.
+
+## 2. What version 1 includes
+
+### Browsing
+- Sidebar with tabs, pinned tabs and tab groups
+- One command bar for addresses, search, open tabs, history and commands (details below)
+- Vertical tabs in the sidebar by default, or horizontal tabs on top
+- History, bookmarks, downloads, find in page, zoom, print and full screen
+- Private windows, and separate profiles for work and personal use
+- Session restore after a quit or crash
+- Site permissions for camera, microphone, location and notifications
+- Password saving
+- Import from other browsers during setup, and optional updates from Chrome afterwards
+- Split view for two pages
+- Chrome extensions, including install from the Chrome Web Store
+- Automatic updates
+
+### Command bar (command palette)
+- **Cmd+T** opens it for a new tab, **Cmd+L** for the current address, and **Cmd+Shift+P** with commands first. It is the same bar each time.
+- **Finds:** open tabs, history, bookmarks, settings, extensions, connected devices and saved AI prompts.
+- **Runs commands:** such as pin tab, split view, move tab to a group, switch profile, clear site data, send to device or change the tab layout.
+- **Asks AI:** type a question and choose Ask AI. Typed text goes to AI only when the person chooses that.
+- Tolerates typos, puts often-used results first, and shows each command's shortcut.
+
+### Layout and appearance
+| Option | Choices |
+|---|---|
+| Tabs | Vertical in the sidebar (default) or horizontal on top |
+| Sidebar | Left or right, resizable, or hidden until the pointer reaches the edge |
+| Tab size | Comfortable or compact |
+| Theme | Light, dark or automatic, with a color for each profile |
+| Toolbar | Choose which buttons show |
+| Shortcuts | Change any shortcut |
+| Motion | Full, lighter or reduced |
+
+- Switching layouts keeps every tab, group and pin, and takes effect at once: tabs glide from the sidebar to the top and back.
+- Both tab layouts have the same features, including groups, pins, dragging and the Continue card.
+- Settings stay few and clear. A new option is added only when a good default is not enough.
+
+### AI
+- Ask about the current page
+- Ask across tabs you select with `@`
+- Summarize a page, and explain or rewrite selected text
+- Choose Claude Code, Codex or Ollama for each chat
+- Saved prompts for things you ask often
+- **Navigate the current page:** scroll, find a section, open links, go back
+- **Browse for you:** search, open tabs, compare several sites and report back with links
+- **Act on a page:** click, type and fill in forms, asking first for important steps
+
+### Tab organizing
+| Way | Default | What it does |
+|---|---|---|
+| By hand | Always there | Drag tabs together, or select several and group them |
+| Tidy tabs (AI) | Button and command, runs only when used | Groups loose tabs by topic and names each group |
+| By activity | Suggests only | When several tabs come from the same search or page, a small chip offers to group them |
+| By time | On | Tabs not used for 3 days move to a folded **Earlier** section. Nothing is closed |
+
+- **Tidy tabs** shows the result at once, with tabs gliding into groups, and offers **Undo** and **Adjust**. It never changes groups the person made, pinned tabs or Apps.
+- **What AI sees:** tab titles and site names only, not page content or full addresses. Private windows are never included.
+- **Without AI:** Tidy tabs groups by site and activity instead.
+- **Suggestions stay quiet:** one at a time, and dismissing a kind of suggestion a few times stops it.
+- **Earlier** never takes pinned tabs, Apps, playing media, calls, or pages with unsent text. Opening a tab brings it back to its place. The time can be 1, 3, 7 or 30 days, or off.
+- **Memory:** tabs that have not been used for a while sleep to save memory, and reload when opened.
+- **Automatic Tidy** is an option, off by default. It sorts only new loose tabs, never while the person is using the tab list.
+
+### Apps, extensions and connectors
+Selancar does not have its own plugin format. It uses what already exists.
+
+| | What it does | Example |
+|---|---|---|
+| Chrome extensions | Add features to the browser | Password manager, ad blocker |
+| Apps | Websites used often, pinned and known to the AI | Gmail, Calendar, Notion, GitHub |
+| Connectors (MCP) | Let AI use a service without opening its page | Search Notion, create a GitHub issue |
+
+- **Any website can be an App.** It gets its own place in the sidebar, with an unread count when the site shows one.
+- **App actions:** popular Apps come with ready AI actions, such as "summarize unread" or "draft a reply" in Gmail. They are saved prompts with a list of allowed sites, not code, so people can share them safely and read them first.
+- **Gmail:** the person signs in on the website as usual, and AI uses the open page. No direct Gmail connection at first, because Google requires a security review for apps that read email.
+- **Connectors:** the person adds existing MCP servers and chooses which ones each chat may use.
+- **Safety:** AI actions and connectors are off until turned on. When a task mixes private data, such as email, with other websites, AI asks before using that data, because a bad page could try to get it sent out.
+
+### Routines
+A routine is an AI task that runs by itself. Same name and idea as in Ramu.
+
+- **Starts:** at a set time, when a page changes, or with one click
+- **Examples:** a morning summary of unread email, telling the person when a price drops, or collecting new job posts every Monday
+- **Create one** by describing it in the command bar, or by saving a finished AI task as a routine
+- **Runs quietly** in its own tab group, never taking over the current tab. Results appear as a notification and in a Routines page with past runs.
+- **Permissions:** each routine has its own list of sites and connectors. It may read and navigate those, and act only where the person allowed it. Buying, sending, posting and deleting always wait for approval, on the computer or later on the phone.
+- **The computer must be on and awake** with Selancar running, in the background is fine. A missed run starts once when the computer is back.
+- **Limits:** every routine has a time limit and a maximum number of runs per day, and stops after repeated failures. Claude Code and Codex runs count toward the person's own plan, and Selancar shows how often each routine runs.
+- **Page checks without AI:** simple change checks run without AI, and AI starts only when something changed.
+
+### First-run setup and import
+1. Selancar finds the browsers installed on the Mac and suggests the default one.
+2. The person picks a browser, a profile and what to bring.
+3. Items move into place with a short animation, and setup ends on a working sidebar. Every step can be skipped, and import is always available later in Settings.
+
+| From | What we import | How |
+|---|---|---|
+| Chrome, Edge, Brave, Vivaldi, Opera | Bookmarks, history, open tabs, passwords, extensions list | Read from the Mac, with permission |
+| Arc, Dia | The same, plus pinned tabs and spaces where the format allows | Read from the Mac, with permission |
+| Safari | Bookmarks, history, passwords | Guided: the person exports a file from Safari, and Selancar reads it |
+| Firefox, Zen | Bookmarks, history, open tabs, passwords | Read from the Mac, with permission |
+
+- **Extensions:** installed again from the Chrome Web Store, after the person confirms. Safari and Firefox extensions cannot be moved.
+- **Passwords:** optional and off until chosen. macOS may ask for permission. An export file holds readable passwords, so Selancar offers to delete it afterwards.
+- **Sign-ins are not copied:** people sign in to websites again.
+- **Nothing leaves the Mac,** and the old browser is never changed.
+- **Order:** Chrome and similar browsers in Stage 1, the rest before the public beta.
+
+**Google account**
+- Signing in to Google websites works as usual.
+- Chrome Sync through a Google login is not planned: Google reserves it for its own browser.
+
+**Keep up to date from Chrome (optional, Stage 1)**
+- When Chrome is on the same Mac, it keeps syncing with Google, and Selancar regularly copies in new bookmarks and history.
+- It goes one way: changes in Selancar do not go back to Chrome.
+- Passwords are not included.
+- It is off until the person turns it on, and Settings shows when it last updated.
+- Something deleted in Selancar does not come back at the next update.
+
+**Google's data transfer service (not planned for now)**
+- Google's Data Portability API covers Chrome bookmarks, history and the extensions list, but lists no access to passwords.
+- Bookmarks and history need a security assessment, and approval must be renewed every year.
+- Look at it again only if many people want to import without Chrome on the same Mac.
+
+**Selancar Sync (later, after the phone app and before the Windows beta)**
+- Uses a free akalstack account and is optional. The browser works fully without one.
+- Syncs bookmarks, history, pinned tabs, tab groups, settings and the extensions list.
+- End-to-end encrypted with a recovery key that only the person has. akalstack cannot read the data, and cannot recover it if the key is lost.
+- Passwords come last, after a separate security review.
+- Needs a server to store the encrypted data, so its cost and limits must be decided first.
+
+### Later, not in version 1
+- Connectors and Routines (Stage 4B)
+- Routines that run while the computer is off
+- Selancar Sync, our own encrypted sync between devices
+- Netflix-style protected video (Widevine)
+- Phone app that connects to the desktop browser (Stage 5)
+
+## 3. Architecture
+
+```text
+Mac interface (Swift)      tabs, sidebar, bar, AI panel, all motion
+        |
+Selancar bridge (C++)      connects Swift to Chromium, like Dia's ADK
+        |
+Our Chromium build         tabs, profiles, extensions, downloads,
+                           passwords, network, sandbox and media
+```
+
+A shared Rust core sits beside the bridge for AI connections and Selancar's own settings.
+
+- **What we keep:** Chromium's own browser features, such as profiles, extensions, downloads and passwords. We do not rebuild them.
+- **What we replace:** Chrome's window, tab strip, toolbar and menus.
+- **How we store it:** the repository holds our interface, the bridge and a small set of patches. A script downloads the matching Chromium source. This keeps the repository small.
+- **SwiftUI first:** the sidebar, tabs, address bar, AI panel, settings and animations start in SwiftUI.
+- **AppKit from day one:** only the main window and the area that shows the web page, because Chromium's page is an AppKit view.
+- **When to move a part to AppKit:** only when a test shows a problem, such as missing the frame rate target or tab dragging that does not follow the pointer closely. Tab dragging is the most likely one.
+- **Keep parts separate:** the tab list and other parts can each be replaced without changing the rest.
+- **Main rule:** put new code in our own folders and change as few Chromium files as possible, so updates stay manageable.
+- **Why Rust comes later:** the prototype tests motion and the engine. It does not need shared logic yet.
+- **Windows and Linux:** they reuse the core, most of the bridge and our Chromium patches, but need a new interface. That is the price of the best motion on Mac.
+- **Reusing code:** Do not copy code from other GPL projects, including Orbit (see section 10). Ramu is MIT, so its code can be used here too. Other contributors' Selancar code cannot move into MIT-licensed Ramu without their permission.
+
+## 4. Motion
+
+This is the main thing that should make Selancar feel special.
+
+| Action | What moves |
+|---|---|
+| Press a button | It compresses slightly, then springs back |
+| Switch tab | The highlight glides from the old tab to the new one |
+| Open or close a tab | Neighbours make room, then settle |
+| Open AI | The panel slides in from the right while the page makes room, like the sidebar on the left |
+| Focus the address bar | It expands into the command bar |
+| Drag a tab | It follows the pointer exactly and keeps its speed when released |
+| AI is answering | One indicator changes in place, with no flicker |
+| AI is browsing | Its own pointer glides to each target, and the target highlights before the click |
+
+**Rules**
+- Every animation can be interrupted and reversed from where it is.
+- Keyboard actions feel instant.
+- The web page is not laid out again on every frame.
+- The Mac's Reduce Motion setting is respected.
+- Targets: 120 fps on ProMotion screens and 60 fps on Intel, with lighter effects there.
+
+A short recording of the Duet animations you like will guide the final feel.
+
+### Look: macOS glass
+- **App icon:** a layered macOS icon that uses the system's glass, and stays recognisable in default, dark, clear and tinted looks. Older macOS versions get a normal icon.
+- **In the app:** glass is for parts that float, such as the sidebar, command bar, AI panel and menus. The web page and long text stay on solid backgrounds, so they are easy to read.
+- **Older macOS and Intel Macs:** use the standard blurred background, or a solid one in the lighter effects mode.
+- **Accessibility:** follow the Mac's Reduce Transparency and Increase Contrast settings.
+- **Smoothness first:** if glass makes an animation miss its frame rate target, that part uses a simpler background while it moves.
+
+## 5. AI design
+
+- **Claude Code and Codex:** Selancar finds the installed tool and uses its existing login. It never reads or stores the login itself.
+- **Ollama:** connects to the local Ollama app for offline use. It will be slower on Intel Macs.
+- **No AI installed:** the browser still works fully, and AI stays out of the way.
+
+**Safety**
+- Page text can contain hidden instructions, so it is always treated as untrusted.
+- The AI tools get no file or shell access. They can use only the browser actions Selancar gives them.
+- Before a chat starts, you see which tabs will be shared.
+- With Claude Code or Codex, shared page text goes to Anthropic or OpenAI. With a local Ollama model, it stays on the Mac.
+- AI is off in private windows unless you turn it on.
+
+### AI browsing
+
+Selancar gives the AI a small set of browser actions through a private local connection (MCP). The AI never controls the browser directly, so Selancar can check every action.
+
+| Level | What the AI can do | Permission |
+|---|---|---|
+| Read | Read the tabs you share | You choose the tabs |
+| Navigate | Scroll, search, open links and tabs, go back | You start the task |
+| Act | Click, type and fill in forms | You allow it for each site |
+| Important | Buy, send, post, delete, submit personal data, upload or download files, change account settings | Asks every time |
+
+- **Current page or its own tabs:** quick help happens on the page you are viewing. Longer tasks run in a separate AI tab group, so you can keep browsing.
+- **You stay in control:** you can see each step, and Stop always works. If you click or type in the AI's tab, it pauses.
+- **Logins:** you sign in yourself. The AI never sees saved passwords, and password and card fields are blocked.
+- **Signed-in sites:** the AI asks before using a site where you are signed in.
+- **Limits of this protection:** a hostile page may still mislead the AI, and Selancar may not recognise every important button. When it is unsure, it asks.
+- **Model quality:** Claude Code and Codex should handle browsing best. Small Ollama models may only be reliable for reading and simple navigation, so we test and label them.
+
+### Chat can operate Selancar
+
+As in Ramu, the chat has tools for the browser itself, not only for web pages. The person can say "close the tabs I haven't used this week" or "move my tabs to the top".
+
+| Tools | Examples | Permission |
+|---|---|---|
+| Find | Search open tabs, history, bookmarks, downloads and settings | Runs when asked. History needs a one-time yes |
+| Organize | Open, group, pin, move and close tabs; save bookmarks; split view | Runs at once, with Undo |
+| Change settings | Theme, tab layout, shortcuts, search engine | Runs at once, shows old and new value, with Undo |
+| Create | Routines, App actions, saved prompts | Shows a card to review first |
+| Devices | Send a tab to the phone, continue a task on the computer | Runs when asked |
+| Remove or install | Delete bookmarks or history, clear site data, install or remove extensions, add connectors | Always asks, and lists exactly what will change |
+| Show | Open the right page or setting and point to it | Runs at once |
+
+**Never available to the chat**
+- Reading saved passwords, cards or recovery keys
+- Changing its own permissions, approvals or safety settings. It can only open that page for the person.
+- Reading private windows, unless the person shares that tab
+- Files or shell commands on the computer
+
+**How it stays safe**
+- **One gate:** every tool goes through the same check in Selancar's own code. The AI cannot skip it, whichever provider is used.
+- **Web pages cannot give orders:** page text is marked as untrusted. After reading a page in a task, anything beyond finding, showing and tab changes asks first.
+- **Undo:** organizing and settings changes can be undone from the chat, one by one or for the whole task.
+- **Activity list:** every action shows what changed, when, and which chat or routine did it.
+- **Clear questions:** choices and approvals appear as cards, not as text the AI could imitate.
+- **Tools load when needed,** so chats stay fast and use less of the person's plan.
+- **Routines and the phone** use the same tools and the same gate.
+- **Ollama:** small models get a shorter list of tools.
+
+**To check before building:** whether each provider's terms allow a third-party app to use the installed tool and its subscription login.
+
+## 6. Milestones
+
+Each stage ends with a check. We do not continue until it passes.
+
+### Stage 0A: Interface and motion
+- A SwiftUI app on a thin AppKit base, with tabs, sidebar, address bar, AI panel and the motion in section 4
+- Measure the SwiftUI version first, then move only the parts that miss the target to AppKit, and record why
+- Vertical tabs first, with the tab list built so horizontal tabs can reuse it
+- It uses the Mac's built-in web view as a temporary stand-in, so it needs little disk space and can start now
+
+**Pass when:** motion meets the target on this Mac and you approve the feel.
+
+### Stage 0B: Engine
+- Build unmodified Chromium on this Mac for Apple silicon and Intel
+- Show a real Chromium tab inside the Swift window through the bridge
+- Test extensions with uBlock Origin Lite and one extension that uses tabs
+- Test that Selancar can read, scroll and click a page, with no AI yet
+- Move our patches to a newer Chromium version once, and record how long it takes
+
+**Pass when:** Swift and Chromium work smoothly together, both builds work, and the update test shows we can keep up.
+
+0A and 0B can run at the same time once there is enough disk space.
+
+### Stage 1: Daily browser
+- The browsing features in section 2, plus the Rust core
+- First-run setup, with import from Chrome and similar browsers
+- Optional **Keep up to date from Chrome**
+- Full command bar, horizontal tabs and the layout options in section 2
+- Pinned Apps with unread counts
+- Tab groups by hand, suggestions by activity, and the Earlier section
+- Common video formats (H.264 and AAC), after checking their patent licensing
+
+**Pass when:** you can use it as your main browser for a full week without going back.
+
+### Stage 2: AI chat and browsing
+- **2A, Read:** page and tab chat, summarize and rewrite, plus the find, show, organize and settings tools with Undo
+- **2B, Navigate:** move around the current page, search, open links and compare sites
+- **2C, Act:** click, type and fill in forms, with permissions, plus the tools that always ask
+- **2D, App actions:** ready AI actions for a few popular Apps, starting with Gmail
+- **Tidy tabs** with AI
+
+**Pass when:** Claude Code and Codex complete a fixed set of browsing tasks, Ollama works for chat, and hostile test pages cannot trigger an important action or change Selancar without your approval. Every tool has a test for its permission and, where it applies, its Undo.
+
+### Stage 3: Public Mac beta
+- Signed and notarized downloads, automatic updates, website and contributor guide
+- Name and trademark check, and the contributor agreement ready
+- Import from Safari, Firefox, Arc and Dia
+- Tested on a real Intel Mac
+
+**Pass when:** a new user can install, import from their old browser and update without help.
+
+### Stage 4: Version 1.0 for Mac
+- Beta problems fixed, plus accessibility and battery checks
+
+### Stage 4B: Connectors and Routines
+- Connectors through MCP, and sharing App actions
+- Routines: one click and set times first, then page changes
+
+**Pass when:** routines run for two weeks without a missed or repeated run, and hostile test pages cannot get private data sent out or skip an approval.
+
+### Stage 5: Phone app
+Starts after version 1.0 for Mac.
+
+**Main idea:** the phone is a companion to the desktop browser. AI keeps running on the computer, and the phone sends tasks, shows progress and approves important steps.
+
+- **5A, Connect and hand off:** pair with a QR code, see each other's tabs, and move a tab either way
+- **5B, Desktop AI from the phone:** ask about desktop tabs, start browsing tasks, watch each step, approve or stop, including steps a routine is waiting on
+- **5C, AI on phone pages:** AI reads, navigates, clicks, types and fills in forms on pages inside the app, with **Continue on computer** as the backup
+
+**Where AI works best**
+- **On the phone:** short tasks while the person watches, such as filling in a form or finding something on the page
+- **On the computer:** long tasks, or anything that should continue after the phone is put away
+- Both use the same permission levels, so important steps always ask first
+
+#### Tab handoff
+- **See each other's tabs:** the phone lists the computer's open tabs, and the computer lists the phone's most recent ones.
+- **Open or send:** open a tab from the other device, or send the current one. The person chooses whether to keep or close the original.
+- **Pick up where you left off:** the page opens near the same scroll position when the site allows it.
+- **Continue on computer:** moves the page and the AI task together, including the chat and the steps already done. If a site blocks AI on the phone, Selancar offers this.
+- **Same handoff in every version:** Selancar has its own handoff interface on Mac, Windows, Linux, iPhone and Android, using the phone connection above. It does not depend on Apple.
+  - **Continue card:** when a page is open on the other device, a small card at the bottom of the sidebar offers to continue it. It can be dismissed or turned off.
+  - **Devices list:** a section in the sidebar shows each connected device and its tabs.
+  - **Send to device:** in the tab menu, the command bar and the phone's share button.
+  - **Notification:** a sent tab shows a system notification when Selancar is in the background.
+- **Apple Handoff is an extra:** between an iPhone and a Mac, the current page also appears in the Mac's Dock and the iPhone's app switcher. When both could appear, Selancar shows only one.
+- **When the other device is offline:** a sent tab waits and opens when it reconnects.
+- **What does not move:** sign-ins, and text typed into forms. The person may need to sign in on the other device.
+- **Private tabs** are never listed or sent automatically.
+- **Motion:** a sent tab flies out of one device's list and settles into the other's.
+
+**Limits**
+- The computer must be on, awake and running Selancar.
+- AI can control only pages inside the Selancar app, never Safari, Chrome or other phone apps.
+- On iPhone, some sites ignore clicks made by a script, mostly for payments, sign-ins and uploads.
+- iOS soon pauses the app in the background, so a phone task pauses too. Selancar offers to continue it on the computer.
+- iPhone uses Apple's WebKit engine, because other engines are allowed only in the EU and Japan, with strict conditions.
+
+**Safety**
+- Traffic between the phone and computer is end-to-end encrypted, so the tunnel provider cannot read it.
+- Important actions show the site and the exact action on the phone, and need Face ID or a fingerprint.
+- A lost phone can be disconnected from the computer.
+- Saved passwords are never sent to the phone.
+
+#### Connection: like Ramu Link
+
+1. **Pair once:** the computer shows a QR code and the phone scans it. The code also carries the computer's encryption key.
+2. **At home:** the phone connects directly over the local network when it can.
+3. **Away from home:** the computer opens a private Cloudflare Tunnel with its own web address. No router setup is needed.
+4. **Small link service:** it only hands out addresses and tunnels. Browser data goes through the tunnel, not through this service.
+5. **Computer off:** the tunnel closes, the address stays reserved, and the phone shows the computer as offline.
+6. **Other choices:** people can use Tailscale or run their own link service.
+
+**What we reuse from Ramu (MIT)**
+- The link service in `apps/link`, and its rules for addresses, waiting lists and idle links
+- The pairing and encryption design. Ramu's code is TypeScript, so Selancar needs a matching version in its own core, tested against Ramu's
+
+**What is different for Selancar**
+- **Its own service and limits:** Cloudflare allows 1,000 tunnels per account, so Selancar should not use up Ramu's.
+- **Sign-in:** away-from-home links need a free akalstack account, as in Ramu. Home use and Tailscale do not.
+- **Encryption is always required** from outside the home network. In Ramu it is an option.
+- **Small data only:** send page text, steps and compressed screenshots, not constant video. Ramu's limit is 10 GB per link each month.
+
+**To decide first:** the phone app's license. GPL apps have had conflicts with Apple's App Store terms, so settle this before accepting outside code for the phone app.
+
+**Pass when:** a person can start, follow, approve and stop a desktop task from the phone, move a tab both ways, and continue a phone AI task on the computer, both at home and on mobile data.
+
+### Stage 6: Windows, then Linux
+Starts only after version 1.0 for Mac is stable. The choices here are proposed, not decided.
+
+**Interface (proposed):** one shared interface for Windows and Linux, built with web technology that runs inside our own Chromium, with Chromium's own toolkit for the window frame. SwiftUI does not run on either system.
+
+- **6A, Prepare:** build Selancar Sync, set up Windows and Linux build machines, and keep Mac-only code out of the bridge and core from Stage 0B onward
+- **6B, Interface test:** build the tabs, address bar, AI panel and motion, then measure them on an ordinary Windows laptop
+- **Handoff:** the Windows and Linux versions include the same Continue card, Devices list and Send to device from Stage 5
+- **6C, Windows beta:** Windows 11 on Intel/AMD first, then ARM; signed installer, automatic updates and Chrome import
+- **6D, Linux beta:** Ubuntu and Fedora first, on Wayland and X11; choose the package formats then
+
+**Pass when:** motion holds 60 fps on an ordinary laptop, the main Mac features work, and security updates ship on all systems together.
+
+## 7. Quality and releases
+
+- **Tests:** tab and address logic, real-page browsing, crash recovery, and frame timing on every release.
+- **Compared with Chrome:** memory, startup time and battery use on the same Mac.
+- **Security updates:** follow every Chromium security release. Target: ship urgent fixes within 72 hours of the Chromium release.
+- **Privacy:** no tracking by default. Crash reports only if the user agrees.
+- **Distribution:** direct download and Homebrew, not the Mac App Store.
+
+## 8. Main risks
+
+| Risk | Effect | What we do |
+|---|---|---|
+| The Swift and Chromium bridge is a lot of work | Slow start | Prove one real tab in Stage 0B before adding features |
+| Extensions expect Chrome's own window | Some buttons or popups may fail | Keep Chromium's tab and extension systems; test in Stage 0B |
+| Web pages can try to trick the AI | It could take a wrong action | Permission levels, approvals and hostile-page tests before each release |
+| Security updates never end | An old browser is unsafe | Keep patches small; automate updates before the public beta |
+| H.264 and AAC are patented | Extra licensing questions for public downloads | Check before the beta |
+| Not enough disk space here | Stage 0B cannot start | Aim for 200 GB free; the external drive has about 52 GB |
+| This Mac has 16 GB of memory | Full builds take hours and slow the Mac down | Build overnight; consider a separate build machine before the beta |
+| Intel Macs are being phased out | Fewer users and harder testing | Keep support while Chromium does; test on real hardware |
+| Protected video needs Google's approval | Some streaming services will not work | Leave out of version 1 and say so clearly |
+
+## 9. What we need
+
+- **Before Stage 0B:** about 200 GB free on a fast SSD, or a separate build machine
+- **Before the beta:** an Intel Mac for testing, and an Apple Developer account for signing
+- **From you:** a short recording of the Duet animations you like
+
+## 10. License and paid plan
+
+**The browser stays free and GPL-3.0.** Paid plans cover services that cost money to run, not locked features inside the app.
+
+| Possible paid service | Free part |
+|---|---|
+| Selancar Sync with more storage or devices | The browser, and possibly a small free amount of Sync |
+| AI included, without a Claude or Codex plan | Using your own Claude Code, Codex or Ollama |
+| More phone connection capacity | Home network, Tailscale or your own link service |
+| Team features and business support | Everything for one person |
+
+**Rules from day one**
+1. **Contributor agreement:** outside contributors let akalstack also use their code under other licenses. No outside code is accepted before this is ready and checked by a lawyer.
+2. **No copied GPL code:** do not copy code from other GPL or AGPL projects into the app. Permissive licenses such as MIT, BSD and Apache-2.0 are fine, with their notices.
+3. **Protect the name:** check and register the Selancar trademark before the public beta. The code can be copied, but the name cannot.
+
+**Check before charging:** Anthropic's and OpenAI's terms for anything that uses a person's own plan, and tax and payment handling.
+
+## 11. Approval
+
+Approving this plan starts **Stage 0A**, with local work and nothing published. Stage 0B follows when the disk space is ready. Creating the public GitHub repository will be a separate approval.
