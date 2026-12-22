@@ -66,6 +66,10 @@ final class BrowserStore {
     /// The ring of the arrow keys. Someone who selects with the pointer does not need it.
     var showsCursor = false
     private(set) var isEarlierOpen = false
+    /// The group that opens or folds right now. Its edge covers its tabs, while a closed tab just shrinks.
+    /// Not observed: tabs on their way out are not told about changes anymore, so they look here in every frame.
+    let folding = FoldingGroup()
+    @ObservationIgnored private var folds = 0
     /// A link is held over the list. Letting go opens it in a new tab.
     var isLinkOverList = false
     /// The group whose name is being typed.
@@ -346,6 +350,16 @@ final class BrowserStore {
     }
 
     // MARK: Earlier
+
+    /// Call it together with the change.
+    func markFolding(_ id: TabGroup.ID) {
+        folding.id = id
+        folds += 1
+        let fold = folds
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
+            if let self, folds == fold { folding.id = nil }
+        }
+    }
 
     func toggleEarlier(from origin: ActionOrigin) {
         withAnimation(motion.move(.neighbors, from: origin)) { isEarlierOpen.toggle() }

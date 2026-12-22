@@ -227,7 +227,26 @@ struct TabStrip: View {
         .zIndex(isLifted(tab.id) ? 10 : 0)
         .gesture(dragGesture(row, tab: tab.id, frame: unit))
         .contextMenu { TabMenu(shell: shell, id: tab.id) }
-        .transition(motion.effects == .reduced ? .opacity : .scale(scale: 0.86).combined(with: .opacity))
+        .transition(arrival(of: tab.id, frame: frame, frames: frames))
+    }
+
+    /// How a tab comes and goes. Always the same kind of transition: SwiftUI keeps the first one of a view, also when
+    /// the tab joins a group later.
+    private func arrival(of id: TabID, frame: CGRect, frames: TabFrames) -> AnyTransition {
+        if motion.effects == .reduced { return .opacity }
+        let isVertical = shell.look.tabs == .vertical
+        var change = GroupEdge(
+            folding: store.folding, isVertical: isVertical, middle: CGPoint(x: frame.midX, y: frame.midY))
+        if let group = store.tabs[id]?.groupID, let field = frames.groups[group], let heading = frames.rows[.group(group)] {
+            // The tab in view stays visible in a folded group, so the edge stops below it.
+            let staying = store.tabs.activeID.flatMap { active in
+                store.tabs[active]?.groupID == group ? outline.row(of: active).flatMap { frames.rows[$0] } : nil
+            }
+            change.group = group
+            change.open = isVertical ? field.maxY : field.maxX
+            change.folded = isVertical ? heading.maxY + (staying?.height ?? 0) : heading.maxX + (staying?.width ?? 0)
+        }
+        return .modifier(active: change.at(1), identity: change)
     }
 
     private func heading(
@@ -332,6 +351,7 @@ struct TabStrip: View {
             let corner = lead.flatMap(positions.current) ?? frame.origin
             next.grip = CGPoint(x: (location.x - corner.x) / frame.width, y: (location.y - corner.y) / frame.height)
             next.isDragging = true
+            if let group = next.group { store.markFolding(group) }
             before = store.tabs
             let start = next.start
             shell.cancelHold = { cancel(startedAt: start) }
@@ -402,6 +422,7 @@ struct TabStrip: View {
     private func release() {
         guard let held else { return }
         shell.cancelHold = nil
+        if held.isDragging, let group = held.group { store.markFolding(group) }
         defer {
             before = nil
             shell.stage?.settlePeek()
@@ -718,6 +739,83 @@ private struct NewTabButton: View {
         .buttonStyle(PressStyle(scale: 0.97))
         .accessibilityLabel("New Tab")
         .onHover { isHovering = $0 }
+    }
+}
+
+/// The tabs of a group come out from under its edge, and go back under it. Otherwise the rows below would run
+/// through them.
+private struct GroupEdge: ViewModifier {
+    let folding: FoldingGroup
+    let isVertical: Bool
+    /// The middle of the tab.
+    let middle: CGPoint
+    var group: TabGroup.ID?
+    var open: CGFloat = 0
+    var folded: CGFloat = 0
+    /// 1 while it is not there.
+    var progress: CGFloat = 0
+
+    func at(_ progress: CGFloat) -> GroupEdge {
+        var copy = self
+        copy.progress = progress
+        return copy
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .clipShape(Edge(change: self, progress: progress))
+            .modifier(Shrink(change: self, progress: progress))
+            .opacity(1 - progress)
+    }
+
+    nonisolated private var isFolding: Bool { group != nil && folding.id == group }
+
+    nonisolated private struct Edge: Shape {
+        let change: GroupEdge
+        /// Moves with the spring of the group, so this edge and the edge of its field are one.
+        var progress: CGFloat
+
+        var animatableData: CGFloat {
+            get { progress }
+            set { progress = newValue }
+        }
+
+        func path(in rect: CGRect) -> Path {
+            let far: CGFloat = 20_000
+            let edge = progress != 0 && change.isFolding ? change.open + (change.folded - change.open) * progress : far
+            return Path(
+                CGRect(
+                    x: -far, y: -far, width: change.isVertical ? 2 * far : edge + far,
+                    height: change.isVertical ? edge + far : 2 * far))
+        }
+    }
+
+    /// A tab that is closed or opened by itself.
+    nonisolated private struct Shrink: GeometryEffect {
+        let change: GroupEdge
+        var progress: CGFloat
+
+        var animatableData: CGFloat {
+            get { progress }
+            set { progress = newValue }
+        }
+
+        func effectValue(size: CGSize) -> ProjectionTransform {
+            let scale = change.isFolding ? 1 : 1 - 0.14 * progress
+            return ProjectionTransform(
+                CGAffineTransform(translationX: change.middle.x, y: change.middle.y).scaledBy(x: scale, y: scale)
+                    .translatedBy(x: -change.middle.x, y: -change.middle.y))
+        }
+    }
+}
+
+/// SwiftUI may read it away from the main thread, so it is behind a lock.
+nonisolated final class FoldingGroup: Sendable {
+    private let storage = OSAllocatedUnfairLock<TabGroup.ID?>(initialState: nil)
+
+    var id: TabGroup.ID? {
+        get { storage.withLock { $0 } }
+        set { storage.withLock { $0 = newValue } }
     }
 }
 

@@ -44,6 +44,8 @@ final class MotionBench {
     private var scenes: [Scene] = []
     private var drag: [DragSample] = []
     private var moves: [[Double]] = []
+    /// Only drags in the list are compared with where the tab was drawn.
+    private var recordsDrag = false
     private var checks: [String: Bool] = [:]
     private var link: CADisplayLink?
     private var metronome: CALayer?
@@ -143,6 +145,7 @@ final class MotionBench {
         if only == nil || only == "tabs" { await tabScenes() }
         if only == nil || only == "drag" { await dragScenes() }
         if only == nil || only == "surfaces" { await surfaceScenes() }
+        if only == nil || only == "split" { await splitScenes() }
         if only == nil || only == "loading" { await loadingScene() }
         if only == nil || only == "chat" { await chatScenes() }
         if only == nil || only == "answers" { await answerScenes() }
@@ -198,6 +201,8 @@ final class MotionBench {
     }
 
     private func dragScenes() async {
+        recordsDrag = true
+        defer { recordsDrag = false }
         await scene("Drag a tab and throw it") { _ in
             let id = store.tabs.tabs[1].id
             await drag(from: center(ofTab: 1), by: [(0, 150, 0.45), (0, -70, 0.25), (0, 60, 0.10)])
@@ -221,6 +226,69 @@ final class MotionBench {
             await pause(0.7)
             check("dragging down unpins", store.tabs[id]?.isPinned == false)
         }
+    }
+
+    /// Pages side by side, groups, and the sidebar over the page.
+    private func splitScenes() async {
+        let ids = store.tabs.tabs.map(\.id)
+        store.select(ids[0], from: .keyboard)
+        await pause(0.6)
+        await scene("Hold a tab beside the page and drop it") { _ in
+            let start = center(of: ids[2]), page = layout.page
+            await drag(
+                from: start,
+                by: [(page.midX - start.x, page.midY - start.y, 0.4), (page.width / 2 - 40, 0, 0.35), (0, 20, 0.5)])
+            await pause(0.8)
+            check("a tab dropped at the side opens there", window.stage.pages.split?.panes == [ids[0], ids[2]])
+        }
+        await scene("Line between pages") { _ in
+            let page = layout.page
+            await drag(from: page.center, by: [(140, 0, 0.5), (-260, 0, 0.6), (120, 0, 0.4)])
+            await pause(0.6)
+            check("the line stays on its pages", shell.isInSplit)
+        }
+        await scene("Pages change places") { _ in
+            let page = layout.page
+            await drag(
+                from: CGPoint(x: page.minX + page.width / 4, y: page.minY + 8),
+                by: [(0, 160, 0.25), (page.width / 2, 120, 0.5), (0, 10, 0.4)])
+            await pause(0.8)
+            check("a page moves by its handle", window.stage.pages.split?.panes == [ids[2], ids[0]])
+        }
+        await scene("Leave and return to the pages") { _ in
+            for id in [ids[1], ids[0], ids[1], ids[0]] { click(center(of: id)); await pause(0.4) }
+        }
+        shell.separate(from: .keyboard)
+        await pause(0.6)
+        store.arrange { _ = $0.group([ids[3], ids[4], ids[5]], name: "Reef") }
+        await pause(0.6)
+        await scene("Fold and unfold a group") { scene in
+            for step in 0..<6 {
+                if step > 2 { interrupt(&scene) }
+                moved()
+                if let group = store.tabs.groups.first { shell.toggleFold(group.id, from: .pointer) }
+                await pause(step > 2 ? 0.12 : 0.6)
+            }
+            await pause(0.6)
+        }
+        await scene("Sidebar width") { _ in
+            let edge = CGPoint(x: layout.sidebarEdge.midX, y: 500)
+            await drag(from: edge, by: [(90, 0, 0.5), (-90, 0, 0.5)])
+            await pause(0.6)
+        }
+        shell.perform(.toggleSidebar, from: .keyboard)
+        await pause(0.6)
+        await scene("Sidebar over the page") { scene in
+            for step in 0..<6 {
+                if step > 1 { interrupt(&scene) }
+                moved()
+                window.stage.pointer(at: step.isMultiple(of: 2) ? layout.peekStrip.center : layout.page.center)
+                await pause(step > 1 && step < 5 ? 0.14 : 0.8)
+            }
+            check("the page keeps its size under the sidebar", !shell.isSidebarOpen)
+        }
+        shell.perform(.toggleSidebar, from: .keyboard)
+        await pause(0.6)
     }
 
     private func surfaceScenes() async {
@@ -669,7 +737,7 @@ final class MotionBench {
             while true {
                 let t = min((CACurrentMediaTime() - began) / leg.seconds, 1)
                 let point = CGPoint(x: origin.x + leg.x * t, y: origin.y + leg.y * t)
-                drag.append(DragSample(time: CACurrentMediaTime(), pointer: point.y))
+                if recordsDrag { drag.append(DragSample(time: CACurrentMediaTime(), pointer: point.y)) }
                 mouse(.leftMouseDragged, point)
                 if t >= 1 { break }
                 await nextFrame()

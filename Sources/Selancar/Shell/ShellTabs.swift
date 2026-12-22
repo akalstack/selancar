@@ -53,6 +53,7 @@ extension ShellModel {
 
     func toggleFold(_ id: TabGroup.ID, from origin: ActionOrigin) {
         guard let group = store.tabs[group: id] else { return }
+        store.markFolding(id)
         store.arrange(from: origin) { $0.setFolded(!group.isFolded, id) }
         announce(group.isFolded ? "\(group.displayName) opened" : "\(group.displayName) folded")
     }

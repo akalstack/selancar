@@ -240,7 +240,7 @@ public struct HorizontalTabArrangement: TabArrangement, Equatable {
 
     /// Wide enough for its name, which is measured roughly: names are short, and cut off when they are not.
     private func headingWidth(_ name: String, isFolded: Bool) -> CGFloat {
-        min(max(CGFloat(name.count) * 7.2, 20), 130) + (isFolded ? 56 : 34)
+        min(max(CGFloat(name.count) * 7.4 + 8, 24), 136) + (isFolded ? 60 : 36)
     }
 
     private func headingWidth(_ row: TabOutline.Row) -> CGFloat {
