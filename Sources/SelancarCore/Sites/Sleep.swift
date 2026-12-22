@@ -1,0 +1,85 @@
+import Foundation
+
+/// How soon a tab that is not used gives its memory back.
+public enum MemorySaving: String, CaseIterable, Sendable, Identifiable {
+    case off, light, balanced, maximum
+    public var id: Self { self }
+
+    public var title: String { rawValue.capitalized }
+
+    /// Unused for this long, a tab sleeps. Nil is never.
+    public var idle: TimeInterval? {
+        switch self {
+        case .off: nil
+        case .light: 4 * 3_600
+        case .balanced: 3_600
+        case .maximum: 10 * 60
+        }
+    }
+
+    public var summary: String {
+        switch self {
+        case .off: "Tabs never sleep"
+        case .light: "Tabs sleep after 4 hours"
+        case .balanced: "Tabs sleep after 1 hour"
+        case .maximum: "Tabs sleep after 10 minutes"
+        }
+    }
+}
+
+/// What macOS says about the memory that is left.
+public enum MemoryPressure: Sendable { case normal, short, critical }
+
+/// Which tabs may sleep now.
+///
+/// Only the choice is made here. With Chromium, its own Memory Saver unloads the page.
+public enum SleepPlan {
+    /// - Parameters:
+    ///   - loaded: Tabs that have a page in memory.
+    ///   - rules: Sites that stay awake.
+    /// - Returns: Unused for longest first. A split view sleeps as a whole. Whether a page is busy has to be asked before.
+    public static func tabs(
+        in list: TabList, loaded: Set<TabID>, saving: MemorySaving, rules: SiteRules = SiteRules(),
+        pressure: MemoryPressure = .normal, now: Date = .now
+    ) -> [[TabID]] {
+        guard var idle = saving.idle else { return [] }
+        if pressure == .short { idle = min(idle, 5 * 60) }
+        if pressure == .critical { idle = min(idle, 30) }
+        let units = list.units.filter { unit in
+            !unit.contains { tab in
+                tab.isPinned || tab.id == list.activeID || rules.staysAwake(tab.url) || now.timeIntervalSince(tab.lastUsed) < idle
+            } && unit.contains { loaded.contains($0.id) }
+        }
+        let order = units.sorted { a, b in
+            (a.map(\.lastUsed).max() ?? .distantPast) < (b.map(\.lastUsed).max() ?? .distantPast)
+        }
+        // A few at a time: often that is enough, and macOS asks again.
+        return (pressure == .short ? Array(order.prefix(4)) : order).map { $0.map(\.id).filter(loaded.contains) }
+    }
+
+    /// "Sleep other tabs": everything that is not in view and not pinned, however recently it was used.
+    public static func others(in list: TabList, loaded: Set<TabID>, rules: SiteRules = SiteRules()) -> [TabID] {
+        list.units.filter { unit in
+            !unit.contains { $0.isPinned || $0.id == list.activeID || rules.staysAwake($0.url) }
+        }.flatMap { $0.map(\.id).filter(loaded.contains) }
+    }
+}
+
+extension TabList {
+    /// Every item of the list with its tabs: one, or the pages of a split view.
+    public var units: [[BrowserTab]] {
+        var units: [[BrowserTab]] = []
+        var seen: Set<TabID> = []
+        for tab in tabs where !seen.contains(tab.id) {
+            let ids = split(of: tab.id)?.panes ?? [tab.id]
+            seen.formUnion(ids)
+            units.append(tabs.filter { ids.contains($0.id) })
+        }
+        return units
+    }
+}
+
+extension Int {
+    /// "142 MB"
+    public var bytes: String { Int64(self).formatted(.byteCount(style: .memory)) }
+}

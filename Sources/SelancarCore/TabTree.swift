@@ -1,7 +1,7 @@
 import Foundation
 
 public struct TabID: Hashable, Sendable, Codable {
-    private let rawValue: UUID
+    let rawValue: UUID
     public init() { rawValue = UUID() }
 }
 

@@ -1,0 +1,103 @@
+import Foundation
+
+/// What a site can ask for.
+public enum SitePermission: String, CaseIterable, Sendable, Codable, Identifiable {
+    case camera, microphone, location, notifications
+    public var id: Self { self }
+
+    public var title: String { rawValue.capitalized }
+    public var symbol: String {
+        switch self {
+        case .camera: "video"
+        case .microphone: "mic"
+        case .location: "location"
+        case .notifications: "bell"
+        }
+    }
+
+    /// "use your camera and microphone"
+    public static func phrase(_ kinds: [SitePermission]) -> String {
+        let used = kinds.filter { $0 == .camera || $0 == .microphone }.map(\.rawValue)
+        var parts = used.isEmpty ? [] : ["use your " + used.joined(separator: " and ")]
+        if kinds.contains(.location) { parts.append("know where you are") }
+        if kinds.contains(.notifications) { parts.append("send you notifications") }
+        return parts.joined(separator: " and ")
+    }
+}
+
+/// What the person decided for single sites: permissions, zoom, and which ones never sleep.
+public struct SiteRules: Equatable, Sendable, Codable {
+    /// By the site as the engine names it, such as "https://meet.example".
+    public private(set) var permissions: [String: [SitePermission: Bool]] = [:]
+    /// By host. A site with the usual size is not listed.
+    public private(set) var zooms: [String: Double] = [:]
+    public private(set) var awake: [String] = []
+
+    public init() {}
+
+    // MARK: Permissions
+
+    /// The part of an address that a permission is for. Another port is another site.
+    public static func origin(_ url: URL) -> String? {
+        guard let scheme = url.scheme?.lowercased(), let host = url.host()?.lowercased(), !host.isEmpty else { return nil }
+        let usual = ["http": 80, "https": 443][scheme]
+        return "\(scheme)://\(host)" + (url.port.flatMap { $0 == usual ? nil : ":\($0)" } ?? "")
+    }
+
+    /// Nil when it has to be asked. One "no" is enough for a request that wants several things.
+    public func answer(_ origin: String, _ kinds: [SitePermission]) -> Bool? {
+        let answers = kinds.map { permissions[origin]?[$0] }
+        if answers.contains(false) { return false }
+        return answers.contains(nil) ? nil : true
+    }
+
+    /// - Parameter isAllowed: Nil asks again next time.
+    public mutating func set(_ isAllowed: Bool?, _ kinds: [SitePermission], for origin: String) {
+        var answers = permissions[origin] ?? [:]
+        for kind in kinds { answers[kind] = isAllowed }
+        permissions[origin] = answers.isEmpty ? nil : answers
+    }
+
+    // MARK: Zoom
+
+    public static let steps: [Double] = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3]
+
+    public func zoom(of url: URL?) -> Double { (url?.host()?.lowercased()).flatMap { zooms[$0] } ?? 1 }
+
+    /// - Parameter direction: 1 is larger, -1 smaller, 0 the usual size.
+    /// - Returns: The new size, or nil when this address has no site.
+    @discardableResult
+    public mutating func changeZoom(of url: URL?, _ direction: Int) -> Double? {
+        guard let host = url?.host()?.lowercased(), !host.isEmpty else { return nil }
+        let now = zooms[host] ?? 1
+        let next =
+            direction == 0
+            ? 1 : direction > 0 ? Self.steps.first { $0 > now + 0.001 } ?? now : Self.steps.last { $0 < now - 0.001 } ?? now
+        zooms[host] = next == 1 ? nil : next
+        return next
+    }
+
+    // MARK: Sleeping
+
+    /// - Returns: False when the text is not a site.
+    @discardableResult
+    public mutating func keepAwake(_ text: String) -> Bool {
+        // Here every name with a dot is a site, also one with a rare ending.
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let typed = text.contains("://") || !text.contains(".") ? text : "https://" + text
+        guard case .address(let url)? = AddressInput(typed),
+            let host = url.host()?.lowercased()
+        else { return false }
+        let site = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        if !awake.contains(site) { awake = (awake + [site]).sorted() }
+        return true
+    }
+
+    public mutating func allowSleep(_ site: String) { awake.removeAll { $0 == site } }
+
+    /// Also for the parts of a site: "example.com" keeps "mail.example.com" awake.
+    public func staysAwake(_ url: URL?) -> Bool {
+        guard let host = url?.host()?.lowercased() else { return false }
+        return awake.contains { host == $0 || host.hasSuffix("." + $0) }
+    }
+}

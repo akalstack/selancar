@@ -1,0 +1,85 @@
+import Foundation
+
+/// What another browser gave us. Reading never changes anything there.
+public struct ImportedData: Equatable, Sendable {
+    public struct Tab: Equatable, Sendable {
+        public var url: URL
+        public var title: String
+        public var isPinned: Bool
+        /// Tabs with the same number belong together.
+        public var group: Int?
+        /// The one that was in view.
+        public var isActive: Bool
+
+        public init(url: URL, title: String, isPinned: Bool = false, group: Int? = nil, isActive: Bool = false) {
+            self.url = url
+            self.title = title
+            self.isPinned = isPinned
+            self.group = group
+            self.isActive = isActive
+        }
+    }
+
+    public struct Group: Equatable, Sendable {
+        public var name: String
+        public var color: TabGroup.Color
+        public init(name: String, color: TabGroup.Color) {
+            self.name = name
+            self.color = color
+        }
+    }
+
+    public var bookmarks: [Bookmark] = []
+    public var history: [HistoryEntry] = []
+    public var tabs: [Tab] = []
+    public var groups: [Int: Group] = [:]
+    /// Pictures of sites by `siteName`, for tabs and bookmarks that were not opened here yet.
+    public var icons: [String: Data] = [:]
+    /// What could not be read, in words for the person.
+    public var problems: [String] = []
+
+    public init() {}
+
+    public var isEmpty: Bool { bookmarks.isEmpty && history.isEmpty && tabs.isEmpty }
+
+    /// "240 bookmarks, 3,120 pages of history and 12 tabs"
+    public static func summary(bookmarks: Int, history: Int, tabs: Int) -> String {
+        func part(_ count: Int, _ one: String, _ many: String) -> String? {
+            count == 0 ? nil : "\(count.formatted(.number.locale(Locale(identifier: "en_US")))) \(count == 1 ? one : many)"
+        }
+        let parts = [
+            part(bookmarks, "bookmark", "bookmarks"), part(history, "page of history", "pages of history"),
+            part(tabs, "tab", "tabs"),
+        ].compactMap { $0 }
+        guard let last = parts.last else { return "Nothing new" }
+        return parts.count == 1 ? last : parts.dropLast().joined(separator: ", ") + " and " + last
+    }
+}
+
+/// What to bring.
+public enum ImportKind: String, CaseIterable, Sendable, Codable, Identifiable {
+    case bookmarks, history, tabs
+    public var id: Self { self }
+    public var title: String { self == .tabs ? "Open tabs" : rawValue.capitalized }
+}
+
+extension TabList {
+    /// Adds tabs from another browser, asleep: nothing loads until it is looked at. What is open already is not added again.
+    /// - Returns: The new tabs.
+    @discardableResult
+    public mutating func add(_ imported: ImportedData, at now: Date = .now) -> [TabID] {
+        var known = Set(tabs.compactMap(\.url))
+        var ids: [TabID] = [], pinned: [TabID] = [], members: [Int: [TabID]] = [:]
+        for tab in imported.tabs where known.insert(tab.url).inserted {
+            let id = open(url: tab.url, title: tab.title, activate: false, at: now)
+            ids.append(id)
+            if tab.isPinned { pinned.append(id) } else if let group = tab.group { members[group, default: []].append(id) }
+        }
+        setPinned(true, pinned)
+        for (number, tabs) in members.sorted(by: { $0.key < $1.key }) {
+            let look = imported.groups[number]
+            group(tabs, name: look?.name ?? "", color: look?.color)
+        }
+        return ids
+    }
+}
