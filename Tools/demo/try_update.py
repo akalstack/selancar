@@ -18,12 +18,16 @@ HOME = Path.home() / "Library"
 #: Everything the test app leaves on this Mac. Nothing else has this name.
 LEFT = [HOME / "Application Support" / ID, HOME / "Caches" / ID, HOME / "WebKit" / ID, HOME / "HTTPStorages" / ID,
         HOME / "Preferences" / f"{ID}.plist", HOME / "Saved Application State" / f"{ID}.savedState"]
-TOOLS = Path(".build/artifacts/selancar/Sparkle/bin")
+TOOLS = next(Path(".build/artifacts").glob("*/Sparkle/bin"))
 source = Path(os.environ.get("SELANCAR_APP") or "build/Selancar.app")
 has_chromium = (source / "Contents/Frameworks/Chromium Framework.framework").exists()
-pictures = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+only_first_day = "--first-day" in sys.argv
+places = [part for part in sys.argv[1:] if not part.startswith("--")]
+pictures = Path(places[0]) if places else None
 work = Path(tempfile.mkdtemp(prefix="selancar-update-"))
 site = work / "site"
+if pictures:
+    pictures.mkdir(parents=True, exist_ok=True)
 requests, failures = [], []
 mode = "whole"
 
@@ -100,8 +104,8 @@ def start(steps, *more):
                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
 
 
-def play(steps, wait=60):
-    process = start(steps)
+def play(steps, wait=60, *more):
+    process = start(steps, *more)
     try:
         return process.communicate(timeout=wait)[0]
     except subprocess.TimeoutExpired:
@@ -130,8 +134,8 @@ def check(name, is_true, detail=""):
         failures.append(name)
 
 
-def fresh():
-    """Version A as on the first day."""
+def fresh(has_seen_setup=True):
+    """Version A, without anything from before."""
     global app
     stop()
     subprocess.run(["defaults", "delete", ID], capture_output=True)
@@ -141,7 +145,30 @@ def fresh():
     app = work / "app/Selancar Update Test.app"
     app.parent.mkdir()
     run("cp", "-cR", work / "A/Selancar Update Test.app", app)
-    run("defaults", "write", ID, "hasSeenSetup", "-bool", "YES")
+    if has_seen_setup:
+        run("defaults", "write", ID, "hasSeenSetup", "-bool", "YES")
+
+
+def first_day():
+    """What a new person does: setup, import from the old browser, look around, update, and find everything again."""
+    print("The first day of a new person")
+    fresh(has_seen_setup=False)
+    library = work / "library"
+    run(sys.executable, "Tools/demo/browsers.py", library)
+    arc = f"wait:1.6;{picture('day-1-welcome.png')}enter;wait:1.2;bring:Arc;wait:0.8;{picture('day-2-arc.png')}"
+    rest = "".join(f"enter;wait:1.2;{picture(f'day-{3 + n}-setup.png')}" for n in range(4))
+    look = f"enter;wait:1.5;{picture('day-7-window.png')}open:{address}/page/first;wait:1.5;{picture('day-8-page.png')}"
+    said = play(arc + rest + look + f"updateWait:40;wait:0.8;{picture('day-9-update.png')}updateNow;wait:20", 120,
+                "--setup", "--browsers", library)
+    check("a new person gets the update too", until(lambda: version(app) == "0.2.0", 20) and until(processes, 20), said)
+    time.sleep(3)
+    saved = (LEFT[0] / "session.json").read_text().replace("\\/", "/")
+    check("the page is back", f"{address}/page/first" in saved, saved[:300])
+    check("the groups from Arc are back", len(json.loads(saved)) > 0 and "Work" in saved and "Weekend" in saved, saved[:300])
+    run("osascript", "-e", f'quit app id "{ID}"')
+    until(lambda: not processes(), 10)
+    said = play(f"wait:2;{picture('day-10-after.png')}quit", 30)
+    check("setup does not come again", subprocess.run(["defaults", "read", ID, "hasSeenSetup"], capture_output=True, text=True).stdout.strip() == "1")
 
 
 def is_whole():
@@ -170,11 +197,13 @@ try:
     feed = (site / "appcast.xml").read_bytes()
     check("the feed is signed", b"sparkle-signatures" in feed or b"edSignature" in feed)
 
+    if not has_chromium:
+        first_day()
+    if only_first_day:
+        raise Done
     print("A becomes B by itself")
     fresh()
     pages = f"open:{address}/page/one;wait:1;open:{address}/page/two;wait:1;restore:new;"
-    if pictures:
-        pictures.mkdir(parents=True, exist_ok=True)
     said = play(pages + "updateWait:40;wait:0.5;look:dark;wait:0.6;" + picture("update-ready-dark.png") + "look:light;wait:0.6;"
                 + picture("update-ready-light.png") + "options:updates;wait:1;" + picture("update-settings-window.png").replace(
                     "shot:", "shotSettings:") + "updateNow;wait:20", 90)

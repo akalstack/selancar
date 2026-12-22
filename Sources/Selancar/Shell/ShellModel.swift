@@ -196,9 +196,12 @@ final class ShellModel {
     var toolbarButtons: [ToolbarButton] { ToolbarButton.allCases.filter { $0 != .sidebar && look.toolbar.contains($0) } }
 
     /// The profile before them, and downloads and updates after them, when there is something to show.
-    private var extraButtons: Int {
+    var extraButtons: Int {
         [SpaceBadge.isShown(self), space.downloads.isUsed, windows?.updates.readyVersion != nil].count { $0 }
     }
+
+    /// A download or an update shows its button at any time, also when nothing else moves.
+    func makeRoomForButtons() { stage?.arrange(motion.layerSpring(.makeRoom)) }
 
     // MARK: Earlier
 

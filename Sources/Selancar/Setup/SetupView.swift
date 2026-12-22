@@ -346,7 +346,7 @@ private struct BringStep: View {
                         .accessibilityAddTraits(isOn ? .isSelected : [])
                     }
                 }
-                Text("Passwords come later.").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+                Text("Passwords cannot be brought along yet.").font(.system(size: 12)).foregroundStyle(Theme.quiet)
             }
         }
         .padding(.horizontal, 13).padding(.bottom, 13)

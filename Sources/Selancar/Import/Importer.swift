@@ -62,12 +62,19 @@ final class Importer {
         }
         let result = await space.take(data)
         let tabs = data.tabs.isEmpty ? 0 : store.add(data)
+        let apps = data.tabs.filter(\.isApp).map(\.title)
         names = Array(
-            (data.tabs.map(\.title) + data.bookmarks.flatMap(\.pages).map(\.displayTitle)).filter { !$0.isEmpty }.prefix(4))
+            (!apps.isEmpty ? apps : data.tabs.map(\.title) + data.bookmarks.flatMap(\.pages).map(\.displayTitle)).filter {
+                !$0.isEmpty
+            }.prefix(4))
         let text = ImportedData.summary(bookmarks: result.bookmarks, history: result.history, tabs: tabs)
         let what = result.bookmarks + result.history + tabs == 0 ? "You already had everything" : text
+        // Arc and Zen have other words for the same things.
+        let words =
+            apps.isEmpty
+            ? [] : [data.groups.isEmpty ? "Favorites are Apps here" : "Favorites are Apps here, and spaces are groups"]
         // What could not be read is said too, or the person looks for it later.
-        state = .done(([what] + data.problems.map { String($0.dropLast()) }).joined(separator: ". "))
+        state = .done(([what] + (tabs == 0 ? [] : words) + data.problems.map { String($0.dropLast()) }).joined(separator: ". "))
     }
 
     @concurrent static func profiles(of browser: OtherBrowser) async -> [OtherBrowser.Profile] {

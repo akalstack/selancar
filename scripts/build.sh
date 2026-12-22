@@ -43,7 +43,7 @@ cp -R Resources/Providers "$app/Contents/Resources/"
 sparkle="$app/Contents/Frameworks/Sparkle.framework"
 cp -R "$built/Sparkle.framework" "$sparkle"
 for part in XPCServices Headers PrivateHeaders Modules; do rm -rf "$sparkle/$part" "$sparkle/Versions/B/$part"; done
-cp .build/artifacts/selancar/Sparkle/LICENSE "$app/Contents/Resources/Sparkle-LICENSE.txt"
+cp .build/artifacts/*/Sparkle/LICENSE "$app/Contents/Resources/Sparkle-LICENSE.txt"
 
 set_fact() { plutil -replace "$1" -string "$2" "$app/Contents/Info.plist"; }
 [ -z "${SELANCAR_VERSION:-}" ] || set_fact CFBundleShortVersionString "$SELANCAR_VERSION"
