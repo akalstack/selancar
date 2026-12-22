@@ -139,6 +139,7 @@ def fresh():
         shutil.rmtree(path, ignore_errors=True) if path.is_dir() else path.unlink(missing_ok=True)
     shutil.rmtree(work / "app", ignore_errors=True)
     app = work / "app/Selancar Update Test.app"
+    app.parent.mkdir()
     run("cp", "-cR", work / "A/Selancar Update Test.app", app)
     run("defaults", "write", ID, "hasSeenSetup", "-bool", "YES")
 
