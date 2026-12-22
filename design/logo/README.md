@@ -18,11 +18,11 @@ Selancar means surfing. The mark is two drops gliding around each other, and the
 
 The mark is 90 units wide and made only of circles.
 
-- Rim radius 45, hollow radius 30, round head radius 20. Each is two thirds of the one before.
-- The gap that forms the S is 10 wide at the center.
+- Rim radius 45, hollow radius 31.5, round head radius 19.5.
+- The gap that forms the S is 12 wide at the center, about 13% of the mark's width.
 - The tail tips are rounded with a radius of 2.
 - One drop is the other turned by 180 degrees.
-- In the app icon, the mark is 66% of the icon's width. The smallest sizes use a larger one so the S stays open.
+- In the app icon, the mark is 66% of the icon's width. The favicon and the smallest `.icns` sizes use a larger mark with a slightly wider gap, so the S stays open.
 
 ## Colors
 
@@ -46,6 +46,8 @@ Why navy: it is deep and calm, like open water, and the same navy and blue carry
 | Sky on the dark icon background | 6.6:1 at the top, 8.7:1 at the bottom |
 | Blue on white | 4.2:1 |
 | Navy on white | 12.9:1 |
+
+The gap shows the plain background, so the S has the same contrast as the drops on each side of it. The colors did not change when the gap was made wider.
 
 ## Mac app icon
 
@@ -91,8 +93,8 @@ The flat logo has no glass effects. Use it on websites, in documents and on othe
 
 ## Clear space and smallest size
 
-- Keep one round head (40 units, about 45% of the mark's width) free on every side.
-- Standard mark: 24 px or more. Below that, use `final/small/mark-16.svg`, which has a wider gap so the S stays open.
+- Keep one round head (39 units, about 43% of the mark's width) free on every side.
+- Standard mark: 24 px or more. Below that, use `final/small/mark-16.svg`, which has the same proportions, fitted to a 16 px grid so the gap is a full 2 px.
 - Horizontal lockup: 24 px high or more. Stacked lockup: 64 px high or more.
 
 ## Motion

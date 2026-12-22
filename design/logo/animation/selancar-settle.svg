@@ -19,7 +19,7 @@
     @media (prefers-reduced-motion: reduce) { #turn { animation: appear .3s ease both } #lower, #upper { animation: none } }
   </style>
   <g id="turn">
-    <path id="lower" d="M14.77 17.65A45 45 0 0 0 48 93A20 20 0 0 0 48 53A30 30 0 0 1 18.24 19.25A2 2 0 0 0 14.77 17.65Z"/>
-    <path id="upper" d="M81.23 78.35A45 45 0 0 0 48 3A20 20 0 0 0 48 43A30 30 0 0 1 77.76 76.75A2 2 0 0 0 81.23 78.35Z"/>
+    <path id="lower" d="M12.98 19.74A45 45 0 0 0 48 93A19.5 19.5 0 0 0 48 54A31.5 31.5 0 0 1 16.53 21.09A2 2 0 0 0 12.98 19.74Z"/>
+    <path id="upper" d="M83.02 76.26A45 45 0 0 0 48 3A19.5 19.5 0 0 0 48 42A31.5 31.5 0 0 1 79.47 74.91A2 2 0 0 0 83.02 76.26Z"/>
   </g>
 </svg>
