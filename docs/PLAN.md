@@ -442,6 +442,7 @@ A short recording of the Duet animations you like will guide the final feel.
 ### Look: macOS glass
 - **App icon:** a layered macOS icon that uses the system's glass, and stays recognisable in default, dark, clear and tinted looks. Older macOS versions get a normal icon.
 - **In the app:** glass is for parts that float, such as the sidebar, command bar, AI panel and menus. The web page and long text stay on solid backgrounds, so they are easy to read.
+- **Sidebar:** glass both when it is fixed and when it slides out over the page. In the dark theme a near-black tint keeps it black, not grey. Tabs sit in front of the glass, never inside it, so they move smoothly. Chosen by the owner on 2026-12-22.
 - **Older macOS and Intel Macs:** use the standard blurred background, or a solid one in the lighter effects mode.
 - **Accessibility:** follow the Mac's Reduce Transparency and Increase Contrast settings.
 - **Smoothness first:** if glass makes an animation miss its frame rate target, that part uses a simpler background while it moves.
@@ -551,6 +552,7 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 - First-run setup, with import from Chrome and similar browsers
 - Optional **Keep up to date from Chrome**
 - Full command bar, horizontal tabs and the layout options in section 2
+- A sidebar that hides, and slides out over the page as glass when the pointer reaches the edge
 - Pinned Apps with unread counts
 - Tab groups by hand, suggestions by activity, and the Earlier section
 - Sleeping tabs, with the settings in section 2
