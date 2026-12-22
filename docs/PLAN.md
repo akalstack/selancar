@@ -15,7 +15,7 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 | AI | Claude Code, Codex and Ollama | Decided |
 | Engine | Our own Chromium build, without CEF | Decided |
 | Mac interface | SwiftUI first, with AppKit only where it is needed | Decided |
-| Shared logic | Rust core, added after the prototype | Proposed |
+| Shared logic | Rust core for the AI part, added in Stage 2 | Proposed |
 
 **Not a goal:** a coding environment. No Git, terminals, worktrees, threads or pull requests. That is Ramu's job.
 
@@ -258,7 +258,7 @@ A shared Rust core sits beside the bridge for AI connections and Selancar's own 
 - **When to move a part to AppKit:** only when a test shows a problem, such as missing the frame rate target or tab dragging that does not follow the pointer closely. Tab dragging is the most likely one.
 - **Keep parts separate:** the tab list and other parts can each be replaced without changing the rest.
 - **Main rule:** put new code in our own folders and change as few Chromium files as possible, so updates stay manageable.
-- **Why Rust comes later:** the prototype tests motion and the engine. It does not need shared logic yet.
+- **Why Rust comes in Stage 2:** until then, Chromium and Swift cover what is needed. Rust does not make pages or animations faster.
 - **Windows and Linux:** they reuse the core, most of the bridge and our Chromium patches, but need a new interface. That is the price of the best motion on Mac.
 - **Reusing code:** Do not copy code from other GPL projects, including Orbit (see section 10). Ramu is MIT, so its code can be used here too. Other contributors' Selancar code cannot move into MIT-licensed Ramu without their permission.
 
@@ -393,7 +393,7 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 **Pass when:** motion meets the Stage 0A target, no AI item is left on screen when AI is off, and you approve the feel.
 
 ### Stage 1: Daily browser
-- The browsing features in section 2, plus the Rust core
+- The browsing features in section 2
 - First-run setup, with import from Chrome and similar browsers
 - Optional **Keep up to date from Chrome**
 - Full command bar, horizontal tabs and the layout options in section 2
@@ -405,6 +405,7 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 **Pass when:** you can use it as your main browser for a full week without going back, and 100 open tabs use no more memory than the same tabs in Chrome with Memory Saver on.
 
 ### Stage 2: AI chat and browsing
+- **Rust core** for AI connections, permission checks and chats, so Windows and Linux can reuse it later
 - **2A, Read:** page and tab chat, summarize and rewrite, plus the find, show, organize and settings tools with Undo
 - **2B, Navigate:** move around the current page, search, open links and compare sites
 - **2C, Act:** click, type and fill in forms, with permissions, plus the tools that always ask
@@ -510,6 +511,44 @@ Starts only after version 1.0 for Mac is stable. The choices here are proposed, 
 **Pass when:** motion holds 60 fps on an ordinary laptop, the main Mac features work, and security updates ship on all systems together.
 
 ## 7. Quality and releases
+
+### Speed and smoothness rules
+Every Mac app draws its windows and handles clicks on one main thread. That is normal. The rule is to keep that thread nearly empty.
+
+**Main thread**
+- Only input, view updates and small state changes run there. Files, history, search, images, AI text and page text are handled in the background.
+- During an animation, no single piece of our work takes longer than 4 ms, which is half a frame at 120 fps.
+- Calls to Chromium never wait for an answer on the main thread.
+- Updates that arrive quickly, such as loading progress or AI text, are combined to at most one per frame.
+
+**Animation**
+- Large movements (sidebar, AI panel, page, setup) move and fade finished layers. They do not lay out text or web pages again on each frame.
+- SwiftUI comes first. If a large movement misses its target while Chromium is busy, that movement goes to Core Animation, which keeps running when the main thread is busy.
+- Springs keep their speed when interrupted. Nothing blocks a click until an animation ends.
+- Blur, glass and shadows stay small in area and never sit behind something being dragged.
+- Hidden, idle or covered parts do not animate, so an idle window uses almost no processor time.
+
+**Lists and views**
+- Only the tabs, chats and history rows in view are built. A change to one tab redraws that tab, not the list.
+
+**Chromium**
+- Pages keep running in their own processes, so a slow page cannot freeze the interface.
+- Released versions use Chromium's full optimization (official build, link-time optimization and speed profiles). Test builds skip it, so they are not used to compare speed with Chrome.
+- Chromium background services that Selancar does not use are turned off, except security ones.
+
+**Targets, measured on each release**
+
+| What | Target |
+|---|---|
+| Animations | No missed frames in the standard tour, also while a heavy page loads |
+| Response to a click or key | Visible in the next frame |
+| New tab ready for typing | Within 100 ms |
+| Start to a usable window | No slower than Chrome on the same Mac |
+| Memory and battery | No worse than Chrome with the same tabs |
+
+A change that makes a target worse is fixed or removed before release.
+
+### Tests and releases
 
 - **Tests:** tab and address logic, real-page browsing, crash recovery, and frame timing on every release.
 - **Compared with Chrome:** memory, startup time and battery use on the same Mac.
