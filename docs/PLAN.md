@@ -58,6 +58,7 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 ### New tab
 - The logo, a short greeting, one large centered input with **Add tabs** and the choice of AI, up to three suggestions, and pinned Apps. No news, ads or lists of recent items; recent chats are in the chat history and the command bar.
 - **Quiet glow:** a soft blue light under the input. It grows a little with focus and typing, and moves down with the input when a message is sent. Chosen by the owner on 2026-12-22.
+- **Greeting:** the logo font (Plus Jakarta Sans, medium) in two tones: a quiet grey-blue "Good evening." and a brighter "Where to?", white to light blue in the dark theme and navy to blue in the light theme. Setup titles use the same font. Buttons, tabs, menus and chat text stay in the Mac's system font. The font ships inside the app with its license. Chosen by the owner on 2026-12-22.
 - Ready to type at once. The animation never delays typing.
 - **Suggestions** are made on the Mac with simple rules, from open tabs and recent chats. Nothing is sent to AI until one is chosen. With AI chat off, there are no AI suggestions.
 - The light is still when the window is not in front, on battery saving and with Reduce Motion.
