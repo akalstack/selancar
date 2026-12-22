@@ -61,6 +61,7 @@ final class ShellModel {
     let bar = CommandBarModel()
     /// The list of tabs or of AIs beside the input.
     let picker = PickerModel()
+    let tidy = Tidy()
 
     /// The sidebar has its own place beside the page.
     var isSidebarOpen: Bool { !look.hidesSidebar }
@@ -154,6 +155,7 @@ final class ShellModel {
 
     /// The window closes. Nothing may keep a page or a question alive.
     func shutDown() {
+        tidy.work?.cancel()
         tidying?.cancel()
         sleeping?.cancel()
         pressure?.cancel()
@@ -213,6 +215,7 @@ final class ShellModel {
                 try? await Task.sleep(for: .seconds(60), tolerance: .seconds(20))
                 guard !Task.isCancelled, let self else { return }
                 await store.sleepUnused(look.memorySaving)
+                tidyNewTabs()
                 if let id = store.tabs.activeID { store.rememberState(of: id) }
             }
         }
@@ -730,6 +733,7 @@ final class ShellModel {
         case .moveTabUp, .moveTabDown: !chosenTabs.isEmpty
         case .groupTabs: chosenTabs.contains { store.tabs[$0]?.url != nil }
         case .ungroupTabs, .nameGroup, .foldGroup: chosenGroup != nil
+        case .tidyTabs: canTidy
         case .splitView: pagesForSplit.count > 1
         case .separatePages: isInSplit
         case .movePageLeft: movedPage(.left) != nil
@@ -780,6 +784,7 @@ final class ShellModel {
             let ids = chosenTabs
             store.arrange(from: origin) { $0.shift(ids, by: command == .moveTabUp ? -1 : 1) }
         case .groupTabs: group(chosenTabs, from: origin)
+        case .tidyTabs: tidyTabs()
         case .ungroupTabs: if let id = chosenGroup { store.arrange(from: origin) { $0.ungroup(id) } }
         case .nameGroup:
             showSidebarForKeyboard()

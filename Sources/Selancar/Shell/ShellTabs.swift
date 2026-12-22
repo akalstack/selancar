@@ -8,7 +8,16 @@ struct Notice: Identifiable {
     let text: String
     /// One of the same kind changes its words in place instead of coming again.
     var kind: String?
+    /// In seconds. Usually a little longer when there is something to press.
+    var lasts: Double?
+    /// More to do about it, in a menu called Adjust.
+    var choices: [Choice] = []
     var action: (title: String, run: () -> Void)?
+
+    struct Choice {
+        let title: String
+        let run: () -> Void
+    }
 }
 
 /// What can be done with one tab or with several.
@@ -129,7 +138,9 @@ extension ShellModel {
         let number = notices
         announce(next.text)
         Task { [weak self] in
-            try? await Task.sleep(for: .seconds(next.action == nil ? 4 : 7))
+            let time = next.lasts ?? (next.action == nil ? 4 : 7)
+            guard time < .infinity else { return }
+            try? await Task.sleep(for: .seconds(time))
             guard let self, notices == number else { return }
             closeNotice()
         }

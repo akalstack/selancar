@@ -38,6 +38,9 @@ SUMMARY = """**In short:** the page is about waves that wind makes over open wat
 """
 
 SCENES = [
+    # The person's own button, not a chat.
+    ("^sort these browser tabs into groups", [{"text": json.dumps({"groups": [
+        {"name": "Surf trip", "tabs": [1, 3, 5, 8]}, {"name": "New board", "tabs": [2, 6, 7]}]})}]),
     ("summar|short", [{"call": "read_page", "args": {}}, {"text": SUMMARY, "slow": 0.02}]),
     ("compare", [
         {"calls": [{"call": "open_page", "args": {"url": PAGES + "/page/1"}}, {"call": "open_page", "args": {"url": PAGES + "/page/2"}}]},

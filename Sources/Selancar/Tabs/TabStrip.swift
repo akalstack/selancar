@@ -86,6 +86,11 @@ struct TabStrip: View {
             }
             .frame(width: frames.newTabButton.width, height: frames.newTabButton.height)
             .offset(x: frames.newTabButton.minX, y: frames.newTabButton.minY)
+            if shell.look.tabs == .vertical {
+                TidyButton(shell: shell)
+                    .frame(width: 28, height: frames.newTabButton.height)
+                    .offset(x: frames.newTabButton.maxX - 32, y: frames.newTabButton.minY)
+            }
             if case .earlier(let count, let isOpen)? = outline.rows.first(where: { $0.id == .earlier }),
                 let frame = frames.rows[.earlier]
             {

@@ -57,6 +57,7 @@ final class AICenter {
     @ObservationIgnored private(set) var engine: Engine?
     @ObservationIgnored private var opening: Task<Engine, any Error>?
     @ObservationIgnored private var isClosed = false
+    @ObservationIgnored var passing: [String: PassingChat] = [:]
     @ObservationIgnored var heard: (String, [ChatEvent]) -> Void = { _, _ in }
 
     /// Who can answer, in the order of the list. Remembered from the last time, so the list is there at once.
@@ -90,7 +91,9 @@ final class AICenter {
         let task = Task { [home, hands, weak self] in
             // Turned off and on again at once: the one before has to let go of the chats first.
             await closing?.value
-            let ears = CoreEars { chat, events in self?.heard(chat, events) }
+            let ears = CoreEars { chat, events in
+                if let passing = self?.passing[chat] { passing.hear(events) } else { self?.heard(chat, events) }
+            }
             let engine = try await Engine.open(
                 folder: home.folder.path(percentEncoded: false), browser: CoreBrowser(hands!), listener: ears, keys: home.keys)
             try await self?.prepare(engine)

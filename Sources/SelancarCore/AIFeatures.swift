@@ -24,8 +24,6 @@ public enum AIFeature: String, CaseIterable, Codable, Sendable, Identifiable {
     /// What it cannot work without.
     public var needs: AIFeature? { self == .browsing || self == .writing ? .chat : nil }
 
-    /// False while the switch is only remembered for a later stage.
-    public var isBuilt: Bool { self != .tidy }
 }
 
 /// Decides which AI is on. Every AI item in the interface asks this and nothing else.

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Tidy tabs with AI.
+
+- **Tidy Tabs**, in the sidebar beside New Tab and as a command, sorts loose tabs into named groups by topic. Tabs glide into place, with **Undo**, and **Adjust** for fewer or more groups or by site
+- AI only sees the titles and the names of the sites. Your own groups, pinned tabs, Apps and split views stay as they are. When AI does not answer, tabs are grouped by site
+- An option in Settings tidies new tabs by itself. It is off by default
+
 Stage 2C: AI that acts.
 
 - AI clicks, types and fills in forms, within what the permission button allows: **Read only**, **Ask before acting**, **Auto** (the default) or **Full access for this task**, which is only given for the sites you pick and ends with the task

@@ -37,7 +37,7 @@ struct SettingsView: View {
                 switch shell.settingsPage {
                 case .general: GeneralSettings(shell: shell, center: center)
                 case .tabs:
-                    TabSettings(look: shell.look)
+                    TabSettings(shell: shell)
                     SleepSettings(look: shell.look, sites: shell.space.sites)
                 case .privacy: PrivacySettings(shell: shell, center: center)
                 case .profiles: ProfileSettings(shell: shell, center: center)
@@ -102,7 +102,8 @@ private struct GeneralSettings: View {
 }
 
 private struct TabSettings: View {
-    let look: LookSettings
+    let shell: ShellModel
+    private var look: LookSettings { shell.look }
 
     var body: some View {
         Section {
@@ -139,6 +140,13 @@ private struct TabSettings: View {
                 title: "Suggest groups", detail: "Offers to group tabs that came from one search or page",
                 isOn: look.suggestsGroups
             ) { look.setSuggestsGroups($0) }
+            AIItem(.tidy, "automatic tidy", shell.ai) {
+                SwitchRow(
+                    title: "Tidy new tabs automatically",
+                    detail: "AI groups them by topic, from their titles and sites",
+                    isOn: look.tidiesItself
+                ) { look.setTidiesItself($0) }
+            }
         } header: {
             Text("Tidying")
         } footer: {

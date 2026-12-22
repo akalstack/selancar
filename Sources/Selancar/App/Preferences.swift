@@ -117,6 +117,8 @@ final class LookSettings {
     /// Days until an unused tab goes to Earlier. 0 is never.
     private(set) var earlierDays: Int
     private(set) var suggestsGroups: Bool
+    /// Automatic Tidy.
+    private(set) var tidiesItself: Bool
     private(set) var memorySaving: MemorySaving
 
     static let earlierChoices = [1, 3, 7, 30, 0]
@@ -144,6 +146,7 @@ final class LookSettings {
         toolbar = store.stringArray(forKey: "toolbar").map { Set($0.compactMap(ToolbarButton.init)) } ?? ToolbarButton.defaults
         shortcuts = ShortcutMap(saved: store.dictionary(forKey: "shortcuts") as? [String: String] ?? [:])
         earlierDays = store.object(forKey: "earlierDays") as? Int ?? 3
+        tidiesItself = store.bool(forKey: "tidiesItself")
         suggestsGroups = store.object(forKey: "suggestsGroups") as? Bool ?? true
         memorySaving = saved("memorySaving", .balanced)
     }
@@ -215,6 +218,11 @@ final class LookSettings {
     func set(_ saving: MemorySaving) {
         memorySaving = saving
         Preferences.store.set(saving.rawValue, forKey: "memorySaving")
+    }
+
+    func setTidiesItself(_ tidies: Bool) {
+        tidiesItself = tidies
+        Preferences.store.set(tidies, forKey: "tidiesItself")
     }
 
     func setSuggestsGroups(_ suggests: Bool) {

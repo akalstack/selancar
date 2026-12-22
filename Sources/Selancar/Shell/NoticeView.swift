@@ -10,11 +10,16 @@ struct NoticeArea: View {
     static func frame(in layout: ShellLayout, shell: ShellModel) -> CGRect {
         guard shell.notice != nil || shell.agentBar != nil || showsSuggestion(shell) else { return .zero }
         let area = area(in: layout), width = min(440, area.width - 32)
-        return CGRect(x: area.midX - width / 2, y: layout.card.maxY - 16 - height, width: width, height: height)
+        return CGRect(x: area.midX - width / 2, y: bottom(in: layout, shell) - height, width: width, height: height)
     }
 
     /// Beside an open chat it belongs to the page.
     private static func area(in layout: ShellLayout) -> CGRect { layout.view == .page ? layout.page : layout.card }
+
+    /// In a chat it lies above the input.
+    private static func bottom(in layout: ShellLayout, _ shell: ShellModel) -> CGFloat {
+        layout.view == .chat ? layout.input(height: shell.inputHeight).minY - 12 : layout.card.maxY - 16
+    }
 
     private static func showsSuggestion(_ shell: ShellModel) -> Bool {
         shell.notice == nil && shell.agentBar == nil && shell.look.tabs == .horizontal && shell.view == .page
@@ -27,6 +32,7 @@ struct NoticeArea: View {
             ZStack {
                 if let notice = shell.notice {
                     NoticeCard(text: notice.text) {
+                        if !notice.choices.isEmpty { AdjustMenu(choices: notice.choices) }
                         if let action = notice.action {
                             NoticeButton(title: action.title, isMain: true) {
                                 shell.closeNotice()
@@ -52,7 +58,7 @@ struct NoticeArea: View {
                 }
             }
             .frame(width: max(0, Self.area(in: layout).width - 32), height: Self.height)
-            .position(x: Self.area(in: layout).midX, y: layout.card.maxY - 16 - Self.height / 2)
+            .position(x: Self.area(in: layout).midX, y: Self.bottom(in: layout, shell) - Self.height / 2)
         }
     }
 }
@@ -69,6 +75,25 @@ private struct NoticeCard<Buttons: View>: View {
         .padding(.leading, 16).padding(.trailing, 8).frame(minHeight: 44)
         .background(FloatingPanel(shape: RoundedRectangle(cornerRadius: 12, style: .continuous)))
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// What to do differently.
+private struct AdjustMenu: View {
+    let choices: [Notice.Choice]
+    @State private var isHovering = false
+
+    var body: some View {
+        Menu {
+            ForEach(choices, id: \.title) { choice in Button(choice.title, action: choice.run) }
+        } label: {
+            Text("Adjust").font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.quiet).fixedSize()
+                .padding(.horizontal, 10).frame(height: 28)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(isHovering ? Theme.hover : Theme.field))
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.button).buttonStyle(PressStyle(scale: 0.96)).menuIndicator(.hidden).fixedSize()
+        .onHover { isHovering = $0 }
     }
 }
 

@@ -101,7 +101,7 @@ struct AISwitches: View {
             let missing = feature.needs.flatMap { ai.isOn($0) ? nil : $0 }
             SwitchRow(
                 title: feature.title, detail: missing.map { "Needs \($0.title)" } ?? feature.summary,
-                tag: feature.isBuilt ? nil : "Coming later", isOn: ai.isOn(feature), isAvailable: missing == nil, inset: inset
+                isOn: ai.isOn(feature), isAvailable: missing == nil, inset: inset
             ) { ai.set(feature, $0) }
             .overlay(alignment: .top) {
                 if hasDividers { Rectangle().fill(Theme.hairline).frame(height: 1).padding(.horizontal, inset) }

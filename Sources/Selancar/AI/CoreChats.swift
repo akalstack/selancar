@@ -78,7 +78,9 @@ final class CoreChats {
 
     /// The chats on the disk. Their words are read when one is opened.
     func load() async {
-        guard let engine = try? await center.open(), let all = try? await engine.chats() else { return }
+        guard let engine = try? await center.open() else { return }
+        await center.removePassingChats(engine)
+        guard let all = try? await engine.chats() else { return }
         for summary in all where appIDs[summary.id] == nil {
             let id = ChatID(summary.id)
             connect(id, summary.id)
@@ -152,12 +154,7 @@ final class CoreChats {
         if let known = coreIDs[id] {
             core = known
         } else {
-            var ai = question.ai ?? center.defaultChoice
-            if ai == nil || center.source(of: ai!)?.isReady != true {
-                await center.look()
-                ai = question.ai ?? center.defaultChoice
-            }
-            guard let ai else {
+            guard let ai = await center.readyChoice(question.ai) else {
                 throw NobodyThere(
                     words:
                         "No AI is ready yet. Install and sign in to Claude Code, Codex or OpenCode, or add a model in Settings.")

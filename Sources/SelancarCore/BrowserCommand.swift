@@ -3,7 +3,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     case newTab, closeTab, closeOtherTabs, reopenTab, openAddress, openCommands
     case back, forward, reload, copyAddress
     case nextTab, previousTab, focusTabs, togglePin, toggleApp, moveTabUp, moveTabDown
-    case groupTabs, ungroupTabs, nameGroup, foldGroup
+    case groupTabs, ungroupTabs, nameGroup, foldGroup, tidyTabs
     case splitView, separatePages, movePageLeft, movePageRight, movePageUp, movePageDown, widenPage, narrowPage, equalPages
     case toggleSidebar, switchSidebarSide, toggleTabLayout, toggleTabSize
     case newWindow, newPrivateWindow, closeWindow, toggleFullScreen
@@ -37,6 +37,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .nameGroup: ("Rename Group", "pencil", nil, "name")
         case .foldGroup:
             ("Fold or Open Group", "chevron.down.square", Shortcut("f", [.control, .shift, .command]), "collapse expand")
+        case .tidyTabs: ("Tidy Tabs", "square.3.layers.3d", nil, "ai group topic sort organize clean")
         case .splitView: ("Open Side by Side", "rectangle.split.2x1", Shortcut("\\", [.option, .command]), "split view tile")
         case .separatePages:
             ("Separate Pages", "rectangle.on.rectangle", Shortcut("\\", [.option, .shift, .command]), "split view close end")
@@ -107,6 +108,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         switch self {
         case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer: .chat
         case .explainSelection, .rewriteSelection: .writing
+        case .tidyTabs: .tidy
         default: nil
         }
     }
@@ -123,7 +125,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
             .moveTabUp,
             .moveTabDown, .moveToNewWindow, .sleepTab, .sleepOtherTabs:
             .tabs
-        case .groupTabs, .ungroupTabs, .nameGroup, .foldGroup: .groups
+        case .groupTabs, .ungroupTabs, .nameGroup, .foldGroup, .tidyTabs: .groups
         case .splitView, .separatePages, .movePageLeft, .movePageRight, .movePageUp, .movePageDown, .widenPage, .narrowPage,
             .equalPages:
             .split

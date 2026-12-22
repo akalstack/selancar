@@ -376,6 +376,92 @@ extension AppTests {
             await finish()
         }
 
+        // MARK: Tidy tabs
+
+        /// Tabs that were never loaded. Tidy only looks at their names.
+        private func addTabs(_ titles: [String], site: String) -> [TabID] {
+            titles.map { title in
+                let url = URL(string: "https://\(site)/secret-path?q=\(title.count)\(title.prefix(1))")!
+                shell.store.addSleeping(url, title: title, asApp: false)
+                return shell.store.tabs.tabs.first { $0.url == url }!.id
+            }
+        }
+
+        private func names() -> [String] { shell.store.tabs.groups.map(\.name) }
+
+        @Test func `Tidy groups by topic, can be adjusted, and is undone`() async throws {
+            let tabs = addTabs(["Reef map", "Buy wax", "Tide table", "Boards", "Taxes"], site: "example.com")
+            let mine = addTabs(["Mine"], site: "example.org")
+            shell.store.arrange { $0.group(mine, name: "My own") }
+            let before = shell.store.tabs
+            #expect(shell.isAvailable(.tidyTabs))
+            try await ai.will(
+                .say(
+                    """
+                    Here it is: {"groups": [{"name": "Surf trip", "tabs": [1, 3]}, {"name": "Shopping", "tabs": [2, 4, 99]}]}
+                    """))
+            shell.perform(.tidyTabs, from: .pointer)
+            #expect(shell.tidy.isWorking && shell.notice?.text == "Tidying 5 tabs…" && !shell.isAvailable(.tidyTabs))
+            try await until("the groups") { !shell.tidy.isWorking }
+            #expect(Set(names()) == ["Surf trip", "Shopping", "My own"])
+            #expect(shell.notice?.text == "4 tabs in 2 groups")
+            #expect(!shell.canTidy, "Only one loose tab is left: \(TidyPlan.loose(in: shell.store.tabs).map(\.title))")
+            #expect(shell.store.tabs[tabs[4]]?.groupID == nil)
+            let seen = try await ai.seen()
+            #expect(seen.contains("Reef map (example.com)") && !seen.contains("secret-path") && !seen.contains("Mine"))
+            #expect(shell.chats?.recentIDs.isEmpty == true, "Nobody sees a chat")
+            #expect(try await shell.center?.engine?.chats().isEmpty == true)
+
+            try await ai.will(.say(#"{"groups": [{"name": "Surfing", "tabs": [1, 2, 3, 4]}]}"#))
+            shell.notice?.choices.first?.run()
+            try await until("fewer groups") { !shell.tidy.isWorking }
+            #expect(Set(names()) == ["Surfing", "My own"])
+            #expect(try await ai.seen().contains("fewer and broader groups than last time (Surf trip, Shopping)"))
+
+            shell.notice?.action?.run()
+            #expect(shell.store.tabs.isArranged(like: before))
+            await finish()
+        }
+
+        @Test func `Tidy goes by site when AI does not answer, and stops at once`() async throws {
+            _ = addTabs(["A", "B"], site: "one.example") + addTabs(["C", "D"], site: "two.example")
+            try await ai.will(.say("I would rather not."))
+            shell.perform(.tidyTabs, from: .pointer)
+            try await until("the groups") { !shell.tidy.isWorking }
+            #expect(names() == ["one.example", "two.example"])
+            #expect(shell.notice?.text == "AI did not answer. 4 tabs in 2 groups, by site")
+            shell.undoTidy()
+            try await ai.will(.endless)
+            shell.perform(.tidyTabs, from: .pointer)
+            shell.notice?.action?.run()
+            #expect(!shell.tidy.isWorking && names().isEmpty)
+            try await until("the hidden chat to go") { shell.center?.passing.isEmpty == true }
+            await finish()
+        }
+
+        @Test func `Automatic Tidy only takes new tabs, and only when it is on`() async throws {
+            let old = addTabs(["A", "B"], site: "one.example")
+            shell.tidyNewTabs()
+            _ = addTabs(["C", "D", "E", "F"], site: "two.example")
+            shell.tidyNewTabs()
+            #expect(!shell.tidy.isWorking, "It is off by default")
+            #expect(!shell.look.tidiesItself)
+            shell.look.setTidiesItself(true)
+            defer { shell.look.setTidiesItself(false) }
+            _ = addTabs(["G", "H", "I", "J"], site: "three.example")
+            try await ai.will(.say(#"{"groups": [{"name": "Third", "tabs": [1, 2, 3, 4]}]}"#))
+            shell.focusTabs()
+            shell.tidyNewTabs()
+            #expect(!shell.tidy.isWorking, "The keyboard is in the list")
+            window.makeFirstResponder(nil)
+            shell.tidyNewTabs()
+            #expect(shell.tidy.isWorking && shell.notice == nil)
+            try await until("the group") { !shell.tidy.isWorking }
+            #expect(names() == ["Third"] && shell.store.tabs[old[0]]?.groupID == nil)
+            shell.undoTidy()
+            await finish()
+        }
+
         // MARK: Selancar itself
 
         @Test func `it changes a setting and takes it back`() async throws {

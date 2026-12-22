@@ -112,7 +112,7 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             menu.addItem(.separator())
             for name in [BrowserCommand.togglePin, .toggleApp, .moveTabUp, .moveTabDown] { command(name, in: menu) }
             menu.addItem(.separator())
-            for name in [BrowserCommand.groupTabs, .ungroupTabs, .nameGroup, .foldGroup] { command(name, in: menu) }
+            for name in [BrowserCommand.groupTabs, .ungroupTabs, .nameGroup, .foldGroup, .tidyTabs] { command(name, in: menu) }
             menu.addItem(.separator())
             command(.moveToNewWindow, in: menu)
             menu.addItem(.separator())
