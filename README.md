@@ -2,9 +2,9 @@
 
 An open source browser for Mac, by akalstack.
 
-Selancar is at an early stage. The native interface, the everyday browser and the chat with a real AI work. It browses real sites through the WebKit that comes with macOS. That engine is temporary: Selancar's own Chromium already runs in the app and replaces it later ([findings so far](docs/stage-0b-findings.md)). The [complete plan](docs/PLAN.md) says what comes when, and the findings of [Stage 0A](docs/stage-0a-findings.md), [Stage 0C](docs/stage-0c-findings.md) and [Stage 1](docs/stage-1-findings.md) say what works, what was measured and what was not tested.
+Selancar is at an early stage. The native interface, the everyday browser and the chat with a real AI work. It browses real sites through the WebKit that comes with macOS. That engine is temporary: Selancar's own Chromium already runs in the app and replaces it later ([findings so far](docs/stage-0b-findings.md)). The [complete plan](docs/PLAN.md) says what comes when, and the findings of [Stage 0A](docs/stage-0a-findings.md), [Stage 0C](docs/stage-0c-findings.md), [Stage 1](docs/stage-1-findings.md) and [Stage 2](docs/stage-2-findings.md) say what works, what was measured and what was not tested.
 
-**Not ready for daily use.** Nothing is saved: cookies, sign-ins and tabs are gone when you quit. AI answers with Claude Code, Codex or OpenCode if they are installed, or with a local model or API you add in Settings.
+**Not ready for daily use.** It is young, and the engine will still change. AI answers with Claude Code, Codex or OpenCode if they are installed, or with a local model or API you add in Settings.
 
 ## Run it
 

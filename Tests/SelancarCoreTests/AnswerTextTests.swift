@@ -117,6 +117,9 @@ struct AnswerDocumentTests {
     @Test func `a mark that never closes is shown in the end`() {
         #expect(AnswerDocument("5 *stars").blocks[0].text == "5 *stars")
         #expect(AnswerDocument("5 **stars", isComplete: false).blocks[0].text == "5 stars")
+        let swell = AnswerDocument("See [swell](https://en.wikipedia.org/wiki/Swell_(ocean)) (or not)").blocks[0]
+        #expect(swell.text == "See swell (or not)")
+        #expect(swell.runs[1].link?.absoluteString == "https://en.wikipedia.org/wiki/Swell_(ocean)")
         #expect(AnswerDocument("[not a link").blocks[0].text == "[not a link")
     }
 }

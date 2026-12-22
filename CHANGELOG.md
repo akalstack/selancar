@@ -29,6 +29,7 @@ Stage 2C: AI that acts.
 - After reading a site where you are signed in, AI asks before it takes anything from there to another site
 - A site you always allow shows in Settings at once, and can be removed there
 - When Selancar crashes or is forced to quit, the AI programs it started end with it. OpenCode used to run on
+- Links in answers whose address holds brackets, as many of Wikipedia's do, lead to the right page
 
 Stage 1B: the everyday browser.
 

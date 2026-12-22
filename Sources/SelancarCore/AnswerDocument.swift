@@ -215,7 +215,7 @@ public struct AnswerDocument: Equatable, Sendable {
     private static func link(in text: Substring) -> (Substring, URL?, Substring)? {
         guard let close = text.firstIndex(of: "]") else { return nil }
         let after = text[text.index(after: close)...]
-        guard after.first == "(", let end = after.firstIndex(of: ")") else { return nil }
+        guard after.first == "(", let end = closing(after) else { return nil }
         let address = after[after.index(after: after.startIndex)..<end]
         let url = URL(string: String(address)).flatMap { ["http", "https"].contains($0.scheme) ? $0 : nil }
         return (text[text.index(after: text.startIndex)..<close], url, after[after.index(after: end)...])
@@ -225,6 +225,16 @@ public struct AnswerDocument: Equatable, Sendable {
         guard text.count < 400 else { return false }
         guard let close = text.firstIndex(of: "]") else { return true }
         let after = text[text.index(after: close)...]
-        return after.isEmpty || (after.first == "(" && !after.contains(")"))
+        return after.isEmpty || (after.first == "(" && closing(after) == nil)
+    }
+
+    /// Where the bracket that `text` starts with closes. Addresses may hold brackets too, as many of Wikipedia's do.
+    private static func closing(_ text: Substring) -> Substring.Index? {
+        var depth = 0
+        return text.indices.first { index in
+            if text[index] == "(" { depth += 1 }
+            if text[index] == ")" { depth -= 1 }
+            return depth == 0
+        }
     }
 }

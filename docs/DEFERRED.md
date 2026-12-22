@@ -45,10 +45,22 @@ Can go on without the owner, in a later part of Stage 1:
 ## Stage 2
 - [ ] Confirm that each AI provider's terms allow using its installed app and login this way. What they say is in [ai-core.md](ai-core.md#what-the-providers-terms-say). Codex and OpenCode look allowed. **Claude Code is unclear**: ask Anthropic before a public release. Meanwhile it is built in and works
 - [ ] A real task with Codex. The plan's limit is used up until 2027-01-05. It passed with a pretend model
-- [ ] A real task with OpenCode. Its free models were at their limit. It passed with a pretend model
+- [ ] A real task with OpenCode. Its free models were at their limit or did not answer. It passed with a pretend model
 - [ ] A real task with a local model. Ollama is installed but has no model, and none was to be downloaded. LM Studio is not installed. Both passed against a pretend server
 - [ ] A real task with an API key of OpenAI or Anthropic
 - [ ] Run the core on a real Intel Mac. It is built for Intel, but only ran on Apple silicon
+- [ ] Try the ready prompts in your real Gmail, Outlook, Google Calendar, GitHub, Notion and Slack. They were only tried on local test pages, because the real sites need your accounts. They end in a draft and never send
+- [ ] Watch AI work with the screen unlocked, and take over in the middle. So far only recordings and pictures were checked
+- [ ] Listen to a chat, a card and the permission list with VoiceOver. Labels are there, but nobody has listened yet
+
+Waits for Chromium, see [the findings](stage-2-findings.md#what-an-engine-must-support):
+- [ ] Reading and using frames from other sites, such as some payment and login boxes
+- [ ] Real clicks. Clicks are made by a script now, and a few sites refuse those
+
+Can go on without the owner:
+- [ ] Drag tabs, links and text into the chat, favorite models first, a preview of attached cards, and keeping an unsent message over a restart
+- [ ] Hold a saved prompt to its sites also for **Try again** after a restart
+- [ ] A Tidy button when tabs are on top. The menu and the command bar have it
 
 ## Stage 3
 - [ ] Apple Developer account for signing and notarization
