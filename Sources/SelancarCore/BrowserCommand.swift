@@ -9,7 +9,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     case newWindow, newPrivateWindow, closeWindow, toggleFullScreen
     case toggleBookmark, showBookmarks, showHistory, showDownloads
     case find, findNext, findPrevious, zoomIn, zoomOut, actualSize, printPage
-    case sleepTab, sleepOtherTabs, clearSiteData, clearData, importData, useAIHere
+    case moveToNewWindow, sleepTab, sleepOtherTabs, clearSiteData, clearData, importData, useAIHere
     case settings, setup
     case toggleAssistant, toggleFullChat, newChat, stopAnswer, explainSelection, rewriteSelection
 
@@ -75,6 +75,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .zoomOut: ("Zoom Out", "minus.magnifyingglass", Shortcut("-"), "smaller text size")
         case .actualSize: ("Actual Size", "1.magnifyingglass", Shortcut("0"), "zoom reset normal 100")
         case .printPage: ("Print…", "printer", Shortcut("p"), "pdf paper")
+        case .moveToNewWindow: ("Move Tab to New Window", "macwindow.on.rectangle", nil, "detach separate")
         case .sleepTab: ("Sleep Tab", "moon", nil, "memory unload suspend")
         case .sleepOtherTabs: ("Sleep Other Tabs", "moon.zzz", nil, "memory unload suspend free")
         case .clearSiteData: ("Clear Data of This Site", "eraser", nil, "cookies storage delete sign out")
@@ -120,7 +121,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         switch self {
         case .newTab, .closeTab, .closeOtherTabs, .reopenTab, .nextTab, .previousTab, .focusTabs, .togglePin, .toggleApp,
             .moveTabUp,
-            .moveTabDown, .sleepTab, .sleepOtherTabs:
+            .moveTabDown, .moveToNewWindow, .sleepTab, .sleepOtherTabs:
             .tabs
         case .groupTabs, .ungroupTabs, .nameGroup, .foldGroup: .groups
         case .splitView, .separatePages, .movePageLeft, .movePageRight, .movePageUp, .movePageDown, .widenPage, .narrowPage,

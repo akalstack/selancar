@@ -106,6 +106,8 @@ public protocol PageEngineDelegate: AnyObject {
     /// A link or script asked for a new window. The page already exists, because scripts may need
     /// the connection to the page that opened it.
     func page(_ page: any PageEngine, didOpen newPage: any PageEngine, placement: LinkPlacement)
+    /// The person clicked an ordinary link. True opens it in a tab of its own, as if the site had asked for one.
+    func page(_ page: any PageEngine, opensApart url: URL) -> Bool
     /// A script closed its own window, or a new page turned out to be only a download.
     func pageDidClose(_ page: any PageEngine)
     /// What Selancar adds to the menu of a right click on selected text.

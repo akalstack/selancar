@@ -109,6 +109,9 @@ Again nobody was asked. All of these are easy to change.
 | Zoom and permissions belong to a site, not to a page | It is what people expect |
 | What was deleted in Selancar stays deleted when Chrome is followed | Otherwise it would come back every hour |
 | Following Chrome brings bookmarks and history, never open tabs | Tabs that appear by themselves would be a surprise |
+| A tab let go 24 points or more outside its window moves to the window below it, or to a new one | A quick hand does not open windows by accident. Only between windows of the same profile, because the logins differ |
+| A moved tab leaves its chat behind, and stays while AI works in it | AI is in one window at a time |
+| A link in an App opens apart only when it leads from the App's own site to another. Forms and scripts stay | Signing in often goes through another site and has to come back |
 | Password import is not there | Passwords come with Chromium |
 
 ## What changes with Chromium
@@ -127,6 +130,7 @@ The shell only talks to `PageEngine` and `BrowserEngine`. These parts were added
 | Downloads | Started and stopped. No pause, and none go on after quitting | Pause, continue, and its warnings about dangerous files |
 | Profiles | A data store for each profile, and one in memory for private windows | Chromium's profiles and its incognito |
 | Passwords and extensions | Not built | Chromium's own |
+| `opensApart` | Which addresses belong to one site is estimated from the name | Chromium has the full list of endings |
 | Printing | WebKit and the print window of macOS | Chromium's preview, or the same window |
 
 History, bookmarks, the session and import stay ours: they work the same with every engine, and the command bar needs them.
@@ -154,7 +158,7 @@ History, bookmarks, the session and import stay ours: they work the same with ev
 
 ## Tests of 1B
 
-- 199 tests for the rules in SelancarCore, and 53 in a real window.
+- 200 tests for the rules in SelancarCore, and 59 in a real window.
 - **The app was killed twice** while tabs, a group and a page were open. Everything came back with the note, and after the second time the page stayed asleep.
 - **Import and following Chrome** ran with a made-up browser from `Tools/demo/browsers.py`: first all bookmarks, then only the new one, also after a restart, and nothing twice.
 - Looked at in pictures: Library, downloads, private window, profiles, Settings, import, find bar and permission card, in dark and light, at 760 by 480 points, with tabs on top and with Reduce Motion.
@@ -163,5 +167,6 @@ History, bookmarks, the session and import stay ours: they work the same with ev
 
 - **A real Chrome profile, and real Edge, Brave, Vivaldi and Opera.** The owner's data was not touched.
 - **The real camera, microphone and location questions**, because macOS asks first.
+- **A moved tab on the screen.** The Mac was locked, and pages are not drawn on the screen then. The engine's own picture of the page was right.
 - **A real printer**, and VoiceOver by ear.
 - **The live comparison with Chrome's Memory Saver.**

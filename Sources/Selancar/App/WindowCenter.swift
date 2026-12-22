@@ -165,6 +165,65 @@ final class WindowCenter {
         }
     }
 
+    // MARK: Moving tabs
+
+    /// Other windows with the same logins, the newest first.
+    func windows(beside shell: ShellModel) -> [Open] {
+        windows.filter { $0.shell !== shell && $0.shell.space === shell.space }.reversed()
+    }
+
+    /// - Parameter target: Nil for a new window. All tabs of a window already have one.
+    func canMove(_ ids: [TabID], from shell: ShellModel, to target: Open? = nil) -> Bool {
+        guard !shell.space.isPrivate, !ids.isEmpty, ids.allSatisfy({ shell.store.tabs[$0]?.url != nil }) else { return false }
+        if let target { return target.shell !== shell && target.shell.space === shell.space }
+        return ids.count < shell.store.tabs.tabs.count
+    }
+
+    /// The window at a place on the screen, the one in front first.
+    private func window(at point: CGPoint) -> Open? {
+        for window in NSApp.orderedWindows where window.frame.contains(point) {
+            if let open = windows.first(where: { $0.window === window }) { return open }
+        }
+        return nil
+    }
+
+    /// Over a window of another profile there is nothing to drop on: the logins are different.
+    func canDrop(_ ids: [TabID], from shell: ShellModel, at point: CGPoint) -> Bool {
+        guard let under = window(at: point), under.shell !== shell else { return canMove(ids, from: shell) }
+        return canMove(ids, from: shell, to: under)
+    }
+
+    func drop(_ ids: [TabID], from shell: ShellModel, at point: CGPoint) {
+        guard canDrop(ids, from: shell, at: point) else { return }
+        move(ids, from: shell, to: window(at: point).flatMap { $0.shell === shell ? nil : $0 }, at: point)
+    }
+
+    /// - Parameter point: Where on the screen the tabs were let go.
+    func move(_ ids: [TabID], from shell: ShellModel, to target: Open? = nil, at point: CGPoint? = nil) {
+        guard canMove(ids, from: shell, to: target) else { return }
+        guard !ids.contains(where: shell.store.needsPage) else {
+            return shell.notify(Notice(text: "AI is still working in this tab"))
+        }
+        let isLast = ids.count == shell.store.tabs.tabs.count
+        let moving = shell.store.giveAway(ids)
+        if let target {
+            target.shell.store.take(moving)
+            target.window.makeKeyAndOrderFront(nil)
+        } else {
+            let store = BrowserStore(space: shell.space, motion: motion)
+            store.take(moving)
+            var frame = windows.first { $0.shell === shell }?.window.frame
+            // The pointer ends up over the new window's tabs.
+            if let point, let size = frame?.size {
+                frame = CGRect(x: point.x - 120, y: point.y - size.height + 60, width: size.width, height: size.height)
+            }
+            _ = open(
+                store, ai: AISettings(following: ai, isHere: !hasAI), aiHome: LaunchOptions.aiHome,
+                frame: point == nil ? nil : frame)
+        }
+        if isLast { windows.first { $0.shell === shell }?.window.close() }
+    }
+
     // MARK: AI
 
     /// Two cores would write over each other's chats and settings, so AI is in one window at a time. A private window

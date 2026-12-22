@@ -26,6 +26,8 @@ final class PageHolder {
     /// The tab to go back to when it is cancelled. Set when a held tab had to leave the view.
     private var returnsTo: TabID?
     private var isOverList = false
+    /// Where on the screen tabs are held outside the window. Letting go there moves them to a window.
+    private var outside: CGPoint?
     /// Escape was pressed. What the hand still does until it lets go means nothing.
     private var isCancelled = false
     private var didSay = false
@@ -41,7 +43,8 @@ final class PageHolder {
     func hold(_ item: HeldPage, lead: TabID? = nil, at point: CGPoint) -> Bool {
         if isCancelled { return false }
         if self.item != item { begin(item) }
-        stage.ghost.show(item, lead: lead, at: point, motion: shell.motion)
+        outside = placeOutside(item, point)
+        stage.ghost.show(item, lead: lead, at: point, outside: outside, motion: shell.motion)
 
         let area = stage.layout.page
         var next: SplitPreview?
@@ -63,6 +66,15 @@ final class PageHolder {
         }
         stage.ghost.isOverTarget = preview != nil || isOverList
         return preview != nil
+    }
+
+    /// A little past the edge does not count, or a quick hand would open windows by accident.
+    private func placeOutside(_ item: HeldPage, _ point: CGPoint) -> CGPoint? {
+        guard case .tabs(let ids) = item, let window = stage.window, let center = shell.windows,
+            !stage.bounds.insetBy(dx: -24, dy: -24).contains(point)
+        else { return nil }
+        let place = window.convertPoint(toScreen: stage.convert(point, to: nil))
+        return center.canDrop(ids, from: shell, at: place) ? place : nil
     }
 
     private func begin(_ item: HeldPage) {
@@ -141,7 +153,8 @@ final class PageHolder {
     func letGo(drops: Bool) -> Bool {
         isCancelled = false
         guard let item else { return false }
-        let done = preview, wasOverList = isOverList, returnsTo = returnsTo
+        let done = preview, wasOverList = isOverList, returnsTo = returnsTo, outside = outside
+        self.outside = nil
         self.item = nil
         preview = nil
         isOverList = false
@@ -156,6 +169,11 @@ final class PageHolder {
         }
         if wasOverList, case .pane(let id) = item {
             shell.takeOut(id, from: .pointer)
+            return true
+        }
+        if let outside, case .tabs(let ids) = item {
+            stage.settlePages()
+            shell.windows?.drop(ids, from: shell, at: outside)
             return true
         }
         guard let done else {
@@ -219,6 +237,9 @@ final class GhostView: NSView {
 
     private let model = Model()
     private let host: NSView
+    /// The same card on its own, for outside the window.
+    private lazy var panel = makePanel()
+    private let shell: ShellModel
     private static let size = CGSize(width: 210, height: 36)
     var isOverTarget: Bool {
         get { model.isOverTarget }
@@ -226,6 +247,7 @@ final class GhostView: NSView {
     }
 
     init(shell: ShellModel) {
+        self.shell = shell
         host = HostView(rootView: GhostCard(shell: shell, model: model).stageEnvironment(shell.motion))
         super.init(frame: CGRect(origin: .zero, size: CGSize(width: Self.size.width + 40, height: Self.size.height + 40)))
         wantsLayer = true
@@ -240,9 +262,18 @@ final class GhostView: NSView {
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    func show(_ item: HeldPage, lead: TabID?, at point: CGPoint, motion: MotionSettings) {
+    /// - Parameter outside: On the screen, when it is held outside the window.
+    func show(_ item: HeldPage, lead: TabID?, at point: CGPoint, outside: CGPoint?, motion: MotionSettings) {
         if model.lead != lead { model.lead = lead }
         if model.item != item { model.item = item }
+        if let outside {
+            isHidden = true
+            panel.setFrame(
+                CGRect(x: outside.x - 34, y: outside.y + 38 - frame.height, width: frame.width, height: frame.height),
+                display: true)
+            return panel.orderFront(nil)
+        }
+        panelIsOut { $0.orderOut(nil) }
         // Never outside the window, where it would be cut off at the pointer.
         let room = superview?.bounds.width ?? .infinity
         let origin = CGPoint(x: min(max(point.x - 34, -12), room - frame.width + 12), y: point.y - 38)
@@ -259,6 +290,10 @@ final class GhostView: NSView {
 
     /// It fades where it was let go.
     func hide(into landing: CGRect?) {
+        panelIsOut {
+            $0.orderOut(nil)
+            model.item = nil
+        }
         guard !isHidden else { return }
         fade(to: 0, over: 0.12)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.13) { [weak self] in
@@ -267,6 +302,20 @@ final class GhostView: NSView {
             model.item = nil
         }
     }
+
+    private func makePanel() -> NSPanel {
+        let panel = NSPanel(contentRect: bounds, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.ignoresMouseEvents = true
+        panel.isReleasedWhenClosed = false
+        panel.level = .popUpMenu
+        panel.contentView = HostView(rootView: GhostCard(shell: shell, model: model).stageEnvironment(shell.motion))
+        return panel
+    }
+
+    private func panelIsOut(_ body: (NSPanel) -> Void) { if model.item != nil, isHidden, panel.isVisible { body(panel) } }
 
     private struct GhostCard: View {
         let shell: ShellModel

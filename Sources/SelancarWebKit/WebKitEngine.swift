@@ -414,14 +414,18 @@ extension WebKitPage: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         if action.shouldPerformDownload { return await guarded(action) ? .download : .cancel }
-        let opensTab =
-            action.navigationType == .linkActivated
-            && (!action.modifierFlags.isDisjoint(with: [.command, .option]) || action.buttonNumber == 4)
-        guard opensTab, let url = action.request.url else { return await guarded(action) ? .allow : .cancel }
+        guard action.navigationType == .linkActivated, let url = action.request.url else {
+            return await guarded(action) ? .allow : .cancel
+        }
+        let hasKey = !action.modifierFlags.isDisjoint(with: [.command, .option]) || action.buttonNumber == 4
+        let isApart = !hasKey && action.targetFrame?.isMainFrame == true && delegate?.page(self, opensApart: url) == true
+        guard hasKey || isApart else { return await guarded(action) ? .allow : .cancel }
         let page = WebKitPage(configuration: webView.configuration)
         page.guardian = guardian
         let placement: LinkPlacement =
-            if action.modifierFlags.contains(.command) || action.buttonNumber == 4 {
+            if isApart {
+                .foreground
+            } else if action.modifierFlags.contains(.command) || action.buttonNumber == 4 {
                 action.modifierFlags.contains(.shift) ? .foreground : .background
             } else {
                 .beside

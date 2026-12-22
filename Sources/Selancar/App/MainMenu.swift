@@ -114,6 +114,8 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             menu.addItem(.separator())
             for name in [BrowserCommand.groupTabs, .ungroupTabs, .nameGroup, .foldGroup] { command(name, in: menu) }
             menu.addItem(.separator())
+            command(.moveToNewWindow, in: menu)
+            menu.addItem(.separator())
             for name in [BrowserCommand.sleepTab, .sleepOtherTabs] { command(name, in: menu) }
             menu.addItem(.separator())
             for number in 1...9 {

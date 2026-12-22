@@ -44,6 +44,14 @@ struct AddressTests {
     }
 
     @Test func `short site names`() {
+        for (one, other, isSame) in [
+            ("https://mail.example.com/a", "https://example.com/", true), ("https://example.com/", "https://example.org/", false),
+            ("https://shop.example.co.uk/", "https://www.example.co.uk/", true),
+            ("https://one.co.uk/", "https://two.co.uk/", false),
+            ("http://127.0.0.1:81/", "http://127.0.0.1:82/", true), ("http://127.0.0.1/", "http://10.0.0.1/", false),
+        ] {
+            #expect(URL(string: one)!.isSameSite(as: URL(string: other)!) == isSame, "\(one) and \(other)")
+        }
         #expect(URL(string: "https://www.example.com/a")!.siteName == "example.com")
         #expect(URL(string: "http://localhost:3000/a")!.siteName == "localhost:3000")
         #expect(URL(string: "file:///tmp/a.html")!.siteName == "a.html")

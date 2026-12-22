@@ -213,6 +213,23 @@ struct TabMenu: View {
             Button(isOne ? "Ask AI About This Tab" : "Ask AI About \(ids.count) Tabs") { shell.askAbout(ids) }
             Divider()
         }
+        if let center = shell.windows, hasPages {
+            let others = center.windows(beside: shell).filter { center.canMove(ids, from: shell, to: $0) }
+            if center.canMove(ids, from: shell) {
+                Button(isOne ? "Move to New Window" : "Move \(ids.count) Tabs to New Window") { center.move(ids, from: shell) }
+            }
+            if !others.isEmpty {
+                Menu("Move to Window") {
+                    ForEach(others, id: \.window.windowNumber) { open in
+                        let store = open.shell.store
+                        Button(store.tabs.activeID.flatMap { store.tabs[$0]?.displayTitle } ?? "New Tab") {
+                            center.move(ids, from: shell, to: open)
+                        }
+                    }
+                }
+            }
+            Divider()
+        }
         if hasPages {
             Button(isOne ? "Bookmark Page" : "Bookmark \(ids.count) Pages") { shell.bookmark(ids) }
             if ids.contains(where: shell.canSleep) {

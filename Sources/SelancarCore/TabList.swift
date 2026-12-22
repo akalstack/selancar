@@ -539,6 +539,26 @@ public struct TabList: Equatable, Sendable {
         tabs.filter { !$0.isPinned && !$0.isEarlier && $0.id != activeID && now.timeIntervalSince($0.lastUsed) >= age }.map(\.id)
     }
 
+    // MARK: From another window
+
+    /// Tabs that were in another window, with the same identity. Pinned ones stay pinned, a split view stays together.
+    public mutating func take(_ moved: [BrowserTab], split: SplitLayout? = nil, at now: Date = .now) {
+        let moved = moved.filter { self[$0.id] == nil }
+        guard let first = moved.first else { return }
+        for var tab in moved {
+            let isPinned = tab.isPinned
+            tab.isPinned = false
+            tab.groupID = nil
+            tab.isEarlier = false
+            tab.opener = nil
+            tree.items.append(.unit(TabTree.Unit(tab)))
+            if isPinned { setPinned(true, tab.id) }
+        }
+        let ids = moved.map(\.id)
+        if let split, Set(split.panes) == Set(ids) { join(ids, layout: split, at: first.id) }
+        show(split.map(\.lastActive).flatMap { $0 } ?? first.id, at: now)
+    }
+
     // MARK: Page updates
 
     public mutating func update(_ id: TabID, url: URL?, title: String) {

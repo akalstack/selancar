@@ -740,6 +740,7 @@ final class ShellModel {
         case .find, .findNext, .findPrevious, .printPage: page != nil && page?.failure == nil
         case .zoomIn, .zoomOut, .actualSize, .clearSiteData: page?.url?.host() != nil
         case .toggleBookmark: page?.url.map(History.remembers) == true
+        case .moveToNewWindow: windows?.canMove(chosenTabs, from: self) == true
         case .sleepTab: !sleepable.isEmpty
         case .sleepOtherTabs: !SleepPlan.others(in: store.tabs, loaded: store.loaded).isEmpty
         case .useAIHere: windows?.canMoveAI(to: self) == true
@@ -817,6 +818,7 @@ final class ShellModel {
         case .showBookmarks: showLibrary(.bookmarks)
         case .showHistory: showLibrary(.history)
         case .showDownloads: showLibrary(.downloads)
+        case .moveToNewWindow: windows?.move(chosenTabs, from: self)
         case .sleepTab: sleep(sleepable)
         case .sleepOtherTabs: sleep(SleepPlan.others(in: store.tabs, loaded: store.loaded))
         case .clearSiteData: clearSiteData()

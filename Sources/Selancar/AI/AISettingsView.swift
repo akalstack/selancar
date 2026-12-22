@@ -269,7 +269,7 @@ private struct AddModel: View {
                 }
                 Section { result }
             }
-            .formStyle(.grouped)
+            .formStyle(.grouped).scrollContentBackground(.hidden)
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) {
@@ -284,6 +284,7 @@ private struct AddModel: View {
             .padding(16)
         }
         .frame(width: 440, height: 480)
+        .background(Theme.surface)
         .task { local = await center.localApps() }
         .onChange(of: [address, key]) {
             report = nil

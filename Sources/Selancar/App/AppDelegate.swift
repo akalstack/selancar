@@ -96,11 +96,9 @@ final class PanelWindow {
     private let isResizable: Bool
     private lazy var window: NSWindow = {
         let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        if isResizable {
-            window.styleMask.formUnion([.resizable, .miniaturizable])
-            window.titlebarAppearsTransparent = true
-            window.backgroundColor = NSColor(Theme.surface)
-        }
+        if isResizable { window.styleMask.formUnion([.resizable, .miniaturizable]) }
+        window.titlebarAppearsTransparent = true
+        window.backgroundColor = NSColor(Theme.surface)
         window.title = title
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed

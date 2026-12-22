@@ -45,9 +45,10 @@ struct SettingsView: View {
                 case .ai: AISettingsView(shell: shell)
                 }
             }
-            .formStyle(.grouped)
+            .formStyle(.grouped).scrollContentBackground(.hidden)
         }
         .frame(width: 520, height: 600)
+        .background(Theme.surface)
         .tint(Theme.accent)
     }
 }

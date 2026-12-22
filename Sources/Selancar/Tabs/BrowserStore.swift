@@ -111,7 +111,9 @@ final class BrowserStore {
     @ObservationIgnored var didOpen: (TabID, _ opener: TabID) -> Void = { _, _ in }
     /// A link asked for split view.
     @ObservationIgnored var openBeside: (TabID, _ page: TabID) -> Void = { _, _ in }
-    @ObservationIgnored weak var linkCatcher: (any PageLinkCatcher)?
+    @ObservationIgnored weak var linkCatcher: (any PageLinkCatcher)? {
+        didSet { for model in models.values { model.page?.engine.linkCatcher = linkCatcher } }
+    }
     @ObservationIgnored var suggests = true { didSet { refreshSuggestion() } }
     @ObservationIgnored private var suggester = Preferences.load("suggester", TabSuggester())
 
@@ -293,6 +295,64 @@ final class BrowserStore {
         if activate { didChangeView() }
         refreshSuggestion()
         return id
+    }
+
+    // MARK: Other windows
+
+    /// Tabs on their way to another window. Their pages stay alive, so a video plays on and typed text stays.
+    struct Moving {
+        fileprivate var tabs: [BrowserTab] = []
+        fileprivate var split: SplitLayout?
+        fileprivate var models: [TabID: TabModel] = [:]
+        fileprivate var states: [TabID: Data] = [:]
+        fileprivate var downloads: [TabID: UUID] = [:]
+    }
+
+    func giveAway(_ ids: [TabID]) -> Moving {
+        var moving = Moving()
+        moving.tabs = inOrder(ids).compactMap { tabs[$0] }
+        moving.split = ids.first.flatMap { tabs.split(of: $0) }.flatMap { Set($0.panes) == Set(ids) ? $0 : nil }
+        let before = tabs.activeID
+        for id in ids {
+            moving.states[id] = states.removeValue(forKey: id)
+            moving.downloads[id] = downloads.removeValue(forKey: id)
+            models[id]?.page?.engine.delegate = nil
+        }
+        change(.neighbors, from: .keyboard, glides: false) {
+            tabs.close(ids, remembers: false)
+            for id in ids { moving.models[id] = models.removeValue(forKey: id) }
+            if tabs.tabs.isEmpty {
+                let next = tabs.open(url: nil)
+                models[next] = TabModel(id: next, place: .newTab)
+            }
+        }
+        ids.forEach(didClose)
+        selection.keep(Set(tabs.tabs.map(\.id)), in: outline)
+        if tabs.activeID != before { didChangeView() }
+        refreshSuggestion()
+        return moving
+    }
+
+    /// The first one comes into view.
+    func take(_ moving: Moving) {
+        change(.neighbors, from: .keyboard, glides: false) {
+            tabs.take(moving.tabs, split: moving.split)
+            for (id, old) in moving.models {
+                // Its chat stays behind.
+                let model = TabModel(id: id, place: .page, page: old.page)
+                model.saved = old.saved
+                model.hasPicture = old.hasPicture
+                old.page = nil
+                model.page?.engine.delegate = self
+                model.page?.engine.linkCatcher = linkCatcher
+                model.page?.refresh()
+                models[id] = model
+            }
+        }
+        states.merge(moving.states) { $1 }
+        downloads.merge(moving.downloads) { $1 }
+        didChangeView()
+        refreshSuggestion()
     }
 
     // MARK: Closing
@@ -604,6 +664,12 @@ extension BrowserStore: PageEngineDelegate {
         didLoad(newPage.state.url, in: id)
         if let opener { didOpen(id, opener) }
         if placement == .beside, !isBehind, let opener { openBeside(id, opener) }
+    }
+
+    /// An App keeps to its own site. A sign-in that already led elsewhere goes on where it is.
+    func page(_ page: any PageEngine, opensApart url: URL) -> Bool {
+        guard let id = id(of: page), let home = tabs[id]?.home, let here = page.state.url else { return false }
+        return url.host() != nil && here.isSameSite(as: home) && !url.isSameSite(as: home)
     }
 
     func menuForSelection(in page: any PageEngine) -> [NSMenuItem] {

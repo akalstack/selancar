@@ -25,6 +25,7 @@ Things that could not be finished without the owner, another device or a paid ac
 - [ ] Try the tabs with real sites that show unread counts. Only a local test page was used
 - [ ] Import from your real Chrome once, in Settings or with **Import from Another Browser** in the command bar. It was only tested with made-up profiles, because the real one is private. Open tabs are the part to look at: their format is not documented by Chrome
 - [ ] Let a real site ask for the camera, the microphone and the location, for example a test call. macOS shows its own question first, and nobody was there to answer it. The card and what follows from the answer were tested with a pretend question
+- [ ] Drag a tab out of the window, and onto another window. It was tested with a pretend pointer while the Mac was locked, so the moved page was only seen in a picture of its engine, not on the screen
 - [ ] Print one page. The print window opens, but nothing was sent to a printer
 - [ ] Listen to the find bar, the Library and the question of a site with VoiceOver
 
@@ -36,10 +37,8 @@ Waits for Chromium, see [the findings](stage-1-findings.md#what-changes-with-chr
 
 Can go on without the owner, in a later part of Stage 1:
 - [ ] Measure the new movements on a calm Mac with the screen unlocked
-- [ ] Dragging tabs between windows
 - [ ] AI in several windows at once, and chats of their own for each profile. For now AI is in one window at a time, and all profiles share its chats
 - [ ] Unread counts that a site only draws into its icon. Selancar only shows a dot, and only when the address of the icon says that something is new
-- [ ] Links in an App that lead to another site should open in a normal tab
 
 ## Stage 2
 - [ ] Confirm that each AI provider's terms allow using its installed app and login this way. What they say is in [ai-core.md](ai-core.md#what-the-providers-terms-say). Codex and OpenCode look allowed. **Claude Code is unclear**: ask Anthropic before a public release. Meanwhile it is built in and works

@@ -13,6 +13,8 @@ Stage 1B: the everyday browser.
 
 - Tabs, groups, split views and pinned tabs are back after quitting or a crash. Only the page in view loads, the others sleep until they are clicked. If Selancar closes twice in a row right after starting, that page stays asleep too
 - Several windows. A private window keeps no history, cookies or searches, and AI is off in it until you turn it on there
+- Tabs move to another window by dragging them out, or from their menu. The page goes along as it is, with typed text and playing video
+- A link in an App that leads to another site opens in a normal tab
 - Profiles, such as Personal and Work, each with its own logins, history, bookmarks, permissions and windows
 - History with search, and deleting single pages, a site, the last hour or everything. Bookmarks with folders. Both are in the command bar and in the new Library window
 - Downloads with progress in the toolbar, stop, show in Finder, and a list in the Library
@@ -20,7 +22,7 @@ Stage 1B: the everyday browser.
 - Sites ask for camera, microphone and location in a small card. What you chose is listed in Settings and can be changed there
 - Sleeping tabs: Light, Balanced, Maximum or off, sites that always stay awake, and **Sleep Tab** by hand. A sleeping tab wakes with a picture and at the same scroll position
 - Import in setup is real: bookmarks, history and open tabs from Chrome, Edge, Brave, Vivaldi and Opera, and with an exported file from Safari, Firefox and others. **Keep up to date from Chrome** is optional
-- New Settings pages for privacy and profiles
+- New Settings pages for privacy and profiles, and a Settings window in the colors of the app
 
 Stage 2B: AI that moves around.
 

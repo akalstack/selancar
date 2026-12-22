@@ -187,7 +187,47 @@ extension AppTests {
             #expect(!one.isOn(.chat) && two.features == .all)
         }
 
+        // MARK: Apps
+
+        @Test func `an App keeps to its site, and a sign-in that led elsewhere goes on`() async throws {
+            let id = open(1, "mail")[0]
+            await settle()
+            let blank = try #require(page(id)), away = URL(string: "https://elsewhere.org/")!
+            #expect(!store.page(blank, opensApart: away), "an ordinary tab goes there itself")
+            store.arrange { $0.setHome(URL(string: "https://mail0.example/"), id) }
+            #expect(store.page(blank, opensApart: away))
+            #expect(!store.page(blank, opensApart: URL(string: "https://mail0.example/inbox")!))
+            blank.load(URL(string: "https://login.org/")!)
+            #expect(!store.page(blank, opensApart: away))
+        }
+
         // MARK: Windows and restarts
+
+        @Test func `tabs move to a new window and back, with the same page`() async throws {
+            let center = WindowCenter()
+            center.motion.override(.reduced)
+            await center.start()
+            let one = try #require(center.windows.first)
+            let id = one.shell.store.open(URL(string: "http://127.0.0.1:9/")!, from: .keyboard)
+            let page = try #require(one.shell.store.models[id]?.page)
+            one.shell.perform(.moveToNewWindow, from: .keyboard)
+            let two = try #require(center.windows.last)
+            #expect(center.windows.count == 2 && one.shell.store.tabs[id] == nil)
+            #expect(two.shell.store.models[id]?.page === page && two.shell.store.tabs.activeID == id)
+            #expect(page.engine.view.window === two.window && page.engine.delegate === two.shell.store)
+            #expect(!two.shell.isAvailable(.moveToNewWindow), "it is alone there already")
+            center.move([id], from: two.shell, to: one)
+            #expect(one.shell.store.models[id]?.page === page && page.engine.view.window === one.window)
+            await settle()
+            #expect(center.windows.count == 1, "an empty window closes")
+            one.shell.store.needsPage = { $0 == id }
+            one.shell.perform(.moveToNewWindow, from: .keyboard)
+            #expect(center.windows.count == 1, "not while AI works in it")
+            let hidden = center.openPrivate(from: one.shell.space)
+            #expect(!center.canMove([id], from: one.shell, to: hidden) && center.windows(beside: one.shell).isEmpty)
+            center.windows.forEach { $0.window.orderOut(nil) }
+            center.windows.forEach { $0.shell.shutDown() }
+        }
 
         @Test func `a restart brings back windows, tabs, pins, groups, drafts and split view`() async throws {
             let first = WindowCenter()

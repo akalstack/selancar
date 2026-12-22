@@ -323,4 +323,20 @@ struct TabArrangementTests {
         #expect(Drag.rubberBand(110, in: 0...100) < 110)
         #expect(Drag.rubberBand(-10_000, in: 0...100) > -60)
     }
+
+    @Test func `tabs from another window keep their identity, pins and split view, but not their group`() {
+        var old = TabList(), new = TabList()
+        let ids = (0..<4).map { old.open(url: URL(string: "https://site\($0).example/")!) }
+        old.group([ids[0]], name: "Work")
+        old.setPinned(true, ids[3])
+        old.openSideBySide([ids[1], ids[2]])
+        new.open(url: nil)
+        new.take([ids[0], ids[3]].compactMap { old[$0] })
+        #expect(new.activeID == ids[0] && new[ids[0]]?.groupID == nil && new.groups.isEmpty)
+        #expect(new[ids[3]]?.isPinned == true)
+        new.take([ids[1], ids[2]].compactMap { old[$0] }, split: old.split(of: ids[1]))
+        #expect(new.split(of: ids[1])?.panes == [ids[1], ids[2]])
+        new.take([ids[0]].compactMap { old[$0] })
+        #expect(new.tabs.count == 5, "never twice")
+    }
 }

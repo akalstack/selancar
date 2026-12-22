@@ -317,7 +317,7 @@ private struct BookmarkForm: View {
                     }
                 }
             }
-            .formStyle(.grouped).scrollDisabled(true)
+            .formStyle(.grouped).scrollContentBackground(.hidden).scrollDisabled(true)
             HStack {
                 Button("Delete", role: .destructive) {
                     shelf.change { $0.remove([bookmark.id]) }

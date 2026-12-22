@@ -130,6 +130,21 @@ extension URL {
         let site = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
         return port.map { "\(site):\($0)" } ?? site
     }
+
+    /// mail.example.com and example.com belong together. A short name before a country, as in example.co.uk, is part of
+    /// the ending. An estimate, until the engine brings the full list of endings.
+    public func isSameSite(as other: URL) -> Bool {
+        guard let mine = mainDomain, let theirs = other.mainDomain else { return self == other }
+        return mine == theirs
+    }
+
+    private var mainDomain: String? {
+        guard let host = host()?.lowercased(), !host.isEmpty else { return nil }
+        let parts = host.split(separator: ".")
+        if parts.last?.allSatisfy(\.isNumber) == true || host.contains(":") { return host }
+        let hasLongEnding = parts.count > 2 && parts[parts.count - 1].count == 2 && parts[parts.count - 2].count <= 3
+        return parts.suffix(hasLongEnding ? 3 : 2).joined(separator: ".")
+    }
 }
 
 extension URL {
