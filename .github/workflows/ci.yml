@@ -1,0 +1,25 @@
+name: CI
+
+# Mac minutes are expensive while the repository is private, so this does not run on every push.
+on:
+  pull_request:
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: swift --version
+      - run: make lint
+      - run: make check
+      - run: make test

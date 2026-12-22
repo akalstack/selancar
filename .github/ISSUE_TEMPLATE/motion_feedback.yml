@@ -1,0 +1,27 @@
+name: Motion feedback
+description: An animation feels slow, abrupt or wrong
+labels: [motion]
+body:
+  - type: input
+    id: which
+    attributes:
+      label: Which movement?
+      placeholder: Dragging a tab, opening the AI panel, ...
+    validations: { required: true }
+  - type: textarea
+    id: feel
+    attributes:
+      label: What did you do, and what felt wrong?
+      description: A screen recording helps.
+    validations: { required: true }
+  - type: input
+    id: system
+    attributes:
+      label: Mac, macOS version and screen refresh rate
+      placeholder: MacBook Pro M3, macOS 26.1, 120 Hz
+    validations: { required: true }
+  - type: dropdown
+    id: effects
+    attributes:
+      label: Motion setting
+      options: [Automatic, Full, Lighter, Reduced]

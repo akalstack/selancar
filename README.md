@@ -1,0 +1,75 @@
+# Selancar
+
+An open source browser for Mac, by akalstack.
+
+Selancar is at an early stage. What you find here is **Stage 0A**: the native interface and its motion. It browses real sites through the WebKit that comes with macOS. That engine is temporary: the plan is to replace it with Selancar's own Chromium in Stage 0B. The [complete plan](docs/PLAN.md) says what comes when, and the [Stage 0A findings](docs/stage-0a-findings.md) say what works, what was measured and what was not tested.
+
+**Not ready for daily use.** Nothing is saved: cookies, sign-ins and tabs are gone when you quit. The AI panel is only a shell and is not connected to any AI.
+
+## Run it
+
+You need macOS 14 or later and Xcode with Swift 6.2 or later.
+
+```sh
+git clone git@github.com:akalstack/selancar.git
+cd selancar
+make dev
+```
+
+`make dev` builds from source and starts the app. The first build takes a few minutes at most. Open a page straight away with `make dev ARGS="https://example.com"`.
+
+| Command | What it does |
+| --- | --- |
+| `make dev` | Build from source and run |
+| `make build` | Build `build/Selancar.app` for Apple silicon and Intel |
+| `make test` | Run the unit tests |
+| `make check` | Compile, and check that the layers stay apart |
+| `make lint`, `make format` | Check or fix the code style |
+| `make bench` | Play every movement and measure the frame timing |
+| `make demo` | Serve local test pages |
+| `make clean` | Remove everything that was built |
+
+The app is not signed by a registered developer. Build it on the Mac you run it on, and macOS opens it without questions.
+
+`make bench` records the app's window, so macOS asks to allow Screen Recording for your terminal.
+
+## Shortcuts
+
+| Keys | Action |
+| --- | --- |
+| Cmd+T | New tab |
+| Cmd+L | Edit the current address |
+| Cmd+Shift+P | Commands |
+| Cmd+W, Cmd+Shift+T | Close tab, reopen it |
+| Cmd+1 to Cmd+8, Cmd+9 | Go to a tab, go to the last one |
+| Ctrl+Tab, Ctrl+Shift+Tab | Next, previous tab |
+| Cmd+Shift+D | Pin or unpin the tab |
+| Cmd+S | Show or hide the sidebar |
+| Cmd+E | Open or close the AI panel |
+| Cmd+[ and Cmd+], Cmd+R | Back and forward, reload |
+| Cmd+Shift+C | Copy the address |
+| Cmd+Option+M | Slow motion, to look closely at an animation |
+
+## How it is put together
+
+| Folder | What is in it |
+| --- | --- |
+| `Sources/SelancarCore` | Tabs, addresses, the command bar's results and the window's geometry. No interface code, covered by unit tests |
+| `Sources/SelancarEngine` | The protocol every web engine must follow |
+| `Sources/SelancarWebKit` | The temporary WebKit engine. The only place that may import WebKit |
+| `Sources/Selancar` | The app, in SwiftUI. AppKit is used for the window and for the view that holds the web page |
+| `Tools` | The frame meter and the local test pages |
+
+Every spring is in one file, `Sources/Selancar/Motion/Motion.swift`.
+
+**Why a Swift package and not an Xcode project?** A package is a short text file that people can read and review, and it builds with one command, without opening Xcode. It has no project file to generate or to cause merge conflicts. The cost is a small script, `scripts/build.sh`, that puts the app bundle together and joins the two architectures. You can still open the folder in Xcode.
+
+**Why macOS 14?** It is the first version with the SwiftUI features the motion depends on: springs that take over the speed of a drag, and precise observation, so only what changed is drawn again.
+
+## Contributing
+
+Bug reports and feedback on how the motion feels are welcome. Outside code cannot be accepted yet: [CONTRIBUTING.md](CONTRIBUTING.md) explains why. Please report security problems [privately](SECURITY.md).
+
+## License
+
+[GPL-3.0](LICENSE). The code may be copied under that license. The Selancar name may not be used for other products.
