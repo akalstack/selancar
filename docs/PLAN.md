@@ -105,6 +105,23 @@ A chat is one task. It belongs to the tab it started in and to the tabs AI opens
 
 - It never switches while the person is typing, selecting text or scrolling back. A **Show page** button appears instead.
 
+### Attachments
+Files, pictures, text and parts of a page can be added to any chat, in the new tab and in the side panel.
+
+| How | What happens |
+|---|---|
+| Drag and drop | Drop files, pictures, links, selected text or a tab on the chat. The input lights up to show where it lands. A drop on the page still goes to the website |
+| Paste | A copied picture, screenshot or file becomes an attachment |
+| Paste long text | Text over about 40 lines or 4,000 characters becomes a small text card, so the input stays short. **Paste as text** puts it back in the input, and Shift-Command-V always pastes as plain text |
+| **+** button | Choose files, take a picture of the page or a part of it, or add tabs |
+
+- **Before sending:** each attachment is a small card with a picture or icon, name and size. Click to preview, or remove it. Cards glide in and close up smoothly.
+- **Attachments go to AI only.** With one attached, Enter always asks AI and never searches the web.
+- **Kinds at first:** pictures, PDF, plain text, code and CSV. Word and Excel files come later.
+- **Clear limits:** if a file is too large, or the chosen AI cannot read it (such as pictures with some Ollama models), the card says so before sending.
+- **Drafts stay:** text and attachments that were not sent remain when switching tabs or restarting. Private windows forget them on close.
+- **Copy out:** answers, code and tables have a copy button, and pictures can be dragged out of the chat.
+
 ### How the chat shows its work
 The chat reads as an answer first. The steps behind it stay out of the way until someone wants them.
 
@@ -408,6 +425,7 @@ A short recording of the Duet animations you like will guide the final feel.
 **Safety**
 - Page text can contain hidden instructions, so it is always treated as untrusted.
 - The AI tools get no file or shell access. They can use only the browser actions Selancar gives them.
+- An attachment gives AI a copy of that one file, not its folder. Its text is untrusted, like page text. Deleting the chat deletes the copy.
 - Before a chat starts, you see which tabs will be shared.
 - With Claude Code or Codex, shared page text goes to Anthropic or OpenAI. With a local Ollama model, it stays on the Mac.
 - AI is off in private windows unless you turn it on.
@@ -512,7 +530,7 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 
 ### Stage 2: AI chat and browsing
 - **Rust core** for AI connections, permission checks and chats, so Windows and Linux can reuse it later
-- **2A, Read:** page and tab chat, summarize and rewrite, plus the find, show, organize and settings tools with Undo
+- **2A, Read:** page and tab chat, attachments (drag, paste, long text and the **+** button), summarize and rewrite, plus the find, show, organize and settings tools with Undo
 - **2B, Navigate:** move around the current page, search, open links and compare sites, in the background or watched
 - **2C, Act:** click, type and fill in forms, with permissions, plus the tools that always ask
 - **2D, App actions:** ready AI actions for a few popular Apps, starting with Gmail
