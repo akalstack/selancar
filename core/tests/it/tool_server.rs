@@ -18,7 +18,10 @@ pub fn chat(folder: &std::path::Path, browser: Arc<crate::browser::Pretend>, mod
     std::mem::forget(received);
     let store = Store::open(folder.join("ai")).unwrap();
     let connectors = Hub::new(Arc::new(crate::world::Keys::default()), &store);
-    let shared = Shared { browser, store, settings: Default::default(), events, connectors };
+    let (news, _) = tokio::sync::mpsc::unbounded_channel();
+    let clock = Arc::new(selancar_ai::routines::time::SystemClock::default());
+    let routines = selancar_ai::routines::Routines::open(store.routines_file(), clock, Default::default(), news);
+    let shared = Shared { browser, store, settings: Default::default(), events, connectors, routines };
     let record = Record {
         id: "chat".into(),
         title: String::new(),
@@ -31,6 +34,7 @@ pub fn chat(folder: &std::path::Path, browser: Arc<crate::browser::Pretend>, mod
         summary: None,
         undo: Default::default(),
         connectors: vec![],
+        routine: None,
     };
     ChatState::new(Arc::new(shared), record)
 }

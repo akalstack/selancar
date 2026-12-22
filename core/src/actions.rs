@@ -342,6 +342,17 @@ pub trait Browser: Send + Sync {
     /// label, link or form is different now, nothing happens and the answer is `PageChanged`.
     async fn perform(&self, chat: String, action: BrowserAction, expected: Facts) -> Result<Outcome, BrowserError>;
     async fn undo(&self, token: String) -> Result<(), BrowserError>;
+    /// Loads a page for a routine and gives its text, without AI and without anything that shows. `routine`
+    /// says for which one.
+    async fn check_page(&self, routine: String, url: String) -> Result<PageLook, BrowserError>;
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct PageLook {
+    /// Where it ended up.
+    pub url: String,
+    /// One line for each block of the page.
+    pub text: String,
 }
 
 /// A finished action, for the chat and the activity list.

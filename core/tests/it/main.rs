@@ -5,6 +5,7 @@ mod browser;
 mod connectors;
 mod hostile;
 mod installed;
+mod routines;
 mod server;
 mod tasks;
 mod tool_server;

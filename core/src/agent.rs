@@ -199,6 +199,7 @@ impl Backend for ApiAgent {
                 small: context < 24_000,
                 pictures: self.model.reads_pictures == Some(true),
                 connectors: !work.chat.connectors().is_empty(),
+                routines: work.chat.may_make_routines(),
             }
         };
         let can_act = self.model.can_act != Some(false);

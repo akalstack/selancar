@@ -1,0 +1,648 @@
+//! Lets routines run: waits for the next one that is due, gives it a chat of its own, keeps to its limits and
+//! writes down how it ended.
+
+use super::*;
+use crate::actions::{BrowserError, StepKind};
+use crate::routines::page::Snapshot;
+use crate::routines::time::{self, When};
+use crate::routines::*;
+use crate::store::OfRoutine;
+use crate::tools::{clip, untrusted, visible};
+
+/// Runs that work at the same time. Those that wait for the person do not count.
+const AT_ONCE: usize = 2;
+/// Nothing sleeps longer than this, in case the clock was changed without a word.
+const LONGEST_SLEEP: u64 = 900;
+/// How long a card of a routine stays open.
+const PERSON_PATIENCE: u64 = 12 * 3600;
+const TRIES: u32 = 2;
+/// A run that was cut off longer ago than this is not worth starting again.
+const STILL_FRESH: u64 = 12 * 3600;
+
+const SYSTEM: &str = "\n\nRoutine\nThis task was started by a routine of the person, and nobody is watching. Do it without asking back. When something needs a yes, use the tool anyway: a card opens and waits for the person. End with a short result that says what is new or what was done, the most important first. If there is nothing to tell, say so in one sentence.";
+
+pub(super) fn system_of(connectors: &[String], record: &Record) -> String {
+    let system = system(connectors);
+    if record.routine.is_some() { system + SYSTEM } else { system }
+}
+
+impl Inner {
+    /// Runs as long as the engine. Without a routine that waits for a time it sleeps until something changes.
+    pub(super) async fn keep_time(me: Weak<Inner>, shared: Arc<Shared>) {
+        loop {
+            let changed = shared.routines.wake.notified();
+            let Some(inner) = me.upgrade() else { return };
+            let next = inner.start_what_is_due();
+            drop(inner);
+            match next {
+                None => changed.await,
+                Some(at) => {
+                    let wait = at.saturating_sub(shared.routines.now()).clamp(1, LONGEST_SLEEP);
+                    tokio::select! {
+                        _ = tokio::time::sleep(Duration::from_secs(wait)) => {}
+                        _ = changed => {}
+                    }
+                }
+            }
+        }
+    }
+
+    pub(super) fn routines_must_be_on(&self) -> Result<()> {
+        self.must_be_on()?;
+        if lock(&self.shared.settings).routines_on { Ok(()) } else { Err(other("Routines are turned off in Settings.")) }
+    }
+
+    /// Starts everything that is due and has room, and says when to look again.
+    fn start_what_is_due(self: &Arc<Self>) -> Option<u64> {
+        let routines = &self.shared.routines;
+        if self.routines_must_be_on().is_err() || routines.quitting.load(Ordering::SeqCst) {
+            return None;
+        }
+        let (now, zone) = (routines.now(), routines.clock.zone());
+        let mut room = AT_ONCE.saturating_sub(self.busy_runs());
+        let mut next: Option<u64> = None;
+        let mut soon = |at: u64| next = Some(next.map_or(at, |n: u64| n.min(at)));
+
+        // First what already stands in line, then what is due now.
+        let ids: Vec<(String, Option<String>)> = routines
+            .read(|b| b.all.iter().map(|k| (k.routine.id.clone(), k.runs.iter().find(|r| r.state == RunState::Waiting).map(|r| r.id.clone()))).collect());
+        for (routine, run) in &ids {
+            if let Some(run) = run.as_ref().filter(|_| room > 0)
+                && self.start_run(routine, run)
+            {
+                room -= 1;
+            }
+        }
+        for (id, _) in ids {
+            let Some(mut kept) = routines.read(|b| b.all.iter().find(|k| k.routine.id == id).cloned()) else { continue };
+            if !kept.routine.on || kept.open_run().is_some() {
+                continue;
+            }
+            let when = kept.routine.plan.when.clone();
+            let before = kept.progress.clone();
+            time::repair(&mut kept.progress, now, &zone);
+            if kept.progress != before {
+                let fixed = kept.progress.clone();
+                let _ = routines.change_one(&id, |k| k.progress = fixed);
+            }
+            if kept.is_used_up(now) {
+                if when != When::Click {
+                    soon(kept.free_again(now));
+                }
+                continue;
+            }
+            match time::due(&when, &kept.progress, now, &zone) {
+                Some(due) if matches!(when, When::PageChange { .. }) => {
+                    self.look_at_page(&id, due.progress);
+                    soon(now + u64::from(FEWEST_MINUTES) * 60);
+                }
+                Some(due) => {
+                    // It keeps its place, since its time only counts as handled once it starts.
+                    if room == 0 {
+                        continue;
+                    }
+                    let run = Run::new(if due.late { RunWhy::Late } else { RunWhy::Time }, now);
+                    let run_id = run.id.clone();
+                    let saved = routines.change_one(&id, |k| {
+                        k.progress = due.progress;
+                        k.runs.push(run);
+                    });
+                    match saved {
+                        Ok(_) => {
+                            if self.start_run(&id, &run_id) {
+                                room -= 1;
+                            }
+                            soon(now + 60);
+                        }
+                        // The disk is full, perhaps. Later is better than a run that nobody remembers.
+                        Err(_) => soon(now + 300),
+                    }
+                }
+                None => {
+                    if let Some(at) = time::next(&when, &kept.progress, now, &zone) {
+                        soon(at);
+                    }
+                }
+            }
+        }
+        next
+    }
+
+    /// They were turned off. What is under way ends at once.
+    pub(super) async fn stop_routines(&self) {
+        let sessions: Vec<_> = lock(&self.sessions).values().filter(|s| lock(&s.state.record).routine.is_some()).cloned().collect();
+        for session in sessions {
+            self.halt(&session).await;
+        }
+        let now = self.shared.routines.now();
+        if self.shared.routines.read(|b| b.all.iter().any(|k| k.open_run().is_some())) {
+            let _ = self.shared.routines.change(|b| {
+                for run in b.all.iter_mut().flat_map(|k| &mut k.runs).filter(|r| r.state == RunState::Waiting) {
+                    (run.state, run.ended_at) = (RunState::Stopped, Some(now));
+                }
+            });
+        }
+    }
+
+    fn busy_runs(&self) -> usize {
+        let sessions = lock(&self.sessions);
+        sessions
+            .values()
+            .filter(|s| lock(&s.state.record).routine.is_some() && lock(&s.state.running).is_some())
+            .filter(|s| s.state.question().is_none() && !*s.state.paused.borrow())
+            .count()
+    }
+
+    /// Gives a run its own chat and lets the AI begin. False when it could not start, which is written down.
+    fn start_run(self: &Arc<Self>, routine: &str, run: &str) -> bool {
+        let routines = &self.shared.routines;
+        let extra = lock(&routines.extras).remove(run);
+        let chat = random_id(20);
+        let Some(plan) = routines.plan_of(routine) else { return false };
+        let settings = lock(&self.shared.settings).clone();
+        let now = now();
+        let mut record = Record {
+            id: chat.clone(),
+            title: plan.title.clone(),
+            created_at: now,
+            updated_at: now,
+            ai: plan.ai.clone().or(settings.default_ai).unwrap_or(AiChoice::app(AiKind::ClaudeCode)),
+            mode: Mode::Auto,
+            messages: vec![],
+            memory: Default::default(),
+            summary: None,
+            undo: BTreeMap::new(),
+            connectors: plan.connectors.clone(),
+            routine: Some(OfRoutine { id: routine.to_owned(), sites: plan.sites.clone(), may_act: plan.may_act }),
+        };
+        for site in &plan.sites {
+            for address in [format!("https://{site}"), format!("http://{site}")] {
+                record.memory.person_sites.extend(site::site_of_text(&address));
+            }
+        }
+        if let (Some(_), When::PageChange { url, .. }) = (&extra, &plan.when) {
+            // The page was read for it, perhaps while signed in.
+            record.memory.read_a_page = true;
+            record.memory.private_sources.extend(site::site_of_text(url));
+        }
+        // The chat is there first, so whoever hears of the run can open it.
+        if self.shared.store.save(&record).is_err() {
+            self.end_run(routine, run, RunState::Failed { reason: "The chat could not be saved. The disk may be full.".into() }, String::new());
+            return false;
+        }
+        // From here on it counts as started, whatever happens next.
+        let begun = routines.change_one(routine, |k| {
+            let found = k.runs.iter_mut().find(|r| r.id == run)?;
+            (found.state, found.tries) = (RunState::Running, found.tries + 1);
+            let old = found.chat.replace(chat.clone());
+            let more = k.runs.len().saturating_sub(KEPT_RUNS);
+            let gone: Vec<String> = k.runs.drain(..more).filter_map(|r| r.chat).chain(old).collect();
+            Some(gone)
+        });
+        let Ok(Some(Some(gone))) = begun else { return false };
+        let me = self.clone();
+        self.handle.spawn(async move {
+            for chat in gone {
+                let _ = me.delete(&chat).await;
+            }
+        });
+
+        let session = self.add(record);
+        match self.start(&session, Outgoing { text: plan.task.clone(), attachments: vec![], only_sites: vec![] }, extra) {
+            Err(e) => {
+                self.end_run(routine, run, RunState::Failed { reason: e.to_string() }, String::new());
+                false
+            }
+            Ok(()) => {
+                let (me, routine, run) = (self.clone(), routine.to_owned(), run.to_owned());
+                self.handle.spawn(async move { me.watch(session, routine, run, plan).await });
+                true
+            }
+        }
+    }
+
+    /// Keeps a run within its time, and writes down how it ended.
+    async fn watch(self: Arc<Self>, session: Arc<Session>, routine: String, run: String, plan: RoutinePlan) {
+        let pace = self.shared.routines.pace;
+        let state = &session.state;
+        let (mut worked, mut waited) = (0, 0);
+        let mut told = None;
+        let mut cut_off = None;
+        loop {
+            let ended = session.ended.notified();
+            if lock(&state.running).is_none() {
+                break;
+            }
+            tokio::select! {
+                _ = ended => continue,
+                _ = tokio::time::sleep(pace.tick) => {}
+            }
+            let question = state.question();
+            if question.is_some() || *state.paused.borrow() {
+                waited += pace.counts;
+            } else {
+                (worked, waited) = (worked + pace.counts, 0);
+            }
+            if let Some(q) = question
+                && told.as_ref() != Some(&q.id)
+            {
+                told = Some(q.id);
+                // Another one may work while this one waits.
+                self.shared.routines.wake.notify_one();
+                self.shared.routines.tell(RoutineNews::NeedsYou {
+                    routine: routine.clone(),
+                    chat: state.id.clone(),
+                    title: plan.title.clone(),
+                    question: q.title,
+                });
+            }
+            let why = if worked > u64::from(plan.minutes) * 60 {
+                Some(match plan.minutes {
+                    1 => "It took longer than 1 minute.".to_owned(),
+                    m => format!("It took longer than {m} minutes."),
+                })
+            } else if waited > PERSON_PATIENCE {
+                Some("It waited for your answer for 12 hours.".into())
+            } else {
+                None
+            };
+            if why.is_some() {
+                cut_off = why;
+                self.halt(&session).await;
+            }
+        }
+        // Selancar ends. The next start finds out what became of this run.
+        if self.shared.routines.quitting.load(Ordering::SeqCst) {
+            return;
+        }
+        let (end, result) = ending_of(&lock(&state.record));
+        let end = match cut_off {
+            Some(reason) => RunState::Failed { reason },
+            None => end.unwrap_or(RunState::Stopped),
+        };
+        self.end_run(&routine, &run, end, result);
+        // Its AI app is not needed for a follow-up. Nobody waits here.
+        if let Some((_, mut backend)) = session.backend.lock().await.take() {
+            backend.close().await;
+        }
+    }
+
+    fn end_run(&self, routine: &str, run: &str, state: RunState, result: String) {
+        let routines = &self.shared.routines;
+        let now = routines.now();
+        let told = routines.change_one(routine, |k| {
+            let found = k.runs.iter_mut().find(|r| r.id == run)?;
+            (found.state, found.result, found.ended_at) = (state.clone(), result.clone(), Some(now));
+            let chat = found.chat.clone();
+            match &state {
+                RunState::Done => k.failures = 0,
+                RunState::Failed { .. } => k.failures += 1,
+                _ => {}
+            }
+            let title = k.routine.plan.title.clone();
+            let mut paused = None;
+            if let RunState::Failed { reason } = &state
+                && k.failures >= FAILURES
+                && k.routine.on
+                && k.routine.plan.when != When::Click
+            {
+                k.routine.on = false;
+                k.failures = 0;
+                let why = format!("It failed {FAILURES} times in a row. The last time: {reason}");
+                k.routine.paused_because = Some(why.clone());
+                paused = Some(why);
+            }
+            Some((title, chat, paused))
+        });
+        if let Ok(Some(Some((title, chat, paused)))) = told {
+            routines.tell(match paused {
+                Some(reason) => RoutineNews::Paused { routine: routine.to_owned(), title, reason },
+                None => RoutineNews::Ended { routine: routine.to_owned(), chat, title, state, result },
+            });
+        }
+        routines.wake.notify_one();
+    }
+
+    // Pages
+
+    /// Looks at the page of a routine without AI. Only a change starts a run.
+    fn look_at_page(self: &Arc<Self>, id: &str, progress: time::Progress) {
+        let routines = &self.shared.routines;
+        if !lock(&routines.looking).insert(id.to_owned()) {
+            return;
+        }
+        let (me, id) = (self.clone(), id.to_owned());
+        self.handle.spawn(async move {
+            me.look_now(&id, progress).await;
+            lock(&me.shared.routines.looking).remove(&id);
+            me.shared.routines.wake.notify_one();
+        });
+    }
+
+    async fn look_now(self: &Arc<Self>, id: &str, progress: time::Progress) {
+        let routines = &self.shared.routines;
+        // Counted first, so a page that ends Selancar is not opened again and again.
+        let Ok(Some(plan)) = routines.change_one(id, |k| {
+            k.progress = progress;
+            k.routine.plan.clone()
+        }) else {
+            return;
+        };
+        let When::PageChange { url, words, .. } = &plan.when else { return };
+        let look = tokio::time::timeout(Duration::from_secs(90), self.shared.browser.check_page(id.to_owned(), url.clone())).await;
+        let look = look.unwrap_or(Err(BrowserError::CouldNotLoad { reason: "it took too long".into() }));
+        let now = routines.now();
+        let seen = match look {
+            // A page that sends you to its sign-in says nothing about what is watched.
+            Ok(page) if site::site_of_text(&page.url) != site::site_of_text(url) => {
+                Err(format!("The page leads to {} now. You may have to sign in there again.", site::site_of_text(&page.url).unwrap_or_default()))
+            }
+            Ok(page) => Ok(Snapshot::of(&page.text, now)),
+            Err(e) => Err(format!("The page could not be looked at: {e}")),
+        };
+        let _ = routines.change_one(id, |k| {
+            // The person changed or stopped it meanwhile.
+            if k.routine.plan.when != plan.when || !k.routine.on || k.open_run().is_some() {
+                return;
+            }
+            let new = match seen {
+                Err(why) => {
+                    k.failed_looks += 1;
+                    k.note = Some(why.clone());
+                    if k.failed_looks >= FAILED_LOOKS {
+                        k.failed_looks = 0;
+                        k.routine.on = false;
+                        k.routine.paused_because = Some(why.clone());
+                        routines.tell(RoutineNews::Paused { routine: id.to_owned(), title: k.routine.plan.title.clone(), reason: why });
+                    }
+                    return;
+                }
+                Ok(new) => new,
+            };
+            (k.failed_looks, k.note) = (0, None);
+            let Some(change) = k.page.as_ref().map(|old| old.change(&new, words)) else {
+                // The first look is what later ones are compared with.
+                k.page = Some(new);
+                return;
+            };
+            k.page = Some(new);
+            if let Some(change) = change {
+                let run = Run::new(RunWhy::PageChanged, now);
+                let text = untrusted(url, &change.text());
+                lock(&routines.extras).insert(
+                    run.id.clone(),
+                    format!(
+                        "This is what changed on {url} since the last look:
+{text}"
+                    ),
+                );
+                k.runs.push(run);
+            }
+        });
+    }
+
+    // After a start of Selancar
+
+    /// Runs that were cut off by a quit or a crash. One that had not done anything yet starts once more.
+    pub(super) fn recover_runs(&self) {
+        let routines = &self.shared.routines;
+        let store = &self.shared.store;
+        // The power went between the chat of a run and the run itself.
+        let is_empty = routines.read(|b| b.all.is_empty());
+        for chat in store.list().into_iter().filter(|c| c.routine.is_some() && !is_empty) {
+            if !routines.read(|b| b.all.iter().flat_map(|k| &k.runs).any(|r| r.chat.as_ref() == Some(&chat.id))) {
+                let _ = store.delete(&chat.id);
+            }
+        }
+        if !routines.read(|b| b.all.iter().any(|k| k.open_run().is_some())) {
+            return;
+        }
+        let (now, zone) = (routines.now(), routines.clock.zone());
+        let _ = routines.change(|book| {
+            for kept in &mut book.all {
+                // Its next time has come as well, so that run does the work of both.
+                let is_due = time::due(&kept.routine.plan.when, &kept.progress, now, &zone).is_some();
+                let is_on = kept.routine.on || kept.routine.plan.when == When::Click;
+                for run in kept.runs.iter_mut().filter(|r| r.state.is_open()) {
+                    let record = run.chat.as_ref().and_then(|c| store.load(c).ok());
+                    let (end, result) = record.as_ref().map(ending_of).unwrap_or_default();
+                    let acted = record.as_ref().is_some_and(has_acted);
+                    if end == Some(RunState::Done) {
+                        (run.state, run.result, run.ended_at) = (RunState::Done, result, Some(now));
+                        kept.failures = 0;
+                    } else if !acted && run.tries < TRIES && is_on && !is_due && now.saturating_sub(run.started_at) < STILL_FRESH {
+                        run.state = RunState::Waiting;
+                    } else {
+                        (run.state, run.result, run.ended_at) = (RunState::Interrupted, result, Some(now));
+                    }
+                }
+            }
+        });
+    }
+}
+
+/// How the last answer of a run ended, and what it said.
+fn ending_of(record: &Record) -> (Option<RunState>, String) {
+    let Some(answer) = record.messages.iter().rfind(|m| m.author == Author::Ai) else { return (None, String::new()) };
+    let last_words = answer.parts.iter().rev().find_map(|p| if let MessagePart::Text { text } = p { Some(clip(&visible(text), 300)) } else { None });
+    let state = match &answer.ending {
+        None | Some(Ending::Stopped) => None,
+        Some(Ending::Done) => Some(RunState::Done),
+        Some(Ending::StepLimit) => Some(RunState::Failed { reason: "It needed too many steps.".into() }),
+        Some(Ending::Stuck { reason }) => Some(RunState::Failed { reason: reason.clone() }),
+        Some(Ending::Failed { problem }) => Some(RunState::Failed { reason: problem.text.clone() }),
+    };
+    (state, last_words.unwrap_or_default())
+}
+
+/// Whether a run may have changed something in the world. When it is unclear, it did.
+fn has_acted(record: &Record) -> bool {
+    record.messages.iter().flat_map(|m| &m.parts).any(|p| match p {
+        MessagePart::Step { step } => {
+            let looks = matches!(
+                step.kind,
+                StepKind::Read | StepKind::Look | StepKind::Scroll | StepKind::Open | StepKind::Search | StepKind::Back | StepKind::Find | StepKind::Show
+            ) || step.kind == StepKind::Connector && !step.important;
+            !looks && !matches!(step.state, StepState::NotAllowed | StepState::WaitingForPerson)
+        }
+        _ => false,
+    })
+}
+
+#[uniffi::export]
+impl Engine {
+    /// All routines, oldest first.
+    pub async fn routines(&self) -> Result<Vec<RoutineInfo>> {
+        self.on_disk(|inner| Ok(inner.shared.routines.describe())).await
+    }
+
+    /// Puts a plan in order without saving it, or says what is wrong.
+    pub fn check_routine(&self, plan: RoutinePlan) -> Result<RoutinePlan> {
+        plan.checked().map_err(other)
+    }
+
+    pub fn routine_words(&self, plan: RoutinePlan) -> String {
+        plan.when_words()
+    }
+
+    pub fn routine_runs_a_week(&self, plan: RoutinePlan) -> u32 {
+        plan.runs_a_week()
+    }
+
+    pub async fn add_routine(&self, plan: RoutinePlan) -> Result<Routine> {
+        self.on_disk(move |inner| {
+            inner.routines_must_be_on()?;
+            inner.shared.routines.add(plan).map_err(other)
+        })
+        .await
+    }
+
+    /// Changes one. A run under way keeps what it began with.
+    pub async fn change_routine(&self, id: String, plan: RoutinePlan) -> Result<()> {
+        self.on_disk(move |inner| {
+            let routines = &inner.shared.routines;
+            let plan = plan.checked().map_err(other)?;
+            let fresh = time::begin(routines.now(), &routines.clock.zone());
+            let done = routines.change_one(&id, |k| {
+                if k.routine.plan.when != plan.when {
+                    // A new time begins now, and another page has nothing to be compared with.
+                    (k.progress, k.page, k.note, k.failed_looks) = (fresh, None, None, 0);
+                }
+                k.routine.plan = plan;
+            })?;
+            routines.wake.notify_one();
+            done.ok_or_else(no_routine)
+        })
+        .await
+    }
+
+    pub async fn set_routine_on(&self, id: String, on: bool) -> Result<()> {
+        self.on_disk(move |inner| {
+            let routines = &inner.shared.routines;
+            let fresh = time::begin(routines.now(), &routines.clock.zone());
+            let done = routines.change_one(&id, |k| {
+                if on && !k.routine.on {
+                    // What passed while it was off is not made up for.
+                    k.progress = fresh;
+                    (k.failures, k.failed_looks, k.note) = (0, 0, None);
+                }
+                k.routine.on = on;
+                k.routine.paused_because = None;
+            })?;
+            routines.wake.notify_one();
+            done.ok_or_else(no_routine)
+        })
+        .await
+    }
+
+    /// Runs one now, also when it is off.
+    pub async fn run_routine(&self, id: String) -> Result<()> {
+        self.on_disk(move |inner| {
+            inner.routines_must_be_on()?;
+            let routines = &inner.shared.routines;
+            let now = routines.now();
+            let done = routines.change_one(&id, |k| {
+                if k.open_run().is_some() {
+                    return false;
+                }
+                k.runs.push(Run::new(RunWhy::Click, now));
+                true
+            })?;
+            routines.wake.notify_one();
+            match done {
+                None => Err(no_routine()),
+                Some(false) => Err(other("It is already running.")),
+                Some(true) => Ok(()),
+            }
+        })
+        .await
+    }
+
+    /// Stops the run under way, or takes it out of the line.
+    pub async fn stop_routine(&self, id: String) -> Result<()> {
+        self.on_disk(move |inner| {
+            let routines = &inner.shared.routines;
+            let now = routines.now();
+            let chat = routines.change_one(&id, |k| {
+                let run = k.runs.iter_mut().find(|r| r.state.is_open())?;
+                if run.state == RunState::Waiting {
+                    (run.state, run.ended_at) = (RunState::Stopped, Some(now));
+                    return None;
+                }
+                run.chat.clone()
+            })?;
+            if let Some(session) = chat.flatten().and_then(|c| lock(&inner.sessions).get(&c).cloned()) {
+                inner.stop(&session);
+            }
+            Ok(())
+        })
+        .await
+    }
+
+    /// Removes a routine, its runs and what they wrote.
+    pub async fn remove_routine(&self, id: String) -> Result<()> {
+        let inner = self.inner.clone();
+        self.on_core(async move {
+            let runs = inner.shared.routines.change(|book| {
+                let at = book.all.iter().position(|k| k.routine.id == id)?;
+                Some(book.all.remove(at).runs)
+            })?;
+            for chat in runs.unwrap_or_default().into_iter().filter_map(|r| r.chat) {
+                inner.delete(&chat).await?;
+            }
+            Ok(())
+        })
+        .await
+    }
+
+    /// A plan made from a chat, for the person to look through. Its sites are those the chat went to.
+    pub async fn routine_from_chat(&self, chat: String) -> Result<RoutinePlan> {
+        self.on_disk(move |inner| {
+            let session = inner.session(&chat)?;
+            let record = lock(&session.state.record).clone();
+            let task = record.messages.iter().rfind(|m| m.author == Author::Person).map(Message::text).unwrap_or_default();
+            let mut sites: Vec<String> = vec![];
+            for message in &record.messages {
+                sites.extend(message.only_sites.iter().cloned());
+                for part in &message.parts {
+                    if let MessagePart::Step { step } = part
+                        && matches!(step.state, StepState::Done)
+                        && let Some(url) = &step.url
+                        && let Some(site) = site_name(url)
+                    {
+                        sites.push(site);
+                    }
+                }
+            }
+            let mut seen = std::collections::HashSet::new();
+            sites.retain(|s| seen.insert(s.clone()));
+            sites.truncate(20);
+            Ok(RoutinePlan {
+                title: record.title.clone(),
+                task,
+                when: When::Click,
+                sites,
+                connectors: record.connectors.clone(),
+                may_act: false,
+                ai: Some(record.ai.clone()),
+                minutes: 10,
+                runs_a_day: 4,
+            })
+        })
+        .await
+    }
+
+    /// The app calls this when the computer woke up, or its clock or zone changed. `zone` is a name such as
+    /// "Asia/Jakarta".
+    pub fn look_at_clock(&self, zone: Option<String>) {
+        let routines = &self.inner.shared.routines;
+        if let Some(zone) = zone {
+            routines.clock.moved(&zone);
+        }
+        routines.wake.notify_one();
+    }
+}
+
+fn no_routine() -> EngineError {
+    other("This routine was removed.")
+}

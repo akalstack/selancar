@@ -14,6 +14,7 @@ pub mod connectors;
 pub mod engine;
 pub mod gate;
 pub mod httpd;
+pub mod routines;
 pub mod site;
 pub mod store;
 pub mod tools;
