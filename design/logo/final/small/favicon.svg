@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" role="img" aria-label="Selancar">
+  <rect width="16" height="16" rx="4" fill="#FFC02E"/>
+  <path fill="#0E3B36" d="M10 3H7A3 3 0 0 0 7 9H10A1 1 0 0 1 10 11A1 1 0 0 0 10 13A3 3 0 0 0 10 7H7A1 1 0 0 1 7 5H10A1 1 0 0 0 10 3Z"/>
+  <path fill="#FFFFFF" d="M4 11H7A1 1 0 0 1 7 13H4A1 1 0 0 1 4 11Z"/>
+</svg>
