@@ -1,0 +1,107 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Selancar home page</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:4px}
+.controls{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:12px;color:var(--foreground,#888);font-size:13px;align-items:center}
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:var(--surface-raised,rgba(128,128,128,.18))}
+.seg button{border:0;background:none;color:inherit;font:inherit;padding:6px 12px;border-radius:7px;cursor:pointer}
+.seg button[aria-pressed=true]{background:#2463C4;color:#fff}
+button:focus-visible,textarea:focus-visible{outline:2px solid #6DB3FF;outline-offset:2px}
+.win{--frame:#040609;--side:#080B12;--page:#070A10;--ink:#EDF2FB;--quiet:#8C99B0;--line:rgba(150,185,255,.11);--hi:#14213D;--input:rgba(17,23,35,.86);--chip:rgba(150,185,255,.07);--chiph:rgba(150,185,255,.14);--accent:#6DB3FF;--on:#05101F;--up:#fff;--low:#6DB3FF;--glow:rgba(46,108,214,.55);
+ position:relative;height:720px;border-radius:14px;overflow:hidden;background:var(--frame);color:var(--ink);border:1px solid rgba(128,150,190,.28);display:grid;grid-template-columns:208px 1fr;transition:background-color .35s}
+.win.light{--frame:#E9EDF4;--side:#F3F6FA;--page:#FCFDFF;--ink:#0E1729;--quiet:#5A667C;--line:rgba(16,34,72,.11);--hi:#fff;--input:rgba(255,255,255,.92);--chip:rgba(16,42,96,.05);--chiph:rgba(16,42,96,.10);--accent:#1F57B8;--on:#fff;--up:#12294F;--low:#2F7BE0;--glow:rgba(90,150,240,.38)}
+.side{padding:14px 8px;margin:7px 0 7px 7px;border-radius:12px;background:var(--side);border:1px solid var(--line);font-size:13px}
+.dots{display:flex;gap:8px;padding:0 6px 16px}.dots i{width:12px;height:12px;border-radius:50%}
+.tab{display:flex;gap:9px;align-items:center;padding:8px 9px;border-radius:9px;margin-bottom:2px;color:var(--quiet);white-space:nowrap;overflow:hidden}
+.tab.on{background:var(--hi);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.tab b{width:16px;height:16px;border-radius:5px;flex:none;display:grid;place-items:center;font-size:9px;color:#fff}
+.tab svg{width:16px;height:16px;flex:none}
+.page{position:relative;margin:7px;border-radius:12px;background:var(--page);border:1px solid var(--line);overflow:hidden;min-width:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.big{position:absolute;width:760px;height:760px;left:50%;top:50%;margin:-380px;opacity:0;pointer-events:none;transition:opacity .5s}
+.big path{fill:none;stroke:var(--accent);stroke-width:.22}.big .f{stroke:none;opacity:.075}.big #bl{fill:var(--low)}.big #bu{fill:var(--accent)}
+.win[data-home=b] .big{opacity:1}.win.chat[data-home=b] .big{opacity:.25}
+.big g{transform-origin:48px 48px;animation:spin 90s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.glow{position:absolute;left:50%;top:310px;width:700px;height:150px;margin-left:-350px;border-radius:50%;background:radial-gradient(closest-side,var(--glow),transparent);filter:blur(26px);opacity:.55;pointer-events:none;transition:opacity .4s,transform .6s cubic-bezier(.2,.9,.25,1)}
+.win[data-home=c] .glow{opacity:.95}.win.focus .glow{opacity:1;transform:scale(1.08,1.25)}.win.chat .glow{transform:translateY(300px);opacity:.4}
+.home{position:absolute;inset:0;transition:opacity .22s}.win.chat .home{opacity:0;pointer-events:none}
+.top{position:absolute;left:0;right:0;top:118px;text-align:center;padding:0 20px}
+.logo{width:46px;height:46px;margin-bottom:16px}.logo g,.mini g{transform-origin:48px 48px}
+.logo g{animation:sway 9s ease-in-out infinite}@keyframes sway{50%{transform:rotate(18deg)}}
+h2{font-size:29px;font-weight:600;letter-spacing:-.022em;text-wrap:balance}
+.box{position:absolute;left:50%;top:268px;width:min(680px,calc(100% - 40px));transform:translateX(-50%);background:var(--input);border:1px solid var(--line);border-radius:20px;padding:15px 15px 11px;box-shadow:0 18px 50px -18px rgba(0,0,0,.5);transition:transform .55s cubic-bezier(.2,.9,.25,1),border-color .2s;z-index:3}
+.light .box{box-shadow:0 18px 44px -20px rgba(20,50,110,.35)}
+.win.focus .box{border-color:color-mix(in srgb,var(--accent) 60%,transparent)}
+.win.chat .box{transform:translate(-50%,302px)}
+textarea{display:block;width:100%;border:0;background:none;color:var(--ink);font:inherit;font-size:16.5px;line-height:24px;height:26px;resize:none;outline:0!important}
+textarea::placeholder{color:var(--quiet)}
+.row{display:flex;align-items:center;gap:7px;margin-top:13px}
+.pill{border:0;background:var(--chip);color:var(--quiet);border-radius:9px;padding:6px 10px;font:inherit;font-size:12.5px;white-space:nowrap}
+.go{margin-left:auto;border:0;border-radius:10px;background:var(--accent);color:var(--on);font:inherit;font-weight:600;font-size:13px;padding:7px 13px;cursor:pointer;transition:transform .15s}.go:active{transform:scale(.95)}
+.under{position:absolute;left:50%;top:394px;width:min(680px,calc(100% - 40px));transform:translateX(-50%);transition:opacity .16s}
+.win.typing .under{opacity:0;pointer-events:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.chip{border:1px solid var(--line);background:var(--chip);color:var(--ink);font:inherit;font-size:13px;padding:8px 13px;border-radius:11px;cursor:pointer;transition:background-color .15s,transform .15s;display:flex;gap:8px;align-items:center}
+.chip:hover{background:var(--chiph)}.chip:active{transform:scale(.97)}.chip i{width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.lab{font-size:12px;color:var(--quiet);margin:26px 2px 9px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.card{text-align:left;border:1px solid var(--line);background:var(--input);color:var(--ink);border-radius:13px;padding:12px;font:inherit;cursor:pointer;transition:transform .2s cubic-bezier(.2,.9,.25,1),background-color .15s;min-width:0}
+.card:hover{transform:translateY(-2px)}.card strong{display:block;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.card span{font-size:12px;color:var(--quiet);display:block;margin-top:3px}
+.ic{display:flex;margin-bottom:10px}.ic b{width:20px;height:20px;border-radius:6px;margin-right:-5px;border:2px solid var(--page);font-size:9px;color:#fff;display:grid;place-items:center}
+.win[data-home=c] .cards,.win[data-home=c] .lab{display:none}
+.talk{position:absolute;inset:0 0 150px;padding:46px 20px 0;opacity:0;pointer-events:none;transition:opacity .25s .12s}.win.chat .talk{opacity:1;pointer-events:auto}
+.talk>div{width:min(680px,100%);margin:0 auto}
+.me{margin-left:auto;width:fit-content;max-width:80%;background:var(--hi);padding:9px 14px;border-radius:15px;font-size:14.5px;border:1px solid var(--line)}
+.stat{display:flex;align-items:center;gap:9px;font-size:13.5px;color:var(--quiet);margin:22px 0 12px}.mini{width:18px;height:18px}.win.busy .mini g{animation:spin 1.6s cubic-bezier(.6,.1,.4,.9) infinite}
+.ans{font-size:15px;line-height:1.62;max-width:62ch}.ans span{animation:in .32s ease both}@keyframes in{from{opacity:0}}
+.back{border:0;background:none;color:var(--accent);font:inherit;font-size:13px;cursor:pointer;padding:0 0 16px}
+.up{fill:var(--up)}.low{fill:var(--low)}
+@media(max-width:760px){.win{grid-template-columns:1fr}.side{display:none}.cards{grid-template-columns:1fr 1fr}.card:nth-child(3){display:none}h2{font-size:23px}.chip:nth-child(3){display:none}.pill.m{display:none}}
+@media(prefers-reduced-motion:reduce){.logo g,.big g,.mini g{animation:none!important}.box,.glow{transition:none}}
+</style></head><body>
+<div class="controls"><div class="seg" role="group" aria-label="Home page"><button data-h="a" aria-pressed="true">A Swell</button><button data-h="b" aria-pressed="false">B Big drops</button><button data-h="c" aria-pressed="false">C Quiet glow</button></div><div class="seg" role="group" aria-label="Theme"><button data-t="dark" aria-pressed="true">Dark</button><button data-t="light" aria-pressed="false">Light</button></div></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><path id="L" d="M14.77 17.65A45 45 0 0 0 48 93A20 20 0 0 0 48 53A30 30 0 0 1 18.24 19.25A2 2 0 0 0 14.77 17.65Z"/><path id="U" d="M81.23 78.35A45 45 0 0 0 48 3A20 20 0 0 0 48 43A30 30 0 0 1 77.76 76.75A2 2 0 0 0 81.23 78.35Z"/></defs></svg>
+<div class="win" data-home="a" id="w">
+<aside class="side" aria-label="Tabs"><div class="dots"><i style="background:#FF5F57"></i><i style="background:#FEBC2E"></i><i style="background:#28C840"></i></div>
+<div class="tab on"><svg viewBox="0 0 96 96" aria-hidden="true"><use href="#L" class="low"/><use href="#U" class="up"/></svg>New tab</div>
+<div class="tab"><b style="background:#3B4757">W</b>Wind wave</div><div class="tab"><b style="background:#24292F">G</b>selancar</div><div class="tab"><b style="background:#C5443A">M</b>Inbox</div><div class="tab"><b style="background:#2D7D5A">M</b>Uluwatu, Bali</div></aside>
+<main class="page"><canvas id="c" aria-hidden="true"></canvas>
+<svg class="big" viewBox="0 0 96 96" aria-hidden="true"><g><path class="f" id="bl" d="M14.77 17.65A45 45 0 0 0 48 93A20 20 0 0 0 48 53A30 30 0 0 1 18.24 19.25A2 2 0 0 0 14.77 17.65Z"/><path class="f" id="bu" d="M81.23 78.35A45 45 0 0 0 48 3A20 20 0 0 0 48 43A30 30 0 0 1 77.76 76.75A2 2 0 0 0 81.23 78.35Z"/><use href="#L" fill="none" stroke="currentColor" stroke-width=".12" opacity=".35"/><use href="#U" fill="none" stroke="currentColor" stroke-width=".12" opacity=".35"/></g></svg>
+<div class="glow"></div>
+<div class="talk"><div><button class="back" id="back">Back to new tab</button><div class="me" id="me"></div><div class="stat"><svg class="mini" viewBox="0 0 96 96" aria-hidden="true"><g><use href="#L" class="low"/><use href="#U" class="up"/></g></svg><span id="st">Thinking</span></div><p class="ans" id="ans" aria-live="polite"></p></div></div>
+<div class="home"><div class="top"><svg class="logo" viewBox="0 0 96 96" aria-hidden="true"><g><use href="#L" class="low"/><use href="#U" class="up"/></g></svg><h2 id="hi">Good evening. Where to?</h2></div>
+<div class="under"><div class="chips"><button class="chip" data-q="Summarize my 4 open tabs"><i></i>Summarize my 4 open tabs</button><button class="chip" data-q="Compare three places to surf in Bali"><i></i>Compare three places to surf in Bali</button><button class="chip" data-q="What needs a reply in my inbox?"><i></i>What needs a reply?</button></div>
+<div class="lab">Pick up where you left off</div><div class="cards">
+<button class="card" data-q="Continue comparing laptops"><div class="ic"><b style="background:#2D7D5A">T</b><b style="background:#B4552D">S</b><b style="background:#3A5FA8">B</b></div><strong>Compare 3 laptops</strong><span>Chat, 3 tabs</span></button>
+<button class="card" data-q="Open the Bali trip tabs"><div class="ic"><b style="background:#1E7F9C">U</b><b style="background:#6A4FA3">A</b></div><strong>Bali in March</strong><span>5 tabs, yesterday</span></button>
+<button class="card" data-q="Open Wind wave"><div class="ic"><b style="background:#3B4757">W</b></div><strong>Wind wave</strong><span>Wikipedia, half read</span></button></div></div></div>
+<div class="box"><textarea id="q" rows="1" aria-label="Search, open a site or ask" placeholder="Search, open a site or ask"></textarea><div class="row"><button class="pill" tabindex="-1">+ Add tabs</button><button class="pill m" tabindex="-1">Claude Code</button><button class="go" id="go">Ask AI</button></div></div>
+</main></div>
+<script>
+const $=s=>document.querySelector(s),w=$('#w'),q=$('#q'),go=$('#go'),c=$('#c'),x=c.getContext('2d');
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;let light=false,home='a',en=0,target=0,lift=0,liftT=0,run=0;
+const h=new Date().getHours();$('#hi').textContent='Good '+(h<11?'morning':h<18?'afternoon':'evening')+'. Where to?';
+document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{home=b.dataset.h;w.dataset.home=home;press('[data-h]',b);draw(last)});
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{light=b.dataset.t=='light';w.classList.toggle('light',light);press('[data-t]',b);draw(last)});
+function press(s,b){document.querySelectorAll(s).forEach(o=>o.setAttribute('aria-pressed',o==b))}
+function kind(t){t=t.trim();if(/^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(t)||/^localhost/.test(t))return'Open';if(!t)return'Ask AI';if(/\?$/.test(t)||/^(what|why|how|who|when|which|compare|summari[sz]e|find|continue|open the|write|explain|apa|kenapa|bagaimana|bandingkan|cari)\b/i.test(t)&&t.split(/\s+/).length>2)return'Ask AI';return'Search'}
+q.oninput=()=>{go.textContent=kind(q.value);w.classList.toggle('typing',!!q.value);target=Math.min(1,.45+q.value.length/60)};
+q.onfocus=()=>{w.classList.add('focus');target=.45};q.onblur=()=>{w.classList.remove('focus');target=0};
+q.onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey){e.preventDefault();send()}};go.onclick=send;
+document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{q.value=b.dataset.q;send(true)});
+const A='Here is the short version. Uluwatu has the best waves, but it suits experienced surfers. Canggu is the easiest place to stay and has a wave for most levels. Kuta is the gentlest, so it is the one I would pick for a first lesson.';
+function send(ai){const t=q.value.trim();if(!t)return q.focus();const id=++run,k=ai===true?'Ask AI':kind(t);$('#me').textContent=t;$('#ans').textContent='';q.value='';q.placeholder='Reply';go.textContent='Ask AI';w.classList.remove('typing');w.classList.add('chat','busy');liftT=1;setTimeout(()=>liftT=0,520);
+ if(k!='Ask AI'){$('#st').textContent=k=='Open'?'This would open '+t:'This would search for "'+t+'"';w.classList.remove('busy');return}
+ $('#st').textContent='Thinking';const go2=(f,ms)=>setTimeout(()=>id==run&&f(),ms);go2(()=>$('#st').textContent='Reading 3 pages',700);
+ go2(()=>{$('#st').textContent='Writing';A.split(' ').forEach((p,i)=>go2(()=>{const s=document.createElement('span');s.textContent=p+' ';$('#ans').append(s)},i*38));go2(()=>{$('#st').textContent='Read 3 pages, 4 s';w.classList.remove('busy')},A.split(' ').length*38+200)},1900)}
+$('#back').onclick=()=>{run++;w.classList.remove('chat','busy','typing');q.placeholder='Search, open a site or ask';q.focus()};
+function size(){const r=c.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);c.width=r.width*d;c.height=r.height*d;x.setTransform(d,0,0,d,0,0);draw(last)}
+let last=0;function draw(t){const W=c.clientWidth,H=c.clientHeight;x.clearRect(0,0,W,H);if(home!='a')return;
+ const chat=w.classList.contains('chat')?.45:1,L=light?[[196,216,248],[160,193,243],[112,161,232],[62,118,212]]:[[16,38,82],[20,52,116],[26,70,158],[52,116,222]];
+ for(let i=0;i<4;i++){const base=H*(.70+i*.085)-(en*34+lift*150)*(1-i*.16)+(1-chat)*150,amp=(20-i*2.5)*(1+en*.5+lift*.8),sp=t*(.00013+i*.00005);x.beginPath();x.moveTo(0,H);
+  const y=p=>base+Math.sin(p*.0052+sp*6.2+i*1.7)*amp+Math.sin(p*.0113-sp*4.1+i)*amp*.45+Math.sin(p*.0021+sp*2.4)*amp*.8;
+  for(let p=0;p<=W+8;p+=8)x.lineTo(p,y(p));x.lineTo(W,H);x.closePath();const g=x.createLinearGradient(0,base-amp*2,0,H),k=L[i].join(',');g.addColorStop(0,`rgba(${k},${light?.5:.62})`);g.addColorStop(.55,`rgba(${k},${light?.16:.17})`);g.addColorStop(1,`rgba(${k},0)`);x.fillStyle=g;x.fill();
+  x.beginPath();for(let p=0;p<=W+8;p+=8)x.lineTo(p,y(p));x.strokeStyle=`rgba(${light?'60,120,220':'130,185,255'},${.10+i*.07})`;x.lineWidth=1;x.stroke()}}
+function tick(t){en+=(target-en)*.05;lift+=(liftT-lift)*.09;last=t;if(!document.hidden)draw(t);requestAnimationFrame(tick)}
+addEventListener('resize',size);size();if(still)draw(4000);else requestAnimationFrame(tick);
+</script></body></html>

@@ -56,8 +56,12 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 - With AI chat turned off, Ask AI is gone and only Open and Search remain.
 
 ### New tab
-- One centered input with the logo moving softly above it, pinned Apps, and **Continue** for recent chats. No news or ads.
+- A short greeting, one large centered input with **Add tabs** and the choice of AI, up to three suggestions, pinned Apps, and **Pick up where you left off** with recent chats, tab groups and half-read pages. No news or ads.
 - Ready to type at once. The animation never delays typing.
+- **Three backgrounds** are built so the owner can try them in the app: **Swell** (slow waves that rise while typing, the default), **Drops** (a huge, faint logo turning slowly) and **Glow** (a soft light under the input, without the recent items). The owner then decides whether one stays or all three remain as a choice.
+- **Suggestions** are made on the Mac with simple rules, from open tabs and recent chats. Nothing is sent to AI until one is chosen. With AI chat off, suggestions and chats are gone, while tabs and pages stay.
+- The background is still when the window is not in front, on battery saving and with Reduce Motion.
+- Clickable sketch: `design/home/preview.html`.
 
 ### Layout and appearance
 | Option | Choices |
@@ -381,6 +385,11 @@ This is the main thing that should make Selancar feel special.
 - Targets: 120 fps on ProMotion screens and 60 fps on Intel, with lighter effects there.
 
 A short recording of the Duet animations you like will guide the final feel.
+
+### Colors
+- **Dark:** black, with navy only as light, selection and highlight. No large flat navy areas.
+- **Light:** almost white, with a clear blue accent.
+- Text has at least 4.5:1 contrast on every background, also over the moving one.
 
 ### Look: macOS glass
 - **App icon:** a layered macOS icon that uses the system's glass, and stays recognisable in default, dark, clear and tinted looks. Older macOS versions get a normal icon.
