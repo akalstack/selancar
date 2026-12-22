@@ -14,6 +14,7 @@ nonisolated final class CoreBrowser: Browser {
         try await hands.perform(chat, action, expected)
     }
     func undo(token: String) async throws { try await hands.undo(token) }
+    func checkPage(routine: String, url: String) async throws -> PageLook { try await hands.look(at: url) }
 }
 
 /// Where one task works.
@@ -111,6 +112,20 @@ final class BrowserHands {
             guard chats?.isWorking(chat) != true else { return }
             for tab in work.watches.keys { release(tab, of: chat) }
         }
+    }
+
+    /// A run of a routine is over, and its tabs go with it. One that the person looks at or pinned stays.
+    func closeTabs(ofRun chat: String) {
+        guard let work = works[chat] else { return }
+        let done = work.opened.filter { store.tabs[$0].map { !$0.isPinned && !$0.isApp } == true && !isShown($0) }
+        forget(chat)
+        store.close(done, from: .pointer, remembers: false)
+        Routines.rememberTabs(works.values.flatMap(\.opened))
+    }
+
+    /// In view, also when the window is not.
+    private func isShown(_ tab: TabID) -> Bool {
+        tab == store.tabs.activeID || store.tabs.split(of: store.tabs.activeID)?.panes.contains(tab) == true
     }
 
     func forget(_ chat: String) {
@@ -308,6 +323,8 @@ final class BrowserHands {
     // MARK: Doing
 
     func perform(_ chat: String, _ action: BrowserAction, _ expected: Facts) async throws -> Outcome {
+        // The first step of a run may come before the first word about it.
+        await chats?.core?.meet(chat)
         defer { chats?.showPlace(of: chat) }
         switch action {
         case .scroll(let tab, _), .goBack(let tab), .click(let tab, _), .typeText(let tab, _, _, _), .fillIn(let tab, _),
@@ -533,6 +550,7 @@ final class BrowserHands {
         }
         chats?.attach(tab, toCore: chat)
         store.models[tab]?.isPanelOpen = true
+        if chats?.isRunOfRoutine(chat) == true { Routines.rememberTabs(works.values.flatMap(\.opened)) }
         if let group = works[chat]?.group, store.tabs[group: group] != nil {
             store.arrange { $0.add([tab], to: group) }
         } else {

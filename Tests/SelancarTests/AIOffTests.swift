@@ -60,12 +60,12 @@ extension AppTests {
             await look("command bar")
             shell.closeBar(from: .keyboard)
             shell.openBar(.commands, from: .keyboard)
-            for query in ["", "ai", "chat", "ask"] {
+            for query in ["", "ai", "chat", "ask", "routine", "every day at 9 read the news"] {
                 shell.bar.text = query
                 found["commands for “\(query)”"] = shell.barItems.compactMap { item in
                     switch item.action {
                     case .run(let command): command.feature == nil ? nil : command.title
-                    case .openChat, .runPrompt: item.title
+                    case .openChat, .runPrompt, .makeRoutine: item.title
                     case .go(let destination): destination.kind == .ask ? destination.kind.title : nil
                     case .openSettings(let place): place == .ai ? place.title : nil
                     case .switchTo, .openPage, .moveToGroup, .switchProfile: nil

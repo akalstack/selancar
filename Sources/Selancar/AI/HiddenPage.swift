@@ -1,0 +1,104 @@
+import AppKit
+import SelancarAI
+import SelancarCore
+import SelancarEngine
+
+extension BrowserHands {
+    /// Loads a page that nobody sees, takes its text and throws it away. No AI is asked, and nothing is pressed.
+    func look(at address: String) async throws -> PageLook {
+        guard shell.hasRoutines, let url = URL(string: address), ["https", "http"].contains(url.scheme) else {
+            throw BrowserError.NotPossible(reason: "This page cannot be looked at.")
+        }
+        let page = HiddenPage(shell.store.makeHiddenPage(), in: shell.stage?.backstage)
+        defer { page.close() }
+        return try await page.text(of: url)
+    }
+}
+
+/// A page without a tab. It may not open windows, ask, load files or go to another site by itself.
+private final class HiddenPage: PageEngineDelegate, PageGuardian {
+    private let engine: any PageEngine
+    private var hasArrived = false
+
+    init(_ engine: any PageEngine, in place: NSView?) {
+        self.engine = engine
+        engine.delegate = self
+        (engine as? any PageActions)?.guardian = self
+        // A page needs a window and a size to work normally.
+        engine.view.autoresizingMask = []
+        engine.view.isHidden = false
+        place?.addSubview(engine.view)
+        engine.view.frame = CGRect(x: 0, y: 0, width: 1200, height: 800)
+    }
+
+    func close() {
+        engine.delegate = nil
+        engine.view.removeFromSuperview()
+        engine.close()
+    }
+
+    func text(of url: URL) async throws -> PageLook {
+        guard let page = engine as? any PageActions else {
+            throw BrowserError.NotPossible(reason: "Pages cannot be read yet.")
+        }
+        engine.load(url)
+        // The engine says that it is loading a moment later.
+        try await Task.sleep(for: .milliseconds(80))
+        let start = ContinuousClock.now
+        while engine.state.isLoading || page.documentURL == nil {
+            try check()
+            let time = ContinuousClock.now - start
+            if page.documentURL != nil, time > .seconds(10) { break }
+            if time > .seconds(25) { throw BrowserError.CouldNotLoad(reason: "It took too long.") }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        try check()
+        hasArrived = true
+        _ = try? await page.run(PageScript.settle, ["quiet": 400, "limit": 4000])
+        guard let json = try? await page.run(PageScript.read, [:]) else {
+            throw BrowserError.CouldNotLoad(reason: "It could not be read.")
+        }
+        let said = try await PageReader.page(json)
+        return PageLook(url: said.url, text: await Self.lines(of: said.parts))
+    }
+
+    private func check() throws {
+        try Task.checkCancellation()
+        switch engine.state.failure {
+        case .couldNotLoad(_, let reason): throw BrowserError.CouldNotLoad(reason: reason)
+        case .crashed: throw BrowserError.CouldNotLoad(reason: "The page stopped working.")
+        case nil: break
+        }
+    }
+
+    @concurrent nonisolated private static func lines(of parts: [PagePart]) async -> String {
+        parts.compactMap { part in
+            switch part {
+            case .heading(_, let text), .text(let text): text
+            // What a link says is often the news. What stands in a field is the person's.
+            case .element(let facts, _): facts.role == .link ? facts.label : nil
+            }
+        }
+        .map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ") }.filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+
+    // MARK: What the page wants
+
+    func page(_ page: any PageEngine, mayOpen url: URL) async -> Bool {
+        guard hasArrived, let now = (page as? any PageActions)?.documentURL else { return true }
+        return url.scheme == "about" || now.isSameSite(as: url)
+    }
+    func page(_ page: any PageEngine, mayDownload url: URL, name: String) async -> Bool { false }
+    func page(_ page: any PageEngine, asks question: String) async -> Bool? { false }
+    func page(_ page: any PageEngine, says message: String) -> Bool { true }
+
+    func pageDidChange(_ page: any PageEngine) {}
+    func page(_ page: any PageEngine, didOpen newPage: any PageEngine, placement: LinkPlacement) { newPage.close() }
+    func page(_ page: any PageEngine, opensApart url: URL) -> Bool { false }
+    func pageDidClose(_ page: any PageEngine) {}
+    func menuForSelection(in page: any PageEngine) -> [NSMenuItem] { [] }
+    func page(_ page: any PageEngine, asksFor permissions: [PagePermission], site: URL) async -> Bool { false }
+    func page(_ page: any PageEngine, didStart download: any PageDownload) { download.cancel() }
+    func pageDidActivate(_ page: any PageEngine) {}
+    func page(_ page: any PageEngine, didMoveTo index: Int, isPinned: Bool) {}
+}

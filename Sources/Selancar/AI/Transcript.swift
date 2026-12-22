@@ -94,6 +94,12 @@ nonisolated struct Transcript: Sendable {
         return true
     }
 
+    /// It works already, and its words are on their way.
+    mutating func begin() {
+        isWorking = true
+        status = .thinking
+    }
+
     /// The question shows at once. The core has it a moment later.
     mutating func expect(_ question: String, tabs: [String], files: [String]) {
         dropQuestion()

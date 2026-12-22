@@ -236,6 +236,9 @@ final class BrowserStore {
         didLoad(url, in: id)
     }
 
+    /// A page that belongs to no tab and that nobody sees.
+    func makeHiddenPage() -> any PageEngine { engine.makePage() }
+
     /// Some page that is open.
     var anyPage: (any PageEngine)? { (activePage ?? models.values.lazy.compactMap(\.page).first)?.engine }
 
@@ -380,7 +383,8 @@ final class BrowserStore {
     func close(_ id: TabID, from origin: ActionOrigin) { close([id], from: origin) }
 
     /// There is always a tab: closing the last one leaves an empty one. An App only lets go of its page and stays.
-    func close(_ ids: [TabID], from origin: ActionOrigin) {
+    /// - Parameter remembers: They can be brought back.
+    func close(_ ids: [TabID], from origin: ActionOrigin, remembers: Bool = true) {
         let ids = ids.filter { models[$0] != nil }
         let apps = ids.filter { tabs[$0]?.isApp == true }, gone = ids.filter { tabs[$0]?.isApp != true }
         guard !ids.isEmpty else { return }
@@ -395,7 +399,7 @@ final class BrowserStore {
                 if let tab = tabs[id] { tabs.update(id, url: tab.home, title: tab.title) }
             }
             tabs.close(gone.filter { !used.contains($0) }, remembers: false)
-            tabs.close(used)
+            tabs.close(used, remembers: remembers)
             for id in gone { models[id] = nil }
             if tabs.tabs.isEmpty || tabs.activeID.map(apps.contains) ?? false {
                 let next = tabs.open(url: nil)

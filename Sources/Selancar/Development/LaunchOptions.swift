@@ -44,7 +44,12 @@ enum LaunchOptions {
 
     /// The real AI, unless a run asks for the demo. Measuring always uses the demo, so every run is the same.
     static var aiHome: AICenter.Home? {
-        if let api = value(after: "--ai-api") { return .temporary(api: api) }
+        if let api = value(after: "--ai-api") {
+            var home = AICenter.Home.temporary(api: api)
+            // For trying what a restart brings back.
+            if let dataFolder { (home.folder, home.isTemporary) = (dataFolder.appending(path: "AI"), false) }
+            return home
+        }
         if has("--demo") || has("--bench") { return nil }
         // Runs that leave nothing behind also keep no chats. Tests and test data never see the person's.
         if AppFolders.usesScratch || AppFolders.isTestBuild || dataFolder != nil { return has("--ai") ? .temporary() : nil }

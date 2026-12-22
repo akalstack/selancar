@@ -1,6 +1,6 @@
 /// The parts of AI that can be turned off.
 public enum AIFeature: String, CaseIterable, Codable, Sendable, Identifiable {
-    case chat, browsing, writing, tidy, connectors
+    case chat, browsing, writing, tidy, connectors, routines
     public var id: Self { self }
 
     public var title: String {
@@ -10,6 +10,7 @@ public enum AIFeature: String, CaseIterable, Codable, Sendable, Identifiable {
         case .writing: "Writing help"
         case .tidy: "Tidy tabs"
         case .connectors: "Connectors"
+        case .routines: "Routines"
         }
     }
 
@@ -20,6 +21,7 @@ public enum AIFeature: String, CaseIterable, Codable, Sendable, Identifiable {
         case .writing: "Explain or rewrite selected text"
         case .tidy: "Group loose tabs by topic"
         case .connectors: "Let chats use other apps and services you add"
+        case .routines: "Tasks AI does by itself at the times you set"
         }
     }
 

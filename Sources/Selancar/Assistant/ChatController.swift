@@ -187,8 +187,20 @@ final class ChatController {
         guard let chat = book.chatID(of: tab) else { return }
         book.detach(tab)
         presences[tab] = nil
-        if book.tabs(of: chat).isEmpty { stop(chat) }
+        // A routine goes on, as nobody has to look at it.
+        if book.tabs(of: chat).isEmpty, !ofRoutines.contains(chat) { stop(chat) }
         takeOverOwners()
+    }
+
+    /// Chats of routines. Their runs stand on the Routines page, not among the person's own chats.
+    @ObservationIgnored private var ofRoutines: Set<ChatID> = []
+
+    func keepApart(_ id: ChatID) { ofRoutines.insert(id) }
+    func isOfRoutine(_ id: ChatID) -> Bool { ofRoutines.contains(id) }
+
+    private func takeOverRecent() {
+        let recent = book.recent.map(\.id).filter { !ofRoutines.contains($0) }
+        if recentIDs != recent { recentIDs = recent }
     }
 
     private func takeOverOwners() {
@@ -197,8 +209,7 @@ final class ChatController {
                 book.chatID(of: tab.id).map { (tab.id, $0) }
             })
         if owners != next { owners = next }
-        let recent = book.recent.map(\.id)
-        if recentIDs != recent { recentIDs = recent }
+        takeOverRecent()
     }
 
     // MARK: Asking and stopping
@@ -264,8 +275,7 @@ final class ChatController {
         let isNew = models[chat.id] == nil
         book.put(chat)
         if isNew { models[chat.id] = ChatModel(chat) } else { refresh(chat.id) }
-        let recent = book.recent.map(\.id)
-        if recentIDs != recent { recentIDs = recent }
+        takeOverRecent()
     }
 
     func delete(_ id: ChatID) {
@@ -273,6 +283,7 @@ final class ChatController {
         core?.delete(id)
         book.remove(id)
         models[id] = nil
+        ofRoutines.remove(id)
         takeOverOwners()
     }
 

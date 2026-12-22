@@ -38,6 +38,10 @@ SUMMARY = """**In short:** the page is about waves that wind makes over open wat
 """
 
 SCENES = [
+    # What the editor of a routine asks.
+    ("turn the description into json", [
+        {"text": json.dumps({"title": "Surf report", "task": "Read the tides and tell me the best hour to go out.",
+                             "when": "days", "days": [1, 2, 3, 4, 5], "time": "06:30", "sites": ["127.0.0.1:8124"]})}]),
     # The person's own button, not a chat.
     ("^sort these browser tabs into groups", [{"text": json.dumps({"groups": [
         {"name": "Surf trip", "tabs": [1, 3, 5, 8]}, {"name": "New board", "tabs": [2, 6, 7]}]})}]),
@@ -54,6 +58,9 @@ SCENES = [
         {"call": "use_connector", "args": {"connector": "Connector", "tool": "add_task",
                                            "arguments": {"title": "Wax the board", "day": "Friday"}}},
         {"text": "Two tasks are open. I added **Wax the board** for Friday.", "slow": 0.04}]),
+    ("surf report", [
+        {"call": "open_page", "args": {"url": PAGES + "/tides"}}, {"call": "read_page", "args": {}},
+        {"text": "Go out at **9:40**. The tide is rising and the wind is light until noon.", "slow": 0.04}]),
     ("buy", [
         {"call": "open_page", "args": {"url": PAGES + "/shop"}}, {"call": "read_page", "args": {}},
         {"call": "click", "args": {"element": "Add to cart"}}, {"call": "read_page", "args": {}},

@@ -3,6 +3,7 @@
 
 pub mod page;
 pub mod time;
+pub mod words;
 
 use crate::broker::lock;
 use crate::chat::AiChoice;

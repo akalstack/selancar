@@ -52,7 +52,8 @@ final class PretendAI {
         _ = try await URLSession.shared.data(for: request)
     }
 
-    func will(_ steps: Step...) async throws {
+    func will(_ steps: Step...) async throws { try await will(steps) }
+    func will(_ steps: [Step]) async throws {
         try await post("/reset", [])
         try await post("/say", steps.map(\.json))
     }

@@ -105,6 +105,7 @@ final class ShellModel {
     @ObservationIgnored var closeWindow: () -> Void = {}
     @ObservationIgnored var toggleFullScreen: () -> Void = {}
     @ObservationIgnored var showLibrary: (LibraryPage) -> Void = { _ in }
+    @ObservationIgnored var showRoutines: () -> Void = {}
     /// The menu bar and the window title follow these.
     @ObservationIgnored var didChangeAI: () -> Void = {}
 
@@ -610,6 +611,7 @@ final class ShellModel {
         sources.settings = SettingsPlace.allCases.filter { $0 != .ai || !ai.features.isAllOff }
         sources.chats = chats?.recentChats.filter { $0.id != chat?.id }.map { ($0.id, $0.title) } ?? []
         sources.prompts = offeredPrompts
+        sources.offersRoutines = hasRoutines
         sources.shortcuts = look.shortcuts
         sources.usage = usage
         return CommandBar.items(query: query, mode: mode, destinations: destinations, from: sources)
@@ -641,6 +643,10 @@ final class ShellModel {
         case .runPrompt(let prompt):
             closeBar(from: origin)
             run(prompt, from: origin)
+        case .makeRoutine(let text):
+            closeBar(from: origin)
+            if view == .start { tab?.input.clear() }
+            makeRoutine(from: text)
         case .openChat(let id):
             closeBar(from: origin)
             openChat(id, from: origin)
@@ -756,6 +762,8 @@ final class ShellModel {
         case .toggleSidebar: look.tabs == .vertical
         case .toggleFullChat: view == .chat ? tab?.page != nil : view == .page && chat != nil && !isInSplit
         case .stopAnswer: chat?.isRunning == true
+        case .showRoutines, .newRoutine: hasRoutines
+        case .routineFromChat: hasRoutines && canMakeRoutineOfChat
         case .explainSelection, .rewriteSelection: canUseSelection
         case .closeOtherTabs: !otherTabs.isEmpty
         case .nextTab, .previousTab: store.tabs.tabs.count > 1
@@ -872,6 +880,9 @@ final class ShellModel {
         case .stopAnswer: stopAnswer()
         case .explainSelection: explainSelection()
         case .rewriteSelection: rewriteSelection(.clearer)
+        case .showRoutines: showRoutines()
+        case .newRoutine: makeRoutine(from: "")
+        case .routineFromChat: makeRoutineOfChat()
         }
     }
 

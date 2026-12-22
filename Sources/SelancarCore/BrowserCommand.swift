@@ -12,6 +12,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     case moveToNewWindow, sleepTab, sleepOtherTabs, clearSiteData, clearData, importData, useAIHere, checkUpdates
     case settings, setup
     case toggleAssistant, toggleFullChat, newChat, stopAnswer, explainSelection, rewriteSelection
+    case showRoutines, newRoutine, routineFromChat
 
     private var facts: (title: String, symbol: String, shortcut: Shortcut?, words: String) {
         switch self {
@@ -97,6 +98,9 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .stopAnswer: ("Stop AI", "stop.circle", Shortcut("."), "")
         case .explainSelection: ("Explain Selection with AI", "text.magnifyingglass", nil, "ai selection meaning")
         case .rewriteSelection: ("Rewrite Selection with AI", "pencil.line", nil, "ai selection improve writing")
+        case .showRoutines: ("Show Routines", "clock.arrow.circlepath", nil, "ai schedule automation repeat past runs")
+        case .newRoutine: ("New Routine…", "clock.badge.checkmark", nil, "ai schedule automation repeat every day watch page")
+        case .routineFromChat: ("Make a Routine of This Chat…", "repeat", nil, "ai schedule automation repeat task")
         }
     }
 
@@ -113,6 +117,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer: .chat
         case .explainSelection, .rewriteSelection: .writing
         case .tidyTabs: .tidy
+        case .showRoutines, .newRoutine, .routineFromChat: .routines
         default: nil
         }
     }
@@ -141,7 +146,9 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .newWindow, .newPrivateWindow, .closeWindow, .toggleFullScreen, .openCommands, .toggleSidebar, .switchSidebarSide,
             .toggleTabLayout, .toggleTabSize, .settings, .setup, .checkUpdates:
             .window
-        case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer, .explainSelection, .rewriteSelection, .useAIHere: .chat
+        case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer, .explainSelection, .rewriteSelection, .useAIHere,
+            .showRoutines, .newRoutine, .routineFromChat:
+            .chat
         }
     }
 }

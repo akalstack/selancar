@@ -88,6 +88,7 @@ final class CoreChats {
         for summary in all where appIDs[summary.id] == nil {
             let id = ChatID(summary.id)
             connect(id, summary.id)
+            if summary.routine != nil { controller.keepApart(id) }
             controller.put(
                 SelancarCore.Chat(
                     id: id, title: summary.title.isEmpty ? "Chat" : summary.title, startedAt: Self.date(summary.createdAt),
@@ -103,6 +104,37 @@ final class CoreChats {
             }
             shell.returnToChat(id, in: model)
         }
+    }
+
+    /// A run of a routine began a chat of its own.
+    private func adopt(_ core: String) -> ChatID? {
+        guard !gone.contains(core) else { return nil }
+        let id = ChatID(core)
+        connect(id, core)
+        controller.keepApart(id)
+        transcripts[id] = Transcript()
+        controller.put(
+            SelancarCore.Chat(id: id, title: "Routine", startedAt: .now, updatedAt: .now))
+        Task { await refresh(id) }
+        return id
+    }
+    /// Only a chat that works does something in the browser.
+    func meet(_ core: String) async {
+        if appIDs[core] == nil, let id = adopt(core) { transcripts[id]?.begin() }
+        // Its group of tabs needs the name.
+        if let id = appIDs[core], infos[id] == nil, controller.isOfRoutine(id) { await refresh(id) }
+    }
+
+    /// Chats that were deleted. A late word from one does not bring it back.
+    private var gone: Set<String> = []
+
+    /// The chat of a run, also when it is not on screen yet.
+    func chatOfRun(_ core: String) -> ChatID? {
+        if let id = appIDs[core] { return id }
+        guard let id = adopt(core) else { return nil }
+        // What it said so far is on the disk.
+        transcripts[id] = nil
+        return id
     }
 
     /// Reads a chat when it comes into view for the first time.
@@ -217,7 +249,8 @@ final class CoreChats {
         if let core = coreIDs[id] { center.engine?.stop(chat: core) }
     }
 
-    func stopAll() { for (id, transcript) in transcripts where transcript.isWorking { stop(id) } }
+    /// Runs of routines are not stopped by hand here. The core ends them, and knows which of them to begin again.
+    func stopAll() { for (id, transcript) in transcripts where transcript.isWorking && !controller.isOfRoutine(id) { stop(id) } }
 
     /// The person clicked or typed where AI works.
     func pause(_ core: String) {
@@ -326,6 +359,7 @@ final class CoreChats {
         infos[id] = nil
         guard let core = coreIDs.removeValue(forKey: id) else { return }
         appIDs[core] = nil
+        gone.insert(core)
         hands.forget(core)
         Task { try? await center.engine?.deleteChat(chat: core) }
     }
@@ -363,7 +397,7 @@ final class CoreChats {
     // MARK: Hearing
 
     private func heard(_ core: String, _ events: [ChatEvent]) {
-        guard let id = appIDs[core], transcripts[id] != nil else { return }
+        guard let id = appIDs[core] ?? adopt(core), transcripts[id] != nil else { return }
         var needsReading = false, isOver = false
         for event in events {
             if transcripts[id]?.apply(event) == false { needsReading = true }
@@ -375,6 +409,7 @@ final class CoreChats {
                 isOver = true
                 hands.didEnd(core)
                 controller.didEnd(id, ending)
+                if controller.isOfRoutine(id) { hands.closeTabs(ofRun: core) }
             case .question(let question): controller.didAsk(id, question)
             // The answer may be one that Settings lists.
             case .questionClosed: center.readSettings()

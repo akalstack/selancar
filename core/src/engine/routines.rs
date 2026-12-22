@@ -489,6 +489,20 @@ impl Engine {
         plan.runs_a_week()
     }
 
+    /// A draft from the person's own sentence, without an AI.
+    pub fn guess_routine(&self, text: String) -> RoutinePlan {
+        words::guess(&text)
+    }
+
+    /// What to ask an AI, so that `read_routine` understands its answer.
+    pub fn routine_question(&self, text: String) -> String {
+        words::question(&text)
+    }
+
+    pub fn read_routine(&self, answer: String) -> Result<RoutinePlan> {
+        words::read(&answer).map_err(other)
+    }
+
     pub async fn add_routine(&self, plan: RoutinePlan) -> Result<Routine> {
         self.on_disk(move |inner| {
             inner.routines_must_be_on()?;
