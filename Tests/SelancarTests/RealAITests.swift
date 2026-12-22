@@ -52,6 +52,7 @@ extension AppTests {
             do {
                 try await until("the page \(path)") {
                     page(tab)?.engine.state.isLoading == false && page(tab)?.engine.state.title != ""
+                        && shell.store.tabs[tab]?.title.isEmpty == false
                 }
             } catch {
                 Issue.record("The page: \(String(describing: page(tab)?.engine.state))")
