@@ -26,6 +26,8 @@ places = [part for part in sys.argv[1:] if not part.startswith("--")]
 pictures = Path(places[0]) if places else None
 work = Path(tempfile.mkdtemp(prefix="selancar-update-"))
 site = work / "site"
+if pictures:
+    pictures.mkdir(parents=True, exist_ok=True)
 requests, failures = [], []
 mode = "whole"
 
@@ -153,19 +155,20 @@ def first_day():
     fresh(has_seen_setup=False)
     library = work / "library"
     run(sys.executable, "Tools/demo/browsers.py", library)
-    arc = f"wait:1.6;{picture('day-1-import.png')}bring:Arc;wait:2.5;{picture('day-2-arc.png')}"
-    rest = "".join(f"enter;wait:1.2;{picture(f'day-{3 + n}-setup.png')}" for n in range(3))
-    look = f"enter;wait:1.5;{picture('day-6-window.png')}open:{address}/page/first;wait:1.5;{picture('day-7-page.png')}"
-    said = play(arc + rest + look + f"updateWait:40;wait:0.8;{picture('day-8-update.png')}updateNow;wait:20", 120,
+    arc = f"wait:1.6;{picture('day-1-welcome.png')}enter;wait:1.2;bring:Arc;wait:0.8;{picture('day-2-arc.png')}"
+    rest = "".join(f"enter;wait:1.2;{picture(f'day-{3 + n}-setup.png')}" for n in range(4))
+    look = f"enter;wait:1.5;{picture('day-7-window.png')}open:{address}/page/first;wait:1.5;{picture('day-8-page.png')}"
+    said = play(arc + rest + look + f"updateWait:40;wait:0.8;{picture('day-9-update.png')}updateNow;wait:20", 120,
                 "--setup", "--browsers", library)
     check("a new person gets the update too", until(lambda: version(app) == "0.2.0", 20) and until(processes, 20), said)
     time.sleep(3)
     saved = (LEFT[0] / "session.json").read_text().replace("\\/", "/")
     check("the page is back", f"{address}/page/first" in saved, saved[:300])
-    check("the groups from Arc are back", len(json.loads(saved)) > 0 and "groups" in saved and "Work" in saved, saved[:300])
-    stop()
-    said = play(f"wait:2;{picture('day-9-after.png')}quit", 30)
-    check("setup does not come again", run("defaults", "read", ID, "hasSeenSetup") == "1")
+    check("the groups from Arc are back", len(json.loads(saved)) > 0 and "Work" in saved and "Weekend" in saved, saved[:300])
+    run("osascript", "-e", f'quit app id "{ID}"')
+    until(lambda: not processes(), 10)
+    said = play(f"wait:2;{picture('day-10-after.png')}quit", 30)
+    check("setup does not come again", subprocess.run(["defaults", "read", ID, "hasSeenSetup"], capture_output=True, text=True).stdout.strip() == "1")
 
 
 def is_whole():
@@ -201,8 +204,6 @@ try:
     print("A becomes B by itself")
     fresh()
     pages = f"open:{address}/page/one;wait:1;open:{address}/page/two;wait:1;restore:new;"
-    if pictures:
-        pictures.mkdir(parents=True, exist_ok=True)
     said = play(pages + "updateWait:40;wait:0.5;look:dark;wait:0.6;" + picture("update-ready-dark.png") + "look:light;wait:0.6;"
                 + picture("update-ready-light.png") + "options:updates;wait:1;" + picture("update-settings-window.png").replace(
                     "shot:", "shotSettings:") + "updateNow;wait:20", 90)

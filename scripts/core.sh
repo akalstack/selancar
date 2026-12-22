@@ -10,9 +10,6 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-# Fetches Sparkle once. By itself, SwiftPM would look for a GitHub login in the Keychain first, and wait for an answer.
-[ -d .build/artifacts/selancar/Sparkle ] || [ "${1:-}" = "--check" ] || swift package --disable-keychain resolve
-
 rust="$(git config selancar.rust 2>/dev/null || true)"
 if [ -n "$rust" ] && [ -d "$rust/cargo" ]; then
   export RUSTUP_HOME="$rust/rustup" CARGO_HOME="$rust/cargo" PATH="$rust/cargo/bin:$PATH"
@@ -30,10 +27,17 @@ made=core/SelancarAI/SelancarAIFFI.xcframework
 swift=core/SelancarAI/Sources/SelancarAI/SelancarAI.swift
 stamp=$made/built-from
 
+# Fetches Sparkle once, after the core: the package cannot be read without it. By itself, SwiftPM would look for a GitHub
+# login in the Keychain first, and wait for an answer.
+finish() {
+  [ -d .build/artifacts/selancar/Sparkle ] || swift package --disable-keychain resolve
+  exit 0
+}
+
 source="$(cat core/Cargo.toml core/Cargo.lock core/uniffi.toml core/scripts/build-apple.sh $(find core/src -type f | LC_ALL=C sort) | shasum -a 256 | cut -c1-24)"
 if [ -f "$swift" ] && [ -f "$stamp" ]; then
   case "$(cat "$stamp")" in
-    "$source universal" | "$source $flavor") exit 0 ;;
+    "$source universal" | "$source $flavor") finish ;;
   esac
 fi
 
@@ -42,7 +46,7 @@ if [ -n "$rust" ] && [ -d "$kept" ]; then
   rm -rf "$made"
   cp -Rc "$kept/SelancarAIFFI.xcframework" "$made"
   cp "$kept/SelancarAI.swift" "$swift"
-  exit 0
+  finish
 fi
 
 command -v cargo >/dev/null || {
@@ -61,3 +65,4 @@ if [ -n "$rust" ]; then
   cp -Rc "$made" "$swift" "$kept.new/"
   rm -rf "$kept"; mv "$kept.new" "$kept"
 fi
+finish
