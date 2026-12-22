@@ -18,8 +18,8 @@ final class SetupModel {
     let browsers = InstalledBrowser.all()
     private(set) var browser: InstalledBrowser?
     /// The people who use that browser. Only shown when there are several.
-    private(set) var profiles: [ChromiumBrowser.Profile] = []
-    var profile: ChromiumBrowser.Profile?
+    private(set) var profiles: [OtherBrowser.Profile] = []
+    var profile: OtherBrowser.Profile?
     var brings = Set(ImportKind.allCases)
     let importer: Importer
     /// Opened from Settings or the menu, for this step alone.
@@ -42,14 +42,33 @@ final class SetupModel {
         browser = next
         profiles = []
         profile = nil
+        needsFile = false
         importer.reset()
-        guard let chromium = next?.chromium else { return }
+        look()
+    }
+
+    /// Its data cannot be read, so the browser saves a file and the person chooses it.
+    private(set) var needsFile = false
+
+    /// Also when the person comes back from System Settings, where they may have opened Safari's files.
+    func look() {
+        guard let next = browser, importer.state != .working else { return }
         Task {
-            let found = await Importer.profiles(of: chromium)
+            let isLocked = await Importer.isLocked(next.source)
+            let found = isLocked ? [] : await Importer.profiles(of: next.source)
             guard browser == next else { return }
-            withAnimation(shell.motion.morph(.setupStep)) { profiles = found }
-            profile = found.first
+            withAnimation(shell.motion.morph(.setupStep)) {
+                profiles = found
+                needsFile = found.isEmpty
+            }
+            if !found.contains(where: { $0 == profile }) { profile = found.first }
         }
+    }
+
+    /// Where the person can let Selancar read Safari's files.
+    func openPrivacySettings() {
+        let place = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
+        if let url = URL(string: place) { NSWorkspace.shared.open(url) }
     }
 
     private func move(to next: Step) {
@@ -97,10 +116,10 @@ final class SetupModel {
     /// Reads them right here, or lets the person choose the file their browser saved.
     private func bring() {
         guard importer.state != .working else { return }
-        guard let chromium = browser?.chromium else { return chooseFile() }
-        guard let profile, !brings.isEmpty else { return skip() }
+        if needsFile { return chooseFile() }
+        guard let browser, let profile, !brings.isEmpty else { return skip() }
         Task {
-            await importer.run(chromium, profile, brings)
+            await importer.run(browser.source, profile, brings)
             celebrate()
         }
     }
@@ -111,6 +130,10 @@ final class SetupModel {
         panel.message = "Choose the file your other browser saved."
         panel.prompt = "Import"
         guard panel.runModal() == .OK, let file = panel.url else { return }
+        bring(file)
+    }
+
+    func bring(_ file: URL) {
         Task {
             await importer.run(file)
             celebrate()

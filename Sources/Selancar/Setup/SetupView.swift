@@ -150,7 +150,8 @@ private struct Buttons: View {
         case .bring:
             model.hasImported
                 ? (model.isSingle ? "Done" : "Continue")
-                : model.importer.state == .working ? "Importing…" : model.browser?.chromium == nil ? "Choose File…" : "Import"
+                : model.importer.state == .working
+                    ? "Importing…" : model.needsFile || model.browser == nil ? "Choose File…" : "Import"
         case .ready: "Start browsing"
         default: "Continue"
         }
@@ -263,6 +264,14 @@ private struct BringStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             StepText(title: title, detail: detail)
+            if model.hasImported, model.importer.leftover != nil {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("The file from your browser also holds your passwords, and anyone who opens it can read them.")
+                        .font(.system(size: 13)).foregroundStyle(Theme.ink).lineSpacing(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    QuietButton(title: "Move File to Trash") { model.importer.throwAway() }
+                }
+            }
             if !model.hasImported {
                 FadingScroll {
                     VStack(alignment: .leading, spacing: 6) {
@@ -284,6 +293,9 @@ private struct BringStep: View {
                 .disabled(model.importer.state == .working)
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            if model.needsFile { model.look() }
+        }
     }
 
     private var title: String { model.hasImported ? "Your things are here" : "Bring your things" }
@@ -296,15 +308,23 @@ private struct BringStep: View {
     /// What to bring, or how to get a file.
     @ViewBuilder private func more(_ browser: InstalledBrowser) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            if browser.chromium == nil {
+            if model.needsFile {
                 Text(browser.guide).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
+                if browser.source == .safari {
+                    Text("For open tabs too, allow Selancar under Full Disk Access and open it again.")
+                        .font(.system(size: 12)).foregroundStyle(Theme.quiet).lineSpacing(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Open System Settings") { model.openPrivacySettings() }
+                        .buttonStyle(PressStyle(scale: 0.96))
+                        .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.accent)
+                }
             } else {
                 if model.profiles.count > 1 {
                     HStack(spacing: 8) {
                         Text("Profile").font(.system(size: 12)).foregroundStyle(Theme.quiet)
                         Picker("Profile", selection: Bindable(model).profile) {
-                            ForEach(model.profiles) { Text($0.name).tag(ChromiumBrowser.Profile?.some($0)) }
+                            ForEach(model.profiles) { Text($0.name).tag(OtherBrowser.Profile?.some($0)) }
                         }
                         .labelsHidden().controlSize(.small).fixedSize()
                     }

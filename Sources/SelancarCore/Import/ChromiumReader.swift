@@ -1,68 +1,5 @@
 import Foundation
 
-/// A browser whose data Selancar can read by itself: Chrome and what is built on the same code.
-public struct ChromiumBrowser: Equatable, Sendable, Identifiable {
-    public var id: String
-    public var name: String
-    /// Below "Application Support".
-    var folder: String
-    /// Opera keeps its one profile right there.
-    var hasProfiles = true
-
-    public static let all = [
-        ChromiumBrowser(id: "com.google.Chrome", name: "Chrome", folder: "Google/Chrome"),
-        ChromiumBrowser(id: "com.microsoft.edgemac", name: "Edge", folder: "Microsoft Edge"),
-        ChromiumBrowser(id: "com.brave.Browser", name: "Brave", folder: "BraveSoftware/Brave-Browser"),
-        ChromiumBrowser(id: "com.vivaldi.Vivaldi", name: "Vivaldi", folder: "Vivaldi"),
-        ChromiumBrowser(id: "com.operasoftware.Opera", name: "Opera", folder: "com.operasoftware.Opera", hasProfiles: false),
-    ]
-
-    /// Someone's part of that browser.
-    public struct Profile: Hashable, Sendable, Identifiable, Codable {
-        /// The name of its folder.
-        public var id: String
-        public var name: String
-    }
-
-    func userData(in support: URL) -> URL { support.appending(path: folder, directoryHint: .isDirectory) }
-
-    public func folder(of profile: Profile, in support: URL) -> URL {
-        hasProfiles ? userData(in: support).appending(path: profile.id, directoryHint: .isDirectory) : userData(in: support)
-    }
-
-    /// The people of that browser, the one used last first. Only their names are read.
-    /// - Parameter support: The folder "Application Support". Tests use one with made-up data.
-    public func profiles(in support: URL) -> [Profile] {
-        let root = userData(in: support)
-        guard hasProfiles else {
-            return FileManager.default.fileExists(atPath: root.path) ? [Profile(id: "", name: name)] : []
-        }
-        guard let data = try? Data(contentsOf: root.appending(path: "Local State")),
-            let state = try? JSONDecoder().decode(LocalState.self, from: data)
-        else { return [] }
-        let known = state.profile.info_cache.filter { entry in
-            // The name comes from a file, so it must not lead anywhere else.
-            !entry.key.contains("/") && entry.key != ".."
-                && FileManager.default.fileExists(atPath: root.appending(path: entry.key).path)
-        }
-        return known.map { Profile(id: $0.key, name: $0.value.name ?? $0.key) }.sorted {
-            if ($0.id == state.profile.last_used) != ($1.id == state.profile.last_used) {
-                return $0.id == state.profile.last_used
-            }
-            return $0.name.localizedStandardCompare($1.name) == .orderedAscending
-        }
-    }
-
-    private struct LocalState: Decodable {
-        struct Entry: Decodable { var name: String? }
-        struct Profiles: Decodable {
-            var info_cache: [String: Entry]
-            var last_used: String?
-        }
-        var profile: Profiles
-    }
-}
-
 /// Where an update continues. Only numbers and names Chrome gave its own entries, no addresses.
 public struct ImportCursor: Equatable, Sendable, Codable {
     /// Chrome numbers its visits.
@@ -81,6 +18,33 @@ public struct ChromiumReader: Sendable {
     /// - Parameter folder: Such as ".../Google/Chrome/Default".
     public init(folder: URL) { self.folder = folder }
 
+    /// The one used last first.
+    static func profiles(in root: URL) -> [OtherBrowser.Profile] {
+        guard let data = try? Data(contentsOf: root.appending(path: "Local State")),
+            let state = try? JSONDecoder().decode(LocalState.self, from: data)
+        else { return [] }
+        let known = state.profile.info_cache.filter { entry in
+            // The name comes from a file, so it must not lead anywhere else.
+            !entry.key.contains("/") && entry.key != ".."
+                && FileManager.default.fileExists(atPath: root.appending(path: entry.key).path)
+        }
+        return known.map { OtherBrowser.Profile(id: $0.key, name: $0.value.name ?? $0.key) }.sorted {
+            if ($0.id == state.profile.last_used) != ($1.id == state.profile.last_used) {
+                return $0.id == state.profile.last_used
+            }
+            return $0.name.localizedStandardCompare($1.name) == .orderedAscending
+        }
+    }
+
+    private struct LocalState: Decodable {
+        struct Entry: Decodable { var name: String? }
+        struct Profiles: Decodable {
+            var info_cache: [String: Entry]
+            var last_used: String?
+        }
+        var profile: Profiles
+    }
+
     /// Slow. Never call it on the main thread.
     /// - Parameter cursor: What was brought before. Moves on to the newest.
     public func read(_ kinds: Set<ImportKind>, after cursor: inout ImportCursor) -> ImportedData {
@@ -97,10 +61,11 @@ public struct ChromiumReader: Sendable {
             data.groups = session?.groups ?? [:]
             if session == nil { data.problems.append("The open tabs could not be read.") }
         }
-        let pages = data.tabs.map(\.url) + data.bookmarks.flatMap(\.pages).prefix(600).compactMap(\.url)
-        data.icons = (try? icons(for: pages)) ?? [:]
+        data.icons = icons(of: data)
         return data
     }
+
+    func icons(of data: ImportedData) -> [String: Data] { (try? icons(for: data.pagesInView)) ?? [:] }
 
     // MARK: Bookmarks
 
@@ -156,7 +121,7 @@ public struct ChromiumReader: Sendable {
     // MARK: History
 
     private func history(_ cursor: inout ImportCursor) throws -> [HistoryEntry] {
-        try withCopy(of: "History") { database in
+        try Database.withCopy(of: folder.appending(path: "History")) { database in
             let newest = try database.rows("SELECT MAX(id) FROM visits").first?.first?.number ?? 0
             // Chrome began again from one: its history was replaced.
             let start = newest < cursor.visit ? 0 : cursor.visit
@@ -206,7 +171,7 @@ public struct ChromiumReader: Sendable {
         var wanted: [String: URL] = [:]
         for page in pages where wanted[page.siteName] == nil { wanted[page.siteName] = page }
         guard !wanted.isEmpty else { return [:] }
-        return try withCopy(of: "Favicons") { database in
+        return try Database.withCopy(of: folder.appending(path: "Favicons")) { database in
             var icons: [String: Data] = [:]
             for (site, page) in wanted {
                 let row = try database.rows(
@@ -220,21 +185,5 @@ public struct ChromiumReader: Sendable {
             }
             return icons
         } ?? [:]
-    }
-
-    /// Nil when there is no such file.
-    private func withCopy<Result>(of name: String, _ body: (Database) throws -> Result) throws -> Result? {
-        let files = FileManager.default
-        let original = folder.appending(path: name)
-        guard files.fileExists(atPath: original.path) else { return nil }
-        let place = files.temporaryDirectory.appending(path: "selancar-import-\(UUID().uuidString)", directoryHint: .isDirectory)
-        // Only this person may read it, and it is gone right after.
-        try files.createDirectory(at: place, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        defer { try? files.removeItem(at: place) }
-        for ending in ["", "-wal", "-journal"] {
-            let source = folder.appending(path: name + ending)
-            if files.fileExists(atPath: source.path) { try files.copyItem(at: source, to: place.appending(path: name + ending)) }
-        }
-        return try body(Database(path: place.appending(path: name).path))
     }
 }

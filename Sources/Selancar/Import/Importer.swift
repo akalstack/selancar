@@ -17,6 +17,8 @@ final class Importer {
     private(set) var state = State.ready
     /// Names of what came, for the small picture of setup.
     private(set) var names: [String] = []
+    /// The file it came from, when it also holds passwords. The person can throw it away.
+    private(set) var leftover: URL?
 
     init(space: Space, store: BrowserStore) {
         self.space = space
@@ -25,11 +27,10 @@ final class Importer {
 
     func reset() { if state != .working { state = .ready } }
 
-    func run(_ browser: ChromiumBrowser, _ profile: ChromiumBrowser.Profile, _ kinds: Set<ImportKind>) async {
+    func run(_ browser: OtherBrowser, _ profile: OtherBrowser.Profile, _ kinds: Set<ImportKind>) async {
         guard state != .working else { return }
         state = .working
-        let folder = browser.folder(of: profile, in: AppFolders.otherBrowsers)
-        let (data, _) = await Self.read(folder, kinds, after: ImportCursor())
+        let (data, _) = await Self.read(browser, profile, kinds, after: ImportCursor())
         await take(data)
     }
 
@@ -37,11 +38,21 @@ final class Importer {
         guard state != .working else { return }
         state = .working
         switch await Self.read(file) {
-        case .success(let data): await take(data)
+        case .success(let data):
+            await take(data)
+            if await Self.holdsPasswords(file) { leftover = file }
         case .failure(.passwords):
             state = .problem("This file holds passwords. They come later, with a safe place to keep them.")
         case .failure(.notKnown):
-            state = .problem("There are no bookmarks or history in this file. A zip file has to be opened first.")
+            state = .problem("There are no bookmarks or history in this file.")
+        }
+    }
+
+    /// To the Trash, so a mistake can be taken back.
+    func throwAway() {
+        guard let file = leftover else { return }
+        NSWorkspace.shared.recycle([file]) { _, error in
+            Task { @MainActor in if error == nil { self.leftover = nil } }
         }
     }
 
@@ -54,20 +65,28 @@ final class Importer {
         names = Array(
             (data.tabs.map(\.title) + data.bookmarks.flatMap(\.pages).map(\.displayTitle)).filter { !$0.isEmpty }.prefix(4))
         let text = ImportedData.summary(bookmarks: result.bookmarks, history: result.history, tabs: tabs)
-        state = .done(result.bookmarks + result.history + tabs == 0 ? "You already had everything" : text)
+        let what = result.bookmarks + result.history + tabs == 0 ? "You already had everything" : text
+        // What could not be read is said too, or the person looks for it later.
+        state = .done(([what] + data.problems.map { String($0.dropLast()) }).joined(separator: ". "))
     }
 
-    @concurrent static func profiles(of browser: ChromiumBrowser) async -> [ChromiumBrowser.Profile] {
+    @concurrent static func profiles(of browser: OtherBrowser) async -> [OtherBrowser.Profile] {
         await browser.profiles(in: AppFolders.otherBrowsers)
     }
 
-    @concurrent static func read(_ folder: URL, _ kinds: Set<ImportKind>, after cursor: ImportCursor) async -> (
-        ImportedData, ImportCursor
-    ) {
+    @concurrent static func isLocked(_ browser: OtherBrowser) async -> Bool {
+        await browser.isLocked(in: AppFolders.otherBrowsers)
+    }
+
+    @concurrent static func read(
+        _ browser: OtherBrowser, _ profile: OtherBrowser.Profile, _ kinds: Set<ImportKind>, after cursor: ImportCursor
+    ) async -> (ImportedData, ImportCursor) {
         var cursor = cursor
-        let data = ChromiumReader(folder: folder).read(kinds, after: &cursor)
+        let data = await browser.read(profile, kinds, after: &cursor, in: AppFolders.otherBrowsers)
         return (data, cursor)
     }
+
+    @concurrent private static func holdsPasswords(_ file: URL) async -> Bool { ExportedFiles.holdsPasswords(file) }
 
     @concurrent private static func read(_ file: URL) async -> Result<ImportedData, ExportedFiles.Problem> {
         do { return .success(try ExportedFiles.read(file)) } catch {
@@ -89,25 +108,21 @@ extension Space {
 
 /// A browser to import from. macOS says which ones are installed.
 struct InstalledBrowser: Identifiable, Equatable {
-    let id: String
+    let source: OtherBrowser
     let name: String
     let icon: NSImage
-    /// Nil when it keeps its data in a way of its own. Then the person exports a file there.
-    var chromium: ChromiumBrowser? { ChromiumBrowser.all.first { $0.id == id } }
+    var id: String { source.id }
 
-    private static let known =
-        ChromiumBrowser.all.map(\.id) + [
-            "com.apple.Safari", "org.mozilla.firefox", "company.thebrowser.Browser", "company.thebrowser.dia",
-            "app.zen-browser.zen",
-        ]
-
-    /// How to get a file out of it.
+    /// How to get a file out of it, for when its data cannot be read.
     var guide: String {
         switch id {
-        case "com.apple.Safari": "In Safari, choose File, then Export Browsing Data to File. Then choose that file here."
+        case "com.apple.Safari":
+            "macOS keeps Safari's files closed to other apps. In Safari, choose File > Export Browsing Data to File. "
+                + "Then choose that file here. Its passwords are not opened."
         case "org.mozilla.firefox", "app.zen-browser.zen":
-            "In \(name), open Manage Bookmarks, then Import and Backup, then Export Bookmarks to HTML. Then choose that file here."
-        default: "Export your bookmarks there as an HTML file. Then choose that file here."
+            "Nothing was found. In \(name), open Manage Bookmarks, then Import and Backup, then Export Bookmarks to HTML. "
+                + "Then choose that file here."
+        default: "Nothing was found. Export your bookmarks there as an HTML file. Then choose that file here."
         }
     }
 
@@ -115,16 +130,21 @@ struct InstalledBrowser: Identifiable, Equatable {
     static func all() -> [InstalledBrowser] {
         let workspace = NSWorkspace.shared
         if LaunchOptions.browsersFolder != nil {
-            return ChromiumBrowser.all.filter { !$0.profiles(in: AppFolders.otherBrowsers).isEmpty }.map {
-                InstalledBrowser(id: $0.id, name: $0.name, icon: NSImage(named: NSImage.networkName) ?? NSImage())
-            } + [InstalledBrowser(id: "com.apple.Safari", name: "Safari", icon: NSImage(named: NSImage.networkName) ?? NSImage())]
+            return OtherBrowser.all.filter { !$0.profiles(in: AppFolders.otherBrowsers).isEmpty }.map { browser in
+                let app = workspace.urlForApplication(withBundleIdentifier: browser.id)
+                let icon = app.map { workspace.icon(forFile: $0.path) } ?? NSImage(named: NSImage.networkName) ?? NSImage()
+                return InstalledBrowser(source: browser, name: browser.name, icon: icon)
+            }
         }
         let usual = workspace.urlForApplication(toOpen: URL(string: "https://example.com")!)
-        let found = known.compactMap { id in workspace.urlForApplication(withBundleIdentifier: id).map { (id, $0) } }
-        return (found.filter { $0.1 == usual } + found.filter { $0.1 != usual }).map { id, url in
+        let found = OtherBrowser.all.compactMap { browser in
+            workspace.urlForApplication(withBundleIdentifier: browser.id).map { (browser, $0) }
+        }
+        return (found.filter { $0.1 == usual } + found.filter { $0.1 != usual }).map { browser, url in
             let name = FileManager.default.displayName(atPath: url.path)
             return InstalledBrowser(
-                id: id, name: name.hasSuffix(".app") ? String(name.dropLast(4)) : name, icon: workspace.icon(forFile: url.path))
+                source: browser, name: name.hasSuffix(".app") ? String(name.dropLast(4)) : name,
+                icon: workspace.icon(forFile: url.path))
         }
     }
 }

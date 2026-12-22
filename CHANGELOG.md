@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Stage 3A: toward the public beta.
+
+- Import from Safari, Firefox, Arc, Dia and Zen, in the same screens as Chrome. Favorites of Arc become Apps, and its spaces become groups. Safari's files are closed to other apps, so Safari saves a file and Selancar reads it, without opening the passwords in it
+
 Stage 2D: App actions and saved prompts.
 
 - Gmail, Outlook, Google Calendar, GitHub, Notion and Slack come with ready prompts, such as **Summarize unread mail** or **Draft a reply**. They show in the chat beside the page and in the command bar, and only run when you choose them

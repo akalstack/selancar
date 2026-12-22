@@ -1,6 +1,7 @@
 import AppKit
 import SelancarCore
 import SelancarEngine
+import SwiftUI
 
 /// Plays a list of steps in the real window and takes pictures of it.
 ///
@@ -175,6 +176,11 @@ enum Rehearsal {
             guard let picture = await shell.store.activePage?.engine.snapshot() else { return print("no picture") }
             try? NSBitmapImageRep(cgImage: picture).representation(using: .png, properties: [:])?.write(to: URL(filePath: value))
         case "import": shell.openImport()
+        // In setup: "bring:Safari" chooses it, "bringfile:/tmp/export.zip" stands for the file panel.
+        case "bring":
+            guard let setup = (window as? BrowserWindow)?.setup else { return print("no setup") }
+            withAnimation(shell.motion.morph(.setupStep)) { setup.choose(setup.browsers.first { $0.name == value }) }
+        case "bringfile": (window as? BrowserWindow)?.setup?.bring(URL(filePath: value))
         // Keeps up with the first profile of Chrome, or looks for news when it does already.
         case "follow":
             guard let follower = shell.windows?.follower else { return }

@@ -10,22 +10,30 @@ public struct ImportedData: Equatable, Sendable {
         public var group: Int?
         /// The one that was in view.
         public var isActive: Bool
+        /// Pinned with an address to go back to, such as a favorite of Arc.
+        public var isApp: Bool
 
-        public init(url: URL, title: String, isPinned: Bool = false, group: Int? = nil, isActive: Bool = false) {
+        public init(
+            url: URL, title: String, isPinned: Bool = false, group: Int? = nil, isActive: Bool = false, isApp: Bool = false
+        ) {
             self.url = url
             self.title = title
             self.isPinned = isPinned
             self.group = group
             self.isActive = isActive
+            self.isApp = isApp
         }
     }
 
     public struct Group: Equatable, Sendable {
         public var name: String
-        public var color: TabGroup.Color
-        public init(name: String, color: TabGroup.Color) {
+        /// Nil takes one that is free.
+        public var color: TabGroup.Color?
+        public var isFolded: Bool
+        public init(name: String, color: TabGroup.Color? = nil, isFolded: Bool = false) {
             self.name = name
             self.color = color
+            self.isFolded = isFolded
         }
     }
 
@@ -70,15 +78,23 @@ extension TabList {
     public mutating func add(_ imported: ImportedData, at now: Date = .now) -> [TabID] {
         var known = Set(tabs.compactMap(\.url))
         var ids: [TabID] = [], pinned: [TabID] = [], members: [Int: [TabID]] = [:]
+        var apps: [(TabID, URL)] = []
         for tab in imported.tabs where known.insert(tab.url).inserted {
             let id = open(url: tab.url, title: tab.title, activate: false, at: now)
             ids.append(id)
-            if tab.isPinned { pinned.append(id) } else if let group = tab.group { members[group, default: []].append(id) }
+            if tab.isApp { apps.append((id, tab.url)) }
+            if tab.isApp || tab.isPinned {
+                pinned.append(id)
+            } else if let group = tab.group {
+                members[group, default: []].append(id)
+            }
         }
         setPinned(true, pinned)
+        for (id, home) in apps { setHome(home, id) }
         for (number, tabs) in members.sorted(by: { $0.key < $1.key }) {
             let look = imported.groups[number]
-            group(tabs, name: look?.name ?? "", color: look?.color)
+            guard let id = group(tabs, name: look?.name ?? "", color: look?.color) else { continue }
+            if look?.isFolded == true { setFolded(true, id) }
         }
         return ids
     }

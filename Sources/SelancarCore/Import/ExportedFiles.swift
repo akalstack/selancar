@@ -10,15 +10,43 @@ public enum ExportedFiles {
         var isFolder: ObjCBool = false
         guard FileManager.default.fileExists(atPath: file.path, isDirectory: &isFolder) else { throw Problem.notKnown }
         guard isFolder.boolValue else { return try read(Data(contentsOf: file), name: file.lastPathComponent) }
-        var all = ImportedData()
         let names = try FileManager.default.contentsOfDirectory(atPath: file.path).sorted()
-        for name in names where !name.hasPrefix(".") {
-            guard let part = try? read(file.appending(path: name)) else { continue }
+        return try gather(names.filter { !$0.hasPrefix(".") }.map { name in { try read(file.appending(path: name)) } })
+    }
+
+    private static func gather(_ parts: [() throws -> ImportedData]) throws -> ImportedData {
+        var all = ImportedData()
+        for part in parts {
+            guard let part = try? part() else { continue }
             all.bookmarks += part.bookmarks
             all.history += part.history
         }
         if all.isEmpty { throw Problem.notKnown }
         return all
+    }
+
+    /// Safari puts everything into one zip file. Its passwords are in there too, and are not opened.
+    private static func unzip(_ data: Data) throws -> ImportedData {
+        guard let zip = ZipFile(data) else { throw Problem.notKnown }
+        let wanted = zip.entries.filter { entry in
+            ["html", "json"].contains((entry.name as NSString).pathExtension.lowercased())
+                && !entry.name.hasPrefix("__MACOSX")
+        }
+        return try gather(
+            wanted.map { entry in
+                {
+                    guard let content = zip.content(of: entry) else { throw Problem.notKnown }
+                    return try read(content, name: entry.name)
+                }
+            })
+    }
+
+    /// Whether passwords lie in there too, readable by anyone who finds the file. Only names are looked at.
+    public static func holdsPasswords(_ file: URL) -> Bool {
+        let names =
+            (try? FileManager.default.contentsOfDirectory(atPath: file.path))
+            ?? (try? Data(contentsOf: file, options: .mappedIfSafe)).flatMap(ZipFile.init)?.entries.map(\.name) ?? []
+        return names.contains { $0.lowercased().hasSuffix(".csv") }
     }
 
     static func read(_ data: Data, name: String) throws -> ImportedData {
@@ -30,6 +58,7 @@ public enum ExportedFiles {
             guard text.prefix(600).localizedCaseInsensitiveContains("NETSCAPE-Bookmark-file") else { throw Problem.notKnown }
             result.bookmarks = bookmarks(text)
         case "json": result.history = try history(data)
+        case "zip": return try unzip(data)
         // Passwords wait for the engine that keeps them. They are not even read.
         case "csv": throw Problem.passwords
         default: throw Problem.notKnown
@@ -114,7 +143,8 @@ public enum ExportedFiles {
             var url: String
             var title: String?
             var time_usec: Double?
-            var visit_count: Int?
+            /// The name Apple describes.
+            var visits_count: Int?
         }
         var history: [Page]
     }
@@ -124,7 +154,7 @@ public enum ExportedFiles {
         return pages.compactMap { page in
             guard let url = URL(string: page.url), History.remembers(url) else { return nil }
             return HistoryEntry(
-                url: url, title: page.title ?? "", visits: page.visit_count ?? 1,
+                url: url, title: page.title ?? "", visits: page.visits_count ?? 1,
                 last: Date(timeIntervalSince1970: (page.time_usec ?? 0) / 1_000_000))
         }
     }

@@ -40,6 +40,22 @@ final class Database {
 
     deinit { sqlite3_close_v2(handle) }
 
+    /// Opens a copy of a database another app may be using. Nothing of the original is changed.
+    /// - Returns: Nil when there is no such file.
+    static func withCopy<Result>(of original: URL, _ body: (Database) throws -> Result) throws -> Result? {
+        let files = FileManager.default
+        guard files.fileExists(atPath: original.path) else { return nil }
+        let place = files.temporaryDirectory.appending(path: "selancar-import-\(UUID().uuidString)", directoryHint: .isDirectory)
+        // Only this person may read it, and it is gone right after.
+        try files.createDirectory(at: place, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        defer { try? files.removeItem(at: place) }
+        let copy = place.appending(path: "copy")
+        for ending in ["", "-wal", "-journal"] where files.fileExists(atPath: original.path + ending) {
+            try files.copyItem(atPath: original.path + ending, toPath: copy.path + ending)
+        }
+        return try body(Database(path: copy.path))
+    }
+
     /// How many rows the last change touched.
     var changes: Int { Int(sqlite3_changes(handle)) }
 

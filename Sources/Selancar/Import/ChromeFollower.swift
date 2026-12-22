@@ -8,14 +8,14 @@ import SwiftUI
 final class ChromeFollower {
     nonisolated struct Following: Codable, Equatable, Sendable {
         /// Someone's part of Chrome.
-        var source: ChromiumBrowser.Profile
+        var source: OtherBrowser.Profile
         /// Where it goes.
         var target: Profile.ID
         var cursor = ImportCursor()
         var last: Date?
     }
 
-    static let browser = ChromiumBrowser.all[0]
+    static let browser = OtherBrowser.chrome
     private(set) var following: Following?
     private(set) var isUpdating = false
     @ObservationIgnored private let file = SavedFile<Following?>(AppFolders.root.appending(path: "chrome.json"))
@@ -36,7 +36,7 @@ final class ChromeFollower {
         }
     }
 
-    func follow(_ source: ChromiumBrowser.Profile, into target: Profile.ID) {
+    func follow(_ source: OtherBrowser.Profile, into target: Profile.ID) {
         following = Following(source: source, target: target)
         file.save(following)
         Task { await update() }
@@ -52,8 +52,7 @@ final class ChromeFollower {
         guard let profile = center.profiles[now.target] else { return stop() }
         isUpdating = true
         defer { isUpdating = false }
-        let folder = Self.browser.folder(of: now.source, in: AppFolders.otherBrowsers)
-        let (data, cursor) = await Importer.read(folder, [.bookmarks, .history], after: now.cursor)
+        let (data, cursor) = await Importer.read(Self.browser, now.source, [.bookmarks, .history], after: now.cursor)
         // Turned off, or changed to another one, in the meantime.
         guard following?.source == now.source, following?.target == now.target else { return }
         _ = await center.space(of: profile).take(data)

@@ -19,11 +19,11 @@ enum AppFolders {
             path: id.value.uuidString, directoryHint: .isDirectory)
     }
 
-    /// Where other browsers keep their data. Only looked at when the person imports. Tests never see the real one.
+    /// The folder "Library", where other browsers keep their data. Only looked at when the person imports. Tests never see the real one.
     static var otherBrowsers: URL {
         if let folder = LaunchOptions.browsersFolder { return folder }
         return usesScratch || LaunchOptions.dataFolder != nil
-            ? scratch.appending(path: "Browsers", directoryHint: .isDirectory) : .applicationSupportDirectory
+            ? scratch.appending(path: "Browsers", directoryHint: .isDirectory) : .libraryDirectory
     }
 
     static var downloads: URL {

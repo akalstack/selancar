@@ -3,17 +3,23 @@
     python3 Tools/demo/browsers.py /tmp/browsers
     .build/debug/Selancar --data /tmp/selancar --browsers /tmp/browsers --setup
 
+It holds Chrome, Safari, Firefox, Arc and Dia, in a copy of the folder "Library". Safari can be read there, as if Full Disk
+Access was given. With "locked" at the end it cannot, and "Safari Export.zip" is what Safari saves for others.
+
 Run it again with "more" at the end to add a bookmark and a visit, for "Keep up to date from Chrome".
 """
 import json
+import plistlib
 import sqlite3
 import struct
 import sys
 import time
+import zipfile
 from pathlib import Path
 
 root = Path(sys.argv[1])
-chrome = root / "Google/Chrome"
+support = root / "Application Support"
+chrome = support / "Google/Chrome"
 profile = chrome / "Profile 1"
 now = time.time()
 
@@ -40,7 +46,7 @@ def bookmarks(extra):
         "bookmark_bar": folder("Bookmarks bar", *bar), "other": folder("Other", mark("Recipes", "https://recipes.example/"))}}))
 
 
-def visits(pages):
+def visits(pages, profile=profile):
     data = sqlite3.connect(profile / "History")
     data.execute("CREATE TABLE IF NOT EXISTS urls (id INTEGER PRIMARY KEY AUTOINCREMENT, url LONGVARCHAR UNIQUE, "
                  "title LONGVARCHAR, visit_count INTEGER, hidden INTEGER DEFAULT 0)")
@@ -51,7 +57,7 @@ def visits(pages):
     data.commit()
 
 
-def tabs():
+def tabs(profile=profile):
     """The file Chrome keeps its open tabs in."""
     out = b"SNSS" + struct.pack("<i", 3)
 
@@ -74,6 +80,91 @@ def tabs():
     (profile / "Sessions/Session_13300000000000000").write_bytes(out)
 
 
+PLACES = ["Tide pools", "Kelp forest", "Lighthouse", "Harbour cams", "Dune walks", "Sea charts"]
+
+
+def address(name):
+    return f"https://{name.lower().replace(' ', '-')}.example/"
+
+
+def person(folder, name):
+    """The list of people of a browser like Chrome."""
+    (folder / "Default").mkdir(parents=True, exist_ok=True)
+    (folder / "Local State").write_text(json.dumps({"profile": {"last_used": "Default", "info_cache": {"Default": {"name": name}}}}))
+
+
+def arc():
+    person(support / "Arc/User Data", "Personal")
+    visits([(address(name), name, now - n * 3_000) for n, name in enumerate(PLACES)], support / "Arc/User Data/Default")
+    items = []
+
+    def item(id, title=None, children=(), url=None, folder=False):
+        data = {"tab": {"savedURL": url, "savedTitle": title}} if url else {"list": {}} if folder else {"itemContainer": {}}
+        items.extend([id, {"id": id, "title": None if url else title, "childrenIds": list(children), "data": data}])
+        return id
+
+    def pages(names):
+        return [item(f"tab {name}", name, url=address(name)) for name in names]
+
+    item("top", children=pages(["Mail", "Calendar"]))
+    item("pins", children=pages(["Sea charts", "Tide pools"]) + [item("plans", "Plans", pages(["Boat list", "Ferry times"]), folder=True)])
+    item("today", children=pages(["Harbour cams"]))
+    item("pins2", children=pages(["Kelp forest", "Dune walks"]))
+    item("today2", children=pages(["Lighthouse"]))
+    spaces = []
+    for id, title, pins, today in [("s1", "Work", "pins", "today"), ("s2", "Weekend", "pins2", "today2")]:
+        spaces += [id, {"id": id, "title": title, "profile": {"default": True}, "containerIDs": ["pinned", pins, "unpinned", today]}]
+    (support / "Arc/StorableSidebar.json").write_text(json.dumps({"version": 1, "sidebar": {"containers": [
+        {"global": {}}, {"topAppsContainerIDs": [{"default": True}, "top"], "items": items, "spaces": spaces}]}}))
+
+
+def firefox():
+    place = support / "Firefox/Profiles/made.default-release"
+    (place / "sessionstore-backups").mkdir(parents=True, exist_ok=True)
+    (support / "Firefox/profiles.ini").write_text(
+        "[Install1]\nDefault=Profiles/made.default-release\n\n[Profile0]\nName=default-release\nIsRelative=1\n"
+        "Path=Profiles/made.default-release\n")
+    data = sqlite3.connect(place / "places.sqlite")
+    data.executescript("""
+        CREATE TABLE moz_places (id INTEGER PRIMARY KEY, url TEXT, title TEXT, hidden INTEGER DEFAULT 0);
+        CREATE TABLE moz_historyvisits (id INTEGER PRIMARY KEY, place_id INTEGER, visit_date INTEGER, visit_type INTEGER);
+        CREATE TABLE moz_bookmarks (id INTEGER PRIMARY KEY, type INTEGER, fk INTEGER, parent INTEGER, position INTEGER,
+            title TEXT, dateAdded INTEGER, guid TEXT);
+        INSERT INTO moz_bookmarks VALUES (1,2,NULL,0,0,'',0,'root________'),(2,2,NULL,1,0,'menu',0,'menu________'),
+            (3,2,NULL,1,1,'toolbar',0,'toolbar_____');""")
+    for n, name in enumerate(PLACES, start=1):
+        data.execute("INSERT INTO moz_places VALUES (?,?,?,0)", (n, address(name), name))
+        data.execute("INSERT INTO moz_historyvisits (place_id, visit_date, visit_type) VALUES (?,?,1)", (n, int((now - n * 900) * 1e6)))
+        data.execute("INSERT INTO moz_bookmarks (type, fk, parent, position, title, dateAdded, guid) VALUES (1,?,?,?,?,?,?)",
+                     (n, 2 + n % 2, n, name, int(now * 1e6), f"mark{n}"))
+    data.commit()
+    session = json.dumps({"selectedWindow": 1, "windows": [{"selected": 1, "groups": [{"id": "g", "name": "Coast", "color": "cyan"}], "tabs": [
+        {"entries": [{"url": address(name), "title": name}], "index": 1, "pinned": n == 0, **({"groupId": "g"} if n > 2 else {})}
+        for n, name in enumerate(PLACES)]}]}).encode()
+    size, rest = len(session), len(session) - 15
+    (place / "sessionstore-backups/recovery.jsonlz4").write_bytes(
+        b"mozLz40\0" + struct.pack("<I", size) + b"\xf0" + b"\xff" * (rest // 255) + bytes([rest % 255]) + session)
+
+
+def safari():
+    if sys.argv[-1] != "locked":
+        def leaf(name):
+            return {"WebBookmarkType": "WebBookmarkTypeLeaf", "URLString": address(name), "URIDictionary": {"title": name}}
+        (root / "Safari").mkdir(exist_ok=True)
+        (root / "Safari/Bookmarks.plist").write_bytes(plistlib.dumps({"Children": [
+            {"Title": "BookmarksBar", "Children": [leaf(name) for name in PLACES[:3]]},
+            {"Title": "com.apple.ReadingList", "Children": [leaf(name) for name in PLACES[3:]]}]}, fmt=plistlib.FMT_BINARY))
+    else:
+        (root / "Safari").mkdir(exist_ok=True)
+    with zipfile.ZipFile(root / "Safari Export.zip", "w", zipfile.ZIP_DEFLATED) as file:
+        marks = "".join(f'<DT><A HREF="{address(name)}">{name}</A>\n' for name in PLACES)
+        file.writestr("Bookmarks.html", f"<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<DL><p>\n<DT><H3>Favorites</H3><DL><p>{marks}</DL><p></DL>")
+        file.writestr("History.json", json.dumps({"metadata": {"browser_name": "Safari", "data_type": "history"}, "history": [
+            {"url": address(name) + str(n), "title": name, "time_usec": int((now - n * 700) * 1e6), "visits_count": 2}
+            for n, name in enumerate(PLACES * 8)]}))
+        file.writestr("Passwords.csv", "Title,URL,Username,Password\nMade up,https://made-up.example,me,not-real\n")
+
+
 if sys.argv[-1] == "more":
     bookmarks(True)
     visits([("https://new.example/", "New since last time", now)])
@@ -86,4 +177,12 @@ else:
     visits([(f"https://{site}.example/page/{n}", f"{site.capitalize()} {n}", now - n * 5_000)
             for n in range(60) for site in ["tides", "reef", "wind"]])
     tabs()
+    arc()
+    firefox()
+    safari()
+    person(support / "Dia/User Data", "Personal")
+    dia = support / "Dia/User Data/Default"
+    (dia / "Bookmarks").write_text((profile / "Bookmarks").read_text())
+    visits([(address(name), name, now) for name in PLACES], dia)
+    tabs(dia)
 print(root)

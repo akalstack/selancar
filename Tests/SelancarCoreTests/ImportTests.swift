@@ -8,8 +8,8 @@ private func page(_ text: String) -> URL { URL(string: text)! }
 /// A made-up Chrome, written in its formats. No real browser is ever read by a test.
 private final class MadeUpChrome {
     private let folder = TestFolder()
-    var support: URL { folder.url }
-    private var root: URL { support.appending(path: "Google/Chrome") }
+    var library: URL { folder.url }
+    private var root: URL { library.appending(path: "Application Support/Google/Chrome") }
     var profile: URL { root.appending(path: "Profile 1") }
 
     init() throws {
@@ -90,10 +90,10 @@ struct ChromeImportTests {
     init() throws { chrome = try MadeUpChrome() }
 
     @Test func `profiles are listed by name, the last used first, and only real folders below Chrome`() {
-        let browser = ChromiumBrowser.all[0]
-        #expect(browser.profiles(in: chrome.support).map(\.name) == ["Work", "Home"])
-        #expect(browser.folder(of: browser.profiles(in: chrome.support)[0], in: chrome.support).lastPathComponent == "Profile 1")
-        #expect(ChromiumBrowser.all[1].profiles(in: chrome.support).isEmpty, "not installed")
+        let browser = OtherBrowser.chrome
+        #expect(browser.profiles(in: chrome.library).map(\.name) == ["Work", "Home"])
+        #expect(browser.folder(of: browser.profiles(in: chrome.library)[0], in: chrome.library).lastPathComponent == "Profile 1")
+        #expect(OtherBrowser.all[5].profiles(in: chrome.library).isEmpty, "not installed")
     }
 
     @Test func `bookmarks keep their folders, and scripts are left out`() throws {
@@ -246,7 +246,7 @@ struct ExportedFileTests {
         let folder = TestFolder()
         try Data(html.utf8).write(to: folder.url.appending(path: "Bookmarks.html"))
         try Data(
-            #"{"metadata":{},"history":[{"url":"https://h.example/","title":"H","time_usec":1700000000000000,"visit_count":3}]}"#
+            #"{"metadata":{},"history":[{"url":"https://h.example/","title":"H","time_usec":1700000000000000,"visits_count":3}]}"#
                 .utf8
         )
         .write(to: folder.url.appending(path: "History.json"))

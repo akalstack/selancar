@@ -83,7 +83,10 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .clearData:
             ("Clear Browsing Data…", "trash", Shortcut("delete", [.shift, .command]), "history cookies delete privacy")
         case .importData:
-            ("Import from Another Browser…", "square.and.arrow.down", nil, "chrome edge brave safari firefox bookmarks")
+            (
+                "Import from Another Browser…", "square.and.arrow.down", nil,
+                "chrome safari firefox arc dia edge brave vivaldi opera zen bookmarks"
+            )
         case .useAIHere: ("Use AI in This Window", "sparkles", nil, "chat allow turn on")
         case .settings: ("Settings", "gearshape", Shortcut(","), "preferences options")
         case .setup: ("Show Setup Again", "slider.horizontal.3", nil, "welcome import")
@@ -210,7 +213,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable {
         case .profiles: "work personal account"
         case .start: "launch restore session last tabs"
         case .downloads: "save files ask where"
-        case .importing: "bookmarks history edge brave safari firefox sync"
+        case .importing: "bookmarks history safari firefox arc dia edge brave sync"
         case .appearance: "theme color appearance"
         case .toolbar: "customize"
         case .shortcuts: "keyboard keys hotkeys"

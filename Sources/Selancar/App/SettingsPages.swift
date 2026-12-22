@@ -50,7 +50,7 @@ struct EverydaySettings: View {
 private struct FollowRow: View {
     let shell: ShellModel
     let follower: ChromeFollower
-    @State private var sources: [ChromiumBrowser.Profile] = []
+    @State private var sources: [OtherBrowser.Profile] = []
 
     var body: some View {
         let following = follower.following
