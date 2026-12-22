@@ -31,7 +31,7 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 - Site permissions for camera, microphone, location and notifications
 - Password saving
 - Import from other browsers during setup, and optional updates from Chrome afterwards
-- Split view for two pages
+- Split view for two to four pages (details below)
 - Chrome extensions, including install from the Chrome Web Store
 - Automatic updates
 
@@ -63,6 +63,18 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 - **Suggestions** are made on the Mac with simple rules, from open tabs and recent chats. Nothing is sent to AI until one is chosen. With AI chat off, there are no AI suggestions.
 - The light is still when the window is not in front, on battery saving and with Reduce Motion.
 - Clickable sketch: version C in `design/home/preview.html`. The other two were not chosen.
+
+### Split view
+Several tabs side by side in one window, such as a document beside a video, or shops to compare.
+
+- **Start it:** drag a tab onto the left, right, top or bottom of a page, and a soft highlight shows where it lands. Or select tabs and choose **Open side by side**, Option-click a link, or use the command bar.
+- **Two to four pages:** two or three in a row, or four in a grid. If the window is too narrow, Selancar says so instead of making pages unusably small.
+- **Resize:** drag the line between pages. Double-click it to make them equal.
+- **One is active:** a thin blue line shows which page the address bar, the keyboard and AI chat follow. Clicking a page makes it active.
+- **In the tab list:** the pages sit together as one item with their icons, and can be saved, pinned or put in a group like any tab.
+- **Leave it:** drag a page out, or close it, and the others glide to fill the space. **Separate** turns them back into normal tabs.
+- **Remembered:** the layout returns after a restart. A split sleeps only when none of its pages is in view.
+- **With AI:** it can put pages side by side when asked, and pages in view can be shared with the chat in one step.
 
 ### Layout and appearance
 | Option | Choices |
@@ -552,6 +564,7 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 - First-run setup, with import from Chrome and similar browsers
 - Optional **Keep up to date from Chrome**
 - Full command bar, horizontal tabs and the layout options in section 2
+- Split view for two pages first, then up to four
 - A sidebar that hides, and slides out over the page as glass when the pointer reaches the edge
 - Pinned Apps with unread counts
 - Tab groups by hand, suggestions by activity, and the Earlier section
