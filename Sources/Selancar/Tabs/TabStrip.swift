@@ -11,6 +11,7 @@ struct TabStrip: View {
     let visible: CGRect
     /// Where the list begins in the window's content, while it scrolls.
     let place: ListPlace
+    let scroller: ListScroller
 
     private var store: BrowserStore { shell.store }
     @Environment(MotionSettings.self) private var motion
@@ -347,6 +348,8 @@ struct TabStrip: View {
             }
     }
     @State private var cancelledAt: CGPoint?
+    @State private var pointer: CGPoint?
+    @State private var scrolling: Task<Void, Never>?
 
     private func follow(_ location: CGPoint, frame: CGRect) {
         guard var next = held else { return }
@@ -403,6 +406,35 @@ struct TabStrip: View {
         withTransaction(exact) { held = next }
 
         makeRoom(for: next, at: CGRect(origin: corner, size: frame.size))
+        scrollAtEnds(location, frame: frame)
+    }
+
+    /// Held near an end of a long list, the list scrolls on by itself, also when the hand is still.
+    private func scrollAtEnds(_ location: CGPoint, frame: CGRect) {
+        pointer = location
+        guard scrolling == nil, scrollSpeed(at: location) != 0 else { return }
+        scrolling = Task {
+            defer { scrolling = nil }
+            var last = CACurrentMediaTime()
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(8), tolerance: .zero)
+                guard let held, held.isInList, var point = pointer else { return }
+                let speed = scrollSpeed(at: point), now = CACurrentMediaTime()
+                let moved = scroller.move(by: speed * min(now - last, 0.05), isVertical: shell.look.tabs == .vertical)
+                last = now
+                guard speed != 0, moved != 0 else { return }
+                // The hand is where it was, and the list moved below it.
+                if shell.look.tabs == .vertical { point.y += moved } else { point.x += moved }
+                follow(point, frame: frame)
+            }
+        }
+    }
+
+    private func scrollSpeed(at location: CGPoint) -> CGFloat {
+        let sight = scroller.sight
+        return shell.look.tabs == .vertical
+            ? Drag.scrollSpeed(at: location.y + scroller.slide - sight.minY, length: sight.height)
+            : Drag.scrollSpeed(at: location.x - sight.minX, length: sight.width)
     }
 
     /// The others close up and open a gap where it would land.
@@ -842,7 +874,7 @@ nonisolated struct Reaching: Shape {
 }
 
 /// Moves a view and remembers where it is in this frame. SwiftUI does not tell this otherwise.
-private struct LiveOffset: GeometryEffect {
+struct LiveOffset: GeometryEffect {
     var offset: CGPoint
     let live: LivePosition?
     let name: String

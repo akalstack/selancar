@@ -381,6 +381,18 @@ public struct HorizontalTabArrangement: TabArrangement, Equatable {
 }
 
 public enum Drag {
+    /// How fast a list scrolls by itself while something is held near one of its ends, in points per second. It gets
+    /// faster towards the end, and stays fastest beyond it. Negative is towards the start.
+    public static func scrollSpeed(at position: CGFloat, length: CGFloat) -> CGFloat {
+        let zone = min(48, length / 4)
+        guard zone > 0 else { return 0 }
+        func speed(_ distance: CGFloat) -> CGFloat {
+            let depth = min(max(1 - distance / zone, 0), 1)
+            return 900 * depth * depth
+        }
+        return speed(length - position) - speed(position)
+    }
+
     /// Follows the pointer exactly inside `range`, then resists more the further it goes.
     public static func rubberBand(_ value: CGFloat, in range: ClosedRange<CGFloat>, reach: CGFloat = 60) -> CGFloat {
         let overshoot = value < range.lowerBound ? value - range.lowerBound : max(0, value - range.upperBound)

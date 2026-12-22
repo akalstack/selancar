@@ -194,7 +194,7 @@ struct TabsAndSplitTests {
         /// The middle of the row on screen, from the top of the list.
         func place(of id: TabID) -> CGFloat? {
             let frame = TabArea.arrangement(for: shell).frames(store.outline).tabs[id]
-            return frame.map { $0.midY - scroll.contentView.bounds.minY }
+            return frame.map { $0.midY + shell.list.slide - scroll.contentView.bounds.minY }
         }
         let height = scroll.contentView.bounds.height
         #expect(scroll.contentView.bounds.minY > 0, "the last tab was opened below")
@@ -203,13 +203,23 @@ struct TabsAndSplitTests {
         #expect(try (0...height).contains(#require(place(of: ids[0]))))
         store.select(ids[40], from: .keyboard)
         await settle()
+        #expect(try (0...height).contains(#require(place(of: ids[40]))))
+        store.select(ids[0], from: .keyboard)
+        shell.stage?.focusTabs()
+        for _ in 0..<45 { stage.tabs.keyDown(with: AIOffTests.press("\u{F701}", [])) }
+        await settle()
+        #expect(try (0...height).contains(#require(place(of: ids[45]))), "the arrow keys")
+        store.select(ids[40], from: .keyboard)
+        await settle()
         let before = try #require(place(of: ids[40]))
-        #expect((0...height).contains(before))
         for size in [TabSize.compact, .comfortable] {
             shell.look.set(size)
             await settle()
             #expect(abs(try #require(place(of: ids[40])) - before) < 1.5, "\(size)")
         }
+        for _ in 0..<30 where shell.list.slide != 0 { await settle() }
+        #expect(shell.list.slide == 0 && shell.list.room == 0, "at rest it is scrolled, not shifted")
+        #expect(abs(try #require(place(of: ids[40])) - before) < 1.5)
     }
 
     @Test func `an App stays when it is closed`() async {

@@ -51,12 +51,7 @@ struct TabArea: View {
     private nonisolated static let step: CGFloat = 200
 
     @State private var place = ListPlace()
-    /// Where the list is scrolled to when its rows get another size. `slide` makes up for it at first and then glides
-    /// away with the rows, so nothing jumps.
-    @State private var target: CGFloat = 0
-    @State private var scroller = ListScroller()
-    @State private var slide: CGFloat = 0
-    @State private var resizes = 0
+    private var scroller: ListScroller { shell.list }
 
     static func arrangement(for shell: ShellModel) -> any TabArrangement {
         let layout = shell.layout(in: CGSize(width: shell.windowWidth, height: 0))
@@ -71,11 +66,12 @@ struct TabArea: View {
         GeometryReader { area in
             ScrollView(isVertical ? .vertical : .horizontal) {
                 TabStrip(
-                    shell: shell, arrangement: Self.arrangement(for: shell), visible: visible(in: area.size), place: place
+                    shell: shell, arrangement: Self.arrangement(for: shell), visible: visible(in: area.size), place: place,
+                    scroller: scroller
                 )
-                .offset(y: slide)
+                .modifier(LiveOffset(offset: CGPoint(x: 0, y: scroller.slide), live: nil, name: "list"))
                 .background(alignment: .topLeading) { ListGround(scroller: scroller) }
-                .padding(.bottom, isVertical ? ShellLayout.tabInset : 0)
+                .padding(.bottom, isVertical ? ShellLayout.tabInset + scroller.room : 0)
                 .onGeometryChange(for: CGFloat.self) { content in
                     let frame = content.frame(in: .named("tabArea"))
                     let position = isVertical ? -frame.minY : -frame.minX
@@ -93,24 +89,9 @@ struct TabArea: View {
             .coordinateSpace(.named("tabArea"))
             .scrollIndicators(.never)
             // Tabs dragged up to be pinned pass over the window buttons, long lists do not.
-            .scrollClipDisabled(isVertical ? shell.store.tabs.tabs.count < 12 : true)
+            .scrollClipDisabled(isVertical ? shell.store.tabs.tabs.count < 12 : fits(in: area.size))
             .scrollDisabled(!isVertical && shell.windowWidth == 0)
             .onChange(of: shell.store.tabs.activeID) { reveal { $0.tabs.activeID.flatMap($0.outline.row(of:)) } }
-            .onChange(of: shell.look.tabSize) { old, _ in
-                guard isVertical else { return }
-                let outline = shell.store.outline, width = area.size.width
-                let now = -place.content.y
-                target = VerticalTabArrangement(width: width, size: shell.look.tabSize).frames(outline).scrollOffset(
-                    keeping: shell.store.tabs.activeID.flatMap(outline.row(of:)),
-                    from: VerticalTabArrangement(width: width, size: old).frames(outline), at: now,
-                    height: area.size.height, end: ShellLayout.tabInset)
-                slide = target - now
-                resizes += 1
-            }
-            .onChange(of: resizes) {
-                scroller.jump(to: target)
-                withAnimation(shell.motion.morph(.tabLayout)) { slide = 0 }
-            }
             .onChange(of: shell.store.selection.cursor) { reveal { $0.selection.cursor } }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if isVertical, let suggestion = shell.store.suggestion {
@@ -123,6 +104,11 @@ struct TabArea: View {
         .onChange(of: isVertical ? nil : shell.store.outline) { (shell.stage as? StageView)?.fitTabs() }
     }
 
+    /// A row on top that is longer than its room would run under the window buttons.
+    private func fits(in size: CGSize) -> Bool {
+        Self.arrangement(for: shell).frames(shell.store.outline).size.width <= size.width + 1
+    }
+
     private func reveal(_ row: @escaping (BrowserStore) -> TabOutline.RowID?) {
         scroller.reveal { [shell] in
             row(shell.store).flatMap { Self.arrangement(for: shell).frames(shell.store.outline).rows[$0] }
@@ -133,27 +119,76 @@ struct TabArea: View {
     private func visible(in size: CGSize) -> CGRect {
         CGRect(origin: .zero, size: size)
             .insetBy(dx: -Self.step * 1.5, dy: -Self.step * 1.5)
-            .offsetBy(dx: shell.look.tabs == .horizontal ? scrolled : 0, dy: shell.look.tabs == .vertical ? scrolled : 0)
+            .offsetBy(
+                dx: shell.look.tabs == .horizontal ? scrolled : 0,
+                dy: shell.look.tabs == .vertical ? scrolled - scroller.slide : 0)
     }
 }
 
 /// Scrolls the list. SwiftUI only scrolls to views it finds by their place in the layout, and tabs are placed with
 /// offsets.
+@Observable
 final class ListScroller {
-    fileprivate weak var view: NSView?
+    @ObservationIgnored fileprivate weak var view: NSView?
+    /// Moves the rows while they get another size, with the same effect that places them: another one would run on its
+    /// own clock. It takes the place of scrolling until they are at rest, because a scroll and the rows would not always
+    /// meet in the same frame.
+    private(set) var slide: CGFloat = 0
+    /// Below the list, so it stays long enough until then.
+    private(set) var room: CGFloat = 0
+    @ObservationIgnored private var glides = 0
+
+    /// Changes the size of the rows. The tab in view stays where it is.
+    func glide(_ shell: ShellModel, _ change: () -> Void) {
+        let animation = shell.motion.morph(.tabLayout)
+        guard shell.look.tabs == .vertical, view != nil else { return withAnimation(animation, change) }
+        let outline = shell.store.outline, old = TabArea.arrangement(for: shell).frames(outline), sight = sight
+        glides += 1
+        let glide = glides
+        withAnimation(animation, completionCriteria: .removed) {
+            change()
+            let new = TabArea.arrangement(for: shell).frames(outline)
+            let target = new.scrollOffset(
+                keeping: shell.store.tabs.activeID.flatMap(outline.row(of:)), from: old, at: sight.minY - slide,
+                height: sight.height, end: ShellLayout.tabInset)
+            slide = sight.minY - target
+            room = max(0, sight.maxY + 40 - new.size.height)
+        } completion: { [weak self] in
+            if let self, glides == glide { settle() }
+        }
+    }
+
+    /// The same picture, but scrolled.
+    private func settle() {
+        guard let scroll = view?.enclosingScrollView else { return }
+        let target = sight.minY - slide
+        slide = 0
+        room = 0
+        scroll.contentView.scroll(to: CGPoint(x: sight.minX, y: target))
+        scroll.reflectScrolledClipView(scroll.contentView)
+    }
 
     /// As little as needed, after new rows are laid out.
     func reveal(_ frame: @escaping () -> CGRect?) {
         DispatchQueue.main.async { [weak self] in
             guard let view = self?.view, let frame = frame() else { return }
-            view.scrollToVisible(frame.insetBy(dx: 0, dy: -4))
+            view.scrollToVisible(frame.offsetBy(dx: 0, dy: self?.slide ?? 0).insetBy(dx: 0, dy: -4))
         }
     }
 
-    func jump(to offset: CGFloat) {
-        guard let scroll = view?.enclosingScrollView else { return }
-        scroll.contentView.scroll(to: CGPoint(x: scroll.contentView.bounds.minX, y: offset))
-        scroll.reflectScrolledClipView(scroll.contentView)
+    /// The part of the list in sight.
+    var sight: CGRect { view?.enclosingScrollView?.contentView.bounds ?? .zero }
+
+    /// - Returns: How far it really went. At an end that is nothing.
+    func move(by distance: CGFloat, isVertical: Bool) -> CGFloat {
+        guard let clip = view?.enclosingScrollView?.contentView else { return 0 }
+        let before = clip.bounds
+        var next = before
+        if isVertical { next.origin.y += distance } else { next.origin.x += distance }
+        next = clip.constrainBoundsRect(next)
+        clip.scroll(to: next.origin)
+        view?.enclosingScrollView?.reflectScrolledClipView(clip)
+        return isVertical ? next.minY - before.minY : next.minX - before.minX
     }
 }
 

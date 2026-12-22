@@ -309,6 +309,14 @@ struct TabArrangementTests {
         #expect(left == TabSlot(.pinned, 0))
     }
 
+    @Test func `a list scrolls by itself only near its ends, faster the closer`() {
+        #expect(Drag.scrollSpeed(at: 300, length: 600) == 0 && Drag.scrollSpeed(at: 60, length: 600) == 0)
+        #expect(Drag.scrollSpeed(at: 30, length: 600) < 0 && Drag.scrollSpeed(at: 580, length: 600) > 0)
+        #expect(Drag.scrollSpeed(at: 5, length: 600) < Drag.scrollSpeed(at: 30, length: 600))
+        #expect(Drag.scrollSpeed(at: 900, length: 600) == Drag.scrollSpeed(at: 600, length: 600))
+        #expect(Drag.scrollSpeed(at: 0, length: 0) == 0)
+    }
+
     @Test func `rubber band is exact inside and never runs away`() {
         #expect(Drag.rubberBand(50, in: 0...100) == 50)
         #expect(Drag.rubberBand(110, in: 0...100) > 100)

@@ -14,6 +14,8 @@ Stage 1A: tabs and layout.
 - A choice of toolbar buttons, and shortcuts that can be changed
 - Pinned Apps with an unread count, when the site shows one in its title
 - Every command is in the command bar
+- A long tab list scrolls by itself while a tab is held near its end
+- Fixed: with many tabs on top, scrolled tabs ran under the window buttons
 - Fixed: a long tab list did not follow the current tab or the arrow keys
 - Fixed: closing a tab made it shrink towards the top of the list instead of in its place
 

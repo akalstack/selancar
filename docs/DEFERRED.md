@@ -26,7 +26,6 @@ Things that could not be finished without the owner, another device or a paid ac
 
 Can go on without the owner, in a later part of Stage 1:
 - [ ] Measure the new movements on a calm Mac with the screen unlocked
-- [ ] Scroll the tab list by itself while something is dragged to its end
 - [ ] Dragging tabs between windows. There is only one window so far
 - [ ] Keep tabs, groups and split views after quitting. They can already be written and read, 1B connects them
 - [ ] Unread counts that a site only draws into its icon. Selancar only shows a dot, and only when the address of the icon says that something is new

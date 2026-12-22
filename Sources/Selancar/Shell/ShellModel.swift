@@ -46,6 +46,8 @@ final class ShellModel {
     let motion: MotionSettings
     let ai: AISettings
     let look: LookSettings
+    /// Scrolls the tab list.
+    let list = ListScroller()
     let bar = CommandBarModel()
     /// The list of tabs or of AIs beside the input.
     let picker = PickerModel()
@@ -104,7 +106,7 @@ final class ShellModel {
             isPeeking = false
             stage?.arrange(motion.layerSpring(.tabLayout))
         }
-        look.glide = { [motion] change in withAnimation(motion.morph(.tabLayout), change) }
+        look.glide = { [unowned self] change in list.glide(self, change) }
         look.didChangeFrame = { [unowned self] in
             if isSidebarOpen { isPeeking = false }
             stage?.arrange(motion.layerSpring(.tabLayout))

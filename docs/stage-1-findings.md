@@ -47,7 +47,8 @@ Everything goes through `PageEngine`. For Chromium in Stage 0B, these parts are 
 - **Compact uses 2 pt.** With 5, 20 and 60 tabs, the current tab, selected tabs and a group next to each other still look separate.
 - **Compact keeps 13 pt text.** It reads well in 28 pt rows, and the text does not change its size while the rows glide.
 - **No dead space:** the room between two rows is shared by both, and a tab in a group reaches over the padding of the group.
-- **Changing the size** keeps the current tab on the same spot of the screen. When it is out of sight, the first visible row stays. Checked frame by frame in a recording with 60 tabs, also when turned around halfway.
+- **Changing the size** keeps the current tab on the same spot of the screen. When it is out of sight, the first visible row stays. Near the end of the list it moves a little, because the shorter list ends. Checked frame by frame in recordings with 60 tabs, also near the end and when turned around halfway.
+- **How it glides:** the rows are only shifted while they change, with the same effect that places them, and the list scrolls in one step once they are at rest. Scrolling at the same time made the tab jump near the end of the list.
 - **Found on the way:** a long list never followed the current tab or the arrow keys, because SwiftUI could not find the tab to scroll to. AppKit scrolls the list now.
 
 ## Motion
@@ -80,7 +81,7 @@ Release build, load 25 on 10 cores, display at 60 Hz:
 
 ## Tests
 
-- 156 tests for the rules in SelancarCore, and 21 in a real window with pages that show nothing.
+- 157 tests for the rules in SelancarCore, and 21 in a real window with pages that show nothing.
 - Looked at in pictures: both themes, tabs on both sides and on top, compact size, a small window, one to four pages, Reduce Motion.
 
 ## Not tested, or not proven
