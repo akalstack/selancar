@@ -5,6 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key><string>en</string>
 	<key>CFBundleExecutable</key><string>Selancar</string>
 	<key>CFBundleIconFile</key><string>Selancar</string>
+	<key>CFBundleIconName</key><string>Selancar</string>
 	<key>CFBundleIdentifier</key><string>com.akalstack.selancar</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 	<key>CFBundleName</key><string>Selancar</string>

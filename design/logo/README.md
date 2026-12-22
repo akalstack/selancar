@@ -47,7 +47,7 @@ Contrast: lagoon is 7.6:1 on mango and 12.4:1 on white. Amber on white is 2.5:1 
 | `final/Assets.car` | Compiled from it with `actool`, for macOS 26 and later |
 | `final/Selancar.icns` | Fallback for older macOS, including Intel Macs |
 
-It is set up the same way as Ramu's icon: put `Assets.car` and `Selancar.icns` in the app's `Contents/Resources`, then set `CFBundleIconName` and `CFBundleIconFile` to `Selancar`.
+It is set up the same way as Ramu's icon. `scripts/build.sh` copies `Assets.car` and `Selancar.icns` from here into the app's `Contents/Resources`, and `Resources/Info.plist` sets `CFBundleIconName` and `CFBundleIconFile` to `Selancar`.
 
 To compile again after a change:
 

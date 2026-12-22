@@ -25,7 +25,8 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/Selancar"
 cp Resources/Info.plist "$app/Contents/Info.plist"
-cp Resources/Selancar.icns "$app/Contents/Resources/Selancar.icns"
+# The icon, straight from the logo files. Assets.car is for macOS 26 and later, the .icns for older.
+cp design/logo/final/Assets.car design/logo/final/Selancar.icns "$app/Contents/Resources/"
 # Signed for this Mac only. Signing for distribution belongs to Stage 3.
 codesign --force --sign - "$app"
 echo "Built $app ($(lipo -archs "$app/Contents/MacOS/Selancar"))"

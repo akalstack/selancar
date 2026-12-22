@@ -80,7 +80,6 @@ The last runs were made while the Mac was locked. The benchmark sends its mouse 
 - With more tabs than fit, the list scrolls, but dragging a tab to the edge does not scroll it.
 - A site can show an alert or ask for confirmation, but not ask for text.
 - Nothing is saved when the app quits. This is on purpose in Stage 0A.
-- The app icon is a placeholder until the design is ready.
 
 ## Risks
 

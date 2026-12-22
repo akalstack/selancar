@@ -1,6 +1,6 @@
 # Selancar: complete plan
 
-Updated 2026-12-22. **Stage 0A is in progress.** Later stages have not started.
+Updated 2026-12-22. **Stage 0A is done, approved by the owner on 2026-12-22. Stage 0B is in progress.** Later stages have not started.
 
 ## 1. Summary
 
@@ -433,14 +433,14 @@ Starts only after version 1.0 for Mac is stable. The choices here are proposed, 
 | Web pages can try to trick the AI | It could take a wrong action | Permission levels, approvals and hostile-page tests before each release |
 | Security updates never end | An old browser is unsafe | Keep patches small; automate updates before the public beta |
 | H.264 and AAC are patented | Extra licensing questions for public downloads | Check before the beta |
-| Not enough disk space here | Stage 0B cannot start | Aim for 200 GB free; the external drive has about 52 GB |
+| Limited disk space here | Both Chromium builds may not fit at once | About 107 GB is free on the external drive, so Stage 0B builds one architecture at a time |
 | This Mac has 16 GB of memory | Full builds take hours and slow the Mac down | Build overnight; consider a separate build machine before the beta |
 | Intel Macs are being phased out | Fewer users and harder testing | Keep support while Chromium does; test on real hardware |
 | Protected video needs Google's approval | Some streaming services will not work | Leave out of version 1 and say so clearly |
 
 ## 9. What we need
 
-- **Before Stage 0B:** about 200 GB free on a fast SSD, or a separate build machine
+- **For Stage 0B:** about 107 GB is free on the external drive, so it builds one architecture at a time
 - **Before the beta:** an Intel Mac for testing, and an Apple Developer account for signing
 - **From you:** a short recording of the Duet animations you like
 
@@ -464,4 +464,4 @@ Starts only after version 1.0 for Mac is stable. The choices here are proposed, 
 
 ## 11. Approval
 
-Approving this plan starts **Stage 0A**, with local work and nothing published. Stage 0B follows when the disk space is ready. Creating the public GitHub repository will be a separate approval.
+Approving this plan started **Stage 0A**, and **Stage 0B** follows it. A private GitHub repository exists. Making it public still needs a separate approval.
