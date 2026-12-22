@@ -111,6 +111,7 @@ Several tabs side by side in one window, such as a document beside a video, or s
 
 - Switching layouts keeps every tab, group and pin, and takes effect at once: tabs glide from the sidebar to the top and back.
 - Both tab layouts have the same features, including groups, pins, dragging and the Continue card.
+- **Address bar:** a faint background without a border at rest, a little brighter under the mouse, and a blue border while it is used. Size, position and text stay where they are. "Not secure" and problems always show.
 - Settings stay few and clear. A new option is added only when a good default is not enough.
 
 ### AI
