@@ -1,0 +1,53 @@
+[package]
+name = "selancar-ai"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "GPL-3.0-only"
+publish = false
+description = "The AI core of Selancar: chats, connections, browser actions and the permission gate"
+
+[lib]
+name = "selancar_ai"
+crate-type = ["lib", "staticlib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+# Only for generating the Swift files. The app never contains it.
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+async-trait = "0.1"
+base64 = "0.23"
+getrandom = "0.4"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+psl = "2"
+# native-tls uses the Mac's own secure connections and certificates.
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "stream", "json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["rt-multi-thread", "process", "io-util", "net", "time", "sync", "macros"] }
+uniffi = "0.33"
+url = "2"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libproc = "0.15"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = "debuginfo"
+# A panic must stay inside the core and never take the browser down.
+panic = "unwind"

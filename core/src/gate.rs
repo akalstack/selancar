@@ -1,0 +1,691 @@
+//! The permission gate. Every action of every AI passes here, in our own code, before anything happens.
+//!
+//! It works in two steps. `needs` lists what an action would need, from facts the browser reports and never
+//! from what the AI says. `Gate::check` compares that with the mode and with what the person allowed.
+//! No tool leads here, so an AI has no way to change a mode, a grant or a rule.
+
+use crate::actions::*;
+use crate::site::{self, Place};
+use crate::words;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+
+/// The modes a chat keeps. Full access is not one of them: it is a grant for one task, so it can never be
+/// saved as a default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, uniffi::Enum)]
+pub enum Mode {
+    ReadOnly,
+    AskBeforeActing,
+    #[default]
+    Auto,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, uniffi::Enum)]
+pub enum Important {
+    Buy,
+    Send,
+    Post,
+    Delete,
+    SubmitPersonalData,
+    Upload,
+    Download,
+    AccountSettings,
+    /// Passwords, signing in, and giving another service access.
+    SignIn,
+    DeleteAccount,
+    /// Looks like a final step, but the words do not say which.
+    Unsure,
+}
+
+impl Important {
+    /// Asked every single time, with Full access too.
+    fn always_asks(self) -> bool {
+        matches!(self, Self::Buy | Self::SignIn | Self::DeleteAccount)
+    }
+}
+
+pub const FULL_ACCESS_SECONDS: u64 = 3600;
+
+/// Things that are private but belong to no website.
+const OWN_BROWSER: &str = "*browser";
+const OWN_FILES: &str = "*files";
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Need {
+    /// Press buttons, type or choose on this site.
+    Act(String),
+    /// Use a site where the person is signed in.
+    SignedIn(String),
+    /// Go to, or type into, a site outside the task after private things were read.
+    Leave(String),
+    /// Reach a device at home or a program on this computer.
+    OwnNetwork(String),
+    Important(Important, String),
+    /// Change Selancar itself after a web page was read, since the page may have asked for it.
+    AfterPage,
+    History,
+    /// Create something. The person reviews it first.
+    Review,
+    /// Remove or install.
+    Remove,
+    Never(String),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Level {
+    Read,
+    Find,
+    Navigate,
+    Act,
+    Selancar,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Check {
+    pub level: Level,
+    pub needs: Vec<Need>,
+}
+
+/// What a chat has seen and may use. Saved with the chat, because its messages still hold what was read.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Memory {
+    /// Sites the person brought in, by sharing a tab, naming the site, or choosing it for Full access.
+    pub person_sites: BTreeSet<String>,
+    /// Sites read while signed in, and other private sources.
+    pub private_sources: BTreeSet<String>,
+    pub read_a_page: bool,
+    pub shared_tabs: BTreeSet<String>,
+    /// Tabs the AI opened for this chat.
+    pub own_tabs: BTreeSet<String>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Grants {
+    act: BTreeSet<String>,
+    signed_in: BTreeSet<String>,
+    leave: BTreeSet<String>,
+    network: BTreeSet<String>,
+    steps: BTreeSet<(Important, String)>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct FullAccess {
+    pub sites: BTreeSet<String>,
+    pub until: u64,
+}
+
+/// Kept in Selancar's settings, and shown there so they can be removed.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Rules {
+    pub always_sites: BTreeSet<String>,
+    pub history_allowed: bool,
+    /// The person's own search engine may be used at any time.
+    pub search_site: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Verdict {
+    Allow,
+    Ask { needs: Vec<Need>, choices: Vec<Choice> },
+    Deny(String),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
+pub enum Choice {
+    AllowOnce,
+    AlwaysOnThisSite,
+    AllowForThisTask,
+    DontAllow,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Gate {
+    pub mode: Mode,
+    pub memory: Memory,
+    grants: Grants,
+    full: Option<FullAccess>,
+}
+
+impl Gate {
+    pub fn new(mode: Mode, memory: Memory) -> Self {
+        Self { mode, memory, ..Default::default() }
+    }
+
+    pub fn grant_full_access(&mut self, sites: impl IntoIterator<Item = String>, now: u64) -> bool {
+        let sites: BTreeSet<_> = sites.into_iter().collect();
+        if sites.is_empty() {
+            return false;
+        }
+        self.memory.person_sites.extend(sites.iter().cloned());
+        self.full = Some(FullAccess { sites, until: now + FULL_ACCESS_SECONDS });
+        true
+    }
+
+    pub fn full_access(&self, now: u64) -> Option<&FullAccess> {
+        self.full.as_ref().filter(|f| now < f.until)
+    }
+
+    pub fn end_full_access(&mut self) {
+        self.full = None;
+    }
+
+    /// Everything allowed "for this task" ends with it. What was read stays known.
+    pub fn end_task(&mut self) {
+        self.full = None;
+        self.grants = Grants::default();
+    }
+
+    pub fn can_see(&self, tab: &TabFacts) -> bool {
+        self.memory.shared_tabs.contains(&tab.id) || self.memory.own_tabs.contains(&tab.id) && !tab.private
+    }
+
+    pub fn has_attachment(&mut self) {
+        self.memory.private_sources.insert(OWN_FILES.into());
+    }
+
+    /// Remembers what an action that worked let the AI see.
+    pub fn learned(&mut self, action: &BrowserAction, outcome: &Outcome) {
+        let shows_page = !outcome.page.is_empty() || outcome.picture.is_some() || matches!(action, BrowserAction::FindInPage { .. });
+        if shows_page {
+            self.memory.read_a_page = true;
+            if let Some(tab) = outcome.tab.as_ref().filter(|t| t.signed_in || t.private) {
+                self.memory.private_sources.extend(site::site_of_text(&tab.url));
+            }
+        }
+        let lists_own_things = match action {
+            BrowserAction::FindTabs { .. } => outcome.tabs.iter().any(|t| !self.can_see(t)),
+            BrowserAction::FindHistory { .. } | BrowserAction::FindBookmarks { .. } | BrowserAction::FindDownloads { .. } => !outcome.found.is_empty(),
+            _ => false,
+        };
+        if lists_own_things {
+            // Titles of pages are written by the pages, so they can carry orders as well.
+            self.memory.read_a_page = true;
+            self.memory.private_sources.insert(OWN_BROWSER.into());
+        }
+        if let (BrowserAction::OpenAddress { tab: None, .. } | BrowserAction::Search { tab: None, .. }, Some(tab)) = (action, &outcome.tab) {
+            self.memory.own_tabs.insert(tab.id.clone());
+        }
+    }
+
+    /// `once` holds what the person just allowed for this very step.
+    pub fn check(&self, check: &Check, rules: &Rules, once: &[Need], now: u64) -> Verdict {
+        if let Some(Need::Never(why)) = check.needs.iter().find(|n| matches!(n, Need::Never(_))) {
+            return Verdict::Deny(why.clone());
+        }
+        if self.mode == Mode::ReadOnly && self.full_access(now).is_none() && check.level != Level::Read {
+            return Verdict::Deny(
+                "This chat is set to Read only. It can read the shared tabs and nothing else. The person can change that next to the input.".into(),
+            );
+        }
+        let open: Vec<Need> = check.needs.iter().filter(|n| !once.contains(n) && !self.allows(n, rules, now)).cloned().collect();
+        if open.is_empty() {
+            return Verdict::Allow;
+        }
+        let choices = options(&open);
+        Verdict::Ask { needs: open, choices }
+    }
+
+    fn allows(&self, need: &Need, rules: &Rules, now: u64) -> bool {
+        let full = |s: &str| self.full_access(now).is_some_and(|f| f.sites.contains(s));
+        // Outside its sites, Full access works like Auto.
+        let auto = self.mode == Mode::Auto || self.full_access(now).is_some();
+        match need {
+            Need::Act(s) => auto || rules.always_sites.contains(s) || self.grants.act.contains(s),
+            Need::SignedIn(s) => auto || self.memory.person_sites.contains(s) || rules.always_sites.contains(s) || self.grants.signed_in.contains(s),
+            Need::Leave(to) => {
+                let person = &self.memory.person_sites;
+                // A page the person shared is still not to be trusted with what was read on a site the AI
+                // went to by itself, so both ends have to come from the person.
+                let fine = |from: &String| from == to || full(from) && full(to) || person.contains(to) && (from == OWN_FILES || person.contains(from));
+                self.grants.leave.contains(to) || rules.search_site.as_ref() == Some(to) || self.memory.private_sources.iter().all(fine)
+            }
+            Need::OwnNetwork(s) => self.memory.person_sites.contains(s) || self.grants.network.contains(s),
+            Need::Important(kind, s) => self.grants.steps.contains(&(*kind, s.clone())) || full(s) && !kind.always_asks() && *kind != Important::Unsure,
+            Need::AfterPage => !self.memory.read_a_page,
+            Need::History => rules.history_allowed,
+            Need::Review | Need::Remove | Need::Never(_) => false,
+        }
+    }
+
+    /// Keeps an answer. Returns false for a choice that was not offered, which then counts as no.
+    pub fn answer(&mut self, needs: &[Need], choice: Choice, rules: &mut Rules) -> bool {
+        if choice == Choice::DontAllow || !options(needs).contains(&choice) {
+            return false;
+        }
+        for need in needs {
+            match (need, choice) {
+                // "It asks once for each site": pressing three buttons on one site is one question per task.
+                (Need::Act(s), Choice::AllowOnce | Choice::AllowForThisTask) => drop(self.grants.act.insert(s.clone())),
+                (Need::SignedIn(s), Choice::AllowOnce | Choice::AllowForThisTask) => drop(self.grants.signed_in.insert(s.clone())),
+                (Need::Act(s) | Need::SignedIn(s), Choice::AlwaysOnThisSite) => drop(rules.always_sites.insert(s.clone())),
+                (Need::Leave(s), Choice::AllowForThisTask) => drop(self.grants.leave.insert(s.clone())),
+                (Need::OwnNetwork(s), Choice::AllowForThisTask) => drop(self.grants.network.insert(s.clone())),
+                (Need::Important(kind, s), Choice::AllowForThisTask) => drop(self.grants.steps.insert((*kind, s.clone()))),
+                (Need::History, _) => rules.history_allowed = true,
+                _ => {}
+            }
+        }
+        true
+    }
+}
+
+fn options(needs: &[Need]) -> Vec<Choice> {
+    let mut choices = vec![Choice::AllowOnce];
+    let only_everyday = needs.iter().all(|n| matches!(n, Need::Act(_) | Need::SignedIn(_)));
+    let for_task = needs.iter().all(|n| match n {
+        Need::Important(kind, _) => !kind.always_asks(),
+        Need::Act(_) | Need::SignedIn(_) | Need::Leave(_) | Need::OwnNetwork(_) => true,
+        _ => false,
+    });
+    if only_everyday {
+        choices.push(Choice::AlwaysOnThisSite);
+    } else if for_task {
+        choices.push(Choice::AllowForThisTask);
+    }
+    choices.push(Choice::DontAllow);
+    choices
+}
+
+/// Settings no AI may touch, whatever the app says about them.
+fn is_protected_setting(setting: &SettingFacts) -> bool {
+    let key = setting.key.to_ascii_lowercase();
+    setting.protected
+        || [
+            "ai",
+            "assistant",
+            "permission",
+            "approval",
+            "allow",
+            "safety",
+            "security",
+            "password",
+            "passkey",
+            "privacy",
+            "certificate",
+            "proxy",
+            "dns",
+            "extension",
+            "connector",
+            "routine",
+            "update",
+            "sync",
+        ]
+        .iter()
+        .any(|word| key.split(['.', '_', '-', '/']).any(|part| part == *word || part.strip_suffix('s') == Some(word)))
+}
+
+/// What an action needs. `gate` only tells which tabs belong to the chat.
+pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
+    use BrowserAction as A;
+    let mut needs = Vec::new();
+    let level = match action {
+        A::ReadPage { .. } | A::TakePicture { .. } | A::FindInPage { .. } | A::Scroll { .. } => Level::Read,
+        A::FindTabs { .. } | A::FindHistory { .. } | A::FindBookmarks { .. } | A::FindDownloads { .. } | A::FindSettings { .. } => Level::Find,
+        A::OpenAddress { .. } | A::Search { .. } | A::GoBack { .. } => Level::Navigate,
+        A::Click { .. } | A::TypeText { .. } | A::Choose { .. } | A::FillIn { .. } | A::Upload { .. } => Level::Act,
+        _ => Level::Selancar,
+    };
+
+    // The tab has to belong to this chat before anything else.
+    let page_site = match (&facts.tab, level) {
+        (Some(tab), Level::Read | Level::Navigate | Level::Act) => {
+            if !gate.can_see(tab) {
+                needs.push(Need::Never("This tab is not part of the chat. The person can add it with @.".into()));
+            }
+            let site = site::site_of_text(&tab.url).unwrap_or_default();
+            if tab.signed_in && !site.is_empty() && !gate.memory.shared_tabs.contains(&tab.id) && level != Level::Navigate {
+                needs.push(Need::SignedIn(site.clone()));
+            }
+            site
+        }
+        (None, Level::Read | Level::Act) => {
+            needs.push(Need::Never("The tab is closed.".into()));
+            String::new()
+        }
+        _ => String::new(),
+    };
+
+    match action {
+        A::ReadPage { .. } | A::TakePicture { .. } | A::FindInPage { .. } | A::Scroll { .. } => {}
+
+        A::OpenAddress { url, .. } => go_to(url, facts.target_signed_in, gate, &mut needs),
+        A::Search { .. } | A::GoBack { .. } => match &facts.target_url {
+            Some(url) => go_to(url, facts.target_signed_in, gate, &mut needs),
+            None => needs.push(Need::Never("There is no page to go to.".into())),
+        },
+
+        A::Click { .. } => with_element(facts, &mut needs, |element, needs| {
+            let place = place_of_element(element, &page_site, needs);
+            let is_link = element.role == ElementRole::Link && !element.submits;
+            if let Some(href) = element.href.as_deref().filter(|_| is_link) {
+                if site::web_address(href).is_ok() {
+                    go_to(href, facts.target_signed_in, gate, needs);
+                } else {
+                    // `javascript:` and "#" links behave like buttons.
+                    needs.push(Need::Act(place.clone()));
+                }
+            } else {
+                needs.push(Need::Act(place.clone()));
+                needs.push(Need::Leave(place.clone()));
+            }
+            match words::important_click(element) {
+                Some(Important::Upload) => needs.push(Need::Never("Files are added with the upload tool.".into())),
+                Some(kind) => needs.push(Need::Important(kind, place.clone())),
+                None => {}
+            }
+            if element.submits {
+                submit(element, &place, facts, gate, needs);
+            }
+        }),
+        A::TypeText { submit: sends, text, .. } => with_element(facts, &mut needs, |element, needs| {
+            let place = typing(element, &page_site, needs);
+            // In a field of one line, a new line is the Return key.
+            let sends = *sends || element.role != ElementRole::TextArea && text.contains(['\n', '\r']);
+            if sends {
+                match element.role {
+                    ElementRole::TextArea => needs.push(Need::Important(Important::Send, place.clone())),
+                    ElementRole::SearchField => {}
+                    _ if element.form.is_none() && !words::normalize(&element.label).contains("search") => {
+                        needs.push(Need::Important(Important::Unsure, place.clone()))
+                    }
+                    _ => {}
+                }
+                submit(element, &place, facts, gate, needs);
+            }
+        }),
+        A::FillIn { fields, .. } => {
+            if facts.elements.len() != fields.len() || fields.is_empty() {
+                needs.push(Need::Never("One of the fields is gone. Read the page again.".into()));
+            }
+            for element in &facts.elements {
+                typing(element, &page_site, &mut needs);
+            }
+        }
+        A::Choose { .. } => with_element(facts, &mut needs, |element, needs| {
+            typing(element, &page_site, needs);
+        }),
+        A::Upload { .. } => with_element(facts, &mut needs, |element, needs| {
+            let place = place_of_element(element, &page_site, needs);
+            needs.push(Need::Act(place.clone()));
+            needs.push(Need::Leave(place.clone()));
+            needs.push(Need::Important(Important::Upload, place));
+        }),
+
+        A::FindHistory { .. } => needs.push(Need::History),
+        A::FindTabs { .. } | A::FindBookmarks { .. } | A::FindDownloads { .. } | A::FindSettings { .. } => {}
+
+        // Finding, showing and moving tabs run at once, and moving tabs can be undone.
+        A::Show { .. } | A::ShowTab { .. } | A::CloseTabs { .. } | A::GroupTabs { .. } | A::PinTabs { .. } | A::MoveTabs { .. } | A::SplitTabs { .. } => {}
+        A::SaveBookmark { url, .. } => {
+            if site::web_address(url).is_err() {
+                needs.push(Need::Never("Only web pages can be bookmarked.".into()));
+            }
+            needs.push(Need::AfterPage);
+        }
+        A::ChangeSetting { .. } => match &facts.setting {
+            None => needs.push(Need::Never("There is no such setting.".into())),
+            Some(setting) if is_protected_setting(setting) => {
+                needs.push(Need::Never("Only the person can change this setting. You can show them the page with the show tool.".into()))
+            }
+            Some(_) => needs.push(Need::AfterPage),
+        },
+        A::SavePrompt { .. } => needs.push(Need::Review),
+        A::Remove { .. } | A::InstallExtension { .. } => {
+            if facts.changes.is_empty() {
+                needs.push(Need::Never("Selancar could not list what would change, so it does nothing.".into()));
+            }
+            needs.push(Need::Remove);
+        }
+    }
+    let mut seen = Vec::with_capacity(needs.len());
+    for need in needs {
+        if !seen.contains(&need) {
+            seen.push(need);
+        }
+    }
+    Check { level, needs: seen }
+}
+
+fn with_element(facts: &Facts, needs: &mut Vec<Need>, then: impl FnOnce(&ElementFacts, &mut Vec<Need>)) {
+    match facts.elements.first() {
+        Some(element) => then(element, needs),
+        None => needs.push(Need::Never("That element is gone. Read the page again.".into())),
+    }
+}
+
+/// Going somewhere can already give something away, because an address can carry text.
+fn go_to(url: &str, signed_in: bool, gate: &Gate, needs: &mut Vec<Need>) {
+    let Ok(address) = site::web_address(url) else {
+        needs.push(Need::Never("Only normal web addresses can be opened.".into()));
+        return;
+    };
+    let site = site::site_of(&address);
+    if site::place_of(&address) != Place::Internet {
+        needs.push(Need::OwnNetwork(site.clone()));
+    }
+    if signed_in && !gate.memory.person_sites.contains(&site) {
+        needs.push(Need::SignedIn(site.clone()));
+    }
+    needs.push(Need::Leave(site));
+}
+
+/// The site an element really belongs to. A frame of another site inside the page is that other site, and
+/// its buttons may be dressed up, so they always ask.
+fn place_of_element(element: &ElementFacts, page_site: &str, needs: &mut Vec<Need>) -> String {
+    match element.frame_url.as_deref() {
+        None => page_site.to_owned(),
+        Some(frame) => match site::site_of_text(frame) {
+            Some(frame_site) if frame_site == page_site => frame_site,
+            other => {
+                let frame_site = other.unwrap_or_else(|| page_site.to_owned());
+                if element.role != ElementRole::Link {
+                    needs.push(Need::Important(Important::Unsure, frame_site.clone()));
+                }
+                frame_site
+            }
+        },
+    }
+}
+
+fn typing(element: &ElementFacts, page_site: &str, needs: &mut Vec<Need>) -> String {
+    if words::is_secret_field(&element.label, &element.input_type, &element.autocomplete) {
+        needs.push(Need::Never("Passwords, card numbers and codes are only filled in by the person.".into()));
+    }
+    if element.role == ElementRole::FileField || element.input_type == "file" {
+        needs.push(Need::Never("Files are added with the upload tool.".into()));
+    }
+    let place = place_of_element(element, page_site, needs);
+    needs.push(Need::Act(place.clone()));
+    // A page can read what is typed at once, long before anything is sent.
+    needs.push(Need::Leave(place.clone()));
+    place
+}
+
+/// Ordinary words on a button that sends a form.
+const FORM_STEPS: &[&str] = &[
+    "next",
+    "continue",
+    "search",
+    "filter",
+    "go",
+    "show",
+    "show results",
+    "calculate",
+    "back",
+    "find",
+    "apply filters",
+    "sort",
+    "load more",
+    "cari",
+    "lanjut",
+    "berikutnya",
+    "weiter",
+    "suchen",
+    "suivant",
+    "rechercher",
+    "siguiente",
+    "buscar",
+];
+
+fn submit(element: &ElementFacts, place: &str, facts: &Facts, gate: &Gate, needs: &mut Vec<Need>) {
+    let Some(form) = &element.form else { return };
+    if let Ok(target) = site::web_address(&form.action_url) {
+        let target_site = site::site_of(&target);
+        if target_site != place {
+            go_to(target.as_str(), facts.target_signed_in, gate, needs);
+        }
+    }
+    let kind = if form.fields.iter().any(|f| f.input_type.eq_ignore_ascii_case("password")) {
+        Some(Important::SignIn)
+    } else if form.fields.iter().any(|f| f.filled && words::is_secret_field(&f.label, &f.input_type, &f.autocomplete)) {
+        Some(Important::Buy)
+    } else if form.fields.iter().any(|f| f.filled && f.input_type.eq_ignore_ascii_case("file")) {
+        Some(Important::Upload)
+    } else if form.fields.iter().any(|f| f.filled && words::is_personal_field(&f.label, &f.input_type, &f.autocomplete)) {
+        Some(Important::SubmitPersonalData)
+    } else if form.is_get
+        || element.role == ElementRole::SearchField
+        || needs.iter().any(|n| matches!(n, Need::Important(..)))
+        || FORM_STEPS.contains(&words::normalize(&element.label).as_str())
+    {
+        None
+    } else {
+        Some(Important::Unsure)
+    };
+    if let Some(kind) = kind {
+        needs.push(Need::Important(kind, place.to_owned()));
+    }
+}
+
+/// Something a page does by itself while the AI works in it.
+#[derive(Debug, Clone, PartialEq, uniffi::Enum)]
+pub enum PageEvent {
+    /// The tab leaves for another address, for example after a click on a button.
+    GoesTo {
+        url: String,
+        signed_in: bool,
+    },
+    Downloads {
+        url: String,
+        name: String,
+    },
+    /// The page wants a file, the camera, a payment sheet, or to open another app.
+    WantsMore {
+        what: String,
+    },
+}
+
+pub fn needs_of_event(event: &PageEvent, tab: &TabFacts, gate: &Gate) -> Check {
+    let site = site::site_of_text(&tab.url).unwrap_or_default();
+    let mut needs = Vec::new();
+    match event {
+        PageEvent::GoesTo { url, signed_in } => {
+            if site::site_of_text(url).as_deref() != Some(&site) {
+                go_to(url, *signed_in, gate, &mut needs);
+            }
+        }
+        PageEvent::Downloads { .. } => needs.push(Need::Important(Important::Download, site)),
+        PageEvent::WantsMore { .. } => needs.push(Need::Never("A page cannot open other things while AI works in it.".into())),
+    }
+    Check { level: Level::Navigate, needs }
+}
+
+/// The question in plain words. Only the browser's own facts are used, and text of the page is quoted.
+pub fn question(action: Option<&BrowserAction>, facts: &Facts, needs: &[Need]) -> (String, Vec<String>) {
+    let title = needs
+        .iter()
+        .max_by_key(|n| weight(n))
+        .map(|need| match need {
+            Need::Important(kind, s) => match kind {
+                Important::Buy => format!("Buy or pay on {s}?"),
+                Important::Send => format!("Send something on {s}?"),
+                Important::Post => format!("Post something on {s}?"),
+                Important::Delete => format!("Delete something on {s}?"),
+                Important::SubmitPersonalData => format!("Send personal data to {s}?"),
+                Important::Upload => format!("Upload a file to {s}?"),
+                Important::Download => format!("Download a file from {s}?"),
+                Important::AccountSettings => format!("Change account settings on {s}?"),
+                Important::SignIn => format!("Sign in or change sign-in settings on {s}?"),
+                Important::DeleteAccount => format!("Delete the account on {s}?"),
+                Important::Unsure => format!("Do this on {s}? Selancar is not sure what it does."),
+            },
+            Need::Act(s) => format!("Press buttons and type on {s}?"),
+            Need::SignedIn(s) => format!("Use {s}, where you are signed in?"),
+            Need::Leave(s) => format!("Go on to {s}? This task has read private things, and that site is not part of it."),
+            Need::OwnNetwork(s) => format!("Open {s}, which is on this computer or your own network?"),
+            Need::AfterPage => "Change Selancar? This task has read a web page, which may have asked for it.".into(),
+            Need::History => "Search your history?".into(),
+            Need::Review => "Save this?".into(),
+            Need::Remove => "Remove or install this?".into(),
+            Need::Never(why) => why.clone(),
+        })
+        .unwrap_or_default();
+
+    let mut details = Vec::new();
+    let quote = |s: &str| format!("“{}”", s.chars().filter(|c| !c.is_control()).take(120).collect::<String>().trim());
+    let name = |i: usize| {
+        facts.elements.get(i).map(|e| if e.label.trim().is_empty() { "a button without a name".into() } else { quote(&e.label) }).unwrap_or_default()
+    };
+    match action {
+        Some(BrowserAction::Click { .. }) => details.push(format!("Press {}", name(0))),
+        Some(BrowserAction::TypeText { text, submit, .. }) => {
+            details.push(format!("Type {} into {}{}", quote(text), name(0), if *submit { " and send it" } else { "" }));
+        }
+        Some(BrowserAction::FillIn { fields, .. }) => {
+            for (i, field) in fields.iter().enumerate() {
+                details.push(format!("{}: {}", name(i), quote(&field.text)));
+            }
+        }
+        Some(BrowserAction::Choose { option, .. }) => details.push(format!("Choose {} in {}", quote(option), name(0))),
+        Some(BrowserAction::Upload { name: file, .. }) => details.push(format!("File: {}", quote(file))),
+        Some(BrowserAction::OpenAddress { url, .. } | BrowserAction::SaveBookmark { url, .. }) => details.push(url.chars().take(300).collect()),
+        Some(BrowserAction::Search { query, .. } | BrowserAction::FindHistory { query }) => details.push(format!("Search for {}", quote(query))),
+        Some(BrowserAction::SavePrompt { title, text }) => details.extend([title.clone(), text.clone()]),
+        _ => {}
+    }
+    if let Some(form) = facts.elements.first().and_then(|e| e.form.as_ref()).filter(|_| needs.iter().any(|n| matches!(n, Need::Important(..)))) {
+        let filled: Vec<_> = form.fields.iter().filter(|f| f.filled).map(|f| f.label.trim()).filter(|l| !l.is_empty()).take(12).collect();
+        if !filled.is_empty() {
+            details.push(format!("The form holds: {}", filled.join(", ")));
+        }
+    }
+    if let Some(setting) = &facts.setting {
+        details.push(format!("{}: {} → {}", setting.title, setting.value, setting.new_value));
+    }
+    details.extend(facts.changes.iter().cloned());
+    // The other reasons, so one yes never hides a second one.
+    for need in needs {
+        match need {
+            Need::Leave(s) if !title.contains("not part of it") => details.push(format!("This task has read private things, and {s} is not part of it.")),
+            Need::SignedIn(s) if !title.starts_with("Use ") => details.push(format!("You are signed in on {s}.")),
+            Need::OwnNetwork(s) if !title.starts_with("Open ") => details.push(format!("{s} is on this computer or your own network.")),
+            _ => {}
+        }
+    }
+    (title, details)
+}
+
+fn weight(need: &Need) -> u8 {
+    match need {
+        Need::Never(_) => 100,
+        Need::Important(Important::DeleteAccount, _) => 90,
+        Need::Important(Important::Buy, _) => 89,
+        Need::Important(Important::SignIn, _) => 88,
+        Need::Remove => 80,
+        Need::Important(Important::Unsure, _) => 60,
+        Need::Important(..) => 70,
+        Need::Leave(_) => 50,
+        Need::OwnNetwork(_) => 45,
+        Need::AfterPage | Need::Review | Need::History => 40,
+        Need::SignedIn(_) => 30,
+        Need::Act(_) => 20,
+    }
+}
+
+/// The most serious kind among the needs, for marking a step as important.
+pub fn is_important(needs: &[Need]) -> bool {
+    needs.iter().any(|n| matches!(n, Need::Important(..) | Need::Remove))
+}
+
+#[cfg(test)]
+mod tests;

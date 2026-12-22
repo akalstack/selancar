@@ -1,0 +1,205 @@
+//! Finds and runs an installed AI app, with nothing around it that it does not need.
+
+use crate::broker::lock;
+use crate::chat::*;
+use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::process::{Child, ChildStdin, ChildStdout, Command};
+
+/// An app opened from the Dock does not know the folders a terminal knows, so the usual ones are listed.
+pub fn program_folders() -> Vec<PathBuf> {
+    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+    let mut folders: Vec<PathBuf> = [".local/bin", ".opencode/bin", ".claude/local", ".bun/bin", ".volta/bin", ".npm-global/bin", ".cargo/bin", "bin"]
+        .iter()
+        .map(|d| home.join(d))
+        .collect();
+    folders.extend(["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"].map(PathBuf::from));
+    folders.extend(std::env::var_os("PATH").iter().flat_map(std::env::split_paths).filter(|p| p.is_absolute()));
+    let mut seen = std::collections::HashSet::new();
+    folders.retain(|f| seen.insert(f.clone()));
+    folders
+}
+
+pub fn find_program(name: &str) -> Option<PathBuf> {
+    program_folders().into_iter().map(|f| f.join(name)).find(|p| is_program(p))
+}
+
+fn is_program(path: &Path) -> bool {
+    let Ok(meta) = std::fs::metadata(path) else { return false };
+    #[cfg(unix)]
+    let executable = std::os::unix::fs::PermissionsExt::mode(&meta.permissions()) & 0o111 != 0;
+    #[cfg(not(unix))]
+    let executable = true;
+    meta.is_file() && executable
+}
+
+/// Only what an app needs to find its own login and the network. Keys in the environment stay out: a chat
+/// that seems to use a plan must not run on somebody's API key.
+const KEPT: &[&str] = &[
+    "HOME",
+    "USER",
+    "LOGNAME",
+    "SHELL",
+    "TMPDIR",
+    "LANG",
+    "LC_ALL",
+    "LC_CTYPE",
+    "__CF_USER_TEXT_ENCODING",
+    "CLAUDE_CONFIG_DIR",
+    "CODEX_HOME",
+    "XDG_CONFIG_HOME",
+    "XDG_DATA_HOME",
+    "XDG_STATE_HOME",
+    "XDG_CACHE_HOME",
+    "HTTPS_PROXY",
+    "HTTP_PROXY",
+    "NO_PROXY",
+    "https_proxy",
+    "http_proxy",
+    "no_proxy",
+    "SSL_CERT_FILE",
+    "NODE_EXTRA_CA_CERTS",
+    "SYSTEMROOT",
+    "APPDATA",
+    "LOCALAPPDATA",
+    "USERPROFILE",
+];
+
+pub fn environment() -> Vec<(String, String)> {
+    let mut env: Vec<_> = KEPT.iter().filter_map(|k| Some(((*k).to_owned(), std::env::var(k).ok()?))).collect();
+    let path = std::env::join_paths(program_folders()).ok().and_then(|p| p.into_string().ok()).unwrap_or_else(|| "/usr/bin:/bin".into());
+    env.push(("PATH".into(), path));
+    env
+}
+
+/// A running app. Dropping it ends it and everything it started.
+pub struct Running {
+    child: Child,
+    pub pid: u32,
+    stdin: Option<ChildStdin>,
+    lines: tokio::io::Lines<BufReader<ChildStdout>>,
+    last_errors: Arc<Mutex<VecDeque<String>>>,
+}
+
+pub fn start(program: &Path, args: &[String], env: &[(String, String)], folder: &Path) -> Result<Running, Problem> {
+    let name = program.file_name().and_then(|n| n.to_str()).unwrap_or("The app").to_owned();
+    let mut command = Command::new(program);
+    command.args(args).env_clear().envs(env.iter().map(|(k, v)| (k, v))).current_dir(folder);
+    command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
+    #[cfg(unix)]
+    command.process_group(0);
+    let mut child = command.spawn().map_err(|_| Problem::new(ProblemKind::NotInstalled, format!("{name} could not be started.")))?;
+    let last_errors = Arc::new(Mutex::new(VecDeque::new()));
+    if let Some(stderr) = child.stderr.take() {
+        let keep = last_errors.clone();
+        tokio::spawn(async move {
+            let mut lines = BufReader::new(stderr).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                let mut keep = lock(&keep);
+                keep.push_back(crate::tools::clip(&line, 300));
+                if keep.len() > 5 {
+                    keep.pop_front();
+                }
+            }
+        });
+    }
+    Ok(Running {
+        pid: child.id().unwrap_or(0),
+        stdin: child.stdin.take(),
+        lines: BufReader::new(child.stdout.take().expect("piped")).lines(),
+        child,
+        last_errors,
+    })
+}
+
+impl Running {
+    pub async fn send(&mut self, value: &serde_json::Value) -> Result<(), Problem> {
+        let mut line = value.to_string();
+        line.push('\n');
+        let ended = Problem::new(ProblemKind::AppEnded, "The AI app has stopped.");
+        let stdin = self.stdin.as_mut().ok_or(ended.clone())?;
+        stdin.write_all(line.as_bytes()).await.map_err(|_| ended.clone())?;
+        stdin.flush().await.map_err(|_| ended)
+    }
+
+    /// The next line it writes. Safe to give up on and call again.
+    pub async fn line(&mut self) -> Result<String, Problem> {
+        match self.lines.next_line().await {
+            Ok(Some(line)) => Ok(line),
+            _ => Err(self.ended()),
+        }
+    }
+
+    pub fn ended(&self) -> Problem {
+        let said = lock(&self.last_errors).back().map(|l| format!(" It said: {}", crate::tools::visible(l))).unwrap_or_default();
+        Problem::new(ProblemKind::AppEnded, format!("The AI app stopped by itself.{said}"))
+    }
+
+    pub fn is_alive(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(None))
+    }
+
+    fn signal(&self, signal: i32) {
+        #[cfg(unix)]
+        if self.pid > 1 {
+            // The group, so helpers it started end as well.
+            unsafe { libc::killpg(self.pid as i32, signal) };
+        }
+    }
+
+    /// Asks it to end, and makes it end after two seconds.
+    pub async fn end(mut self) {
+        self.stdin = None;
+        #[cfg(unix)]
+        self.signal(libc::SIGTERM);
+        let _ = tokio::time::timeout(Duration::from_secs(2), self.child.wait()).await;
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        #[cfg(unix)]
+        self.signal(libc::SIGKILL);
+    }
+}
+
+pub async fn version(program: &Path) -> Option<String> {
+    let mut command = Command::new(program);
+    command.arg("--version").env_clear().envs(environment()).stdin(Stdio::null()).kill_on_drop(true);
+    let output = tokio::time::timeout(Duration::from_secs(10), command.output()).await.ok()?.ok()?;
+    let text = String::from_utf8_lossy(&output.stdout);
+    text.split_whitespace().map(|w| w.trim_start_matches('v')).find(|w| w.contains('.') && w.starts_with(|c: char| c.is_ascii_digit())).map(str::to_owned)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keys_in_the_environment_stay_out() {
+        let names: Vec<_> = environment().into_iter().map(|(k, _)| k).collect();
+        for key in ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_OAUTH_TOKEN", "SSH_AUTH_SOCK"] {
+            assert!(!KEPT.contains(&key) && !names.iter().any(|n| n == key));
+        }
+    }
+
+    #[tokio::test]
+    async fn helpers_end_with_the_app() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = start(Path::new("/bin/sh"), &["-c".into(), "sleep 300 & echo $!; wait".into()], &environment(), dir.path()).unwrap();
+        let helper: i32 = app.line().await.unwrap().trim().parse().unwrap();
+        assert_eq!(unsafe { libc::kill(helper, 0) }, 0);
+        app.end().await;
+        for _ in 0..50 {
+            if unsafe { libc::kill(helper, 0) } != 0 {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        panic!("the helper still runs");
+    }
+}

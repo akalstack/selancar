@@ -1,0 +1,302 @@
+//! What a chat is, as the app and the disk see it.
+
+use crate::actions::Step;
+use crate::gate::{Choice, Mode};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
+pub enum AiKind {
+    ClaudeCode,
+    Codex,
+    OpenCode,
+    /// A model behind an address, on this computer or online.
+    Api,
+}
+
+/// The AI a chat uses. Every chat keeps its own.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Record)]
+pub struct AiChoice {
+    pub kind: AiKind,
+    /// The id of an added API, or of an extra login of an AI app. Nil for the app's normal login.
+    pub connection: Option<String>,
+    /// Nil for the AI's own default.
+    pub model: Option<String>,
+    pub effort: Option<String>,
+    pub fast: bool,
+}
+
+impl AiChoice {
+    pub fn app(kind: AiKind) -> Self {
+        Self { kind, connection: None, model: None, effort: None, fast: false }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct Attachment {
+    pub id: String,
+    pub name: String,
+    /// Such as "image/png", "application/pdf" or "text/plain".
+    pub mime: String,
+    pub size: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
+pub enum Author {
+    Person,
+    Ai,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Enum)]
+pub enum MessagePart {
+    Text {
+        text: String,
+    },
+    Step {
+        step: Step,
+    },
+    /// A question that was answered, so the chat keeps showing it.
+    Answered {
+        title: String,
+        choice: ChoiceMade,
+    },
+    Notice {
+        notice: Notice,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
+pub enum ChoiceMade {
+    AllowedOnce,
+    AlwaysOnThisSite,
+    AllowedForThisTask,
+    NotAllowed,
+}
+
+impl From<Choice> for ChoiceMade {
+    fn from(choice: Choice) -> Self {
+        match choice {
+            Choice::AllowOnce => Self::AllowedOnce,
+            Choice::AlwaysOnThisSite => Self::AlwaysOnThisSite,
+            Choice::AllowForThisTask => Self::AllowedForThisTask,
+            Choice::DontAllow => Self::NotAllowed,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Enum)]
+pub enum Notice {
+    /// "Earlier messages were shortened so the chat can go on."
+    Shortened,
+    AiChanged {
+        from: AiChoice,
+        to: AiChoice,
+    },
+    FullAccess {
+        sites: Vec<String>,
+        until: u64,
+    },
+    FullAccessEnded,
+    /// The AI cannot read this file.
+    NotReadable {
+        name: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct Message {
+    pub id: String,
+    pub author: Author,
+    pub parts: Vec<MessagePart>,
+    pub attachments: Vec<Attachment>,
+    pub at: u64,
+    /// Who answered.
+    pub ai: Option<AiChoice>,
+    /// How the answer ended. Nil while it is written, and for the person's messages.
+    pub ending: Option<Ending>,
+}
+
+impl Message {
+    pub fn text(&self) -> String {
+        self.parts.iter().filter_map(|p| if let MessagePart::Text { text } = p { Some(text.as_str()) } else { None }).collect::<Vec<_>>().join("\n\n")
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Enum)]
+pub enum Ending {
+    Done,
+    Stopped,
+    /// Too many steps for one answer. `go_on` continues.
+    StepLimit,
+    /// The AI repeated itself or could not go on. The person decides.
+    Stuck {
+        reason: String,
+    },
+    Failed {
+        problem: Problem,
+    },
+}
+
+/// Why an answer failed, in plain words, with the kind for a fitting button.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct Problem {
+    pub kind: ProblemKind,
+    pub text: String,
+    /// When a used-up plan starts again, in seconds since 1970.
+    pub resets_at: Option<u64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
+pub enum ProblemKind {
+    NotInstalled,
+    NotSignedIn,
+    LimitReached,
+    /// The app's own tools could not be proven to be off.
+    NotSafe,
+    NotReachable,
+    KeyRefused,
+    ModelMissing,
+    BadAnswer,
+    AppEnded,
+    Other,
+}
+
+impl Problem {
+    pub fn new(kind: ProblemKind, text: impl Into<String>) -> Self {
+        Self { kind, text: text.into(), resets_at: None }
+    }
+}
+
+impl std::fmt::Display for Problem {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.text)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct ChatSummary {
+    pub id: String,
+    pub title: String,
+    pub created_at: u64,
+    pub updated_at: u64,
+    pub ai: AiChoice,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Chat {
+    pub id: String,
+    pub title: String,
+    pub created_at: u64,
+    pub updated_at: u64,
+    pub ai: AiChoice,
+    pub mode: Mode,
+    pub full_access: Option<FullAccessInfo>,
+    pub shared_tabs: Vec<String>,
+    /// Tabs the AI opened, for "Close 6 tabs AI opened".
+    pub ai_tabs: Vec<String>,
+    pub messages: Vec<Message>,
+    pub question: Option<Question>,
+    pub working: bool,
+    pub paused: bool,
+    /// Messages that go out when the AI is done.
+    pub waiting: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct FullAccessInfo {
+    pub sites: Vec<String>,
+    pub until: u64,
+}
+
+/// A card the person answers. The AI cannot make one or answer one.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Question {
+    pub id: String,
+    pub title: String,
+    pub details: Vec<String>,
+    pub site: Option<String>,
+    /// The tab it is about, for "Show me".
+    pub tab: Option<String>,
+    pub choices: Vec<Choice>,
+    pub important: bool,
+}
+
+/// The one status line.
+#[derive(Debug, Clone, PartialEq, uniffi::Enum)]
+pub enum Status {
+    Thinking,
+    Reading { site: Option<String> },
+    Acting { site: Option<String> },
+    Writing,
+    WaitingForPerson,
+    Paused,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Enum)]
+pub enum ChatEvent {
+    MessageAdded {
+        message: Message,
+    },
+    Status {
+        status: Status,
+    },
+    /// New words at the end of this message.
+    Text {
+        message: String,
+        text: String,
+    },
+    StepChanged {
+        message: String,
+        step: Step,
+    },
+    PartAdded {
+        message: String,
+        part: MessagePart,
+    },
+    Question {
+        question: Question,
+    },
+    QuestionClosed {
+        id: String,
+    },
+    Usage {
+        usage: PlanUsage,
+    },
+    /// The title, AI, mode or access changed. Read the chat again.
+    Changed,
+    Ended {
+        message: String,
+        ending: Ending,
+    },
+    /// Messages that waited when the task was stopped or failed. They belong back in the input.
+    NotSent {
+        texts: Vec<String>,
+    },
+}
+
+/// Hears about chats, at most once per frame for each chat, always on a background thread.
+#[uniffi::export(with_foreign)]
+pub trait ChatListener: Send + Sync {
+    fn changed(&self, chat: String, events: Vec<ChatEvent>);
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, uniffi::Record)]
+pub struct PlanUsage {
+    pub windows: Vec<UsageWindow>,
+    pub limit_reached: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct UsageWindow {
+    /// "5 hours", "Week", "Week, Opus"
+    pub name: String,
+    /// 0 to 100.
+    pub used_percent: f64,
+    pub resets_at: Option<u64>,
+}
+
+/// How a message sent while the AI works reaches it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum Delivery {
+    NextStep,
+    WhenDone,
+}

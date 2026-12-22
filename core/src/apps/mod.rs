@@ -1,0 +1,177 @@
+//! AI apps that are installed on this computer. Each keeps its own login. The core never reads or stores it.
+
+pub mod claude;
+pub mod codex;
+pub mod mcp;
+pub mod opencode;
+pub mod probe;
+pub mod process;
+
+use crate::chat::*;
+use std::path::{Path, PathBuf};
+
+/// The name our tools carry inside an app.
+pub const SERVER: &str = "selancar";
+
+/// How to start an app.
+#[derive(Debug, Clone)]
+pub struct Launch {
+    pub program: PathBuf,
+    /// The folder of an extra login. Nil for the normal one.
+    pub login: Option<String>,
+    /// An empty folder to run in.
+    pub folder: PathBuf,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct ModelInfo {
+    pub id: String,
+    pub name: String,
+    /// How long it can be told to think. Empty when it cannot.
+    pub efforts: Vec<String>,
+    pub fast: bool,
+    pub reads_pictures: bool,
+    pub can_act: bool,
+}
+
+/// One line in the list of AIs.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct AppInfo {
+    pub kind: AiKind,
+    /// The id of an extra login, or nil.
+    pub login: Option<String>,
+    pub installed: bool,
+    pub version: Option<String>,
+    pub signed_in: bool,
+    /// Its own tools are proven to be off, it is signed in and it can be used.
+    pub ready: bool,
+    /// One line on how to fix it, when it is not ready.
+    pub problem: Option<Problem>,
+    pub models: Vec<ModelInfo>,
+    pub usage: Option<PlanUsage>,
+}
+
+pub fn program_name(kind: AiKind) -> Option<&'static str> {
+    match kind {
+        AiKind::ClaudeCode => Some("claude"),
+        AiKind::Codex => Some("codex"),
+        AiKind::OpenCode => Some("opencode"),
+        AiKind::Api => None,
+    }
+}
+
+pub fn display_name(kind: AiKind) -> &'static str {
+    match kind {
+        AiKind::ClaudeCode => "Claude Code",
+        AiKind::Codex => "Codex",
+        AiKind::OpenCode => "OpenCode",
+        AiKind::Api => "API",
+    }
+}
+
+/// Everything the list needs about one app. Costs nothing of the person's plan.
+pub async fn look_at(kind: AiKind, program: Option<PathBuf>, login: Option<(String, String)>, folder: &Path, cache: &Path) -> AppInfo {
+    let name = display_name(kind);
+    let (login, login_folder) = login.unzip();
+    let mut info = AppInfo { kind, login, installed: false, version: None, signed_in: false, ready: false, problem: None, models: vec![], usage: None };
+    let Some(program) = program.or_else(|| process::find_program(program_name(kind)?)) else {
+        info.problem = Some(Problem::new(ProblemKind::NotInstalled, format!("{name} is not installed.")));
+        return info;
+    };
+    info.installed = true;
+    info.version = process::version(&program).await;
+    let launch = Launch { program, login: login_folder, folder: folder.to_owned() };
+    if let Err(problem) = probe::prove(kind, &launch, cache).await {
+        info.problem = Some(problem);
+        return info;
+    }
+    let login = launch.login.as_deref();
+    let about = match kind {
+        AiKind::ClaudeCode => claude::about(&launch.program, login, folder).await.map(|a| (a.signed_in, a.models, a.usage)),
+        AiKind::Codex => codex::about(&launch.program, login, folder).await.map(|a| (a.signed_in, a.models, a.usage)),
+        // Free models work in OpenCode without a login, so having a model is what counts.
+        AiKind::OpenCode => opencode::about(&launch.program, login, folder).await.map(|m| (!m.is_empty(), m, None)),
+        AiKind::Api => return info,
+    };
+    match about {
+        Err(problem) => info.problem = Some(problem),
+        Ok((signed_in, models, usage)) => {
+            (info.signed_in, info.models, info.usage) = (signed_in, models, usage);
+            info.ready = signed_in;
+            if !signed_in {
+                info.problem = Some(Problem::new(
+                    ProblemKind::NotSignedIn,
+                    format!("{name} is not signed in. Open Terminal, run {} and sign in there.", program_name(kind).unwrap_or_default()),
+                ));
+            }
+        }
+    }
+    info
+}
+
+pub fn window_name(key: &str) -> String {
+    match key {
+        "five_hour" => "5 hours".into(),
+        "seven_day" => "Week".into(),
+        other => match other.strip_prefix("seven_day_") {
+            Some(model) => format!("Week, {}", capital(model)),
+            None => capital(&other.replace('_', " ")),
+        },
+    }
+}
+
+fn capital(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
+}
+
+/// A random UUID, which Claude Code wants as the name of a message.
+pub fn uuid() -> String {
+    let mut b = crate::random_bytes::<16>();
+    b[6] = b[6] & 0x0f | 0x40;
+    b[8] = b[8] & 0x3f | 0x80;
+    let hex: String = b.iter().map(|b| format!("{b:02x}")).collect();
+    format!("{}-{}-{}-{}-{}", &hex[..8], &hex[8..12], &hex[12..16], &hex[16..20], &hex[20..])
+}
+
+/// "2026-12-23T01:00:00Z" or with an offset, as seconds since 1970.
+pub fn seconds_of(time: &str) -> Option<u64> {
+    let number = |from: usize, to: usize| time.get(from..to)?.parse::<i64>().ok();
+    let (year, month, day) = (number(0, 4)?, number(5, 7)?, number(8, 10)?);
+    let (hour, minute, second) = (number(11, 13)?, number(14, 16)?, number(17, 19)?);
+    // Days since 1970 in the Gregorian calendar.
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = y.div_euclid(400);
+    let of_era = y.rem_euclid(400);
+    let of_year = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
+    let days = era * 146_097 + of_era * 365 + of_era / 4 - of_era / 100 + of_year - 719_468;
+    let rest = &time[19..];
+    let offset = rest
+        .rfind(['+', '-'])
+        .and_then(|at| {
+            let sign = if rest.as_bytes()[at] == b'-' { -1 } else { 1 };
+            let zone = &rest[at + 1..];
+            Some(sign * (zone.get(0..2)?.parse::<i64>().ok()? * 3600 + zone.get(3..5).and_then(|m| m.parse::<i64>().ok()).unwrap_or(0) * 60))
+        })
+        .unwrap_or(0);
+    u64::try_from(days * 86_400 + hour * 3600 + minute * 60 + second - offset).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_times() {
+        assert_eq!(seconds_of("1970-01-01T00:00:00Z"), Some(0));
+        assert_eq!(seconds_of("2026-12-23T00:00:00.123Z"), Some(1_797_984_000));
+        assert_eq!(seconds_of("2026-12-23T07:00:00+07:00"), Some(1_797_984_000));
+        assert_eq!(seconds_of("soon"), None);
+    }
+
+    #[test]
+    fn names_plan_windows() {
+        assert_eq!(window_name("seven_day_opus"), "Week, Opus");
+        assert_eq!(uuid().len(), 36);
+    }
+}

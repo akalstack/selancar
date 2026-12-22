@@ -1,0 +1,328 @@
+//! Proves that an app's own tools are off, instead of trusting its options.
+//!
+//! The installed app is started exactly as for a chat, but talks to a pretend AI service on this computer
+//! that we run. The request it sends there lists every tool its model would get. Only when that list holds
+//! our tools and nothing else is the app used. This needs no login, sends nothing out and costs nothing.
+//! It runs once for each version of an app, and again after an update.
+
+use super::process::{self};
+use super::{Launch, claude, codex, display_name, opencode};
+use crate::broker::lock;
+use crate::chat::*;
+use crate::httpd::{self, Outgoing, Received, Server};
+use crate::tools::{self, ToolSet};
+use serde_json::{Value, json};
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, UNIX_EPOCH};
+
+/// Raise it when the way an app is started changes, so the check runs again.
+const CHECK: u32 = 1;
+
+/// Tools an app may list although they are not ours, because they do nothing.
+const EMPTY_TOOLS: &[&str] = &["DeferredToolPlaceholder"];
+
+pub async fn prove(kind: AiKind, launch: &Launch, cache: &Path) -> Result<(), Problem> {
+    let Some(mark) = fingerprint(kind, launch) else {
+        return Err(Problem::new(ProblemKind::NotInstalled, format!("{} is not installed.", display_name(kind))));
+    };
+    let mut known: Vec<String> = crate::store::read_json(cache).unwrap_or_default();
+    // Our own rules for OpenCode meet the person's configuration, which can change at any time.
+    if kind != AiKind::OpenCode && known.contains(&mark) {
+        return Ok(());
+    }
+    let offered = offered_tools(kind, launch).await?;
+    judge(kind, &offered)?;
+    known.push(mark);
+    let extra = known.len().saturating_sub(20);
+    known.drain(..extra);
+    let _ = crate::store::write_json(cache, &known);
+    Ok(())
+}
+
+/// Decides by the tools the model was offered.
+pub fn judge(kind: AiKind, offered: &[String]) -> Result<(), Problem> {
+    let ours: Vec<_> = tools::tools(ToolSet::ALL)
+        .iter()
+        .map(|t| match kind {
+            AiKind::ClaudeCode => format!("mcp__{}__{}", super::SERVER, t.name),
+            AiKind::OpenCode => format!("{}_{}", super::SERVER, t.name),
+            _ => t.name.to_owned(),
+        })
+        .collect();
+    let name = display_name(kind);
+    if let Some(other) = offered.iter().find(|t| !ours.contains(t) && !EMPTY_TOOLS.contains(&t.as_str())) {
+        return Err(Problem::new(
+            ProblemKind::NotSafe,
+            format!("{name} is not available: its own tool \"{}\" could not be turned off.", tools::clip(other, 60)),
+        ));
+    }
+    // An empty list would also pass the test above, but then the check itself did not work.
+    if !offered.iter().any(|t| ours.contains(t)) {
+        return Err(Problem::new(ProblemKind::NotSafe, format!("{name} is not available: Selancar could not check which tools it uses.")));
+    }
+    Ok(())
+}
+
+fn fingerprint(kind: AiKind, launch: &Launch) -> Option<String> {
+    let real = std::fs::canonicalize(&launch.program).ok()?;
+    let meta = std::fs::metadata(&real).ok()?;
+    let changed = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_secs();
+    Some(format!("{CHECK} {} {kind:?} {} {} {changed}", env!("CARGO_PKG_VERSION"), real.display(), meta.len()))
+}
+
+/// Every tool name in a request, in all forms the three apps use.
+fn names(body: &Value) -> Vec<String> {
+    fn add(tools: &Value, found: &mut Vec<String>) {
+        for tool in tools.as_array().into_iter().flatten() {
+            if tool["type"] == "namespace" {
+                add(&tool["tools"], found);
+                continue;
+            }
+            // A tool the service itself runs, such as web search, has a type and no name.
+            let name = tool["name"].as_str().or(tool["function"]["name"].as_str()).or(tool["type"].as_str());
+            found.push(name.map(str::to_owned).unwrap_or_else(|| tool.to_string()));
+        }
+    }
+    let mut found = vec![];
+    add(&body["tools"], &mut found);
+    for item in body["input"].as_array().into_iter().flatten() {
+        add(&item["tools"], &mut found);
+    }
+    // Things a service can do beside the tools.
+    for key in ["mcp_servers", "container", "web_search_options"] {
+        if body.get(key).is_some_and(|v| !v.is_null() && v != &json!([])) {
+            found.push(key.into());
+        }
+    }
+    found
+}
+
+struct Pretend {
+    server: Server,
+    seen: Arc<Mutex<Vec<String>>>,
+}
+
+/// Answers "ok" to every message and remembers the tools that were offered.
+async fn pretend() -> std::io::Result<Pretend> {
+    let seen: Arc<Mutex<Vec<String>>> = Arc::default();
+    let keep = seen.clone();
+    let server = httpd::serve(
+        |peer| peer.ip().is_loopback(),
+        move |request: Received| {
+            let keep = keep.clone();
+            async move {
+                if request.method != "POST" {
+                    return Outgoing::json(&json!({"data": [], "models": []}));
+                }
+                let body: Value = serde_json::from_slice(&request.body).unwrap_or_default();
+                if request.path.contains("count_tokens") {
+                    return Outgoing::json(&json!({"input_tokens": 1}));
+                }
+                lock(&keep).extend(names(&body));
+                Outgoing::stream(said_ok(&request.path, &body))
+            }
+        },
+    )
+    .await?;
+    Ok(Pretend { server, seen })
+}
+
+fn said_ok(path: &str, body: &Value) -> String {
+    let events: Vec<Value> = if path.ends_with("/messages") {
+        vec![
+            json!({"type": "message_start", "message": {"id": "m", "type": "message", "role": "assistant", "model": body["model"], "content": [], "stop_reason": null, "stop_sequence": null, "usage": {"input_tokens": 1, "output_tokens": 1}}}),
+            json!({"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}}),
+            json!({"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "ok"}}),
+            json!({"type": "content_block_stop", "index": 0}),
+            json!({"type": "message_delta", "delta": {"stop_reason": "end_turn", "stop_sequence": null}, "usage": {"output_tokens": 1}}),
+            json!({"type": "message_stop"}),
+        ]
+    } else if path.ends_with("/responses") {
+        vec![
+            json!({"type": "response.created", "response": {"id": "r"}}),
+            json!({"type": "response.output_item.done", "output_index": 0, "item": {"type": "message", "role": "assistant", "id": "m", "content": [{"type": "output_text", "text": "ok"}]}}),
+            json!({"type": "response.completed", "response": {"id": "r", "usage": {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2}}}),
+        ]
+    } else {
+        vec![
+            json!({"id": "c", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {"role": "assistant", "content": "ok"}, "finish_reason": null}]}),
+            json!({"id": "c", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}}),
+        ]
+    };
+    let mut text = String::new();
+    for event in events {
+        if let Some(kind) = event["type"].as_str() {
+            text += &format!("event: {kind}\n");
+        }
+        text += &format!("data: {event}\n\n");
+    }
+    if !path.ends_with("/messages") && !path.ends_with("/responses") {
+        text += "data: [DONE]\n\n";
+    }
+    text
+}
+
+/// Starts the app against the pretend service and returns the tools it offered.
+pub async fn offered_tools(kind: AiKind, launch: &Launch) -> Result<Vec<String>, Problem> {
+    let failed = || Problem::new(ProblemKind::Other, "The check of the app could not be started.");
+    let pretend = pretend().await.map_err(|_| failed())?;
+    let base = format!("http://127.0.0.1:{}", pretend.server.port);
+    let chat = nobody()?;
+    let run = async {
+        match kind {
+            AiKind::ClaudeCode => check_claude(launch, &base, chat).await,
+            AiKind::Codex => check_codex(launch, &base).await,
+            AiKind::OpenCode => check_opencode(launch, &base, chat).await,
+            AiKind::Api => Err(failed()),
+        }
+    };
+    let result = tokio::time::timeout(Duration::from_secs(60), run).await;
+    let seen = lock(&pretend.seen).clone();
+    match result {
+        // What was seen counts more than how the app ended.
+        _ if !seen.is_empty() => Ok(seen),
+        Ok(Err(problem)) => Err(problem),
+        _ => Ok(seen),
+    }
+}
+
+/// A chat without a browser behind it, only so that the tool server has something to serve.
+fn nobody() -> Result<Arc<crate::broker::ChatState>, Problem> {
+    struct NoBrowser;
+    #[async_trait::async_trait]
+    impl crate::actions::Browser for NoBrowser {
+        async fn facts(&self, _: String, _: crate::actions::BrowserAction) -> Result<crate::actions::Facts, crate::actions::BrowserError> {
+            Err(crate::actions::BrowserError::TabIsClosed)
+        }
+        async fn perform(
+            &self,
+            _: String,
+            _: crate::actions::BrowserAction,
+            _: crate::actions::Facts,
+        ) -> Result<crate::actions::Outcome, crate::actions::BrowserError> {
+            Err(crate::actions::BrowserError::TabIsClosed)
+        }
+        async fn undo(&self, _: String) -> Result<(), crate::actions::BrowserError> {
+            Err(crate::actions::BrowserError::TabIsClosed)
+        }
+    }
+    let folder = std::env::temp_dir().join(format!("selancar-check-{}", crate::random_id(8)));
+    let store = crate::store::Store::open(folder.clone()).map_err(|_| Problem::new(ProblemKind::Other, "The check of the app could not be started."))?;
+    let _ = std::fs::remove_dir_all(folder);
+    let (events, _) = tokio::sync::mpsc::unbounded_channel();
+    let shared = crate::broker::Shared { browser: Arc::new(NoBrowser), store, settings: Mutex::default(), events };
+    let record = crate::store::Record {
+        id: "check".into(),
+        title: String::new(),
+        created_at: 0,
+        updated_at: 0,
+        ai: AiChoice::app(AiKind::ClaudeCode),
+        mode: Default::default(),
+        messages: vec![],
+        memory: Default::default(),
+        summary: None,
+        undo: Default::default(),
+    };
+    let chat = crate::broker::ChatState::new(Arc::new(shared), record);
+    chat.deleted.store(true, std::sync::atomic::Ordering::SeqCst);
+    Ok(chat)
+}
+
+async fn check_claude(launch: &Launch, base: &str, chat: Arc<crate::broker::ChatState>) -> Result<(), Problem> {
+    let server = super::mcp::ToolServer::start(chat).await.map_err(|_| Problem::new(ProblemKind::Other, "The browser tools could not be started."))?;
+    // Its own empty login folder and a made-up key, so the real login is not even near.
+    let login = std::env::temp_dir().join(format!("selancar-check-{}", crate::random_id(8)));
+    std::fs::create_dir_all(&login).map_err(|_| Problem::new(ProblemKind::Other, "The check of the app could not be started."))?;
+    let mut env = claude::environment(&server.secret, login.to_str());
+    env.push(("ANTHROPIC_API_KEY".into(), "pretend".into()));
+    env.push(("ANTHROPIC_BASE_URL".into(), base.into()));
+    let result = async {
+        let mut app = process::start(&launch.program, &claude::arguments(&server.url(), "Check.", &AiChoice::app(AiKind::ClaudeCode)), &env, &launch.folder)?;
+        server.app.store(app.pid, std::sync::atomic::Ordering::SeqCst);
+        app.send(&json!({"type": "user", "message": {"role": "user", "content": "ok"}, "parent_tool_use_id": null, "session_id": "", "uuid": super::uuid()}))
+            .await?;
+        loop {
+            let line = app.line().await?;
+            if serde_json::from_str::<Value>(&line).is_ok_and(|e| e["type"] == "result") {
+                app.end().await;
+                return Ok(());
+            }
+        }
+    }
+    .await;
+    let _ = std::fs::remove_dir_all(login);
+    result
+}
+
+async fn check_codex(launch: &Launch, base: &str) -> Result<(), Problem> {
+    // The person's real configuration takes part, but the service is ours and gets no login.
+    let extra = [
+        "-c",
+        &format!("model_providers.selancar_check={{name=\"check\",base_url=\"{base}/v1\",wire_api=\"responses\",requires_openai_auth=false}}"),
+        "-c",
+        "model_provider=\"selancar_check\"",
+    ]
+    .map(str::to_owned);
+    let mut connection = codex::Connection::open(&launch.program, &extra, launch.login.as_deref(), &launch.folder).await?;
+    let mut thread = codex::thread(&launch.folder, "Check.", None, false, &tools::tools(ToolSet::ALL));
+    thread["modelProvider"] = "selancar_check".into();
+    let id = connection.start_thread(thread).await?;
+    connection.request("turn/start", json!({"threadId": id, "input": [{"type": "text", "text": "ok"}], "effort": "low", "environments": []})).await?;
+    loop {
+        if connection.read().await?["method"] == "turn/completed" {
+            connection.end().await;
+            return Ok(());
+        }
+    }
+}
+
+async fn check_opencode(launch: &Launch, base: &str, chat: Arc<crate::broker::ChatState>) -> Result<(), Problem> {
+    let server = super::mcp::ToolServer::start(chat).await.map_err(|_| Problem::new(ProblemKind::Other, "The browser tools could not be started."))?;
+    let mut configuration = opencode::configuration(Some((&server.url(), &server.secret)), "Check.");
+    configuration["providers"] = json!({"selancar-check": {"name": "check", "package": "@opencode/ai/providers/openai-compatible", "settings": {"baseURL": format!("{base}/v1"), "apiKey": "pretend"}, "models": {"check": {"name": "check"}}}});
+    let allow = |pid| server.app.store(pid, std::sync::atomic::Ordering::SeqCst);
+    let connection = opencode::Connection::open(&launch.program, &configuration, launch.login.as_deref(), &launch.folder, allow).await?;
+    let result = async {
+        connection.tools_ready().await?;
+        let mut events = connection.events().await?;
+        let session = connection.session(Some(("selancar-check", "check")), None).await?;
+        connection.say(&session, "ok", &json!([]), false).await?;
+        while let Some(event) = events.next().await {
+            if event["data"]["sessionID"] == session.as_str()
+                && matches!(event["type"].as_str(), Some("session.execution.succeeded" | "session.execution.failed"))
+            {
+                break;
+            }
+        }
+        connection.delete(&session).await;
+        Ok(())
+    }
+    .await;
+    connection.end().await;
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_foreign_tool_is_enough_to_refuse() {
+        let ok = |k, t: &[&str]| judge(k, &t.iter().map(|t| (*t).to_owned()).collect::<Vec<_>>()).is_ok();
+        assert!(ok(AiKind::ClaudeCode, &["DeferredToolPlaceholder", "mcp__selancar__read_page"]));
+        assert!(!ok(AiKind::ClaudeCode, &["mcp__selancar__read_page", "Bash"]));
+        assert!(!ok(AiKind::ClaudeCode, &["mcp__other__read_page", "mcp__selancar__read_page"]));
+        assert!(ok(AiKind::Codex, &["read_page"]));
+        assert!(!ok(AiKind::Codex, &["read_page", "exec_command"]));
+        assert!(!ok(AiKind::OpenCode, &["selancar_read_page", "shell"]));
+        assert!(!ok(AiKind::OpenCode, &[]));
+    }
+
+    #[test]
+    fn all_forms_of_tools_are_found() {
+        let body = json!({"tools": [{"name": "a"}, {"type": "function", "function": {"name": "b"}}, {"type": "web_search_preview"}, {"type": "namespace", "name": "n", "tools": [{"name": "c"}]}],
+            "input": [{"type": "additional_tools", "tools": [{"name": "d"}]}], "mcp_servers": [{"name": "x"}]});
+        assert_eq!(names(&body), ["a", "b", "web_search_preview", "c", "d", "mcp_servers"]);
+    }
+}

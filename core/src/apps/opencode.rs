@@ -1,0 +1,396 @@
+//! OpenCode 2, through its own local server (`opencode serve`).
+//!
+//! Rules in its configuration are not enough: a person's own rules for an agent win over them. Rules given
+//! to the session come last and cannot be overruled, so both are set and the check in `probe.rs` runs with
+//! the person's real configuration.
+
+use super::mcp::ToolServer;
+use super::process::{self, Running};
+use super::{Launch, ModelInfo, SERVER};
+use crate::backend::*;
+use crate::broker::lock;
+use crate::chat::*;
+use crate::store::Leftover;
+use crate::tools;
+use serde_json::{Value, json};
+use std::path::Path;
+use std::sync::atomic::Ordering;
+use std::time::Duration;
+
+const AGENT: &str = "selancar";
+
+/// Deny everything, then allow our tools. The last rule that fits decides.
+pub fn rules() -> Value {
+    json!([{"action": "*", "resource": "*", "effect": "deny"}, {"action": format!("{SERVER}_*"), "resource": "*", "effect": "allow"}])
+}
+
+pub fn is_ours(tool: &str) -> bool {
+    tool.starts_with(&format!("{SERVER}_"))
+}
+
+/// Added to the person's own configuration through the environment. Nothing is written to their files.
+pub fn configuration(tools: Option<(&str, &str)>, system: &str) -> Value {
+    let mut config = json!({
+        "permissions": rules(),
+        "agents": {AGENT: {"description": "Selancar", "mode": "primary", "system": system, "permissions": rules()}},
+        "default_agent": AGENT,
+        "share": "disabled",
+        "update": false,
+        "snapshots": false,
+    });
+    if let Some((url, secret)) = tools {
+        config["mcp"] = json!({"servers": {SERVER: {"type": "remote", "url": url, "headers": {"Authorization": format!("Bearer {secret}")}, "oauth": false, "codemode": false,
+            "timeout": {"execution": 86_400_000}}}});
+    }
+    config
+}
+
+/// Providers that run another AI app inside OpenCode. They are left out until they were checked as well.
+fn is_nested(provider: &str) -> bool {
+    provider.contains("claude-agent") || provider.contains("codex-agent")
+}
+
+pub struct Connection {
+    app: Running,
+    base: String,
+    secret: String,
+    http: reqwest::Client,
+    folder: String,
+}
+
+impl Connection {
+    pub async fn open(program: &Path, configuration: &Value, login: Option<&str>, folder: &Path, started: impl FnOnce(u32)) -> Result<Self, Problem> {
+        let secret = crate::random_id(32);
+        let mut env = process::environment();
+        env.push(("OPENCODE_SERVER_PASSWORD".into(), secret.clone()));
+        env.push(("OPENCODE_CONFIG_CONTENT".into(), configuration.to_string()));
+        if let Some(login) = login {
+            env.retain(|(k, _)| k != "XDG_DATA_HOME");
+            env.push(("XDG_DATA_HOME".into(), login.into()));
+        }
+        let args = ["serve", "--hostname", "127.0.0.1", "--port", "0"].map(str::to_owned);
+        let mut app = process::start(program, &args, &env, folder)?;
+        started(app.pid);
+        let address = async {
+            loop {
+                let line = app.line().await?;
+                if let Some(at) = line.find("http://127.0.0.1:") {
+                    return Ok::<_, Problem>(line[at..].split_whitespace().next().unwrap_or_default().trim_end_matches('/').to_owned());
+                }
+            }
+        };
+        let base = tokio::time::timeout(Duration::from_secs(30), address)
+            .await
+            .map_err(|_| Problem::new(ProblemKind::AppEnded, "OpenCode did not start in time."))??;
+        let http = reqwest::Client::builder()
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .map_err(|_| Problem::new(ProblemKind::Other, "The network could not be started."))?;
+        Ok(Self { app, base, secret, http, folder: folder.to_string_lossy().into_owned() })
+    }
+
+    pub async fn end(self) {
+        self.app.end().await;
+    }
+
+    pub async fn call(&self, method: reqwest::Method, path: &str, body: Option<&Value>) -> Result<Value, Problem> {
+        let mut request = self.http.request(method, format!("{}{path}", self.base)).basic_auth("opencode", Some(&self.secret)).timeout(Duration::from_secs(60));
+        if let Some(body) = body {
+            request = request.json(body);
+        }
+        let failed = |text: String| Problem::new(ProblemKind::AppEnded, text);
+        let response = request.send().await.map_err(|_| self.app.ended())?;
+        let status = response.status();
+        let text = response.text().await.map_err(|_| self.app.ended())?;
+        if !status.is_success() {
+            let said = serde_json::from_str::<Value>(&text).ok().and_then(|v| v["message"].as_str().map(str::to_owned)).unwrap_or_default();
+            return Err(failed(format!("OpenCode refused ({}). {}", status.as_u16(), tools::clip(&tools::visible(&said), 200))));
+        }
+        let value: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+        Ok(value.get("data").cloned().unwrap_or(value))
+    }
+
+    fn located(&self, path: &str) -> String {
+        let folder: String = url::form_urlencoded::byte_serialize(self.folder.as_bytes()).collect();
+        format!("{path}?location%5Bdirectory%5D={folder}")
+    }
+
+    /// Starts a session with our rules, and checks that OpenCode really took them.
+    pub async fn session(&self, model: Option<(&str, &str)>, effort: Option<&str>) -> Result<String, Problem> {
+        let mut body = json!({"title": "Selancar", "agent": AGENT, "permissions": rules(), "location": {"directory": self.folder}});
+        if let Some((provider, model)) = model {
+            body["model"] = json!({"providerID": provider, "id": model});
+            if let Some(effort) = effort {
+                body["model"]["variant"] = effort.into();
+            }
+        }
+        let session = self.call(reqwest::Method::POST, "/api/session", Some(&body)).await?;
+        let id = session["id"].as_str().unwrap_or_default().to_owned();
+        if id.is_empty() || session["permissions"] != rules() {
+            return Err(Problem::new(ProblemKind::NotSafe, "This version of OpenCode did not accept the rules that turn its own tools off. Update OpenCode."));
+        }
+        Ok(id)
+    }
+
+    pub async fn delete(&self, session: &str) -> bool {
+        self.call(reqwest::Method::DELETE, &format!("/api/session/{session}"), None).await.is_ok()
+    }
+
+    pub async fn say(&self, session: &str, text: &str, files: &Value, steer: bool) -> Result<(), Problem> {
+        let body = json!({"text": text, "files": files, "delivery": if steer { "steer" } else { "queue" }});
+        self.call(reqwest::Method::POST, &format!("/api/session/{session}/prompt"), Some(&body)).await.map(drop)
+    }
+
+    pub async fn events(&self) -> Result<Events, Problem> {
+        let sent = self.http.get(format!("{}/api/event", self.base)).basic_auth("opencode", Some(&self.secret)).send().await;
+        let response = sent.ok().filter(|r| r.status().is_success()).ok_or_else(|| self.app.ended())?;
+        Ok(Events { response, buffer: vec![] })
+    }
+
+    /// Waits until our tools are connected, because a message sent earlier would go without them.
+    pub async fn tools_ready(&self) -> Result<(), Problem> {
+        for _ in 0..100 {
+            let servers = self.call(reqwest::Method::GET, &self.located("/api/mcp"), None).await?;
+            let ours =
+                servers.as_array().and_then(|s| s.iter().find(|s| s["name"] == SERVER)).map(|s| s["status"]["status"].as_str().unwrap_or_default().to_owned());
+            match ours.as_deref() {
+                Some("connected") => return Ok(()),
+                Some("failed" | "needs_auth" | "disabled") => break,
+                _ => tokio::time::sleep(Duration::from_millis(100)).await,
+            }
+        }
+        Err(Problem::new(ProblemKind::AppEnded, "OpenCode could not reach the browser tools."))
+    }
+}
+
+pub struct Events {
+    response: reqwest::Response,
+    buffer: Vec<u8>,
+}
+
+impl Events {
+    /// The next event. Safe to give up on and call again, because what was read stays in the buffer.
+    pub async fn next(&mut self) -> Option<Value> {
+        loop {
+            while let Some(end) = self.buffer.iter().position(|b| *b == b'\n') {
+                let line: Vec<u8> = self.buffer.drain(..=end).collect();
+                if let Some(data) = String::from_utf8_lossy(&line).trim().strip_prefix("data:")
+                    && let Ok(event) = serde_json::from_str(data.trim())
+                {
+                    return Some(event);
+                }
+            }
+            match self.response.chunk().await {
+                Ok(Some(chunk)) => self.buffer.extend_from_slice(&chunk),
+                _ => return None,
+            }
+        }
+    }
+}
+
+struct Run {
+    connection: Connection,
+    server: ToolServer,
+    session: String,
+    events: Events,
+}
+
+pub struct OpenCode {
+    launch: Launch,
+    run: Option<Run>,
+    chat: Option<std::sync::Arc<crate::broker::ChatState>>,
+}
+
+impl OpenCode {
+    pub fn new(launch: Launch) -> Self {
+        Self { launch, run: None, chat: None }
+    }
+
+    /// OpenCode keeps chats in its own storage, so ours is removed there when the connection ends.
+    async fn end(&mut self) {
+        let Some(run) = self.run.take() else { return };
+        let _ = run.connection.call(reqwest::Method::POST, &format!("/api/session/{}/interrupt", run.session), Some(&json!({}))).await;
+        if run.connection.delete(&run.session).await
+            && let Some(chat) = &self.chat
+        {
+            chat.shared.change_settings(|s| s.leftovers.retain(|l| l.session != run.session));
+        }
+        run.connection.end().await;
+    }
+}
+
+/// Removes chats that stayed behind when Selancar ended suddenly.
+pub async fn clean_up(program: &Path, folder: &Path, leftovers: &[Leftover]) -> Vec<Leftover> {
+    let mut left = vec![];
+    let mut logins: Vec<_> = leftovers.iter().map(|l| l.login.clone()).collect();
+    logins.dedup();
+    for login in logins {
+        let connection = Connection::open(program, &configuration(None, ""), login.as_deref(), folder, |_| {}).await;
+        for leftover in leftovers.iter().filter(|l| l.login == login) {
+            let gone = match &connection {
+                Ok(c) => c.delete(&leftover.session).await || c.call(reqwest::Method::GET, &format!("/api/session/{}", leftover.session), None).await.is_err(),
+                Err(_) => false,
+            };
+            if !gone {
+                left.push(leftover.clone());
+            }
+        }
+        if let Ok(connection) = connection {
+            connection.end().await;
+        }
+    }
+    left
+}
+
+#[async_trait::async_trait]
+impl Backend for OpenCode {
+    fn is_alive(&mut self) -> bool {
+        self.run.as_mut().is_none_or(|r| r.connection.app.is_alive())
+    }
+
+    async fn close(&mut self) {
+        self.end().await;
+    }
+
+    async fn answer(&mut self, input: &Input, work: &mut Work) -> Result<Ending, Problem> {
+        let mut text = input.text.clone();
+        self.chat = Some(work.chat.clone());
+        if self.run.is_none() {
+            let model = input.ai.model.as_deref().and_then(|m| m.split_once('/'));
+            if model.is_some_and(|(provider, _)| is_nested(provider)) {
+                return Err(Problem::new(ProblemKind::NotSafe, "Choose Claude Code directly instead of through OpenCode."));
+            }
+            let server = ToolServer::start(work.chat.clone()).await.map_err(|_| Problem::new(ProblemKind::Other, "The browser tools could not be started."))?;
+            let configuration = configuration(Some((&server.url(), &server.secret)), &input.system);
+            let allow = |pid| server.app.store(pid, Ordering::SeqCst);
+            let connection = Connection::open(&self.launch.program, &configuration, self.launch.login.as_deref(), &self.launch.folder, allow).await?;
+            if model.is_none() {
+                let default = connection.call(reqwest::Method::GET, &connection.located("/api/model/default"), None).await?;
+                if default["providerID"].as_str().is_some_and(is_nested) {
+                    connection.end().await;
+                    return Err(Problem::new(ProblemKind::NotSafe, "Choose a model of OpenCode that is not Claude Agent."));
+                }
+            }
+            connection.tools_ready().await?;
+            let events = connection.events().await?;
+            let session = connection.session(model, input.ai.effort.as_deref()).await?;
+            work.chat.shared.change_settings(|s| s.leftovers.push(Leftover { login: self.launch.login.clone(), session: session.clone() }));
+            text = with_history(work, &text, 60_000);
+            self.run = Some(Run { connection, server, session, events });
+        }
+        let run = self.run.as_mut().unwrap();
+        run.server.open(work.stop.clone());
+        let result = talk(run, input, &text, work).await;
+        run.server.close();
+        if work.stop.is_stopped() {
+            self.end().await;
+            return Ok(Ending::Stopped);
+        }
+        if result.is_err() {
+            self.end().await;
+        }
+        result
+    }
+}
+
+async fn talk(run: &mut Run, input: &Input, text: &str, work: &mut Work) -> Result<Ending, Problem> {
+    let mut files = vec![];
+    let mut all = String::new();
+    for file in &input.files {
+        if file.is_text() {
+            all += &file.marked_text(200_000);
+            all += "\n\n";
+        } else if file.is_picture() || file.mime == "application/pdf" {
+            files.push(json!({"uri": format!("data:{};base64,{}", file.mime, file.base64()), "name": file.name, "source": {"type": "inline"}}));
+        } else {
+            work.chat.add_part(MessagePart::Notice { notice: Notice::NotReadable { name: file.name.clone() } });
+        }
+    }
+    all += text;
+    run.connection.say(&run.session, &all, &files.into(), false).await?;
+    let stop = work.stop.clone();
+    let mut open = 1;
+    loop {
+        let event = tokio::select! {
+            _ = stop.stopped() => return Ok(Ending::Stopped),
+            Some(more) = work.steer.recv() => {
+                run.connection.say(&run.session, &more, &json!([]), true).await?;
+                open += 1;
+                continue;
+            }
+            event = run.events.next() => event.ok_or_else(|| run.connection.app.ended())?,
+        };
+        let data = &event["data"];
+        if data["sessionID"].as_str().is_some_and(|s| s != run.session) {
+            continue;
+        }
+        match event["type"].as_str().unwrap_or_default() {
+            "session.inbox.delivered" => open -= 1,
+            "session.text.started" => {
+                work.chat.new_paragraph();
+                work.chat.status(Status::Writing);
+            }
+            "session.text.delta" => work.chat.write(data["delta"].as_str().unwrap_or_default()),
+            "session.reasoning.started" => work.chat.status(Status::Thinking),
+            "session.tool.input.started" | "session.tool.called" => {
+                let name = data["name"].as_str().or(data["tool"].as_str()).unwrap_or_default();
+                if !name.is_empty() && !is_ours(name) {
+                    return Err(Problem::new(
+                        ProblemKind::NotSafe,
+                        format!("OpenCode wanted to use its own tool ({}), so Selancar stopped it.", tools::clip(name, 40)),
+                    ));
+                }
+            }
+            // Our rules never ask, so something else wants a permission.
+            "permission.asked" | "session.shell.started" => {
+                return Err(Problem::new(ProblemKind::NotSafe, "OpenCode wanted to use something other than the browser tools, so Selancar stopped it."));
+            }
+            "session.compaction.ended" => work.chat.add_part(MessagePart::Notice { notice: Notice::Shortened }),
+            "session.execution.failed" => {
+                let error = &data["error"];
+                let said = tools::clip(&tools::visible(error["message"].as_str().unwrap_or("OpenCode could not answer.")), 300);
+                return Err(match error["status"].as_u64() {
+                    Some(401 | 403) => {
+                        Problem::new(ProblemKind::NotSignedIn, "OpenCode is not signed in for this model. Open Terminal and run opencode auth login.")
+                    }
+                    Some(402 | 429) => Problem::new(ProblemKind::LimitReached, said),
+                    _ => Problem::new(ProblemKind::Other, said),
+                });
+            }
+            "session.execution.interrupted" => return Ok(Ending::Stopped),
+            "session.execution.succeeded" if open <= 0 && work.steer.is_empty() => return Ok(Ending::Done),
+            _ => {}
+        }
+    }
+}
+
+/// The models the person set up in OpenCode. It reports no plan usage.
+pub async fn about(program: &Path, login: Option<&str>, folder: &Path) -> Result<Vec<ModelInfo>, Problem> {
+    let connection = Connection::open(program, &configuration(None, ""), login, folder, |_| {}).await?;
+    let models = connection.call(reqwest::Method::GET, &connection.located("/api/model"), None).await;
+    connection.end().await;
+    Ok(models?.as_array().into_iter().flatten().filter_map(model).collect())
+}
+
+fn model(value: &Value) -> Option<ModelInfo> {
+    let provider = value["providerID"].as_str()?;
+    let kind = value["type"].as_str().unwrap_or("chat");
+    if is_nested(provider) || kind != "chat" || value["enabled"] == false {
+        return None;
+    }
+    let inputs = value.pointer("/capabilities/input");
+    Some(ModelInfo {
+        id: format!("{provider}/{}", value["id"].as_str()?),
+        name: value["name"].as_str().or(value["id"].as_str())?.into(),
+        efforts: value["variants"].as_array().into_iter().flatten().filter_map(|v| v["id"].as_str().map(str::to_owned)).collect(),
+        fast: false,
+        reads_pictures: inputs.and_then(Value::as_array).is_some_and(|i| i.iter().any(|i| i == "image")),
+        can_act: value.pointer("/capabilities/tools") != Some(&Value::Bool(false)),
+    })
+}
+
+/// Leftovers of a login, for tests and the settings page.
+pub fn leftovers(shared: &crate::broker::Shared) -> usize {
+    lock(&shared.settings).leftovers.len()
+}

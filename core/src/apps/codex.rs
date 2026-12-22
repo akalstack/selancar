@@ -1,0 +1,375 @@
+//! Codex, through `codex app-server`, the interface OpenAI documents for building it into other products.
+//!
+//! Its isolated mode offers a model only the tools we name and carries the calls through the app's own pipe,
+//! so no other program can even see them. A normal thread with an added tool server keeps Codex's shell and
+//! file tools, which is why that way is not used (see docs/ai-core.md).
+
+use super::process::{self, Running};
+use super::{Launch, ModelInfo};
+use crate::backend::*;
+use crate::broker::lock;
+use crate::chat::*;
+use crate::tools::{self, ToolSet};
+use serde_json::{Value, json};
+use std::path::Path;
+use std::time::Duration;
+
+pub fn environment(folder: Option<&str>) -> Vec<(String, String)> {
+    let mut env = process::environment();
+    if let Some(folder) = folder {
+        env.retain(|(k, _)| k != "CODEX_HOME");
+        env.push(("CODEX_HOME".into(), folder.into()));
+    }
+    env
+}
+
+/// The thread that takes everything away but our tools. Used in the same form by the check in `probe.rs`.
+pub fn thread(folder: &Path, system: &str, model: Option<&str>, fast: bool, tools: &[tools::Tool]) -> Value {
+    json!({
+        "isolatedDynamicTools": true,
+        "ephemeral": true,
+        "environments": [],
+        "cwd": folder,
+        "approvalPolicy": "never",
+        "sandbox": "read-only",
+        "baseInstructions": system,
+        "developerInstructions": "Use only the browser tools you are given.",
+        "dynamicTools": tools.iter().map(|t| json!({"type": "function", "name": t.name, "description": t.description, "inputSchema": t.schema})).collect::<Vec<_>>(),
+        "model": model,
+        "serviceTier": if fast { Value::from("fast") } else { Value::Null },
+    })
+}
+
+/// Anything Codex does that is not talking, thinking or one of our tools.
+const HARMLESS_ITEMS: &[&str] = &["userMessage", "agentMessage", "reasoning", "plan", "dynamicToolCall", "contextCompaction"];
+
+pub struct Connection {
+    app: Running,
+    next: u64,
+}
+
+impl Connection {
+    pub async fn open(program: &Path, extra: &[String], login: Option<&str>, folder: &Path) -> Result<Self, Problem> {
+        let mut args = vec!["app-server".to_owned()];
+        args.extend_from_slice(extra);
+        let mut this = Self { app: process::start(program, &args, &environment(login), folder)?, next: 0 };
+        let hello =
+            json!({"clientInfo": {"name": "selancar", "title": "Selancar", "version": env!("CARGO_PKG_VERSION")}, "capabilities": {"experimentalApi": true}});
+        this.request("initialize", hello).await?;
+        this.app.send(&json!({"method": "initialized"})).await?;
+        Ok(this)
+    }
+
+    pub async fn end(self) {
+        self.app.end().await;
+    }
+
+    async fn post(&mut self, method: &str, params: Value) -> Result<u64, Problem> {
+        self.next += 1;
+        self.app.send(&json!({"id": self.next, "method": method, "params": params})).await?;
+        Ok(self.next)
+    }
+
+    /// Asks and waits. Only for the quiet moments before and between answers.
+    pub async fn request(&mut self, method: &str, params: Value) -> Result<Value, Problem> {
+        let id = self.post(method, params).await?;
+        let wait = async {
+            loop {
+                let message = self.read().await?;
+                if message["id"] == id && message.get("method").is_none() {
+                    return match message.get("error") {
+                        Some(error) => {
+                            Err(Problem::new(ProblemKind::Other, tools::clip(&tools::visible(error["message"].as_str().unwrap_or("Codex refused.")), 300)))
+                        }
+                        None => Ok(message["result"].clone()),
+                    };
+                }
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(30), wait).await.unwrap_or_else(|_| Err(Problem::new(ProblemKind::AppEnded, "Codex did not answer in time.")))
+    }
+
+    pub async fn read(&mut self) -> Result<Value, Problem> {
+        loop {
+            if let Ok(value) = serde_json::from_str(&self.app.line().await?) {
+                return Ok(value);
+            }
+        }
+    }
+
+    /// Starts an isolated thread. Older versions ignore the request, and then Codex is not used.
+    pub async fn start_thread(&mut self, params: Value) -> Result<String, Problem> {
+        let started = self.request("thread/start", params).await?;
+        let id = started.pointer("/thread/id").and_then(Value::as_str).unwrap_or_default().to_owned();
+        if started["isolatedDynamicTools"] != true || id.is_empty() {
+            return Err(Problem::new(ProblemKind::NotSafe, "This version of Codex cannot turn its own tools off. Update Codex."));
+        }
+        Ok(id)
+    }
+}
+
+pub struct Codex {
+    launch: Launch,
+    run: Option<(Connection, String)>,
+}
+
+impl Codex {
+    pub fn new(launch: Launch) -> Self {
+        Self { launch, run: None }
+    }
+
+    async fn end(&mut self) {
+        if let Some((connection, _)) = self.run.take() {
+            connection.end().await;
+        }
+    }
+}
+
+fn person(text: &str, files: &[File], work: &Work) -> Value {
+    let mut content = vec![];
+    for file in files {
+        if file.is_picture() {
+            content.push(json!({"type": "image", "url": format!("data:{};base64,{}", file.mime, file.base64())}));
+        } else if file.is_text() {
+            content.push(json!({"type": "text", "text": file.marked_text(200_000)}));
+        } else {
+            work.chat.add_part(MessagePart::Notice { notice: Notice::NotReadable { name: file.name.clone() } });
+        }
+    }
+    content.push(json!({"type": "text", "text": text}));
+    content.into()
+}
+
+#[async_trait::async_trait]
+impl Backend for Codex {
+    fn is_alive(&mut self) -> bool {
+        self.run.as_mut().is_none_or(|(c, _)| c.app.is_alive())
+    }
+
+    async fn close(&mut self) {
+        self.end().await;
+    }
+
+    async fn answer(&mut self, input: &Input, work: &mut Work) -> Result<Ending, Problem> {
+        let mut text = input.text.clone();
+        if self.run.is_none() {
+            let mut connection = Connection::open(&self.launch.program, &[], self.launch.login.as_deref(), &self.launch.folder).await?;
+            let browsing = lock(&work.chat.shared.settings).browsing_on;
+            let tools = tools::tools(ToolSet { browsing, ..ToolSet::ALL });
+            let id = connection.start_thread(thread(&self.launch.folder, &input.system, input.ai.model.as_deref(), input.ai.fast, &tools)).await?;
+            text = with_history(work, &text, 60_000);
+            self.run = Some((connection, id));
+        }
+        let (connection, thread) = self.run.as_mut().unwrap();
+        let result = talk(connection, thread, input, &text, work).await;
+        if work.stop.is_stopped() {
+            self.end().await;
+            return Ok(Ending::Stopped);
+        }
+        if result.is_err() {
+            self.end().await;
+        }
+        result
+    }
+}
+
+async fn talk(codex: &mut Connection, thread: &str, input: &Input, text: &str, work: &mut Work) -> Result<Ending, Problem> {
+    // Without a choice, "medium": the person's own setting is made for writing code and can use up a plan fast.
+    let effort = input.ai.effort.as_deref().unwrap_or("medium");
+    let start = |input: Value| json!({"threadId": thread, "input": input, "effort": effort, "environments": []});
+    let mut started = codex.post("turn/start", start(person(text, &input.files, work))).await?;
+    let mut turn = String::new();
+    let mut steering: Vec<(u64, String)> = vec![];
+    // Tool calls run beside the reading, so Stop and new messages keep working while a card is open.
+    let mut calls: tokio::task::JoinSet<(Value, crate::broker::Reply)> = tokio::task::JoinSet::new();
+    let stop = work.stop.clone();
+    loop {
+        let message = tokio::select! {
+            _ = stop.stopped() => return Ok(Ending::Stopped),
+            Some(done) = calls.join_next() => {
+                let (id, reply) = done.map_err(|_| Problem::new(ProblemKind::Other, "A browser action failed unexpectedly."))?;
+                let mut items = vec![json!({"type": "inputText", "text": reply.text})];
+                if let Some(picture) = reply.picture {
+                    let data = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, picture);
+                    items.push(json!({"type": "inputImage", "imageUrl": format!("data:{};base64,{data}", crate::api::wire::picture_mime(&data))}));
+                }
+                codex.app.send(&json!({"id": id, "result": {"contentItems": items, "success": !reply.is_error}})).await?;
+                continue;
+            }
+            Some(more) = work.steer.recv(), if !turn.is_empty() => {
+                let id = codex.post("turn/steer", json!({"threadId": thread, "expectedTurnId": turn, "input": person(&more, &[], work)})).await?;
+                steering.push((id, more));
+                continue;
+            }
+            message = codex.read() => message?,
+        };
+        let params = &message["params"];
+        let Some(method) = message["method"].as_str() else {
+            // An answer to one of our requests.
+            if let Some(i) = steering.iter().position(|(id, _)| message["id"] == *id) {
+                let (_, text) = steering.remove(i);
+                if message.get("error").is_some() {
+                    // The turn was over already. The message then starts the next one.
+                    turn.clear();
+                    started = codex.post("turn/start", start(person(&text, &[], work))).await?;
+                }
+            } else if message["id"] == started
+                && let Some(error) = message.get("error")
+            {
+                return Err(Problem::new(ProblemKind::Other, tools::clip(&tools::visible(error["message"].as_str().unwrap_or("Codex refused.")), 300)));
+            }
+            continue;
+        };
+        if let Some(id) = message.get("id") {
+            // Codex asks us for something. Only our own tools get an answer.
+            if method == "item/tool/call" {
+                let (chat, stop, id) = (work.chat.clone(), stop.clone(), id.clone());
+                let name = params["tool"].as_str().unwrap_or_default().to_owned();
+                let args = match &params["arguments"] {
+                    Value::String(text) => serde_json::from_str(text).unwrap_or(Value::Null),
+                    other => other.clone(),
+                };
+                calls.spawn(async move { (id, chat.call(&name, &args, &stop).await) });
+                continue;
+            }
+            return Err(Problem::new(ProblemKind::NotSafe, "Codex wanted to use something other than the browser tools, so Selancar stopped it."));
+        }
+        if params["threadId"].as_str().is_some_and(|t| t != thread) {
+            continue;
+        }
+        match method {
+            "turn/started" => turn = params.pointer("/turn/id").and_then(Value::as_str).unwrap_or_default().to_owned(),
+            "item/started" => match params.pointer("/item/type").and_then(Value::as_str).unwrap_or_default() {
+                "agentMessage" => {
+                    work.chat.new_paragraph();
+                    work.chat.status(Status::Writing);
+                }
+                "reasoning" => work.chat.status(Status::Thinking),
+                kind if !HARMLESS_ITEMS.contains(&kind) => {
+                    return Err(Problem::new(
+                        ProblemKind::NotSafe,
+                        format!("Codex wanted to use its own tool ({}), so Selancar stopped it.", tools::clip(kind, 40)),
+                    ));
+                }
+                _ => {}
+            },
+            "item/agentMessage/delta" => work.chat.write(params["delta"].as_str().unwrap_or_default()),
+            "item/completed" if params.pointer("/item/type").is_some_and(|t| t == "contextCompaction") => {
+                work.chat.add_part(MessagePart::Notice { notice: Notice::Shortened });
+            }
+            "account/rateLimits/updated" => {
+                if let Some(usage) = usage(&params["rateLimits"]) {
+                    work.chat.emit(ChatEvent::Usage { usage });
+                }
+            }
+            "turn/completed" => {
+                match params.pointer("/turn/status").and_then(Value::as_str) {
+                    Some("failed") => return Err(problem(&params["turn"]["error"], codex).await),
+                    Some("interrupted") => return Ok(Ending::Stopped),
+                    _ => {}
+                }
+                turn.clear();
+                if let Ok(more) = work.steer.try_recv() {
+                    started = codex.post("turn/start", start(person(&more, &[], work))).await?;
+                } else if steering.is_empty() {
+                    return Ok(Ending::Done);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+async fn problem(error: &Value, codex: &mut Connection) -> Problem {
+    let info = &error["codexErrorInfo"];
+    let kind = info.as_str().map(str::to_owned).or_else(|| info.as_object().and_then(|o| o.keys().next().cloned())).unwrap_or_default();
+    let said = tools::clip(&tools::visible(error["message"].as_str().unwrap_or("Codex could not answer.")), 300);
+    match kind.as_str() {
+        "usageLimitExceeded" | "rateLimitExceeded" | "sessionBudgetExceeded" => {
+            let limits = codex.request("account/rateLimits/read", Value::Null).await.unwrap_or_default();
+            let full = usage(&limits["rateLimits"]).into_iter().flat_map(|u| u.windows).filter(|w| w.used_percent >= 100.0).filter_map(|w| w.resets_at).max();
+            Problem { kind: ProblemKind::LimitReached, text: said, resets_at: full }
+        }
+        "unauthorized" => Problem::new(ProblemKind::NotSignedIn, "Codex is not signed in. Open Terminal, run codex login and sign in there."),
+        "modelNotFound" => Problem::new(ProblemKind::ModelMissing, said),
+        "serverOverloaded" | "internalServerError" => Problem::new(ProblemKind::NotReachable, said),
+        _ => Problem::new(ProblemKind::Other, said),
+    }
+}
+
+pub fn usage(limits: &Value) -> Option<PlanUsage> {
+    let windows: Vec<_> = ["primary", "secondary"]
+        .iter()
+        .filter_map(|k| {
+            let w = &limits[*k];
+            let minutes = w["windowDurationMins"].as_u64();
+            let name = match minutes {
+                Some(m) if m % 10_080 == 0 => {
+                    if m == 10_080 {
+                        "Week".into()
+                    } else {
+                        format!("{} weeks", m / 10_080)
+                    }
+                }
+                Some(m) if m % 1_440 == 0 => {
+                    if m == 1_440 {
+                        "Day".into()
+                    } else {
+                        format!("{} days", m / 1_440)
+                    }
+                }
+                Some(m) if m % 60 == 0 => format!("{} hours", m / 60),
+                Some(m) => format!("{m} minutes"),
+                None => "Plan".into(),
+            };
+            Some(UsageWindow { name, used_percent: w["usedPercent"].as_f64()?.clamp(0.0, 100.0), resets_at: w["resetsAt"].as_u64() })
+        })
+        .collect();
+    let limit_reached = !limits["rateLimitReachedType"].is_null();
+    (limit_reached || !windows.is_empty()).then_some(PlanUsage { windows, limit_reached })
+}
+
+pub struct About {
+    pub signed_in: bool,
+    pub models: Vec<ModelInfo>,
+    pub usage: Option<PlanUsage>,
+}
+
+/// Asks Codex about its models, whether it is signed in, and the plan. Sends no message to a model.
+pub async fn about(program: &Path, login: Option<&str>, folder: &Path) -> Result<About, Problem> {
+    let mut codex = Connection::open(program, &[], login, folder).await?;
+    let account = codex.request("account/read", json!({"refreshToken": false})).await?;
+    // Only whether there is a login. Name and address are not looked at.
+    let signed_in = !account["account"].is_null() || account["requiresOpenaiAuth"] == false;
+    let list = codex.request("model/list", json!({})).await.unwrap_or_default();
+    let models = list["data"].as_array().into_iter().flatten().filter(|m| m["hidden"] != true).filter_map(model).collect();
+    let limits = if signed_in { codex.request("account/rateLimits/read", Value::Null).await.unwrap_or_default() } else { Value::Null };
+    codex.end().await;
+    Ok(About { signed_in, models, usage: usage(&limits["rateLimits"]) })
+}
+
+fn model(value: &Value) -> Option<ModelInfo> {
+    Some(ModelInfo {
+        id: value["model"].as_str().or(value["id"].as_str())?.into(),
+        name: value["displayName"].as_str()?.into(),
+        efforts: value["supportedReasoningEfforts"].as_array().into_iter().flatten().filter_map(|e| e["reasoningEffort"].as_str().map(str::to_owned)).collect(),
+        fast: value["serviceTiers"].as_array().is_some_and(|t| t.iter().any(|t| t["id"] == "fast" || t["id"] == "priority")),
+        // Older versions do not say it, and then the models read pictures.
+        reads_pictures: value["inputModalities"].as_array().is_none_or(|m| m.iter().any(|m| m == "image")),
+        can_act: true,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plan_windows_get_plain_names() {
+        let limits = json!({"primary": {"usedPercent": 12, "windowDurationMins": 300, "resetsAt": 5}, "secondary": {"usedPercent": 40.0, "windowDurationMins": 10080, "resetsAt": null}, "rateLimitReachedType": null});
+        let usage = usage(&limits).unwrap();
+        assert_eq!(usage.windows.iter().map(|w| w.name.as_str()).collect::<Vec<_>>(), ["5 hours", "Week"]);
+        assert!(!usage.limit_reached);
+        assert_eq!(super::usage(&json!({"primary": null, "secondary": null, "rateLimitReachedType": null})), None);
+    }
+}

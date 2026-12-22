@@ -1,0 +1,399 @@
+//! The browser actions. The app implements `Browser`; an AI only ever sees the tools in `tools.rs`.
+
+use serde::{Deserialize, Serialize};
+
+/// One thing to do in the browser, already checked for its form but not yet for its permission.
+/// Tabs and elements carry the app's own ids, never something an AI made up.
+#[derive(Debug, Clone, PartialEq, uniffi::Enum)]
+pub enum BrowserAction {
+    // Reading
+    ReadPage {
+        tab: String,
+    },
+    TakePicture {
+        tab: String,
+    },
+    FindInPage {
+        tab: String,
+        text: String,
+    },
+    Scroll {
+        tab: String,
+        to: ScrollTo,
+    },
+
+    // Moving around
+    /// `tab` is nil for a new tab in the task's group.
+    OpenAddress {
+        tab: Option<String>,
+        url: String,
+    },
+    Search {
+        tab: Option<String>,
+        query: String,
+    },
+    GoBack {
+        tab: String,
+    },
+
+    // Acting on a page
+    Click {
+        tab: String,
+        element: u64,
+    },
+    TypeText {
+        tab: String,
+        element: u64,
+        text: String,
+        submit: bool,
+    },
+    Choose {
+        tab: String,
+        element: u64,
+        option: String,
+    },
+    FillIn {
+        tab: String,
+        fields: Vec<FieldText>,
+    },
+    /// `path` is the core's own copy of a file the person attached. An AI only names the attachment.
+    Upload {
+        tab: String,
+        element: u64,
+        path: String,
+        name: String,
+    },
+
+    // Selancar itself
+    FindTabs {
+        query: String,
+    },
+    FindHistory {
+        query: String,
+    },
+    FindBookmarks {
+        query: String,
+    },
+    FindDownloads {
+        query: String,
+    },
+    FindSettings {
+        query: String,
+    },
+    Show {
+        target: ShowTarget,
+    },
+    ShowTab {
+        tab: String,
+    },
+    CloseTabs {
+        tabs: Vec<String>,
+    },
+    GroupTabs {
+        tabs: Vec<String>,
+        name: String,
+    },
+    PinTabs {
+        tabs: Vec<String>,
+        pinned: bool,
+    },
+    MoveTabs {
+        tabs: Vec<String>,
+        position: u32,
+    },
+    SplitTabs {
+        left: String,
+        right: String,
+    },
+    SaveBookmark {
+        url: String,
+        title: String,
+    },
+    ChangeSetting {
+        key: String,
+        value: String,
+    },
+    SavePrompt {
+        title: String,
+        text: String,
+    },
+    Remove {
+        kind: RemoveKind,
+        ids: Vec<String>,
+    },
+    InstallExtension {
+        id: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct FieldText {
+    pub element: u64,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Enum)]
+pub enum ScrollTo {
+    Up,
+    Down,
+    Top,
+    Bottom,
+    Element { element: u64 },
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Enum)]
+pub enum ShowTarget {
+    History,
+    Bookmarks,
+    Downloads,
+    Settings,
+    /// Opens the settings page and points to this one.
+    Setting {
+        key: String,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
+pub enum RemoveKind {
+    Bookmarks,
+    History,
+    SiteData,
+    Extensions,
+}
+
+/// What the browser itself knows about a tab.
+#[derive(Debug, Clone, PartialEq, Default, uniffi::Record)]
+pub struct TabFacts {
+    pub id: String,
+    pub url: String,
+    pub title: String,
+    /// The person is signed in on this site. When the app cannot tell, it says true.
+    pub signed_in: bool,
+    pub private: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, uniffi::Enum)]
+pub enum ElementRole {
+    Link,
+    Button,
+    TextField,
+    /// A field where Return makes a new line, or a rich text editor.
+    TextArea,
+    SearchField,
+    Checkbox,
+    Radio,
+    Select,
+    FileField,
+    #[default]
+    Other,
+}
+
+/// What the browser itself knows about an element. Read from the page's structure when the action is about
+/// to happen, so an AI cannot describe a button as something else.
+#[derive(Debug, Clone, PartialEq, Default, uniffi::Record)]
+pub struct ElementFacts {
+    pub id: u64,
+    pub role: ElementRole,
+    /// The accessible name, as VoiceOver would say it.
+    pub label: String,
+    /// The `type` of an input, such as "password".
+    pub input_type: String,
+    pub autocomplete: String,
+    /// Where a link leads.
+    pub href: Option<String>,
+    /// A link or button that saves a file.
+    pub downloads: bool,
+    /// Pressing it sends the form it belongs to.
+    pub submits: bool,
+    pub form: Option<FormFacts>,
+    /// The address of the frame it is in, when that is not the page itself.
+    pub frame_url: Option<String>,
+    /// The heading and text of the dialog or form around it, up to about 300 characters.
+    pub context: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, uniffi::Record)]
+pub struct FormFacts {
+    /// Where the form is sent.
+    pub action_url: String,
+    /// True for GET, as in most search forms.
+    pub is_get: bool,
+    pub fields: Vec<FormField>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, uniffi::Record)]
+pub struct FormField {
+    pub label: String,
+    pub input_type: String,
+    pub autocomplete: String,
+    pub filled: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, uniffi::Record)]
+pub struct SettingFacts {
+    pub key: String,
+    pub title: String,
+    pub value: String,
+    pub new_value: String,
+    /// Permissions, approvals, AI, passwords, site permissions and other safety settings.
+    pub protected: bool,
+}
+
+/// The browser's own view of an action, asked right before the permission check.
+#[derive(Debug, Clone, PartialEq, Default, uniffi::Record)]
+pub struct Facts {
+    /// The tab the action works in.
+    pub tab: Option<TabFacts>,
+    /// Elements the action touches, in the same order.
+    pub elements: Vec<ElementFacts>,
+    /// For an address about to be opened: whether the person is signed in there.
+    pub target_signed_in: bool,
+    /// For a search: the address it will open. For going back: the page it returns to.
+    pub target_url: Option<String>,
+    pub setting: Option<SettingFacts>,
+    /// Exactly what will change, line by line, for removing and installing.
+    pub changes: Vec<String>,
+}
+
+/// One piece of a page, in reading order.
+#[allow(clippy::large_enum_variant)] // Boxes cannot cross to Swift.
+#[derive(Debug, Clone, PartialEq, uniffi::Enum)]
+pub enum PagePart {
+    Heading {
+        level: u8,
+        text: String,
+    },
+    Text {
+        text: String,
+    },
+    /// A link, button or field. `value` is what a field holds now.
+    Element {
+        facts: ElementFacts,
+        value: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Found {
+    pub title: String,
+    /// An address, or a setting's key.
+    pub key: String,
+    pub detail: String,
+}
+
+/// What an action did.
+#[derive(Debug, Clone, PartialEq, Default, uniffi::Record)]
+pub struct Outcome {
+    /// The tab as it is now, also for a new one.
+    pub tab: Option<TabFacts>,
+    pub page: Vec<PagePart>,
+    pub tabs: Vec<TabFacts>,
+    pub found: Vec<Found>,
+    /// PNG or JPEG. The app covers password and card fields before taking it.
+    pub picture: Option<Vec<u8>>,
+    /// Values before and after, for the activity list.
+    pub before: Option<String>,
+    pub after: Option<String>,
+    /// Handed back to `undo`. Only for actions that can be taken back.
+    pub undo: Option<String>,
+    /// A short extra remark in plain words, such as "Saved as invoice.pdf".
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Error)]
+pub enum BrowserError {
+    TabIsClosed,
+    /// The page or element is no longer what was checked. Nothing was done.
+    PageChanged,
+    CouldNotLoad {
+        reason: String,
+    },
+    NotFound {
+        what: String,
+    },
+    NotPossible {
+        reason: String,
+    },
+}
+
+/// What the app does for the core. Every call comes from a background thread.
+#[uniffi::export(with_foreign)]
+#[async_trait::async_trait]
+pub trait Browser: Send + Sync {
+    /// Looks at what an action would touch, without doing anything. Leaves out private tabs that are not shared.
+    async fn facts(&self, chat: String, action: BrowserAction) -> Result<Facts, BrowserError>;
+    /// Does it. `expected` is what the permission was given for: when the tab's address or an element's
+    /// label, link or form is different now, nothing happens and the answer is `PageChanged`.
+    async fn perform(&self, chat: String, action: BrowserAction, expected: Facts) -> Result<Outcome, BrowserError>;
+    async fn undo(&self, token: String) -> Result<(), BrowserError>;
+}
+
+/// A finished action, for the chat and the activity list.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct Step {
+    pub id: String,
+    pub kind: StepKind,
+    /// Plain words: "Clicked Add to cart on tokopedia.com".
+    pub title: String,
+    pub site: Option<String>,
+    pub url: Option<String>,
+    pub page_title: Option<String>,
+    pub state: StepState,
+    pub before: Option<String>,
+    pub after: Option<String>,
+    /// Sent, bought, posted, deleted and so on. Never folded away.
+    pub important: bool,
+    pub can_undo: bool,
+    pub started_at: u64,
+    pub ended_at: Option<u64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
+pub enum StepKind {
+    Read,
+    Look,
+    Scroll,
+    Open,
+    Search,
+    Back,
+    Click,
+    Type,
+    Choose,
+    Upload,
+    Find,
+    Show,
+    Organize,
+    Setting,
+    Create,
+    Remove,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Enum)]
+pub enum StepState {
+    Running,
+    WaitingForPerson,
+    Done,
+    Failed { reason: String },
+    NotAllowed,
+    Undone,
+}
+
+impl std::fmt::Display for BrowserError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::TabIsClosed => write!(f, "The tab is closed."),
+            Self::PageChanged => write!(f, "The page changed in the meantime. Nothing was done. Read the page again."),
+            Self::CouldNotLoad { reason } => write!(f, "The page could not be loaded: {reason}"),
+            Self::NotFound { what } => write!(f, "Not found: {what}"),
+            Self::NotPossible { reason } => write!(f, "Not possible: {reason}"),
+        }
+    }
+}
+
+impl std::error::Error for BrowserError {}
+
+impl From<uniffi::UnexpectedUniFFICallbackError> for BrowserError {
+    fn from(error: uniffi::UnexpectedUniFFICallbackError) -> Self {
+        Self::NotPossible { reason: error.reason }
+    }
+}

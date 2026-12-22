@@ -1,0 +1,688 @@
+//! Carries out what an AI asks for: read the call, ask the browser for facts, pass the gate, ask the person
+//! when needed, do it, and remember it. All AIs use this one way, whether they come by MCP, by Codex's own
+//! pipe or from our loop.
+
+use crate::actions::*;
+use crate::chat::*;
+use crate::gate::{self, Check, Choice, Gate, Level, Need, PageEvent, Rules, Verdict};
+use crate::store::{Record, Settings, Store};
+use crate::tools::{self, Numbers, Request};
+use crate::{now, random_id, site};
+use serde_json::Value;
+use std::collections::{HashMap, VecDeque};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+use tokio::sync::{mpsc, oneshot, watch};
+
+/// A lock that goes on after a panic elsewhere, because one broken chat must not stop the others.
+pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Tells everything in an answer to end, at once and for good.
+#[derive(Clone)]
+pub struct Stop(Arc<watch::Sender<bool>>);
+
+impl Default for Stop {
+    fn default() -> Self {
+        Self(Arc::new(watch::channel(false).0))
+    }
+}
+
+impl Stop {
+    pub fn stop(&self) {
+        self.0.send_replace(true);
+    }
+    pub fn is_stopped(&self) -> bool {
+        *self.0.borrow()
+    }
+    pub async fn stopped(&self) {
+        let _ = self.0.subscribe().wait_for(|s| *s).await;
+    }
+}
+
+/// Shared by all chats.
+pub struct Shared {
+    pub browser: Arc<dyn Browser>,
+    pub store: Store,
+    pub settings: Mutex<Settings>,
+    pub events: mpsc::UnboundedSender<(String, ChatEvent)>,
+}
+
+impl Shared {
+    pub fn change_settings<R>(&self, change: impl FnOnce(&mut Settings) -> R) -> R {
+        let mut settings = lock(&self.settings);
+        let result = change(&mut settings);
+        // Failing to save must not stop the chat. The choice holds until Selancar quits.
+        let _ = self.store.save_settings(&settings);
+        result
+    }
+
+    pub fn rules(&self) -> Rules {
+        lock(&self.settings).rules.clone()
+    }
+}
+
+/// What is running now.
+pub struct Running {
+    pub stop: Stop,
+    pub message: String,
+    pub steer: mpsc::UnboundedSender<String>,
+}
+
+/// One chat in memory.
+pub struct ChatState {
+    pub id: String,
+    pub shared: Arc<Shared>,
+    pub record: Mutex<Record>,
+    pub gate: Mutex<Gate>,
+    pub numbers: Mutex<Numbers>,
+    pub running: Mutex<Option<Running>>,
+    pub waiting: Mutex<VecDeque<Outgoing>>,
+    pub paused: watch::Sender<bool>,
+    question: Mutex<Option<(Question, oneshot::Sender<Choice>)>>,
+    /// What the step under way was allowed, for things the page does because of it.
+    just_allowed: Mutex<Option<(Instant, Vec<Need>)>>,
+    /// Calls of one chat go one after the other, so there is one question at a time.
+    turn: tokio::sync::Mutex<()>,
+    saving: Mutex<()>,
+    pub deleted: AtomicBool,
+    pub part_chars: AtomicU64,
+    pub calls: AtomicU64,
+}
+
+#[derive(Debug, Clone)]
+pub struct Outgoing {
+    pub text: String,
+    pub attachments: Vec<Attachment>,
+}
+
+/// What goes back to the AI.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Reply {
+    pub text: String,
+    pub picture: Option<Vec<u8>>,
+    pub is_error: bool,
+    /// The call itself was wrong, such as a number that does not exist.
+    pub is_mistake: bool,
+}
+
+impl Reply {
+    fn error(text: impl Into<String>) -> Self {
+        Self { text: text.into(), is_error: true, ..Default::default() }
+    }
+    fn mistake(text: impl Into<String>) -> Self {
+        Self { text: text.into(), is_error: true, is_mistake: true, ..Default::default() }
+    }
+}
+
+const ACTION_TIME: Duration = Duration::from_secs(90);
+/// How long a page may still react to a click that was allowed.
+const REACTION_TIME: Duration = Duration::from_secs(10);
+/// Far above any normal task. It ends an AI app that runs in circles.
+const MAX_CALLS: u64 = 400;
+
+impl ChatState {
+    pub fn new(shared: Arc<Shared>, record: Record) -> Arc<Self> {
+        Arc::new(Self {
+            id: record.id.clone(),
+            gate: Mutex::new(Gate::new(record.mode, record.memory.clone())),
+            shared,
+            record: Mutex::new(record),
+            numbers: Mutex::default(),
+            running: Mutex::default(),
+            waiting: Mutex::default(),
+            paused: watch::channel(false).0,
+            question: Mutex::default(),
+            just_allowed: Mutex::default(),
+            turn: tokio::sync::Mutex::default(),
+            saving: Mutex::default(),
+            deleted: AtomicBool::new(false),
+            part_chars: AtomicU64::new(24_000),
+            calls: AtomicU64::new(0),
+        })
+    }
+
+    pub fn emit(&self, event: ChatEvent) {
+        let _ = self.shared.events.send((self.id.clone(), event));
+    }
+
+    /// Writes the chat to disk without holding up the caller.
+    pub fn save(self: &Arc<Self>) {
+        let this = self.clone();
+        match tokio::runtime::Handle::try_current() {
+            Ok(handle) => drop(handle.spawn_blocking(move || this.save_now())),
+            Err(_) => this.save_now(),
+        }
+    }
+
+    pub fn save_now(&self) {
+        // The newest state is read inside the lock, so an older one can never be written last.
+        let _one = lock(&self.saving);
+        if self.deleted.load(Ordering::SeqCst) {
+            return;
+        }
+        let mut record = lock(&self.record).clone();
+        record.memory = lock(&self.gate).memory.clone();
+        let _ = self.shared.store.save(&record);
+    }
+
+    /// After this no save can bring the chat back.
+    pub fn delete_files(&self) -> std::io::Result<()> {
+        self.deleted.store(true, Ordering::SeqCst);
+        let _one = lock(&self.saving);
+        self.shared.store.delete(&self.id)
+    }
+
+    pub fn question(&self) -> Option<Question> {
+        lock(&self.question).as_ref().map(|(q, _)| q.clone())
+    }
+
+    pub fn answer(&self, id: &str, choice: Choice) -> bool {
+        let mut question = lock(&self.question);
+        // An answer to an older card must not count for a newer one.
+        if !question.as_ref().is_some_and(|(q, _)| q.id == id && q.choices.contains(&choice)) {
+            return false;
+        }
+        question.take().is_some_and(|(_, answer)| answer.send(choice).is_ok())
+    }
+
+    fn message_id(&self) -> String {
+        lock(&self.running).as_ref().map(|r| r.message.clone()).unwrap_or_default()
+    }
+
+    /// Adds words to the answer.
+    pub fn write(&self, text: &str) {
+        if text.is_empty() {
+            return;
+        }
+        let id = self.message_id();
+        let mut record = lock(&self.record);
+        let Some(message) = record.messages.iter_mut().rev().find(|m| m.id == id) else { return };
+        match message.parts.last_mut() {
+            Some(MessagePart::Text { text: all }) => all.push_str(text),
+            _ => message.parts.push(MessagePart::Text { text: text.to_owned() }),
+        }
+        self.emit(ChatEvent::Text { message: id, text: text.to_owned() });
+    }
+
+    /// Starts a new paragraph, when an AI begins a new block of text.
+    pub fn new_paragraph(&self) {
+        let id = self.message_id();
+        let ends_open = lock(&self.record)
+            .messages
+            .iter()
+            .rev()
+            .find(|m| m.id == id)
+            .is_some_and(|m| matches!(m.parts.last(), Some(MessagePart::Text { text }) if !text.is_empty() && !text.ends_with("\n\n")));
+        if ends_open {
+            self.write("\n\n");
+        }
+    }
+
+    pub fn add_part(&self, part: MessagePart) {
+        let id = self.message_id();
+        let mut record = lock(&self.record);
+        let target = record.messages.iter().rposition(|m| m.id == id).or(record.messages.len().checked_sub(1));
+        if let Some(message) = target.map(|i| &mut record.messages[i]) {
+            message.parts.push(part.clone());
+            self.emit(ChatEvent::PartAdded { message: message.id.clone(), part });
+        }
+    }
+
+    pub fn status(&self, status: Status) {
+        self.emit(ChatEvent::Status { status });
+    }
+
+    fn put_step(&self, step: &Step) {
+        let id = self.message_id();
+        let mut record = lock(&self.record);
+        if let Some(message) = record.messages.iter_mut().rev().find(|m| m.id == id) {
+            let old = message.parts.iter_mut().rev().find_map(|p| match p {
+                MessagePart::Step { step: s } if s.id == step.id => Some(s),
+                _ => None,
+            });
+            match old {
+                Some(s) => *s = step.clone(),
+                None => message.parts.push(MessagePart::Step { step: step.clone() }),
+            }
+        }
+        self.emit(ChatEvent::StepChanged { message: id, step: step.clone() });
+    }
+
+    /// Does what an AI asked for. `stop` belongs to the answer the call came from.
+    pub async fn call(self: &Arc<Self>, name: &str, args: &Value, stop: &Stop) -> Reply {
+        let work = async {
+            let _turn = self.turn.lock().await;
+            // The person is using the page. AI waits until it gets it back.
+            if *self.paused.borrow() {
+                self.status(Status::Paused);
+                let _ = self.paused.subscribe().wait_for(|p| !*p).await;
+            }
+            self.call_one(name, args).await
+        };
+        if stop.is_stopped() {
+            return Reply::error("The person stopped this task.");
+        }
+        if self.calls.fetch_add(1, Ordering::Relaxed) >= MAX_CALLS {
+            return Reply::error("This task has used all its steps. Say what was done and what is left, and stop.");
+        }
+        let reply = tokio::select! {
+            biased;
+            _ = stop.stopped() => {
+                self.close_question();
+                Reply::error("The person stopped this task.")
+            }
+            reply = work => reply,
+        };
+        if !stop.is_stopped() {
+            self.status(Status::Thinking);
+        }
+        reply
+    }
+
+    async fn call_one(self: &Arc<Self>, name: &str, args: &Value) -> Reply {
+        let request = tools::parse(name, args, &lock(&self.numbers));
+        let (action, part) = match request {
+            Err(why) => return Reply::mistake(why),
+            Ok(Request::ListTabs) => return self.list_tabs().await,
+            Ok(Request::Do { action, part }) => (action, part),
+            Ok(Request::Upload { tab, element, attachment }) => match self.attachment(&attachment) {
+                Some((path, name)) => (BrowserAction::Upload { tab, element, path, name }, 1),
+                None => return Reply::mistake("The person attached no file with that name to this chat."),
+            },
+        };
+
+        let mut step: Option<Step> = None;
+        let mut allowed: Vec<Need> = Vec::new();
+        let mut allowed_for: Option<Facts> = None;
+        let mut asked = 0;
+        let rules = || self.shared.rules();
+        loop {
+            let facts = match self.browser_call(self.shared.browser.facts(self.id.clone(), action.clone())).await {
+                Ok(facts) => facts,
+                Err(e) => return self.finish(step, Err(e.to_string())),
+            };
+            // A yes is for what the card showed. If that is something else now, it is asked again.
+            if allowed_for.as_ref().is_some_and(|before| !same_thing(before, &facts)) {
+                allowed.clear();
+            }
+            let check = self.needs(&action, &facts);
+            let rules = rules();
+            let verdict = lock(&self.gate).check(&check, &rules, &allowed, now());
+            let shown = step.get_or_insert_with(|| new_step(&action, &facts));
+            shown.important |= gate::is_important(&check.needs);
+            match verdict {
+                Verdict::Deny(why) => {
+                    shown.state = StepState::NotAllowed;
+                    shown.ended_at = Some(now());
+                    self.put_step(shown);
+                    return Reply::error(why);
+                }
+                Verdict::Ask { needs, choices } => {
+                    asked += 1;
+                    if asked > 3 {
+                        return self.finish(step, Err("The page keeps changing while the person is asked. Nothing was done.".into()));
+                    }
+                    shown.state = StepState::WaitingForPerson;
+                    self.put_step(shown);
+                    if !self.ask(Some(&action), &facts, &needs, choices).await {
+                        shown.state = StepState::NotAllowed;
+                        shown.ended_at = Some(now());
+                        self.put_step(shown);
+                        self.save();
+                        return Reply::error("The person said no. Do not try this another way. Go on without it, or ask what they would like instead.");
+                    }
+                    // The page may have changed while the card was open, so everything is looked at again.
+                    allowed.extend(needs);
+                    allowed_for = Some(facts);
+                    continue;
+                }
+                Verdict::Allow => {}
+            }
+            shown.state = StepState::Running;
+            self.put_step(shown);
+            self.status(match check.level {
+                Level::Read | Level::Find => Status::Reading { site: shown.site.clone() },
+                _ => Status::Acting { site: shown.site.clone() },
+            });
+            *lock(&self.just_allowed) = Some((Instant::now(), check.needs.clone()));
+            let result = self.browser_call(self.shared.browser.perform(self.id.clone(), action.clone(), facts)).await;
+            if let Some((at, _)) = lock(&self.just_allowed).as_mut() {
+                *at = Instant::now();
+            }
+            return match result {
+                Err(e) => self.finish(step, Err(e.to_string())),
+                Ok(outcome) => {
+                    lock(&self.gate).learned(&action, &outcome);
+                    let reply = self.describe(&action, &outcome, part);
+                    self.finish(step, Ok((outcome, reply)))
+                }
+            };
+        }
+    }
+
+    fn needs(&self, action: &BrowserAction, facts: &Facts) -> Check {
+        let mut check = gate::needs(action, facts, &lock(&self.gate));
+        if !lock(&self.shared.settings).browsing_on && matches!(check.level, Level::Navigate | Level::Act) {
+            check.needs.push(Need::Never("AI browsing is turned off in Settings. You can still read the shared tabs.".into()));
+        }
+        check
+    }
+
+    async fn browser_call<T>(&self, call: impl Future<Output = Result<T, BrowserError>>) -> Result<T, BrowserError> {
+        tokio::time::timeout(ACTION_TIME, call).await.unwrap_or(Err(BrowserError::NotPossible { reason: "it took too long".into() }))
+    }
+
+    fn finish(self: &Arc<Self>, step: Option<Step>, result: Result<(Outcome, Reply), String>) -> Reply {
+        let reply = match result {
+            Err(reason) => {
+                if let Some(mut step) = step {
+                    step.state = StepState::Failed { reason: reason.clone() };
+                    step.ended_at = Some(now());
+                    self.put_step(&step);
+                }
+                Reply::error(reason)
+            }
+            Ok((outcome, reply)) => {
+                if let Some(mut step) = step {
+                    step.state = StepState::Done;
+                    step.ended_at = Some(now());
+                    step.before = outcome.before;
+                    step.after = outcome.after;
+                    step.can_undo = outcome.undo.is_some();
+                    if let Some(tab) = &outcome.tab {
+                        step.url = Some(tab.url.clone());
+                        step.site = site::site_of_text(&tab.url);
+                        step.page_title = Some(tab.title.clone());
+                    }
+                    if let Some(token) = outcome.undo {
+                        lock(&self.record).undo.insert(step.id.clone(), token);
+                    }
+                    self.put_step(&step);
+                }
+                reply
+            }
+        };
+        self.save();
+        reply
+    }
+
+    /// Shows a card and waits. True when the person said yes in one of the offered ways.
+    async fn ask(self: &Arc<Self>, action: Option<&BrowserAction>, facts: &Facts, needs: &[Need], choices: Vec<Choice>) -> bool {
+        let (title, details) = gate::question(action, facts, needs);
+        let question = Question {
+            id: random_id(12),
+            title: title.clone(),
+            details,
+            site: facts.tab.as_ref().and_then(|t| site::site_of_text(&t.url)),
+            tab: facts.tab.as_ref().map(|t| t.id.clone()),
+            choices,
+            important: gate::is_important(needs),
+        };
+        let (answer, answered) = oneshot::channel();
+        *lock(&self.question) = Some((question.clone(), answer));
+        self.status(Status::WaitingForPerson);
+        self.emit(ChatEvent::Question { question: question.clone() });
+        let choice = answered.await.unwrap_or(Choice::DontAllow);
+        self.emit(ChatEvent::QuestionClosed { id: question.id });
+        let yes = self.shared.change_settings(|s| lock(&self.gate).answer(needs, choice, &mut s.rules));
+        self.add_part(MessagePart::Answered { title, choice: choice.into() });
+        yes
+    }
+
+    pub fn close_question(&self) {
+        if let Some((question, _)) = lock(&self.question).take() {
+            self.emit(ChatEvent::QuestionClosed { id: question.id });
+        }
+    }
+
+    /// The app asks this before a page that AI works in goes elsewhere, saves a file or wants more.
+    pub async fn page_event(self: &Arc<Self>, tab: TabFacts, event: PageEvent) -> bool {
+        let Some(stop) = lock(&self.running).as_ref().map(|r| r.stop.clone()) else { return false };
+        let check = gate::needs_of_event(&event, &tab, &lock(&self.gate));
+        let once = lock(&self.just_allowed).as_ref().filter(|(at, _)| at.elapsed() < REACTION_TIME).map(|(_, n)| n.clone()).unwrap_or_default();
+        let rules = self.shared.rules();
+        let verdict = lock(&self.gate).check(&check, &rules, &once, now());
+        let (needs, choices) = match verdict {
+            Verdict::Allow => return true,
+            Verdict::Deny(_) => return false,
+            // A card is already open, so the page cannot stack a second one behind it.
+            Verdict::Ask { .. } if self.question().is_some() => return false,
+            Verdict::Ask { needs, choices } => (needs, choices),
+        };
+        let mut facts = Facts { tab: Some(tab), ..Default::default() };
+        facts.changes = match event {
+            PageEvent::GoesTo { url, .. } => vec![tools::clip(&url, 300)],
+            PageEvent::Downloads { name, .. } => vec![format!("File: {}", tools::clip(&tools::visible(&name), 120))],
+            PageEvent::WantsMore { .. } => vec![],
+        };
+        tokio::select! {
+            _ = stop.stopped() => false,
+            yes = self.ask(None, &facts, &needs, choices) => yes,
+        }
+    }
+
+    async fn list_tabs(&self) -> Reply {
+        let result = self.browser_call(self.shared.browser.perform(self.id.clone(), BrowserAction::FindTabs { query: String::new() }, Facts::default())).await;
+        match result {
+            Err(e) => Reply::error(e.to_string()),
+            Ok(outcome) => {
+                let tabs: Vec<_> = {
+                    let gate = lock(&self.gate);
+                    outcome.tabs.into_iter().filter(|t| gate.can_see(t)).collect()
+                };
+                Reply { text: self.tab_list(&tabs, "This chat has no tabs. Open a page, or ask the person to add one with @."), ..Default::default() }
+            }
+        }
+    }
+
+    fn tab_list(&self, tabs: &[TabFacts], none: &str) -> String {
+        if tabs.is_empty() {
+            return none.to_owned();
+        }
+        let mut numbers = lock(&self.numbers);
+        let lines: Vec<_> = tabs
+            .iter()
+            .map(|t| {
+                let n = numbers.tab_number(&t.id);
+                let current = if numbers.current.as_deref() == Some(&t.id) { " (current)" } else { "" };
+                format!("Tab {n}{current}: {} | {}", tools::clip(&tools::visible(&t.title), 120), tools::clip(&t.url, 200))
+            })
+            .collect();
+        if numbers.current.is_none() {
+            numbers.current = Some(tabs[0].id.clone());
+        }
+        tools::untrusted("tab titles", &lines.join("\n"))
+    }
+
+    fn describe(&self, action: &BrowserAction, outcome: &Outcome, part: usize) -> Reply {
+        let mut text = Vec::new();
+        if let Some(note) = &outcome.note {
+            text.push(tools::untrusted("the browser", &tools::clip(&tools::visible(note), 400)));
+        }
+        let shows_page = matches!(action, BrowserAction::ReadPage { .. }) || !outcome.page.is_empty();
+        match &outcome.tab {
+            Some(tab) if shows_page => {
+                let size = self.part_chars.load(Ordering::Relaxed) as usize;
+                text.push(tools::render_page(tab, &outcome.page, part, size, &mut lock(&self.numbers)));
+            }
+            Some(tab) => {
+                let mut numbers = lock(&self.numbers);
+                let n = numbers.tab_number(&tab.id);
+                numbers.current = Some(tab.id.clone());
+                text.push(format!("Done. Tab {n} now shows {}", tools::clip(&tab.url, 300)));
+            }
+            None => {}
+        }
+        if matches!(action, BrowserAction::FindTabs { .. }) {
+            text.push(self.tab_list(&outcome.tabs, "No tab fits."));
+        } else if matches!(
+            action,
+            BrowserAction::FindHistory { .. } | BrowserAction::FindBookmarks { .. } | BrowserAction::FindDownloads { .. } | BrowserAction::FindSettings { .. }
+        ) {
+            let lines: Vec<_> = outcome
+                .found
+                .iter()
+                .take(50)
+                .map(|f| {
+                    format!(
+                        "{} | {} | {}",
+                        tools::clip(&tools::visible(&f.title), 120),
+                        tools::clip(&tools::visible(&f.key), 200),
+                        tools::clip(&tools::visible(&f.detail), 120)
+                    )
+                })
+                .collect();
+            text.push(if lines.is_empty() { "Nothing found.".into() } else { tools::untrusted("the person's browser", &lines.join("\n")) });
+        }
+        if let (Some(before), Some(after)) = (&outcome.before, &outcome.after) {
+            text.push(format!("Changed from {} to {}. The person can undo it.", tools::clip(before, 100), tools::clip(after, 100)));
+        }
+        if text.is_empty() {
+            text.push("Done.".into());
+        }
+        Reply { text: text.join("\n"), picture: outcome.picture.clone(), ..Default::default() }
+    }
+
+    fn attachment(&self, name: &str) -> Option<(String, String)> {
+        let record = lock(&self.record);
+        let file = record.messages.iter().rev().flat_map(|m| &m.attachments).find(|a| a.name == name || a.id == name)?;
+        let path = self.shared.store.attachment(&self.id, &file.id).ok()?;
+        Some((path.to_str()?.to_owned(), file.name.clone()))
+    }
+
+    pub async fn undo(self: &Arc<Self>, step: &str) -> Result<(), BrowserError> {
+        let token = lock(&self.record).undo.get(step).cloned().ok_or(BrowserError::NotFound { what: "this step can no longer be undone".into() })?;
+        self.browser_call(self.shared.browser.undo(token)).await?;
+        let mut changed = None;
+        {
+            let mut record = lock(&self.record);
+            record.undo.remove(step);
+            for message in &mut record.messages {
+                for part in &mut message.parts {
+                    if let MessagePart::Step { step: s } = part
+                        && s.id == step
+                    {
+                        s.state = StepState::Undone;
+                        s.can_undo = false;
+                        changed = Some((message.id.clone(), s.clone()));
+                    }
+                }
+            }
+        }
+        if let Some((message, step)) = changed {
+            self.emit(ChatEvent::StepChanged { message, step });
+        }
+        self.save();
+        Ok(())
+    }
+}
+
+/// Whether two looks at a page show the same target. Its scroll position or title may differ.
+fn same_thing(a: &Facts, b: &Facts) -> bool {
+    let tab = |f: &Facts| f.tab.as_ref().map(|t| (t.id.clone(), t.url.clone()));
+    tab(a) == tab(b) && a.elements == b.elements && a.target_url == b.target_url && a.changes == b.changes && a.setting == b.setting
+}
+
+fn new_step(action: &BrowserAction, facts: &Facts) -> Step {
+    use BrowserAction as A;
+    let site = facts.tab.as_ref().and_then(|t| site::site_of_text(&t.url));
+    let at = site.as_ref().map(|s| format!(" on {s}")).unwrap_or_default();
+    let label = |i: usize| {
+        facts.elements.get(i).map(|e| tools::clip(&tools::visible(&e.label), 60)).filter(|l| !l.is_empty()).unwrap_or_else(|| "a button without a name".into())
+    };
+    let host = |url: &str| site::site_of_text(url).unwrap_or_else(|| "a page".into());
+    let many = |n: usize| if n == 1 { "1 tab".to_owned() } else { format!("{n} tabs") };
+    let page =
+        facts.tab.as_ref().map(|t| tools::clip(&tools::visible(&t.title), 60)).filter(|t| !t.is_empty()).or(site.clone()).unwrap_or_else(|| "a page".into());
+    let (kind, title) = match action {
+        A::ReadPage { .. } => (StepKind::Read, format!("Read {page}")),
+        A::TakePicture { .. } => (StepKind::Look, format!("Looked at {page}")),
+        A::FindInPage { text, .. } => (StepKind::Find, format!("Looked for “{}”{at}", tools::clip(text, 40))),
+        A::Scroll { .. } => (StepKind::Scroll, format!("Scrolled{at}")),
+        A::OpenAddress { url, .. } => (StepKind::Open, format!("Opened {}", host(url))),
+        A::Search { query, .. } => (StepKind::Search, format!("Searched for “{}”", tools::clip(query, 60))),
+        A::GoBack { .. } => (StepKind::Back, format!("Went back{at}")),
+        A::Click { .. } => (StepKind::Click, format!("Clicked {}{at}", label(0))),
+        A::TypeText { .. } => (StepKind::Type, format!("Typed into {}{at}", label(0))),
+        A::FillIn { fields, .. } => (StepKind::Type, format!("Filled in {} fields{at}", fields.len())),
+        A::Choose { option, .. } => (StepKind::Choose, format!("Chose {}{at}", tools::clip(option, 40))),
+        A::Upload { name, .. } => (StepKind::Upload, format!("Uploaded {}{at}", tools::clip(name, 60))),
+        A::FindTabs { .. } => (StepKind::Find, "Looked through open tabs".into()),
+        A::FindHistory { .. } => (StepKind::Find, "Searched history".into()),
+        A::FindBookmarks { .. } => (StepKind::Find, "Searched bookmarks".into()),
+        A::FindDownloads { .. } => (StepKind::Find, "Searched downloads".into()),
+        A::FindSettings { .. } => (StepKind::Find, "Searched settings".into()),
+        A::Show { target } => (
+            StepKind::Show,
+            match target {
+                ShowTarget::History => "Showed history".into(),
+                ShowTarget::Bookmarks => "Showed bookmarks".into(),
+                ShowTarget::Downloads => "Showed downloads".into(),
+                ShowTarget::Settings | ShowTarget::Setting { .. } => "Showed settings".into(),
+            },
+        ),
+        A::ShowTab { .. } => (StepKind::Show, "Showed a tab".into()),
+        A::CloseTabs { tabs } => (StepKind::Organize, format!("Closed {}", many(tabs.len()))),
+        A::GroupTabs { tabs, name } => (StepKind::Organize, format!("Grouped {} as {}", many(tabs.len()), tools::clip(name, 40))),
+        A::PinTabs { tabs, pinned } => (StepKind::Organize, format!("{} {}", if *pinned { "Pinned" } else { "Unpinned" }, many(tabs.len()))),
+        A::MoveTabs { tabs, .. } => (StepKind::Organize, format!("Moved {}", many(tabs.len()))),
+        A::SplitTabs { .. } => (StepKind::Organize, "Showed two tabs side by side".into()),
+        A::SaveBookmark { title, .. } => (StepKind::Organize, format!("Bookmarked {}", tools::clip(&tools::visible(title), 60))),
+        A::ChangeSetting { key, .. } => (StepKind::Setting, format!("Changed {}", facts.setting.as_ref().map(|s| &s.title).unwrap_or(key))),
+        A::SavePrompt { title, .. } => (StepKind::Create, format!("Saved the prompt {}", tools::clip(title, 60))),
+        A::Remove { kind, .. } => (
+            StepKind::Remove,
+            match kind {
+                RemoveKind::Bookmarks => "Removed bookmarks".into(),
+                RemoveKind::History => "Removed history".into(),
+                RemoveKind::SiteData => "Removed site data".into(),
+                RemoveKind::Extensions => "Removed an extension".into(),
+            },
+        ),
+        A::InstallExtension { .. } => (StepKind::Create, "Installed an extension".into()),
+    };
+    Step {
+        id: random_id(12),
+        kind,
+        title,
+        url: facts.tab.as_ref().map(|t| t.url.clone()),
+        page_title: facts.tab.as_ref().map(|t| t.title.clone()),
+        site,
+        state: StepState::Running,
+        before: None,
+        after: None,
+        important: false,
+        can_undo: false,
+        started_at: now(),
+        ended_at: None,
+    }
+}
+
+/// Sends events to the app, at most once per frame for each chat, with words joined.
+pub async fn deliver(mut events: mpsc::UnboundedReceiver<(String, ChatEvent)>, listener: Arc<dyn ChatListener>) {
+    while let Some(first) = events.recv().await {
+        tokio::time::sleep(Duration::from_millis(16)).await;
+        let mut order: Vec<String> = Vec::new();
+        let mut batches: HashMap<String, Vec<ChatEvent>> = HashMap::new();
+        let mut next = Some(first);
+        while let Some((chat, event)) = next {
+            let batch = batches.entry(chat.clone()).or_insert_with(|| {
+                order.push(chat);
+                Vec::new()
+            });
+            match (batch.last_mut(), event) {
+                (Some(ChatEvent::Text { message, text }), ChatEvent::Text { message: same, text: more }) if *message == same => text.push_str(&more),
+                (Some(ChatEvent::Status { status }), ChatEvent::Status { status: newer }) => *status = newer,
+                (_, event) => batch.push(event),
+            }
+            next = events.try_recv().ok();
+        }
+        for chat in order {
+            let batch = batches.remove(&chat).unwrap_or_default();
+            listener.changed(chat, batch);
+        }
+    }
+}
