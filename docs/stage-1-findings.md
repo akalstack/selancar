@@ -40,10 +40,11 @@ Everything goes through `PageEngine`. For Chromium in Stage 0B, these parts are 
 | | Comfortable (default) | Compact |
 | --- | --- | --- |
 | Row | 36 pt | 28 pt |
-| Between rows | 2 pt | 2 pt |
+| Between rows | 4 pt | 2 pt |
 | Text and site icon | 13 pt, 16 pt | 13 pt, 16 pt |
 
-- Compared with 5, 20 and 60 tabs in both themes. **2 pt stays**, also with several tabs selected: the rows, the current tab and a group next to each other still look separate.
+- **Comfortable keeps 4 pt.** 2 and 3 pt were compared with it side by side, in both themes, with a group and with several tabs selected. An ordinary list looks almost the same and only about one more tab fits, while selected tabs look calmer with 4 pt. The owner wanted a change only if it is clearly better.
+- **Compact uses 2 pt.** With 5, 20 and 60 tabs, the current tab, selected tabs and a group next to each other still look separate.
 - **Compact keeps 13 pt text.** It reads well in 28 pt rows, and the text does not change its size while the rows glide.
 - **No dead space:** the room between two rows is shared by both, and a tab in a group reaches over the padding of the group.
 - **Changing the size** keeps the current tab on the same spot of the screen. When it is out of sight, the first visible row stays. Checked frame by frame in a recording with 60 tabs, also when turned around halfway.

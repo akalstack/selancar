@@ -171,7 +171,7 @@ public struct VerticalTabArrangement: TabArrangement, Equatable {
     public var tileHeight: CGFloat
     public var minimumTileWidth: CGFloat = 48
     /// Between two rows.
-    public var gap: CGFloat = 2
+    public var gap: CGFloat
     /// Between two tiles.
     public var tileGap: CGFloat = 4
     public var sectionGap: CGFloat = 12
@@ -182,6 +182,7 @@ public struct VerticalTabArrangement: TabArrangement, Equatable {
         self.width = width
         rowHeight = size == .compact ? 28 : 36
         tileHeight = size == .compact ? 34 : 40
+        gap = size == .compact ? 2 : 4
     }
 
     private var columns: Int { max(1, Int((width + tileGap) / (minimumTileWidth + tileGap))) }

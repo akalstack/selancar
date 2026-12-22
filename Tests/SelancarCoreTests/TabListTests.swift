@@ -240,7 +240,7 @@ struct TabArrangementTests {
         let group = list.group([ids[1], ids[2]])!
         list.openSideBySide([ids[4], ids[5]])
         let arrangement = VerticalTabArrangement(width: 220, size: size)
-        #expect(arrangement.rowHeight == (size == .compact ? 28 : 36) && arrangement.gap == 2)
+        #expect(arrangement.rowHeight == (size == .compact ? 28 : 36) && arrangement.gap == (size == .compact ? 2 : 4))
         let outline = list.outline(), frames = arrangement.frames(outline)
         let touch = outline.rows.compactMap { frames.touch[$0.id] }
         #expect(touch.count == outline.rows.count)
