@@ -22,7 +22,7 @@ As of 2026-12-23, on an Apple silicon Mac:
 | --- | --- | --- | --- |
 | Claude Code 2.1.354 | Yes | Yes | Yes, with Haiku |
 | Codex 0.179.0 | Yes | Yes | Not yet: the plan's limit is used up until 2027-01-05. Login, models, usage and the limit message work |
-| OpenCode 2.6.6 | Yes | Yes | Not yet: the free models were at their limit. Models and the limit message work |
+| OpenCode 2.6.6 | Yes | Yes | Not yet: the free models were at their limit or did not answer. Models and the limit message work |
 | OpenAI-style API | Has none | Yes | Not tried, needs a key |
 | Anthropic-style API | Has none | Yes | Not tried, needs a key |
 | Ollama | Has none | Yes | Not tried, no model is installed here |
@@ -85,6 +85,8 @@ try await engine.shareTabs(chat: chat, tabs: [tab])          // the page in view
 try await engine.send(chat: chat, text: "…", attachments: [], delivery: .whenDone)
 ```
 
+The app does this in `Sources/Selancar/AI`: `AICenter` holds the engine, `CoreChats` turns its events into what the chat shows, and `BrowserHands` is the `Browser`. What it needs from a page is in the [Stage 2 findings](stage-2-findings.md#what-an-engine-must-support).
+
 Everything that can take time is `async` and runs on the core's own threads, so all of it may be called from the main thread. The few calls without `async` (`stop`, `answer`, `pause`, `unpause`, `attachmentPath`) only touch memory.
 
 ### What the app brings
@@ -103,9 +105,9 @@ Everything that can take time is `async` and runs on the core's own threads, so 
 - **`undo` tokens** are the app's own. Return one for tabs, settings and bookmarks.
 - **Settings:** mark everything about AI, permissions, passwords, privacy and security as `protected`. The core also refuses keys with such words, but the app knows better.
 
-**`pageMay`** is asked by the app, not by the core. While a tab belongs to the AI, and for ten seconds after its last action, the app holds back a navigation to another site, a download, or a wish for camera, files or other apps, and calls `pageMay`. A card may open, so `perform` must not wait for the answer. Without this, a button could carry private text to another site by itself.
+**`pageMay`** is asked by the app, not by the core. While a tab belongs to the AI, and for ten seconds after its last action, the app holds back a navigation to another site, a download, or a wish for camera, files or other apps, or a question of the page itself, and calls `pageMay`. Nothing may run in a page that waits for the answer to its own question, not even `facts`. A card may open, so `perform` must not wait for the answer. Without this, a button could carry private text to another site by itself.
 
-### Things to connect
+### What the app connects
 
 | In the app | Call |
 | --- | --- |
@@ -121,7 +123,7 @@ Everything that can take time is `async` and runs on the core's own threads, so 
 
 - **Never load pictures or links from an answer by themselves.** An AI that was tricked could put private text into the address of a picture. Show links as text with their real address, and load nothing before a click.
 - **Private windows:** do not offer the chat there. Only a tab that the person shares is visible to an AI.
-- The existing `Assistant` and `AssistantTools` in the app can be implemented on top of this. `DemoAssistant` stays for the setup screens.
+- `DemoAssistant` stays for the setup screens and for development. It is never an AI to choose.
 
 ## The permission gate
 
@@ -151,7 +153,7 @@ It is in `gate.rs`, in our own code, and the same for every AI. No tool leads to
 
 ## AI apps
 
-The core starts the installed program as it is and never reads or stores its login. Keys in the environment are not passed on, so a chat never runs on somebody's API key by surprise.
+The core starts the installed program as it is and never reads or stores its login. Beside each program waits a tiny guard, which ends it when Selancar crashed or was forced to quit. Keys in the environment are not passed on, so a chat never runs on somebody's API key by surprise.
 
 ### How their own tools are turned off
 
