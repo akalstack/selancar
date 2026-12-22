@@ -165,7 +165,7 @@ private struct Apps: View {
     private func name(_ tab: BrowserTab) -> String { (tab.home ?? tab.url)?.siteName ?? tab.title }
 
     @ViewBuilder private func icon(_ tab: BrowserTab) -> some View {
-        if let icon = shell.store.models[tab.id]?.page?.favicon {
+        if let icon = shell.store.icon(of: tab.id) {
             Image(nsImage: icon).resizable().interpolation(.high).scaledToFit().frame(width: 24, height: 24)
         } else {
             SiteTile(name: name(tab), size: 26)

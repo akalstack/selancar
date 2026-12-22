@@ -229,7 +229,7 @@ struct TabIcon: View {
     let size: CGFloat
 
     var body: some View {
-        if let icon = shell.store.models[id]?.page?.favicon {
+        if let icon = shell.store.icon(of: id) {
             Image(nsImage: icon).resizable().interpolation(.high).scaledToFit().frame(width: size, height: size)
                 .clipShape(RoundedRectangle(cornerRadius: size * 0.2, style: .continuous))
                 .accessibilityHidden(true)

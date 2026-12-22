@@ -129,6 +129,11 @@ final class BrowserStore {
         viewChanged()
     }
 
+    /// Also for a tab without a page: the icon its site had last.
+    func icon(of id: TabID) -> NSImage? {
+        models[id]?.page?.favicon ?? tabs[id]?.url.flatMap { siteIcons[$0.siteName] }
+    }
+
     // MARK: Opening
 
     @discardableResult

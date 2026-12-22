@@ -106,11 +106,11 @@ struct SplitLayoutTests {
 
     @Test func `a narrow window keeps every page usable or says that they do not fit`() {
         var layout = SplitLayout(Array(ids[0..<3]))
-        layout.move(.column(1), to: area.maxX - 260, in: area)
-        layout.move(.column(0), to: area.minX + 260, in: area)
+        layout.move(.column(1), to: area.maxX - 240, in: area)
+        layout.move(.column(0), to: area.minX + 240, in: area)
         let small = CGRect(x: 0, y: 0, width: 820, height: 500)
         #expect(layout.fits(in: small.size))
-        #expect(layout.fitted(in: small.size).frames(in: small).values.allSatisfy { $0.width >= 259 })
+        #expect(layout.fitted(in: small.size).frames(in: small).values.allSatisfy { $0.width >= 239 })
         #expect(!layout.fits(in: CGSize(width: 700, height: 500)))
         #expect(!SplitLayout(Array(ids[0..<4])).fits(in: CGSize(width: 900, height: 300)))
     }

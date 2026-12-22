@@ -32,7 +32,7 @@ protocol ShellStage: AnyObject {
     /// - Parameter point: In the coordinates of the window.
     /// - Returns: Whether letting go here would do something.
     @discardableResult
-    func hold(_ item: HeldPage, at point: CGPoint) -> Bool
+    func hold(_ item: HeldPage, lead: TabID?, at point: CGPoint) -> Bool
     @discardableResult
     func letGo(drops: Bool) -> Bool
     /// Nothing keeps a hidden sidebar out any more, unless the pointer is on it.

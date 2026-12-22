@@ -57,6 +57,44 @@ struct TabsAndSplitTests {
         #expect(store.tabs.activeID == ids[2] && stage.pages.split?.panes.count == 2)
     }
 
+    /// Straight to the handle below the first press: a window that is not in front keeps the first click for itself.
+    private func drag(from start: CGPoint, through points: [CGPoint], meanwhile check: () -> Void = {}) throws {
+        let view = try #require(stage.hitTest(stage.superview!.convert(inWindow(start), from: nil)) as? PaneHandle)
+        view.mouseDown(with: event(.leftMouseDown, start))
+        for point in points {
+            view.mouseDragged(with: event(.leftMouseDragged, point))
+            #expect(!view.isHiddenOrHasHiddenAncestor, "AppKit takes the mouse from a hidden view")
+        }
+        check()
+        view.mouseUp(with: event(.leftMouseUp, points.last!))
+    }
+
+    private func event(_ type: NSEvent.EventType, _ point: CGPoint) -> NSEvent {
+        NSEvent.mouseEvent(
+            with: type, location: inWindow(point), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+    }
+
+    @Test func `a page moves by its handle, and the hand keeps it until it lets go`() throws {
+        let ids = open(2)
+        shell.openSideBySide(ids, from: .pointer)
+        let area = stage.layout.page
+        let start = try #require(stage.pages.split?.frames(in: area))
+        let first = try #require(start[ids[0]]), second = try #require(start[ids[1]])
+        let grip = CGPoint(x: first.midX, y: first.minY + 8)
+
+        // To the middle of the other page: they change places.
+        try drag(from: grip, through: [first.center, second.center, second.center]) {
+            #expect(stage.pages.split?.panes == [ids[1], ids[0]], "shown while it is held")
+            #expect(store.tabs.split(of: ids[0])?.panes == ids, "not real yet")
+        }
+        #expect(store.tabs.split(of: ids[0])?.panes == [ids[1], ids[0]])
+
+        // Over the tab list: it leaves the split view.
+        try drag(from: CGPoint(x: second.midX, y: second.minY + 8), through: [second.center, CGPoint(x: 100, y: 300)])
+        #expect(!shell.isInSplit && ids.allSatisfy { store.tabs[$0] != nil })
+    }
+
     @Test func `a link held at the side of a page opens beside it, and in the middle it is left to the page`() {
         let ids = open(1)
         let page = store.activePage!.engine

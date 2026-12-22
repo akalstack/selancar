@@ -38,10 +38,10 @@ final class PageHolder {
     private var store: BrowserStore { shell.store }
 
     /// - Returns: False when the page does not take it here, so a link still reaches the website.
-    func hold(_ item: HeldPage, at point: CGPoint) -> Bool {
+    func hold(_ item: HeldPage, lead: TabID? = nil, at point: CGPoint) -> Bool {
         if isCancelled { return false }
         if self.item != item { begin(item) }
-        stage.ghost.show(item, at: point, motion: shell.motion)
+        stage.ghost.show(item, lead: lead, at: point, motion: shell.motion)
 
         let area = stage.layout.page
         var next: SplitPreview?
@@ -93,7 +93,9 @@ final class PageHolder {
         let held: [TabID]
         switch (item, drop) {
         case (.tabs(let ids), .beside(let target, let edge)):
-            guard !ids.contains(target), ids.allSatisfy({ store.models[$0]?.place.view == .page }) else { return nil }
+            // An empty tab or a chat stays in the list, the pages open.
+            let ids = ids.filter(shell.isPage)
+            guard !ids.isEmpty, !ids.contains(target) else { return nil }
             held = ids
             layout = store.tabs.splitting(ids, edge, of: target)
             if layout == nil { say("Up to four pages fit side by side") }
@@ -162,7 +164,8 @@ final class PageHolder {
             return false
         }
         switch (item, done.drop) {
-        case (.tabs(let ids), .beside(let target, let edge)):
+        case (.tabs(let all), .beside(let target, let edge)):
+            let ids = all.filter(shell.isPage)
             store.arrange { $0.split(ids, edge, of: target) }
             shell.showSplit(activating: returnsTo.flatMap { ids.contains($0) ? $0 : nil } ?? ids[0])
         case (.link(let url), .beside(let target, let edge)):
@@ -209,6 +212,8 @@ final class GhostView: NSView {
     @Observable
     final class Model {
         var item: HeldPage?
+        /// The tab the hand took, of all that come along.
+        var lead: TabID?
         var isOverTarget = false
     }
 
@@ -235,7 +240,8 @@ final class GhostView: NSView {
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    func show(_ item: HeldPage, at point: CGPoint, motion: MotionSettings) {
+    func show(_ item: HeldPage, lead: TabID?, at point: CGPoint, motion: MotionSettings) {
+        if model.lead != lead { model.lead = lead }
         if model.item != item { model.item = item }
         // Never outside the window, where it would be cut off at the pointer.
         let room = superview?.bounds.width ?? .infinity
@@ -270,7 +276,7 @@ final class GhostView: NSView {
             let tabs = tabs
             let shape = RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous)
             HStack(spacing: 8) {
-                if let id = tabs.first {
+                if let id = lead {
                     TabIcon(shell: shell, id: id, name: shell.store.tabs[id]?.url?.siteName ?? "", size: 16)
                 } else {
                     Image(systemName: "link").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
@@ -294,9 +300,11 @@ final class GhostView: NSView {
             }
         }
 
+        private var lead: TabID? { model.lead ?? tabs.first }
+
         private var title: String {
             if case .link(let url) = model.item { return url.shortAddress }
-            return tabs.first.flatMap { shell.store.tabs[$0]?.displayTitle } ?? ""
+            return lead.flatMap { shell.store.tabs[$0]?.displayTitle } ?? ""
         }
     }
 }

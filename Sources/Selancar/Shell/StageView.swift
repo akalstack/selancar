@@ -170,11 +170,11 @@ final class StageView: NSView, ShellStage {
     func settlePages() { arrange(motion.layerSpring(.makeRoom)) }
 
     @discardableResult
-    func hold(_ item: HeldPage, at point: CGPoint) -> Bool {
+    func hold(_ item: HeldPage, lead: TabID? = nil, at point: CGPoint) -> Bool {
         let point = convert(point, from: nil)
         shell.cancelHold = { [weak self] in self?.holder.cancel() }
         peek.pointer(at: point)
-        return holder.hold(item, at: point)
+        return holder.hold(item, lead: lead, at: point)
     }
 
     @discardableResult

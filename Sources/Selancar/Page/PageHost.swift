@@ -103,8 +103,14 @@ final class PageHostView: SurfaceView {
     /// The movement is over.
     func rest() { apply(sizing.end()) }
 
+    /// Its page is in the hand. It is still here, but not seen.
+    var isHeld = false {
+        didSet { if isHeld != oldValue { alphaValue = isHeld ? 0 : 1 } }
+    }
+
     /// Another tab takes this place, or none.
     func leave() {
+        isHeld = false
         isHidden = true
         pane.tab = nil
         show(nil)

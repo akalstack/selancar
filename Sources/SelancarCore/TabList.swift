@@ -339,6 +339,8 @@ public struct TabList: Equatable, Sendable {
     @discardableResult
     public mutating func group(_ ids: [TabID], name: String = "", color: TabGroup.Color? = nil) -> TabGroup.ID? {
         let ids = tabs.map(\.id).filter(Set(ids).contains)
+        // Whoever groups tabs from Earlier uses them again.
+        for id in ids where self[id]?.isEarlier == true { tree.update(id) { $0.isEarlier = false } }
         guard let first = ids.first, let slot = slot(of: first) else { return nil }
         let group = TabGroup(id: TabGroup.ID(), name: name, color: color ?? nextColor)
         // Beside the group the first one was in, or on top of the list for pinned tabs.

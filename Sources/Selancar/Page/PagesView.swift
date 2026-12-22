@@ -47,6 +47,7 @@ final class PagesView: NSView {
                 tab: id, page: shell.tab?.page, frame: area, rest: layout.pageRest,
                 offset: layout.view == .chat ? -layout.pageRest.width : 0, isHidden: layout.view == .start, movement)
             host.setPart(ofSplit: false, isActive: false, isMoving: movement.spring != nil)
+            host.isHeld = false
             for other in hosts where other !== host { other.leave() }
             return arrangeDividers(nil, movement)
         }
@@ -54,11 +55,15 @@ final class PagesView: NSView {
         let frames = split.frames(in: area)
         let shown = split.panes.filter { store.models[$0] != nil && preview?.held.contains($0) != true }
         // Pages that are here already keep their place in the window, the others take what is free.
-        let used = shown.map { host(for: $0, keeping: shown) }
-        for host in hosts where !used.contains(where: { $0 === host }) { host.leave() }
+        // A held page only turns invisible: its handle still has the mouse, and a hidden view would lose it.
+        let held = hosts.filter { host in !host.isHidden && host.pane.tab.map { preview?.held.contains($0) == true } == true }
+        let used = shown.map { host(for: $0, keeping: shown + held.compactMap(\.pane.tab)) }
+        for host in held { host.isHeld = true }
+        for host in hosts where !(used + held).contains(where: { $0 === host }) { host.leave() }
         for (id, host) in zip(shown, used) {
             guard let frame = frames[id] else { continue }
-            let wasHere = host.pane.tab == id && !host.isHidden
+            let wasHere = host.pane.tab == id && !host.isHidden && !host.isHeld
+            host.isHeld = false
             var movement = movement
             if !wasHere, case .spring = movement { movement = .none }
             host.arrange(tab: id, page: store.models[id]?.page, frame: frame, rest: frame.size, isHidden: false, movement)
@@ -121,7 +126,7 @@ final class PagesView: NSView {
 
     // MARK: Finding pages
 
-    func tab(at point: CGPoint) -> TabID? { hosts.first { !$0.isHidden && $0.frame.contains(point) }?.pane.tab }
+    func tab(at point: CGPoint) -> TabID? { hosts.first { !$0.isHidden && !$0.isHeld && $0.frame.contains(point) }?.pane.tab }
 
     func frame(of page: any PageEngine) -> CGRect? {
         hosts.first { !$0.isHidden && $0.pane.tab.flatMap { shell.store.models[$0]?.page?.engine } === page }?.frame
@@ -188,6 +193,7 @@ private final class DividerView: NSView {
         needsLayout = true
     }
 
+    override var mouseDownCanMoveWindow: Bool { false }
     override func resetCursorRects() { addCursorRect(bounds, cursor: divider.isVertical ? .resizeLeftRight : .resizeUpDown) }
     override func mouseEntered(with event: NSEvent) { line.fade(to: 1, over: MotionToken.fade) }
     override func mouseExited(with event: NSEvent) {
@@ -222,6 +228,8 @@ final class PaneHandle: NSView {
     private let chip = SurfaceView(fill: Theme.input, radius: 5)
     private let grip = SurfaceView(fill: Theme.quiet, radius: 1.5)
     private var start: CGPoint?
+    /// The page that is moved. The place may show another one before the hand lets go.
+    private var moved: TabID?
     private var isDragging = false
     var isActive = false { didSet { grip.fill = isActive ? Theme.accent : Theme.quiet } }
 
@@ -245,6 +253,7 @@ final class PaneHandle: NSView {
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { !isHidden && frame.contains(point) ? self : nil }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { false }
+    override var mouseDownCanMoveWindow: Bool { false }
     override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
 
     override func accessibilityLabel() -> String? {
@@ -263,17 +272,18 @@ final class PaneHandle: NSView {
 
     override func mouseDown(with event: NSEvent) {
         start = event.locationInWindow
+        moved = pane.tab
         isDragging = false
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let start, let tab = pane.tab, let stage = shell.stage else { return }
+        guard let start, let moved, let stage = shell.stage else { return }
         let point = event.locationInWindow
         if !isDragging {
             guard hypot(point.x - start.x, point.y - start.y) > 4 else { return }
             isDragging = true
         }
-        _ = stage.hold(.pane(tab), at: point)
+        _ = stage.hold(.pane(moved), lead: moved, at: point)
     }
 
     override func mouseUp(with event: NSEvent) {

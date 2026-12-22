@@ -35,9 +35,11 @@ extension ShellModel {
 
     // MARK: Opening and ending
 
+    /// Only pages can be side by side, not an empty tab or a chat.
+    func isPage(_ id: TabID) -> Bool { store.models[id]?.place.view == .page && store.tabs[id]?.url != nil }
+
     /// What the split view command puts beside the page in view.
     var pagesForSplit: [TabID] {
-        func isPage(_ id: TabID) -> Bool { store.models[id]?.place.view == .page && store.tabs[id]?.url != nil }
         let chosen = store.inOrder(store.selection.ids)
         if chosen.count > 1 { return chosen.count <= SplitLayout.limit && chosen.allSatisfy(isPage) ? chosen : [] }
         guard view == .page, let active = store.tabs.activeID else { return [] }
@@ -50,6 +52,7 @@ extension ShellModel {
     }
 
     func openSideBySide(_ ids: [TabID], from origin: ActionOrigin) {
+        let ids = ids.filter(isPage)
         guard ids.count > 1 else { return }
         let active = store.tabs.activeID.flatMap { ids.contains($0) ? $0 : nil } ?? ids[0]
         var isDone = false

@@ -23,7 +23,7 @@ public struct SplitLayout: Equatable, Sendable, Codable, Identifiable {
     public static let limit = 4
     public static let gap: CGFloat = 8
     /// Below this a page is not usable. Then only the active one is shown.
-    public static let minimumPane = CGSize(width: 260, height: 180)
+    public static let minimumPane = CGSize(width: 240, height: 180)
 
     public let id: ID
     public private(set) var columns: [Column]

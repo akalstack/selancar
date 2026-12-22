@@ -93,7 +93,9 @@ struct TabStrip: View {
                 .offset(x: frame.minX, y: frame.minY)
                 .transition(.opacity)
             }
-            if store.showsCursor, let row = store.selection.cursor, let frame = frames.rows[row] { CursorRing(frame: frame) }
+            if store.showsCursor, held?.isDragging != true, let row = store.selection.cursor, let frame = frames.rows[row] {
+                CursorRing(frame: frame)
+            }
         }
         .frame(width: frames.size.width, height: frames.size.height, alignment: .topLeading)
         .coordinateSpace(.named(Self.space))
@@ -354,7 +356,7 @@ struct TabStrip: View {
                 }
             }
             if isAway {
-                stage.hold(.tabs(next.tabs), at: stage.convert(point, to: nil))
+                stage.hold(.tabs(next.tabs), lead: next.unit.first, at: stage.convert(point, to: nil))
                 let start = next.start
                 shell.cancelHold = { cancel(startedAt: start) }
                 return
@@ -576,7 +578,7 @@ private struct TabCell: View {
         GeometryReader { geometry in
             let size = geometry.size
             // Pages side by side show their icons, and their names where there is room for them.
-            let showsTitle = !isPinned && size.width > 52
+            let showsTitle = !isPinned && size.width > 72
             HStack(spacing: isPart ? 6 : 8) {
                 icon
                 Text(title)
@@ -679,7 +681,11 @@ private struct TabCell: View {
             LoadingGlyph(
                 icon: page.favicon, isLoading: page.isLoading, progress: page.progress, hasFailed: page.failure != nil)
         } else if isAsleep {
-            SiteTile(name: title, size: 18).frame(width: 20, height: 20)
+            if let icon = tab.url.flatMap({ shell.store.siteIcons[$0.siteName] }) {
+                LoadingGlyph(icon: icon, isLoading: false, progress: 0)
+            } else {
+                SiteTile(name: title, size: 18).frame(width: 20, height: 20)
+            }
         } else {
             LogoView().frame(width: 15, height: 15).frame(width: 20, height: 20)
         }

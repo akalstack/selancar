@@ -150,6 +150,14 @@ struct TabGroupTests {
         #expect(titles == "bcad")
     }
 
+    @Test mutating func `tabs in Earlier can be grouped, and are back in the list then`() {
+        let ids = open("abc")
+        list.sweep(olderThan: 60, now: .now.addingTimeInterval(120))
+        #expect(list[ids[0]]?.isEarlier == true)
+        #expect(list.group([ids[0], ids[1]], name: "Work") != nil)
+        #expect(list[ids[0]]?.isEarlier == false && list.outline().tabs == ids)
+    }
+
     @Test mutating func `the list survives being saved`() throws {
         let ids = open("abcdef")
         list.group([ids[1], ids[2]], name: "Work")

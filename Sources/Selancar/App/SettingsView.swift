@@ -29,7 +29,7 @@ struct SettingsView: View {
                 ForEach(SettingsPage.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()
-            .padding(.top, 16)
+            .padding(.top, 16).padding(.bottom, 6)
             Form {
                 switch shell.settingsPage {
                 case .general: GeneralSettings(shell: shell)
@@ -62,7 +62,7 @@ private struct GeneralSettings: View {
                     Label {
                         Text(button.title)
                     } icon: {
-                        Image(systemName: button.command.symbol).foregroundStyle(Theme.quiet)
+                        Image(systemName: button.command.symbol).foregroundStyle(Theme.quiet).frame(width: 20)
                     }
                 }
                 .toggleStyle(.checkbox)

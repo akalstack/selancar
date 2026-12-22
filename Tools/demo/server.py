@@ -4,6 +4,7 @@
 /slow       takes about three seconds to load
 /busy       bright colors and dense text, to check what floats above a page
 /waves      what the pretend AI works on during measurements: a heading and a link far down the page
+/inbox      says in its title that three messages are unread
 /links      new windows, background tabs and a script that closes its own tab
 """
 import sys
@@ -57,6 +58,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(page(int(path[6:] or 0)))
         elif path == "/busy":
             self.send(BUSY)
+        elif path == "/inbox":
+            self.send(page(1).replace("<title>Board shapes", "<title>(3) Inbox"))
         elif path == "/waves":
             self.send(WAVES)
         elif path == "/links":
@@ -88,5 +91,10 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+class Server(ThreadingHTTPServer):
+    # Many tabs ask at once.
+    request_queue_size = 64
+
+
 if __name__ == "__main__":
-    ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1]) if len(sys.argv) > 1 else 8124), Handler).serve_forever()
+    Server(("127.0.0.1", int(sys.argv[1]) if len(sys.argv) > 1 else 8124), Handler).serve_forever()

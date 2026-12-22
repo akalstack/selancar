@@ -1,5 +1,6 @@
 import AppKit
 import SelancarCore
+import SelancarWebKit
 
 /// Plays a list of steps in the real window and takes pictures of it.
 ///
@@ -100,6 +101,18 @@ enum Rehearsal {
             }
             await pause(1.2)
         case "split": shell.openSideBySide(picked(numbers, shell), from: .pointer)
+        // As if everything else had not been used for a week.
+        case "earlier":
+            await shell.store.sweep(days: 3, now: .now.addingTimeInterval(7 * 86_400))
+            if value == "open" { shell.store.toggleEarlier(from: .pointer) }
+        // Opens links of the page in view in new tabs: "links:4"
+        case "links":
+            guard let page = shell.store.activePage?.engine, let base = page.state.url else { return }
+            for index in 0..<(Int(value) ?? 3) {
+                let next = WebKitEngine().makePage()
+                next.load(base.deletingLastPathComponent().appending(path: "\(index)"))
+                shell.store.page(page, didOpen: next, placement: .background)
+            }
         case "app": for id in picked(numbers, shell) { shell.toggleApp(id, from: .keyboard) }
         case "rename": shell.store.renamedGroup = shell.store.tabs.groups.first?.id
         case "bar": shell.openBar(value == "commands" ? .commands : .address, from: .keyboard)
