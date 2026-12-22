@@ -26,6 +26,7 @@ struct AISettingsView: View {
             WhoAnswers(center: center)
             NewChats(center: center)
             Permissions(center: center, shell: shell)
+            PromptSettings(prompts: shell.prompts)
         }
     }
 }

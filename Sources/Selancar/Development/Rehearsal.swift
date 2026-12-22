@@ -59,6 +59,8 @@ enum Rehearsal {
             window.center()
         case "open": if let url = URL(string: value) { shell.store.open(url, from: .keyboard) }
         case "ask": shell.ask(value)
+        // A saved prompt for the page in view, or for every page: "prompt:Weekly report"
+        case "prompt": shell.prompts.add(title: value, text: value, sites: [])
         case "list":
             let kinds: [String: PickerModel.Kind] = ["providers": .providers, "permission": .permission, "add": .add]
             shell.togglePicker(kinds[value] ?? .tabs)

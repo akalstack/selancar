@@ -475,8 +475,20 @@ struct ChatSuggestions: View {
                 }
             }
             if chats.core != nil, shell.view == .page, shell.tab?.input.includesPage == true {
+                let prompts = Array(shell.offeredPrompts.prefix(6))
+                if !prompts.isEmpty {
+                    section(prompts.first?.app ?? "Saved prompts", isDemo: false) {
+                        ForEach(prompts) { prompt in
+                            SuggestionRow(symbol: "arrow.turn.down.right", title: prompt.title) {
+                                shell.run(prompt, from: .pointer)
+                            }
+                            .help(prompt.text)
+                        }
+                    }
+                }
                 section("This page", isDemo: false) {
-                    ForEach(["Summarize this page", "What are the key points?", "Explain it in simple words"], id: \.self) {
+                    let general = ["Summarize this page", "What are the key points?", "Explain it in simple words"]
+                    ForEach(prompts.isEmpty ? general : Array(general.prefix(1)), id: \.self) {
                         question in
                         SuggestionRow(symbol: "arrow.turn.down.right", title: question) { shell.ask(question) }
                     }

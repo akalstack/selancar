@@ -17,6 +17,7 @@ public struct CommandBarItem: Identifiable, Equatable, Sendable {
         case moveToGroup(TabGroup.ID)
         case openSettings(SettingsPlace)
         case openChat(ChatID)
+        case runPrompt(SavedPrompt)
         case switchProfile(Profile.ID)
     }
 
@@ -76,6 +77,8 @@ public enum CommandBar {
         public var settings: [SettingsPlace] = []
         /// Recent chats, newest first. Empty while AI chat is off.
         public var chats: [(id: ChatID, title: String)] = []
+        /// Saved prompts for the page in view. Empty while AI chat is off.
+        public var prompts: [SavedPrompt] = []
         public var shortcuts = ShortcutMap()
         public var usage = CommandUsage()
         public init() {}
@@ -123,7 +126,15 @@ public enum CommandBar {
                     action: .switchProfile($0.value.id), title: "Switch to \($0.value.displayName)", detail: "Profile")
             )
         }
-        let actions = stableSorted(commands + groups + (query.isEmpty ? [] : settings + profiles)) { $0.score > $1.score }.map(
+        let prompts = ranked(sources.prompts, query: query) { [$0.title, "\($0.app ?? "") ai prompt"] }.map {
+            (
+                score: $0.score,
+                item: CommandBarItem(action: .runPrompt($0.value), title: $0.value.title, detail: $0.value.app ?? "Prompt")
+            )
+        }
+        let actions = stableSorted(prompts + commands + groups + (query.isEmpty ? [] : settings + profiles)) {
+            $0.score > $1.score
+        }.map(
             \.item)
 
         let chats = ranked(sources.chats, query: query) { [$0.title] }.map {

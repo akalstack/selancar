@@ -65,7 +65,7 @@ extension AppTests {
                 found["commands for “\(query)”"] = shell.barItems.compactMap { item in
                     switch item.action {
                     case .run(let command): command.feature == nil ? nil : command.title
-                    case .openChat: item.title
+                    case .openChat, .runPrompt: item.title
                     case .go(let destination): destination.kind == .ask ? destination.kind.title : nil
                     case .openSettings(let place): place == .ai ? place.title : nil
                     case .switchTo, .openPage, .moveToGroup, .switchProfile: nil

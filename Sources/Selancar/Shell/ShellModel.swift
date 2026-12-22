@@ -502,7 +502,8 @@ final class ShellModel {
     /// - Parameter tabs: What the question comes with, besides the tabs picked in the input.
     /// - Parameter waits: While AI works, the question waits until it is done.
     func ask(
-        _ text: String, sharing tabs: [TabID] = [], with drafts: [Draft] = [], includesPage: Bool = true, waits: Bool = false
+        _ text: String, sharing tabs: [TabID] = [], with drafts: [Draft] = [], includesPage: Bool = true, waits: Bool = false,
+        on sites: [String] = []
     ) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let chats, let tab, !text.isEmpty || !tab.input.drafts.isEmpty || !drafts.isEmpty else { return }
@@ -514,6 +515,7 @@ final class ShellModel {
         question.ai = tab.input.ai
         question.mode = tab.input.mode
         question.fullAccess = tab.input.fullAccessSites
+        question.sites = sites
         tab.input.clear()
         if view == .start {
             chats.detach(tab.id)
@@ -569,7 +571,7 @@ final class ShellModel {
         bar.rest()
     }
 
-    private func items(for query: String, mode: CommandBarMode, destinations: [Destination]) -> [CommandBarItem] {
+    func items(for query: String, mode: CommandBarMode, destinations: [Destination]) -> [CommandBarItem] {
         let order = Dictionary(uniqueKeysWithValues: store.recentIDs.enumerated().map { ($1, $0) })
         let others = store.tabs.tabs.filter { $0.id != store.tabs.activeID && $0.url != nil }
         var sources = CommandBar.Sources()
@@ -583,6 +585,7 @@ final class ShellModel {
         sources.groups = store.tabs.groups.filter { $0.id != store.tabs.active?.groupID }
         sources.settings = SettingsPlace.allCases.filter { $0 != .ai || !ai.features.isAllOff }
         sources.chats = chats?.recentChats.filter { $0.id != chat?.id }.map { ($0.id, $0.title) } ?? []
+        sources.prompts = offeredPrompts
         sources.shortcuts = look.shortcuts
         sources.usage = usage
         return CommandBar.items(query: query, mode: mode, destinations: destinations, from: sources)
@@ -611,6 +614,9 @@ final class ShellModel {
             let used = view == .start && tab?.page == nil ? tab?.id : nil
             store.select(id, from: origin)
             if let used { store.close(used, from: origin) }
+        case .runPrompt(let prompt):
+            closeBar(from: origin)
+            run(prompt, from: origin)
         case .openChat(let id):
             closeBar(from: origin)
             openChat(id, from: origin)

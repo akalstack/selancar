@@ -33,6 +33,8 @@ struct AgentWork {
     /// Tabs AI does more in than reading. Only these are marked, guarded, and given back by a click of the person.
     var touched: Set<TabID> = []
     var watches: [TabID: PageWatch] = [:]
+    /// A saved prompt may only be for some sites. Empty means anywhere.
+    var sites: [String] = []
 }
 
 /// Does in the browser what the core has allowed. It reports only what the page and the tab list say themselves,
@@ -136,10 +138,22 @@ final class BrowserHands {
         return watch
     }
 
+    func stay(on sites: [String], _ chat: String) { change(chat) { $0.sites = sites } }
+
+    /// A saved prompt for one site works with nothing else: no other site, no tabs, no settings.
+    private func checkSites(_ chat: String, _ urls: [String?]) throws {
+        guard let sites = works[chat]?.sites, !sites.isEmpty else { return }
+        let found = urls.compactMap { $0.flatMap(URL.init(string:)) }.filter { $0.scheme != "about" }
+        guard !found.isEmpty, found.allSatisfy({ SavedPrompt.isInside($0, sites) }) else {
+            throw BrowserError.NotPossible(reason: "This saved prompt only works on \(sites.joined(separator: ", ")).")
+        }
+    }
+
     enum Wish { case goesTo(URL), downloads(URL, name: String), asks(String) }
 
     /// Asks the core about something the page does by itself. A card may open.
     func may(_ wish: Wish, in tab: TabID, for chat: String) async -> Bool {
+        if case .goesTo(let url) = wish, (try? checkSites(chat, [url.absoluteString])) == nil { return false }
         guard let engine = center.engine, let facts = try? await tabFacts(tab) else { return false }
         let event: PageEvent =
             switch wish {
@@ -308,6 +322,7 @@ final class BrowserHands {
     // MARK: Doing
 
     func perform(_ chat: String, _ action: BrowserAction, _ expected: Facts) async throws -> Outcome {
+        try checkSites(chat, [expected.tab?.url, expected.targetUrl])
         defer { chats?.showPlace(of: chat) }
         switch action {
         case .scroll(let tab, _), .goBack(let tab), .click(let tab, _), .typeText(let tab, _, _, _), .fillIn(let tab, _),

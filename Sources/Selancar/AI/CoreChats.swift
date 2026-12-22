@@ -37,6 +37,8 @@ struct Question {
     var mode: Mode?
     /// Where the person gave Full access, for this task.
     var fullAccess: [String] = []
+    /// AI stays on these until it is done. Empty means anywhere.
+    var sites: [String] = []
     /// Waits until AI is done. Otherwise it joins at the next step.
     var waits = false
 }
@@ -166,6 +168,8 @@ final class CoreChats {
             if !question.fullAccess.isEmpty { giveFullAccess(question.fullAccess, for: id) }
         }
         hands.begin(core, in: tab, watches: shell.store.models[tab]?.place.view != .page)
+        // A message in between does not open other sites.
+        if !isRunning { hands.stay(on: question.sites, core) }
 
         var shared: [TabFacts] = []
         for tab in question.tabs { if let facts = try? await hands.tabFacts(tab) { shared.append(facts) } }
