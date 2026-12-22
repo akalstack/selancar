@@ -156,11 +156,18 @@ The input stays simple: **+**, the AI button, the permission button, and Send. W
 | Mode | What AI may do without asking |
 |---|---|
 | Read only | Read the tabs you share. It cannot open, click or type |
-| Ask first (default) | Read, search and open pages. It asks once for each site before clicking or typing |
-| Auto | Also click, type and fill in forms on any site, without asking for each one |
+| Ask first | Read, search and open pages. It asks once for each site before clicking or typing |
+| Auto (default) | Also click, type and fill in forms on any site, without asking for each one |
+| Full access for this task | Also the important steps, but only on the sites and for the task the person chose |
 
-- **Important steps ask in every mode:** buying, sending, posting, deleting, submitting personal data, uploading and downloading. This differs from Ramu's Full access on purpose: the browser is signed in to the person's accounts, and any web page can try to trick the AI.
-- The question appears as a card in the chat with **Allow once**, **Always on this site** and **Don't allow**. **Always** is not offered for important steps. Allowed sites are listed in Settings and can be removed.
+- **Important steps ask in every mode except Full access:** buying, sending, posting, deleting, submitting personal data, uploading and downloading. The browser is signed in to the person's accounts, and any web page can try to trick the AI.
+- **Auto, one extra guard:** after a task has read a site where the person is signed in, AI asks before it goes to a site that is not part of the task. This stops a page from sending private data away.
+- **Full access is for repeated work,** such as downloading 50 invoices, archiving old email, filling in the same form many times, or testing one's own website.
+  - It is never a default and cannot be set in Settings. The person turns it on for one task, and sees and confirms its sites first.
+  - It ends when the task ends, after an hour, or with Stop. On any other site the task works as in Auto.
+  - **It still asks** before paying, changing a password or sign-in settings, and deleting an account.
+  - A clear mark stays on the permission button and on the task's tabs, and the activity list shows every step.
+- The question appears as a card in the chat with **Allow once**, **Always on this site** and **Don't allow**. For important steps there is **Allow for this task** instead of **Always**, for that one kind of step on that site. Allowed sites are listed in Settings and can be removed.
 - Each chat keeps its mode, and new chats use the one from Settings. A stricter mode works at once, a looser one from the next step. AI can never change it.
 
 **While AI works**
@@ -538,12 +545,12 @@ Selancar gives the AI a small set of browser actions through a private local con
 | Read | Read the tabs you share | You choose the tabs |
 | Navigate | Scroll, search, open links and tabs, go back | You start the task |
 | Act | Click, type and fill in forms | You allow it for each site, or for all with Auto (section 2) |
-| Important | Buy, send, post, delete, submit personal data, upload or download files, change account settings | Asks every time |
+| Important | Buy, send, post, delete, submit personal data, upload or download files, change account settings | Asks every time, unless the person gave Full access for this task (section 2) |
 
 - **Current page or its own tabs:** quick help happens on the page you are viewing. Longer tasks run in a separate AI tab group, so you can keep browsing.
 - **You stay in control:** you can see each step, and Stop always works. If you click or type in the AI's tab, it pauses.
 - **Logins:** you sign in yourself. The AI never sees saved passwords, and password and card fields are blocked.
-- **Signed-in sites:** the AI asks before using a site where you are signed in, unless the chat is in Auto.
+- **Signed-in sites:** the AI asks before using a site where you are signed in, unless the chat is in Auto (the default) or has Full access there.
 - **Limits of this protection:** a hostile page may still mislead the AI, and Selancar may not recognise every important button. When it is unsure, it asks.
 - **Model quality:** Claude Code and Codex should handle browsing best. Small local models may only be reliable for reading and simple navigation, so we test and label them.
 
@@ -638,7 +645,7 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 - **2D, App actions:** ready AI actions for a few popular Apps, starting with Gmail
 - **Tidy tabs** with AI
 
-**Pass when:** Claude Code and Codex complete a fixed set of browsing tasks, OpenCode and two different local apps work for chat, a local model that supports actions completes the simple tasks, and hostile test pages cannot trigger an important action or change Selancar without your approval. Every tool has a test for its permission and, where it applies, its Undo.
+**Pass when:** Claude Code and Codex complete a fixed set of browsing tasks, OpenCode and two different local apps work for chat, a local model that supports actions completes the simple tasks, and hostile test pages cannot trigger an important action or change Selancar without your approval, in Auto as well. With Full access, they cannot reach beyond the chosen sites, or pay. Every tool has a test for its permission and, where it applies, its Undo.
 
 ### Stage 3: Public Mac beta
 - Signed and notarized downloads, automatic updates, website and contributor guide
