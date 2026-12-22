@@ -60,7 +60,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             alert.informativeText = "Files that are still on their way will not be complete."
             alert.addButton(withTitle: "Quit")
             alert.addButton(withTitle: "Cancel")
-            guard alert.runModal() == .alertFirstButtonReturn else { return .terminateCancel }
+            guard alert.runModal() == .alertFirstButtonReturn else {
+                center.updates.stayed()
+                return .terminateCancel
+            }
         }
         Task {
             await center.prepareToQuit()

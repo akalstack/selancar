@@ -12,7 +12,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
             case .tabs, .sidebar, .earlier, .sleep: .tabs
             case .privacy, .permissions: .privacy
             case .profiles: .profiles
-            case .appearance, .toolbar, .motion, .start, .downloads, .importing: .general
+            case .appearance, .toolbar, .motion, .start, .downloads, .importing, .updates: .general
             case .shortcuts: .shortcuts
             case .ai: .ai
             }
@@ -65,6 +65,7 @@ private struct GeneralSettings: View {
                 ForEach(Appearance.allCases) { Text($0.rawValue.capitalized).tag($0) }
             }
         }
+        UpdateSettings(updates: center.updates)
         EverydaySettings(shell: shell, center: center)
         Section {
             ForEach(ToolbarButton.allCases) { button in

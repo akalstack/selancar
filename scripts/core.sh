@@ -10,6 +10,9 @@
 set -eu
 cd "$(dirname "$0")/.."
 
+# Fetches Sparkle once. By itself, SwiftPM would look for a GitHub login in the Keychain first, and wait for an answer.
+[ -d .build/artifacts/selancar/Sparkle ] || [ "${1:-}" = "--check" ] || swift package --disable-keychain resolve
+
 rust="$(git config selancar.rust 2>/dev/null || true)"
 if [ -n "$rust" ] && [ -d "$rust/cargo" ]; then
   export RUSTUP_HOME="$rust/rustup" CARGO_HOME="$rust/cargo" PATH="$rust/cargo/bin:$PATH"

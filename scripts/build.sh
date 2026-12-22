@@ -3,27 +3,34 @@
 #   scripts/build.sh            release, Apple silicon and Intel
 #   scripts/build.sh --debug    debug, this Mac only
 # Everything is written inside the project folder.
+#
+# scripts/release.sh and scripts/try-update.sh set these. Without them the app is for this Mac only and never looks for
+# updates:
+#   SELANCAR_VERSION, SELANCAR_BUILD             "0.2.0" and a number that always grows
+#   SELANCAR_FEED_URL, SELANCAR_UPDATE_KEY       where updates are listed, and the public key that must have signed them
+#   SELANCAR_SIGN_IDENTITY                       "Developer ID Application: ..."
 set -eu
 cd "$(dirname "$0")/.."
 
 scripts/core.sh
 app=build/Selancar.app
 if [ "${1:-}" = "--debug" ]; then
-  swift build --product Selancar
-  binary="$(swift build --show-bin-path)/Selancar"
+  swift build --disable-keychain --product Selancar
+  built="$(swift build --show-bin-path)"
+  binary="$built/Selancar"
 else
   # One architecture at a time, then joined. This needs less memory than building both at once.
   for arch in arm64 x86_64; do
-    swift build -c release --product Selancar --arch "$arch" --scratch-path ".build/release-$arch"
+    swift build --disable-keychain -c release --product Selancar --arch "$arch" --scratch-path ".build/release-$arch"
   done
+  built="$(swift build -c release --arch arm64 --scratch-path .build/release-arm64 --show-bin-path)"
   binary=.build/Selancar-universal
-  lipo -create -output "$binary" \
-    "$(swift build -c release --arch arm64 --scratch-path .build/release-arm64 --show-bin-path)/Selancar" \
+  lipo -create -output "$binary" "$built/Selancar" \
     "$(swift build -c release --arch x86_64 --scratch-path .build/release-x86_64 --show-bin-path)/Selancar"
 fi
 
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Frameworks"
 cp "$binary" "$app/Contents/MacOS/Selancar"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 # The icon, straight from the logo files. Assets.car is for macOS 26 and later, the .icns for older.
@@ -32,6 +39,19 @@ cp design/logo/final/Assets.car design/logo/final/Selancar.icns "$app/Contents/R
 cp -R Resources/Fonts "$app/Contents/Resources/"
 # The marks of the AI services, with their note.
 cp -R Resources/Providers "$app/Contents/Resources/"
-# Signed for this Mac only. Signing for distribution belongs to Stage 3.
-codesign --force --sign - "$app"
+# Updates. The parts for sandboxed apps and for building against it are not needed in the app.
+sparkle="$app/Contents/Frameworks/Sparkle.framework"
+cp -R "$built/Sparkle.framework" "$sparkle"
+for part in XPCServices Headers PrivateHeaders Modules; do rm -rf "$sparkle/$part" "$sparkle/Versions/B/$part"; done
+cp .build/artifacts/selancar/Sparkle/LICENSE "$app/Contents/Resources/Sparkle-LICENSE.txt"
+
+set_fact() { plutil -replace "$1" -string "$2" "$app/Contents/Info.plist"; }
+[ -z "${SELANCAR_VERSION:-}" ] || set_fact CFBundleShortVersionString "$SELANCAR_VERSION"
+[ -z "${SELANCAR_BUILD:-}" ] || set_fact CFBundleVersion "$SELANCAR_BUILD"
+if [ -n "${SELANCAR_FEED_URL:-}" ] && [ -n "${SELANCAR_UPDATE_KEY:-}" ]; then
+  set_fact SUFeedURL "$SELANCAR_FEED_URL"
+  set_fact SUPublicEDKey "$SELANCAR_UPDATE_KEY"
+fi
+
+scripts/sign.sh "$app"
 echo "Built $app ($(lipo -archs "$app/Contents/MacOS/Selancar"))"

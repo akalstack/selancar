@@ -9,7 +9,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     case newWindow, newPrivateWindow, closeWindow, toggleFullScreen
     case toggleBookmark, showBookmarks, showHistory, showDownloads
     case find, findNext, findPrevious, zoomIn, zoomOut, actualSize, printPage
-    case moveToNewWindow, sleepTab, sleepOtherTabs, clearSiteData, clearData, importData, useAIHere
+    case moveToNewWindow, sleepTab, sleepOtherTabs, clearSiteData, clearData, importData, useAIHere, checkUpdates
     case settings, setup
     case toggleAssistant, toggleFullChat, newChat, stopAnswer, explainSelection, rewriteSelection
 
@@ -87,6 +87,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
                 "Import from Another Browser…", "square.and.arrow.down", nil,
                 "chrome safari firefox arc dia edge brave vivaldi opera zen bookmarks"
             )
+        case .checkUpdates: ("Check for Updates…", "arrow.down.app", nil, "new version upgrade latest")
         case .useAIHere: ("Use AI in This Window", "sparkles", nil, "chat allow turn on")
         case .settings: ("Settings", "gearshape", Shortcut(","), "preferences options")
         case .setup: ("Show Setup Again", "slider.horizontal.3", nil, "welcome import")
@@ -138,7 +139,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
             .page
         case .showBookmarks, .showHistory, .showDownloads, .clearData, .importData: .library
         case .newWindow, .newPrivateWindow, .closeWindow, .toggleFullScreen, .openCommands, .toggleSidebar, .switchSidebarSide,
-            .toggleTabLayout, .toggleTabSize, .settings, .setup:
+            .toggleTabLayout, .toggleTabSize, .settings, .setup, .checkUpdates:
             .window
         case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer, .explainSelection, .rewriteSelection, .useAIHere: .chat
         }
@@ -180,7 +181,7 @@ public enum ToolbarButton: String, CaseIterable, Sendable, Identifiable {
 /// A place in Settings that the command bar can open.
 public enum SettingsPlace: String, CaseIterable, Sendable {
     case tabs, sidebar, earlier, sleep, privacy, permissions, profiles, start, downloads, importing, appearance, toolbar,
-        shortcuts, motion, ai
+        shortcuts, motion, updates, ai
 
     public var title: String {
         switch self {
@@ -198,6 +199,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable {
         case .toolbar: "Toolbar Buttons"
         case .shortcuts: "Shortcuts"
         case .motion: "Motion"
+        case .updates: "Updates"
         case .ai: "AI Features"
         }
     }
@@ -218,6 +220,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable {
         case .toolbar: "customize"
         case .shortcuts: "keyboard keys hotkeys"
         case .motion: "animation effects reduce"
+        case .updates: "new version automatic latest"
         case .ai: "chat assistant turn off"
         }
     }

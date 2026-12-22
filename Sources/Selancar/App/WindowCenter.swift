@@ -18,6 +18,7 @@ final class WindowCenter {
     let motion = MotionSettings()
     let ai = AISettings()
     let look = LookSettings()
+    let updates = UpdateCenter()
     private(set) var profiles = ProfileList()
     @ObservationIgnored private(set) var windows: [Open] = []
     @ObservationIgnored private var spaces: [Profile.ID: Space] = [:]
@@ -65,6 +66,7 @@ final class WindowCenter {
         }
         saveSession()
         follower.start()
+        updates.start()
         // It has been running for a while, so whatever comes next is another problem.
         Task {
             try? await Task.sleep(for: .seconds(60))
@@ -342,6 +344,7 @@ final class WindowCenter {
         for open in windows { await open.shell.store.rememberAllStates() }
         await endAI()
         session.endedWell = true
+        session.isRestarting = updates.isRestarting ? true : nil
         session.crashes = 0
         sessionFile.save(session)
         await sessionFile.flush()

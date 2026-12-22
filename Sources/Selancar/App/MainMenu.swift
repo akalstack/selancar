@@ -32,6 +32,7 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         add("Selancar", to: main) { menu in
             menu.addItem(
                 withTitle: "About Selancar", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+            if shell.isAvailable(.checkUpdates) { command(.checkUpdates, in: menu) }
             menu.addItem(.separator())
             command(.settings, "Settings…", in: menu)
             command(.setup, "Show Setup Again…", in: menu)

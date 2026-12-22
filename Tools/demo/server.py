@@ -101,6 +101,17 @@ FILES = """<!doctype html><meta charset=utf-8><title>Files</title><body style="f
 <h1>Files</h1><a href="/file/tides.txt">Small</a><br><a href="/file/slow.bin">Slow</a><br><a href="/file/broken.bin">Breaks off</a><br>
 <a href="/file/name">Bad name</a>"""
 
+TIDES = """<!doctype html><html lang=en><meta charset=utf-8><title>Tides today</title>
+<link rel=icon href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Crect width='32' height='32' rx='8' fill='%230b7a75'/%3E%3C/svg%3E">
+<style>:root { color-scheme: light dark; --line: #0b7a75; --soft: #0b7a7522 } @media (prefers-color-scheme: dark) { :root { --line: #5ccfc5; --soft: #5ccfc51f } }
+body { font: 17px/1.6 -apple-system; margin: 0; padding: 56px 64px; background: light-dark(#fff, #0c1118) } h1 { font-size: 44px; letter-spacing: -1.2px; margin: 0; line-height: 1.1 }
+p { max-width: 620px; opacity: .8 } svg { width: 100%; height: 190px; margin: 20px 0 28px; display: block } table { border-collapse: collapse; width: 100%; max-width: 620px }
+td, th { text-align: left; padding: 9px 0; border-bottom: 1px solid #8883; font-variant-numeric: tabular-nums } th { font-weight: 600 }</style>
+<h1>Tides today</h1><p>A made-up beach for trying out Selancar. The best time to paddle out is two hours before high water.</p>
+<svg viewBox="0 0 800 190" preserveAspectRatio=none><path d="M0 150 C90 150 110 30 200 30 S310 160 400 160 S510 50 600 50 S710 150 800 150 V190 H0Z" fill="var(--soft)"/>
+<path d="M0 150 C90 150 110 30 200 30 S310 160 400 160 S510 50 600 50 S710 150 800 150" fill=none stroke="var(--line)" stroke-width=3 vector-effect=non-scaling-stroke /></svg>
+<table><tr><th>Time<th>Water<th>Height<tr><td>05:40<td>High<td>1.9 m<tr><td>11:55<td>Low<td>0.4 m<tr><td>17:50<td>High<td>1.7 m</table>"""
+
 TALL = f"""<!doctype html><meta charset=utf-8><title>Long story</title><style>
 :root {{ color-scheme: light dark }} body {{ font: 16px/1.6 -apple-system; margin: 0 auto; padding: 40px; max-width: 700px }}
 </style><h1>Long story</h1><input id=i placeholder=Notes>
@@ -117,6 +128,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(BUSY)
         elif path == "/inbox":
             self.send(page(1).replace("<title>Board shapes", "<title>(3) Inbox"))
+        elif path == "/tides":
+            self.send(TIDES)
         elif path == "/waves":
             self.send(WAVES)
         elif path in MORE:

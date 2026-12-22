@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help core core-check dev build test check lint format bench memory demo clean
+.PHONY: help core core-check dev build test check lint format bench memory try-update release demo clean
 
 help: ## Show this list
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/^([a-z-]+):.*## (.*)/  make \1|\2/' | column -t -s '|'
@@ -17,7 +17,7 @@ build: ## Build build/Selancar.app for Apple silicon and Intel (release)
 	scripts/build.sh
 
 test: core ## Run the unit tests
-	swift test
+	swift test --disable-keychain
 
 check: ## Compile and check that the layers stay apart
 	scripts/check.sh
@@ -33,6 +33,12 @@ bench: build ## Play every movement and measure the frame timing
 
 memory: ## Measure how much memory 100 sleeping tabs give back. Needs build/Selancar.app
 	@sh scripts/memory.sh
+
+try-update: ## Update a test app from a server on this Mac, also with a wrong signature and a broken download
+	scripts/try-update.sh
+
+release: ## Practice a release: dmg and feed entry, without an account. See docs/releasing.md
+	scripts/release.sh --dry-run
 
 demo: ## Serve local test pages on http://127.0.0.1:8124
 	python3 Tools/demo/server.py

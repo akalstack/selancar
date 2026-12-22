@@ -21,6 +21,15 @@
 	<key>NSMicrophoneUsageDescription</key><string>Sites you allow can use the microphone, for example for a call.</string>
 	<key>NSLocationUsageDescription</key><string>Sites you allow can use your location, for example for a map.</string>
 	<key>NSLocationWhenInUseUsageDescription</key><string>Sites you allow can use your location, for example for a map.</string>
+	<!-- Updates, with Sparkle. The address and the key are missing on purpose: scripts/release.sh writes them. -->
+	<key>SUEnableAutomaticChecks</key><true/>
+	<key>SUAutomaticallyUpdate</key><true/>
+	<key>SUScheduledCheckInterval</key><integer>21600</integer>
+	<key>SUEnableSystemProfiling</key><false/>
+	<key>SUVerifyUpdateBeforeExtraction</key><true/>
+	<key>SURequireSignedFeed</key><true/>
+	<key>SURequireFeedBundleIdentifier</key><true/>
+	<key>SUAllowsPackageUpdates</key><false/>
 	<key>NSPrincipalClass</key><string>NSApplication</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>

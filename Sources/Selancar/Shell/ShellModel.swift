@@ -187,8 +187,10 @@ final class ShellModel {
     /// The buttons before the address bar. The one for the sidebar has its own place.
     var toolbarButtons: [ToolbarButton] { ToolbarButton.allCases.filter { $0 != .sidebar && look.toolbar.contains($0) } }
 
-    /// The profile before them, and downloads after them, when there is something to show.
-    private var extraButtons: Int { (SpaceBadge.isShown(self) ? 1 : 0) + (space.downloads.isUsed ? 1 : 0) }
+    /// The profile before them, and downloads and updates after them, when there is something to show.
+    private var extraButtons: Int {
+        [SpaceBadge.isShown(self), space.downloads.isUsed, windows?.updates.readyVersion != nil].count { $0 }
+    }
 
     // MARK: Earlier
 
@@ -755,6 +757,7 @@ final class ShellModel {
         case .sleepOtherTabs: !SleepPlan.others(in: store.tabs, loaded: store.loaded).isEmpty
         case .useAIHere: windows?.canMoveAI(to: self) == true
         case .newWindow, .newPrivateWindow: windows != nil
+        case .checkUpdates: windows?.updates.isAvailable == true
         case .switchSidebarSide: look.tabs == .vertical
         case .closeWindow, .toggleFullScreen, .showBookmarks, .showHistory, .showDownloads, .clearData, .importData, .newTab,
             .openAddress, .openCommands, .focusTabs, .toggleTabLayout, .toggleTabSize, .settings, .setup,
@@ -835,6 +838,9 @@ final class ShellModel {
         case .clearSiteData: clearSiteData()
         case .clearData: openSettings(.privacy)
         case .importData: openImport()
+        case .checkUpdates:
+            openSettings(.updates)
+            windows?.updates.check()
         case .useAIHere: windows?.moveAI(to: self)
         case .newWindow: windows?.open(space.isPrivate ? nil : space.profile)
         case .newPrivateWindow: windows?.openPrivate(from: space)

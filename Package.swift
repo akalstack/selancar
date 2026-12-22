@@ -26,9 +26,17 @@ let package = Package(
             dependencies: [
                 "SelancarCore", "SelancarEngine", "SelancarWebKit", "SelancarAssistant",
                 .product(name: "SelancarAI", package: "SelancarAI"),
+                "Sparkle",
             ],
-            swiftSettings: mainActorByDefault
+            swiftSettings: mainActorByDefault,
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),
+        // Automatic updates, under the MIT license. This is the file of its official release, held to its checksum.
+        // scripts/build.sh puts the framework into the app.
+        .binaryTarget(
+            name: "Sparkle",
+            url: "https://github.com/sparkle-project/Sparkle/releases/download/2.11.0/Sparkle-for-Swift-Package-Manager.zip",
+            checksum: "f5328479d1cc4474e22ee872b4bba05f1db736490aedf9edfa50cf07f98a6c15"),
         // Development tool: records a window and the time of every frame. Not part of the app.
         .executableTarget(name: "FrameMeter", path: "Tools/FrameMeter"),
         .testTarget(name: "SelancarCoreTests", dependencies: ["SelancarCore"]),

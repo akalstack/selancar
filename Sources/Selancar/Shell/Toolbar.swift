@@ -20,6 +20,9 @@ struct NavigationButtons: View {
                 }
             }
             if shell.space.downloads.isUsed { DownloadButton(shell: shell).transition(.opacity) }
+            if let updates = shell.windows?.updates, updates.readyVersion != nil {
+                UpdateButton(updates: updates).transition(.opacity)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .contextMenu {

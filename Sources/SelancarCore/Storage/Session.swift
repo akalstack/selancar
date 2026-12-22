@@ -29,6 +29,8 @@ public struct SavedSession: Equatable, Sendable, Codable {
     public var endedWell = true
     /// Crashes in a row, soon after the start.
     public var crashes = 0
+    /// It quit for an update, so the next start brings everything back. Nil in files of older versions.
+    public var isRestarting: Bool?
 
     public init(windows: [SavedWindow] = []) { self.windows = windows }
 
@@ -36,6 +38,7 @@ public struct SavedSession: Equatable, Sendable, Codable {
     /// row it stays asleep behind a new tab.
     public func start(_ choice: StartChoice) -> (windows: [SavedWindow], crashes: Int, opensNewTab: Bool) {
         let crashes = endedWell ? 0 : crashes + 1
+        let choice = isRestarting == true ? .lastTabs : choice
         let windows = windows.compactMap { window -> SavedWindow? in
             var window = window
             if choice == .newTab {

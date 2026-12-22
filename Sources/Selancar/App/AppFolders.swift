@@ -9,9 +9,14 @@ enum AppFolders {
 
     static var usesScratch = LaunchOptions.usesScratch
 
+    /// A test build with a name of its own, as scripts/try-update.sh makes, never sees the person's data.
+    static let isTestBuild =
+        Bundle.main.bundleIdentifier.map { $0 != "com.akalstack.selancar" && $0.hasPrefix("com.akalstack.") } ?? false
+    private static let name = isTestBuild ? Bundle.main.bundleIdentifier! : "Selancar"
+
     static var root: URL {
         if let folder = LaunchOptions.dataFolder { return folder }
-        return usesScratch ? scratch : .applicationSupportDirectory.appending(path: "Selancar", directoryHint: .isDirectory)
+        return usesScratch ? scratch : .applicationSupportDirectory.appending(path: name, directoryHint: .isDirectory)
     }
 
     static func profile(_ id: Profile.ID) -> URL {
@@ -22,7 +27,7 @@ enum AppFolders {
     /// The folder "Library", where other browsers keep their data. Only looked at when the person imports. Tests never see the real one.
     static var otherBrowsers: URL {
         if let folder = LaunchOptions.browsersFolder { return folder }
-        return usesScratch || LaunchOptions.dataFolder != nil
+        return usesScratch || LaunchOptions.dataFolder != nil || isTestBuild
             ? scratch.appending(path: "Browsers", directoryHint: .isDirectory) : .libraryDirectory
     }
 

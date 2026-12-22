@@ -47,6 +47,7 @@ enum Rehearsal {
         case "tab": MotionBench.key("\t", code: 48, modifiers: [], in: window)
         case "escape": MotionBench.key("\u{1B}", code: 53, modifiers: [], in: window)
         case "down": MotionBench.key("\u{F701}", code: 125, modifiers: [], in: window)
+        case "right": MotionBench.key("\u{F703}", code: 124, modifiers: [], in: window)
         case "command": MotionBench.key(value, modifiers: .command, in: window)
         case "run": if let command = BrowserCommand(rawValue: value) { shell.perform(command, from: .pointer) }
         case "click" where numbers.count == 2: MotionBench.click(CGPoint(x: numbers[0], y: numbers[1]), in: window)
@@ -178,9 +179,9 @@ enum Rehearsal {
         case "import": shell.openImport()
         // In setup: "bring:Safari" chooses it, "bringfile:/tmp/export.zip" stands for the file panel.
         case "bring":
-            guard let setup = (window as? BrowserWindow)?.setup else { return print("no setup") }
+            guard let setup = window.setup else { return print("no setup") }
             withAnimation(shell.motion.morph(.setupStep)) { setup.choose(setup.browsers.first { $0.name == value }) }
-        case "bringfile": (window as? BrowserWindow)?.setup?.bring(URL(filePath: value))
+        case "bringfile": window.setup?.bring(URL(filePath: value))
         // Keeps up with the first profile of Chrome, or looks for news when it does already.
         case "follow":
             guard let follower = shell.windows?.follower else { return }
@@ -193,6 +194,24 @@ enum Rehearsal {
             let space = shell.space
             print("follows", follower.following?.source.name ?? "nobody", "bookmarks", space.library.bookmarks.pages.map(\.title))
             fflush(stdout)
+        // Only shows it. Real updates are tried with scripts/try-update.sh: "update:0.2.0"
+        case "update": shell.windows?.updates.pretend(value == "current" ? .upToDate : .ready(value))
+        // In a test build: asks for an update, or waits for the one that loads by itself, and says what came of it.
+        case "updateCheck": shell.windows?.updates.check()
+        case "updateWait":
+            guard let updates = shell.windows?.updates else { return }
+            for _ in 0..<((Int(value) ?? 20) * 5) {
+                await pause(0.2)
+                switch updates.state {
+                case .ready, .problem, .upToDate: break
+                default: continue
+                }
+                break
+            }
+            print("update", updates.state, "available", updates.isAvailable)
+            fflush(stdout)
+        case "updateNow": shell.windows?.updates.restart()
+        case "restore": Preferences.startChoice = value == "tabs" ? .lastTabs : .newTab
         case "library":
             let pages: [String: LibraryPage] = ["bookmarks": .bookmarks, "downloads": .downloads]
             shell.showLibrary(pages[value] ?? .history)

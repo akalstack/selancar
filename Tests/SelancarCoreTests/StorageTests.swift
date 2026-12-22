@@ -212,6 +212,10 @@ struct SessionTests {
         session.endedWell = false
         let crashed = session.start(.newTab)
         #expect(crashed.windows[0].tabs.tabs.count == 6 && !crashed.opensNewTab && crashed.crashes == 1)
+        var updated = SavedSession(windows: session.windows)
+        updated.isRestarting = true
+        #expect(updated.start(.newTab).windows[0].tabs.tabs.count == 6, "a restart for an update loses nothing")
+        #expect(!updated.start(.newTab).opensNewTab)
         session.crashes = 1
         #expect(session.start(.lastTabs).opensNewTab, "the page that crashes twice stays asleep")
     }
