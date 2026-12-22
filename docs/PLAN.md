@@ -589,7 +589,7 @@ As in Ramu, the chat has tools for the browser itself, not only for web pages. T
 
 ## 6. Milestones
 
-Each stage ends with a check. We do not continue until it passes.
+Each stage ends with a check. Since 2026-12-23 work goes on to the next stage while a check waits for the owner, a device or an account. Those checks are listed in [DEFERRED.md](DEFERRED.md) and must pass before a public release.
 
 ### Stage 0A: Interface and motion
 - A SwiftUI app on a thin AppKit base, with tabs, sidebar, address bar, AI panel and the motion in section 4

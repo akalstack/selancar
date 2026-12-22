@@ -1,0 +1,38 @@
+# Waiting for the owner
+
+Things that could not be finished without the owner, another device or a paid account. Work goes on around them. Each stage adds to its own section, with one line on what is needed and what was done meanwhile.
+
+**Rule since 2026-12-23:** the owner asked for all stages to go on without stopping. A stage no longer waits for the owner's approval. Whatever is blocked is written here, with a sensible choice made for now, and the next part starts.
+
+## Needs approval first
+- Making the repository public, publishing a release, or spending money
+- Anything sent to other people or services in the owner's name
+
+## Stage 0A and 0C
+- [ ] Approve the feel of the motion, new tab, chat and setup
+
+## Stage 0B
+- [ ] Test on a real Intel Mac
+
+## Stage 1
+- [ ] Use Selancar as the main browser for one week
+- [ ] Decide on the patent licenses for H.264 and AAC
+
+## Stage 2
+- [ ] Confirm that each AI provider's terms allow using its installed app and login this way
+
+## Stage 3
+- [ ] Apple Developer account for signing and notarization
+- [ ] Trademark check for the name, and the final contributor agreement
+- [ ] Approve the website and the public download
+
+## Stage 4B
+- [ ] Two weeks of routines running
+
+## Stage 5
+- [ ] The phone app's license
+- [ ] An iPhone and an Android phone for testing, and the store accounts
+- [ ] The link service's own Cloudflare account and address
+
+## Stage 6
+- [ ] Windows and Linux computers for building and testing
