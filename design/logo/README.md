@@ -1,5 +1,7 @@
 # Selancar logo
 
+> **Being redrawn (22 December 2026).** The bar at the foot of the S is dropped because it made the bottom look too wide. Ten simpler S drawings, built as overlapping macOS glass layers, are in `explorations/`. Everything below, `final/`, `directions/` and `animation/` describe the first round until one is chosen.
+
 Selancar means surfing. The mark is the path a surfer draws: a line makes two calm turns, forms an S, and ends in the board that drew it.
 
 ![Selancar app icon](final/icon/icon-1024.png)
