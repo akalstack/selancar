@@ -70,7 +70,12 @@ extension NSWindow {
         var known = WorkCount.sum, since = ContinuousClock.now
         while ContinuousClock.now - since < quiet {
             try? await Task.sleep(for: .milliseconds(20))
-            if WorkCount.sum != known || contentView?.layer.map(Self.isMoving) == true || contentView.map(Self.isBehind) == true {
+            if WorkCount.sum != known || contentView?.layer.map(Self.isMoving) == true {
+                (known, since) = (WorkCount.sum, .now)
+            } else if ContinuousClock.now - since > .milliseconds(40), let behind = contentView.map(Self.behind), !behind.isEmpty
+            {
+                // What nobody sees is worked out up to 0.4 s later. Nothing moves any more, so it can be now.
+                behind.forEach { $0.catchUp() }
                 (known, since) = (WorkCount.sum, .now)
             }
             if ContinuousClock.now > end { return _ = Issue.record("The window does not come to rest", sourceLocation: place) }
@@ -78,13 +83,18 @@ extension NSWindow {
     }
 
     /// Something out of sight is still to be caught up with.
-    private static func isBehind(_ view: NSView) -> Bool {
-        (view as? any CatchesUp)?.isBehind == true || view.subviews.contains(where: isBehind)
+    private static func behind(_ view: NSView) -> [any CatchesUp] {
+        [view as? any CatchesUp].compactMap(\.self).filter(\.isBehind) + view.subviews.flatMap(behind)
     }
 
+    /// By the time a movement takes. Core Animation leaves one that is over on its layer until the main thread has nothing
+    /// to do for a while, and here somebody looks every few milliseconds.
     private static func isMoving(_ layer: CALayer) -> Bool {
-        layer.animationKeys()?.contains { $0.hasPrefix("selancar.") } == true
-            || layer.sublayers?.contains(where: isMoving) == true
+        let now = CACurrentMediaTime()
+        return layer.animationKeys()?.contains { key in
+            guard key.hasPrefix("selancar."), let movement = layer.animation(forKey: key) else { return false }
+            return movement.beginTime == 0 || now < movement.beginTime + movement.duration
+        } == true || layer.sublayers?.contains(where: isMoving) == true
     }
 }
 

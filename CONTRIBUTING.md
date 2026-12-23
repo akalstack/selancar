@@ -57,7 +57,7 @@ A layer never knows the one above it. `make check` fails when one reaches around
 ```sh
 make test ONLY=RoutineTests   # while you work: only the part you change
 make test                     # what your change touches, compared with origin/main
-make test-all                 # everything, once, on the exact code you are about to push
+make test-all                 # everything, once, when your work is done
 ```
 
 A fix comes with a test that fails without it. [docs/testing.md](docs/testing.md) says how tests are chosen, has one to copy for each kind, and shows how to take pictures of the app. **Never test with real browser data.** Working with an AI agent? It reads [AGENTS.md](AGENTS.md).

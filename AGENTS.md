@@ -11,14 +11,15 @@ A browser for Mac with Apple silicon: Swift, SwiftUI and AppKit, an AI core in R
 | When | Run |
 | --- | --- |
 | While you work on something | `make test ONLY=RoutineTests` |
-| That part is done | `make test` |
-| Before a push, once, on the exact code | `make test-all` |
+| A small fix is done | `make test`, then push |
+| A whole part is done, once, before its push | `make test-all` |
+| After a merge or a rebase | `make check`, `make lint` and `make test` |
 | Nothing changed since it passed | Nothing. `make test-all` says so by itself |
 
 - `ONLY` takes a file (`RoutineTests`), a part of a test's name (`"TabsAndSplitTests/a page moves"`), a Rust module (`hostile`, `gate`) or a group: `rules`, `window`, `movement`, `ai`, `core`. Several go in one run with commas between them.
-- `make test` compares with origin/main, with files that are not committed, and says which groups it chose and why. `make test PLAN=1` only says it. If you doubt its choice, correct `scripts/testing/map.ini`.
+- `make test` compares with origin/main, with files that are not committed, and says which groups it chose and why. When a full run already had your work, it compares with that run instead. `make test PLAN=1` only says it. If you doubt its choice, correct `scripts/testing/map.ini`.
 - **Do not run everything again and again.** After a failure, fix it, run the line that begins with `again:`, and only then go on.
-- After a merge the code is another one, so `make test-all` once more before the push.
+- **A merge needs no new full run.** `make test` then runs what came in and what you changed to solve conflicts, and the rest has passed.
 - `make test` ends with "Not tested here" when a change also needs a built app: `make test ONLY=engine` or `ONLY=updates`.
 - Words only (`.md`, `docs/`, `website/`) need no tests.
 
@@ -26,7 +27,7 @@ A browser for Mac with Apple silicon: Swift, SwiftUI and AppKit, an AI core in R
 
 One line for each group. After a failure: the test, its file and line, what was expected and found, how to run only that again, and where the log and a picture of the window are. Look at the picture. Everything else is in `.build/test/`, so there is no reason to pipe the output through `grep` or `tail`, or to run something twice to see more.
 
-- "waiting for the screen": two other checkouts run window tests, or one measures. Let it wait.
+- "waiting for the screen": other checkouts run window tests, or one measures. Let it wait.
 - "macOS does not know who is logged in": the Mac needs a restart. It is not your change. Say so, do not work around it.
 - A test that fails now and then is broken. Find out why. Never run it again until it happens to pass.
 
@@ -41,6 +42,7 @@ One line for each group. After a failure: the test, its file and line, what was 
 - **Wait for a condition, never for a time**: `try await until("the answer") { … }`, `await window.rest()`.
 - **`try #require`, never `!` or `[0]` on what may be missing.** A crash ends all tests that come after.
 - **Made-up data only**, no real network. Pages come from `PretendAI.shared.pages`, an AI from `PretendAI`, times from a parameter.
+- **A test that measures time or counts work** goes into `[alone]` in `scripts/testing/map.ini`. All others run beside each other, so they must not depend on how quick the Mac is.
 - A new test file goes into `scripts/testing/map.ini`, and so does a new source folder. `make test` fails until it does.
 
 ## When to look with your own eyes

@@ -22,7 +22,25 @@ extension AppTests {
             /// A very busy Mac took more than 15 seconds once, so a leak takes 45 to be sure of.
             func isEmpty() async -> Bool {
                 for _ in 0..<450 where !left.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
+                await writeHolder()
                 return left.isEmpty
+            }
+
+            /// Who holds what is left, as a tree next to the pictures. This failed once in 40 runs, and nothing said why.
+            private func writeHolder() async {
+                guard let folder = ProcessInfo.processInfo.environment["SELANCAR_TEST_PICTURES"],
+                    let address = items.last(where: { $0.object != nil })?.object.map({ Unmanaged.passUnretained($0).toOpaque() })
+                else { return }
+                let file = URL(filePath: folder).appending(path: "held.txt")
+                guard FileManager.default.createFile(atPath: file.path, contents: nil),
+                    let output = try? FileHandle(forWritingTo: file)
+                else { return }
+                let leaks = Process()
+                leaks.executableURL = URL(filePath: "/usr/bin/leaks")
+                leaks.arguments = ["\(getpid())", "--traceTree=\(address)"]
+                (leaks.standardOutput, leaks.standardError) = (output, output)
+                guard (try? leaks.run()) != nil else { return }
+                while leaks.isRunning { try? await Task.sleep(for: .milliseconds(100)) }
             }
         }
 

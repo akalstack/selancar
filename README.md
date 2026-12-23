@@ -25,7 +25,7 @@ This shows pages with WebKit. The app can also run on our own Chromium, which ta
 | `make dev` | Build from source and run |
 | `make build` | Build `build/Selancar.app` for Apple silicon |
 | `make test` | Test what your change touches ([more](docs/testing.md)) |
-| `make test-all` | Test everything, once before a push |
+| `make test-all` | Test everything, once when a part of the work is done |
 | `make check` | Compile, and check that the layers stay apart |
 | `make lint`, `make format` | Check or fix the code style |
 | `make bench` | Play every movement and measure the frame timing |

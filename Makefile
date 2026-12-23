@@ -21,7 +21,7 @@ build: ## Build build/Selancar.app for Apple silicon (release). For Intel too: m
 test: ## Test what your change touches. One part: make test ONLY=RoutineTests. Only look: make test PLAN=1
 	@$(TESTS) $(if $(ONLY),--only "$(ONLY)") $(if $(PLAN),--plan)
 
-test-all: ## Test everything, once before a push. Knows when exactly this code has passed. Again anyway: FORCE=1
+test-all: ## Test everything, once when a part of the work is done. Knows when exactly this code has passed. Again anyway: FORCE=1
 	@$(TESTS) --all $(if $(FORCE),--force) $(if $(PLAN),--plan)
 
 check: ## Compile and check that the layers stay apart

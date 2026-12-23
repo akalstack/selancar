@@ -30,7 +30,9 @@
 
 `make test` takes the files that differ from origin/main, with those not committed, and looks each up in [`scripts/testing/map.ini`](../scripts/testing/map.ini). The longest match counts. A changed test runs only its own group. **What is not in the map runs everything**, and so do `Package.swift`, the `Makefile`, the interface of the engine and the scripts for building and testing.
 
-The map is a choice for quick work, so it may miss something far away. That is what `make test-all` before a push is for.
+The map is a choice for quick work, so it may miss something far away. That is what one `make test-all` for each finished part is for.
+
+**After a merge** no new full run is needed. `make test-all` keeps a hash of every file it passed with. When some of your work that is not on origin/main yet was in such a run, `make test` compares with that run and not with origin/main. So it chooses what came in, and what you changed to solve conflicts. Other versions of Swift, Rust, macOS or the AI apps, or no such run: it compares with origin/main as always.
 
 The groups of `scripts/testing/map.ini` are files, so a new test file or a new folder in `Sources/` has to be added. The check for that runs with every `make test`.
 
@@ -39,19 +41,20 @@ The groups of `scripts/testing/map.ini` are files, so a new test file or a new f
 1. Style of the changed files, the layers, and the scripts, side by side.
 2. `rules`, which need only a small part of the build. When they fail, the app is not built.
 3. Builds, one after the other, because two at once need too much memory.
-4. The AI core and the window tests, side by side. Window tests of one checkout run one at a time, all in one process.
+4. The AI core and the window tests, side by side. Window tests run in three processes, one test at a time in each. The runner deals the files out by how long they took the last time, so that all three end at about the same time.
+5. The files of `[alone]` in the map, with no other window test beside them: they measure how long something takes, or how much is done while something moves.
 
-**One screen.** Two checkouts may run window tests at the same time. Measurements and the engine check have the Mac for themselves. Another one waits up to 40 minutes and says for whom (`SELANCAR_TEST_WAIT` in seconds). macOS gives the place back when a process is gone, also after a crash.
+**One screen.** Up to three processes run window tests at the same time, of one checkout or of several. Together they need about 1 GB. Measurements and the engine check have the Mac for themselves. Another one waits up to 40 minutes and says for whom (`SELANCAR_TEST_WAIT` in seconds). macOS gives the place back when a process is gone, also after a crash.
 
-**You go first.** Builds and tests run at a lower priority than the apps you use, and take half the jobs while another checkout builds (`scripts/gently.sh`). `make bench`, `idle`, `memory` and the app of `make dev` do not.
+**You go first.** Builds and tests run at a lower priority than the apps you use, and take half the jobs while another checkout builds (`scripts/gently.sh`). Window tests hardly compute and mostly wait for a moment, so they run at the usual one: at the priority of a build macOS lets a wait of 20 ms take 150 ms, which made them take twice as long. `make bench`, `idle`, `memory` and the app of `make dev` do not.
 
 **Nothing hangs.** A window test ends after two minutes. Any other is ended, with all it started, when nothing was heard of it for three minutes.
 
 **Nothing stays.** Each run has a temporary folder of its own for files, settings and chats, which is removed at the end. What a killed run left is removed by the next one. The pretend AI and the pages take a free port, and end with the test.
 
-**A run that passed is remembered** by `make test-all`, for a hash of all files but words, the versions of Swift, Rust, macOS and the installed AI apps. The same code in another checkout counts too. `make test-all FORCE=1` runs it anyway. A run that failed, was only a part, or had files change meanwhile is never remembered.
+**A run that passed is remembered** by `make test-all`, for a hash of every file but words, the versions of Swift, Rust, macOS and the installed AI apps. The same code in another checkout counts too. `make test-all FORCE=1` runs it anyway. A run that failed, was only a part, or had files change meanwhile is never remembered.
 
-Logs, pictures and the ten slowest tests are in `.build/test/`.
+Logs, pictures and the ten slowest tests of each process are in `.build/test/`.
 
 ## Write a test
 
@@ -185,6 +188,14 @@ On 2026-12-23, on a Mac with 10 cores and 16 GB that other checkouts used too. S
 | Before all this: only the 107 tests with a window, without building and without the core | 127 s |
 
 Sixteen mistakes were put into the code, one at a time. `make test` caught fourteen. The other two changed nothing that a person or a measurement could notice, and `make test-all` did not see them either. One of the fourteen, "place order" no longer being an important click, was caught only after a test for it was added.
+
+On 2026-12-24 all 307 tests with a window, on the same Mac, load 4 to 15:
+
+| What | Time |
+| --- | --- |
+| One process, at the priority of a build | 1088 s |
+| One process, at the usual priority | 545 s |
+| Three processes, then those that measure | 216 s |
 
 ## Where the ideas come from
 

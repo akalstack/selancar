@@ -27,8 +27,14 @@ extension AppTests {
             switch place {
             case .newTab: break
             case .chat:
-                shell.ask("Hello")
-                try await until("the answer") { shell.chat?.isRunning == false }
+                // Written here, because the demo writes as slowly as a person reads.
+                let chats = try #require(shell.chats)
+                var chat = Chat(question: "Hello", at: .now)
+                chat.apply(.text(lines(20)), at: .now)
+                chat.finish(at: .now)
+                chats.put(chat)
+                shell.openChat(chat.id, from: .keyboard)
+                #expect(shell.chat?.isRunning == false)
             case .panel:
                 store.open(URL(string: "https://site.example/")!, from: .keyboard)
                 shell.toggleAssistant(from: .keyboard)

@@ -36,6 +36,8 @@ SHARED = f"/tmp/selancar-tests-{os.getuid()}"
 SILENCE = int(os.environ.get("SELANCAR_TEST_SILENCE", "180"))
 WAIT = int(os.environ.get("SELANCAR_TEST_WAIT", "2400"))
 SWIFT_GROUPS = ("rules", "window", "movement", "ai")
+# As many processes test windows at the same time. There are as many places for the screen, for all checkouts together.
+LANES = 3
 APP_GROUPS = ("window", "movement", "ai")
 # Changes no test can see. Everything else counts for "this code has passed".
 WORDS_ONLY = ("docs/", "website/", ".github/ISSUE_TEMPLATE/")
@@ -71,6 +73,7 @@ class Map:
         self.groups = {name: value.split() for name, value in read["groups"].items()}
         self.named = dict(read["only by name"])
         self.changes = {path: value.split() for path, value in read["changes"].items()}
+        self.alone = set(read["alone"])
         self.quarantine = dict(read["quarantine"])
 
     def files(self, group):
@@ -114,6 +117,9 @@ class Map:
             for name in names:
                 if "/" not in name and not glob.glob(os.path.join(self.root, "Tests/*", name + ".swift")):
                     found.append(f"[groups] {group} names {name}, which is gone")
+        for name in sorted(self.alone):
+            if not glob.glob(os.path.join(self.root, "Tests/*", name + ".swift")):
+                found.append(f"[alone] {name} is gone")
         tests = glob.glob(os.path.join(self.root, "Tests/*/*.swift"))
         for path in sorted(tests):
             path = os.path.relpath(path, self.root)
@@ -272,8 +278,8 @@ class Lock:
 
 
 def screen(alone=False):
-    """Two checkouts may test windows at the same time, tried in many runs. What measures needs the Mac for itself."""
-    return Lock([f"{SHARED}/screen.lock", f"{SHARED}/screen-2.lock"], "the screen", takes_all=alone)
+    """Three processes may test windows at the same time, of one checkout or of several, tried in many runs. What measures needs the Mac for itself."""
+    return Lock([f"{SHARED}/screen{end}.lock" for end in ("", "-2", "-3")], "the screen", takes_all=alone)
 
 
 # ---------------------------------------------------------------- Running programs
@@ -289,14 +295,17 @@ def stop_all(*_):
             pass
 
 
-def program(command, log, silence=SILENCE, env=None, beat=None):
+def program(command, log, silence=SILENCE, env=None, beat=None, waits=False):
     """Runs it with everything it says in a log. Ends it, and all it started, after a long silence.
 
     beat: other files that show it is alive, as a pattern, because they can appear later.
+    waits: it hardly computes and mostly waits for short times. With the priority of a build macOS lets a wait of 20 ms
+    take 150 ms, and with "nice" what a test measures depends on what else runs.
     Returns how it ended, or None when it was silent for too long."""
+    first = [] if waits else [os.path.join(ROOT, "scripts/gently.sh")]
     with open(log, "ab") as out:
         process = subprocess.Popen(
-            command, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
+            [*first, *command], cwd=ROOT, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
             env={**os.environ, **(env or {})})
     running.add(process)
 
@@ -378,10 +387,10 @@ def compiler_errors(log):
     return list(dict.fromkeys(found))[:20] or tail(log)
 
 
-def simple(name, command, again, count="", env=None):
+def simple(name, command, again, count="", env=None, waits=False):
     """A check that is fine when it says nothing bad."""
     start, log = time.time(), fresh(f"{name}.log")
-    code = program(command, log, silence=900, env=env)
+    code = program(command, log, silence=900, env=env, waits=waits)
     failures = []
     if code != 0:
         failures = [Failure(name if code is not None else f"{name} hangs", lines=compiler_errors(log), again=again)]
@@ -432,6 +441,11 @@ def read_events(path):
     return tests, failures, list(started), ended
 
 
+def file_of(test_id):
+    found = re.search(r"([\w+]+\.swift):", test_id)
+    return found and found[1]
+
+
 def swift_failure(test_id, events, log):
     found, place = [], ""
     for event in events:
@@ -460,33 +474,90 @@ def races(log):
     return [Failure("Code of the main thread ran on another one", lines=list(dict.fromkeys(found))[:5], again="make test", more=f"log: {os.path.relpath(log, ROOT)}")] if found else []
 
 
-def swift_filter(tests_map, groups, choice):
+def swift_filter(files, choice):
+    """files: paths of test files. choice: what somebody asked for by name."""
     if choice and choice.swift is not None:
-        chosen = [t for t in choice.swift if tests_map.group_of(t[0]) in groups]
+        chosen = [t for t in choice.swift if t[0] in files]
         whole = {t[1] for t in chosen if all(o in chosen for o in choice.all if o[1] == t[1])}
         parts = {f"/{re.escape(suite)}/|\\.{re.escape(suite)}/" for suite in whole}
         parts |= {f"{re.escape(t[1])}/`?{re.escape(t[2])}`?\\(" for t in chosen if t[1] not in whole}
         return "|".join(sorted(parts))
-    if groups == ["rules"]:
+    if all(path.startswith("Tests/SelancarCoreTests/") for path in files):
         return "^SelancarCoreTests\\."
-    names = [name for group in groups for name in tests_map.groups[group] if "/" not in name]
-    return f"/({'|'.join(names)})\\.swift:"
+    names = [re.escape(os.path.basename(path)) for path in files]
+    return f"/({'|'.join(names)}):"
 
 
-def run_swift(tests_map, groups, choice, scratch):
-    name = "rules" if groups == ["rules"] else "app"
+TIMES = threading.Lock()
+
+
+def past_times():
+    """How long each test file took the last time, in seconds."""
+    try:
+        with open(os.path.join(LOGS, "times.json")) as file:
+            return json.load(file)
+    except (OSError, ValueError):
+        return {}
+
+
+def lanes(files, times, count=LANES):
+    """Deals the files out so that each lane takes about as long. One that never ran here counts as a middle one."""
+    known = sorted(times[path] for path in files if path in times)
+    usual = known[len(known) // 2] if known else 1.0
+    dealt, sums = [[] for _ in range(count)], [0.0] * count
+    for path in sorted(files, key=lambda path: (-times.get(path, usual), path)):
+        shortest = sums.index(min(sums))
+        dealt[shortest].append(path)
+        sums[shortest] += times.get(path, usual)
+    return [sorted(lane) for lane in dealt if lane]
+
+
+def merged(results, groups):
+    """One line for each group, also when its tests ran in several lanes."""
+    whole = []
+    for group in groups:
+        parts = [result for result in results if result.name == group]
+        if parts:
+            tests = sum(int(part.count.split()[0]) for part in parts)
+            whole.append(Result(group, plural(tests, "test"), sum(part.seconds for part in parts), [f for part in parts for f in part.failures], parts[0].log))
+    return whole
+
+
+def run_app(tests_map, groups, choice, scratch):
+    """Some processes side by side for what looks at the outcome. Then what measures, with nothing else beside it."""
+    wanted = [path for group in groups for path in tests_map.files(group)]
+    if choice and choice.swift is not None:
+        asked = {test[0] for test in choice.swift}
+        wanted = [path for path in wanted if path in asked]
+    measures = [path for path in wanted if os.path.basename(path).removesuffix(".swift") in tests_map.alone]
+
+    def lane(name, files):
+        folder = os.path.join(scratch, name)
+        os.makedirs(folder)
+        mine = [group for group in groups if any(path in files for path in tests_map.files(group))]
+        with screen():
+            return run_swift(tests_map, mine, choice, folder, name, files)
+
+    calm = lanes([path for path in wanted if path not in measures], past_times())
+    results = side_by_side([lambda name=f"app-{index + 1}", files=files: lane(name, files) for index, files in enumerate(calm)], quiet=True)
+    if measures:
+        results += lane("app-alone", measures)
+    return merged(results, groups)
+
+
+def run_swift(tests_map, groups, choice, scratch, name, files):
     log, events = fresh(f"{name}.log"), fresh(f"{name}.jsonl")
     # Those of the last runs stay, so that running a test again does not take away what there was to see.
     pictures = os.path.join(LOGS, "pictures", f"{datetime.datetime.now():%m%d-%H%M%S}")
     os.makedirs(pictures, exist_ok=True)
     # Swift writes the events here and only brings them to their place at the end. What it says itself comes in blocks,
     # minutes apart when tests are slow.
-    live = f"{scratch}/swiftpm-test-output-*/event-stream-*.jsonl"
+    live = f"{glob.escape(scratch)}/swiftpm-test-output-*/event-stream-*.jsonl"
     start = time.time()
     code = program(
-        ["swift", "test", "--skip-build", "--disable-keychain", "--filter", swift_filter(tests_map, groups, choice),
+        ["swift", "test", "--skip-build", "--disable-keychain", "--filter", swift_filter(files, choice),
          "--event-stream-output-path", events],
-        log, beat=live, env={"TMPDIR": scratch + "/", "SELANCAR_TEST_PICTURES": pictures})
+        log, beat=live, waits=name != "rules", env={"TMPDIR": scratch + "/", "SELANCAR_TEST_PICTURES": pictures})
     took = time.time() - start
     if not os.path.exists(events) and glob.glob(live):
         # It was ended or died. The events so far say in which test.
@@ -494,11 +565,11 @@ def run_swift(tests_map, groups, choice, scratch):
     tests, failures, unfinished, ended = read_events(events)
     results = []
     for group in groups:
-        files = {os.path.basename(path) for path in tests_map.files(group)}
-        mine = {t: s for t, s in tests.items() if re.search(r"/([\w+]+\.swift):", t)[1] in files}
-        bad = [swift_failure(t, e, log) for t, e in failures.items() if t != "somewhere" and re.search(r"([\w+]+\.swift):|$", t)[1] in files]
+        names = {os.path.basename(path) for path in tests_map.files(group)}
+        mine = {t: s for t, s in tests.items() if file_of(t) in names}
+        bad = [swift_failure(t, e, log) for t, e in failures.items() if file_of(t) in names]
         for test in unfinished:
-            if re.search(r"/([\w+]+\.swift):", test)[1] in files:
+            if file_of(test) in names:
                 why = f"It hangs: nothing happened for {SILENCE} s." if code is None else "The test process ended in the middle of it, so the tests after it did not run."
                 bad.append(Failure(swift_failure(test, [], log).name, lines=[why, *tail(log, 6)], again=swift_again(test), more=f"log: {os.path.relpath(log, ROOT)}"))
         results.append(Result(group, plural(len(mine), "test"), sum(mine.values()) if len(groups) > 1 else took, bad, log))
@@ -518,6 +589,14 @@ def run_swift(tests_map, groups, choice, scratch):
     slow = sorted(((s, t) for t, s in tests.items()), reverse=True)[:10]
     with open(os.path.join(LOGS, f"{name}-slowest.txt"), "w") as file:
         file.writelines(f"{seconds:7.1f} s  {test}\n" for seconds, test in slow)
+    # Of a file that ran only in part this says nothing.
+    whole = [p for p in files if not choice or choice.swift is None or all(t in choice.swift for t in choice.all if t[0] == p)]
+    if ended:
+        with TIMES:
+            times = past_times()
+            times.update({path: round(sum(s for t, s in tests.items() if file_of(t) == os.path.basename(path)), 1) for path in whole})
+            with open(os.path.join(LOGS, "times.json"), "w") as file:
+                json.dump(times, file, indent=1, sort_keys=True)
     return results
 
 
@@ -565,27 +644,71 @@ def code_files():
     return sorted({path for path in listed if not path.endswith(".md") and not path.startswith(WORDS_ONLY)})
 
 
-def fingerprint():
-    """Of all sources, the tools that build them, this macOS, and the AI apps some tests use."""
-    whole = hashlib.sha256()
+def snapshot():
+    """All sources, each with a hash of what is in it."""
+    files = {}
     for path in code_files():
         full = os.path.join(ROOT, path)
         if os.path.isfile(full):
             with open(full, "rb") as file:
-                whole.update(f"{path}\0{os.access(full, os.X_OK)}\0{hashlib.sha256(file.read()).hexdigest()}\n".encode())
+                files[path] = f"{'x' if os.access(full, os.X_OK) else '-'}{hashlib.sha256(file.read()).hexdigest()}"
+    return files
+
+
+def tools():
+    """What builds the sources, this macOS, and the AI apps some tests use."""
     rust = subprocess.run(["scripts/core.sh", "--version"], cwd=ROOT, capture_output=True, text=True).stdout
     macos = subprocess.run(["sw_vers"], capture_output=True, text=True).stdout
     # In fixed folders, because PATH is another one in each terminal. The names behind the links carry the versions.
     folders = [os.path.expanduser(folder) for folder in ("~/.local/bin", "~/.opencode/bin", "/opt/homebrew/bin", "/usr/local/bin")]
     places = [os.path.join(folder, name) for folder in folders for name in ("claude", "codex", "opencode")]
     apps = [f"{os.path.realpath(place)} {os.path.getmtime(place):.0f}" for place in places if os.path.exists(place)]
-    whole.update("\n".join([swift_version()[0], rust, macos, os.uname().machine, *apps]).encode())
-    return whole.hexdigest()[:32]
+    return hashlib.sha256("\n".join([swift_version()[0], rust, macos, os.uname().machine, *apps]).encode()).hexdigest()
+
+
+def fingerprint(files=None):
+    whole = "\n".join(f"{path}\0{content}" for path, content in sorted((snapshot() if files is None else files).items()))
+    return hashlib.sha256(f"{whole}\n{tools()}".encode()).hexdigest()[:32]
 
 
 def passed_file(code):
     # Shared by all worktrees of this clone.
     return os.path.join(os.path.abspath(os.path.join(ROOT, (git("rev-parse", "--git-common-dir") or ".git").strip())), "selancar-tests-passed", code)
+
+
+def remember(known, text, files):
+    os.makedirs(os.path.dirname(known), exist_ok=True)
+    with open(known, "w") as file:
+        file.write(f"{text}\n{json.dumps({'tools': tools(), 'files': files}, sort_keys=True)}\n")
+
+
+def passes():
+    """All full runs that passed with these tools: when, and the files as they were."""
+    found, now = [], None
+    for path in glob.glob(passed_file("*")):
+        try:
+            with open(path) as file:
+                text, kept = file.readline().strip(), json.loads(file.readline())
+        except (OSError, ValueError):
+            continue  # from before the files were kept
+        now = now or tools()
+        if kept["tools"] == now:
+            found.append((text, kept["files"]))
+    return found
+
+
+def since_pass(changed, now, passed):
+    """What is new since a full run that already had some of this work, which is what matters after a merge.
+
+    changed: what differs from origin/main. now: the files as they are. passed: see passes().
+    None when no full run had any of it. Then only the comparison with origin/main says something."""
+    best = None
+    for text, files in passed:
+        if any(path in now | files and now.get(path) == files.get(path) for path in changed):
+            new = sorted(path for path in now | files if now.get(path) != files.get(path))
+            if best is None or len(new) < len(best[1]):
+                best = text, new
+    return best
 
 
 # ---------------------------------------------------------------- What to run
@@ -600,16 +723,19 @@ def changed_files():
 
 
 def choose(tests_map):
-    """The groups for the change, with the reason for each."""
+    """The groups for the change, with the reason for each, and the full run that had the rest of it, if there is one."""
     reasons, suggested = {}, {}
     files = changed_files()
+    before = since_pass(files, snapshot(), passes()) if files else None
+    if before:
+        files = before[1]
     for path in files:
         groups, named, why = tests_map.needs(path)
         for group in groups:
             reasons.setdefault(group, []).append(path)
         for name in named:
             suggested.setdefault(name, path)
-    return files, reasons, suggested
+    return files, reasons, suggested, before and before[0]
 
 
 def short_list(paths):
@@ -619,15 +745,15 @@ def short_list(paths):
 # ---------------------------------------------------------------- Main
 
 
-def side_by_side(jobs):
-    """Runs them at the same time. Shows each as it ends, and gives the results back in order."""
+def side_by_side(jobs, quiet=False):
+    """Runs them at the same time. Shows each as it ends, unless quiet, and gives the results back in order."""
     results, problems = [None] * len(jobs), []
 
     def work(index, job):
         try:
             made = job()
             results[index] = made if isinstance(made, list) else [made]
-            for result in results[index]:
+            for result in results[index] if not quiet else []:
                 result.show()
         except Exception as problem:  # shown by the main thread
             problems.append(problem)
@@ -686,7 +812,7 @@ def run_groups(tests_map, groups, choice, scratch, checks, is_all=False):
         build_times += built.seconds
         if built.failures:
             return results + [built], build_times
-        results += side_by_side([lambda: run_swift(tests_map, ["rules"], choice, scratch)])
+        results += side_by_side([lambda: run_swift(tests_map, ["rules"], choice, scratch, "rules", tests_map.files("rules"))])
     if failed():
         return results, build_times
     if "core" in groups:
@@ -704,12 +830,7 @@ def run_groups(tests_map, groups, choice, scratch, checks, is_all=False):
             return results + [built], build_times
     jobs = [lambda: run_core(choice)] if "core" in groups else []
     if app:
-
-        def windows():
-            with screen():
-                return run_swift(tests_map, app, choice, scratch)
-
-        jobs.append(windows)
+        jobs.append(lambda: run_app(tests_map, app, choice, scratch))
     return results + (side_by_side(jobs) if jobs else []), build_times
 
 
@@ -724,7 +845,7 @@ def run_named(name):
         say(f"Checks {app} as it was built on {built:%Y-%m-%d at %H:%M}")
         check_mac()
         with screen(alone=True):
-            result = simple(name, ["scripts/check-engine.sh", "engine"], "make test ONLY=engine", env={"APP": app, "CHECK_PORT": str(free_port())})
+            result = simple(name, ["scripts/check-engine.sh", "engine"], "make test ONLY=engine", env={"APP": app, "CHECK_PORT": str(free_port())}, waits=True)
     result.show()
     return [result]
 
@@ -785,14 +906,8 @@ def main():
         with screen(alone=True):
             return subprocess.run(asked.screen, cwd=ROOT).returncode
 
-    # Tests give way to what the person does. What measures, above, does not.
-    if "SELANCAR_GENTLE" not in os.environ:
-        gently = os.path.join(ROOT, "scripts/gently.sh")
-        sys.stdout.flush()
-        os.execv(gently, [gently, sys.executable, "-B", *sys.argv])
-
     start = time.time()
-    choice, files, suggested, code = None, [], {}, None
+    choice, files, suggested, code, before = None, [], {}, None, None
     if asked.only:
         tests = Tests(tests_map)
         choice = tests.find_all(asked.only)
@@ -803,17 +918,18 @@ def main():
             say(f"Only {asked.only}: {plural(count, 'test')} in {', '.join(groups)}")
     elif asked.all:
         groups = list(tests_map.groups)
-        code = fingerprint()
+        sources = snapshot()
+        code = fingerprint(sources)
         known = passed_file(code)
         if os.path.exists(known) and not asked.force and not asked.plan:
             with open(known) as file:
-                say(f"Exactly this code already passed everything: {file.read().strip()}\nNothing to run. To run it again anyway: make test-all FORCE=1")
+                say(f"Exactly this code already passed everything: {file.readline().strip()}\nNothing to run. To run it again anyway: make test-all FORCE=1")
             return 0
         say("Everything")
     else:
-        files, reasons, suggested = choose(tests_map)
+        files, reasons, suggested, before = choose(tests_map)
         groups = [group for group in tests_map.groups if group in reasons]
-        say(f"{plural(len(files), 'file')} changed since origin/main")
+        say(f"{plural(len(files), 'file')} changed since {f'everything passed {before}' if before else 'origin/main'}")
         for group in groups:
             say(f"  {group:<9} because of {short_list(reasons[group])}")
         left = [group for group in tests_map.groups if group not in groups]
@@ -850,12 +966,11 @@ def main():
             say(f"Passed in {took}, but files changed meanwhile. Run it again for the code as it is now.")
             return 1
         else:
-            os.makedirs(os.path.dirname(known), exist_ok=True)
-            with open(known, "w") as file:
-                file.write(f"on {datetime.datetime.now():%Y-%m-%d at %H:%M}, in {took}")
+            remember(known, f"on {datetime.datetime.now():%Y-%m-%d at %H:%M}, in {took}", sources)
             say(f"Everything passed in {took}. This exact code can be pushed.")
         return 0
-    say(f"Passed in {took}." + ("" if not groups and not asked.only else " Before a push, run make test-all once."))
+    # What did not change passed in that full run.
+    say(f"Passed in {took}." + ("" if asked.only or not before else f" The rest passed {before}, so this can be pushed."))
     for name, path in suggested.items():
         say(f"Not tested here: {path} also needs make test ONLY={name} ({tests_map.named[name]}).")
     return 0

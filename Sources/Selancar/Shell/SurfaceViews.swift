@@ -4,6 +4,7 @@ import SwiftUI
 /// A surface that is worked out a little later, because nobody sees it.
 protocol CatchesUp: NSView {
     var isBehind: Bool { get }
+    func catchUp()
 }
 
 /// SwiftUI inside one of the large surfaces. The surface decides its size, never the content.
@@ -51,12 +52,16 @@ final class HostView<Content: View>: NSHostingView<Content>, CatchesUp {
         isBehind = true
         Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(self?.isLate == true ? 150 : 400))
-            guard let self, isBehind else { return }
-            isLate = false
-            isCatchingUp = true
-            needsLayout = true
-            layoutSubtreeIfNeeded()
+            self?.catchUp()
         }
+    }
+
+    func catchUp() {
+        guard isBehind else { return }
+        isLate = false
+        isCatchingUp = true
+        needsLayout = true
+        layoutSubtreeIfNeeded()
     }
 
     override func viewDidUnhide() {

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Tests of the test runner itself. Runs with make test, in about a second."""
+import contextlib
 import glob
 import json
 import os
@@ -150,7 +151,54 @@ class Reading(unittest.TestCase):
             self.assertEqual([failure.lines for failure in run.races(log.name)], [[warning]])
 
 
+class Lanes(unittest.TestCase):
+    def test_each_takes_about_as_long_and_nothing_is_lost(self):
+        times = {"a": 60, "b": 30, "c": 20, "d": 10}
+        self.assertEqual(run.lanes([*"abcd"], times, 2), [["a"], ["b", "c", "d"]])
+        self.assertEqual(sorted(sum(run.lanes([*"abcdefg"], times, 3), [])), [*"abcdefg"])
+        self.assertEqual(run.lanes(["new"], {}, 3), [["new"]])
+
+    def test_a_group_is_one_line_with_the_failures_of_all_lanes(self):
+        one, two = run.Result("window", "2 tests", 3, ["bad"]), run.Result("window", "1 test", 4)
+        result, ai = run.merged([run.Result("ai", "1 test", 5), one, two], ["window", "movement", "ai"])
+        self.assertEqual((result.count, result.seconds, result.failures, ai.name), ("3 tests", 7, ["bad"], "ai"))
+
+    def test_every_test_runs_in_one_lane_and_what_measures_runs_last(self):
+        tests_map, ran = run.Map(), []
+
+        def pretend(tests_map, groups, choice, scratch, name, files):
+            ran.append((name, files))
+            return [run.Result(group, "1 test") for group in groups]
+
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(run, "run_swift", pretend), mock.patch.object(run, "screen", contextlib.nullcontext):
+            run.run_app(tests_map, list(run.APP_GROUPS), None, folder)
+        self.assertEqual(sorted(path for _, files in ran for path in files), sorted(path for group in run.APP_GROUPS for path in tests_map.files(group)))
+        self.assertEqual({os.path.basename(path).removesuffix(".swift") for path in ran[-1][1]}, tests_map.alone)
+        self.assertEqual(len(ran), run.LANES + 1)
+
+
 class Remembering(unittest.TestCase):
+    def test_after_a_merge_only_what_came_in_is_new(self):
+        passed = [("on Monday", {"mine": "1", "theirs": "1", "gone": "1"})]
+        after = {"mine": "1", "theirs": "2", "new": "1"}
+        self.assertEqual(run.since_pass(["mine"], after, passed), ("on Monday", ["gone", "new", "theirs"]))
+        # A conflict in one of mine counts as new too.
+        self.assertEqual(run.since_pass(["mine", "other"], {**after, "other": "2"}, passed)[1], ["gone", "new", "other", "theirs"])
+
+    def test_a_full_run_that_had_nothing_of_this_work_says_nothing(self):
+        self.assertIsNone(run.since_pass(["mine"], {"mine": "2", "theirs": "1"}, [("on Monday", {"mine": "1", "theirs": "1"})]))
+        self.assertIsNone(run.since_pass(["docs/words.md"], {"mine": "1"}, [("on Monday", {"mine": "1"})]))
+        self.assertIsNone(run.since_pass(["mine"], {"mine": "1"}, []))
+
+    def test_what_is_written_down_can_be_read_again(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(run, "passed_file", lambda code: os.path.join(folder, code)):
+            run.remember(run.passed_file("a"), "on Monday", {"mine": "1"})
+            with open(run.passed_file("old"), "w") as file:
+                file.write("on Sunday, in 5 s")
+            self.assertEqual(run.passes(), [("on Monday", {"mine": "1"})])
+            with mock.patch.object(run, "tools", lambda: "other tools"):
+                self.assertEqual(run.passes(), [])
+
     def test_the_same_code_is_the_same_in_every_terminal(self):
         known, path = run.fingerprint(), os.environ["PATH"]
         try:
