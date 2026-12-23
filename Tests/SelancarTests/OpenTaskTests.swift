@@ -20,6 +20,7 @@ extension AppTests {
         init() {
             (shell, window) = testWindow()
             shell.ai.set(.all)
+            AccessibilityTree.listen()
             mine = shell.store.open(URL(string: "https://mine.example/")!, from: .keyboard)
         }
 
@@ -39,6 +40,9 @@ extension AppTests {
             return (chat.id, tab)
         }
 
+        /// The tabs of the person, in their order.
+        private var own: [TabID] { store.tabs.tabs.map(\.id) }
+
         enum Way: CaseIterable { case pointer, keyboard, menuBar }
 
         /// The way a person does it.
@@ -48,7 +52,7 @@ extension AppTests {
             case .pointer:
                 shell.openList(from: .pointer)
                 try await until("the row \(title)", at: place) { row(title) != nil }
-                _ = row(title)?.perform(Selector(("accessibilityPerformPress")))
+                _ = row(title)?.perform(#selector(NSView.accessibilityPerformPress))
             case .keyboard:
                 shell.openList(from: .keyboard)
                 shell.taskSearch.query = title
@@ -101,7 +105,7 @@ extension AppTests {
         func `a click opens the chat beside the right page`(way: Way, shape: Shape) async throws {
             take(shape)
             let (a, pageA) = task("Alder"), (b, pageB) = task("Birch"), (c, _) = task("Cedar", page: false)
-            let pages = store.loaded, tabs = store.tabs.order
+            let pages = store.loaded, tabs = own
 
             try await click(a, way)
             try await expect(a, beside: mine, "the person's own page stays")
@@ -113,7 +117,7 @@ extension AppTests {
             try await click(c, way)
             try await expect(c, beside: mine, "without a page the person's own comes back")
 
-            #expect(store.loaded == pages && store.tabs.order == tabs, "nothing was loaded again, and the tabs are as before")
+            #expect(store.loaded == pages && own == tabs, "nothing was loaded again, and the tabs are as before")
             await shell.profile.end()
         }
 
@@ -185,7 +189,7 @@ extension AppTests {
                 shell.perform(.toggleFullChat, from: .keyboard)
                 try await until("the page") { store.activeID == page && shell.isAssistantOpen }
             }
-            #expect(store.tabs.order.count == 2, "it uses the same full chat again: \(store.tabs.order)")
+            #expect(own.count == 2, "it uses the same full chat again: \(own)")
             await shell.profile.end()
         }
 
@@ -220,7 +224,7 @@ extension AppTests {
             shell.reopenPage(of: id, from: .pointer)
             #expect(shell.isShowingTask && store.tabs.active?.url == url && shell.chatID == id && shell.isAssistantOpen)
             #expect(chats.closedPage(of: id) == nil)
-            #expect(!store.tabs.order.contains(try #require(store.activeID)), "it belongs to the task, not to the person's tabs")
+            #expect(!own.contains(try #require(store.activeID)), "it belongs to the task, not to the person's tabs")
             await shell.profile.end()
         }
 
@@ -294,7 +298,7 @@ extension AppTests {
                 return AccessibilityTree(chat).items.first { $0.name.hasPrefix("Muted") }?.object
             }
             try await until("the mark") { button != nil }
-            _ = button?.perform(Selector(("accessibilityPerformPress")))
+            _ = button?.perform(#selector(NSView.accessibilityPerformPress))
             try await until("the sound") { !store.isMuted(page) && button == nil }
             await shell.profile.end()
         }

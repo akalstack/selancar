@@ -16,6 +16,12 @@ enum SurfaceMaterial {
 /// and a dragged tab followed the pointer only every 53 ms.
 struct SidebarSurface: View {
     @Environment(MotionSettings.self) private var motion
+    @Environment(\.colorScheme) private var scheme
+
+    /// In the light theme a change in tone and a very soft shadow set it apart, and no line. On black a shadow cannot be
+    /// seen, so there it keeps its faint edge. Increase Contrast has a clear line in both.
+    private var isSoft: Bool { scheme == .light && !DisplayNeeds.shared.increasesContrast }
+    private var edge: Color { isSoft ? .clear : Theme.hairline }
 
     private var material: SurfaceMaterial {
         if DisplayNeeds.shared.reducesTransparency || DisplayNeeds.shared.increasesContrast { return .solid }
@@ -25,19 +31,44 @@ struct SidebarSurface: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.sidebarRadius, style: .continuous)
+        surface(shape).background { if isSoft { SoftShadow(shape: shape) } }
+    }
+
+    @ViewBuilder private func surface(_ shape: RoundedRectangle) -> some View {
         switch material {
         case .glass:
             if #available(macOS 26, *) {
                 // The tint of the glass alone lets a bright page through, so a layer of our own lies on it.
-                Color.clear.glassEffect(.regular.tint(Theme.glassTint), in: shape)
-                    .overlay(shape.fill(Theme.glassCover).strokeBorder(Theme.hairline))
+                if isSoft {
+                    // macOS draws a grey rim around glass. It lies outside of what is shown.
+                    Color.clear.glassEffect(.regular.tint(Theme.glassTint), in: Rectangle()).padding(-Self.rim)
+                        .overlay(shape.fill(Theme.glassCover)).clipShape(shape)
+                } else {
+                    Color.clear.glassEffect(.regular.tint(Theme.glassTint), in: shape)
+                        .overlay(shape.fill(Theme.glassCover).strokeBorder(edge))
+                }
             }
         case .blurred:
             shape.fill(.regularMaterial).overlay(shape.fill(Theme.glassTint))
-                .overlay(shape.fill(Theme.glassCover).strokeBorder(Theme.hairline))
+                .overlay(shape.fill(Theme.glassCover).strokeBorder(edge))
         case .solid:
-            shape.fill(Theme.panel).strokeBorder(DisplayNeeds.shared.increasesContrast ? Theme.strongEdge : Theme.hairline)
+            shape.fill(Theme.panel).strokeBorder(DisplayNeeds.shared.increasesContrast ? Theme.strongEdge : edge)
         }
+    }
+    private static let rim: CGFloat = 12
+}
+
+/// Only around the shape. Under glass it would make the glass darker.
+private struct SoftShadow: View {
+    let shape: RoundedRectangle
+
+    var body: some View {
+        shape.fill(Theme.panel)
+            .shadow(color: Theme.shadow.opacity(0.10), radius: 1.5, y: 0.5)
+            .shadow(color: Theme.shadow.opacity(0.13), radius: 8, y: 2)
+            .overlay { shape.blendMode(.destinationOut) }
+            .compositingGroup()
+            .allowsHitTesting(false)
     }
 }
 

@@ -33,7 +33,7 @@ enum Theme {
     static let hover = dynamic(light: 0x102A60, dark: 0x96B9FF, lightAlpha: 0.08, darkAlpha: 0.11, strongAlpha: 0.2)
     static let field = dynamic(light: 0x102A60, dark: 0x96B9FF, lightAlpha: 0.06, darkAlpha: 0.08, strongAlpha: 0.14)
     /// The address bar while nobody uses it, on the frame of the window.
-    static let bar = dynamic(light: 0x102A60, dark: 0x96B9FF, lightAlpha: 0.055, darkAlpha: 0.075, strongAlpha: 0.12)
+    static let bar = dynamic(light: 0x102A60, dark: 0x96B9FF, lightAlpha: 0.035, darkAlpha: 0.075, strongAlpha: 0.12)
     static let barHover = dynamic(light: 0xFFFFFF, dark: 0x96B9FF, lightAlpha: 0.75, darkAlpha: 0.13)
     static let hairline = dynamic(light: 0x102248, dark: 0x96B9FF, alpha: 0.11, strongAlpha: 0.55)
     /// Around every surface with Increase Contrast.
