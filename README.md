@@ -8,7 +8,7 @@ Selancar is at an early stage. The native interface, the everyday browser and th
 
 ## Run it
 
-You need a Mac with Apple silicon, macOS 14 or later, Xcode with Swift 6.2 or later, and Rust for the AI part ([rustup.rs](https://rustup.rs)). Intel may follow.
+You need a Mac with Apple silicon, macOS 14 or later, Xcode with Swift 6.2 or later, and Rust 1.98 or later for the AI part ([rustup.rs](https://rustup.rs)). Intel may follow.
 
 ```sh
 git clone git@github.com:akalstack/selancar.git
