@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Tests of the test runner itself. Runs with make test, in about a second."""
+import glob
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -67,6 +69,14 @@ class Names(unittest.TestCase):
         self.assertEqual(self.tests.find("updates").named, ["updates"])
         one = self.tests.find("TabsAndSplitTests/a page moves by its handle")
         self.assertEqual((one.groups, len(one.swift)), (["window"], 1))
+
+    def test_no_test_is_overlooked(self):
+        written = 0
+        for folder in ("SelancarCoreTests", "SelancarTests"):
+            for path in glob.glob(os.path.join(run.ROOT, "Tests", folder, "*.swift")):
+                with open(path) as file:
+                    written += len(re.findall(r"^\s*@Test\b", file.read(), re.M))
+        self.assertEqual(len(self.tests.swift), written)
 
     def test_a_wrong_name_fails_and_gives_an_idea(self):
         with self.assertRaisesRegex(run.Problem, "RoutineTests"):

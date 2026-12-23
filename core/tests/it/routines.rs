@@ -350,7 +350,10 @@ async fn a_page_is_looked_at_without_ai_until_it_changes() {
     days.comes(|info| info.note.as_ref().is_some_and(|note| note.contains("sign in"))).await;
     days.world.browser.state().pages.clear();
     for hour in 15..24 {
+        // The clock must not run ahead of the looks, or some are left out.
+        let looks = days.world.browser.log().len();
         days.at(&format!("2026-12-23T{hour}:10")).await;
+        days.comes(|info| !info.routine.on || days.world.browser.log().len() > looks).await;
     }
     days.comes(|info| !info.routine.on).await;
     assert_eq!(days.runs().await.len(), 1);
