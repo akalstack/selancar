@@ -792,6 +792,28 @@ This is the main thing that should make Selancar feel special.
 | Sign in for AI | The filled field gets a short soft highlight |
 | AI is browsing | Its own pointer glides to each target, and the target highlights before the click |
 
+**Switching**, decided on 2026-12-23 after the owner saw odd movement between a page, a task's tab and its chat.
+
+Going to something that is already open is not opening it. It shows at once, finished, the way it was left. Only the highlight in the tab list glides.
+
+| From and to | What happens |
+|---|---|
+| Tab to tab, both with the same chat beside them | Only the page changes. The chat is not touched: same place, same scroll position, no fade |
+| Tab to tab, each with its own chat | Page and chat change together in one step. The panel itself does not move |
+| A tab with the panel to one without, and back | The panel is there or not, in the same step as the page. It does not slide |
+| A page with its chat to the chat in full, by choosing a tab | At once, at the same place in the chat |
+| The same by the button that makes the chat larger or smaller | The chat moves as one thing from its place to the new one. The text is laid out once, and the line being read stays in view |
+| The person opens or closes the panel | It slides, like the sidebar |
+| Window to window, or back from another app | Nothing moves |
+
+- **One step:** page, chat, address bar, tab list and input never change one after the other, and no old or empty content flashes in between.
+- **Fast switching** through many tabs shows only the last one. Nothing queues up.
+- What was typed, selected or scrolled stays with its tab and chat.
+
+**Small windows and menus**
+- They open at the size of their content, up to most of the window, and then scroll. Text is never cut through the middle, and a soft edge shows that there is more.
+- Nothing shines through or shows below the input, and no button covers words that are being read.
+
 **Rules**
 - Every animation can be interrupted and reversed from where it is.
 - **A moving answer never delays anything:** it is sent at the click or at Return, before the movement, which takes about a third of a second and less from the keyboard. If its place is out of view, or the text is long, it fades in instead. With Reduce Motion it always fades.
@@ -1024,6 +1046,14 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 - Switching profiles in the same window, by swipe, shortcut or letter, with the tint, the dot, and opening links and sites in another profile
 
 **Pass when:** the button and the list are right with no task, one and ten tasks, also with several windows and profiles, with tabs on top and with a hidden sidebar, the tab list never changes because of a task, every drag can be canceled and also done by keyboard, no tab AI opened is missing from its task, an answer moves into the chat as one thing, while AI writes no line already shown moves by even a point, from the first word to the copy button, also with steps, tables, code and a narrow panel, the live picture adds no measurable load while hidden and opens the right page, no tab opened by AI makes a sound by itself, and pictures before and after show a softer light theme with text still at 4.5:1 and Increase Contrast still clear. Switching profiles keeps every tab, typed text and running task as it was, a shortcut shows the other profile within 100 ms, a swipe can turn back at any point, no cookie, chat or history crosses over, and no page or AI can open something in another profile by itself.
+
+### Stage 4N: Switching, and nothing cut off
+Starts after Stage 4H, and before new surfaces are added in Stage 4I where possible.
+
+- Every switch in the table of section 4, looked at in films and fixed
+- Every small window, menu and list looked at with short, long and very long content
+
+**Pass when:** each switch is right from the first frame in recorded films, by click, keyboard and AI, with tabs in the sidebar and on top, in one and two windows, also when done ten times quickly; the same chat does not move by a point between two tabs that share it; and no text is cut or covered at 760 by 480 points, at a large size, and with long names in English and Indonesian.
 
 ### Stage 4I: Peek, small windows, translation, video and draft preview
 - The five features as in section 2, each with its motion from section 4
