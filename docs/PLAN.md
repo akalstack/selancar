@@ -325,6 +325,8 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
   - Still native and in Selancar's look, not a web page. The pages stand on the left with small icons, instead of one bar with all names, and the settings on the right.
   - General, Appearance and Tabs; Privacy, Passwords and Extensions; AI; Profiles and Shortcuts. **Appearance** has light or dark, themes, toolbar buttons and motion.
   - A large window gives more air, not longer lines: the settings stay in a column of at most about 760 points. Models, passwords and shortcuts may use more. In a narrow pane the list of pages becomes a menu.
+  - **Choices show themselves.** Light or dark, themes, and where the tabs are, are small pictures of the Selancar window. The buttons of the toolbar are chosen from the buttons themselves. A choice changes the browser around the settings at once, so nobody has to imagine it.
+  - **Calm rows.** A large title, small headings, and rows on the page with a fine line between them. No boxes around groups. Words for a choice, a switch for on and off, and one short line below only where the name is not enough.
   - **Search** finds every setting, and it can be changed right in the results. It uses the same list as the command bar.
   - It opens on the page used last, and changing the page is instant. Back and forward go through the pages that were open.
   - It is a tab like the others: it can stand beside a page, so a change of the look is seen at once. It is not in the history, asks no AI by itself, and a private window shows the settings of its profile.
