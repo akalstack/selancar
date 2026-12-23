@@ -102,4 +102,56 @@ import Testing
             #expect(greeting.contrast(to: greeting.under(on(color))) >= 4.5, "the greeting")
         }
     }
+
+    /// AppKit and SwiftUI work colors out on other threads while they draw.
+    @Test func `colors are right on every thread`() async throws {
+        defer { DisplayNeeds.shared.ask(for: []) }
+        let color = NSColor(Theme.quiet)
+        for (needs, expected) in [(Set<DisplayNeeds.Need>(), 0x4E5A70), ([.contrast], 0x36425A)] {
+            DisplayNeeds.shared.ask(for: needs)
+            let found = await Task.detached { () -> [Int] in
+                var found: [Int] = []
+                NSAppearance(named: .aqua)?.performAsCurrentDrawingAppearance {
+                    guard let color = color.usingColorSpace(.sRGB) else { return }
+                    found = [color.redComponent, color.greenComponent, color.blueComponent].map { Int(($0 * 255).rounded()) }
+                }
+                return found
+            }.value
+            #expect(found == [expected >> 16, expected >> 8 & 0xFF, expected & 0xFF])
+        }
+    }
+}
+
+extension AppTests {
+    @Suite struct ContrastSwitchTests {
+        /// Without this a view would keep its old color until something else changes in it.
+        @Test func `text gets stronger at once when Increase Contrast is switched on`() async throws {
+            let window = NSWindow(
+                contentRect: CGRect(x: 0, y: 0, width: 40, height: 40), styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            // As the app does it when it starts.
+            let (before, changed) = (NSApp.appearance, DisplayNeeds.shared.changed)
+            Appearance.light.apply()
+            let view = NSHostingView(rootView: Rectangle().fill(Theme.quiet).frame(width: 40, height: 40))
+            window.contentView = view
+            window.orderFrontRegardless()
+            defer {
+                DisplayNeeds.shared.ask(for: [])
+                NSApp.appearance = before
+                DisplayNeeds.shared.changed = changed
+                window.close()
+            }
+            func shown() -> CGFloat {
+                guard let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return 0 }
+                view.cacheDisplay(in: view.bounds, to: picture)
+                return picture.colorAt(x: 20, y: 20)?.usingColorSpace(.sRGB)?.redComponent ?? 0
+            }
+            try await until("the first picture") { shown() > 0 }
+            let usual = shown()
+            DisplayNeeds.shared.ask(for: [.contrast])
+            try await until("a darker text", sees: { (usual, shown()) }) { shown() < usual - 0.05 }
+            DisplayNeeds.shared.ask(for: [])
+            try await until("the usual text again", sees: { (usual, shown()) }) { abs(shown() - usual) < 0.02 }
+        }
+    }
 }

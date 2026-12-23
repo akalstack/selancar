@@ -122,7 +122,7 @@ nonisolated extension ChatEntry {
     var isQuestion: Bool { if case .question = content { true } else { false } }
     /// A question of AI that the person answered. The answer is a message like any other.
     var isAnswered: Bool {
-        if case .request(let request) = content { request.kind == .question && request.answer != nil } else { false }
+        if case .request(let request) = content { request.kind.isOfAI && request.answer != nil } else { false }
     }
     var isFromPerson: Bool { isQuestion || isAnswered }
 }

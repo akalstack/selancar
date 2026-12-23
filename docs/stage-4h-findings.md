@@ -1,6 +1,6 @@
 # Stage 4H: Tasks on the right, a calm answer, and profiles in one window
 
-What was built, what was chosen, what was measured and what was not tested. The plan is [section 2](PLAN.md): "Watch the AI, or keep browsing", "Switching profiles", and "Motion" in section 4.
+What was built, what was chosen, and what was not tested. The plan is [section 2](PLAN.md): "Watch the AI, or keep browsing", "Switching profiles", and "Motion" in section 4.
 
 ## Tasks
 
@@ -15,7 +15,7 @@ What was built, what was chosen, what was measured and what was not tested. The 
 - It is sent before the movement begins. A second message can leave while the first one moves.
 - Out of view, long text or Reduce Motion: a fade.
 - **Known limit:** the input writes with 16 points and the bubble with 14, so the words change their size on the way, as one picture.
-- Only cards with a question move their answer. Approval cards never do. Stage 4D uses the same for its cards.
+- Only cards with a question move their answer. Approval cards never do. The cards of Stage 4D use the same: a chosen option and the person's own words. Several options together have no single place to leave from, so their answer fades in.
 - A message sent while AI works waits as "Sent next", and moves there.
 
 ## A calm answer
@@ -49,3 +49,23 @@ What was built, what was chosen, what was measured and what was not tested. The 
 
 - **One new setting**, the tint of the sidebar, because the plan says that it can be turned off.
 - On Chromium each profile is an engine of its own. When a profile moves to another window, its pages move first and only then the old window is let go.
+
+## Not finished, and not tested
+
+On 2026-12-23 the owner decided to bring everything to main first and to test afterwards. The last test runs were ended, and `make test-all` was not run on this code.
+
+**Passed before the merge with Stage 4D:** the rules (260), the AI core (180), the groups `movement` (18, with the answer that stays in place, at full width and in the panel, and the moving messages) and `ai` (23), and the contrast test with the tint of every profile color. After that merge everything was only compiled, with the tests, and linted.
+
+**Known to fail:**
+- `OpenTaskTests/the task lists a silent tab with the usual mark, which turns the sound on` ends the whole test process with signal 11. It leaves no crash report, and a handler in the test could not run either, so the stack is probably full: something calls itself without end. It happens while the test reads the opened list of a task's tabs as VoiceOver does. **It is not known whether the app does this with VoiceOver on.** Find that first. A handler with a stack of its own (`sigaltstack`) should show the place
+- The tests that come after it in the group `window` did not run because of it
+
+**Never run:**
+- `ProfileSwitchTests`: all 12, so nothing about switching profiles has passed a test, also not the 100 ms. It was only looked at and filmed, in WebKit
+- The two last tests of `OpenTaskTests` (sound), and "Open in Full and Show page lead back and forth" since its count was corrected
+- The cards of Stage 4D with the moving answer. `PersonTests` and `AccessibilityTests` read those cards
+- Moving a profile with Chromium pages to another window (`BrowserStore.attach`), and everything else here with Chromium
+
+**Never measured:** `make bench` and `make idle` before and after, and the load of the hidden live picture. The screen was locked.
+
+**Missing from Stage 4H:** what waits for Chromium's bridge, see [what is deferred](DEFERRED.md#stage-4h).

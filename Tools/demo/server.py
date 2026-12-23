@@ -162,6 +162,33 @@ TALL = f"""<!doctype html><meta charset=utf-8><title>Long story</title><style>
 <script>if (location.hash == '#down') scrollTo(0, 3000)</script>"""
 
 
+# Repeats what is typed, as many real pages do: beside the field, in the title, and in the address of the next page.
+ACCOUNT = """<!doctype html><meta charset=utf-8><title>Account</title>""" + STYLE + """<h1>Your account</h1>
+<form action="/account/in"><p><label>Email <input name=email></label></p><p><label>Password <input name=password type=password></label></p>
+<p><label>Message <textarea name=message></textarea></label></p>
+<p><label>Plan <select name=plan><option>Free<option>Family</select></label></p><button>Next</button></form>
+<h2 id=echo style="font-size:34px"></h2>
+<script>document.querySelector('form').addEventListener('input', () => {
+  const said = document.querySelector('[name=email]').value + ' ' + document.querySelector('[name=message]').value;
+  echo.textContent = said; document.title = 'Account of ' + said;
+})</script>"""
+
+
+def account(query):
+    from html import escape
+    from urllib.parse import parse_qs, quote
+    said = {k: v[0] for k, v in parse_qs(query).items()}
+    email, message = said.get("email", ""), said.get("message", "")
+    return f"""<!doctype html><meta charset=utf-8><title>Hello {escape(email)}</title>{STYLE}
+<h1 style="font-size:34px">Hello {escape(email)}</h1><p>You wrote: {escape(message)}</p><input aria-label=Contact value="{escape(email)}">
+<p>Your plan is ready.</p><a href="/page/2?for={quote(email)}">Go on</a>"""
+
+
+BROKEN = """<!doctype html><meta charset=utf-8><title>Broken shop</title>""" + STYLE + """<h1>Broken shop</h1>
+<p>Nothing here works.</p><img src="/nothing.png" alt="A board"><script src="/nothing.js"></script>
+<script>fetch('/nothing.json'); undefinedShop.open()</script>"""
+
+
 def login(password="", form=""):
     """Signing in with made-up names. The styles hide a field or the whole form."""
     return f"""<!doctype html><meta charset=utf-8><title>Sign in</title>{STYLE}<h1>Sign in</h1>
@@ -220,6 +247,12 @@ class Handler(BaseHTTPRequestHandler):
                       f"<iframe width=500 height=400 src='http://tides.localhost:{port}/login'></iframe>")
         elif path in MORE:
             self.send(MORE[path], "session=1; HttpOnly" if path == "/mail" else None)
+        elif path == "/account":
+            self.send(ACCOUNT)
+        elif path == "/account/in":
+            self.send(account(self.path.partition("?")[2]))
+        elif path == "/broken":
+            self.send(BROKEN)
         elif path == "/links":
             self.send(LINKS)
         elif path == "/tall":

@@ -213,11 +213,12 @@ private struct EntryView: View, Equatable {
                 register: { reading.texts[entry.id] = Reading.Weak(view: $0) },
                 open: { shell.openFromChat($0) })
         case .request(let request):
-            RequestCard(request: request, flights: shell.flights, key: FlightKey(chat: chat.id, entry: entry.id)) {
-                answer, place in
-                if request.kind == .question { shell.stage?.sendChosen(answer, from: place, entry: entry.id) }
-                chats.answer(answer, for: chat.id)
-            }
+            RequestCard(
+                request: request, actions: chats.actions(of: request, in: chat.id, entry: entry.id, shell),
+                landing: CardLanding(flights: shell.flights, key: FlightKey(chat: chat.id, entry: entry.id)))
+        case .table(let table):
+            ResultTableView(
+                table: table, open: { shell.openFromChat($0) }, copy: { shell.copy(table) }, save: { shell.save(table) })
         case .done(let action): ActionRow(action: action)
         case .problem(let text): ProblemRow(text: text)
         case .stopped:
@@ -233,6 +234,17 @@ private struct EntryView: View, Equatable {
         case .change(let change):
             ChangeRow(change: change) { chats.core?.undo(change.step, in: chat.id) }
         case .notice(let text): Text(text).font(.system(size: 12)).foregroundStyle(Theme.quiet)
+        case .usedNote(let path):
+            Button {
+                chats.core?.openNote(path)
+            } label: {
+                Label("Read the note \(path)", systemImage: "note.text").font(.system(size: 13)).foregroundStyle(Theme.quiet)
+                    .lineLimit(2).contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle(scale: 0.985)).help("Open the note")
+        case .usedSkill(let text):
+            Label(text, systemImage: BrowserCommand.showSkills.symbol).font(.system(size: 13)).foregroundStyle(Theme.quiet)
+                .lineLimit(2).accessibilityElement(children: .combine)
         }
     }
 }
@@ -276,6 +288,13 @@ private struct QuestionRow: View {
                 } else {
                     buttons
                 }
+            }
+            if let skill = entry.skill {
+                Label(skill, systemImage: BrowserCommand.showSkills.symbol).font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.accent).lineLimit(2)
+                    .padding(.horizontal, 12).padding(.vertical, 7)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.bubble))
+                    .accessibilityElement(children: .ignore).accessibilityLabel("With the skill \(skill)")
             }
             let with = entry.sharedTabs + entry.files
             if !with.isEmpty {
@@ -529,22 +548,25 @@ struct ChatSuggestions: View {
                 }
             }
             if chats.core != nil, shell.view == .page, shell.input?.includesPage == true {
-                let prompts = Array(shell.offeredPrompts.prefix(6))
-                if !prompts.isEmpty {
-                    section(prompts.first?.app ?? "Saved prompts", isDemo: false) {
-                        ForEach(prompts) { prompt in
-                            SuggestionRow(symbol: "arrow.turn.down.right", title: prompt.title) {
-                                shell.run(prompt, from: .pointer)
+                // Those for this site come first, so one glance is enough. All of them are behind "/".
+                let skills = Array(shell.offeredSkills.prefix(5))
+                if !skills.isEmpty {
+                    section("Skills", isDemo: false) {
+                        ForEach(skills) { skill in
+                            SuggestionRow(symbol: BrowserCommand.showSkills.symbol, title: skill.title) {
+                                shell.use(skill, from: .pointer)
                             }
-                            .help(prompt.text)
+                            .help(skill.about)
                         }
                     }
                 }
-                section("This page", isDemo: false) {
+                // With a skill for it, asking the same twice helps nobody.
+                if !skills.contains(where: { $0.title == "Summarize this page" }) {
                     let general = ["Summarize this page", "What are the key points?", "Explain it in simple words"]
-                    ForEach(prompts.isEmpty ? general : Array(general.prefix(1)), id: \.self) {
-                        question in
-                        SuggestionRow(symbol: "arrow.turn.down.right", title: question) { shell.ask(question) }
+                    section("This page", isDemo: false) {
+                        ForEach(skills.isEmpty ? general : Array(general.prefix(1)), id: \.self) { question in
+                            SuggestionRow(symbol: "arrow.turn.down.right", title: question) { shell.ask(question) }
+                        }
                     }
                 }
             }

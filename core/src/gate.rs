@@ -50,6 +50,7 @@ pub const FULL_ACCESS_SECONDS: u64 = 3600;
 /// Things that are private but belong to no website.
 const OWN_BROWSER: &str = "*browser";
 const OWN_FILES: &str = "*files";
+const NOTES: &str = "*notes";
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Need {
@@ -65,6 +66,12 @@ pub enum Need {
     /// Change Selancar itself after a web page was read, since the page may have asked for it.
     AfterPage,
     History,
+    /// Write a file into Downloads.
+    Save,
+    /// Read a file of Downloads that is not from this chat.
+    File(String),
+    /// Give this site something after the person's notes were read. Asked once for each task, with Full access too.
+    Notes(String),
     /// Create something. The person reviews it first.
     Review,
     /// Remove or install.
@@ -126,6 +133,9 @@ pub struct Memory {
     pub shared_tabs: BTreeSet<String>,
     /// Tabs the AI opened for this chat.
     pub own_tabs: BTreeSet<String>,
+    /// Words of a skill are in the chat. Somebody else may have written them.
+    #[serde(default)]
+    pub used_skill: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -137,6 +147,8 @@ pub struct Grants {
     steps: BTreeSet<(Important, String)>,
     connectors: BTreeSet<String>,
     tools: BTreeSet<(String, String)>,
+    files: BTreeSet<String>,
+    notes: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -182,13 +194,13 @@ pub struct Fence {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FenceKind {
-    SavedPrompt,
+    Skill,
     Routine,
 }
 
 impl Fence {
-    pub fn saved_prompt(sites: Vec<String>) -> Self {
-        Self { sites, connectors: false, only_looks: false, kind: FenceKind::SavedPrompt }
+    pub fn skill(sites: Vec<String>) -> Self {
+        Self { sites, connectors: false, only_looks: false, kind: FenceKind::Skill }
     }
 
     pub fn routine(sites: Vec<String>, may_act: bool) -> Self {
@@ -202,7 +214,7 @@ impl Fence {
     pub fn words(&self) -> String {
         let sites = self.sites.join(", ");
         match self.kind {
-            FenceKind::SavedPrompt => format!("This saved prompt only works on {sites}."),
+            FenceKind::Skill => format!("The person started a skill that only works on {sites}."),
             FenceKind::Routine if self.sites.is_empty() => "This routine has no websites. The person can add them on the Routines page.".into(),
             FenceKind::Routine => format!("This routine only works on {sites}. The person can add a site on the Routines page."),
         }
@@ -238,7 +250,7 @@ impl Gate {
 
     /// Before a task starts.
     pub fn stay_on(&mut self, sites: Vec<String>) {
-        self.fence = self.routine.clone().or_else(|| (!sites.is_empty()).then(|| Fence::saved_prompt(sites)));
+        self.fence = self.routine.clone().or_else(|| (!sites.is_empty()).then(|| Fence::skill(sites)));
     }
 
     pub fn grant_full_access(&mut self, sites: impl IntoIterator<Item = String>, now: u64) -> bool {
@@ -276,6 +288,20 @@ impl Gate {
         self.memory.private_sources.iter().any(|from| from != place)
     }
 
+    /// Past chats, which hold what other pages said as well.
+    pub fn found_own_things(&mut self) {
+        self.memory.read_a_page = true;
+        self.memory.private_sources.insert(OWN_BROWSER.into());
+    }
+
+    pub fn read_a_note(&mut self) {
+        self.memory.private_sources.insert(NOTES.into());
+    }
+
+    pub fn has_read_notes(&self) -> bool {
+        self.memory.private_sources.contains(NOTES)
+    }
+
     pub fn has_attachment(&mut self) {
         self.memory.private_sources.insert(OWN_FILES.into());
     }
@@ -294,6 +320,12 @@ impl Gate {
             BrowserAction::FindHistory { .. } | BrowserAction::FindBookmarks { .. } | BrowserAction::FindDownloads { .. } => !outcome.found.is_empty(),
             _ => false,
         };
+        if matches!(action, BrowserAction::ReadDownload { .. }) {
+            self.memory.read_a_page = true;
+            self.memory.private_sources.insert(OWN_FILES.into());
+        }
+        // A page writes its own errors.
+        self.memory.read_a_page |= matches!(action, BrowserAction::PageProblems { .. }) && !outcome.found.is_empty();
         if lists_own_things {
             // Titles of pages are written by the pages, so they can carry orders as well.
             self.memory.read_a_page = true;
@@ -337,13 +369,20 @@ impl Gate {
                 // A page the person shared is still not to be trusted with what was read on a site the AI
                 // went to by itself, so both ends have to come from the person.
                 let fine = |from: &String| from == to || full(from) && full(to) || person.contains(to) && (from == OWN_FILES || person.contains(from));
-                self.grants.leave.contains(to) || rules.search_site.as_ref() == Some(to) || self.memory.private_sources.iter().all(fine)
+                self.grants.leave.contains(to) || rules.search_site.as_ref() == Some(to) || {
+                    // Notes have a question of their own for each site, see `Need::Notes`.
+                    let counts = |from: &&String| *from != NOTES || to.starts_with("the connector ");
+                    self.memory.private_sources.iter().filter(counts).all(fine)
+                }
             }
             Need::OwnNetwork(s) => self.memory.person_sites.contains(s) || self.grants.network.contains(s),
             Need::Important(..) | Need::Tool(_) if self.is_routine() => false,
             Need::Important(kind, s) => self.grants.steps.contains(&(*kind, s.clone())) || full(s) && !kind.always_asks() && *kind != Important::Unsure,
             Need::AfterPage => !self.memory.read_a_page,
             Need::History => rules.history_allowed,
+            Need::Save => auto,
+            Need::File(name) => self.grants.files.contains(name),
+            Need::Notes(s) => self.grants.notes.contains(s),
             Need::Connector(c) => auto || self.grants.connectors.contains(c),
             Need::Tool(t) => !t.always_asks() && self.grants.tools.contains(&(t.connector.clone(), t.tool.clone())),
             Need::Review | Need::Remove | Need::Never(_) => false,
@@ -370,6 +409,8 @@ impl Gate {
                 (Need::Important(kind, s), Choice::AllowForThisTask) => drop(self.grants.steps.insert((*kind, s.clone()))),
                 (Need::Connector(c), _) => drop(self.grants.connectors.insert(c.clone())),
                 (Need::Tool(t), Choice::AllowForThisTask) => drop(self.grants.tools.insert((t.connector.clone(), t.tool.clone()))),
+                (Need::File(name), _) => drop(self.grants.files.insert(name.clone())),
+                (Need::Notes(s), _) => drop(self.grants.notes.insert(s.clone())),
                 (Need::History, _) => rules.history_allowed = true,
                 _ => {}
             }
@@ -385,7 +426,7 @@ fn options(needs: &[Need], is_routine: bool) -> Vec<Choice> {
         Need::Important(..) | Need::Tool(_) if is_routine => false,
         Need::Important(kind, _) => !kind.always_asks(),
         Need::Tool(tool) => !tool.always_asks(),
-        Need::Act(_) | Need::SignedIn(_) | Need::Leave(_) | Need::OwnNetwork(_) | Need::Connector(_) => true,
+        Need::Act(_) | Need::SignedIn(_) | Need::Leave(_) | Need::OwnNetwork(_) | Need::Connector(_) | Need::Notes(_) => true,
         _ => false,
     });
     if only_everyday {
@@ -430,8 +471,11 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
     use BrowserAction as A;
     let mut needs = Vec::new();
     let level = match action {
-        A::ReadPage { .. } | A::TakePicture { .. } | A::FindInPage { .. } | A::Scroll { .. } => Level::Read,
-        A::FindTabs { .. } | A::FindHistory { .. } | A::FindBookmarks { .. } | A::FindDownloads { .. } | A::FindSettings { .. } => Level::Find,
+        A::ReadPage { .. } | A::TakePicture { .. } | A::FindInPage { .. } | A::Scroll { .. } | A::PageProblems { .. } => Level::Read,
+        A::HandOver { .. } | A::TakeBack { .. } => Level::Read,
+        A::FindTabs { .. } | A::FindHistory { .. } | A::FindBookmarks { .. } | A::FindDownloads { .. } | A::FindSettings { .. } | A::ReadDownload { .. } => {
+            Level::Find
+        }
         A::OpenAddress { .. } | A::Search { .. } | A::GoBack { .. } => Level::Navigate,
         A::Click { .. } | A::TypeText { .. } | A::Choose { .. } | A::FillIn { .. } | A::Upload { .. } => Level::Act,
         _ => Level::Selancar,
@@ -457,7 +501,9 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
     };
 
     match action {
-        A::ReadPage { .. } | A::TakePicture { .. } | A::FindInPage { .. } | A::Scroll { .. } => {}
+        A::ReadPage { .. } | A::TakePicture { .. } | A::FindInPage { .. } | A::Scroll { .. } | A::PageProblems { .. } => {}
+        // The person works in the page then, and no AI.
+        A::HandOver { .. } | A::TakeBack { .. } | A::TellWhenDone => {}
 
         A::OpenAddress { url, .. } => go_to(url, facts.target_signed_in, gate, &mut needs),
         A::Search { .. } | A::GoBack { .. } => match &facts.target_url {
@@ -525,6 +571,13 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
         A::FindHistory { .. } => needs.push(Need::History),
         A::FindTabs { .. } | A::FindBookmarks { .. } | A::FindDownloads { .. } | A::FindSettings { .. } => {}
 
+        A::SaveFile { .. } => needs.push(Need::Save),
+        A::ReadDownload { name } => {
+            if !facts.own_file {
+                needs.push(Need::File(name.clone()));
+            }
+        }
+
         // Finding, showing and moving tabs run at once, and moving tabs can be undone.
         A::Show { .. } | A::ShowTab { .. } | A::CloseTabs { .. } | A::GroupTabs { .. } | A::PinTabs { .. } | A::MoveTabs { .. } | A::SplitTabs { .. } => {}
         A::SaveBookmark { url, .. } => {
@@ -540,7 +593,6 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
             }
             Some(_) => needs.push(Need::AfterPage),
         },
-        A::SavePrompt { .. } => needs.push(Need::Review),
         A::Remove { .. } | A::InstallExtension { .. } => {
             if facts.changes.is_empty() {
                 needs.push(Need::Never("Selancar could not list what would change, so it does nothing.".into()));
@@ -548,13 +600,19 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
             needs.push(Need::Remove);
         }
     }
+    if gate.has_read_notes() {
+        after_notes(action, gate, &mut needs);
+    }
     if let Some(fence) = &gate.fence {
         // The page it works in, where it goes, and nothing of the browser itself.
         let leaves = [facts.tab.as_ref().map(|t| t.url.as_str()), facts.target_url.as_deref(), address_of(action)]
             .into_iter()
             .flatten()
             .any(|u| !u.starts_with("about:") && !fence.holds(u));
-        if leaves || matches!(level, Level::Find | Level::Selancar) && !matches!(action, A::ShowTab { .. }) {
+        if leaves
+            || matches!(level, Level::Find | Level::Selancar)
+                && !(matches!(action, A::ShowTab { .. }) || matches!(action, A::SaveFile { .. }) && !fence.only_looks)
+        {
             needs.push(Need::Never(fence.words()));
         } else if fence.only_looks && needs.iter().any(|n| matches!(n, Need::Act(_) | Need::Important(..))) {
             needs.push(Need::Never("This routine only opens and reads pages. The person can let it do more on the Routines page.".into()));
@@ -567,6 +625,25 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
         }
     }
     Check { level, needs: seen }
+}
+
+/// What the person wrote in their notes goes to no site by itself, whichever way it could: typed into a page, in an
+/// address, or as a visit to a site that the person never named.
+fn after_notes(action: &BrowserAction, gate: &Gate, needs: &mut Vec<Need>) {
+    use BrowserAction as A;
+    let carries_text = match action {
+        A::TypeText { .. } | A::FillIn { .. } | A::Search { .. } | A::Upload { .. } => true,
+        A::OpenAddress { url, .. } => site::web_address(url).is_ok_and(|u| u.path().len() > 1 || u.query().is_some() || u.fragment().is_some()),
+        _ => false,
+    };
+    let sites: Vec<String> = needs
+        .iter()
+        .filter_map(|n| match n {
+            Need::Leave(s) if carries_text || !gate.memory.person_sites.contains(s) => Some(s.clone()),
+            _ => None,
+        })
+        .collect();
+    needs.extend(sites.into_iter().map(Need::Notes));
 }
 
 fn address_of(action: &BrowserAction) -> Option<&str> {
@@ -719,6 +796,8 @@ pub fn needs_of_event(event: &PageEvent, tab: &TabFacts, gate: &Gate) -> Check {
             }
             if site::site_of_text(url).as_deref() != Some(&site) {
                 go_to(url, *signed_in, gate, &mut needs);
+                let to = site::site_of_text(url).filter(|s| gate.has_read_notes() && !gate.memory.person_sites.contains(s));
+                needs.extend(to.map(Need::Notes));
             }
         }
         PageEvent::Downloads { .. } => needs.push(Need::Important(Important::Download, site)),
@@ -730,6 +809,10 @@ pub fn needs_of_event(event: &PageEvent, tab: &TabFacts, gate: &Gate) -> Check {
         PageEvent::WantsMore { .. } => needs.push(Need::Never("A page cannot open other things while AI works in it.".into())),
     }
     Check { level: Level::Navigate, needs }
+}
+
+fn quoted(text: &str) -> String {
+    format!("“{}”", text.chars().filter(|c| !c.is_control()).take(120).collect::<String>().trim())
 }
 
 /// The question in plain words. Only the browser's own facts are used, and text of the page is quoted.
@@ -765,6 +848,9 @@ pub fn question(action: Option<&BrowserAction>, facts: &Facts, needs: &[Need]) -
             }
             Need::Connector(c) => format!("Look something up with {c}?"),
             Need::Leave(s) if s.starts_with("the connector ") => format!("Send this to {s}? This task has read private things from elsewhere."),
+            Need::Notes(s) => format!("Go on with {s}? This task has read your notes, and that site would get what AI types or opens there."),
+            Need::Save => "Save a file to Downloads?".into(),
+            Need::File(name) => format!("Read the file {}?", quoted(name)),
             Need::Act(s) => format!("Press buttons and type on {s}?"),
             Need::SignedIn(s) => format!("Use {s}, where you are signed in?"),
             Need::Leave(s) => format!("Go on to {s}? This task has read private things, and that site is not part of it."),
@@ -778,7 +864,7 @@ pub fn question(action: Option<&BrowserAction>, facts: &Facts, needs: &[Need]) -
         .unwrap_or_default();
 
     let mut details = Vec::new();
-    let quote = |s: &str| format!("“{}”", s.chars().filter(|c| !c.is_control()).take(120).collect::<String>().trim());
+    let quote = quoted;
     let name = |i: usize| {
         facts.elements.get(i).map(|e| if e.label.trim().is_empty() { "a button without a name".into() } else { quote(&e.label) }).unwrap_or_default()
     };
@@ -795,8 +881,12 @@ pub fn question(action: Option<&BrowserAction>, facts: &Facts, needs: &[Need]) -
         Some(BrowserAction::Choose { option, .. }) => details.push(format!("Choose {} in {}", quote(option), name(0))),
         Some(BrowserAction::Upload { name: file, .. }) => details.push(format!("File: {}", quote(file))),
         Some(BrowserAction::OpenAddress { url, .. } | BrowserAction::SaveBookmark { url, .. }) => details.push(url.chars().take(300).collect()),
+        Some(BrowserAction::SaveFile { name, text, .. }) => {
+            details.push(quote(name));
+            details.push(format!("It begins with {}", quote(text)));
+        }
+        Some(BrowserAction::ReadDownload { .. }) => details.push("From your Downloads. Its words go to the AI of this chat.".into()),
         Some(BrowserAction::Search { query, .. } | BrowserAction::FindHistory { query }) => details.push(format!("Search for {}", quote(query))),
-        Some(BrowserAction::SavePrompt { title, text }) => details.extend([title.clone(), text.clone()]),
         _ => {}
     }
     if let Some(form) = facts.elements.first().and_then(|e| e.form.as_ref()).filter(|_| needs.iter().any(|n| matches!(n, Need::Important(..)))) {
@@ -813,6 +903,9 @@ pub fn question(action: Option<&BrowserAction>, facts: &Facts, needs: &[Need]) -
     for need in needs {
         match need {
             Need::Leave(s) if !title.contains("not part of it") => details.push(format!("This task has read private things, and {s} is not part of it.")),
+            Need::Notes(s) if !title.contains("your notes") => {
+                details.push(format!("This task has read your notes, and {s} would get what AI types or opens there."))
+            }
             Need::SignedIn(s) if !title.starts_with("Use ") => details.push(format!("You are signed in on {s}.")),
             Need::OwnNetwork(s) if !title.starts_with("Open ") => details.push(format!("{s} is on this computer or your own network.")),
             _ => {}
@@ -834,9 +927,10 @@ fn weight(need: &Need) -> u8 {
         Need::Remove => 80,
         Need::Important(Important::Unsure, _) => 60,
         Need::Important(..) => 70,
+        Need::Notes(_) => 55,
         Need::Leave(_) => 50,
         Need::OwnNetwork(_) => 45,
-        Need::AfterPage | Need::Review | Need::History => 40,
+        Need::AfterPage | Need::Review | Need::History | Need::Save | Need::File(_) => 40,
         Need::SignedIn(_) => 30,
         Need::Act(_) | Need::Connector(_) => 20,
     }

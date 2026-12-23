@@ -48,6 +48,10 @@ pub enum When {
     Every {
         minutes: u32,
     },
+    /// One time, in seconds since 1970.
+    Once {
+        at: u64,
+    },
     /// Looks at a page without AI, and runs only when it changed. With `words`, only lines with one of them count.
     PageChange {
         url: String,
@@ -76,7 +80,7 @@ const LATE: u64 = 600;
 /// Zones lie at most 26 hours apart. Anything further ahead was a wrong clock.
 const FURTHEST: i64 = 26;
 
-fn wall(now: u64, zone: &TimeZone) -> DateTime {
+pub fn wall(now: u64, zone: &TimeZone) -> DateTime {
     zone.to_datetime(Timestamp::from_second(now as i64).unwrap_or(Timestamp::UNIX_EPOCH))
 }
 
@@ -105,6 +109,7 @@ pub fn repair(progress: &mut Progress, now: u64, zone: &TimeZone) {
 pub fn due(when: &When, progress: &Progress, now: u64, zone: &TimeZone) -> Option<Due> {
     match when {
         When::Click => None,
+        When::Once { at } => (now >= *at && progress.at < *at).then(|| Due { progress: Progress { wall: progress.wall, at: now }, late: now > at + LATE }),
         When::Days { days, at } => {
             let here = wall(now, zone);
             let found = (0..8).filter_map(|back| slot(here.date().checked_sub(back.days()).ok()?, days, *at)).find(|s| *s <= here)?;
@@ -125,6 +130,7 @@ pub fn due(when: &When, progress: &Progress, now: u64, zone: &TimeZone) -> Optio
 pub fn next(when: &When, progress: &Progress, now: u64, zone: &TimeZone) -> Option<u64> {
     match when {
         When::Click => None,
+        When::Once { at } => (progress.at < *at).then_some(*at),
         When::Days { days, at } => {
             let here = wall(now, zone);
             let after = progress.wall.map_or(here, |w| w.max(here));

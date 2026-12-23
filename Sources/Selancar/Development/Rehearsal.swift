@@ -1,4 +1,5 @@
 import AppKit
+import SelancarAI
 import SelancarCore
 import SelancarEngine
 import SwiftUI
@@ -100,8 +101,16 @@ enum Rehearsal {
                 shell.store.load(url, in: id)
             }
         case "ask": shell.ask(value)
-        // A saved prompt for the page in view, or for every page: "prompt:Weekly report"
-        case "prompt": shell.prompts.add(title: value, text: value, sites: [])
+        // A skill for every page: "skill:Weekly report"
+        case "skill":
+            _ = await shell.skills?.save(Skills.Draft(text: SkillText(value, about: "Use it for \(value).", text: value)))
+        case "use": if let skill = shell.offeredSkills.first(where: { $0.name == value }) { shell.use(skill, from: .pointer) }
+        case "skills": shell.showSkills()
+        case "chooseSkill": shell.skills?.chosenID = shell.skills?.all.first { $0.name == value }?.id
+        case "editSkill":
+            if let skill = shell.skills?.chosen { shell.skills?.draft = Skills.Draft(skill: skill, text: skill.skill) }
+        case "readSkill": shell.skills?.open(URL(filePath: value))
+        case "gallery": shell.showGallery()
         case "action": shell.read(action: URL(filePath: value))
         case "list":
             let kinds: [String: PickerModel.Kind] = [
@@ -141,6 +150,10 @@ enum Rehearsal {
             }
         // What the person answers on a card, by the words on the button.
         case "answer": if let chat = shell.chat { shell.chats?.answer(value, for: chat.id) }
+        // The person's turn is over: "turn:done" or "turn:no".
+        case "turn": if let chat = shell.chat { shell.chats?.core?.turnDone(value == "done", for: chat.id) }
+        case "remember": _ = await shell.center?.memory.add(value)
+        case "notes": await shell.center?.memory.setNotes(NotesFolder(path: value, maySave: true))
         // Chats that are only made up: "chats:working,working,asks,news,past"
         case "chats":
             for (index, kind) in value.split(separator: ",").enumerated() { pretend(String(kind), index, shell) }
@@ -153,6 +166,8 @@ enum Rehearsal {
             chats.setPlace(tab, of: id)
             shell.openChat(id, from: .pointer)
         case "button": shell.pressAssistantButton()
+        // The chat of the page in view, whatever the panel shows now.
+        case "beside": shell.showPagePanel(from: .pointer)
         case "openTask":
             if let task = shell.chats?.tasks.first(where: { $0.title == value }) { shell.openChat(task.id, from: .pointer) }
         // Over a row of the list of tasks, counted from its top.

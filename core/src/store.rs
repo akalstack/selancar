@@ -40,6 +40,9 @@ pub struct OfRoutine {
     pub id: String,
     pub sites: Vec<String>,
     pub may_act: bool,
+    /// Whether it may read the person's notes.
+    #[serde(default)]
+    pub notes: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -55,6 +58,15 @@ pub struct Summary {
 pub struct Settings {
     pub rules: Rules,
     pub connectors: Vec<Connector>,
+    /// The person's own notes, which AI may read.
+    pub notes: Option<NotesFolder>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct NotesFolder {
+    pub path: String,
+    /// AI may suggest to write a note. The person still sees each one first.
+    pub may_save: bool,
 }
 
 /// What all profiles share.
@@ -67,6 +79,8 @@ pub struct CommonSettings {
     pub routines_on: bool,
     /// The person holds all routines back for a while. One they start by hand still runs.
     pub routines_paused: bool,
+    /// AI may remember things about the person.
+    pub memory_on: bool,
     pub default_ai: Option<AiChoice>,
     pub default_mode: Mode,
     pub search_site: Option<String>,
@@ -85,6 +99,7 @@ impl Default for CommonSettings {
             connectors_on: true,
             routines_on: true,
             routines_paused: false,
+            memory_on: true,
             default_mode: Mode::Auto,
             search_site: None,
             apis: vec![],
@@ -196,6 +211,10 @@ impl Store {
         write_json(&dir.join("summary.json"), &summary)
     }
 
+    pub fn folder(&self) -> &Path {
+        &self.root
+    }
+
     pub fn load(&self, id: &str) -> io::Result<Record> {
         read_json(&self.chat_dir(id)?.join("chat.json"))
     }
@@ -262,7 +281,7 @@ pub fn write_json<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
 }
 
 /// Writes next to the file first, so a crash leaves the old one whole.
-fn write_file(path: &Path, data: &[u8]) -> io::Result<()> {
+pub fn write_file(path: &Path, data: &[u8]) -> io::Result<()> {
     let next = path.with_extension(format!("new-{}", crate::random_id(4)));
     let result = (|| {
         let mut options = fs::OpenOptions::new();

@@ -94,7 +94,7 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
                 command(name, in: menu)
             }
             menu.addItem(.separator())
-            for name in [BrowserCommand.back, .forward, .reload] { command(name, in: menu) }
+            for name in [BrowserCommand.back, .forward, .reload, .pageProblems] { command(name, in: menu) }
             menu.addItem(.separator())
             for name in [BrowserCommand.zoomIn, .zoomOut, .actualSize] { command(name, in: menu) }
             menu.addItem(.separator())
@@ -105,6 +105,8 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             command(.toggleBookmark, in: menu)
             menu.addItem(.separator())
             for name in [BrowserCommand.showBookmarks, .showHistory, .showDownloads] { command(name, in: menu) }
+            // Without AI only when there are macros for it.
+            if shell.gallerySkills != nil { command(.showGallery, in: menu) }
             menu.addItem(.separator())
             command(.clearSiteData, "Clear Data of This Site…", in: menu)
         }
@@ -120,6 +122,10 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
                 if shell.hasRoutines {
                     menu.addItem(.separator())
                     for name in [BrowserCommand.showRoutines, .newRoutine, .routineFromChat] { command(name, in: menu) }
+                }
+                if shell.skills != nil {
+                    menu.addItem(.separator())
+                    for name in [BrowserCommand.showSkills, .newSkill, .skillFromChat] { command(name, in: menu) }
                 }
                 menu.addItem(.separator())
                 let recent = NSMenu(title: "Recent Chats")

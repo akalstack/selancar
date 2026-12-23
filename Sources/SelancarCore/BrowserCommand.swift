@@ -9,11 +9,12 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     case newWindow, newPrivateWindow, closeWindow, toggleFullScreen
     case toggleBookmark, showBookmarks, showHistory, showDownloads
     case find, findNext, findPrevious, zoomIn, zoomOut, actualSize, printPage
-    case moveToNewWindow, sleepTab, sleepOtherTabs, clearSiteData, clearData, importData, checkUpdates
+    case moveToNewWindow, sleepTab, sleepOtherTabs, pageProblems, clearSiteData, clearData, importData, checkUpdates
     case settings, setup
     case toggleAssistant, showTasks, toggleFullChat, newChat, stopAnswer, explainSelection, rewriteSelection
     case widenPanel, narrowPanel
     case showRoutines, newRoutine, routineFromChat
+    case showSkills, newSkill, skillFromChat, showGallery
     case profile1, profile2, profile3, profile4, profile5, profile6, profile7, profile8, profile9
 
     /// The profiles in their order.
@@ -91,6 +92,8 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .moveToNewWindow: ("Move Tab to New Window", "macwindow.on.rectangle", nil, "detach separate")
         case .sleepTab: ("Sleep Tab", "moon", nil, "memory unload suspend")
         case .sleepOtherTabs: ("Sleep Other Tabs", "moon.zzz", nil, "memory unload suspend free")
+        case .pageProblems:
+            ("What Is Wrong with This Page…", "stethoscope", nil, "error broken problem fix not working load console network")
         case .clearSiteData: ("Clear Data of This Site", "eraser", nil, "cookies storage delete sign out")
         case .clearData:
             ("Clear Browsing Data…", "trash", Shortcut("delete", [.shift, .command]), "history cookies delete privacy")
@@ -119,6 +122,10 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .showRoutines: ("Show Routines", "clock.arrow.circlepath", nil, "ai schedule automation repeat past runs")
         case .newRoutine: ("New Routine…", "clock.badge.checkmark", nil, "ai schedule automation repeat every day watch page")
         case .routineFromChat: ("Make a Routine of This Chat…", "repeat", nil, "ai schedule automation repeat task")
+        case .showSkills: ("Show Skills", "text.book.closed", nil, "ai prompts instructions saved actions")
+        case .newSkill: ("New Skill…", "text.badge.plus", nil, "ai prompt instructions add")
+        case .skillFromChat: ("Make a Skill of This Chat…", "text.append", nil, "ai prompt instructions save")
+        case .showGallery: ("Show Gallery", "square.grid.2x2", nil, "skills macros connectors add find store")
         case .profile1, .profile2, .profile3, .profile4, .profile5, .profile6, .profile7, .profile8, .profile9:
             (
                 "Switch to Profile \(profileNumber! + 1)", "\(profileNumber! + 1).circle",
@@ -138,7 +145,10 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     /// The AI it belongs to. With that turned off, the command does not exist.
     public var feature: AIFeature? {
         switch self {
-        case .toggleAssistant, .showTasks, .widenPanel, .narrowPanel, .toggleFullChat, .newChat, .stopAnswer: .chat
+        case .toggleAssistant, .showTasks, .widenPanel, .narrowPanel, .toggleFullChat, .newChat, .stopAnswer, .showSkills,
+            .newSkill,
+            .skillFromChat:
+            .chat
         case .explainSelection, .rewriteSelection: .writing
         case .tidyTabs: .tidy
         case .showRoutines, .newRoutine, .routineFromChat: .routines
@@ -164,7 +174,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
             .split
         case .openAddress, .back, .forward, .reload, .copyAddress, .toggleBookmark, .find, .findNext, .findPrevious, .zoomIn,
             .zoomOut,
-            .actualSize, .printPage, .clearSiteData:
+            .actualSize, .printPage, .clearSiteData, .pageProblems:
             .page
         case .showBookmarks, .showHistory, .showDownloads, .clearData, .importData: .library
         case .newWindow, .newPrivateWindow, .closeWindow, .toggleFullScreen, .openCommands, .toggleSidebar, .switchSidebarSide,
@@ -174,7 +184,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
             .window
         case .toggleAssistant, .showTasks, .widenPanel, .narrowPanel, .toggleFullChat, .newChat, .stopAnswer,
             .explainSelection, .rewriteSelection,
-            .showRoutines, .newRoutine, .routineFromChat:
+            .showRoutines, .newRoutine, .routineFromChat, .showSkills, .newSkill, .skillFromChat, .showGallery:
             .chat
         }
     }

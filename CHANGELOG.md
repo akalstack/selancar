@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+Stage 4D: skills, the Gallery, and more tools for AI and people.
+
+- **Skills** tell AI how to do a kind of task. Type / or name one, start it from a pinned App, or let AI find the right one. A line in the chat says which skill was used
+- Make a skill by hand, out of a finished chat, or let AI suggest one. Change it by hand or by asking, see old and new side by side, and go back to earlier versions
+- Saved prompts and App actions are skills now. Nothing gets lost, and a copy of the old ones stays for a month
+- **The Gallery** has skills and connectors to add. You see the whole text, who made it, its sites and what it may do
+- AI can ask you a question with choices, hand you the page to sign in, and ask for something private that only the page gets. It never sees what you type there
+- AI can set up a connector with you, collect things into a table with links to their source, save a result to Downloads, read a file from there, and look through past chats
+- **Memory:** short notes for each profile that you can read, change and forget in Settings
+- **Your notes:** choose a folder with Markdown notes, and AI looks things up in it. Saving there is off until you allow it, and always shows the difference first
+- **What Is Wrong with This Page** explains errors in plain words, also without AI
+- Routines can run once, also only to remind you, and AI can tell you when a long task is done
+- Notifications no longer show the words of a question
+
 Stage 4H: your pages on the left, AI on the right.
 
 - The AI button at the top right says what your tasks do: how many work, that one **Needs you**, or a small dot for one that ended

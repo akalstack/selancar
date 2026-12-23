@@ -14,6 +14,9 @@ pub struct AiSettings {
     /// Holds back every routine that would start by itself.
     #[uniffi(default = false)]
     pub routines_paused: bool,
+    /// AI may remember things about the person.
+    #[uniffi(default = true)]
+    pub memory_on: bool,
     pub default_ai: Option<AiChoice>,
     /// Full access is not here, because it can only be given to one task.
     pub default_mode: Mode,
@@ -71,7 +74,7 @@ impl House {
 
 #[derive(uniffi::Object)]
 pub struct Core {
-    house: Arc<House>,
+    pub(super) house: Arc<House>,
     clock: Arc<dyn Clock>,
     pace: Pace,
     handle: tokio::runtime::Handle,
@@ -79,11 +82,11 @@ pub struct Core {
 }
 
 impl Core {
-    async fn on_core<T: Send + 'static>(&self, work: impl Future<Output = Result<T>> + Send + 'static) -> Result<T> {
+    pub(super) async fn on_core<T: Send + 'static>(&self, work: impl Future<Output = Result<T>> + Send + 'static) -> Result<T> {
         self.handle.spawn(work).await.unwrap_or_else(|_| Err(other("Something went wrong inside Selancar's AI part.")))
     }
 
-    async fn on_disk<T: Send + 'static>(&self, work: impl FnOnce(&House) -> Result<T> + Send + 'static) -> Result<T> {
+    pub(super) async fn on_disk<T: Send + 'static>(&self, work: impl FnOnce(&House) -> Result<T> + Send + 'static) -> Result<T> {
         let house = self.house.clone();
         self.handle.spawn_blocking(move || work(&house)).await.unwrap_or_else(|_| Err(other("Something went wrong inside Selancar's AI part.")))
     }
@@ -143,7 +146,17 @@ impl Core {
             let (news, heard) = mpsc::unbounded_channel();
             let routines = Routines::open(store.routines_file(), core.clock.clone(), core.pace, news);
             let connectors = Hub::new(house.keys.clone(), &house.common);
-            let shared = Arc::new(Shared { common: house.common.clone(), browser, store, settings: Mutex::new(settings), events, connectors, routines });
+            let shared = Arc::new(Shared {
+                profile: id.clone(),
+                common: house.common.clone(),
+                browser,
+                store,
+                settings: Mutex::new(settings),
+                events,
+                connectors,
+                routines,
+                notes: Default::default(),
+            });
             let inner = Arc::new_cyclic(|me| Inner {
                 shared,
                 house: house.clone(),
@@ -320,6 +333,7 @@ impl Core {
             connectors_on: s.connectors_on,
             routines_on: s.routines_on,
             routines_paused: s.routines_paused,
+            memory_on: s.memory_on,
             default_ai: s.default_ai,
             default_mode: s.default_mode,
             search_site: s.search_site,
@@ -333,7 +347,7 @@ impl Core {
             let (on, connectors_on, routines_on) = (new.ai_on, new.connectors_on, new.routines_on);
             house.common.change(|s| {
                 (s.ai_on, s.browsing_on, s.connectors_on) = (new.ai_on, new.browsing_on, new.connectors_on);
-                (s.routines_on, s.routines_paused) = (new.routines_on, new.routines_paused);
+                (s.routines_on, s.routines_paused, s.memory_on) = (new.routines_on, new.routines_paused, new.memory_on);
                 (s.default_ai, s.default_mode, s.search_site) = (new.default_ai, new.default_mode, new.search_site);
             });
             for profile in house.profiles() {

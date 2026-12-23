@@ -130,7 +130,7 @@ private struct FadesIn: ViewModifier {
 }
 
 /// The other way round, for what is no longer there.
-private struct FadesOut: ViewModifier {
+struct FadesOut: ViewModifier {
     @Environment(MotionSettings.self) private var motion
     @State private var isOut = false
 
@@ -390,94 +390,15 @@ private struct MoreButton: View {
 
 // MARK: Never folded away
 
-/// A question, or an approval before something important. The task waits.
-struct RequestCard: View {
-    let request: ChatRequest
-    let flights: Flights
-    let key: FlightKey
-    /// With the place of the button, in the chat.
-    let answer: (String, CGRect) -> Void
-    @State private var places: [Int: CGRect] = [:]
-
-    var body: some View {
-        if request.kind == .question, let answer = request.answer {
-            // The question stays, and the answer is a message of the person.
-            VStack(alignment: .trailing, spacing: TurnLayout.spacing) {
-                card(answer: answer)
-                    .overlay(alignment: .top) {
-                        // Only when somebody saw it asked: the card and the other choices fade, and nothing below moves.
-                        if !places.isEmpty {
-                            card(answer: nil, without: answer).fixedSize(horizontal: false, vertical: true).modifier(FadesOut())
-                        }
-                    }
-                BubbleText(text: answer).landing(key, answer, flights).padding(.leading, BubbleText.room)
-                    .accessibilityLabel("You answered: \(answer)")
-            }
-        } else {
-            card(answer: request.answer)
-        }
-    }
-
-    /// - Parameter chosen: On its way out of the card already, together with the question, which stays.
-    private func card(answer: String?, without chosen: String? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(request.text).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink)
-                if !request.detail.isEmpty {
-                    Text(request.detail).font(.system(size: 13)).foregroundStyle(Theme.quiet)
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .opacity(chosen == nil ? 1 : 0)
-            if answer == nil {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { options(without: chosen) }
-                    VStack(alignment: .leading, spacing: 8) { options(without: chosen) }
-                }
-            } else if request.kind == .approval, let answer {
-                Label(answer, systemImage: "checkmark").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accent)
-                    .accessibilityLabel("You answered: \(answer)")
-            }
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.accent.opacity(answer == nil ? 0.08 : 0))
-        )
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.hairline))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(request.text)
-    }
-
-    private func options(without chosen: String?) -> some View {
-        ForEach(Array(request.options.enumerated()), id: \.offset) { index, option in
-            // For a question every option is as good. An approval has one that goes ahead.
-            ChoiceButton(title: option, isMain: request.kind == .approval && index == 0, isMessage: request.kind == .question) {
-                answer(option, places[index] ?? .zero)
-            }
-            .opacity(option == chosen ? 0 : 1)
-            .onGeometryChange(for: CGRect.self) {
-                $0.frame(in: .named("chat"))
-            } action: {
-                places[index] = $0
-            }
-            // For somebody who gets here with Tab and has not heard what it is about.
-            .accessibilityHint(request.detail.isEmpty ? request.text : "\(request.text) \(request.detail)")
-        }
-    }
-}
-
 struct ChoiceButton: View {
     let title: String
     let isMain: Bool
-    /// It becomes a message of the person, so it is written like one.
-    var isMessage = false
     let action: () -> Void
     @State private var isHovering = false
 
     var body: some View {
         Button(action: action) {
-            Text(title).font(.system(size: isMessage ? 14 : 13, weight: isMessage ? .regular : .medium))
+            Text(title).font(.system(size: 13, weight: .medium))
                 .foregroundStyle(isMain ? Theme.onAccent : Theme.ink)
                 .padding(.horizontal, 12).frame(height: 28)
                 .background(

@@ -145,10 +145,11 @@ extension ChatController {
     // Routines tell their own news.
     func didAsk(_ id: ChatID, _ question: CoreQuestion) {
         guard !isOfRoutine(id) else { return }
-        News.tell(models[id]?.title ?? "AI", "AI needs an answer: \(question.title)")
+        News.tell(models[id]?.title ?? "AI", "AI needs an answer")
     }
 
-    func didEnd(_ id: ChatID, _ ending: CoreEnding) {
+    /// - Parameter tellsAlways: The person asked to be told. In front, a line in the window says so.
+    func didEnd(_ id: ChatID, _ ending: CoreEnding, tellsAlways: Bool = false) {
         hidePointers(of: id)
         if case .stopped = ending { return }
         if !isLookedAt(id) { withAnimation(host.motion.fade) { models[id]?.setNews(true) } }
@@ -156,6 +157,12 @@ extension ChatController {
         News.tell(
             models[id]?.title ?? "AI", ending == .done ? "AI is done" : "AI stopped before it was done",
             aloud: ending == .done && isLookedAt(id) ? spokenAnswer(of: id) : nil)
+        guard tellsAlways, NSApp.isActive || LaunchOptions.usesScratch, !isLookedAt(id) else { return }
+        let title = models[id]?.title ?? "AI"
+        host.notify(
+            Notice(
+                text: "\(title.count > 40 ? title.prefix(39) + "…" : title): \(ending == .done ? "it is done" : "it stopped")",
+                action: ("Show", { [weak host] in host?.window()?.openChat(id, from: .pointer) })))
     }
 
     /// New words are never read out while they arrive. Once the answer is there, its beginning is, and the rest is in

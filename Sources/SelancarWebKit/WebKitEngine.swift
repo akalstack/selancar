@@ -24,6 +24,7 @@ public final class WebKitEngine: BrowserEngine {
         configuration.preferences.isElementFullscreenEnabled = true
         // Without a browser name some sites send a reduced page.
         configuration.applicationNameForUserAgent = "Version/26.0 Safari/605.1.15"
+        TroubleWatch.install(in: configuration.userContentController)
         IconWatch.install(in: configuration.userContentController)
     }
 
@@ -57,6 +58,8 @@ final class WebKitPage: NSObject, PageEngine {
     weak var linkCatcher: (any PageLinkCatcher)?
     weak var guardian: (any PageGuardian)?
     private(set) var documentURL: URL?
+    /// What the site answered. WebKit does not tell the page.
+    private var status = 200
 
     var view: NSView { webView }
     /// The person chose another place for a link in its menu.
@@ -331,6 +334,32 @@ final class PageWebView: WKWebView {
     }
 }
 
+/// Keeps what goes wrong in a page from its first moment, for whoever asks later what is wrong with it. Nothing of it
+/// leaves the page before that.
+private enum TroubleWatch {
+    static func install(in controller: WKUserContentController) {
+        let script = """
+            if (!globalThis.selancarTrouble) {
+              const kept = globalThis.selancarTrouble = [];
+              const add = (kind, what, detail) => { if (kept.length < 30) kept.push({ kind, what: String(what || ''), detail: String(detail || '') }); };
+              addEventListener('error', e => {
+                if (e.target && e.target !== window) add('file', e.target.src || e.target.href, e.target.tagName.toLowerCase());
+                else add('error', e.message, [e.filename, e.lineno].filter(Boolean).join(':'));
+              }, true);
+              addEventListener('unhandledrejection', e => add('error', e.reason?.message || e.reason, ''));
+              addEventListener('securitypolicyviolation', e => add('blocked', e.blockedURI, e.effectiveDirective));
+            }
+            """
+        controller.addUserScript(
+            WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .selancar))
+    }
+
+    static func note(_ status: Int, on webView: WKWebView) {
+        let script = "globalThis.selancarTrouble?.unshift({ kind: 'page', what: location.href, detail: '\(status)' })"
+        webView.evaluateJavaScript(script, in: nil, in: .selancar)
+    }
+}
+
 /// Tells a page when the site changed its icon. Some show unread messages that way.
 private final class IconWatch: NSObject, WKScriptMessageHandler {
     private static let name = "selancarIcon"
@@ -415,6 +444,9 @@ extension WebKitPage: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         loadFavicon()
         IconWatch.start(on: webView)
+        if status >= 400 { TroubleWatch.note(status, on: webView) }
+        // A page that comes back without asking the site has no new answer.
+        status = 200
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {
@@ -437,7 +469,10 @@ extension WebKitPage: WKNavigationDelegate {
         let isFile =
             (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition")?
             .trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("attachment") ?? false
-        guard isFile || !response.canShowMIMEType else { return .allow }
+        guard isFile || !response.canShowMIMEType else {
+            if response.isForMainFrame { status = (response.response as? HTTPURLResponse)?.statusCode ?? 200 }
+            return .allow
+        }
         // Where AI works, a download is asked for like anything else that leaves the page.
         if let guardian, let url = response.response.url {
             let name = response.response.suggestedFilename ?? url.lastPathComponent

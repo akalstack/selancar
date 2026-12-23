@@ -72,6 +72,41 @@ SCENES = [
         {"call": "type_text", "args": {"element": "City", "text": "Uluwatu"}},
         {"call": "choose_option", "args": {"element": "Board", "option": "Longboard"}},
         {"text": "The form is filled in. Look it over before you send it.", "slow": 0.04}]),
+    # The cards that need the person.
+    ("book a course", [
+        {"call": "ask_person", "args": {"question": "Which day suits you for the surf course?",
+                                        "options": ["Friday at 9:00", "Saturday at 7:30", "Sunday at 16:00"]}},
+        {"call": "ask_person", "args": {"question": "What should I bring along for you?", "many": True,
+                                        "options": ["A board", "A wetsuit", "Sunscreen"]}},
+        {"text": "Good. I will look for a course that fits.", "slow": 0.04}]),
+    ("sign me in", [
+        {"call": "read_page", "args": {}}, {"call": "your_turn", "args": {"task": "Sign in to your account and stop before you pay"}},
+        {"call": "read_page", "args": {}}, {"text": "You are signed in. Your plan is ready.", "slow": 0.04}]),
+    ("card number", [
+        {"call": "read_page", "args": {}},
+        {"call": "use_tool", "args": {"tool": "private_entry", "arguments": {"element": "Password"}}},
+        {"text": "It is filled in.", "slow": 0.04}]),
+    ("maps connector", [
+        {"call": "use_tool", "args": {"tool": "set_up_connector", "arguments": {
+            "name": "Harbor maps", "address": "https://maps.harbor.example/mcp", "about": "Finds harbors and their tides.",
+            "needs_key": True}}},
+        {"text": "Tell me when you want it.", "slow": 0.04}]),
+    ("collect", [
+        {"call": "open_page", "args": {"url": PAGES + "/page/1"}}, {"call": "read_page", "args": {}},
+        {"call": "use_tool", "args": {"tool": "collect", "arguments": {
+            "title": "Beaches near Uluwatu", "columns": ["Beach", "Best tide", "Wave", "Good for"],
+            "rows": [{"values": ["Padang Padang", "Low to mid", "1.5–3 m", "Experienced"], "source": PAGES + "/page/1"},
+                     {"values": ["Bingin", "Mid", "1–2 m", "Short rides, crowded at weekends"], "source": PAGES + "/page/1"},
+                     {"values": ["Balangan", "High", "1–2.5 m", "Long lefts"], "source": PAGES + "/page/1"},
+                     {"values": ["Dreamland", "Any", "1 m", "Beginners"]}]}}},
+        {"text": "Dreamland is the calmest. I did not find a page for its numbers, so they have no source.", "slow": 0.04}]),
+    ("remember", [
+        {"call": "read_page", "args": {}},
+        {"call": "remember", "args": {"text": "Surfs with a 7'2 board and prefers mornings"}},
+        {"text": "I will.", "slow": 0.04}]),
+    ("remind", [
+        {"call": "use_tool", "args": {"tool": "remind", "arguments": {"text": "Wax the board before Friday", "minutes": 90}}},
+        {"text": "You will hear from me.", "slow": 0.04}]),
     ("dark", [
         {"call": "find", "args": {"where": "settings", "query": "theme"}},
         {"call": "change_setting", "args": {"setting": "theme", "value": "dark"}},
@@ -168,8 +203,10 @@ class Handler(BaseHTTPRequestHandler):
         calls = step.get("calls") or ([step] if "call" in step else [])
         for index, call in enumerate(calls):
             args = dict(call.get("args", {}))
-            if isinstance(args.get("element"), str):
-                args["element"] = look_up(messages, args["element"])
+            # A tool that is not in the list has its own words one level deeper.
+            for own in (args, args.get("arguments")):
+                if isinstance(own, dict) and isinstance(own.get("element"), str):
+                    own["element"] = look_up(messages, own["element"])
             self.send({"tool_calls": [{"index": index, "id": f"call_{len(messages)}_{index}", "type": "function",
                                        "function": {"name": call["call"], "arguments": json.dumps(args)}}]})
         if calls:

@@ -103,12 +103,23 @@ What was built and tried is in [the findings](stage-4c-findings.md).
 - [ ] Two weeks with **Keep routines running after I quit**, with the Mac asleep at night
 - [ ] When Chromium is the engine: the four points under "What Chromium needs for the same"
 
+## Stage 4D
+What was built and tried is in [the findings](stage-4d-findings.md).
+
+- [ ] Where the Gallery's list will be on the internet. Until then `SelancarGalleryAddress` in Info.plist is empty and nothing is loaded
+- [ ] A key pair for the Gallery. Make it on your own Mac, keep the private half outside the repository like the key for updates, and put the public half into `SelancarGalleryKey`. `scripts/gallery.py --sign <file>` prints it
+- [ ] Read the 24 skills once, as a person who did not write them
+- [ ] Add one or two of the 10 connectors that you really use, and sign in
+- [ ] Choose your own notes folder for a week, and look at what AI finds there
+- [ ] When Chromium is the engine: the same watcher for errors of a page as `TroubleWatch` in the WebKit engine, before the page's own scripts run
+- [ ] The app's list of licenses has to name the crates of the AI core too
+
 ## Stage 4H
 What was built, decided and measured is in [the findings](stage-4h-findings.md).
 
 - [ ] Swipe on the sidebar with your own trackpad, slowly, quickly, and turning back halfway. So far a program moved the fingers
 - [ ] Control-1 to Control-9 do nothing when macOS uses them for its desktops. Then choose others in Settings > Shortcuts
-- [ ] Films and `make bench` with the screen unlocked. It was locked during all of Stage 4H, so nothing could be recorded from the real screen
+- [ ] Films and `make bench` with the screen unlocked. It was locked during all of Stage 4H, so web pages are white in the films and nothing was measured
 - [ ] VoiceOver: listen once to the list of tasks, the live picture and the status line
 - [ ] Waits for Chromium's bridge: muting a page, **Open Link in Work** in the menu of a link, and "Always open this site in" for a clicked link. All three work with WebKit. In the version with Chromium, typed addresses, tabs and links from other apps already follow the rule
 - [ ] Look at the live picture of a task's page in the version with Chromium

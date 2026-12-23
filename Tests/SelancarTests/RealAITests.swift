@@ -363,36 +363,6 @@ extension AppTests {
             await finish()
         }
 
-        // MARK: Saved prompts
-
-        @Test func `a saved prompt is offered on its site and stays there`() async throws {
-            let port = ai.pages.port!
-            let prompt = shell.prompts.add(title: "Look around", text: "Look around here", sites: ["127.0.0.1:\(port)"])
-            defer { shell.prompts.remove(prompt.id) }
-            #expect(!shell.offeredPrompts.contains(prompt), "Not on a new tab")
-            let tab = try await open("links")
-            #expect(shell.offeredPrompts == [prompt])
-            #expect(shell.items(for: "look", mode: .commands, destinations: []).first?.action == .runPrompt(prompt))
-            try await ai.will(
-                .call("read_page", [:]), .call("open_page", ["url": "http://localhost:\(port)/page/2"]),
-                .call("change_setting", ["setting": "theme", "value": "dark"]),
-                .call("open_page", ["url": "http://127.0.0.1:\(port)/page/3"]), .say("Seen."))
-            shell.look.set(Appearance.light)
-            shell.run(prompt, from: .pointer)
-            #expect(shell.isAssistantOpen && chat.entries.first?.content == .question("Look around here"))
-            _ = try await done(answering: "Allow once", "Allow for this task")
-            #expect(shell.look.appearance == .light)
-            #expect(Set(shell.store.tabs.all.compactMap { $0.url?.path() }) == ["/links", "/page/3"])
-            #expect(try await ai.seen().contains("This saved prompt only works on 127.0.0.1:\(port)"))
-
-            // The next question of the person is a normal one.
-            try await ai.will(.call("change_setting", ["setting": "theme", "value": "dark"]), .say("Dark."))
-            shell.ask("Now make it dark")
-            _ = try await done(answering: "Allow once")
-            #expect(shell.look.appearance == .dark && shell.store.tabs[tab] != nil)
-            await finish()
-        }
-
         // MARK: Tidy tabs
 
         /// Tabs that were never loaded. Tidy only looks at their names.

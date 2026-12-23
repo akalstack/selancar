@@ -14,6 +14,8 @@ final class InputModel {
     }
     /// Open tabs the next question comes with, in the order they were added.
     var sharedTabs: [TabID] = [] { didSet { if sharedTabs != oldValue { Self.anyChanged() } } }
+    /// What AI follows for the next question. The person may add words, or send it as it is.
+    var skill: SkillItem?
     /// Files, pictures and long texts for the next question.
     var drafts: [Draft] = [] { didSet { if drafts != oldValue { Self.anyChanged() } } }
     /// After a restart: the chat that what waits here was for, until the chats are read.
@@ -56,6 +58,7 @@ final class InputModel {
         row = nil
         sharedTabs = []
         drafts = []
+        skill = nil
         fullAccessSites = []
         connectors = []
     }

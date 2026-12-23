@@ -1,8 +1,11 @@
 //! What a chat is, as the app and the disk see it.
 
 use crate::actions::Step;
+use crate::gallery::ConnectorSignIn;
 use crate::gate::{Choice, Mode};
 use crate::routines::RoutineNews;
+use crate::skills::SkillText;
+use crate::table::Table;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
@@ -63,6 +66,14 @@ pub enum MessagePart {
     Notice {
         notice: Notice,
     },
+    /// AI asked something, and this is what the person said.
+    Asked {
+        question: String,
+        answer: String,
+    },
+    Table {
+        table: Table,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
@@ -114,10 +125,21 @@ pub struct Message {
     pub ai: Option<AiChoice>,
     /// How the answer ended. Nil while it is written, and for the person's messages.
     pub ending: Option<Ending>,
-    /// The only sites the AI may use for this message, from a saved prompt. Empty means anywhere.
+    /// The only sites the AI may use for this message, from a skill. Empty means anywhere.
     #[serde(default)]
     #[uniffi(default)]
     pub only_sites: Vec<String>,
+    /// The skill the person started it with.
+    #[serde(default)]
+    #[uniffi(default)]
+    pub skill: Option<MessageSkill>,
+}
+
+/// It is named here, so the chat still says so after the skill was removed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct MessageSkill {
+    pub id: String,
+    pub title: String,
 }
 
 impl Message {
@@ -233,6 +255,27 @@ pub struct Question {
     pub tab: Option<String>,
     pub choices: Vec<Choice>,
     pub important: bool,
+    pub kind: QuestionKind,
+}
+
+#[allow(clippy::large_enum_variant)] // Boxes cannot cross to Swift.
+#[derive(Debug, Clone, PartialEq, Default, uniffi::Enum)]
+pub enum QuestionKind {
+    /// May this be done?
+    #[default]
+    Approval,
+    /// All of a new skill, or the old and the new text beside each other.
+    Skill { before: Option<SkillText>, after: SkillText },
+    /// The old and the new words of a memory or a note.
+    Words { before: Option<String>, after: String },
+    /// A question of the AI. Answered with `answer_in_words`. The words on it are the AI's and give no permission.
+    Ask { options: Vec<String>, many: bool },
+    /// The person does something on a page, and AI sees nothing of it. Answered with `turn_done`, like the next two.
+    YourTurn,
+    /// A field of the page in `tab`. What the person types goes from the app to the page and never comes here.
+    Private { element: u64, field: String, site: String, is_known: bool },
+    /// The app adds it, asks for the key, signs in and tests it.
+    Connector { name: String, address: String, about: String, sign_in: ConnectorSignIn, reviewed: bool },
 }
 
 /// The one status line.
