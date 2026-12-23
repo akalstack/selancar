@@ -133,7 +133,7 @@ extension AppTests {
             try await type(Self.message, into: "message")
             _ = try? await page.run("document.querySelector('form').requestSubmit(); return '';", [:])
             try await until("the next page") { shell.store.activePage?.engine.state.title.hasPrefix("Hello") == true }
-            #expect(shell.store.activePage?.url?.absoluteString.contains("wayan") == true)
+            #expect(shell.store.activePage?.engine.state.url?.absoluteString.contains("wayan") == true)
             shell.chats?.core?.turnDone(true, for: try chat.id)
             try await ended()
             let seen = try await ai.seen()
