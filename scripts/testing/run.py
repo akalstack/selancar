@@ -273,7 +273,7 @@ def stop_all(*_):
 def program(command, log, silence=SILENCE, env=None, beat=None):
     """Runs it with everything it says in a log. Ends it, and all it started, after a long silence.
 
-    beat: another file that shows it is alive.
+    beat: other files that show it is alive, as a pattern, because they can appear later.
     Returns how it ended, or None when it was silent for too long."""
     with open(log, "ab") as out:
         process = subprocess.Popen(
@@ -282,7 +282,13 @@ def program(command, log, silence=SILENCE, env=None, beat=None):
     running.add(process)
 
     def size():
-        return sum(os.path.getsize(path) for path in (log, beat) if path and os.path.exists(path))
+        total = 0
+        for path in [log, *(glob.glob(beat) if beat else [])]:
+            try:
+                total += os.path.getsize(path)
+            except FileNotFoundError:
+                pass
+        return total
 
     last, since = size(), time.time()
     try:
@@ -449,12 +455,18 @@ def run_swift(tests_map, groups, choice, scratch):
     # Those of the last runs stay, so that running a test again does not take away what there was to see.
     pictures = os.path.join(LOGS, "pictures", f"{datetime.datetime.now():%m%d-%H%M%S}")
     os.makedirs(pictures, exist_ok=True)
+    # Swift writes the events here and only brings them to their place at the end. What it says itself comes in blocks,
+    # minutes apart when tests are slow.
+    live = f"{scratch}/swiftpm-test-output-*/event-stream-*.jsonl"
     start = time.time()
     code = program(
         ["swift", "test", "--skip-build", "--disable-keychain", "--filter", swift_filter(tests_map, groups, choice),
          "--event-stream-output-path", events],
-        log, beat=events, env={"TMPDIR": scratch + "/", "SELANCAR_TEST_PICTURES": pictures})
+        log, beat=live, env={"TMPDIR": scratch + "/", "SELANCAR_TEST_PICTURES": pictures})
     took = time.time() - start
+    if not os.path.exists(events) and glob.glob(live):
+        # It was ended or died. The events so far say in which test.
+        shutil.copy(max(glob.glob(live), key=os.path.getmtime), events)
     tests, failures, unfinished, ended = read_events(events)
     results = []
     for group in groups:

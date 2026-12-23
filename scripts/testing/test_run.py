@@ -150,6 +150,12 @@ class Remembering(unittest.TestCase):
 
 
 class Programs(unittest.TestCase):
+    def test_one_that_only_writes_events_is_alive(self):
+        # Swift writes them in a folder that it makes itself, and brings them to their place at the end.
+        with tempfile.TemporaryDirectory() as folder, tempfile.NamedTemporaryFile() as log:
+            work = f'mkdir "{folder}/out-1"; for i in 1 2 3 4 5 6 7 8; do echo $i >> "{folder}/out-1/events.jsonl"; sleep 0.25; done'
+            self.assertEqual(run.program(["sh", "-c", work], log.name, silence=1, beat=f"{folder}/out-*/events.jsonl"), 0)
+
     def test_one_that_hangs_is_ended_with_all_it_started(self):
         with tempfile.NamedTemporaryFile() as log:
             start = time.time()
