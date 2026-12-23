@@ -36,6 +36,15 @@ extension AppTests {
 
         private func pause(_ seconds: Double = 0.4) async { try? await Task.sleep(for: .seconds(seconds)) }
 
+        /// As when the app quits. Nothing is written afterwards that the next test would read.
+        private func end() async {
+            await center.prepareToQuit()
+            center.windows.forEach {
+                $0.window.orderOut(nil)
+                $0.shell.shutDown()
+            }
+        }
+
         private func use(_ open: WindowCenter.Open) async {
             let shell = open.shell
             open.window.orderFrontRegardless()
@@ -72,7 +81,7 @@ extension AppTests {
                 open.window.close()
             }
             #expect(await watch.isEmpty(), "\(watch.left)")
-            first.window.close()
+            await end()
         }
 
         @Test func `closed tabs are let go, also with a chat`() async {
@@ -97,7 +106,7 @@ extension AppTests {
                 await pause()
             }
             #expect(await watch.isEmpty(), "\(watch.left)")
-            first.window.close()
+            await end()
         }
     }
 }

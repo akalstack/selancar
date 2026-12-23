@@ -168,6 +168,7 @@ extension AppTests {
             second.window.close()
             try await Task.sleep(for: .milliseconds(200))
             #expect(center.windows.count == 1 && first.shell.chats != nil, "it goes back when its window closes")
+            await center.prepareToQuit()
             first.window.orderOut(nil)
             first.shell.shutDown()
         }
@@ -225,6 +226,8 @@ extension AppTests {
             #expect(center.windows.count == 1, "not while AI works in it")
             let hidden = center.openPrivate(from: one.shell.space)
             #expect(!center.canMove([id], from: one.shell, to: hidden) && center.windows(beside: one.shell).isEmpty)
+            // Or its session is written while the next test reads one.
+            await center.prepareToQuit()
             center.windows.forEach { $0.window.orderOut(nil) }
             center.windows.forEach { $0.shell.shutDown() }
         }

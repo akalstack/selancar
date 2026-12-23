@@ -18,7 +18,9 @@ extension AppTests {
 
         init() {
             Preferences.useScratch()
-            _ = NSApplication.shared
+            // Every window of the app is counted, also those that other tests left open.
+            // Emptied, not closed: closing one saves a session, and another test reads that.
+            for window in NSApplication.shared.windows { window.contentView = NSView() }
             let motion = MotionSettings()
             motion.override(.full)
             shell = ShellModel(store: BrowserStore(engine: BlankEngine(), motion: motion), motion: motion)
