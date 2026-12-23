@@ -22,8 +22,9 @@ public struct TidyPlan: Equatable, Sendable {
 
     /// The tabs it may move. Groups, pinned tabs, Apps, Earlier and split views belong to the person.
     public static func loose(in list: TabList) -> [BrowserTab] {
-        list.tabs.filter {
-            !$0.isPinned && $0.groupID == nil && !$0.isEarlier && $0.url != nil && list.split(of: $0.id) == nil
+        let splits = list.splitPanes
+        return list.tabs.filter {
+            !$0.isPinned && $0.groupID == nil && !$0.isEarlier && $0.url != nil && splits[$0.id] == nil
         }
     }
 
