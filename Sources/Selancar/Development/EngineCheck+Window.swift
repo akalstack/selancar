@@ -5,7 +5,9 @@ extension EngineCheck {
     /// - Returns: How much the brightness varies in the page area. An empty one has a single color. Nothing without a
     ///   picture.
     private func contrastInWindow() async -> Double? {
-        guard let picture = CGPreflightScreenCaptureAccess() ? await screenshot() : ownPicture() else { return nil }
+        guard let picture = CGPreflightScreenCaptureAccess() ? await screenshot() : Camera.picture(of: window.windowNumber) else {
+            return nil
+        }
         let view = page.engine.view, area = view.convert(view.bounds, to: nil)
         let scale = CGFloat(picture.width) / window.frame.width
         let part = CGRect(
@@ -48,15 +50,5 @@ extension EngineCheck {
         try? shot.run()
         while shot.isRunning { await pause(0.02) }
         return NSImage(contentsOf: file)?.cgImage(forProposedRect: nil, context: nil, hints: nil)
-    }
-
-    /// Our window without any permission. macOS leaves out the layers that another process draws. Swift no longer offers
-    /// the call, so it is looked up by name.
-    private func ownPicture() -> CGImage? {
-        typealias Call = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
-        guard let call = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return nil }
-        let options = CGWindowListOption.optionIncludingWindow.rawValue
-        let details = CGWindowImageOption.boundsIgnoreFraming.rawValue
-        return unsafeBitCast(call, to: Call.self)(.null, options, UInt32(window.windowNumber), details)?.takeRetainedValue()
     }
 }

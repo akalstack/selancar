@@ -47,6 +47,11 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             item("Quit Selancar", "q", in: menu) { [weak center] _ in
                 if let center { center.quit() } else { NSApp.terminate(nil) }
             }
+            // With the Option key, as in other apps that go on in the menu bar.
+            if let center {
+                let completely = item("Quit Completely", "q", [.command, .option], in: menu) { _ in center.background.end() }
+                completely.isAlternate = true
+            }
         }
         add("File", to: main) { menu in
             for name in [BrowserCommand.newTab, .newWindow, .newPrivateWindow] { command(name, in: menu) }

@@ -9,6 +9,9 @@ Stage 4C: AI in every window and for each profile.
 - Each profile has its own chats, allowed sites, connectors and routines. AI of one never sees another. AI apps, keys, models, favorites, App actions and the switches stay shared
 - What was there goes to the first profile. A copy of the old files stays for three days
 - Deleting a profile says what goes with it, and stops its work first
+- **Keep routines running after I quit:** Command-Q closes the windows, and a small icon in the menu bar stays. It shows when a routine works or needs an answer, and its menu has the next run, a pause and **Quit Completely**
+- **Open at login** starts only that icon. Both are off until you turn them on, and the first routine that runs by itself asks once
+- Logging out is no longer held up by an open question
 
 Stage 4: smoother, easier to use without a mouse or perfect sight, and quiet when idle.
 

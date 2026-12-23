@@ -313,11 +313,7 @@ enum Rehearsal {
         case "delete": MotionBench.key("\u{7F}", code: 51, modifiers: [], in: window)
         case "shot", "shotSettings":
             let window = name == "shot" ? window : front(of: window) ?? window
-            let shot = Process()
-            shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-            shot.arguments = ["-x", "-o", "-l\(window.windowNumber)", value]
-            try? shot.run()
-            while shot.isRunning { await pause(0.02) }
+            await shoot(window.windowNumber, value)
         case "models":
             for row in shell.picker.models { print(row.id, row.source?.models.count ?? 0, row.kind) }
         case "print":
@@ -353,7 +349,7 @@ enum Rehearsal {
         // As if the window of another app lay over all of it.
         case "cover":
             let over = NSWindow(
-                contentRect: window.frame.insetBy(dx: -20, dy: -20), styleMask: [], backing: .buffered, defer: false)
+                contentRect: window.frame.insetBy(dx: -40, dy: -40), styleMask: [], backing: .buffered, defer: false)
             over.isReleasedWhenClosed = false
             over.backgroundColor = .gray
             over.level = .floating
@@ -375,6 +371,23 @@ enum Rehearsal {
             fflush(stdout)
         // Opens a tab without going there.
         case "background": if let url = URL(string: value) { shell.store.open(url, activate: false, from: .keyboard) }
+        // As Command-Q, which may leave the icon in the menu bar. Then these are what can still be done.
+        case "leave":
+            quit()
+            await pause(1)
+        case "shotAlert": if let alert = NSApp.modalWindow { await shoot(alert.windowNumber, value) }
+        case "clickAlert":
+            let buttons = NSApp.modalWindow?.contentView.map(buttons(in:)) ?? []
+            buttons.first { $0.title == value }?.performClick(nil)
+        case "openAgain": shell.windows?.background.open(nil)
+        case "keep": shell.windows?.background.setKeepsRunning(value != "off")
+        case "login":
+            guard let background = shell.windows?.background else { return }
+            if !value.isEmpty { background.setOpensAtLogin(value == "on") }
+            print("login \(background.login) \(background.loginProblem ?? "")")
+        case "pauseRoutines": shell.windows?.pauseRoutines(value != "off")
+        case "film": Camera.start(in: value, frame: window.screen?.frame ?? window.frame)
+        case "shotIcon": shell.windows?.background.shoot(value)
         case "quit":
             quit()
             await pause(3)
@@ -382,6 +395,20 @@ enum Rehearsal {
             exit(0)
         default: print("Unknown step: \(name)")
         }
+    }
+
+    private static func shoot(_ window: Int, _ path: String) async {
+        let shot = Process()
+        shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        shot.arguments = ["-x", "-o", "-l\(window)", path]
+        try? shot.run()
+        while shot.isRunning { await pause(0.02) }
+        // Without permission to record the screen, or while it is locked.
+        if shot.terminationStatus != 0 { Camera.save(Camera.picture(of: window), to: path) }
+    }
+
+    private static func buttons(in view: NSView) -> [NSButton] {
+        ([view as? NSButton].compactMap { $0 }) + view.subviews.flatMap(buttons(in:))
     }
 
     private static var cover: NSWindow?

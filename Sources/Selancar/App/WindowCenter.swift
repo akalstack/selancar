@@ -40,6 +40,10 @@ final class WindowCenter {
     @ObservationIgnored private var isQuitting = false
     /// Chrome's new bookmarks and history, when the person wants them.
     @ObservationIgnored private(set) lazy var follower = ChromeFollower(center: self)
+    /// What goes on without a window.
+    @ObservationIgnored private(set) lazy var background = Background(center: self)
+    /// The profiles and what was open are still being read.
+    private(set) var isLoading = true
 
     /// Shows the first profile, when there is one. It knows only one profile so far. The others and private windows get
     /// an engine of their own, so nothing of them mixes.
@@ -47,8 +51,10 @@ final class WindowCenter {
     /// Not the first one any more when that is removed: the next profile must not move while the app runs.
     @ObservationIgnored private lazy var engineProfile = profiles.first.id
     /// Asks, saves everything and ends the app.
-    /// Never inside a task: macOS waits there until everything is saved, and saving needs the main thread's tasks.
-    @ObservationIgnored var quit: () -> Void = { RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } } }
+    @ObservationIgnored var quit: () -> Void = {
+        // Never inside a task: macOS waits there until everything is saved, and saving needs the main thread's tasks.
+        RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated { NSApp.terminate(nil) } }
+    }
     @ObservationIgnored var lastClosed: () -> Void = {}
 
     /// The menu bar follows the window in front.
@@ -60,10 +66,23 @@ final class WindowCenter {
     // MARK: Start
 
     /// Reads everything first, then opens what was open.
-    func start() async {
+    /// - Parameter behind: Opens nothing. What was open stays saved until somebody wants it.
+    func start(behind: Bool = false) async {
         AICenter.Home.removeLeftovers()
         if let saved = await profileFile.load() { profiles = saved } else { profileFile.save(profiles) }
-        let saved = await sessionFile.load() ?? SavedSession()
+        session = await sessionFile.load() ?? SavedSession()
+        if !behind { await openSession() }
+        // The others have routines too.
+        for profile in profiles.all { _ = aiOf(profile) }
+        InputModel.anyChanged = { [weak self] in self?.saveSession() }
+        isLoading = false
+        follower.start()
+        updates.start()
+    }
+
+    private func openSession() async {
+        let saved = session
+        session = SavedSession()
         let choice = Preferences.startChoice
         let next = saved.start(choice)
         session.crashes = next.crashes
@@ -78,9 +97,6 @@ final class WindowCenter {
             open(profile, window, states: states, files: files, opensNewTab: next.opensNewTab)
         }
         if windows.isEmpty { open(profiles.first) }
-        // The others have routines too.
-        for profile in profiles.all { _ = aiOf(profile) }
-        InputModel.anyChanged = { [weak self] in self?.saveSession() }
         // What belongs to tabs that are gone.
         for (id, space) in spaces {
             let kept = Set(windows.filter { $0.shell.space.profile.id == id }.flatMap { $0.shell.store.tabs.tabs.map(\.id) })
@@ -90,8 +106,6 @@ final class WindowCenter {
             front?.notify(Notice(text: "Selancar closed unexpectedly. Your tabs are back"))
         }
         saveSession()
-        follower.start()
-        updates.start()
         // It has been running for a while, so whatever comes next is another problem.
         Task {
             try? await Task.sleep(for: .seconds(60))
@@ -122,11 +136,18 @@ final class WindowCenter {
     private func profile(of ai: ProfileAI) -> Profile? { profileAIs.first { $0.value === ai }.flatMap { profiles[$0.key] } }
     func profileName(of ai: ProfileAI) -> String? { profile(of: ai)?.name }
 
+    /// AI of every profile, in their order.
+    var allAIs: [ProfileAI] { profiles.all.compactMap { profileAIs[$0.id] } }
+    /// Only a click starts a routine while they are paused, in every profile.
+    var routinesArePaused: Bool { aiCore?.settings?.routinesPaused ?? false }
+    func pauseRoutines(_ isPaused: Bool) { aiCore?.changeSettings { $0.routinesPaused = isPaused } }
+
     /// Opens one for a profile that has none.
     func window(for ai: ProfileAI) -> ShellModel? { profile(of: ai).map { open($0).shell } }
 
     /// Someone clicked on news about a run.
     func openRun(_ chat: String) {
+        if background.isActive { return background.open(chat) }
         guard let ai = profileAIs.values.first(where: { $0.chats?.core?.app(chat) != nil }) else { return }
         ai.window()?.openRun(chat)
     }
@@ -203,10 +224,14 @@ final class WindowCenter {
     private func closed(_ open: Open) {
         // The last window closes with the app, and its tabs come back at the next start.
         let isLast = windows.count == 1
-        if isLast { keepSession() }
+        if isLast {
+            for id in open.shell.store.models.keys { open.shell.store.rememberState(of: id) }
+            keepSession()
+        }
         closing(open.shell)
         windows.removeAll { $0 === open }
-        open.shell.shutDown()
+        // What waits in its inputs is in the session, and comes back with it.
+        open.shell.shutDown(keepsUnsent: !isLast)
         if front === open.shell, let next = windows.last?.shell { setFront(next) }
         if isLast { lastClosed() } else { saveSession() }
     }
@@ -220,6 +245,29 @@ final class WindowCenter {
             open(profile)
         }
     }
+
+    // MARK: Without a window
+
+    /// As when Selancar quits, except that AI goes on.
+    func closeForBackground() async {
+        if !windows.isEmpty { keepSession() }
+        let all = windows
+        for open in all { await open.shell.store.rememberAllStates() }
+        windows = []
+        front = nil
+        for open in all {
+            closing(open.shell)
+            open.window.closed = {}
+            open.window.close()
+            open.shell.shutDown(keepsUnsent: false)
+        }
+        session.endedWell = true
+        session.crashes = 0
+        sessionFile.save(session)
+        await flush()
+    }
+
+    func openFromBackground() async { await openSession() }
 
     // MARK: Moving tabs
 
@@ -402,10 +450,17 @@ final class WindowCenter {
         isQuitting = true
         for open in windows { await open.shell.store.rememberAllStates() }
         await endAI()
-        session.endedWell = true
-        session.isRestarting = updates.isRestarting ? true : nil
-        session.crashes = 0
-        sessionFile.save(session)
+        // Without a window, what was open is saved already.
+        if !background.isActive {
+            session.endedWell = true
+            session.isRestarting = updates.isRestarting ? true : nil
+            session.crashes = 0
+            sessionFile.save(session)
+        }
+        await flush()
+    }
+
+    private func flush() async {
         await sessionFile.flush()
         await Unsent.flush()
         await profileFile.flush()

@@ -30,7 +30,8 @@ final class ChromeFollower {
             // The start belongs to the person's own tabs.
             try? await Task.sleep(for: .seconds(20))
             while !Task.isCancelled {
-                await self?.update()
+                // Nobody looks at bookmarks without a window. They come with the next hour that has one.
+                if self?.center?.background.isActive == false { await self?.update() }
                 try? await Task.sleep(for: .seconds(3600), tolerance: .seconds(300))
             }
         }

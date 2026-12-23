@@ -56,6 +56,18 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 - The choice is made on the Mac with simple rules. Nothing is sent to AI while typing.
 - With AI chat turned off, Ask AI is gone and only Open and Search remain.
 
+### Search engine
+Decided on 2026-12-23. The person chooses it during setup, and nothing is chosen for them.
+
+- **Choices:** Google, DuckDuckGo, Bing, Brave Search, Ecosia and Startpage, each with its icon and one plain line about it. In a new order for each person, and no engine pays for a place.
+- **Another one** can be added in Settings with a name and its search address.
+- **One choice for everything:** the command bar, the new tab, search for selected text, and searches by AI.
+- **For each profile.** A new profile starts with the choice of the first one. A private window uses the one of its profile.
+- **Changing it** works at once, in Settings, from the command bar, or by asking AI, with Undo.
+- **Nothing is sent while typing.** The search engine gets the words only after Enter.
+- A website or extension cannot change it without a clear yes.
+- People who used Selancar before keep DuckDuckGo, which was built in until now.
+
 ### New tab
 - The logo, a short greeting, one large centered input with **Add tabs** and the choice of AI, up to three suggestions, and pinned Apps. No news, ads or lists of recent items; recent chats are in the chat history and the command bar.
 - **Quiet glow:** a soft blue light under the input. It grows a little with focus and typing, and moves down with the input when a message is sent. Chosen by the owner on 2026-12-22.
@@ -110,7 +122,7 @@ Decided on 2026-12-23. Everyday help that works without AI and stays out of the 
 
 **Small window**
 - When Selancar is the default browser, a link from another app opens in a compact window with the page, its address and **Open as Tab**. That moves the page into the last used window without loading it again.
-- It uses the last used profile, which can be changed in the window. One setting opens such links as normal tabs instead.
+- It uses the profile chosen for that site, or else the last used one, which can be changed in the window. One setting opens such links as normal tabs instead.
 - Small windows are not brought back after a restart.
 
 **Translate a page**
@@ -122,6 +134,21 @@ Decided on 2026-12-23. Everyday help that works without AI and stays out of the 
 **Floating video**
 - A video that plays with sound moves into a small floating window when its tab is left, and back into the page when the tab is opened again. It uses the Mac's own picture in picture.
 - Never for silent videos, ads next to a text or tabs AI opened. One switch turns it off, and closing the floating video keeps it closed for that tab.
+
+### Switching profiles
+Decided on 2026-12-23. Work and personal use stay apart, and going from one to the other takes one move. This replaces the earlier choice of one window for each profile.
+
+- **In the same window:** the tabs, the page and the AI panel change to the other profile, just as they were left, also typed text and the reading position. A window shows one profile at a time, so sign-ins never mix.
+- **Ways to switch:** the colored letter in the toolbar, the command bar, the menu, a sideways swipe with two fingers on the sidebar, or **Control-1** to **Control-9**. The shortcuts can be changed, because macOS can use the same ones for its desktops. With tabs on top there is no swipe.
+- **Two side by side:** **Open in New Window** in the letter's menu. When a profile is already in view in another window, switching to it brings that window forward, so no tab is there twice.
+- **Clear which one it is:** the sidebar has a light tint in the profile's color, in both themes. It can be turned off.
+- **Work goes on:** AI tasks, downloads and sound continue in the profile that was left. When a task there needs an answer, the letter gets a small dot, and its menu shows which profile it is.
+- **Open Link in Work:** in the menu of a link and of a tab, with the names of the other profiles. The address opens there with that profile's sign-ins. The original stays, and nothing else is carried over.
+- **Always open this site in Work:** chosen for each site, also for links from other apps. A short note says where the page went, with **Open Here** to undo it.
+  - Only for an address the person opens: a click, the address bar or another app. Never for a form, a page that forwards by itself, or a sign-in on the way to another site, because those would break.
+  - AI, macros, routines and other AI apps cannot use it to reach another profile.
+- **Private windows** stay windows of their own, without a switch or these site rules.
+- With one profile none of this is shown.
 
 ### Layout and appearance
 | Option | Choices |
@@ -440,15 +467,19 @@ Selancar does not have its own plugin format. It uses what already exists.
 - **Safety:** App actions are on by default and run only when chosen. A connector works only after the person adds it. When a task mixes private data, such as email, with other websites, AI asks before using that data, because a bad page could try to get it sent out.
 
 ### Passwords
-Decided on 2026-12-23. The person chooses where their passwords live, and only that place offers to fill in and save. Two lists or two save questions never appear for the same form.
+Decided on 2026-12-23. One setting with three choices, so that two lists or two save questions never appear for the same form.
 
-| Place | How it works |
+| Choice | How it works |
 |---|---|
 | Selancar | Chromium's own saved passwords, protected by the Mac's Keychain |
 | Apple Passwords | Built in, without an extension. Suggestions appear under the field, like Selancar's own |
-| Bitwarden or another extension | The normal extension from the Chrome Web Store |
+| Off | Selancar never offers to fill in or save. For people who use an extension such as Bitwarden, or none at all |
 
-- **Where to choose:** in setup and in Settings. When a password extension is installed, Selancar offers once to hand over to it.
+- **Where to choose:** in setup and in Settings, for each profile. When a password extension is installed, Selancar offers once to turn its own passwords off.
+- **Off deletes nothing.** Passwords saved in Selancar stay, can still be looked up in Settings, and work again when it is turned back on.
+- **Google Password Manager cannot be built in.** Google keeps it for Chrome, and no way to ask for access was found. Signing in to Google in Selancar does not bring the passwords.
+  - **Import from Chrome** copies them into Selancar's own passwords when Chrome is on this Mac, and from a file exported from Chrome or Google otherwise.
+  - **Import Again** brings only new and changed ones, and asks which to keep when both sides changed. It runs only on a click, and nothing goes back to Google.
 - **Apple Passwords:**
   - It fills in names, passwords and one-time codes, and saves new ones through Apple's own window.
   - **Connecting:** the Mac shows a six-digit code and the person types it into Selancar, about once each time Selancar starts. After that Touch ID is enough when the Mac asks.
@@ -457,7 +488,7 @@ Decided on 2026-12-23. The person chooses where their passwords live, and only t
   - **The way to talk to it is not documented by Apple,** so an update of macOS can break it. Then Apple's own extension is the backup.
 - **Bitwarden:** all of it has to work: filling in, saving, its shortcuts, passkeys, and unlocking with Touch ID through the Bitwarden app.
 - **Passkeys from Apple** need a separate permission that Apple gives only to an organization's developer account. This waits for the owner.
-- **AI never gets any of it.** It cannot read the suggestions, open the extension or press its buttons. **Sign in for AI** starts with Selancar's own passwords. For the other two, the person signs in through **Your turn**.
+- **AI never gets any of it.** It cannot read the suggestions, open the extension or press its buttons. **Sign in for AI** starts with Selancar's own passwords. With Apple Passwords or Off, the person signs in through **Your turn**.
 - **Private windows** can fill in when the person asks, and never save.
 
 ### Routines
@@ -636,10 +667,11 @@ Decided on 2026-12-23 for version 1. Work and personal use stay apart for AI as 
 1. **Welcome:** the two drops of the logo glide in, circle each other and settle into the S.
 2. **Import:** choose a browser and what to bring (below).
 3. **AI:** **All AI features**, **Choose what I want** or **No AI**. A small picture of the window changes with the choice, so the AI button visibly comes and goes.
-4. **Look:** vertical or horizontal tabs, and light, dark or automatic.
-5. **Ready:** the setup screen opens into the real window, ending on the new tab input.
+4. **Search:** choose the search engine. None is selected at first, and this is the one step that needs an answer.
+5. **Look:** vertical or horizontal tabs, and light, dark or automatic.
+6. **Ready:** the setup screen opens into the real window, ending on the new tab input.
 
-- One choice per screen, under a minute in total. Every step can be skipped, and clicking ahead never waits for an animation.
+- One choice per screen, under a minute in total. Every step except Search can be skipped, and clicking ahead never waits for an animation. Leaving setup early goes to Search first, then opens the window.
 - **Skipping uses the defaults:** all AI features on, vertical tabs and automatic light or dark. Skipping Import brings nothing over, because reading another browser needs the person's permission.
 - In the AI step, **All AI features** is already selected.
 - With Reduce Motion, screens fade instead of moving.
@@ -669,7 +701,7 @@ Decided on 2026-12-23 for version 1. Work and personal use stay apart for AI as 
 **Keep up to date from Chrome (optional, Stage 1)**
 - When Chrome is on the same Mac, it keeps syncing with Google, and Selancar regularly copies in new bookmarks and history.
 - It goes one way: changes in Selancar do not go back to Chrome.
-- Passwords are not included.
+- Passwords are not included. They have their own **Import Again**, see "Passwords".
 - It is off until the person turns it on, and Settings shows when it last updated.
 - Something deleted in Selancar does not come back at the next update.
 
@@ -727,6 +759,7 @@ This is the main thing that should make Selancar feel special.
 | Press a button | It compresses slightly, then springs back |
 | Switch tab | The highlight glides from the old tab to the new one |
 | Open or close a tab | Neighbours make room, then settle |
+| Switch profile | The sidebar's tabs follow the fingers and settle on the other profile, and can go back halfway. The page changes with a short fade once it is decided. Shortcuts change at once |
 | First start | The logo's drops settle into the S, then setup opens into the window |
 | Send from a new tab | The input glides from the center to the bottom, and the transcript appears above it |
 | Send a message | The text leaves the input and becomes the person's bubble in the chat. The input is empty and ready at once |
@@ -980,8 +1013,9 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 - Sent messages and chosen answers that move into the chat
 - A task's chat with a live picture that grows into the page, its tabs, dragging a tab to AI and back, and AI's tabs muted from the start
 - The sidebar edge and the address bar in the light theme
+- Switching profiles in the same window, by swipe, shortcut or letter, with the tint, the dot, and opening links and sites in another profile
 
-**Pass when:** the button and the list are right with no task, one and ten tasks, also with several windows and profiles, with tabs on top and with a hidden sidebar, the tab list never changes because of a task, every drag can be canceled and also done by keyboard, no tab AI opened is missing from its task, an answer moves into the chat as one thing, the live picture adds no measurable load while hidden and opens the right page, no tab opened by AI makes a sound by itself, and pictures before and after show a softer light theme with text still at 4.5:1 and Increase Contrast still clear.
+**Pass when:** the button and the list are right with no task, one and ten tasks, also with several windows and profiles, with tabs on top and with a hidden sidebar, the tab list never changes because of a task, every drag can be canceled and also done by keyboard, no tab AI opened is missing from its task, an answer moves into the chat as one thing, the live picture adds no measurable load while hidden and opens the right page, no tab opened by AI makes a sound by itself, and pictures before and after show a softer light theme with text still at 4.5:1 and Increase Contrast still clear. Switching profiles keeps every tab, typed text and running task as it was, a shortcut shows the other profile within 100 ms, a swipe can turn back at any point, no cookie, chat or history crosses over, and no page or AI can open something in another profile by itself.
 
 ### Stage 4I: Peek, small windows, translation, video and draft preview
 - The five features as in section 2, each with its motion from section 4
@@ -1001,9 +1035,17 @@ Needs the Chromium version. Comes before Stage 4J.
 - A real signature for the app with Chromium, and the Mac's real Keychain instead of the pretend one
 - Selancar's own passwords: saving, filling in, looking them up and importing
 - Extensions from the Chrome Web Store with their own screen, shortcuts and side panels, tested with Bitwarden
-- Apple Passwords, built in, and the choice of one place
+- Apple Passwords, built in, and the setting with Selancar, Apple Passwords or Off
+- Import Again from Chrome for people who use Google Password Manager
 
-**Pass when:** Bitwarden saves, fills in and unlocks with Touch ID as in Chrome, only the chosen place ever asks to save, lookalike addresses and hidden frames get nothing, no password is found in logs, crash reports or anything AI can read, and Apple Passwords passes against a pretend helper, then against the real one once Apple has added Selancar.
+**Pass when:** Bitwarden saves, fills in and unlocks with Touch ID as in Chrome, only the chosen place ever asks to save and none does when it is off, lookalike addresses and hidden frames get nothing, no password is found in logs, crash reports or anything AI can read, and Apple Passwords passes against a pretend helper, then against the real one once Apple has added Selancar.
+
+### Stage 4M: Search engine
+Small, and starts after Stage 4C.
+
+- The step in setup, the setting for each profile, adding another engine, and all searches using it
+
+**Pass when:** a new person cannot end setup without choosing, also with the keyboard only and VoiceOver, every search goes to the chosen engine also after a restart and in each profile, words with spaces, signs and other scripts arrive whole, and nothing is sent before Enter.
 
 ### Stage 4J: Sign in for AI
 Starts when Selancar uses its own Chromium with saved passwords and a real signature, see Stage 0B and Stage 3.

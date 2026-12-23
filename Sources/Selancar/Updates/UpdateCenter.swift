@@ -90,8 +90,9 @@ final class UpdateCenter: NSObject {
     func stayed() { isRestarting = false }
 
     /// For looking at the interface.
-    func pretend(_ state: State) {
+    func pretend(_ state: State, install: (() -> Void)? = nil) {
         isAvailable = true
+        self.install = install
         self.state = state
     }
 

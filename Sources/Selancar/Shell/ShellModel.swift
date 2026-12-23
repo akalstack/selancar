@@ -173,14 +173,15 @@ final class ShellModel {
     }
 
     /// The window closes. Nothing may keep a page or a question alive.
-    func shutDown() {
+    /// - Parameter keepsUnsent: What waits in the inputs goes back to its chats, unless it is kept elsewhere.
+    func shutDown(keepsUnsent: Bool = true) {
         tidy.work?.cancel()
         tidying?.cancel()
         sleeping?.cancel()
         pressure?.cancel()
         for question in questions { question.answer(false) }
         questions = []
-        if !isBehind { profile.leave(self) }
+        if !isBehind { profile.leave(self, keepsUnsent: keepsUnsent) }
         if ownsProfile { endingAI = Task { await profile.end() } }
         store.shutDown()
     }

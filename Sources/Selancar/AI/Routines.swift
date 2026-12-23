@@ -62,6 +62,12 @@ final class Routines {
         activity = nil
     }
 
+    /// All of them, in every profile, from the icon in the menu bar.
+    var arePaused: Bool { center.shared.settings?.routinesPaused ?? false }
+    func resume() { center.shared.changeSettings { $0.routinesPaused = false } }
+    /// What goes on without a window. Nil in a private window and in tests of one alone.
+    var background: Background? { host.windows?.background }
+
     subscript(id: String) -> RoutineInfo? { all.first { $0.routine.id == id } }
     var chosen: RoutineInfo? { chosenID.flatMap { self[$0] } ?? all.first }
 
@@ -237,11 +243,12 @@ extension RoutineInfo {
     var isWaiting: Bool { runs.contains { $0.state == .waiting } }
 
     /// One short line that says how it is, and changes in place.
-    func status(needsAnswer: Bool) -> String {
+    func status(needsAnswer: Bool, isPaused: Bool = false) -> String {
         if isRunning { return needsAnswer ? "Waits for your answer" : "Running…" }
         if isWaiting { return "Waits for another run to end" }
         if let reason = routine.pausedBecause { return "Turned off: \(reason)" }
         if !routine.on { return "Off" }
+        if isPaused, runsByItself { return "Paused" }
         if let note { return note }
         guard let nextAt else { return "Runs when you start it" }
         let next = Date(timeIntervalSince1970: TimeInterval(nextAt))

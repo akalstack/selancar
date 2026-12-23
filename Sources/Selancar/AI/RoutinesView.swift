@@ -72,6 +72,16 @@ private struct RoutinesPage: View {
 
     private var list: some View {
         VStack(spacing: 0) {
+            if routines.arePaused {
+                HStack(spacing: 8) {
+                    Text("Routines are paused").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+                    Spacer(minLength: 0)
+                    Button("Resume") { withAnimation(motion.fade) { routines.resume() } }
+                        .accessibilityHint("Routines run by themselves again")
+                }
+                .padding(.leading, 20).padding(.trailing, 16).padding(.top, 12).padding(.bottom, 4)
+                .transition(.opacity)
+            }
             FadingScroll {
                 LazyVStack(spacing: 2) {
                     ForEach(routines.all, id: \.routine.id) { info in
@@ -118,9 +128,11 @@ private struct RoutineRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(info.routine.plan.title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
                         .lineLimit(1)
-                    Text(info.status(needsAnswer: needsAnswer)).font(.system(size: 12))
-                        .foregroundStyle(needsAnswer || info.routine.pausedBecause != nil ? Theme.warning : Theme.quiet)
-                        .lineLimit(1).contentTransition(.opacity)
+                    Text(info.status(needsAnswer: needsAnswer, isPaused: shell.center?.routines.arePaused == true)).font(
+                        .system(size: 12)
+                    )
+                    .foregroundStyle(needsAnswer || info.routine.pausedBecause != nil ? Theme.warning : Theme.quiet)
+                    .lineLimit(1).contentTransition(.opacity)
                 }
                 Spacer(minLength: 0)
             }
@@ -202,7 +214,7 @@ private struct RoutineDetails: View {
             }
             // One line for everything it does, that changes in place.
             let needsAnswer = shell.waitsForAnswer(info), problem = routines.problem.flatMap { $0.id == id ? $0.text : nil }
-            Text(problem ?? info.status(needsAnswer: needsAnswer)).font(.system(size: 13))
+            Text(problem ?? info.status(needsAnswer: needsAnswer, isPaused: routines.arePaused)).font(.system(size: 13))
                 .foregroundStyle(
                     problem != nil || needsAnswer || info.routine.pausedBecause != nil ? Theme.warning : Theme.quiet
                 )
@@ -345,10 +357,39 @@ struct RoutineSettings: View {
                     Text(on == 1 ? "1 is on" : "\(on) are on").font(.caption).foregroundStyle(Theme.quiet)
                 }
             }
+            if let background = routines.background { rows(background) }
         } header: {
             Text("Routines")
         } footer: {
-            Text("They run while Selancar is open. After a pause, one that was missed runs once.").modifier(SettingsFooter())
+            Text(routines.background?.loginProblem ?? words).modifier(SettingsFooter())
+        }
+        // The switch may have been changed in System Settings meanwhile.
+        .onAppear { routines.background?.readLogin() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            routines.background?.readLogin()
+        }
+    }
+
+    private var words: String {
+        let start = "Both need a routine that runs by itself. "
+        let isOn = routines.background.map { $0.keepsRunning || $0.login != .off } ?? false
+        return (isOn ? start : "They run while Selancar is open. ")
+            + "A sleeping Mac is never woken. One that was missed runs once."
+    }
+
+    @ViewBuilder private func rows(_ background: Background) -> some View {
+        SwitchRow(
+            title: "Keep routines running after I quit", detail: "Selancar stays as a small icon in the menu bar",
+            isOn: background.keepsRunning
+        ) { background.setKeepsRunning($0) }
+        SwitchRow(
+            title: "Open at login",
+            detail: background.login == .needsApproval
+                ? "macOS waits for you to allow it" : "Starts only that icon, without a window",
+            isOn: background.login != .off
+        ) { background.setOpensAtLogin($0) }
+        if background.login == .needsApproval {
+            LabeledContent("Allow it in System Settings") { Button("Open…") { LoginItem.openSystemSettings() } }
         }
     }
 }

@@ -22,7 +22,7 @@ Things that could not be finished without the owner, another device or a paid ac
 - [ ] A real signature for the app with Chromium. Only then can its pretend keychain go, see Stage 3. Until then saved passwords and cookies are not protected, so no real accounts in it
 
 ## Stage 4L
-- [ ] **Ask Apple to add Selancar to the browsers that may use Apple Passwords.** Do it early, because it only starts to work with a later macOS update. It is a public request in Apple's `password-manager-resources` project on GitHub, with the app's name, `com.akalstack.selancar` and the signing team, so it needs the owner's yes
+- [ ] **Ask Apple to add Selancar to the browsers that may use Apple Passwords.** Early, because it only starts to work with a later macOS update. It is a public request in Apple's `password-manager-resources` project on GitHub, with the app's name, `com.akalstack.selancar` and the signing team, and the owner said yes to it on 2026-12-23. It is sent as soon as there is a signed app with Chromium, by the chat that plans Selancar and not by a build thread
 - [ ] Passkeys from Apple Passwords. Apple's form asks for an organization's developer account, and the current certificate is in a person's name
 
 ## Stage 1
@@ -93,6 +93,16 @@ What was built and tried is in [the findings](stage-4b-findings.md).
 - [ ] A public page that describes Selancar to sign-in services (a "client ID metadata document"). It needs the website. Until then, a service that does not let new apps sign up by themselves asks for a client ID, which can be entered in Settings
 - [ ] Two weeks of routines running, with the Mac asleep at night
 - [ ] Say yes to notifications when Selancar asks, and see one arrive from a routine
+
+## Stage 4C
+What was built and tried is in [the findings](stage-4c-findings.md).
+
+- [ ] Look at the icon in your own menu bar, in light, dark and tinted, while a routine works and while one waits for an answer
+- [ ] Turn on **Open at login** in the installed app and log in once. No window and no Dock icon should appear
+- [ ] Log out and shut down once with only the icon there. Nothing should hold it up
+- [ ] Run `make try-update` once in a Terminal of your own. It was cut off by a restart of the Mac
+- [ ] Two weeks with **Keep routines running after I quit**, with the Mac asleep at night
+- [ ] When Chromium is the engine: the four points under "What Chromium needs for the same"
 
 ## Stage 5
 - [ ] The phone app's license
