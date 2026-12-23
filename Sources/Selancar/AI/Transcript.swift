@@ -435,7 +435,7 @@ nonisolated struct Transcript: Sendable {
         case .thinking: "Thinking"
         case .reading(let site): site.map { "Reading \($0)" } ?? "Reading"
         case .acting(let site): site.map { "Working on \($0)" } ?? "Working"
-        case .writing: "Writing"
+        case .writing: Chat.writing
         case .waitingForPerson: "Needs you"
         case .paused: "Paused. You’re in control"
         }

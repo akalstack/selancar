@@ -41,7 +41,7 @@ extension AppTests {
             var places: [String: CGFloat] = [:]
             for turn in shell.shownChat?.turns ?? [] {
                 guard let mark = reading.marks[turn.id]?.view, mark.window != nil else { continue }
-                for row in reading.geometry(of: turn.id).now.rows where row.id != RowID.ways && row.height > 0 {
+                for row in reading.geometry(of: turn.id).now.rows where row.id >= 0 && row.height > 0 {
                     let y = mark.convert(CGPoint(x: 0, y: row.y), to: nil).y
                     places["row \(row.id)"] = y
                     guard let text = reading.texts[row.id]?.view, text.window != nil, let words = text.textStorage?.string else {
@@ -160,8 +160,12 @@ extension AppTests {
             chats.put(chat)
             let id = try #require(shell.shownChat?.liveSteps?.id)
             shell.shownChat?.folds.toggle("group \(id)")
+            // It opens below the line about the work.
+            try await until("the open list in the chat") {
+                guard let turn = shell.shownChat?.turns.last else { return false }
+                return reading.geometry(of: turn.id).now.rows.contains { $0.id == RowID.work && $0.height > 40 }
+            }
             await window.rest()
-            #expect(places()["row \(id)"] != nil, "the open list is in the chat")
             let seen = try await watch {
                 chat.apply(.text("The first line. "), at: .now)
                 chats.put(chat)
@@ -196,6 +200,76 @@ extension AppTests {
             await write(&chat)
             await window.rest()
             #expect(reading.width == before && before != nil)
+        }
+
+        // MARK: What AI does right now
+
+        /// The line about the work and the words above it, in the newest turn. Nil when the line is not there.
+        private func workLine() -> (top: CGFloat, wordsEnd: CGFloat)? {
+            guard let chat = shell.shownChat, chat.showsWork, let turn = chat.turns.last else { return nil }
+            let rows = reading.geometry(of: turn.id).now.rows
+            guard let line = rows.first(where: { $0.id == RowID.work }) else { return nil }
+            return (line.y, rows.filter { $0.id >= 0 }.map { $0.y + $0.height }.max() ?? 0)
+        }
+
+        @Test(arguments: Place.allCases) func `the line about the work stands in the chat below its last words`(place: Place)
+            async throws
+        {
+            var chat = try await begin(place)
+            try await until("the line") { workLine() != nil }
+            await window.rest()
+            var line = try #require(workLine())
+            #expect(line.top == line.wordsEnd + TurnLayout.spacing)
+            let begins = line.top
+            chat.apply(.text("The wind makes them.\n\n"), at: .now)
+            chats.put(chat)
+            #expect(shell.shownChat?.showsWork == false, "it is gone with the first word")
+            await window.rest()
+            let turn = try #require(shell.shownChat?.turns.last), answer = try #require(turn.entries.last)
+            #expect(reading.geometry(of: turn.id).row(answer.id)?.y == begins, "the answer begins where the line stood")
+            chat.apply(.step(.read, "Tides", on: URL(string: "https://tide.example/")!), at: .now)
+            chats.put(chat)
+            #expect(shell.shownChat?.showsWork == false, "work this short shows no sign")
+            try await until("the line again") { workLine() != nil }
+            await window.rest()
+            line = try #require(workLine())
+            #expect(line.top == line.wordsEnd + TurnLayout.spacing)
+        }
+
+        @Test func `the line stays while many short steps change its words`() async throws {
+            var chat = try await begin(.panel)
+            try await until("the line") { shell.shownChat?.showsWork == true }
+            var words: Set<String> = []
+            for index in 0..<30 {
+                chat.apply(.step(.read, "Page \(index)", on: URL(string: "https://site\(index).example/")!), at: .now)
+                chats.put(chat)
+                await wait(25)
+                #expect(shell.shownChat?.showsWork == true)
+                words.insert(shell.shownChat?.work.words ?? "")
+                chat.apply(.finished, at: .now)
+                chats.put(chat)
+                #expect(shell.shownChat?.showsWork == true)
+            }
+            #expect(words.count > 1)
+        }
+
+        @Test func `text that is behind the input counts as more to read`() async throws {
+            var chat = try await begin(.full)
+            for _ in 0..<60 where !reading.hasMore {
+                chat.apply(.text("Paddle out along the channel.\n\n"), at: .now)
+                chats.put(chat)
+                await window.rest()
+            }
+            func end() throws -> CGFloat {
+                let turn = try #require(shell.shownChat?.turns.last), mark = try #require(reading.marks[turn.id]?.view)
+                return mark.convert(CGPoint(x: 0, y: reading.geometry(of: turn.id).now.end), to: stage).y
+            }
+            let free = stage.layout.input(height: shell.inputHeight).minY
+            #expect(reading.hasMore)
+            #expect(try end() < free + 60, "the arrow comes as soon as words go below the input")
+            reading.goToNewest()
+            await window.rest()
+            #expect(try end() <= free - ChatStatus.line, "the newest words are above the input")
         }
 
         // MARK: Keeping up

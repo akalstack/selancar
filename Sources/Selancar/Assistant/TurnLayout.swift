@@ -18,6 +18,8 @@ nonisolated final class TurnGeometry: @unchecked Sendable {
         var size = CGSize.zero
         var viewport: CGFloat = 0
         var hasRoomToFollow = false
+        /// Where the line about the work stands. It keeps its place while it fades out.
+        var work: CGFloat?
     }
 
     var now: State { lock.withLock { state } }
@@ -28,6 +30,8 @@ nonisolated final class TurnGeometry: @unchecked Sendable {
 nonisolated struct RowID: LayoutValueKey {
     /// What stands below the words, with its room kept from the start.
     static let ways = -2
+    /// The line that says what AI does. It has no room of its own: the answer begins where it stood.
+    static let work = -3
     static let defaultValue = ways
 }
 
@@ -47,6 +51,7 @@ nonisolated struct TurnLayout: Layout {
     var isNewest = false
     /// The view keeps up with the newest text and needs room for its next step.
     var follows = false
+    var showsWork = false
     let geometry: TurnGeometry
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -68,12 +73,25 @@ nonisolated struct TurnLayout: Layout {
         for view in subviews {
             let id = view[RowID.self]
             let height = view.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+            if id == RowID.work {
+                next.rows.append(TurnGeometry.Row(id: id, y: 0, height: height))
+                continue
+            }
             if height > 0 { y += id == RowID.ways ? 8 : Self.spacing }
             next.rows.append(TurnGeometry.Row(id: id, y: y, height: height))
             y += height
             if id != RowID.ways { next.end = y }
         }
         var height = y
+        if let index = next.rows.firstIndex(where: { $0.id == RowID.work }) {
+            let place = showsWork ? next.end + Self.spacing : geometry.now.work ?? next.end + Self.spacing
+            next.rows[index].y = place
+            next.work = place
+            if showsWork {
+                next.end = place + next.rows[index].height
+                height = max(height, next.end)
+            }
+        }
         if isNewest {
             height += bottom
             if let leadRow, let row = next.rows.first(where: { $0.id == leadRow }) {

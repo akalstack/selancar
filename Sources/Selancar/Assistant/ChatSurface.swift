@@ -12,7 +12,7 @@ final class ChatSurface: SurfaceView {
     private let transcript: HostView<AnyView>
     private let title: HostView<AnyView>
     private let actions: HostView<AnyView>
-    /// Its place belongs to the input and not to the text.
+    /// What has to be in reach. Its place belongs to the input and not to the text.
     private let status: HostView<AnyView>
     /// The transcript was laid out or scrolled.
     var moved: (_ isByHand: Bool) -> Void = { _ in }
@@ -32,6 +32,7 @@ final class ChatSurface: SurfaceView {
             guard !isHidden, let chat = shell.shownChat else { return false }
             let reading = shell.reading(of: chat)
             reading.moved = { [weak self] in self?.moved($0) }
+            reading.bottom = shell.bottomHeight + ChatEdge.fade
             return reading.settle()
         }
         setAccessibilityIdentifier(AIMark.prefix + "chat")

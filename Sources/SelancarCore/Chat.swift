@@ -246,6 +246,9 @@ public struct Chat: Equatable, Sendable, Identifiable {
 
     public var isRunning: Bool { status != nil }
 
+    /// What the status says while the answer itself is being written.
+    public static let writing = "Writing"
+
     /// The question or approval the task waits for.
     public var openRequest: ChatRequest? {
         guard isRunning, case .request(let request) = entries.last?.content, request.answer == nil else { return nil }
@@ -299,6 +302,7 @@ public struct Chat: Equatable, Sendable, Identifiable {
         case .finished: changeWork { $0.end(.done, at: date) }
         case .failedStep: changeWork { $0.end(.failed, at: date) }
         case .text(let more):
+            status = Self.writing
             if case .answer(let text) = entries.last?.content {
                 entries[entries.count - 1].content = .answer(text + more)
             } else {

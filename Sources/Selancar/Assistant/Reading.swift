@@ -157,7 +157,9 @@ final class Reading {
             }
             let state = geometry(of: turn).now
             guard top <= line, top + state.size.height > line else { continue }
-            guard let row = state.rows.first(where: { $0.height > 0 && top + $0.y + $0.height > line }) ?? state.rows.last else {
+            // What stands below the words moves down with them, so nothing can be measured by it.
+            let words = state.rows.filter { $0.id >= 0 }
+            guard let row = words.first(where: { $0.height > 0 && top + $0.y + $0.height > line }) ?? words.last else {
                 continue
             }
             let start = top + row.y

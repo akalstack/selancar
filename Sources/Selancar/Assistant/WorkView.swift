@@ -1,8 +1,8 @@
 import SelancarCore
 import SwiftUI
 
-/// What stands above the input and never moves with the text: the messages that wait, and the one line that says what is
-/// happening. Its words change and the line stays. The drops circle while AI works, and settle there.
+/// What has to be in reach above the input: the messages that wait, the way to a question, the buttons of a running task
+/// and the arrow to the newest text. Its height does not change while a chat is read.
 struct ChatStatus: View {
     let shell: ShellModel
     let chats: ChatController
@@ -23,9 +23,16 @@ struct ChatStatus: View {
                     WaitingMessage(text: text, key: FlightKey(chat: chat.id, entry: nil), flights: shell.flights)
                         .frame(height: Self.message, alignment: .top)
                 }
-                StatusLine(shell: shell, chats: chats, chat: chat, reading: shell.reading(of: chat)).frame(height: Self.line)
+                ReachLine(shell: shell, chats: chats, chat: chat, reading: shell.reading(of: chat)).frame(height: Self.line)
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
+            // The line in the chat is hidden while AI writes. Who listens still hears what happens, and hears it once.
+            .overlay(alignment: .topLeading) {
+                if chat.isRunning, let status = chat.status {
+                    Color.clear.frame(width: 1, height: 1).accessibilityElement().accessibilityLabel(status)
+                        .accessibilityAddTraits(.updatesFrequently)
+                }
+            }
         }
     }
 }
@@ -46,7 +53,7 @@ private struct WaitingMessage: View {
     }
 }
 
-private struct StatusLine: View {
+private struct ReachLine: View {
     let shell: ShellModel
     let chats: ChatController
     let chat: ChatModel
@@ -54,82 +61,89 @@ private struct StatusLine: View {
     @Environment(MotionSettings.self) private var motion
 
     var body: some View {
-        let _ = WorkCount.built("StatusLine")
+        let _ = WorkCount.built("ReachLine")
+        // In view, the card says it itself.
+        let isAsking = chat.needsAnswer && reading.hasMore
         HStack(spacing: 9) {
-            ZStack {
-                if chat.needsAnswer {
-                    Circle().fill(Theme.accent).frame(width: 8, height: 8).transition(.opacity)
-                } else {
-                    LogoView(motion: chat.isRunning ? .working : .still).transition(.opacity)
-                }
-            }
-            .frame(width: 18, height: 18)
-            .animation(motion.fade, value: chat.needsAnswer)
-            if chat.needsAnswer {
+            if isAsking {
                 Button {
                     reading.goToRequest()
                 } label: {
-                    text.foregroundStyle(Theme.accent).contentShape(Rectangle())
+                    HStack(spacing: 8) {
+                        Circle().fill(Theme.accent).frame(width: 8, height: 8)
+                        Text("Needs you").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accent)
+                    }
+                    .frame(height: 26).contentShape(Rectangle())
                 }
                 .buttonStyle(PressStyle(scale: 0.985))
                 .help("Go to the question")
                 .accessibilityHint("Goes to the question")
-            } else if let entry = chat.liveSteps, case .work(let steps) = entry.content {
-                FoldButton(isOpen: chat.folds.isOpen("group \(entry.id)"), label: words) {
-                    toggle(entry)
-                } content: {
-                    SiteIcons(sites: steps.sites, store: shell.store)
-                    text.foregroundStyle(Theme.quiet)
-                }
-            } else if chat.isRunning {
-                text.foregroundStyle(Theme.quiet)
+                .transition(.opacity)
             }
             Spacer(minLength: 0)
             AgentButtons(shell: shell, chats: chats, chat: chat)
-            // Beside the text and never over it.
-            ZStack {
-                if reading.hasMore {
-                    IconButton(
-                        symbol: "arrow.down", label: chat.isRunning ? "Follow the newest text" : "Go to the newest message",
-                        size: 26, iconSize: 11, reach: 0
-                    ) { reading.goToNewest() }
-                    .transition(.opacity)
+            if reading.hasMore, !isAsking {
+                IconButton(
+                    symbol: "arrow.down", label: chat.isRunning ? "Follow the newest text" : "Go to the newest message",
+                    size: 26, iconSize: 11, reach: 0
+                ) { reading.goToNewest() }
+                .transition(.opacity)
+            }
+        }
+        .animation(motion.fade, value: reading.hasMore)
+        .animation(motion.fade, value: isAsking)
+    }
+}
+
+/// What AI does right now, below the last thing in the chat. Only words, with a light that passes over them. Its words
+/// change and the line stays, and it is gone while the answer is being written, which begins where the line stood.
+struct WorkLine: View {
+    let shell: ShellModel
+    let chats: ChatController
+    let chat: ChatModel
+    @Environment(MotionSettings.self) private var motion
+
+    var body: some View {
+        let _ = WorkCount.built("WorkLine")
+        let isShown = chat.showsWork
+        VStack(alignment: .leading, spacing: 8) {
+            Group {
+                if let entry = chat.work.steps, case .work(let steps) = entry.content {
+                    let name = "group \(entry.id)"
+                    FoldButton(isOpen: chat.folds.isOpen(name), label: chat.work.words) {
+                        withAnimation(motion.morph(.entry)) { chat.folds.toggle(name) }
+                    } content: {
+                        SiteIcons(sites: steps.sites, store: shell.store)
+                        text(isShown)
+                    }
+                } else {
+                    text(isShown)
                 }
             }
-            .animation(motion.fade, value: reading.hasMore)
+            .frame(height: 24)
+            if isShown, let entry = chat.work.steps, case .work(let steps) = entry.content, chat.folds.isOpen("group \(entry.id)")
+            {
+                StepList(shell: shell, chats: chats, chat: chat, group: entry.id, steps: steps)
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // Only this fades. Its place changes at once.
+        .animation(isShown ? motion.fade : .easeOut(duration: 0.12)) { $0.opacity(isShown ? 1 : 0) }
+        .allowsHitTesting(isShown)
     }
 
-    private var words: String { chat.status ?? "" }
-
-    private var text: some View {
+    private func text(_ isShown: Bool) -> some View {
         // The time says that a long task is still going. It appears after ten seconds.
         TimelineView(.periodic(from: chat.startedAt, by: 1)) { time in
             let seconds = Int(time.date.timeIntervalSince(chat.startedAt))
-            Text(seconds >= 10 && !chat.needsAnswer ? "\(words)  ·  \(StepGroup.duration(seconds))" : words)
-                .font(.system(size: 13)).monospacedDigit().lineLimit(1)
+            LightText(
+                words: chat.work.words, time: seconds >= 10 && !chat.isPaused ? "  ·  \(StepGroup.duration(seconds))" : "",
+                isLit: isShown && !chat.isPaused)
         }
-        // New words take the place at once and only fade in. Two texts over each other cannot be read.
-        .modifier(FadesIn())
-        .id(words)
-        .accessibilityLabel(words)
-        .accessibilityAddTraits(.updatesFrequently)
-    }
-
-    private func toggle(_ entry: ChatEntry) { withAnimation(motion.morph(.entry)) { chat.folds.toggle("group \(entry.id)") } }
-}
-
-/// Fades in when it appears, and leaves at once.
-private struct FadesIn: ViewModifier {
-    @Environment(MotionSettings.self) private var motion
-    @State private var isIn = false
-
-    func body(content: Content) -> some View {
-        content.opacity(isIn ? 1 : 0).onAppear { withAnimation(motion.fade) { isIn = true } }
     }
 }
 
-/// The other way round, for what is no longer there.
+/// Fades out when it appears, for what is no longer there.
 struct FadesOut: ViewModifier {
     @Environment(MotionSettings.self) private var motion
     @State private var isOut = false

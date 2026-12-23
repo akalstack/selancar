@@ -39,7 +39,20 @@ final class ChatModel: Identifiable {
     func setNews(_ hasNews: Bool) { if self.hasNews != hasNews { self.hasNews = hasNews } }
     func setPaused(_ isPaused: Bool) { if self.isPaused != isPaused { self.isPaused = isPaused } }
 
+    /// AI thinks, reads or acts, long enough to say so. Not while it writes: then the answer itself shows that it works.
+    private(set) var showsWork = false
+    /// What it does then. It stays as it was while its line fades out.
+    private(set) var work = Work(words: "Thinking")
+
+    struct Work: Equatable {
+        var words: String
+        var steps: ChatEntry?
+    }
+
     @ObservationIgnored private var statusSetAt = 0.0
+    @ObservationIgnored private var beginning: Task<Void, Never>?
+    /// Work shorter than this shows no sign.
+    static let quietWork = Duration.milliseconds(500)
 
     init(_ chat: Chat) {
         id = chat.id
@@ -70,6 +83,27 @@ final class ChatModel: Identifiable {
         if status != chat.status, !chat.isRunning || needsAnswer || status == nil || now - statusSetAt > 0.3 {
             status = chat.status
             statusSetAt = now
+        }
+        refreshWork()
+    }
+
+    private func refreshWork() {
+        let isWriting = status == Chat.writing
+        guard isRunning, !needsAnswer, !(isWriting && liveSteps == nil && entries.last?.isAnswer == true) else {
+            beginning?.cancel()
+            beginning = nil
+            if showsWork { showsWork = false }
+            return
+        }
+        // The first word is still on its way, so the line stays as it is.
+        let next = Work(words: isWriting ? work.words : status ?? work.words, steps: liveSteps)
+        if work != next { work = next }
+        guard !showsWork, beginning == nil else { return }
+        beginning = Task { [weak self] in
+            try? await Task.sleep(for: Self.quietWork)
+            guard !Task.isCancelled, let self else { return }
+            beginning = nil
+            showsWork = true
         }
     }
 

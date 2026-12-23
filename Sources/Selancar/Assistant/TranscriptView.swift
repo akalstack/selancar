@@ -58,16 +58,17 @@ private struct ChatScroll: View {
     }
 }
 
-/// Text runs out softly below the header and above the status line, instead of being cut. Nothing of it is behind the input.
-private struct ChatEdge: View {
+/// Text runs out softly below the header, and above the input with what stands there. Nothing lies over words.
+struct ChatEdge: View {
+    static let fade: CGFloat = 14
     let shell: ShellModel
 
     var body: some View {
         VStack(spacing: 0) {
             LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 10)
             Rectangle()
-            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 10)
-            Color.clear.frame(height: max(0, shell.bottomHeight - 10))
+            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Self.fade)
+            Color.clear.frame(height: max(0, shell.bottomHeight))
         }
     }
 }
@@ -90,10 +91,11 @@ private struct TurnView: View, Equatable {
         let _ = WorkCount.built("TurnView")
         let lastQuestion = isNewest && chats.core != nil ? turn.entries.last(where: \.isQuestion)?.id : nil
         TurnLayout(
-            bottom: isNewest ? shell.bottomHeight + 8 : 0, viewport: viewport, leadRow: isNewest ? chat.lead : nil,
-            isNewest: isNewest, follows: isNewest && reading.follows, geometry: reading.geometry(of: turn.id)
+            bottom: isNewest ? shell.bottomHeight + ChatEdge.fade : 0, viewport: viewport, leadRow: isNewest ? chat.lead : nil,
+            isNewest: isNewest, follows: isNewest && reading.follows, showsWork: isNewest && chat.showsWork,
+            geometry: reading.geometry(of: turn.id)
         ) {
-            ForEach(rows) { entry in
+            ForEach(turn.entries) { entry in
                 EntryView(
                     shell: shell, chats: chats, chat: chat, reading: reading, entry: entry,
                     isGrowing: chat.isRunning && entry.id == chat.entries.last?.id, isLastQuestion: entry.id == lastQuestion,
@@ -106,14 +108,11 @@ private struct TurnView: View, Equatable {
             if turn.answer != nil || (isNewest && chat.isRunning) {
                 WaysOn(shell: shell, chats: chats, chat: chat, turn: turn, isNewest: isNewest)
             }
+            if isNewest, chat.isRunning {
+                WorkLine(shell: shell, chats: chats, chat: chat).layoutValue(key: RowID.self, value: RowID.work)
+            }
         }
         .background { TurnMark(turn: turn.id, reading: reading) }
-    }
-
-    /// Steps that are still running are told by the status line. Opened, they are listed here.
-    private var rows: [ChatEntry] {
-        guard isNewest, let live = chat.liveSteps, chat.folds.isOpen("group \(live.id)") else { return turn.entries }
-        return turn.entries + [live]
     }
 }
 
@@ -150,6 +149,9 @@ private struct WaysOn: View {
     var body: some View {
         let isOver = !isNewest || !chat.isRunning
         HStack(spacing: 8) {
+            if isNewest, isOver, turn.answer != nil {
+                LogoView().frame(width: 16, height: 16).padding(.leading, 5).transition(.opacity).accessibilityHidden(true)
+            }
             if isOver, let answer = turn.answer {
                 IconButton(symbol: "square.on.square", label: "Copy the answer", size: 24, iconSize: 11, reach: 0) {
                     chats.copy(answer)
