@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/download/chrome_download_manager_delegate.cc b/chrome/browser/download/chrome_download_manager_delegate.cc
-index d652fd1930..22fc268e7d 100644
+index aba2af8774..2cae22343d 100644
 --- a/chrome/browser/download/chrome_download_manager_delegate.cc
 +++ b/chrome/browser/download/chrome_download_manager_delegate.cc
 @@ -101,6 +101,7 @@
@@ -10,7 +10,7 @@ index d652fd1930..22fc268e7d 100644
  #include "ui/base/l10n/l10n_util.h"
  #include "ui/base/mojom/window_open_disposition.mojom.h"
  #include "ui/base/page_transition_types.h"
-@@ -2555,6 +2556,11 @@ void ChromeDownloadManagerDelegate::CheckDownloadAllowed(
+@@ -2561,6 +2562,11 @@ void ChromeDownloadManagerDelegate::CheckDownloadAllowed(
      return;
    }
  

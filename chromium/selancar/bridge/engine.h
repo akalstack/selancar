@@ -82,7 +82,7 @@ class Engine : public TabStripModelObserver {
                               const TabStripModelChange& change,
                               const TabStripSelectionChange& selection) override;
   void OnTabChangedAt(tabs::TabInterface* tab, TabChangeType type) override;
-  void OnTabPinnedStateChanged(tabs::TabInterface* tab, int index) override;
+  void OnTabPinnedStateChanged(tabs::TabHandle handle) override;
 
  private:
   friend class base::NoDestructor<Engine>;

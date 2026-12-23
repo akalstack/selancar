@@ -221,25 +221,37 @@ void Page::Snapshot(SelancarImageDone done, void* context) {
 }
 
 void Page::DidRender(SelancarDone done, void* context) {
+  auto answer = base::MakeRefCounted<Once>(
+      base::BindOnce(done, base::Unretained(context)));
+  // A page in a covered window does not draw, and one that closes never will. Nobody waits for them.
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE, base::BindOnce(&Page::Finish, answer), base::Seconds(1));
   contents()->GetPrimaryMainFrame()->InsertVisualStateCallback(
       base::BindOnce(
-          [](base::WeakPtr<Page> page, SelancarDone done, void* context, bool) {
-            Page::AwaitPicture(page, done, context, /*tries=*/12);
+          [](base::WeakPtr<Page> page, scoped_refptr<Once> answer, bool) {
+            Page::AwaitPicture(page, answer, /*tries=*/12);
           },
-          weak_factory_.GetWeakPtr(), done, context));
+          weak_factory_.GetWeakPtr(), answer));
 }
 
 // static
-void Page::AwaitPicture(base::WeakPtr<Page> page, SelancarDone done, void* context, int tries) {
+void Page::Finish(scoped_refptr<Once> answer) {
+  if (answer->data) {
+    std::move(answer->data).Run();
+  }
+}
+
+// static
+void Page::AwaitPicture(base::WeakPtr<Page> page, scoped_refptr<Once> answer, int tries) {
   auto runner = base::SingleThreadTaskRunner::GetCurrentDefault();
   if (!page || !tries || native::HasPicture(page->contents()->GetNativeView())) {
     // The layer is there a frame before the graphics process has filled it.
-    runner->PostDelayedTask(FROM_HERE, base::BindOnce(done, base::Unretained(context)),
+    runner->PostDelayedTask(FROM_HERE, base::BindOnce(&Page::Finish, answer),
                             base::Hertz(60) + base::Milliseconds(4));
     return;
   }
   runner->PostDelayedTask(
-      FROM_HERE, base::BindOnce(&Page::AwaitPicture, page, done, context, tries - 1),
+      FROM_HERE, base::BindOnce(&Page::AwaitPicture, page, answer, tries - 1),
       base::Milliseconds(8));
 }
 

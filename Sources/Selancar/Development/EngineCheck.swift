@@ -315,7 +315,8 @@ final class EngineCheck {
         let fast = await Self.rates(of: hidden)
         check(
             "a controlled hidden page runs at full speed",
-            normal.timers > 0 && fast.timers * 10 >= normal.timers * 9 && fast.frames * 10 >= normal.frames * 9,
+            // The page sets 25 timers a second. The one in view stands still in a covered window, so it alone says little.
+            fast.timers >= 23 && fast.frames >= max(50, normal.frames * 9 / 10),
             "\(fast.timers) timers and \(fast.frames) frames a second")
         check(
             "it is laid out like the page that is shown", says().last == "\(Int(personPage.engine.view.frame.width))",

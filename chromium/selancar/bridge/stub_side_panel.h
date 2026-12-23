@@ -26,6 +26,7 @@ class StubSidePanel : public SidePanelUI {
   int GetCurrentEntryDefaultContentWidth() const override;
   void OverrideContentsWidth(int) override {}
   void ResetContentsWidthOverride() override {}
+  bool CanShow() const override;
   bool IsSidePanelShowing() const override;
   bool IsSidePanelEntryShowing(const SidePanelEntryKey&) const override;
   bool IsSidePanelEntryShowing(const SidePanelEntryKey&, bool) const override;

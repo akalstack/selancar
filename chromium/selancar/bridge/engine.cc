@@ -484,8 +484,10 @@ void Engine::OnTabChangedAt(tabs::TabInterface* tab, TabChangeType type) {
   }
 }
 
-void Engine::OnTabPinnedStateChanged(tabs::TabInterface* tab, int index) {
-  if (!interface_acts_) {
+void Engine::OnTabPinnedStateChanged(tabs::TabHandle handle) {
+  const tabs::TabInterface* tab = handle.Get();
+  if (!interface_acts_ && tab) {
+    const int index = tabs()->GetIndexOfTab(tab);
     client_->page_moved(client_->context, IdOf(tab->GetContents()), index,
                         tabs()->IsTabPinned(index));
   }

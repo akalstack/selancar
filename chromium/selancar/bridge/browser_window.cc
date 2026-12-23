@@ -247,7 +247,6 @@ void SelancarWindow::ShowHatsDialog(const std::string&,
                                     const SurveyStringData&) {
   std::move(failure_callback).Run();
 }
-ExclusiveAccessContext* SelancarWindow::GetExclusiveAccessContext() { return this; }
 std::string SelancarWindow::GetWorkspace() const { return std::string(); }
 bool SelancarWindow::IsVisibleOnAllWorkspaces() const { return false; }
 void SelancarWindow::ShowEmojiPanel() {}
@@ -268,28 +267,32 @@ ui::mojom::WindowShowState SelancarWindow::GetWindowShowState() const {
 void SelancarWindow::ShowChromeLabs() {}
 BrowserView* SelancarWindow::AsBrowserView() { return nullptr; }
 
-// ExclusiveAccessContext
+// PageFullscreen
 
-Profile* SelancarWindow::GetProfile() { return browser_->GetProfile(); }
-void SelancarWindow::EnterFullscreen(const url::Origin&,
+PageFullscreen::PageFullscreen(SelancarWindow* window) : window_(window) {}
+PageFullscreen::~PageFullscreen() = default;
+
+Profile* PageFullscreen::GetProfile() { return window_->browser()->GetProfile(); }
+bool PageFullscreen::IsFullscreen() const { return window_->IsFullscreen(); }
+void PageFullscreen::EnterFullscreen(const url::Origin&,
                                      ExclusiveAccessBubbleType,
                                      FullscreenTabParams) {
-  is_page_fullscreen_ = true;
+  window_->set_page_fullscreen(true);
 }
-void SelancarWindow::ExitFullscreen() { is_page_fullscreen_ = false; }
-void SelancarWindow::UpdateExclusiveAccessBubble(const ExclusiveAccessBubbleParams&,
+void PageFullscreen::ExitFullscreen() { window_->set_page_fullscreen(false); }
+void PageFullscreen::UpdateExclusiveAccessBubble(const ExclusiveAccessBubbleParams&,
                                                  ExclusiveAccessBubbleHideCallback callback) {
   if (callback) {
     std::move(callback).Run(ExclusiveAccessBubbleHideReason::kNotShown);
   }
 }
-bool SelancarWindow::IsExclusiveAccessBubbleDisplayed() const { return false; }
-void SelancarWindow::OnExclusiveAccessUserInput() {}
-content::WebContents* SelancarWindow::GetWebContentsForExclusiveAccess() {
-  return ActiveContents();
+bool PageFullscreen::IsExclusiveAccessBubbleDisplayed() const { return false; }
+void PageFullscreen::OnExclusiveAccessUserInput() {}
+content::WebContents* PageFullscreen::GetWebContentsForExclusiveAccess() {
+  return window_->ActiveContents();
 }
-bool SelancarWindow::CanUserEnterFullscreen() const { return true; }
-bool SelancarWindow::CanUserExitFullscreen() const { return true; }
+bool PageFullscreen::CanUserEnterFullscreen() const { return true; }
+bool PageFullscreen::CanUserExitFullscreen() const { return true; }
 
 bool SelancarWindow::GetAcceleratorForCommandId(int, ui::Accelerator*) const { return false; }
 

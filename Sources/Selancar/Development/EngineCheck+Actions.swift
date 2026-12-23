@@ -129,13 +129,13 @@ extension EngineCheck {
             while (performance.now() < end) { await new Promise(done => setTimeout(done, 20)); n++ }
             return String(n)
             """
-        // Compared, because macOS stretches every timer while the display is asleep. A slowed page gets one a second.
+        // Not only compared: in a covered window the page in view is slowed as well, unless AI works in it.
         let inView = await say(waits)
         store.open(pages.appending(path: "page/6"), from: .keyboard)
         await pause(1.5)
         let count = await say(waits)
         check(
-            "scripts wait normally in a tab that is not in view", (Int(count) ?? 0) * 3 > Int(inView) ?? 1000,
+            "scripts wait normally in a tab that is not in view", (Int(count) ?? 0) >= max(100, (Int(inView) ?? 0) * 8 / 10),
             "\(count) short waits in three seconds, \(inView) in view")
         if let hidden { store.select(hidden, from: .keyboard) }
     }

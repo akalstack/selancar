@@ -1,8 +1,8 @@
 diff --git a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc b/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc
-index db8b41603b..963c762ba5 100644
+index ae25786974..7944603e81 100644
 --- a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc
 +++ b/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc
-@@ -1025,7 +1025,7 @@ void LocalFrameMojoHandler::JavaScriptExecuteRequestInIsolatedWorld(
+@@ -1049,7 +1049,7 @@ void LocalFrameMojoHandler::JavaScriptExecuteRequestInIsolatedWorld(
        wants_result
            ? mojom::blink::WantResultOption::kWantResultDateAndRegExpAllowed
            : mojom::blink::WantResultOption::kNoResult,

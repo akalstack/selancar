@@ -18,6 +18,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
+#include "components/performance_manager/public/decorators/page_live_state_decorator.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/gfx/geometry/size.h"
@@ -27,6 +28,12 @@ namespace selancar::page_control {
 namespace {
 
 constexpr char kMouse[] = "Input.dispatchMouseEvent";
+
+void SetWorking(content::WebContents* contents, bool on) {
+  using performance_manager::GlicActuationState;
+  performance_manager::PageLiveStateDecorator::SetGlicActuationState(
+      contents, on ? GlicActuationState::kActuatingOnBackgroundTab : GlicActuationState::kNone);
+}
 
 // Collects what can be used on the page. The elements stay in the script's own world, so that a
 // later click finds the same one by its number.
@@ -162,6 +169,9 @@ Control::Job::~Job() = default;
 Control::Control(content::WebContents* contents)
     : contents_(contents->GetWeakPtr()), host_(content::DevToolsAgentHost::GetOrCreateFor(contents)) {
   is_attached_ = host_->AttachClient(this);
+  // Chromium says the same when Google's own AI works in a tab. Without it macOS is told to slow the
+  // process of a hidden page: a wait of 20 ms then takes about 180 ms.
+  SetWorking(contents, true);
   // Besides the focus inside the page, this keeps Chromium from slowing the page while it is hidden.
   Job job;
   job.commands.push_back(
@@ -170,6 +180,9 @@ Control::Control(content::WebContents* contents)
 }
 
 Control::~Control() {
+  if (contents_) {
+    SetWorking(contents_.get(), false);
+  }
   if (is_attached_) {
     host_->DetachClient(this);
   }

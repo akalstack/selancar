@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/ui/views/frame/BUILD.gn b/chrome/browser/ui/views/frame/BUILD.gn
-index 70eb3d5ac8..1bdf52c1e2 100644
+index c5d86ed076..5090f6bb65 100644
 --- a/chrome/browser/ui/views/frame/BUILD.gn
 +++ b/chrome/browser/ui/views/frame/BUILD.gn
-@@ -1351,6 +1351,7 @@ source_set("browser_window_factory") {
+@@ -1359,6 +1359,7 @@ source_set("browser_window_factory") {
      "//chrome/browser/ui/webui_browser",
      "//chrome/browser/ui/webui_browser:headers",
      "//chrome/browser/ui/window_feature_controller",

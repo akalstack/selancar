@@ -15,6 +15,7 @@ int StubSidePanel::GetCurrentEntryDefaultContentWidth() const {
   return 0;
 }
 
+bool StubSidePanel::CanShow() const { return false; }
 bool StubSidePanel::IsSidePanelShowing() const {
   return false;
 }

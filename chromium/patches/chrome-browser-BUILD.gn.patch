@@ -1,12 +1,12 @@
 diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
-index 147d152e51..d0b1fabdc6 100644
+index 24b6bb0671..34cc16aa0f 100644
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -1440,6 +1440,7 @@ source_set("core") {
+@@ -1449,6 +1449,7 @@ source_set("core") {
+     "//media/midi",
+     "//media/webrtc",
      "//pdf:features",
++    "//selancar:hooks",
      "//services/device/public/cpp:device_features",
      "//services/device/public/cpp/geolocation",
-+    "//selancar:hooks",
      "//services/device/public/cpp/geolocation:buildflags",
-     "//services/metrics",
-     "//ui/base:ozone_buildflags",

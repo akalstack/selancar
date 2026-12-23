@@ -20,15 +20,40 @@
 namespace selancar {
 
 class ExtensionButtons;
+class SelancarWindow;
 class StubLocationBar;
 class StubSidePanel;
+
+// A page that asks for full screen fills the page area. Real full screen needs the interface's help and
+// comes later. Chromium owns this and ends it before the window.
+class PageFullscreen : public ExclusiveAccessContext {
+ public:
+  explicit PageFullscreen(SelancarWindow* window);
+  ~PageFullscreen() override;
+
+  Profile* GetProfile() override;
+  bool IsFullscreen() const override;
+  void EnterFullscreen(const url::Origin& origin,
+                       ExclusiveAccessBubbleType bubble_type,
+                       FullscreenTabParams params) override;
+  void ExitFullscreen() override;
+  void UpdateExclusiveAccessBubble(const ExclusiveAccessBubbleParams& params,
+                                   ExclusiveAccessBubbleHideCallback first_hide_callback) override;
+  bool IsExclusiveAccessBubbleDisplayed() const override;
+  void OnExclusiveAccessUserInput() override;
+  content::WebContents* GetWebContentsForExclusiveAccess() override;
+  bool CanUserEnterFullscreen() const override;
+  bool CanUserExitFullscreen() const override;
+
+ private:
+  const raw_ptr<SelancarWindow> window_;
+};
 
 // Stands where Chromium expects its browser window. The real window belongs to the interface.
 //
 // Chromium's dialogs need one of its own windows to attach to, so there is also `anchor_`: a window
 // without content that lies over the real one and lets every click through.
 class SelancarWindow : public BrowserWindow,
-                       public ExclusiveAccessContext,
                        public ui::AcceleratorProvider,
                        public web_modal::WebContentsModalDialogHost {
  public:
@@ -39,6 +64,8 @@ class SelancarWindow : public BrowserWindow,
   ExtensionButtons* extensions() { return extensions_.get(); }
   views::Widget* anchor() { return anchor_.get(); }
   void ActiveChanged();
+  content::WebContents* ActiveContents() const;
+  void set_page_fullscreen(bool fullscreen) { is_page_fullscreen_ = fullscreen; }
   // Chromium's dialogs appear above the window of the interface that was used last.
   void AttachAnchor();
 
@@ -143,7 +170,6 @@ class SelancarWindow : public BrowserWindow,
                       base::OnceClosure failure_callback,
                       const SurveyBitsData& product_specific_bits_data,
                       const SurveyStringData& product_specific_string_data) override;
-  ExclusiveAccessContext* GetExclusiveAccessContext() override;
   std::string GetWorkspace() const override;
   bool IsVisibleOnAllWorkspaces() const override;
   void ShowEmojiPanel() override;
@@ -161,21 +187,6 @@ class SelancarWindow : public BrowserWindow,
   void ShowChromeLabs() override;
   BrowserView* AsBrowserView() override;
 
-  // ExclusiveAccessContext. A page that asks for full screen fills the page area. Real full screen
-  // needs the interface's help and comes later.
-  Profile* GetProfile() override;
-  void EnterFullscreen(const url::Origin& origin,
-                       ExclusiveAccessBubbleType bubble_type,
-                       FullscreenTabParams params) override;
-  void ExitFullscreen() override;
-  void UpdateExclusiveAccessBubble(const ExclusiveAccessBubbleParams& params,
-                                   ExclusiveAccessBubbleHideCallback first_hide_callback) override;
-  bool IsExclusiveAccessBubbleDisplayed() const override;
-  void OnExclusiveAccessUserInput() override;
-  content::WebContents* GetWebContentsForExclusiveAccess() override;
-  bool CanUserEnterFullscreen() const override;
-  bool CanUserExitFullscreen() const override;
-
   // ui::AcceleratorProvider:
   bool GetAcceleratorForCommandId(int command_id, ui::Accelerator* accelerator) const override;
 
@@ -191,7 +202,6 @@ class SelancarWindow : public BrowserWindow,
   void DeleteBrowserWindow() override;
 
  private:
-  content::WebContents* ActiveContents() const;
   void FinishClose(bool because_empty);
 
   const raw_ptr<BrowserWindowInterface> browser_;

@@ -10,6 +10,7 @@
 #include <string>
 
 #include "base/functional/callback.h"
+#include "base/memory/ref_counted.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "components/favicon/core/favicon_driver_observer.h"
@@ -64,7 +65,10 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   void SendIfChanged();
 
  private:
-  static void AwaitPicture(base::WeakPtr<Page> page, SelancarDone done, void* context, int tries);
+  // An answer that several may give. Only the first one counts.
+  using Once = base::RefCountedData<base::OnceClosure>;
+  static void Finish(scoped_refptr<Once> answer);
+  static void AwaitPicture(base::WeakPtr<Page> page, scoped_refptr<Once> answer, int tries);
 
   // content::WebContentsObserver:
   void DidStartNavigation(content::NavigationHandle* navigation) override;

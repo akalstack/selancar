@@ -3,7 +3,7 @@
 **Work in progress.** Each part says whether it was **measured** here, only **read** in Chromium's source or documents, or is an **estimate**.
 
 ## Conditions
-- Apple M4, 10 cores, 16 GB memory, macOS 27, Chromium 159.0.8154.113.
+- Apple M4, 10 cores, 16 GB memory, macOS 27. Built and measured first with Chromium 159.0.8154.113, then moved to 160.0.8195.45. The motion and main-thread numbers come from 159, the engine check from 160.
 - Our build is a release build without link-time optimization and without speed profiles. It is slower than a released Chrome, so its numbers must not be compared with Chrome.
 - The display ran at 120 Hz in Stage 0B and at 60 Hz in Stage 0A. The motion results are therefore compared with WebKit measured again under the same conditions, not with the Stage 0A table.
 
@@ -24,7 +24,9 @@ This Mac has 16 GB, less than the 20 GB for one link alone. An official build he
 
 **Measured:** movements of the window are as smooth with Chromium as with WebKit, also while six real sites load.
 
-Still to come: the update to a newer Chromium, and Intel.
+**Measured:** the same with Chromium 160 after the update below: all 89 checks pass.
+
+Still to come: Intel.
 
 ## What it took
 | | Result |
@@ -33,7 +35,7 @@ Still to come: the update to a newer Chromium, and Intel.
 | Our code and patches on top | About 1 minute |
 | Build folder | 8 GB |
 | `Selancar.app` with Chromium | 583 MB for one architecture, of which Chromium is 557 MB. Without it: 29 MB for both |
-| Changes to Chromium | 16 small patches with 64 changed lines together. Everything else is in our own folder |
+| Changes to Chromium | 17 small patches with 73 changed lines together. Everything else is in our own folder |
 
 Things that cost time and are worth knowing:
 - **Chromium builds without Google's name switch on Google's running experiments.** One of them keeps the process of a closed page for another 23 seconds, so closing a tab seemed to free nothing. `disable_fieldtrial_testing_config = true` turns them all off. In the runs after that the app used less memory, and a hidden page came into view in about 20 ms instead of 168 ms.
@@ -44,6 +46,22 @@ Things that cost time and are worth knowing:
 - Chromium drops clicks and keys until a page has drawn for the first time.
 - Chromium lets go of the profile when the last tab closes. The bridge holds on to it until the app quits.
 - A new tab that is left within a second, in a covered window or behind a locked screen, counted as visible for good. It would never sleep. The bridge now tells Chromium itself which tab is shown.
+
+## Moving to a newer Chromium
+**Measured** once, from 159.0.8154.113 to 160.0.8195.45, the next big version:
+
+| Step | Time |
+|---|---|
+| Fetching the new source and putting the patches in | 24 min |
+| Changing our own code until everything of ours compiled | About 20 min |
+| Building all of Chromium for Apple silicon | 4 h |
+
+- **All 16 patches fitted, none had a conflict.** Two landed on lines that had moved, and only needed a look.
+- **Three places in our own code had to change**, because Chromium changed the classes they use: pages that ask for full screen, the side panel and the tab observer. Full screen needed one small new patch, so there are 17 now.
+- Comparing the headers we use between both versions showed these places before the compiler did. Building only our own files first (`build.sh arm64 selancar:bridge`) shows the rest within minutes instead of hours.
+- Nothing that worked before was lost.
+
+So a new version costs under an hour of attention and most of a day of this Mac for both architectures. Chromium brings one about every four weeks, and security fixes in between. Those stay inside one version and should need less, but that was not tried.
 
 ## Extensions
 **Measured** with uBlock Origin Lite 2026.1218.1630 and our own test extension, both loaded from a folder.
@@ -106,13 +124,15 @@ Not proven: 120 Hz. The display ran at 60 Hz while it was locked.
 ## Working in a tab that is not in view
 **Measured:** a hidden tab was typed into, scrolled and clicked through the bridge while another tab was typed into like a person does. The person's text was untouched. The keyboard, the pointer, the front app and the shown tab did not change.
 
-| Hidden page | Timers a second (set to 25) | Frames a second | All processes |
-|---|---|---|---|
-| Left alone | 1 | 0 | 2.4% of one core, 208 MB |
-| Controlled | 25 | 60 | 7.9% of one core, 217 MB |
+| Hidden page | Timers a second (set to 25) | Frames a second | Waits of 20 ms in three seconds | All processes |
+|---|---|---|---|---|
+| Left alone | 1 | 0 | not measured | 1.8% of one core, 235 MB |
+| Controlled | 24 | 60 | 136 to 139 | 9.2% of one core, 245 MB |
+| The same page in view | 26 | 60 | 137 to 138 | |
 
+- **The first version of this test was too kind, and hid a real problem.** It only compared with the page in view, which was sometimes slowed as well. Counted properly, a script that waits again and again got 16 waits instead of 138, with 159 and with 160: Chromium told macOS to hold back the process of the hidden page, although the page itself counted as visible. The bridge now tells Chromium that work goes on in the tab, the same way Chrome does for Google's own AI. This needs no patch, and is on only while a page is controlled.
+- Waiting for a page to draw never ended when other windows covered ours, because Chromium then stops drawing. AI could have waited forever for a picture. The bridge now answers after one second at the latest.
 - It is laid out in the size of the page in view, and came into view without an empty frame about 50 to 90 ms after it was chosen. The page before stays until the new one is there.
-- A very fast timer (every 10 ms) got 60 calls a second while hidden and about 70 in view.
 - Control uses Chromium's official way (`Emulation.setFocusEmulationEnabled` of its DevTools protocol). The page then counts as visible and believes it has the keyboard. Clicks and keys go straight to the page's process.
 - We switch it on only while a page is controlled, because the page then costs as much as a page in view. Chromium does not put such a page to sleep.
 

@@ -5,6 +5,7 @@
 
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "selancar/bridge/browser_window.h"
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/guard.h"
 #include "selancar/bridge/permission_prompt.h"
@@ -20,6 +21,11 @@ int SelancarMain(int argc, const char** argv, const SelancarClient* client) {
   }
   selancar::Engine::Get().SetClient(client);
   selancar::GetHooks() = {.create_window = &selancar::Engine::CreateWindow,
+                          .create_fullscreen =
+                              [](BrowserWindow* window) -> std::unique_ptr<ExclusiveAccessContext> {
+                            return std::make_unique<selancar::PageFullscreen>(
+                                static_cast<selancar::SelancarWindow*>(window));
+                          },
                           .create_main_parts = &selancar::Engine::CreateMainParts,
                           .may_quit = &selancar::Engine::MayQuit,
                           .add_throttles = &selancar::Guard::AddThrottles,
