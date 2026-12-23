@@ -74,6 +74,9 @@ final class MotionBench {
         let value = LaunchOptions.value(after:)
         if let choice = value("--motion").flatMap(MotionSettings.Choice.init) { shell.motion.override(choice) }
         if let name = value("--appearance").flatMap(Appearance.init) { name.apply() }
+        if let needs = value("--display") {
+            DisplayNeeds.shared.ask(for: Set(needs.split(separator: ",").compactMap { DisplayNeeds.Need(rawValue: String($0)) }))
+        }
         let pages = LaunchOptions.localPages ?? URL(string: "http://127.0.0.1:8124")!
         if let output = value("--check-engine") {
             pretendToBeActive(window)

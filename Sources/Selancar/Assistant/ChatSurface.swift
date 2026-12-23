@@ -25,11 +25,15 @@ final class ChatSurface: SurfaceView {
         for view in [paper, transcript, title, actions] { addSubview(view) }
         setAccessibilityIdentifier(AIMark.prefix + "chat")
         setAccessibilityElement(true)
+        setAccessibilityEnabled(true)
         setAccessibilityRole(.group)
         setAccessibilityLabel("Chat")
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
+
+    /// Read from the top: the name of the chat, what was said, then the buttons.
+    override func accessibilityChildren() -> [Any]? { NSAccessibility.unignoredChildren(from: [title, transcript, actions]) }
 
     static func columnLeft(_ width: CGFloat) -> CGFloat { max(16, (width - TranscriptView.columnWidth) / 2) }
 

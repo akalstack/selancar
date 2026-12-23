@@ -187,11 +187,10 @@ private struct Apps: View {
 
 private struct GreetingText: View {
     let greeting: Greeting
-    @Environment(\.colorSchemeContrast) private var contrast
     private static let size: CGFloat = 33
 
     var body: some View {
-        let isStrong = contrast == .increased
+        let isStrong = DisplayNeeds.shared.increasesContrast
         HStack(alignment: .firstTextBaseline, spacing: Self.size * 0.27) {
             Theme.title(greeting.hello, size: Self.size).foregroundStyle(isStrong ? Theme.ink : Theme.hello)
             Theme.title(greeting.question, size: Self.size).foregroundStyle(

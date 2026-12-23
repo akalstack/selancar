@@ -102,7 +102,7 @@ struct PickerSearch: View {
         HStack(spacing: 9) {
             Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
                 .accessibilityHidden(true)
-            TextField(prompt, text: Bindable(picker).query)
+            TextField(prompt, text: Bindable(picker).query).accessibilityLabel(prompt)
                 .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.ink)
                 .focused($isFocused)
                 .autocorrectionDisabled()

@@ -227,7 +227,9 @@ final class ShellModel {
         Task { await store.sleepUnused(look.memorySaving) }
         sleeping = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(60), tolerance: .seconds(20))
+                // On a battery that has to last, less often and together with whatever else wakes the Mac.
+                let isSaving = ProcessInfo.processInfo.isLowPowerModeEnabled
+                try? await Task.sleep(for: .seconds(isSaving ? 300 : 60), tolerance: .seconds(isSaving ? 120 : 20))
                 guard !Task.isCancelled, let self else { return }
                 await store.sleepUnused(look.memorySaving)
                 tidyNewTabs()
@@ -291,6 +293,13 @@ final class ShellModel {
         stage?.followHand()
     }
 
+    /// Without a mouse: a step at a time.
+    func stepSidebar(by distance: CGFloat) {
+        let range = ShellLayout.sidebarWidths
+        finishSidebar(at: min(max(look.sidebarWidth + distance, range.lowerBound), range.upperBound))
+        announce("Sidebar \(Int(look.sidebarWidth)) points wide")
+    }
+
     func finishSidebar(at width: CGFloat? = nil) {
         look.setSidebarWidth(width ?? look.sidebarWidth)
         if width == nil { stage?.finishResizing() } else { stage?.arrange(motion.layerSpring(.slide)) }
@@ -352,6 +361,7 @@ final class ShellModel {
         }
         center?.featuresChanged()
         stage?.arrange(motion.layerSpring(.slide))
+        bar.rowsAtRest = []
         didChangeAI()
     }
 
@@ -581,6 +591,13 @@ final class ShellModel {
         withAnimation(origin == .keyboard ? nil : motion.morph(.commandBar)) { bar.progress = 1 }
     }
 
+    /// The first rows of the bar, made while nothing else happens.
+    func readyBar() {
+        bar.becameReady = { [weak self] in self?.readyBar() }
+        guard bar.isAtRest, view == .page else { return }
+        bar.rowsAtRest = barItems
+    }
+
     func closeBar(from origin: ActionOrigin) {
         guard bar.isOpen else { return }
         shutBar(from: origin)
@@ -779,6 +796,8 @@ final class ShellModel {
         case .newWindow, .newPrivateWindow: windows != nil
         case .checkUpdates: windows?.updates.isAvailable == true
         case .switchSidebarSide: look.tabs == .vertical
+        case .widenSidebar: look.tabs == .vertical && isSidebarOpen && look.sidebarWidth < ShellLayout.sidebarWidths.upperBound
+        case .narrowSidebar: look.tabs == .vertical && isSidebarOpen && look.sidebarWidth > ShellLayout.sidebarWidths.lowerBound
         case .closeWindow, .toggleFullScreen, .showBookmarks, .showHistory, .showDownloads, .clearData, .importData, .newTab,
             .openAddress, .openCommands, .focusTabs, .toggleTabLayout, .toggleTabSize, .settings, .setup,
             .toggleAssistant, .newChat:
@@ -828,6 +847,8 @@ final class ShellModel {
         case .widenPage: resizePage(by: 40)
         case .narrowPage: resizePage(by: -40)
         case .equalPages: equalizeAll(from: origin)
+        case .widenSidebar: stepSidebar(by: 20)
+        case .narrowSidebar: stepSidebar(by: -20)
         case .switchSidebarSide: look.set(look.side == .left ? SidebarSide.right : .left)
         case .toggleTabLayout: look.set(look.tabs == .vertical ? TabLayout.horizontal : .vertical)
         case .toggleTabSize: look.set(look.tabSize == .comfortable ? TabSize.compact : .comfortable)
@@ -893,6 +914,11 @@ final class CommandBarModel {
     fileprivate(set) var isAtRest = true { didSet { if isAtRest != oldValue { restChanged(isAtRest) } } }
     /// While it rests, the stage shows the address itself.
     @ObservationIgnored var restChanged: (Bool) -> Void = { _ in }
+    /// Built and out of sight while it rests, so opening only has to change what is different.
+    fileprivate(set) var rowsAtRest: [CommandBarItem] = []
+    @ObservationIgnored fileprivate var becameReady: () -> Void = {}
+    /// A list that opens under a pointer at rest was not pointed at.
+    @ObservationIgnored private(set) var pointerAtOpening = CGPoint.zero
     @ObservationIgnored private var closings = 0
     private(set) var isEdited = false
     /// The row below the input. Nil means that Enter goes where the input says.
@@ -917,11 +943,13 @@ final class CommandBarModel {
             guard !isOpen, closings == self.closings else { return }
             prepare(.address, text: "")
             isAtRest = true
+            becameReady()
         }
     }
 
     fileprivate func prepare(_ mode: CommandBarMode, text: String) {
         isAtRest = false
+        pointerAtOpening = NSEvent.mouseLocation
         self.mode = mode
         self.text = text
         isEdited = false

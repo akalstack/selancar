@@ -246,13 +246,15 @@ private struct QuestionRow: View {
 
     private var editor: some View {
         VStack(alignment: .trailing, spacing: 8) {
-            TextField("Question", text: Binding(get: { draft ?? "" }, set: { draft = $0 }), axis: .vertical)
-                .textFieldStyle(.plain).font(.system(size: 14)).foregroundStyle(Theme.ink).lineLimit(1...10)
-                .focused($isWriting)
-                .onSubmit(send)
-                .onExitCommand { draft = nil }
-                .padding(.horizontal, 14).padding(.vertical, 9)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.bubble))
+            TextField("Question", text: Binding(get: { draft ?? "" }, set: { draft = $0 }), axis: .vertical).accessibilityLabel(
+                "Your question"
+            )
+            .textFieldStyle(.plain).font(.system(size: 14)).foregroundStyle(Theme.ink).lineLimit(1...10)
+            .focused($isWriting)
+            .onSubmit(send)
+            .onExitCommand { draft = nil }
+            .padding(.horizontal, 14).padding(.vertical, 9)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.bubble))
             HStack(spacing: 8) {
                 ChoiceButton(title: "Cancel", isMain: false) { draft = nil }
                 ChoiceButton(title: "Send", isMain: true, action: send)
@@ -327,6 +329,7 @@ struct ChatTitle: View {
         HStack(spacing: 8) {
             Text(chats.model(of: shell.store.activeID)?.title ?? "Ask")
                 .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
             if chats.core == nil {
                 DemoTag()
             } else if let chat = chats.model(of: shell.store.activeID) {

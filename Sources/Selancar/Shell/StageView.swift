@@ -39,6 +39,7 @@ final class StageView: NSView, ShellStage {
     private(set) var assistantButton: NSView?
 
     /// Goes up with every movement, so what comes after one can tell that another has begun.
+    private var warming: Task<Void, Never>?
     private var generation = 0
 
     init(shell: ShellModel) {
@@ -182,6 +183,17 @@ final class StageView: NSView, ShellStage {
         chat?.isHidden = layout.view == .start || (layout.view == .page && !layout.isAssistantOpen)
         input.isHidden = layout.view == .page && !layout.isAssistantOpen
         if holder.item == nil, !isFollowingHand { pages.rest() }
+        if layout.view == .page, shell.bar.rowsAtRest.isEmpty { warmUp() }
+    }
+
+    /// What people open next is built once while nothing happens, so the first time is as quick as the others.
+    private func warmUp() {
+        warming?.cancel()
+        warming = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            self?.shell.readyBar()
+        }
     }
 
     // MARK: Pages
@@ -265,6 +277,7 @@ final class StageView: NSView, ShellStage {
             surface.alphaValue = 0
 
             let button = HostView(rootView: AssistantButton(shell: shell).stageEnvironment(motion))
+            button.name = "AssistantButton"
             button.frame = Self.reach(layout.assistantButton)
             assistantButton = button
             addSubview(button, positioned: .below, relativeTo: sidebar)

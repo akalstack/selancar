@@ -8,11 +8,16 @@ struct AgentMarkView: View {
 
     var body: some View {
         Group {
-            switch mark {
-            case .working: LogoView(motion: .working)
-            case .paused: LogoView(motion: .still).opacity(0.75)
-            case .needsAnswer: Circle().fill(Theme.accent).padding(size * 0.14)
-            case .done: Circle().strokeBorder(Theme.accent, lineWidth: 2).padding(size * 0.14)
+            if DisplayNeeds.shared.differentiatesWithoutColor || DisplayNeeds.shared.increasesContrast {
+                // Four symbols that cannot be taken for each other.
+                Image(systemName: mark.symbol).resizable().scaledToFit().fontWeight(.bold).foregroundStyle(Theme.accent)
+            } else {
+                switch mark {
+                case .working: LogoView(motion: .working)
+                case .paused: LogoView(motion: .still).opacity(0.75)
+                case .needsAnswer: Circle().fill(Theme.accent).padding(size * 0.14)
+                case .done: Circle().strokeBorder(Theme.accent, lineWidth: 2).padding(size * 0.14)
+                }
             }
         }
         .frame(width: size, height: size)

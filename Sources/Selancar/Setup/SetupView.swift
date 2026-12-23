@@ -142,6 +142,7 @@ private struct Buttons: View {
                 }
             }
             .accessibilityElement()
+            .accessibilityAddTraits(.isStaticText)
             .accessibilityLabel("Step \(model.step.rawValue) of 4")
         }
     }

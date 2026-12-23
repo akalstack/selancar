@@ -5,6 +5,10 @@ import SwiftUI
 struct PressStyle: ButtonStyle {
     @Environment(MotionSettings.self) private var motion
     var scale: CGFloat = 0.9
+    /// The corners of the ring that shows where the keyboard is.
+    var radius: CGFloat = 8
+    /// How much larger the button is than what is drawn. The ring goes around what is drawn.
+    var reach: CGFloat = 0
 
     func makeBody(configuration: Configuration) -> some View {
         let isPressed = configuration.isPressed
@@ -12,6 +16,7 @@ struct PressStyle: ButtonStyle {
             .scaleEffect(isPressed && motion.effects != .reduced ? scale : 1)
             .opacity(isPressed && motion.effects == .reduced ? 0.6 : 1)
             .animation(motion.move(isPressed ? .pressDown : .pressUp), value: isPressed)
+            .contentShape(.focusEffect, RoundedRectangle(cornerRadius: radius, style: .continuous).inset(by: reach))
     }
 }
 
@@ -30,19 +35,20 @@ struct IconButton: View {
 
     var body: some View {
         let _ = WorkCount.built("IconButton")
+        let radius = radius ?? min(Theme.buttonRadius, size * 0.36)
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: iconSize, weight: .medium))
-                .foregroundStyle(Theme.ink.opacity(isEnabled ? 0.8 : 0.28))
+                .foregroundStyle(Theme.ink.opacity(isEnabled ? Theme.presence(0.8) : 0.28))
                 .frame(width: size, height: size)
                 .background(
-                    RoundedRectangle(cornerRadius: radius ?? min(Theme.buttonRadius, size * 0.36), style: .continuous)
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
                         .fill(isHovering && isEnabled ? Theme.hover : .clear)
                 )
                 .padding(reach)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(PressStyle())
+        .buttonStyle(PressStyle(radius: radius, reach: reach))
         .onHover { isHovering = $0 }
         .help(label)
         .accessibilityLabel(label)

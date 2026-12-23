@@ -45,7 +45,7 @@ struct CommandBarView: View {
     }
 
     private func surface(_ layout: ShellLayout) -> some View {
-        let items = bar.isAtRest ? [] : shell.barItems
+        let items = bar.isAtRest ? bar.rowsAtRest : shell.barItems
         let open = Self.openFrame(in: layout, mode: bar.mode, rows: items.count)
         return MorphSurface(
             progress: bar.progress, closed: layout.addressBar, open: open,
@@ -63,7 +63,8 @@ struct CommandBarView: View {
         .animation(motion.move(.commandBarResults), value: items.count)
         // Another tab is there at once, also when it puts the bar elsewhere.
         .transaction(value: shell.store.activeID) { $0.animation = nil }
-        .onChange(of: bar.isOpen) { _, isOpen in isFocused = isOpen }
+        // On closing, the keyboard goes where the shell sends it. Letting go of it here would take it away again.
+        .onChange(of: bar.isOpen) { if bar.isOpen { isFocused = true } }
         // The same bar opened for something else: select its text again.
         .onChange(of: bar.mode) { if bar.isOpen { isFocused = true } }
     }
@@ -101,9 +102,9 @@ struct CommandBarView: View {
         .buttonStyle(StillStyle())
         .onHover { isHovering = $0 }
         .allowsHitTesting(!bar.isOpen)
-        .accessibilityHidden(bar.isOpen)
         .accessibilityLabel("Address and commands")
         .accessibilityValue(page?.url?.absoluteString ?? "")
+        .accessibilityHidden(bar.isOpen)
     }
 
     private func openContent(_ items: [CommandBarItem], width: CGFloat, progress: CGFloat) -> some View {
@@ -143,6 +144,7 @@ struct CommandBarView: View {
                         bar.cycle(shell.destinations(for: bar.text)); return .handled
                     }
                     .onExitCommand { shell.closeBar(from: .keyboard) }
+                    .accessibilityLabel(isAddress ? "Address and search" : "Commands")
                     .accessibilityHint(shell.barDestination.map { "Return: \($0.kind.title). Tab changes it." } ?? "")
                 if bar.isEdited, bar.selection == nil, let destination = shell.barDestination {
                     DestinationPill(
@@ -205,7 +207,7 @@ struct CommandBarRow: View {
     let isSelected: Bool
     let radius: CGFloat
     let action: () -> Void
-    /// Where the pointer was when the row appeared. A list that opens under a pointer at rest was not pointed at.
+    /// Where the pointer was when the row appeared. A row that comes to a pointer at rest was not pointed at.
     @State private var restingPointer = NSEvent.mouseLocation
     @State private var isHovering = false
 
@@ -230,7 +232,8 @@ struct CommandBarRow: View {
         .buttonStyle(PressStyle(scale: 0.985))
         // Pointing at a row only lights it up. Return keeps going where the input says.
         .onContinuousHover { phase in
-            if case .active = phase, NSEvent.mouseLocation != restingPointer { isHovering = true }
+            let pointer = NSEvent.mouseLocation
+            if case .active = phase, pointer != restingPointer, pointer != shell.bar.pointerAtOpening { isHovering = true }
             if case .ended = phase { isHovering = false }
         }
         .accessibilityAddTraits(isSelected ? .isSelected : [])

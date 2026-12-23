@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// The ways to open the bar at the top. Cmd+T opens a new tab instead, with the input in its center.
 public enum CommandBarMode: Equatable, Sendable {
@@ -191,9 +192,14 @@ public enum CommandBar {
     private static func ranked<T>(
         _ values: [T], query: String, used: (T) -> Double = { _ in 0 }, text: (T) -> [String]
     ) -> [(value: T, score: Int)] {
+        // Everything fits, so no text has to be looked at.
+        guard !query.isEmpty else { return stableSorted(values.map { ($0, used($0)) }) { $0.1 > $1.1 }.map { ($0.0, 2) } }
+        let asked = MatchText.of(query)
         let found = values.compactMap { value -> (value: T, score: Int, used: Double)? in
             // The first text is the title. A match in it counts more than one in the words beside it.
-            let scores = text(value).enumerated().compactMap { index, text in score(text, query).map { $0 * 2 - min(index, 1) } }
+            let scores = text(value).enumerated().compactMap { index, text in
+                score(MatchText.of(text), asked).map { $0 * 2 - min(index, 1) }
+            }
             return scores.max().map { (value, $0, used(value)) }
         }
         return stableSorted(found) { $0.score != $1.score ? $0.score > $1.score : $0.used > $1.used }.map { ($0.value, $0.score) }
@@ -209,53 +215,81 @@ public enum CommandBar {
 
     /// How well a text fits: 7 starts with the query, 6 has a word that does, 5 has words for every word of it, 4 has
     /// its first letters, 3 contains it, 2 fits with a typo. Nil does not fit. Everything fits an empty query.
-    static func score(_ text: String, _ query: String) -> Int? {
-        let text = plain(text), query = plain(query)
-        if query.isEmpty { return 1 }
-        if text.hasPrefix(query) { return 7 }
-        let words = split(text), asked = split(query)
-        if words.contains(where: { $0.hasPrefix(query) }) { return 6 }
-        if asked.count > 1, asked.allSatisfy({ part in words.contains { $0.hasPrefix(part) } }) { return 5 }
-        if query.count > 1, !query.contains(" "), String(words.compactMap(\.first)).hasPrefix(query) { return 4 }
-        if text.contains(query) { return 3 }
-        guard !asked.isEmpty, asked.contains(where: { $0.count >= 4 }) else { return nil }
+    static func score(_ text: String, _ query: String) -> Int? { score(MatchText.of(text), MatchText.of(query)) }
+
+    fileprivate static func score(_ text: MatchText, _ query: MatchText) -> Int? {
+        if query.all.isEmpty { return 1 }
+        if text.all.starts(with: query.all) { return 7 }
+        let words = text.words, asked = query.words
+        if words.contains(where: { $0.starts(with: query.all) }) { return 6 }
+        if asked.count > 1, asked.allSatisfy({ part in words.contains { $0.starts(with: part) } }) { return 5 }
+        if query.all.count > 1, !query.all.contains(MatchText.space), words.lazy.map({ $0.first! }).starts(with: query.all) {
+            return 4
+        }
+        if text.contains(query.all) { return 3 }
+        guard asked.contains(where: { $0.count >= 4 }) else { return nil }
         let fits = asked.allSatisfy { part in
             words.contains { word in
-                if word.hasPrefix(part) { return true }
+                if word.starts(with: part) { return true }
                 let allowed = part.count >= 8 ? 2 : part.count >= 4 ? 1 : 0
                 // The word may still be unfinished, so only as much of it is compared as was typed.
-                return allowed > 0
-                    && (-1...1).contains { typos(part, String(word.prefix(max(0, part.count + $0)))) <= allowed }
+                return allowed > 0 && part.count - word.count <= allowed
+                    && (-1...1).contains { typos(part, word.prefix(part.count + $0)) <= allowed }
             }
         }
         return fits ? 2 : nil
     }
 
-    private static func plain(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private static func split(_ text: String) -> [String] {
-        text.split { !$0.isLetter && !$0.isNumber }.map(String.init)
-    }
+    static func typos(_ a: String, _ b: String) -> Int { typos(Array(a), Array(b)[...]) }
 
     /// Letters that are missing, extra, wrong or swapped with their neighbour.
-    static func typos(_ a: String, _ b: String) -> Int {
-        let a = Array(a), b = Array(b)
+    private static func typos<Letter: Equatable>(_ a: [Letter], _ b: ArraySlice<Letter>) -> Int {
         guard !a.isEmpty, !b.isEmpty else { return max(a.count, b.count) }
-        var rows = [[Int]](repeating: [Int](repeating: 0, count: b.count + 1), count: a.count + 1)
-        for i in 0...a.count { rows[i][0] = i }
-        for j in 0...b.count { rows[0][j] = j }
+        // Three rows are enough: a swap looks back two.
+        var before = [Int](), last = Array(0...b.count), row = last
         for i in 1...a.count {
+            row[0] = i
             for j in 1...b.count {
-                let cost = a[i - 1] == b[j - 1] ? 0 : 1
-                rows[i][j] = min(rows[i - 1][j] + 1, rows[i][j - 1] + 1, rows[i - 1][j - 1] + cost)
-                if i > 1, j > 1, a[i - 1] == b[j - 2], a[i - 2] == b[j - 1] {
-                    rows[i][j] = min(rows[i][j], rows[i - 2][j - 2] + 1)
-                }
+                let at = b.startIndex + j - 1
+                row[j] = min(last[j] + 1, row[j - 1] + 1, last[j - 1] + (a[i - 1] == b[at] ? 0 : 1))
+                if i > 1, j > 1, a[i - 1] == b[at - 1], a[i - 2] == b[at] { row[j] = min(row[j], before[j - 2] + 1) }
             }
+            before = last
+            last = row
         }
-        return rows[a.count][b.count]
+        return last[b.count]
+    }
+}
+
+/// A text as it is compared: without capitals and accents, and cut into words. The same titles are compared again with
+/// every letter that is typed, so the last few thousand are kept.
+private struct MatchText: Sendable {
+    typealias Letters = [Unicode.Scalar]
+    static let space: Unicode.Scalar = " "
+    let all: Letters
+    let words: [Letters]
+
+    private init(_ text: String) {
+        let plain = text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        all = Letters(plain.unicodeScalars)
+        words = plain.split { !$0.isLetter && !$0.isNumber }.map { Letters($0.unicodeScalars) }
+    }
+
+    func contains(_ part: Letters) -> Bool {
+        guard let first = part.first, part.count <= all.count else { return part.isEmpty }
+        return (0...(all.count - part.count)).contains { all[$0] == first && all[$0...].starts(with: part) }
+    }
+
+    private static let known = OSAllocatedUnfairLock(initialState: [String: MatchText]())
+
+    static func of(_ text: String) -> MatchText {
+        if let found = known.withLock({ $0[text] }) { return found }
+        let made = MatchText(text)
+        known.withLock {
+            if $0.count >= 4000 { $0.removeAll(keepingCapacity: true) }
+            $0[text] = made
+        }
+        return made
     }
 }

@@ -558,6 +558,8 @@ private struct TabCard: View {
     var body: some View {
         RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous)
             .fill(Theme.highlight)
+            // Which tab is open must not depend on a slightly lighter color.
+            .strokeBorder(DisplayNeeds.shared.increasesContrast ? Theme.accent : .clear, lineWidth: 1.5)
             .shadow(
                 color: .black.opacity(motion.effects == .full ? (isLifted ? 0.24 : 0.10) : 0),
                 radius: isLifted ? 9 : 2, y: isLifted ? 5 : 1)
@@ -660,7 +662,7 @@ private struct TabCell: View {
                 }
                 Text(title)
                     .font(.system(size: 13, weight: isActive ? .medium : .regular))
-                    .foregroundStyle(isActive ? Theme.ink : Theme.ink.opacity(isFaded ? 0.6 : 0.78))
+                    .foregroundStyle(isActive ? Theme.ink : Theme.ink.opacity(Theme.presence(isFaded ? 0.66 : 0.78)))
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .opacity(showsTitle ? 1 : 0)

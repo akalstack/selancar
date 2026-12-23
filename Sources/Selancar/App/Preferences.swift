@@ -241,12 +241,18 @@ enum Appearance: String, CaseIterable, Identifiable {
     case automatic, light, dark
     var id: Self { self }
 
+    /// With Increase Contrast there is a stronger version of both, see `Theme`.
     func apply() {
-        NSApp.appearance =
-            switch self {
-            case .automatic: nil
-            case .light: NSAppearance(named: .aqua)
-            case .dark: NSAppearance(named: .darkAqua)
-            }
+        let isStrong = DisplayNeeds.shared.increasesContrast
+        DisplayNeeds.shared.changed = { self.apply() }
+        let light = NSAppearance(named: isStrong ? .accessibilityHighContrastAqua : .aqua)
+        let dark = NSAppearance(named: isStrong ? .accessibilityHighContrastDarkAqua : .darkAqua)
+        switch self {
+        case .automatic:
+            NSApp.appearance = nil
+            if isStrong { NSApp.appearance = NSApp.effectiveAppearance.isDark ? dark : light }
+        case .light: NSApp.appearance = light
+        case .dark: NSApp.appearance = dark
+        }
     }
 }

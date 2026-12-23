@@ -14,8 +14,8 @@ final class AddressBarView: SurfaceView {
 
     init(shell: ShellModel) {
         self.shell = shell
-        site = .of(AddressSite(shell: shell), shell.motion, isCalm: true)
-        warning = .of(AddressWarning(shell: shell), shell.motion, isCalm: true)
+        site = .of(AddressSite(shell: shell).accessibilityHidden(true), shell.motion, isCalm: true)
+        warning = .of(AddressWarning(shell: shell).accessibilityHidden(true), shell.motion, isCalm: true)
         super.init(fill: Theme.bar, border: Theme.hairline, radius: Self.radius, clips: true)
         showsBorder = .withContrast
         addSubview(site)
@@ -24,6 +24,7 @@ final class AddressBarView: SurfaceView {
         addTrackingArea(
             NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
         setAccessibilityElement(true)
+        setAccessibilityEnabled(true)
         setAccessibilityRole(.button)
         setAccessibilityLabel("Address and commands")
     }

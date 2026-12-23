@@ -16,6 +16,7 @@ final class TabListView: NSView {
         addSubview(host)
         registerForDraggedTypes([.URL, .string])
         setAccessibilityElement(true)
+        setAccessibilityEnabled(true)
         setAccessibilityRole(.list)
         setAccessibilityLabel("Tabs")
     }

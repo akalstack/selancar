@@ -150,12 +150,22 @@ extension ChatController {
         {
             withAnimation(shell.motion.fade) { marks[home] = .done }
         }
-        tell(models[id]?.title ?? "AI", ending == .done ? "AI is done" : "AI stopped before it was done")
+        tell(
+            models[id]?.title ?? "AI", ending == .done ? "AI is done" : "AI stopped before it was done",
+            aloud: ending == .done && isLookedAt(id) ? spokenAnswer(of: id) : nil)
+    }
+
+    /// New words are never read out while they arrive. Once the answer is there, its beginning is, and the rest is in
+    /// the transcript.
+    private func spokenAnswer(of id: ChatID) -> String? {
+        guard let text = book[id]?.lastAnswer else { return nil }
+        let plain = (try? AttributedString(markdown: text)).map { String($0.characters) } ?? text
+        return "Answer: \(plain.prefix(400))\(plain.count > 400 ? "… The rest is in the chat." : "")"
     }
 
     /// Only when Selancar is not in front, and never with words of a page.
-    private func tell(_ title: String, _ text: String) {
-        AccessibilityNotification.Announcement(text).post()
+    private func tell(_ title: String, _ text: String, aloud: String? = nil) {
+        AccessibilityNotification.Announcement(aloud ?? text).post()
         guard !NSApp.isActive, !LaunchOptions.usesScratch, Bundle.main.bundleIdentifier != nil else { return }
         Task {
             let center = UNUserNotificationCenter.current()

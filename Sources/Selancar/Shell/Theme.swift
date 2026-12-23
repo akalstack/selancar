@@ -8,19 +8,19 @@ enum Theme {
     static let chrome = dynamic(light: 0xE9EDF4, dark: 0x040609)
     static let surface = dynamic(light: 0xFCFDFF, dark: 0x070A10)
     static let ink = dynamic(light: 0x0E1729, dark: 0xEDF2FB)
-    static let quiet = dynamic(light: 0x5A667C, dark: 0x8C99B0)
-    static let accent = dynamic(light: 0x1F57B8, dark: 0x6DB3FF)
+    static let quiet = dynamic(light: 0x4E5A70, dark: 0x96A3BA, strong: (0x36425A, 0xC5CFE0))
+    static let accent = dynamic(light: 0x1F57B8, dark: 0x6DB3FF, strong: (0x103C86, 0xA9D2FF))
     /// The greeting: a quiet first part, then a second part that goes from one color to the other.
-    static let hello = dynamic(light: 0x56647D, dark: 0x93A3BF)
-    static let questionStart = dynamic(light: 0x0E1F45, dark: 0xFFFFFF)
-    static let questionEnd = dynamic(light: 0x1F57B8, dark: 0x9CCBFF)
+    static let hello = dynamic(light: 0x56647D, dark: 0x93A3BF, strong: (0x0E1729, 0xEDF2FB))
+    static let questionStart = dynamic(light: 0x0E1F45, dark: 0xFFFFFF, strong: (0x0E1729, 0xEDF2FB))
+    static let questionEnd = dynamic(light: 0x1F57B8, dark: 0x9CCBFF, strong: (0x0E1729, 0xEDF2FB))
     /// Text and symbols on the accent color.
     static let onAccent = dynamic(light: 0xFFFFFF, dark: 0x05101F)
     /// Switches keep these colors also while the window is not in front.
-    static let switchOn = dynamic(light: 0x1F57B8, dark: 0x2F7BE0)
-    static let switchOff = dynamic(light: 0xC3CBD9, dark: 0x3A455C)
-    static let switchKnobOff = dynamic(light: 0xFFFFFF, dark: 0xB9C3D5)
-    static let warning = dynamic(light: 0xB8401F, dark: 0xF08A6C)
+    static let switchOn = dynamic(light: 0x1F57B8, dark: 0x2F7BE0, strong: (0x103C86, 0x6DB3FF))
+    static let switchOff = dynamic(light: 0x78849A, dark: 0x66738E, strong: (0x5F6B80, 0x8C99B0))
+    static let switchKnobOff = dynamic(light: 0xFFFFFF, dark: 0xEDF2FB)
+    static let warning = dynamic(light: 0xA8381A, dark: 0xF08A6C, strong: (0x8A2A10, 0xFFB9A3))
 
     /// The sidebar and the side panel.
     static let panel = dynamic(light: 0xF3F6FA, dark: 0x080B12)
@@ -29,15 +29,17 @@ enum Theme {
     /// Behind the active tab.
     static let highlight = dynamic(light: 0xFFFFFF, dark: 0x14213D)
     /// Behind tabs that are selected together.
-    static let selected = dynamic(light: 0x1F57B8, dark: 0x6DB3FF, lightAlpha: 0.13, darkAlpha: 0.18)
-    static let hover = dynamic(light: 0x102A60, dark: 0x96B9FF, lightAlpha: 0.08, darkAlpha: 0.11)
-    static let field = dynamic(light: 0x102A60, dark: 0x96B9FF, lightAlpha: 0.06, darkAlpha: 0.08)
+    static let selected = dynamic(light: 0x1F57B8, dark: 0x6DB3FF, lightAlpha: 0.13, darkAlpha: 0.18, strongAlpha: 0.2)
+    static let hover = dynamic(light: 0x102A60, dark: 0x96B9FF, lightAlpha: 0.08, darkAlpha: 0.11, strongAlpha: 0.2)
+    static let field = dynamic(light: 0x102A60, dark: 0x96B9FF, lightAlpha: 0.06, darkAlpha: 0.08, strongAlpha: 0.14)
     /// The address bar while nobody uses it, on the frame of the window.
-    static let bar = dynamic(light: 0x102A60, dark: 0x96B9FF, lightAlpha: 0.055, darkAlpha: 0.075)
+    static let bar = dynamic(light: 0x102A60, dark: 0x96B9FF, lightAlpha: 0.055, darkAlpha: 0.075, strongAlpha: 0.12)
     static let barHover = dynamic(light: 0xFFFFFF, dark: 0x96B9FF, lightAlpha: 0.75, darkAlpha: 0.13)
-    static let hairline = dynamic(light: 0x102248, dark: 0x96B9FF, alpha: 0.11)
+    static let hairline = dynamic(light: 0x102248, dark: 0x96B9FF, alpha: 0.11, strongAlpha: 0.55)
+    /// Around every surface with Increase Contrast.
+    static let strongEdge = dynamic(light: 0x0E1729, dark: 0xEDF2FB, alpha: 0.6)
     /// Around a panel that floats. Soft enough not to read as a border.
-    static let floatingEdge = dynamic(light: 0x102248, dark: 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.09)
+    static let floatingEdge = dynamic(light: 0x102248, dark: 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.09, strongAlpha: 0.55)
     /// Behind selected text.
     static let selection = dynamic(light: 0x1F57B8, dark: 0x6DB3FF, lightAlpha: 0.24, darkAlpha: 0.34)
     /// What the person said in a chat.
@@ -63,16 +65,19 @@ enum Theme {
         dynamic(light: 0x28C840, dark: 0x28C840),
     ]
 
+    /// How much of the ink a word gets that steps back a little. With Increase Contrast nothing steps back.
+    static func presence(_ opacity: Double) -> Double { DisplayNeeds.shared.increasesContrast ? 1 : opacity }
+
     static func group(_ color: TabGroup.Color) -> Color {
         switch color {
-        case .blue: dynamic(light: 0x2F6FD6, dark: 0x78B4FF)
-        case .teal: dynamic(light: 0x13857F, dark: 0x5CCFC5)
-        case .green: dynamic(light: 0x3B8A46, dark: 0x82CF8B)
-        case .yellow: dynamic(light: 0xA9790A, dark: 0xE6C25F)
-        case .orange: dynamic(light: 0xC0621B, dark: 0xF2A56B)
-        case .pink: dynamic(light: 0xC04680, dark: 0xF295BF)
-        case .purple: dynamic(light: 0x7553C4, dark: 0xB69DF5)
-        case .grey: dynamic(light: 0x667288, dark: 0x9AA6BB)
+        case .blue: dynamic(light: 0x2F6FD6, dark: 0x78B4FF, strong: (0x1F55AD, 0x78B4FF))
+        case .teal: dynamic(light: 0x13857F, dark: 0x5CCFC5, strong: (0x0C625D, 0x5CCFC5))
+        case .green: dynamic(light: 0x37833F, dark: 0x82CF8B, strong: (0x285F31, 0x82CF8B))
+        case .yellow: dynamic(light: 0x986C06, dark: 0xE6C25F, strong: (0x735204, 0xE6C25F))
+        case .orange: dynamic(light: 0xB45A17, dark: 0xF2A56B, strong: (0x8A420E, 0xF2A56B))
+        case .pink: dynamic(light: 0xC04680, dark: 0xF295BF, strong: (0x96305F, 0xF295BF))
+        case .purple: dynamic(light: 0x7553C4, dark: 0xB69DF5, strong: (0x54379C, 0xB69DF5))
+        case .grey: dynamic(light: 0x667288, dark: 0x9AA6BB, strong: (0x485266, 0x9AA6BB))
         }
     }
 
@@ -100,22 +105,37 @@ enum Theme {
     private static let titleFontName = "PlusJakartaSans-Medium"
     private static let hasTitleFont = NSFont(name: titleFontName, size: 12) != nil
 
-    private static func dynamic(light: UInt32, dark: UInt32, alpha: CGFloat = 1) -> Color {
-        dynamic(light: light, dark: dark, lightAlpha: alpha, darkAlpha: alpha)
+    /// - Parameters:
+    ///   - strong: The color with Increase Contrast, light and dark.
+    ///   - strongAlpha: How much of it is seen then.
+    private static func dynamic(
+        light: UInt32, dark: UInt32, alpha: CGFloat = 1, strong: (light: UInt32, dark: UInt32)? = nil, strongAlpha: CGFloat? = nil
+    ) -> Color {
+        dynamic(light: light, dark: dark, lightAlpha: alpha, darkAlpha: alpha, strong: strong, strongAlpha: strongAlpha)
     }
 
-    private static func dynamic(light: UInt32, dark: UInt32, lightAlpha: CGFloat, darkAlpha: CGFloat) -> Color {
+    private static func dynamic(
+        light: UInt32, dark: UInt32, lightAlpha: CGFloat, darkAlpha: CGFloat, strong: (light: UInt32, dark: UInt32)? = nil,
+        strongAlpha: CGFloat? = nil
+    ) -> Color {
         Color(
             nsColor: NSColor(name: nil) { appearance in
-                let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-                let hex = isDark ? dark : light
+                let isDark = appearance.isDark, isStrong = DisplayNeeds.shared.increasesContrast
+                let hex = isStrong ? (isDark ? strong?.dark ?? dark : strong?.light ?? light) : isDark ? dark : light
                 return NSColor(
                     srgbRed: CGFloat(hex >> 16 & 0xFF) / 255,
                     green: CGFloat(hex >> 8 & 0xFF) / 255,
                     blue: CGFloat(hex & 0xFF) / 255,
-                    alpha: isDark ? darkAlpha : lightAlpha
+                    alpha: isStrong ? strongAlpha ?? (isDark ? darkAlpha : lightAlpha) : isDark ? darkAlpha : lightAlpha
                 )
             })
+    }
+}
+
+extension NSAppearance {
+    var isDark: Bool {
+        let all: [Name] = [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua]
+        return [.darkAqua, .accessibilityHighContrastDarkAqua].contains(bestMatch(from: all))
     }
 }
 

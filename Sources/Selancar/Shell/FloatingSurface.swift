@@ -16,11 +16,9 @@ enum SurfaceMaterial {
 /// and a dragged tab followed the pointer only every 53 ms.
 struct SidebarSurface: View {
     @Environment(MotionSettings.self) private var motion
-    @Environment(\.accessibilityReduceTransparency) private var reducesTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
 
     private var material: SurfaceMaterial {
-        if reducesTransparency || contrast == .increased { return .solid }
+        if DisplayNeeds.shared.reducesTransparency || DisplayNeeds.shared.increasesContrast { return .solid }
         if #available(macOS 26, *) { return motion.surfaceMaterial == .solid ? .solid : .glass }
         return motion.surfaceMaterial
     }
@@ -38,7 +36,7 @@ struct SidebarSurface: View {
             shape.fill(.regularMaterial).overlay(shape.fill(Theme.glassTint))
                 .overlay(shape.fill(Theme.glassCover).strokeBorder(Theme.hairline))
         case .solid:
-            shape.fill(Theme.panel).strokeBorder(contrast == .increased ? Theme.ink.opacity(0.5) : Theme.hairline)
+            shape.fill(Theme.panel).strokeBorder(DisplayNeeds.shared.increasesContrast ? Theme.strongEdge : Theme.hairline)
         }
     }
 }
@@ -47,13 +45,12 @@ struct SidebarSurface: View {
 /// lighter color set it apart, not a line around it. On black no shadow can be seen, so there it has a faint edge.
 struct FloatingPanel: View {
     let shape: RoundedRectangle
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         shape.fill(Theme.input)
             .shadow(color: Theme.shadow.opacity(0.1), radius: 2, y: 1)
             .shadow(color: Theme.shadow.opacity(0.3), radius: 18, y: 8)
-            .overlay(shape.strokeBorder(contrast == .increased ? Theme.ink.opacity(0.5) : Theme.floatingEdge))
+            .overlay(shape.strokeBorder(DisplayNeeds.shared.increasesContrast ? Theme.strongEdge : Theme.floatingEdge))
     }
 }
 
@@ -64,7 +61,6 @@ struct BarSurface: View {
     let progress: CGFloat
     let isHovering: Bool
     @Environment(MotionSettings.self) private var motion
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         ZStack {
@@ -72,7 +68,7 @@ struct BarSurface: View {
                 .animation(motion.fade, value: isHovering)
                 .opacity(1 - progress)
             if progress > 0 { FloatingPanel(shape: shape).opacity(progress) }
-            if contrast == .increased { shape.strokeBorder(Theme.ink.opacity(0.5), lineWidth: 1).opacity(1 - progress) }
+            if DisplayNeeds.shared.increasesContrast { shape.strokeBorder(Theme.strongEdge, lineWidth: 1).opacity(1 - progress) }
         }
     }
 }

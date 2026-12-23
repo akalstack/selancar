@@ -22,6 +22,7 @@ final class InputTextView: NSTextView {
         // The older text system measures a few lines faster than a frame.
         let view = InputTextView(usingTextLayoutManager: false)
         view.isRichText = false
+        view.setAccessibilityEnabled(true)
         view.importsGraphics = false
         view.allowsUndo = true
         view.drawsBackground = false

@@ -91,7 +91,7 @@ private struct GeneralSettings: View {
             }
         } footer: {
             Text(
-                motion.systemReducesMotion
+                DisplayNeeds.shared.reducesMotion
                     ? "Reduce Motion is on in System Settings, so Selancar fades instead of moving."
                     : "Automatic uses full motion, and lighter effects on Intel Macs."
             )

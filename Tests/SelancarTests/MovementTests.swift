@@ -1,0 +1,106 @@
+import AppKit
+import SelancarCore
+import SelancarEngine
+import Testing
+
+@testable import Selancar
+
+/// Smooth means that little happens on the main thread while something moves. How long that takes depends on how busy
+/// the Mac is, how much it is does not, so these count: views built again and surfaces laid out.
+///
+/// When one fails, `scripts/bench-report.py --work` says which view or surface it was. The usual reason is a
+/// `withAnimation` that reaches views which show no change, or a view that reads more of the shell than it draws.
+extension AppTests {
+    @Suite struct MovementTests {
+        private let shell: ShellModel
+        private let window: BrowserWindow
+        private var store: BrowserStore { shell.store }
+
+        init() {
+            Preferences.useScratch()
+            _ = NSApplication.shared
+            let motion = MotionSettings()
+            motion.override(.full)
+            shell = ShellModel(store: BrowserStore(engine: BlankEngine(), motion: motion), motion: motion)
+            window = BrowserWindow(shell: shell)
+            window.setContentSize(CGSize(width: 1200, height: 800))
+            window.orderFrontRegardless()
+        }
+
+        private func open(_ count: Int) async -> [TabID] {
+            let ids = (0..<count).map { index in store.open(URL(string: "https://site\(index).example/")!, from: .keyboard) }
+            await rest()
+            return ids
+        }
+
+        /// Long enough for every movement, and for what is caught up with out of sight.
+        private func rest() async { try? await Task.sleep(for: .milliseconds(1700)) }
+
+        /// What one movement costs, from the click to the last frame.
+        private func work(_ move: () -> Void) async -> WorkCount.Sum {
+            WorkCount.start()
+            _ = WorkCount.take()
+            move()
+            await rest()
+            WorkCount.stop()
+            return WorkCount.take()
+        }
+
+        /// - Parameters:
+        ///   - views: How many views may be built.
+        ///   - animating: The surfaces SwiftUI may draw on every frame. All others are laid out once or twice. How many
+        ///     frames that are says nothing here: without a screen to wait for, it draws as many as it can.
+        private func expect(
+            _ name: String, _ sum: WorkCount.Sum, views: Int, animating: Set<String> = [],
+            location: SourceLocation = #_sourceLocation
+        ) {
+            #expect(sum.allViews <= views, "\(name) built \(sum.views)", sourceLocation: location)
+            let animated = sum.layouts.filter { $0.value > 6 && !animating.contains($0.key) }
+            #expect(animated.isEmpty, "\(name) has SwiftUI animate \(animated)", sourceLocation: location)
+        }
+
+        @Test func `large surfaces move without building anything`() async {
+            _ = await open(4)
+            // The first time makes what was never needed before.
+            _ = await work { shell.toggleAssistant(from: .pointer) }
+            // The button at the top right turns from one symbol into the other.
+            let button: Set = ["AssistantButton"]
+            expect("closing the panel", await work { shell.toggleAssistant(from: .pointer) }, views: 0, animating: button)
+            expect("opening the panel", await work { shell.toggleAssistant(from: .pointer) }, views: 0, animating: button)
+            expect("hiding the sidebar", await work { shell.toggleSidebar(from: .pointer) }, views: 0)
+            expect("showing the sidebar", await work { shell.toggleSidebar(from: .pointer) }, views: 0)
+        }
+
+        @Test func `another tab builds only what shows it`() async {
+            let ids = await open(12)
+            let sum = await work { store.select(ids[4], from: .pointer) }
+            expect("another tab", sum, views: 45, animating: ["TabArea"])
+            #expect((sum.views["TabCell"] ?? 0) <= 12, "\(sum.views)")
+        }
+
+        @Test func `the command bar opens without building its rows on the way`() async {
+            _ = await open(4)
+            _ = await work { shell.openBar(.address, from: .pointer) }
+            _ = await work { shell.closeBar(from: .pointer) }
+            let sum = await work { shell.openBar(.address, from: .pointer) }
+            #expect((sum.views["CommandBarRow"] ?? 0) <= 12, "\(sum.views)")
+            expect("opening the bar", sum, views: 14, animating: ["CommandBarView"])
+            expect("closing the bar", await work { shell.closeBar(from: .pointer) }, views: 14, animating: ["CommandBarView"])
+        }
+
+        @Test func `pages side by side are resized without the rest of the window`() async {
+            let ids = await open(2)
+            shell.openSideBySide(ids, from: .keyboard)
+            await rest()
+            let sum = await work { shell.perform(.widenPage, from: .keyboard) }
+            expect("resizing", sum, views: 0)
+        }
+
+        @Test func `nothing is worked out in a window where nothing happens`() async {
+            _ = await open(4)
+            await rest()
+            let sum = await work {}
+            #expect(sum.allViews == 0 && sum.allLayouts == 0, "\(sum)")
+        }
+    }
+}

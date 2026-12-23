@@ -90,6 +90,7 @@ final class SidebarEdge: NSView {
         addTrackingArea(
             NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
         setAccessibilityElement(true)
+        setAccessibilityEnabled(true)
         setAccessibilityRole(.splitter)
         setAccessibilityLabel("Width of the sidebar")
     }
@@ -105,14 +106,8 @@ final class SidebarEdge: NSView {
     }
 
     override func accessibilityValue() -> Any? { "\(Int(shell.look.sidebarWidth)) points" }
-    override func accessibilityPerformIncrement() -> Bool { step(20) }
-    override func accessibilityPerformDecrement() -> Bool { step(-20) }
-
-    private func step(_ distance: CGFloat) -> Bool {
-        let range = ShellLayout.sidebarWidths
-        shell.finishSidebar(at: min(max(shell.look.sidebarWidth + distance, range.lowerBound), range.upperBound))
-        return true
-    }
+    override func accessibilityPerformIncrement() -> Bool { shell.stepSidebar(by: 20); return true }
+    override func accessibilityPerformDecrement() -> Bool { shell.stepSidebar(by: -20); return true }
 
     override func mouseEntered(with event: NSEvent) { line.fade(to: 1, over: MotionToken.fade) }
     override func mouseExited(with event: NSEvent) { if !isDragging { line.fade(to: 0, over: MotionToken.fade) } }

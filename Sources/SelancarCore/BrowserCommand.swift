@@ -5,7 +5,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     case nextTab, previousTab, focusTabs, togglePin, toggleApp, moveTabUp, moveTabDown
     case groupTabs, ungroupTabs, nameGroup, foldGroup, tidyTabs
     case splitView, separatePages, movePageLeft, movePageRight, movePageUp, movePageDown, widenPage, narrowPage, equalPages
-    case toggleSidebar, switchSidebarSide, toggleTabLayout, toggleTabSize
+    case toggleSidebar, switchSidebarSide, widenSidebar, narrowSidebar, toggleTabLayout, toggleTabSize
     case newWindow, newPrivateWindow, closeWindow, toggleFullScreen
     case toggleBookmark, showBookmarks, showHistory, showDownloads
     case find, findNext, findPrevious, zoomIn, zoomOut, actualSize, printPage
@@ -58,6 +58,9 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .toggleSidebar: ("Show or Hide Sidebar", "sidebar.left", Shortcut("s"), "")
         case .switchSidebarSide: ("Move Sidebar to Other Side", "arrow.left.arrow.right.square", nil, "left right")
         case .toggleTabLayout: ("Tabs on Top or in Sidebar", "menubar.rectangle", nil, "horizontal vertical layout")
+        case .widenSidebar: ("Make Sidebar Wider", "arrow.left.and.right.square", nil, "resize bigger width")
+        case .narrowSidebar:
+            ("Make Sidebar Narrower", "arrow.right.and.line.vertical.and.arrow.left", nil, "resize smaller width")
         case .toggleTabSize: ("Compact or Comfortable Tabs", "arrow.up.and.down.text.horizontal", nil, "size small dense")
         case .newWindow: ("New Window", "macwindow.badge.plus", Shortcut("n"), "open")
         case .newPrivateWindow: ("New Private Window", "eyeglasses", Shortcut("n", [.shift, .command]), "incognito secret open")
@@ -139,6 +142,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
             .page
         case .showBookmarks, .showHistory, .showDownloads, .clearData, .importData: .library
         case .newWindow, .newPrivateWindow, .closeWindow, .toggleFullScreen, .openCommands, .toggleSidebar, .switchSidebarSide,
+            .widenSidebar, .narrowSidebar,
             .toggleTabLayout, .toggleTabSize, .settings, .setup, .checkUpdates:
             .window
         case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer, .explainSelection, .rewriteSelection, .useAIHere: .chat

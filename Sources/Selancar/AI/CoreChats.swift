@@ -18,6 +18,16 @@ enum AgentMark: Equatable {
         }
     }
 
+    /// Instead of the drawn marks, for people who cannot rely on color or need more contrast.
+    var symbol: String {
+        switch self {
+        case .working: "ellipsis.circle"
+        case .needsAnswer: "questionmark.circle.fill"
+        case .paused: "pause.circle"
+        case .done: "checkmark.circle.fill"
+        }
+    }
+
     var label: String {
         switch self {
         case .working: "AI is using this tab"

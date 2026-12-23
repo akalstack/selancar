@@ -254,6 +254,10 @@ final class BlankPage: PageEngine {
         state.title = "Blank"
         delegate?.pageDidChange(self)
     }
+    func rename(_ title: String) {
+        state.title = title
+        delegate?.pageDidChange(self)
+    }
     func goBack() {}
     func goForward() {}
     func reload() {}

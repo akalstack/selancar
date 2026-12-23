@@ -78,17 +78,9 @@ final class MotionSettings {
     }
     /// Plays everything slowly, to judge a movement or find a jump.
     var isSlow = false
-    private(set) var systemReducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
 
     init() {
         choice = Preferences.store.string(forKey: "motion").flatMap(Choice.init) ?? .automatic
-        NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.systemReducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-            }
-        }
     }
 
     /// For one run, without changing the saved choice.
@@ -97,7 +89,7 @@ final class MotionSettings {
 
     /// The Mac's Reduce Motion setting always wins.
     var effects: Effects {
-        if systemReducesMotion { return .reduced }
+        if DisplayNeeds.shared.reducesMotion { return .reduced }
         switch overriding ?? choice {
         case .automatic: return Self.isIntel ? .lighter : .full
         case .full: return .full

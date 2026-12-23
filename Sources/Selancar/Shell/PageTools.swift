@@ -49,7 +49,7 @@ private struct FindBar: View {
         let find = shell.find
         let isEmpty = find.text.isEmpty
         HStack(spacing: 2) {
-            TextField("Find in page", text: Bindable(find).text)
+            TextField("Find in page", text: Bindable(find).text).accessibilityLabel("Find in page")
                 .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.ink)
                 .focused($isFocused)
                 .autocorrectionDisabled()

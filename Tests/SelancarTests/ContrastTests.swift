@@ -1,0 +1,96 @@
+import AppKit
+import SelancarCore
+import SwiftUI
+import Testing
+
+@testable import Selancar
+
+/// Text needs 4.5 to 1 against what is behind it, controls and marks 3 to 1. Worked out from the colors themselves, in
+/// both themes, also on glass that lies over a black and over a white page.
+@Suite(.serialized) struct ContrastTests {
+    private struct RGB {
+        var r, g, b: Double
+        static let black = RGB(r: 0, g: 0, b: 0), white = RGB(r: 1, g: 1, b: 1)
+
+        func under(_ color: NSColor) -> RGB {
+            let a = color.alphaComponent
+            return RGB(
+                r: color.redComponent * a + r * (1 - a), g: color.greenComponent * a + g * (1 - a),
+                b: color.blueComponent * a + b * (1 - a))
+        }
+
+        var luminance: Double {
+            func linear(_ c: Double) -> Double { c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+            return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+        }
+
+        func contrast(to other: RGB) -> Double {
+            let a = luminance, b = other.luminance
+            return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+        }
+    }
+
+    /// Everything that text lies on, by name.
+    private func grounds(_ on: (Color) -> NSColor) -> [(String, RGB)] {
+        func over(_ base: RGB, _ colors: Color...) -> RGB { colors.reduce(base) { $0.under(on($1)) } }
+        let page = over(.black, Theme.surface), panel = over(.black, Theme.panel), frame = over(.black, Theme.chrome)
+        let input = over(.black, Theme.input)
+        let bright = over(.white, Theme.glassTint, Theme.glassCover), dark = over(.black, Theme.glassTint, Theme.glassCover)
+        return [
+            ("page", page), ("panel", panel), ("frame", frame), ("input", input), ("glass over white", bright),
+            ("glass over black", dark), ("open tab", over(bright, Theme.highlight)), ("bubble", over(page, Theme.bubble)),
+            ("address bar", over(frame, Theme.bar)), ("address bar, pointed at", over(frame, Theme.barHover)),
+            ("field on a panel", over(panel, Theme.field)), ("field on the input", over(input, Theme.field)),
+            ("row pointed at", over(input, Theme.hover)), ("tab pointed at over white", over(bright, Theme.hover)),
+            ("tab pointed at over black", over(dark, Theme.hover)), ("selected tab", over(bright, Theme.selected)),
+            ("selected tab over black", over(dark, Theme.selected)),
+        ]
+    }
+
+    @Test(arguments: [false, true], [false, true])
+    func `everything can be read`(isDark: Bool, isStrong: Bool) {
+        DisplayNeeds.shared.ask(for: isStrong ? [.contrast] : [])
+        defer { DisplayNeeds.shared.ask(for: []) }
+        let appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)!
+        func on(_ color: Color) -> NSColor {
+            var found = NSColor.clear
+            appearance.performAsCurrentDrawingAppearance { found = NSColor(color).usingColorSpace(.sRGB)! }
+            return found
+        }
+        let text = isStrong ? 7.0 : 4.5
+        for (name, ground) in grounds(on) {
+            func check(_ what: String, _ color: Color, opacity: Double = 1, _ least: Double) {
+                let color = on(color)
+                let ratio = ground.contrast(to: ground.under(color.withAlphaComponent(color.alphaComponent * opacity)))
+                #expect(
+                    ratio >= least, "\(what) on \(name): \((ratio * 100).rounded() / 100), dark \(isDark), strong \(isStrong)")
+            }
+            // Settings, setup and the panel have switches, the list of tabs has groups.
+            let hasSwitches = ["page", "panel", "input", "field on a panel", "field on the input"].contains(name)
+            let isSelected = name.hasPrefix("selected")
+            check("text", Theme.ink, text)
+            check("a tab that is not open", Theme.ink, opacity: Theme.presence(0.78), 4.5)
+            check("a sleeping tab", Theme.ink, opacity: Theme.presence(0.66), 4.5)
+            check("quiet text", Theme.quiet, isStrong && !isSelected ? 5.5 : 4.5)
+            check("accent text", Theme.accent, 4.5)
+            check("a warning", Theme.warning, 4.5)
+            if hasSwitches {
+                check("a switch that is on", Theme.switchOn, 3)
+                check("a switch that is off", Theme.switchOff, 3)
+            }
+            for color in [TabGroup.Color.blue, .teal, .green, .yellow, .orange, .pink, .purple, .grey] {
+                check("the \(color) group", Theme.group(color), 3)
+            }
+        }
+        let accent = RGB.black.under(on(Theme.accent))
+        #expect(accent.contrast(to: accent.under(on(Theme.onAccent))) >= 4.5, "text on the main button")
+        for name in ["page", "glass over white"] {
+            let ground = grounds(on).first { $0.0 == name }!.1
+            #expect(ground.contrast(to: ground.under(on(Theme.logoLowerFlat))) >= 3, "the mark of the app on \(name)")
+        }
+        let greeting = grounds(on)[0].1
+        for color in [Theme.hello, Theme.questionStart, Theme.questionEnd] {
+            #expect(greeting.contrast(to: greeting.under(on(color))) >= 4.5, "the greeting")
+        }
+    }
+}

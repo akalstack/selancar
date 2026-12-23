@@ -166,6 +166,7 @@ private final class DividerView: NSView {
         addTrackingArea(
             NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
         setAccessibilityElement(true)
+        setAccessibilityEnabled(true)
         setAccessibilityRole(.splitter)
     }
 
@@ -245,6 +246,7 @@ final class PaneHandle: NSView {
         addTrackingArea(
             NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
         setAccessibilityElement(true)
+        setAccessibilityEnabled(true)
         setAccessibilityRole(.popUpButton)
     }
 

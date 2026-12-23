@@ -25,6 +25,9 @@ final class HostView<Content: View>: NSHostingView<Content> {
         super.layout()
     }
 
+    /// It only carries what SwiftUI drew. A group without a name around every part is one more thing to step into.
+    override func isAccessibilityElement() -> Bool { false }
+
     /// The first time is done also when hidden, so everything is ready when it is needed.
     private var hasDrawn = false
     private var isBehind = false
@@ -67,8 +70,14 @@ extension HostView<AnyView> {
     static func of(_ view: some View, _ motion: MotionSettings, isCalm: Bool = false) -> HostView<AnyView> {
         let content = view.stageEnvironment(motion)
         let host = HostView(rootView: isCalm ? AnyView(content.transaction { $0.animation = nil }) : AnyView(content))
-        host.name = String(describing: type(of: view))
+        host.name = name(of: view)
         return host
+    }
+
+    /// "ModifiedContent<ChatTitle, …>" is called ChatTitle.
+    private static func name(of view: some View) -> String {
+        let name = String(describing: type(of: view))
+        return String(name.replacing("ModifiedContent<", with: "").prefix { $0 != "," && $0 != "<" })
     }
 }
 
@@ -114,8 +123,8 @@ class SurfaceView: NSView {
 
     override func updateLayer() {
         layer?.backgroundColor = fill.map { NSColor($0).cgColor }
-        let strong = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
-        layer?.borderColor = border.map { NSColor(strong ? Theme.ink.opacity(0.5) : $0).cgColor }
+        let strong = DisplayNeeds.shared.increasesContrast
+        layer?.borderColor = border.map { NSColor(strong ? Theme.strongEdge : $0).cgColor }
         layer?.borderWidth = border == nil || (showsBorder == .withContrast && !strong) ? 0 : 1
     }
 
