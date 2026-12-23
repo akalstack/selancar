@@ -9,6 +9,7 @@
 - [Look at it](#look-at-it)
 - [Measure it](#measure-it)
 - [A test that fails now and then](#a-test-that-fails-now-and-then)
+- [What was measured](#what-was-measured)
 - [Where the ideas come from](#where-the-ideas-come-from)
 
 ## What there is
@@ -166,6 +167,22 @@ make dev ARGS='--scratch --steps "open:http://127.0.0.1:8124;wait:1;shot:/tmp/pa
 It is a bug, in the test or in the app. Run it alone, then its group. Look for a fixed time, for something left by the test before it, and for a value read before it is there. The usual cure is `until`.
 
 If it cannot be found soon, the test goes into `[quarantine]` in `scripts/testing/map.ini`, with the reason and the date. It still runs and is still reported, but does not fail the run. Such a run is not remembered as passed. **The list is empty, and should stay that way.**
+
+## What was measured
+
+On 2026-12-23, on a Mac with 10 cores and 16 GB that other checkouts used too. So these are single runs and not a fair comparison.
+
+| What | Time |
+| --- | --- |
+| One file of rules, after a change | 7 s |
+| A mistake in a rule, until it is reported | 5 to 6 s |
+| One changed line in a rule or a view, all of `make test` | 180 to 190 s |
+| `make test-all`, 107 tests with a window, load 5 and 11 | 136 and 174 s |
+| `make test-all`, 173 tests with a window, load 6 to 18 | 294 to 656 s, with waiting for the screen |
+| `make test-all` for code that passed | 0.5 s |
+| Before all this: only the 107 tests with a window, without building and without the core | 127 s |
+
+Sixteen mistakes were put into the code, one at a time. `make test` caught fourteen. The other two changed nothing that a person or a measurement could notice, and `make test-all` did not see them either. One of the fourteen, "place order" no longer being an important click, was caught only after a test for it was added.
 
 ## Where the ideas come from
 
