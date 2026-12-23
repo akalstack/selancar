@@ -444,6 +444,19 @@ Chosen by the owner on 2026-12-23. One place for all of AI's work, on the right,
 - **The list:** needs an answer first, then working, then done and other past chats, with search. It is the chat history too, so there is only one list. An order made by dragging stays for running tasks.
 - **Open a task:** its chat takes the panel, with the live picture of the page AI is using above the input. The person's own page stays open beside it.
 - **Open the page:** a click on the picture shows the real page with the chat beside it, to watch or take over. Closing the panel or choosing a tab leads back to the person's own page.
+- **A click on a task always opens its chat,** decided on 2026-12-23, also when its page was already opened with **Show page**. What is beside it follows from what is in view:
+
+  | In view when the task is clicked | What happens |
+  |---|---|
+  | The person's own page | It stays. The chat opens beside it |
+  | A page of the same task | The page stays, at the same place. The chat opens beside it |
+  | A page of another task | The page this task is on now takes its place, with its chat beside it. Without a page, the person's own page comes back |
+  | A full chat | The task opens in full too |
+  | It is open already | Nothing moves. The input gets the keyboard |
+
+  - **Open in Full** is in the row's menu and at the top of the chat. **Show page** leads back to the page with the chat beside it.
+  - The chat comes back as it was left: its scroll position and typed text. The open task is marked in the list when the list opens again.
+  - When the page was closed meanwhile, the chat still opens and offers **Open page again**.
 - **Tabs of a task:** a line such as "3 tabs" in its chat lists them, so nothing AI opened is hidden. **Keep as tab,** or dragging one to the tab list, makes it the person's own. Taking over a page keeps it too.
 - **Give AI a tab:** drag it onto the panel or a task, the same as with `@`. It shows first that AI will be able to read it.
 - **Room:** the panel can be made wider, up to the full transcript. In a narrow window it lies over the page. Its width is remembered.
@@ -1132,7 +1145,7 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 - The sidebar edge and the address bar in the light theme
 - Switching profiles in the same window, by swipe, shortcut or letter, with the tint, the dot, and opening links and sites in another profile
 
-**Pass when:** the button and the list are right with no task, one and ten tasks, also with several windows and profiles, with tabs on top and with a hidden sidebar, the tab list never changes because of a task, every drag can be canceled and also done by keyboard, no tab AI opened is missing from its task, an answer moves into the chat as one thing, while AI writes no line already shown moves by even a point, from the first word to the copy button, also with steps, tables, code and a narrow panel, the live picture adds no measurable load while hidden and opens the right page, no tab opened by AI makes a sound by itself, and pictures before and after show a softer light theme with text still at 4.5:1 and Increase Contrast still clear. Switching profiles keeps every tab, typed text and running task as it was, a shortcut shows the other profile within 100 ms, a swipe can turn back at any point, no cookie, chat or history crosses over, and no page or AI can open something in another profile by itself.
+**Pass when:** the button and the list are right with no task, one and ten tasks, also with several windows and profiles, with tabs on top and with a hidden sidebar, the tab list never changes because of a task, every drag can be canceled and also done by keyboard, no tab AI opened is missing from its task, an answer moves into the chat as one thing, while AI writes no line already shown moves by even a point, from the first word to the copy button, also with steps, tables, code and a narrow panel, the live picture adds no measurable load while hidden and opens the right page, a click on a task opens its chat from every view in the table under "Tasks", no tab opened by AI makes a sound by itself, and pictures before and after show a softer light theme with text still at 4.5:1 and Increase Contrast still clear. Switching profiles keeps every tab, typed text and running task as it was, a shortcut shows the other profile within 100 ms, a swipe can turn back at any point, no cookie, chat or history crosses over, and no page or AI can open something in another profile by itself.
 
 ### Stage 4N: Switching, and nothing cut off
 Starts after Stage 4H, and before new surfaces are added in Stage 4I where possible.
