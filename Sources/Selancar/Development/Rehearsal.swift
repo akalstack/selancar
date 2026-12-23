@@ -129,6 +129,9 @@ enum Rehearsal {
                     ? .all : AIFeatures(Set(value.split(separator: " ").compactMap { AIFeature(rawValue: String($0)) })))
         case "tabs": if let tabs = TabLayout(rawValue: value) { shell.look.set(tabs) }
         case "look": if let look = Appearance(rawValue: value) { shell.look.set(look) }
+        // As if asked for in the settings of the Mac: "display:contrast,color", or "display:" for none.
+        case "display":
+            DisplayNeeds.shared.ask(for: Set(value.split(separator: ",").compactMap { DisplayNeeds.Need(rawValue: String($0)) }))
         case "effects": shell.motion.choice = MotionSettings.Choice(rawValue: value) ?? .automatic
         // The pointer goes to the edge of the window and waits, "edge:off" takes it away.
         case "edge":
