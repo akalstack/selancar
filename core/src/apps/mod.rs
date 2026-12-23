@@ -1,5 +1,6 @@
 //! AI apps that are installed on this computer. Each keeps its own login. The core never reads or stores it.
 
+use crate::say::say;
 pub mod claude;
 pub mod codex;
 pub mod mcp;
@@ -101,7 +102,7 @@ pub async fn look_at(kind: AiKind, program: Option<PathBuf>, login: Option<(Stri
             if !signed_in {
                 info.problem = Some(Problem::new(
                     ProblemKind::NotSignedIn,
-                    format!("{name} is not signed in. Open Terminal, run {} and sign in there.", program_name(kind).unwrap_or_default()),
+                    say!("{name} is not signed in. Open Terminal, run {program} and sign in there.", name, program = program_name(kind).unwrap_or_default()),
                 ));
             }
         }
@@ -111,10 +112,10 @@ pub async fn look_at(kind: AiKind, program: Option<PathBuf>, login: Option<(Stri
 
 pub fn window_name(key: &str) -> String {
     match key {
-        "five_hour" => "5 hours".into(),
-        "seven_day" => "Week".into(),
+        "five_hour" => say!("5 hours"),
+        "seven_day" => say!("Week"),
         other => match other.strip_prefix("seven_day_") {
-            Some(model) => format!("Week, {}", capital(model)),
+            Some(model) => say!("Week, {model}", model = capital(model)),
             None => capital(&other.replace('_', " ")),
         },
     }

@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::common::Common;
+use crate::say::say;
 
 /// The choices in Settings that hold for every profile.
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -83,12 +84,12 @@ pub struct Core {
 
 impl Core {
     pub(super) async fn on_core<T: Send + 'static>(&self, work: impl Future<Output = Result<T>> + Send + 'static) -> Result<T> {
-        self.handle.spawn(work).await.unwrap_or_else(|_| Err(other("Something went wrong inside Selancar's AI part.")))
+        self.handle.spawn(work).await.unwrap_or_else(|_| Err(other(say!("Something went wrong inside Selancar's AI part."))))
     }
 
     pub(super) async fn on_disk<T: Send + 'static>(&self, work: impl FnOnce(&House) -> Result<T> + Send + 'static) -> Result<T> {
         let house = self.house.clone();
-        self.handle.spawn_blocking(move || work(&house)).await.unwrap_or_else(|_| Err(other("Something went wrong inside Selancar's AI part.")))
+        self.handle.spawn_blocking(move || work(&house)).await.unwrap_or_else(|_| Err(other(say!("Something went wrong inside Selancar's AI part."))))
     }
 
     /// With a clock of its own, for tests.
@@ -102,7 +103,7 @@ impl Core {
                 move || Common::open(folder.into(), &first, &*keys)
             })
             .await;
-        let common = opened.map_err(|_| EngineError::CouldNotSave { reason: "the folder could not be opened".into() })??;
+        let common = opened.map_err(|_| EngineError::CouldNotSave { reason: say!("The folder could not be opened.") })??;
         let stale = tokio::sync::Mutex::new(common.settings().leftovers);
         let house = House { common: Arc::new(common), keys, programs: Mutex::default(), stale, turn: Mutex::default(), profiles: Mutex::default() };
         Ok(Arc::new(Self { house: Arc::new(house), clock, pace, handle, _runtime: runtime }))
@@ -141,7 +142,7 @@ impl Core {
                 let (common, id) = (house.common.clone(), id.clone());
                 move || common.store(&id).map(|s| (s.settings(), s))
             });
-            let (settings, store) = opened.await.map_err(|_| EngineError::CouldNotSave { reason: "the folder could not be opened".into() })??;
+            let (settings, store) = opened.await.map_err(|_| EngineError::CouldNotSave { reason: say!("The folder could not be opened.") })??;
             let (events, received) = mpsc::unbounded_channel();
             let (news, heard) = mpsc::unbounded_channel();
             let routines = Routines::open(store.routines_file(), core.clock.clone(), core.pace, news);
@@ -168,7 +169,7 @@ impl Core {
             {
                 let mut all = lock(&house.profiles);
                 if all.get(&id).and_then(Weak::upgrade).is_some_and(|p| !p.shared.routines.quitting.load(Ordering::SeqCst)) {
-                    return Err(other("This profile is open already."));
+                    return Err(other(say!("This profile is open already.")));
                 }
                 all.insert(id, Arc::downgrade(&inner));
             }
@@ -193,7 +194,9 @@ impl Core {
                 // A word that was still on its way to the disk would make the folder anew.
                 profile.shared.store.close();
             }
-            tokio::task::spawn_blocking(move || house.common.remove(&id, &*house.keys)).await.map_err(|_| other("The profile could not be removed."))??;
+            tokio::task::spawn_blocking(move || house.common.remove(&id, &*house.keys))
+                .await
+                .map_err(|_| other(say!("The profile could not be removed.")))??;
             Ok(())
         })
         .await
@@ -230,7 +233,7 @@ impl Core {
                         .logins
                         .into_iter()
                         .find(|l| l.id == id)
-                        .ok_or_else(|| Problem::new(ProblemKind::NotSignedIn, "This login was removed."))?,
+                        .ok_or_else(|| Problem::new(ProblemKind::NotSignedIn, say!("This login was removed.")))?,
                 )
                 .map(|l| (l.id, l.folder)),
                 None => None,
@@ -279,7 +282,7 @@ impl Core {
             if let Some(key) = key
                 && !house.keys.write(api.id.clone(), key)
             {
-                return Err(EngineError::CouldNotSave { reason: "the key could not be kept safely".into() });
+                return Err(EngineError::CouldNotSave { reason: say!("The key could not be kept safely.") });
             }
             house.common.change(|s| s.apis.push(api.clone()));
             Ok(api)

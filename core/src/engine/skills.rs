@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::gallery::{Gallery, GalleryPlace, GalleryThing};
+use crate::say::say;
 use crate::skills::import::{self, FoundSkill, Hosts};
 use crate::skills::{self, OldPrompt, Skill, SkillDraft, SkillSource, SkillText, SkillVersion, words};
 
@@ -21,7 +22,7 @@ impl Core {
     pub async fn change_skill(&self, id: String, text: SkillText) -> Result<Skill> {
         self.on_disk(move |house| {
             let skills = &house.common.skills;
-            let was = skills.get(&id).ok_or_else(|| other("This skill was removed."))?;
+            let was = skills.get(&id).ok_or_else(|| other(say!("This skill was removed.")))?;
             let source = matches!(was.source, SkillSource::Gallery { .. }).then_some(SkillSource::Own);
             skills.replace(&id, text, source).map_err(other)
         })
@@ -84,7 +85,7 @@ impl Core {
     /// Writes a skill as other AI apps read it: one file, or a folder when it has more than one.
     pub async fn save_skill_as(&self, id: String, place: String) -> Result<()> {
         self.on_disk(move |house| {
-            let skill = house.common.skills.get(&id).ok_or_else(|| other("This skill was removed."))?;
+            let skill = house.common.skills.get(&id).ok_or_else(|| other(say!("This skill was removed.")))?;
             Ok(import::write_out(&skill, &PathBuf::from(place))?)
         })
         .await
@@ -120,7 +121,7 @@ impl Core {
         self.on_disk(move |house| {
             let gallery = house.common.gallery.gallery();
             let found = gallery.items.into_iter().find(|i| i.id == item && i.version == version);
-            let Some(GalleryThing::Skill { skill }) = found.map(|i| i.what) else { return Err(other("The Gallery has changed. Look at it again.")) };
+            let Some(GalleryThing::Skill { skill }) = found.map(|i| i.what) else { return Err(other(say!("The Gallery has changed. Look at it again."))) };
             let source = SkillSource::Gallery { id: item.clone(), version };
             let skills = &house.common.skills;
             let mine = skills.all().into_iter().find(|s| matches!(&s.source, SkillSource::Gallery { id, .. } if *id == item));

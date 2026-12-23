@@ -7,6 +7,7 @@ use crate::world::*;
 use selancar_ai::actions::*;
 use selancar_ai::chat::*;
 use selancar_ai::connectors::*;
+use selancar_ai::engine::EngineError;
 use selancar_ai::gate::{Choice, Mode};
 use selancar_ai::store::ApiStyle;
 use serde_json::{Value, json};
@@ -196,6 +197,17 @@ async fn signs_in_the_standard_way() {
     assert_eq!(log(&world), ["token authorization_code", "token refresh_token", "list_tasks {}"]);
     let settings = std::fs::read_to_string(world.folder.path().join("ai/profiles/first/settings.json")).unwrap();
     assert!(!settings.contains("access") && !settings.contains("refresh"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_service_that_only_knows_its_apps_says_what_is_needed() {
+    let world = World::new(ApiStyle::OpenAi).await;
+    let server = web(&world, &["--sign-in", "--knows-its-apps"]);
+    let added = world.engine.add_connector(at(&server.url, &[])).await.unwrap();
+    world.engine.look_at_connector(added.id.clone()).await.unwrap();
+    // The app asks for a client ID because of the kind, whatever language the words are in.
+    let error = world.engine.begin_connector_sign_in(added.id.clone()).await.unwrap_err();
+    assert!(matches!(&error, EngineError::Problem { problem } if problem.kind == ProblemKind::NeedsClientId), "{error:?}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

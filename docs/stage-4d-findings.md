@@ -117,6 +117,20 @@ A release build of the core on this Mac (Apple silicon, 16 GB). It works on the 
 | Excel files are not read | It needs a large library. CSV works |
 | Typing an answer in the chat input answers an open question | It is the natural thing to do |
 
+## Texts, for Stage 4F
+Selancar gets Indonesian in Stage 4F, so the texts were made ready to move. They are still English only.
+
+- **The core writes for the person in one place,** `core/src/say.rs`, with whole sentences, named blanks and plurals. A value never becomes a blank, so a page cannot change a sentence.
+- **Steps no longer depend on English.** The app used to make "Reading …" and "Could not read …" out of "Read …" by its first word. The core now sends all three. A failed step of an older chat reads "This did not work: …".
+- **Cards decide by reason.** The gate and the sign-in of a connector compared English texts to know what was said already. They now compare the reason itself.
+
+What Stage 4F still finds in the app:
+
+- `StepGroup` joins counts to one line ("Read 12 pages, opened 2 pages") and makes the first letter small. The times of a routine ("Next", "today at") and the plan's counts in the routine editor are put together too.
+- `Transcript.kind(of:)` picks the symbol of an important step by English words in its title. Only the symbol depends on it. The core knows the kind and could send it.
+- The reader of a routine in one sentence, `routines/words.rs`, knows English only when no AI helps.
+- Months and weekdays of the core are in `say.rs`. They do not follow the region of macOS yet.
+
 ## Not tested
 - **What Is Wrong with This Page** with a request that failed in the background, such as a shop that cannot load its prices. WebKit does not say so, and changing the page's own functions to find out would be a risk. Chromium says it, and the code for it is there. Pictures, scripts, styles, mistakes in code and the site's own answer are found with both.
 - The engine with Chromium. It has no error watcher yet, so **What Is Wrong with This Page** would see less there. What is needed is in [DEFERRED.md](DEFERRED.md#stage-4d).

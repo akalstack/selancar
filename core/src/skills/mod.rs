@@ -5,6 +5,7 @@
 //!
 //! A skill is words. Nothing here runs a script, and nothing in a skill reaches the gate.
 
+use crate::say::say;
 pub mod format;
 pub mod import;
 pub mod words;
@@ -166,10 +167,12 @@ pub struct Skills {
 
 type Result<T, E = String> = std::result::Result<T, E>;
 
-const GONE: &str = "This skill was removed.";
+fn gone() -> String {
+    say!("This skill was removed.")
+}
 
 fn not_saved(e: io::Error) -> String {
-    format!("The skill could not be saved: {e}")
+    say!("The skill could not be saved: {reason}", reason = e)
 }
 
 impl Skills {
@@ -242,7 +245,7 @@ impl Skills {
 
     fn put(&self, state: &mut State, id: String, text: SkillText, source: SkillSource, left_out: Vec<String>, ai_picks: bool) -> Result<Skill> {
         if state.book.skills.len() >= MOST_SKILLS {
-            return Err(format!("There are {MOST_SKILLS} skills already. Remove some first."));
+            return Err(say!("There are {most} skills already. Remove some first.", most = MOST_SKILLS));
         }
         let name = self.free_name(state, &text.title);
         self.write(&name, &text).map_err(not_saved)?;
@@ -282,8 +285,8 @@ impl Skills {
     pub fn replace(&self, id: &str, text: SkillText, source: Option<SkillSource>) -> Result<Skill> {
         let (text, _) = checked(text)?;
         self.change(|state| {
-            let old = state.texts.get(id).cloned().ok_or(GONE)?;
-            let kept = state.book.skills.iter_mut().find(|k| k.id == id).ok_or(GONE)?;
+            let old = state.texts.get(id).cloned().ok_or_else(gone)?;
+            let kept = state.book.skills.iter_mut().find(|k| k.id == id).ok_or_else(gone)?;
             if old != text {
                 kept.replaced += 1;
                 let version = SkillVersion { number: kept.replaced, until: now(), skill: old };
@@ -309,7 +312,7 @@ impl Skills {
 
     pub fn remove(&self, id: &str) -> Result<()> {
         let name = self.change(|state| {
-            let at = state.book.skills.iter().position(|k| k.id == id).ok_or(GONE)?;
+            let at = state.book.skills.iter().position(|k| k.id == id).ok_or_else(gone)?;
             state.texts.remove(id);
             Ok(state.book.skills.remove(at).name)
         })?;
@@ -320,14 +323,14 @@ impl Skills {
 
     pub fn set_ai_picks(&self, id: &str, picks: bool) -> Result<()> {
         self.change(|state| {
-            state.book.skills.iter_mut().find(|k| k.id == id).ok_or(GONE)?.ai_picks = picks;
+            state.book.skills.iter_mut().find(|k| k.id == id).ok_or_else(gone)?.ai_picks = picks;
             Ok(())
         })
     }
 
     pub fn set_on(&self, id: &str, profile: &str, on: bool) -> Result<()> {
         self.change(|state| {
-            let off = &mut state.book.skills.iter_mut().find(|k| k.id == id).ok_or(GONE)?.off_in;
+            let off = &mut state.book.skills.iter_mut().find(|k| k.id == id).ok_or_else(gone)?.off_in;
             if on {
                 off.remove(profile)
             } else {
@@ -369,7 +372,7 @@ impl Skills {
 
     /// What is there now becomes an earlier version itself, so nothing is lost by looking back.
     pub fn bring_back(&self, id: &str, number: u32) -> Result<Skill> {
-        let version = self.versions_on_disk(id).into_iter().find(|v| v.number == number).ok_or("This version is no longer there.")?;
+        let version = self.versions_on_disk(id).into_iter().find(|v| v.number == number).ok_or(say!("This version is no longer there."))?;
         self.replace(id, version.skill, None)
     }
 
@@ -531,13 +534,13 @@ pub fn checked(mut text: SkillText) -> Result<(SkillText, bool)> {
     text.text = words.trim().to_owned();
     hidden |= had;
     if text.title.is_empty() {
-        return Err("The skill needs a name.".into());
+        return Err(say!("The skill needs a name."));
     }
     if text.text.is_empty() {
-        return Err("The skill has no instructions.".into());
+        return Err(say!("The skill has no instructions."));
     }
     if text.text.len() > LONGEST {
-        return Err("This skill is too long to read through, so it cannot be added.".into());
+        return Err(say!("This skill is too long to read through, so it cannot be added."));
     }
     if text.description.is_empty() {
         text.description = first_words(&text.text);
@@ -551,11 +554,11 @@ pub fn checked(mut text: SkillText) -> Result<(SkillText, bool)> {
     }
     text.sites = sites;
     if text.files.len() > MOST_FILES || text.files.iter().any(|f| f.text.len() > LONGEST_FILE) {
-        return Err("This skill has too many or too large files.".into());
+        return Err(say!("This skill has too many or too large files."));
     }
     for file in &mut text.files {
         if !is_inside(&file.path) {
-            return Err("A file of this skill lies outside of it.".into());
+            return Err(say!("A file of this skill lies outside of it."));
         }
         let (words, had) = clean(&file.text);
         file.text = words;

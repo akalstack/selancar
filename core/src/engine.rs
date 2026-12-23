@@ -15,6 +15,7 @@ use crate::connectors::{self, Connector, ConnectorReport, Hub, NewConnector, oau
 use crate::gate::{Choice, FULL_ACCESS_SECONDS, Mode, PageEvent};
 use crate::routines::time::{Clock, SystemClock};
 use crate::routines::{Pace, Routines};
+use crate::say::say;
 use crate::site;
 use crate::store::*;
 use crate::{now, random_id};
@@ -60,10 +61,10 @@ pub enum EngineError {
 impl std::fmt::Display for EngineError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::AiIsOff => write!(f, "AI is turned off."),
-            Self::NoSuchChat => write!(f, "This chat no longer exists."),
-            Self::Busy => write!(f, "The AI is still working."),
-            Self::CouldNotSave { reason } => write!(f, "Could not be saved: {reason}"),
+            Self::AiIsOff => f.write_str(&say!("AI is turned off.")),
+            Self::NoSuchChat => f.write_str(&say!("This chat no longer exists.")),
+            Self::Busy => f.write_str(&say!("The AI is still working.")),
+            Self::CouldNotSave { reason } => f.write_str(&say!("Could not be saved: {reason}", reason)),
             Self::Problem { problem } => write!(f, "{problem}"),
         }
     }
@@ -148,7 +149,11 @@ impl Drop for Engine {
 impl Engine {
     /// Runs work on the core's threads, whatever thread asks for it.
     async fn on_core<T: Send + 'static>(&self, work: impl Future<Output = Result<T>> + Send + 'static) -> Result<T> {
-        self.inner.handle.spawn(work).await.unwrap_or_else(|_| Err(Problem::new(ProblemKind::Other, "Something went wrong inside Selancar's AI part.").into()))
+        self.inner
+            .handle
+            .spawn(work)
+            .await
+            .unwrap_or_else(|_| Err(Problem::new(ProblemKind::Other, say!("Something went wrong inside Selancar's AI part.")).into()))
     }
 
     /// The same for work that waits for the disk or the Keychain.
@@ -158,7 +163,7 @@ impl Engine {
             .handle
             .spawn_blocking(move || work(&inner))
             .await
-            .unwrap_or_else(|_| Err(Problem::new(ProblemKind::Other, "Something went wrong inside Selancar's AI part.").into()))
+            .unwrap_or_else(|_| Err(Problem::new(ProblemKind::Other, say!("Something went wrong inside Selancar's AI part.")).into()))
     }
 
     fn opened(&self, chat: &str) -> Option<Arc<Session>> {
@@ -364,7 +369,7 @@ impl Engine {
             let session = inner.session(&chat)?;
             let last = lock(&session.state.record).messages.iter().rfind(|m| m.author == Author::Person).map(|m| (m.only_sites.clone(), m.skill.clone()));
             let (only_sites, skill) = last.unwrap_or_default();
-            inner.send(&chat, Outgoing { text: "Go on where you stopped.".into(), attachments: vec![], only_sites, skill }, Delivery::WhenDone)
+            inner.send(&chat, Outgoing { text: say!("Go on where you stopped."), attachments: vec![], only_sites, skill }, Delivery::WhenDone)
         })
         .await
     }
@@ -470,10 +475,10 @@ impl Engine {
             let sites: Vec<String> = sites.iter().filter_map(|s| site::web_address(s).ok().map(|u| site::site_of(&u))).collect();
             let until = now() + FULL_ACCESS_SECONDS;
             if lock(&session.state.gate).is_routine() {
-                return Err(other("A routine never gets Full access."));
+                return Err(other(say!("A routine never gets Full access.")));
             }
             if !lock(&session.state.gate).grant_full_access(sites.clone(), now()) {
-                return Err(Problem::new(ProblemKind::Other, "Choose at least one website for Full access.").into());
+                return Err(Problem::new(ProblemKind::Other, say!("Choose at least one website for Full access.")).into());
             }
             session.state.add_part(MessagePart::Notice { notice: Notice::FullAccess { sites, until } });
             session.state.emit(ChatEvent::Changed);
@@ -552,7 +557,7 @@ impl Engine {
             if secrets != Default::default()
                 && !inner.house.keys.write(connectors::key_name(&connector.id), serde_json::to_string(&secrets).unwrap_or_default())
             {
-                return Err(EngineError::CouldNotSave { reason: "the key could not be kept safely".into() });
+                return Err(EngineError::CouldNotSave { reason: say!("The key could not be kept safely.") });
             }
             inner.shared.change_settings(|s| s.connectors.push(connector.clone()));
             Ok(connector)
@@ -630,7 +635,7 @@ impl Engine {
             if let Some((stop, _)) = lock(&inner.sign_ins).remove(&id) {
                 stop.stop();
             }
-            let waiting = inner.shared.connectors.begin_sign_in(&connector).await.map_err(other)?;
+            let waiting = inner.shared.connectors.begin_sign_in(&connector).await.map_err(sign_in_problem)?;
             let url = waiting.url.clone();
             lock(&inner.sign_ins).insert(id, (Stop::default(), Some(waiting)));
             Ok(url)
@@ -644,15 +649,15 @@ impl Engine {
             let connector = inner.connector(&id)?;
             let (stop, waiting) = {
                 let mut all = lock(&inner.sign_ins);
-                let (stop, waiting) = all.get_mut(&id).ok_or_else(|| other("The sign-in was not started."))?;
+                let (stop, waiting) = all.get_mut(&id).ok_or_else(|| other(say!("The sign-in was not started.")))?;
                 (stop.clone(), waiting.take().ok_or(EngineError::Busy)?)
             };
             let done = tokio::select! {
-                _ = stop.stopped() => return Err(other("The sign-in was cancelled.")),
+                _ = stop.stopped() => return Err(other(say!("The sign-in was cancelled."))),
                 done = inner.shared.connectors.finish_sign_in(&connector, waiting) => done,
             };
             lock(&inner.sign_ins).remove(&id);
-            done.map_err(other)?;
+            done.map_err(sign_in_problem)?;
             inner.shared.change_settings(|s| s.connectors.iter_mut().filter(|c| c.id == id).for_each(|c| c.signed_in = true));
             Ok(())
         })
@@ -674,7 +679,7 @@ impl Engine {
             let mut secrets = hub.secrets(&id).await;
             let secret = secret.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty());
             secrets.app = Some(client_id.trim().to_owned()).filter(|i| !i.is_empty()).map(|id| oauth::App { id, secret });
-            if hub.keep(&id, &secrets).await { Ok(()) } else { Err(EngineError::CouldNotSave { reason: "the key could not be kept safely".into() }) }
+            if hub.keep(&id, &secrets).await { Ok(()) } else { Err(EngineError::CouldNotSave { reason: say!("The key could not be kept safely.") }) }
         })
         .await
     }
@@ -714,12 +719,17 @@ impl Engine {
     }
 }
 
+fn sign_in_problem(text: String) -> EngineError {
+    let kind = if text == crate::connectors::oauth::needs_app() { ProblemKind::NeedsClientId } else { ProblemKind::Other };
+    Problem::new(kind, text).into()
+}
+
 fn other(text: impl Into<String>) -> EngineError {
     Problem::new(ProblemKind::Other, text).into()
 }
 
 fn gone() -> EngineError {
-    other("This connector was removed.")
+    other(say!("This connector was removed."))
 }
 
 fn steps(state: &ChatState) -> Vec<Step> {
@@ -768,7 +778,7 @@ impl Inner {
 
     fn connectors_must_be_on(&self) -> Result<()> {
         self.must_be_on()?;
-        if self.shared.common.settings().connectors_on { Ok(()) } else { Err(other("Connectors are turned off in Settings.")) }
+        if self.shared.common.settings().connectors_on { Ok(()) } else { Err(other(say!("Connectors are turned off in Settings."))) }
     }
 
     fn connector(&self, id: &str) -> Result<Connector> {
@@ -808,7 +818,7 @@ impl Inner {
                 if let MessagePart::Step { step } = part
                     && matches!(step.state, StepState::Running | StepState::WaitingForPerson)
                 {
-                    step.state = StepState::Failed { reason: "Selancar was closed.".into() };
+                    step.state = StepState::Failed { reason: say!("Selancar was closed.") };
                 }
             }
         }
@@ -930,9 +940,9 @@ impl Inner {
                 async move { inner.answer(&session, text, attachments, work).await }
             });
             // Even a bug in the core must not leave a chat that works forever.
-            let (ending, steered) = task
-                .await
-                .unwrap_or_else(|_| (Ending::Failed { problem: Problem::new(ProblemKind::Other, "Something went wrong inside Selancar's AI part.") }, None));
+            let (ending, steered) = task.await.unwrap_or_else(|_| {
+                (Ending::Failed { problem: Problem::new(ProblemKind::Other, say!("Something went wrong inside Selancar's AI part.")) }, None)
+            });
             inner.finish(&kept, ending, steered);
         });
         Ok(())
@@ -958,7 +968,7 @@ impl Inner {
         let with = (ai.clone(), system.clone());
         let mut files = vec![];
         for file in attachments {
-            let path = self.shared.store.attachment(&session.state.id, &file.id).map_err(|_| Problem::new(ProblemKind::Other, "The file is gone."))?;
+            let path = self.shared.store.attachment(&session.state.id, &file.id).map_err(|_| Problem::new(ProblemKind::Other, say!("The file is gone.")))?;
             let data = tokio::fs::read(path).await.map_err(|_| Problem::new(ProblemKind::Other, format!("{} could not be read.", file.name)))?;
             files.push(File { name: file.name, mime: file.mime, data });
         }
@@ -987,12 +997,12 @@ impl Inner {
     async fn backend(&self, ai: &AiChoice) -> std::result::Result<Box<dyn Backend>, Problem> {
         if ai.kind == AiKind::Api {
             let api = self.shared.common.settings().apis.iter().find(|a| Some(&a.id) == ai.connection.as_ref()).cloned();
-            let api = api.ok_or_else(|| Problem::new(ProblemKind::ModelMissing, "This connection was removed. Choose another AI."))?;
+            let api = api.ok_or_else(|| Problem::new(ProblemKind::ModelMissing, say!("This connection was removed. Choose another AI.")))?;
             let key = if api.has_key {
                 let (keys, id) = (self.house.keys.clone(), api.id.clone());
                 let key = tokio::task::spawn_blocking(move || keys.read(id)).await.ok().flatten();
                 Some(key.ok_or_else(|| {
-                    Problem::new(ProblemKind::KeyRefused, format!("The key for {} is not in the Keychain. Enter it again in Settings.", api.name))
+                    Problem::new(ProblemKind::KeyRefused, say!("The key for {name} is not in the Keychain. Enter it again in Settings.", name = api.name))
                 })?)
             } else {
                 None
@@ -1003,7 +1013,7 @@ impl Inner {
         }
         let name = apps::display_name(ai.kind);
         let login = match &ai.connection {
-            Some(id) => Some(self.login(id).ok_or_else(|| Problem::new(ProblemKind::NotSignedIn, "This login was removed. Choose another one."))?.folder),
+            Some(id) => Some(self.login(id).ok_or_else(|| Problem::new(ProblemKind::NotSignedIn, say!("This login was removed. Choose another one.")))?.folder),
             None => None,
         };
         let chosen = lock(&self.house.programs).get(&ai.kind).cloned();
@@ -1089,7 +1099,7 @@ impl Inner {
                     if let MessagePart::Step { step } = part
                         && matches!(step.state, StepState::Running | StepState::WaitingForPerson)
                     {
-                        step.state = StepState::Failed { reason: "The task ended before this was done.".into() };
+                        step.state = StepState::Failed { reason: say!("The task ended before this was done.") };
                         step.ended_at = Some(now());
                     }
                 }
@@ -1224,6 +1234,6 @@ impl Inner {
     }
 
     fn skill(&self, id: &str) -> Result<crate::skills::Skill> {
-        self.shared.common.skills.get(id).ok_or_else(|| other("This skill was removed."))
+        self.shared.common.skills.get(id).ok_or_else(|| other(say!("This skill was removed.")))
     }
 }

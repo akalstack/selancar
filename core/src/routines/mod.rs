@@ -1,6 +1,7 @@
 //! Routines: tasks that run by themselves, with one click, at set times, or when a page changed. This part
 //! knows what a routine is, writes down what ran, and says what is due. `engine/routines.rs` lets the AI work.
 
+use crate::say::{self, count, say};
 pub mod page;
 pub mod time;
 pub mod words;
@@ -190,10 +191,10 @@ impl RoutinePlan {
         self.title = clip(visible(&self.title).split_whitespace().collect::<Vec<_>>().join(" ").trim(), 80);
         self.task = visible_lines(&self.task).trim().to_owned();
         if self.task.is_empty() && self.skill.is_none() {
-            return Err("Say what the routine should do.".into());
+            return Err(say!("Say what the routine should do."));
         }
         if self.task.chars().count() > 8000 {
-            return Err("The task is too long.".into());
+            return Err(say!("The task is too long."));
         }
         if self.title.is_empty() {
             self.title = clip(self.task.lines().next().unwrap_or_default(), 60);
@@ -206,7 +207,7 @@ impl RoutinePlan {
             }
         }
         if sites.len() > 50 {
-            return Err("Choose at most 50 sites.".into());
+            return Err(say!("Choose at most 50 sites."));
         }
         match &mut self.when {
             When::Click | When::Once { .. } => {}
@@ -215,16 +216,16 @@ impl RoutinePlan {
                 days.sort_unstable();
                 days.dedup();
                 if days.is_empty() {
-                    return Err("Choose at least one day.".into());
+                    return Err(say!("Choose at least one day."));
                 }
                 if *at >= 24 * 60 {
-                    return Err("This is not a time of day.".into());
+                    return Err(say!("This is not a time of day."));
                 }
             }
             When::Every { minutes } => *minutes = (*minutes).clamp(FEWEST_MINUTES, 7 * 24 * 60),
             When::PageChange { url, minutes, words } => {
-                let address = site::web_address(url).map_err(|_| "Enter the address of the page to watch.".to_owned())?;
-                let name = site_name(address.as_str()).ok_or("Enter the address of the page to watch.")?;
+                let address = site::web_address(url).map_err(|_| say!("Enter the address of the page to watch."))?;
+                let name = site_name(address.as_str()).ok_or(say!("Enter the address of the page to watch."))?;
                 // What it is about has to be open to it.
                 if !site::is_on(address.as_str(), &sites) {
                     sites.push(name);
@@ -237,7 +238,7 @@ impl RoutinePlan {
         if self.just_remind {
             // Nothing works then, so nothing has to be allowed.
             if self.task.is_empty() {
-                return Err("Say what to remind you of.".into());
+                return Err(say!("Say what to remind you of."));
             }
             self = Self { title: self.title, task: self.task, when: self.when, just_remind: true, ..Self::empty() };
             sites.clear();
@@ -261,33 +262,40 @@ impl RoutinePlan {
 
     /// As it stands on the card and in the list: "Every Monday and Friday at 09:00".
     pub fn when_words(&self, zone: &TimeZone) -> String {
-        const NAMES: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-        let length = |m: u32| match m {
-            60 => "hour".to_owned(),
-            1440 => "day".to_owned(),
-            m if m % 1440 == 0 => format!("{} days", m / 1440),
-            m if m % 60 == 0 => format!("{} hours", m / 60),
-            m => format!("{m} minutes"),
-        };
+        let time = |minutes: u16| format!("{:02}:{:02}", minutes / 60, minutes % 60);
         match &self.when {
-            When::Click => "When you start it".into(),
-            When::Once { at } => time::wall(*at, zone).strftime("Once, on %A, %-d %B %Y at %H:%M").to_string(),
-            When::Days { days, at } => {
-                let named: Vec<_> = days.iter().filter_map(|d| NAMES.get(usize::from(*d).wrapping_sub(1)).copied()).collect();
-                let days = match days.as_slice() {
-                    [1, 2, 3, 4, 5, 6, 7] => "day".to_owned(),
-                    [1, 2, 3, 4, 5] => "weekday".to_owned(),
-                    _ => match named.split_last() {
-                        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
-                        _ => named.concat(),
-                    },
-                };
-                format!("Every {days} at {:02}:{:02}", at / 60, at % 60)
+            When::Click => say!("When you start it"),
+            When::Once { at } => {
+                let at = time::wall(*at, zone);
+                let weekday = say::weekday(at.weekday().to_monday_one_offset() as u8).unwrap_or_default();
+                let time = at.strftime("%H:%M");
+                say!("Once, on {weekday}, {day} {month} {year} at {time}", weekday, day = at.day(), month = say::month(at.month()), year = at.year(), time)
             }
-            When::Every { minutes } => format!("Every {}", length(*minutes)),
+            When::Days { days, at } => {
+                let time = time(*at);
+                match days.as_slice() {
+                    [1, 2, 3, 4, 5, 6, 7] => say!("Every day at {time}", time),
+                    [1, 2, 3, 4, 5] => say!("Every weekday at {time}", time),
+                    _ => say!("Every {days} at {time}", days = say::list(&days.iter().filter_map(|d| say::weekday(*d)).collect::<Vec<_>>()), time),
+                }
+            }
+            When::Every { minutes } => match *minutes {
+                m if m % 1440 == 0 => count!(m / 1440, "Every day", "Every {n} days"),
+                m if m % 60 == 0 => count!(m / 60, "Every hour", "Every {n} hours"),
+                m => count!(m, "Every minute", "Every {n} minutes"),
+            },
             When::PageChange { url, minutes, words } => {
-                let about = if words.is_empty() { String::new() } else { format!(" and it is about “{words}”") };
-                format!("When {} changes{about}. Looks every {}", clip(url, 200), length(*minutes))
+                let page = clip(url, 200);
+                let what = match words.is_empty() {
+                    true => say!("When {page} changes.", page),
+                    false => say!("When {page} changes and it is about “{words}”.", page, words),
+                };
+                let looks = match *minutes {
+                    m if m % 1440 == 0 => count!(m / 1440, "Looks every day", "Looks every {n} days"),
+                    m if m % 60 == 0 => count!(m / 60, "Looks every hour", "Looks every {n} hours"),
+                    m => count!(m, "Looks every minute", "Looks every {n} minutes"),
+                };
+                format!("{what} {looks}")
             }
         }
     }
@@ -452,8 +460,8 @@ impl Routines {
     pub fn checked(&self, plan: RoutinePlan) -> Result<RoutinePlan, String> {
         let plan = plan.checked()?;
         match plan.when {
-            When::Once { at } if at <= self.now() => Err("This time has passed already.".into()),
-            When::Once { at } if at > self.now() + 5 * 366 * DAY => Err("This is too far ahead.".into()),
+            When::Once { at } if at <= self.now() => Err(say!("This time has passed already.")),
+            When::Once { at } if at > self.now() + 5 * 366 * DAY => Err(say!("This is too far ahead.")),
             _ => Ok(plan),
         }
     }
@@ -479,9 +487,9 @@ impl Routines {
                 }
                 fits
             })
-            .map_err(|e| format!("The routine could not be saved: {e}"))?;
+            .map_err(|e| say!("The routine could not be saved: {reason}", reason = e))?;
         if !added {
-            return Err("There are too many routines. Remove one first.".into());
+            return Err(say!("There are too many routines. Remove one first."));
         }
         self.wake.notify_one();
         Ok(routine)
@@ -507,7 +515,7 @@ impl Routines {
                         next_at,
                         runs: k.runs.iter().rev().cloned().collect(),
                         runs_a_week: plan.runs_a_week(),
-                        note: k.note.clone().or_else(|| (is_used_up && next_at.is_some()).then(|| "It ran as often as it may in a day.".into())),
+                        note: k.note.clone().or_else(|| (is_used_up && next_at.is_some()).then(|| say!("It ran as often as it may in a day."))),
                         looked_at: k.page.as_ref().map(|p| p.at),
                     }
                 })

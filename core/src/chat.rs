@@ -50,6 +50,8 @@ pub enum Author {
     Ai,
 }
 
+// Most parts of a long task are steps, so a box would only add an allocation to each.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Enum)]
 pub enum MessagePart {
     Text {
@@ -184,6 +186,8 @@ pub enum ProblemKind {
     ModelMissing,
     BadAnswer,
     AppEnded,
+    /// The service of a connector only knows apps with a client ID, which the person has to enter.
+    NeedsClientId,
     Other,
 }
 

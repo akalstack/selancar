@@ -1,6 +1,7 @@
 //! What an AI may remember about a person: one plain Markdown file in the profile's folder, with one line for each
 //! memory. The person can read and change it in any app, so it is read anew each time.
 
+use crate::say::say;
 use crate::tools::{clip, visible};
 use std::fs;
 use std::io;
@@ -27,8 +28,8 @@ fn of_line(line: &str) -> Option<String> {
 fn checked(text: &str) -> Result<String, String> {
     let text = visible(text);
     match text.chars().count() {
-        0 => Err("There is nothing to remember.".into()),
-        n if n > LONGEST => Err(format!("A memory has at most {LONGEST} characters. Keep one fact in it.")),
+        0 => Err(say!("There is nothing to remember.")),
+        n if n > LONGEST => Err(say!("A memory has at most {most} characters. Keep one fact in it.", most = LONGEST)),
         _ => Ok(text),
     }
 }
@@ -46,7 +47,7 @@ impl Notebook {
         match fs::metadata(&self.file) {
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(HEAD.into()),
             Err(e) => return Err(e.to_string()),
-            Ok(facts) if facts.len() > LARGEST_FILE => return Err("The memory file is too large.".into()),
+            Ok(facts) if facts.len() > LARGEST_FILE => return Err(say!("The memory file is too large.")),
             Ok(_) => {}
         }
         fs::read(&self.file).map(|data| String::from_utf8_lossy(&data).into_owned()).map_err(|e| e.to_string())
@@ -62,7 +63,7 @@ impl Notebook {
         crate::store::private_dir(folder).map_err(|e| e.to_string())?;
         let next = folder.join(".Memory.md.new");
         let text = lines.join("\n").trim_end().to_owned() + "\n";
-        fs::write(&next, text).and_then(|_| fs::rename(&next, &self.file)).map_err(|e| format!("It could not be saved: {e}"))
+        fs::write(&next, text).and_then(|_| fs::rename(&next, &self.file)).map_err(|e| say!("It could not be saved: {reason}", reason = e))
     }
 
     fn lines(&self) -> Result<Vec<String>, String> {
@@ -78,10 +79,10 @@ impl Notebook {
         let text = checked(text)?;
         let known = self.all();
         if known.contains(&text) {
-            return Err("This is remembered already.".into());
+            return Err(say!("This is remembered already."));
         }
         if known.len() >= MOST {
-            return Err("The memory is full. Something has to be forgotten first.".into());
+            return Err(say!("The memory is full. Something has to be forgotten first."));
         }
         let mut lines = self.lines()?;
         lines.push(format!("- {text}"));
@@ -92,7 +93,7 @@ impl Notebook {
     pub fn change(&self, old: &str, new: &str) -> Result<String, String> {
         let new = checked(new)?;
         let mut lines = self.lines()?;
-        let line = lines.iter_mut().find(|l| of_line(l).as_deref() == Some(old)).ok_or("This memory is not there any more.")?;
+        let line = lines.iter_mut().find(|l| of_line(l).as_deref() == Some(old)).ok_or(say!("This memory is not there any more."))?;
         *line = format!("- {new}");
         self.write(lines)?;
         Ok(new)
@@ -100,7 +101,7 @@ impl Notebook {
 
     pub fn remove(&self, text: &str) -> Result<(), String> {
         let mut lines = self.lines()?;
-        let at = lines.iter().position(|l| of_line(l).as_deref() == Some(text)).ok_or("This memory is not there any more.")?;
+        let at = lines.iter().position(|l| of_line(l).as_deref() == Some(text)).ok_or(say!("This memory is not there any more."))?;
         lines.remove(at);
         self.write(lines)
     }

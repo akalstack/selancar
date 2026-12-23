@@ -2,6 +2,7 @@
 //! read in the chat count as a source.
 
 use crate::random_id;
+use crate::say::say;
 use crate::tools::{clip, visible};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -45,17 +46,17 @@ impl Table {
         };
         let columns: Vec<String> = columns.iter().map(word).collect();
         if columns.is_empty() || columns.len() > MOST_COLUMNS {
-            return Err(format!("A table has 1 to {MOST_COLUMNS} columns."));
+            return Err(say!("A table has 1 to {most} columns.", most = MOST_COLUMNS));
         }
         if rows.is_empty() || rows.len() > MOST_ROWS {
-            return Err(format!("A table has 1 to {MOST_ROWS} rows."));
+            return Err(say!("A table has 1 to {most} rows.", most = MOST_ROWS));
         }
         let mut unknown = 0;
         let mut all = Vec::with_capacity(rows.len());
         for (i, row) in rows.iter().enumerate() {
-            let values = row.get("values").or(Some(row)).and_then(Value::as_array).ok_or_else(|| format!("Row {} has no list of values.", i + 1))?;
+            let values = row.get("values").or(Some(row)).and_then(Value::as_array).ok_or_else(|| say!("Row {n} has no list of values.", n = i + 1))?;
             if values.len() != columns.len() {
-                return Err(format!("Row {} has {} values, but there are {} columns.", i + 1, values.len(), columns.len()));
+                return Err(say!("Row {n} has {values} values, but there are {columns} columns.", n = i + 1, values = values.len(), columns = columns.len()));
             }
             let of_row = row.get("source").and_then(Value::as_str);
             let cells = values.iter().enumerate().map(|(n, value)| {

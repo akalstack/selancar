@@ -6,6 +6,7 @@
 use super::client::{self, Challenge};
 use crate::broker::lock;
 use crate::httpd::{self, Outgoing, Received, Server};
+use crate::say::say;
 use crate::site::{self, Place};
 use crate::tools::{clip, visible};
 use crate::{now, random_bytes, random_id};
@@ -79,7 +80,7 @@ type Result<T, E = String> = std::result::Result<T, E>;
 /// An address a server names. It must be protected, and a server on the internet must not lead Selancar to
 /// something on this computer or at home.
 fn fine(address: &str, server: &Url) -> Result<Url> {
-    let bad = || "The server's sign-in points to an address that Selancar does not open.".to_owned();
+    let bad = || say!("The server's sign-in points to an address that Selancar does not open.");
     let url = Url::parse(address).map_err(|_| bad())?;
     let near = site::place_of(server) != Place::Internet;
     let ok = match site::place_of(&url) {
@@ -147,8 +148,8 @@ fn covers(resource: &str, server: &Url) -> bool {
 
 /// Finds out where to sign in, and opens the door for the way back.
 pub async fn begin(server: &str, challenge: &Challenge, app: Option<App>, before: Option<&str>) -> Result<Waiting> {
-    let server = Url::parse(server).map_err(|_| "This is not a web address.")?;
-    let http = client::http(server.as_str()).map_err(|_| "The network could not be started.")?;
+    let server = Url::parse(server).map_err(|_| say!("This is not a web address."))?;
+    let http = client::http(server.as_str()).map_err(|_| say!("The network could not be started."))?;
 
     let mut places = vec![];
     if let Some(named) = &challenge.metadata {
@@ -164,11 +165,11 @@ pub async fn begin(server: &str, challenge: &Challenge, app: Option<App>, before
     }
     let (issuer, resource, offered) = match &about {
         Some(about) => {
-            let resource = text(about, "resource").ok_or("The server does not say what a sign-in is for.")?;
+            let resource = text(about, "resource").ok_or(say!("The server does not say what a sign-in is for."))?;
             if !covers(&resource, &server) {
-                return Err("The server asks to sign in for a different service, so Selancar stopped.".into());
+                return Err(say!("The server asks to sign in for a different service, so Selancar stopped."));
             }
-            let issuer = about["authorization_servers"][0].as_str().ok_or("The server does not say where to sign in.")?.to_owned();
+            let issuer = about["authorization_servers"][0].as_str().ok_or(say!("The server does not say where to sign in."))?.to_owned();
             let offered = about["scopes_supported"].as_array().map(|s| s.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(" "));
             (issuer, resource, offered.filter(|s| !s.is_empty()))
         }
@@ -194,12 +195,12 @@ pub async fn begin(server: &str, challenge: &Challenge, app: Option<App>, before
             break;
         }
     }
-    let about_service = found.ok_or("The server does not say how to sign in. It may need a key instead.")?;
+    let about_service = found.ok_or(say!("The server does not say how to sign in. It may need a key instead."))?;
     if !holds(&about_service, "code_challenge_methods_supported", "S256") {
-        return Err("The sign-in of this server is not safe enough, so Selancar does not use it.".into());
+        return Err(say!("The sign-in of this server is not safe enough, so Selancar does not use it."));
     }
-    let page = fine(&text(&about_service, "authorization_endpoint").ok_or("The server has no sign-in page.")?, &server)?;
-    let token_at = fine(&text(&about_service, "token_endpoint").ok_or("The server gives no tokens.")?, &server)?;
+    let page = fine(&text(&about_service, "authorization_endpoint").ok_or(say!("The server has no sign-in page."))?, &server)?;
+    let token_at = fine(&text(&about_service, "token_endpoint").ok_or(say!("The server gives no tokens."))?, &server)?;
     // The name the service itself uses for later comparison.
     let issuer = text(&about_service, "issuer").unwrap_or(issuer);
 
@@ -223,7 +224,7 @@ pub async fn begin(server: &str, challenge: &Challenge, app: Option<App>, before
     };
     let port = if app.is_some() { FIXED_PORT } else { 0 };
     let back_server =
-        httpd::serve_at(port, |peer| peer.ip().is_loopback(), handle).await.map_err(|_| "Another sign-in is still open. Try again in a moment.")?;
+        httpd::serve_at(port, |peer| peer.ip().is_loopback(), handle).await.map_err(|_| say!("Another sign-in is still open. Try again in a moment."))?;
     let back = format!("http://127.0.0.1:{}/callback", back_server.port);
 
     // What was granted before is asked for again, so nothing gets lost.
@@ -238,7 +239,7 @@ pub async fn begin(server: &str, challenge: &Challenge, app: Option<App>, before
     let app = match app {
         Some(app) => app,
         None => {
-            let at = text(&about_service, "registration_endpoint").ok_or(NEEDS_APP)?;
+            let at = text(&about_service, "registration_endpoint").ok_or_else(needs_app)?;
             register(&http, fine(&at, &server)?, &back, scope.as_deref()).await?
         }
     };
@@ -276,7 +277,9 @@ pub async fn begin(server: &str, challenge: &Challenge, app: Option<App>, before
 }
 
 /// Shown when a service gives out no names by itself.
-pub const NEEDS_APP: &str = "This service only lets apps in that it knows. Make an app there and enter its client ID.";
+pub fn needs_app() -> String {
+    say!("This service only lets apps in that it knows. Make an app there and enter its client ID.")
+}
 
 const BACK: &str = "<!doctype html><meta charset=utf-8><meta name=color-scheme content=\"light dark\"><title>Selancar</title>\
 <style>body{font:15px system-ui;display:grid;place-items:center;height:90vh;margin:0}</style><p>You can close this tab and go on in Selancar.";
@@ -297,18 +300,18 @@ async fn register(http: &reqwest::Client, at: Url, back: &str, scope: Option<&st
     if let Some(scope) = scope {
         about["scope"] = scope.into();
     }
-    let answer = http.post(at).json(&about).timeout(Duration::from_secs(20)).send().await.map_err(|_| "The sign-in service cannot be reached.")?;
+    let answer = http.post(at).json(&about).timeout(Duration::from_secs(20)).send().await.map_err(|_| say!("The sign-in service cannot be reached."))?;
     if !answer.status().is_success() {
-        return Err(NEEDS_APP.into());
+        return Err(needs_app());
     }
-    let answer = read(answer).await.ok_or("The sign-in service gave an answer that Selancar cannot read.")?;
-    Ok(App { id: text(&answer, "client_id").ok_or(NEEDS_APP)?, secret: text(&answer, "client_secret") })
+    let answer = read(answer).await.ok_or(say!("The sign-in service gave an answer that Selancar cannot read."))?;
+    Ok(App { id: text(&answer, "client_id").ok_or_else(needs_app)?, secret: text(&answer, "client_secret") })
 }
 
 impl Waiting {
     /// Waits for the person, and trades what comes back for a token.
     pub async fn finish(self) -> Result<Token> {
-        let query = tokio::time::timeout(PATIENCE, self.answer).await.ok().and_then(Result::ok).ok_or("The sign-in was not finished.")?;
+        let query = tokio::time::timeout(PATIENCE, self.answer).await.ok().and_then(Result::ok).ok_or(say!("The sign-in was not finished."))?;
         // The tab still has to get its page, so its server ends a little later.
         let server = self.server;
         tokio::spawn(async move {
@@ -317,19 +320,22 @@ impl Waiting {
         });
         let get = |key: &str| url::form_urlencoded::parse(query.as_bytes()).find(|(k, _)| k == key).map(|(_, v)| v.into_owned());
         if get("state").as_deref() != Some(&self.state) {
-            return Err("The sign-in was not finished.".into());
+            return Err(say!("The sign-in was not finished."));
         }
         // Compared letter by letter, before anything else in the answer is believed.
         match get("iss") {
-            Some(named) if named != self.issuer => return Err("The answer came from a different service, so Selancar stopped.".into()),
-            None if self.must_name_issuer => return Err("The answer did not say which service it came from, so Selancar stopped.".into()),
+            Some(named) if named != self.issuer => return Err(say!("The answer came from a different service, so Selancar stopped.")),
+            None if self.must_name_issuer => return Err(say!("The answer did not say which service it came from, so Selancar stopped.")),
             _ => {}
         }
         if let Some(error) = get("error") {
-            let why = get("error_description").map(|d| format!(" It said: {}", clip(&visible(&d), 200))).unwrap_or_default();
-            return Err(if error == "access_denied" { "You did not allow it.".into() } else { format!("The service did not sign you in.{why}") });
+            return Err(match get("error_description") {
+                _ if error == "access_denied" => say!("You did not allow it."),
+                Some(said) => say!("The service did not sign you in. It said: {said}", said = clip(&visible(&said), 200)),
+                None => say!("The service did not sign you in."),
+            });
         }
-        let code = get("code").ok_or("The sign-in was not finished.")?;
+        let code = get("code").ok_or(say!("The sign-in was not finished."))?;
         let form = [("grant_type", "authorization_code"), ("code", &code), ("redirect_uri", &self.back), ("code_verifier", &self.proof)];
         let base = Token {
             access: String::new(),
@@ -360,12 +366,12 @@ async fn trade(http: &reqwest::Client, base: &Token, form: &[(&str, &str)]) -> R
         }
     }
     let body = url::form_urlencoded::Serializer::new(String::new()).extend_pairs(pairs).finish();
-    let answer = request.body(body).timeout(Duration::from_secs(20)).send().await.map_err(|_| "The sign-in service cannot be reached.")?;
+    let answer = request.body(body).timeout(Duration::from_secs(20)).send().await.map_err(|_| say!("The sign-in service cannot be reached."))?;
     let ok = answer.status().is_success();
     let answer = read(answer).await.unwrap_or_default();
-    let access = text(&answer, "access_token").filter(|_| ok).ok_or("The service did not accept the sign-in.")?;
+    let access = text(&answer, "access_token").filter(|_| ok).ok_or(say!("The service did not accept the sign-in."))?;
     if !answer["token_type"].as_str().is_some_and(|t| t.eq_ignore_ascii_case("bearer")) {
-        return Err("The service gave a kind of token that Selancar does not know.".into());
+        return Err(say!("The service gave a kind of token that Selancar does not know."));
     }
     Ok(Token {
         access,

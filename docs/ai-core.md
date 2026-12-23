@@ -68,7 +68,16 @@ On the Mac where this was built, Rust sits in `/Volumes/Drive/DeveloperData/sela
 | `skills/`, `gallery.rs`, `broker/skill.rs` | Skills on disk, adding one from a folder, and the signed list of the Gallery |
 | `broker/person.rs`, `broker/keep.rs`, `broker/notes.rs` | What an AI asks of the person, what stays after a task, and the person's notes |
 | `notebook.rs`, `notes.rs`, `table.rs` | The memory of a profile, the search in the notes folder, and tables |
+| `say.rs` | Everything the core writes for the person: whole sentences with named blanks, and plurals |
 | `store.rs`, `chat.rs` | Chats and settings on disk, and the types for the interface |
+
+**Texts.** What a person reads is written with `say!("Open {site}?", site)`, or with `count!` when it holds a number, so that Stage 4F can translate it in one place. The rules:
+
+- Whole sentences. A part of one is never put into another, and nothing is decided by what a text says.
+- A step brings its three sentences: while it runs, when it is done, and when it did not work. The app shows them as they are.
+- What only an AI reads stays plain English: tool descriptions, replies to a tool, and the reason why the gate said no.
+
+A test in `say.rs` finds the usual ways around it. It does not find every one.
 
 An action always goes the same way, whichever AI asked for it:
 

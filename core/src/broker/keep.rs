@@ -5,6 +5,7 @@ use super::*;
 use crate::notebook::Notebook;
 use crate::routines::RoutinePlan;
 use crate::routines::time::When;
+use crate::say::{say, step};
 use crate::table::{Table, safe_csv, table_as_csv, table_as_markdown};
 use crate::tools::clip;
 
@@ -72,11 +73,11 @@ impl ChatState {
             Some(old) if !book.all().contains(&old) => return Reply::mistake("There is no memory with these words. Give the whole line."),
             old => old,
         };
-        let mut step = own_step(StepKind::Create, format!("Remembered: {}", clip(&text, 80)));
+        let mut step = own_step(StepKind::Create, step!("Remembering: {text}", "Remembered: {text}", "Could not remember: {text}", text = clip(&text, 80)));
         let needs = if self.read_others() || old.is_some() { vec![Need::Review] } else { vec![] };
         let card = Card {
-            title: if old.is_some() { "Change this memory?" } else { "Remember this?" }.into(),
-            details: vec!["AI sees it in every chat of this profile".into()],
+            title: if old.is_some() { say!("Change this memory?") } else { say!("Remember this?") },
+            details: vec![say!("AI sees it in every chat of this profile")],
             kind: QuestionKind::Words { before: old.clone(), after: text.clone() },
             ..Default::default()
         };
@@ -99,7 +100,7 @@ impl ChatState {
     }
 
     pub(super) async fn find_chats(self: &Arc<Self>, query: &str) -> Reply {
-        let mut step = own_step(StepKind::Find, "Searched past chats".into());
+        let mut step = own_step(StepKind::Find, step!("Searching past chats", "Searched past chats", "Could not search past chats"));
         if let Err(no) = self.may(&mut step, Level::Find, vec![], Card::default()).await {
             return no;
         }
@@ -217,9 +218,12 @@ impl ChatState {
             Ok(plan) => plan,
             Err(why) => return Reply::mistake(why),
         };
-        let mut step = own_step(StepKind::Create, format!("Set a reminder: {}", clip(&plan.title, 60)));
+        let mut step = own_step(
+            StepKind::Create,
+            step!("Setting a reminder: {text}", "Set a reminder: {text}", "Could not set a reminder: {text}", text = clip(&plan.title, 60)),
+        );
         let words = routines.when_words(&plan);
-        let card = Card { title: "Remind you of this?".into(), details: vec![plan.task.clone(), words.clone()], ..Default::default() };
+        let card = Card { title: say!("Remind you of this?"), details: vec![plan.task.clone(), words.clone()], ..Default::default() };
         if let Err(no) = self.may(&mut step, Level::Selancar, vec![Need::Review], card).await {
             return no;
         }

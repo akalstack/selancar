@@ -2,6 +2,7 @@
 
 use super::wish::{Undo, own_step};
 use super::*;
+use crate::say::{say, step};
 use crate::tools::clip;
 use std::path::PathBuf;
 
@@ -26,7 +27,7 @@ impl ChatState {
     }
 
     pub(super) fn undo_note(&self, path: &str, before: Option<&str>, after: &str) -> Result<(), String> {
-        let folder = self.notes_folder().ok_or("The notes folder is no longer connected.")?;
+        let folder = self.notes_folder().ok_or_else(|| say!("The notes folder is no longer connected."))?;
         match before {
             Some(before) => self.shared.notes.save(&folder.root, path, Some(after), before),
             None => self.shared.notes.unmake(&folder.root, path, after),
@@ -46,7 +47,15 @@ impl ChatState {
             Ok(folder) => folder,
             Err(no) => return no,
         };
-        let mut step = own_step(StepKind::Find, format!("Searched your notes for “{}”", clip(&tools::visible(query), 40)));
+        let mut step = own_step(
+            StepKind::Find,
+            step!(
+                "Searching your notes for “{query}”",
+                "Searched your notes for “{query}”",
+                "Could not search your notes for “{query}”",
+                query = clip(&tools::visible(query), 40)
+            ),
+        );
         if let Err(no) = self.may_read_notes(&mut step) {
             return no;
         }
@@ -65,7 +74,10 @@ impl ChatState {
             Ok(folder) => folder,
             Err(no) => return no,
         };
-        let mut step = own_step(StepKind::Note, format!("Read the note {}", clip(&tools::visible(path), 80)));
+        let mut step = own_step(
+            StepKind::Note,
+            step!("Reading the note {name}", "Read the note {name}", "Could not read the note {name}", name = clip(&tools::visible(path), 80)),
+        );
         step.url = Some(format!("note:{path}"));
         if let Err(no) = self.may_read_notes(&mut step) {
             return no;
@@ -112,9 +124,13 @@ impl ChatState {
         }
         let name = clip(&tools::visible(path), 100);
         let is_new = before.is_none();
-        let mut step = own_step(StepKind::Note, format!("{} the note {name}", if is_new { "Made" } else { "Changed" }));
+        let words = match is_new {
+            true => step!("Making the note {name}", "Made the note {name}", "Could not make the note {name}", name),
+            false => step!("Changing the note {name}", "Changed the note {name}", "Could not change the note {name}", name),
+        };
+        let mut step = own_step(StepKind::Note, words);
         let card = Card {
-            title: if is_new { "Save this note?" } else { "Change this note?" }.into(),
+            title: if is_new { say!("Save this note?") } else { say!("Change this note?") },
             details: vec![path.to_owned()],
             kind: QuestionKind::Words { before: before.clone(), after: text.clone() },
             ..Default::default()

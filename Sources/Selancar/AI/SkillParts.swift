@@ -42,10 +42,9 @@ struct SkillCompare: View {
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.field))
             .accessibilityLabel(label ?? (old == nil ? "The text of the skill" : "Old and new text"))
             if !new.files.isEmpty {
-                Text(
-                    "With \(new.files.count == 1 ? "1 more text" : "\(new.files.count) more texts"): \(new.files.joined(separator: ", "))"
-                )
-                .font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(3)
+                let names = new.files.joined(separator: ", ")
+                Text(new.files.count == 1 ? "With 1 more text: \(names)" : "With \(new.files.count) more texts: \(names)")
+                    .font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(3)
             }
         }
     }

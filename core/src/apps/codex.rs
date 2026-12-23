@@ -8,6 +8,7 @@ use super::process::{self, Running};
 use super::{Launch, ModelInfo};
 use crate::backend::*;
 use crate::chat::*;
+use crate::say::{count, say};
 use crate::tools;
 use serde_json::{Value, json};
 use std::path::Path;
@@ -77,15 +78,18 @@ impl Connection {
                 let message = self.read().await?;
                 if message["id"] == id && message.get("method").is_none() {
                     return match message.get("error") {
-                        Some(error) => {
-                            Err(Problem::new(ProblemKind::Other, tools::clip(&tools::visible(error["message"].as_str().unwrap_or("Codex refused.")), 300)))
-                        }
+                        Some(error) => Err(Problem::new(
+                            ProblemKind::Other,
+                            tools::clip(&tools::visible(error["message"].as_str().unwrap_or(&say!("Codex refused."))), 300),
+                        )),
                         None => Ok(message["result"].clone()),
                     };
                 }
             }
         };
-        tokio::time::timeout(Duration::from_secs(30), wait).await.unwrap_or_else(|_| Err(Problem::new(ProblemKind::AppEnded, "Codex did not answer in time.")))
+        tokio::time::timeout(Duration::from_secs(30), wait)
+            .await
+            .unwrap_or_else(|_| Err(Problem::new(ProblemKind::AppEnded, say!("Codex did not answer in time."))))
     }
 
     pub async fn read(&mut self) -> Result<Value, Problem> {
@@ -101,7 +105,7 @@ impl Connection {
         let started = self.request("thread/start", params).await?;
         let id = started.pointer("/thread/id").and_then(Value::as_str).unwrap_or_default().to_owned();
         if started["isolatedDynamicTools"] != true || id.is_empty() {
-            return Err(Problem::new(ProblemKind::NotSafe, "This version of Codex cannot turn its own tools off. Update Codex."));
+            return Err(Problem::new(ProblemKind::NotSafe, say!("This version of Codex cannot turn its own tools off. Update Codex.")));
         }
         Ok(id)
     }
@@ -186,7 +190,7 @@ async fn talk(codex: &mut Connection, thread: &str, input: &Input, text: &str, w
         let message = tokio::select! {
             _ = stop.stopped() => return Ok(Ending::Stopped),
             Some(done) = calls.join_next() => {
-                let (id, reply) = done.map_err(|_| Problem::new(ProblemKind::Other, "A browser action failed unexpectedly."))?;
+                let (id, reply) = done.map_err(|_| Problem::new(ProblemKind::Other, say!("A browser action failed unexpectedly.")))?;
                 let mut items = vec![json!({"type": "inputText", "text": reply.text})];
                 if let Some(picture) = reply.picture {
                     let data = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, picture);
@@ -215,7 +219,7 @@ async fn talk(codex: &mut Connection, thread: &str, input: &Input, text: &str, w
             } else if message["id"] == started
                 && let Some(error) = message.get("error")
             {
-                return Err(Problem::new(ProblemKind::Other, tools::clip(&tools::visible(error["message"].as_str().unwrap_or("Codex refused.")), 300)));
+                return Err(Problem::new(ProblemKind::Other, tools::clip(&tools::visible(error["message"].as_str().unwrap_or(&say!("Codex refused."))), 300)));
             }
             continue;
         };
@@ -231,7 +235,7 @@ async fn talk(codex: &mut Connection, thread: &str, input: &Input, text: &str, w
                 calls.spawn(async move { (id, chat.call(&name, &args, &stop).await) });
                 continue;
             }
-            return Err(Problem::new(ProblemKind::NotSafe, "Codex wanted to use something other than the browser tools, so Selancar stopped it."));
+            return Err(Problem::new(ProblemKind::NotSafe, say!("Codex wanted to use something other than the browser tools, so Selancar stopped it.")));
         }
         if params["threadId"].as_str().is_some_and(|t| t != thread) {
             continue;
@@ -248,7 +252,7 @@ async fn talk(codex: &mut Connection, thread: &str, input: &Input, text: &str, w
                 kind if !HARMLESS_ITEMS.contains(&kind) => {
                     return Err(Problem::new(
                         ProblemKind::NotSafe,
-                        format!("Codex wanted to use its own tool ({}), so Selancar stopped it.", tools::clip(kind, 40)),
+                        say!("Codex wanted to use its own tool ({tool}), so Selancar stopped it.", tool = tools::clip(kind, 40)),
                     ));
                 }
                 _ => {}
@@ -292,14 +296,14 @@ async fn talk(codex: &mut Connection, thread: &str, input: &Input, text: &str, w
 async fn problem(error: &Value, codex: &mut Connection) -> Problem {
     let info = &error["codexErrorInfo"];
     let kind = info.as_str().map(str::to_owned).or_else(|| info.as_object().and_then(|o| o.keys().next().cloned())).unwrap_or_default();
-    let said = tools::clip(&tools::visible(error["message"].as_str().unwrap_or("Codex could not answer.")), 300);
+    let said = tools::clip(&tools::visible(error["message"].as_str().unwrap_or(&say!("Codex could not answer."))), 300);
     match kind.as_str() {
         "usageLimitExceeded" | "rateLimitExceeded" | "sessionBudgetExceeded" => {
             let limits = codex.request("account/rateLimits/read", Value::Null).await.unwrap_or_default();
             let full = usage(&limits["rateLimits"]).into_iter().flat_map(|u| u.windows).filter(|w| w.used_percent >= 100.0).filter_map(|w| w.resets_at).max();
             Problem { kind: ProblemKind::LimitReached, text: said, resets_at: full }
         }
-        "unauthorized" => Problem::new(ProblemKind::NotSignedIn, "Codex is not signed in. Open Terminal, run codex login and sign in there."),
+        "unauthorized" => Problem::new(ProblemKind::NotSignedIn, say!("Codex is not signed in. Open Terminal, run codex login and sign in there.")),
         "modelNotFound" => Problem::new(ProblemKind::ModelMissing, said),
         "serverOverloaded" | "internalServerError" => Problem::new(ProblemKind::NotReachable, said),
         _ => Problem::new(ProblemKind::Other, said),
@@ -313,23 +317,11 @@ pub fn usage(limits: &Value) -> Option<PlanUsage> {
             let w = &limits[*k];
             let minutes = w["windowDurationMins"].as_u64();
             let name = match minutes {
-                Some(m) if m % 10_080 == 0 => {
-                    if m == 10_080 {
-                        "Week".into()
-                    } else {
-                        format!("{} weeks", m / 10_080)
-                    }
-                }
-                Some(m) if m % 1_440 == 0 => {
-                    if m == 1_440 {
-                        "Day".into()
-                    } else {
-                        format!("{} days", m / 1_440)
-                    }
-                }
-                Some(m) if m % 60 == 0 => format!("{} hours", m / 60),
-                Some(m) => format!("{m} minutes"),
-                None => "Plan".into(),
+                Some(m) if m % 10_080 == 0 => count!(m / 10_080, "Week", "{n} weeks"),
+                Some(m) if m % 1_440 == 0 => count!(m / 1_440, "Day", "{n} days"),
+                Some(m) if m % 60 == 0 => count!(m / 60, "1 hour", "{n} hours"),
+                Some(m) => count!(m, "1 minute", "{n} minutes"),
+                None => say!("Plan"),
             };
             Some(UsageWindow { name, used_percent: w["usedPercent"].as_f64()?.clamp(0.0, 100.0), resets_at: w["resetsAt"].as_u64() })
         })

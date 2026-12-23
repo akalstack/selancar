@@ -3,11 +3,13 @@
 
 use super::*;
 
-pub(super) fn own_step(kind: StepKind, title: String) -> Step {
+pub(super) fn own_step(kind: StepKind, words: StepWords) -> Step {
     Step {
         id: random_id(12),
         kind,
-        title,
+        title: words.done.clone(),
+        words: Some(words),
+        here: None,
         url: None,
         page_title: None,
         site: None,

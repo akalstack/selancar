@@ -2,6 +2,7 @@
 
 use crate::broker::lock;
 use crate::chat::*;
+use crate::say::say;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -95,13 +96,13 @@ pub struct Running {
 }
 
 pub fn start(program: &Path, args: &[String], env: &[(String, String)], folder: &Path) -> Result<Running, Problem> {
-    let name = program.file_name().and_then(|n| n.to_str()).unwrap_or("The app").to_owned();
+    let name = program.file_name().and_then(|n| n.to_str()).unwrap_or("This app").to_owned();
     let mut command = Command::new(program);
     command.args(args).env_clear().envs(env.iter().map(|(k, v)| (k, v))).current_dir(folder);
     command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     #[cfg(unix)]
     command.process_group(0);
-    let mut child = command.spawn().map_err(|_| Problem::new(ProblemKind::NotInstalled, format!("{name} could not be started.")))?;
+    let mut child = command.spawn().map_err(|_| Problem::new(ProblemKind::NotInstalled, say!("{name} could not be started.", name)))?;
     let guard = child.id().and_then(guard);
     let last_errors = Arc::new(Mutex::new(VecDeque::new()));
     let errors = child.stderr.take().map(|stderr| {
@@ -150,7 +151,7 @@ impl Running {
     pub async fn send(&mut self, value: &serde_json::Value) -> Result<(), Problem> {
         let mut line = value.to_string();
         line.push('\n');
-        let ended = Problem::new(ProblemKind::AppEnded, "The AI app has stopped.");
+        let ended = Problem::new(ProblemKind::AppEnded, say!("The program has stopped."));
         let stdin = self.stdin.as_mut().ok_or(ended.clone())?;
         stdin.write_all(line.as_bytes()).await.map_err(|_| ended.clone())?;
         stdin.flush().await.map_err(|_| ended)
@@ -169,7 +170,7 @@ impl Running {
             self.part.extend_from_slice(&new[..end.unwrap_or(used)]);
             self.output.consume(used);
             if self.part.len() > MAX_LINE {
-                return Err(Problem::new(ProblemKind::BadAnswer, "It wrote more at once than Selancar reads."));
+                return Err(Problem::new(ProblemKind::BadAnswer, say!("It wrote more at once than Selancar reads.")));
             }
             if end.is_some() {
                 let line = String::from_utf8_lossy(&std::mem::take(&mut self.part)).into_owned();
@@ -186,8 +187,11 @@ impl Running {
     }
 
     pub fn ended(&self) -> Problem {
-        let said = lock(&self.last_errors).back().map(|l| format!(" It said: {}", crate::tools::visible(l))).unwrap_or_default();
-        Problem::new(ProblemKind::AppEnded, format!("The AI app stopped by itself.{said}"))
+        let text = match lock(&self.last_errors).back() {
+            Some(line) => say!("The program stopped by itself. It said: {said}", said = crate::tools::visible(line)),
+            None => say!("The program stopped by itself."),
+        };
+        Problem::new(ProblemKind::AppEnded, text)
     }
 
     pub fn is_alive(&mut self) -> bool {

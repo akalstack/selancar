@@ -90,6 +90,7 @@ Keep a pull request to one thing. Say what changed in plain words, and add a pic
 - **Large surfaces move in `StageView`.** They take their final place once, and Core Animation plays the way there. SwiftUI draws what is inside them.
 - **One way to AI.** The app talks to the core in `core/` and to nothing else. Every action of an AI passes the permission gate there. See [docs/ai-core.md](docs/ai-core.md).
 - **One place for AI in the interface.** Everything that belongs to AI is wrapped in `AIItem`, so it is gone when AI is off. A test looks for what was forgotten.
+- **Texts can be translated.** Whole sentences, never put together from parts, with a sentence of their own for one and for several. Leave room for words that are a third longer. In the core they go through `say.rs`, see [docs/ai-core.md](docs/ai-core.md#parts). Never decide anything by what a text says.
 - **Colors live in `Theme.swift`, corners in `Corner.swift`.**
 - **Springs live in `Motion.swift`.** Do not write durations or curves anywhere else.
 - **Every animation can be interrupted.** It continues from where it is, at the speed it has. Nobody waits for an animation, and keyboard actions are close to instant.

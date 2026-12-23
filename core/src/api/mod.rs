@@ -1,5 +1,6 @@
 //! Models behind an address. One client speaks three dialects; our own loop does the rest.
 
+use crate::say::say;
 pub mod discover;
 pub mod wire;
 
@@ -95,23 +96,23 @@ const MAX_LINE: usize = 8 * 1024 * 1024;
 
 /// Checks the address of an API. Text and keys must not travel readable over the internet.
 pub fn api_address(text: &str) -> Result<Url, Problem> {
-    let bad = |text: &str| Problem::new(ProblemKind::NotReachable, text);
+    let bad = |text: String| Problem::new(ProblemKind::NotReachable, text);
     let text = text.trim().trim_end_matches('/');
     let mut with_scheme = text.to_owned();
     if !text.contains("://") {
         // "localhost:11434" is on this computer, "api.example.com" is not.
-        let guess = Url::parse(&format!("http://{text}")).map_err(|_| bad("This is not a web address."))?;
+        let guess = Url::parse(&format!("http://{text}")).map_err(|_| bad(say!("This is not a web address.")))?;
         with_scheme = format!("{}://{text}", if site::place_of(&guess) == Place::Internet { "https" } else { "http" });
     }
-    let url = Url::parse(&with_scheme).map_err(|_| bad("This is not a web address."))?;
+    let url = Url::parse(&with_scheme).map_err(|_| bad(say!("This is not a web address.")))?;
     if url.host().is_none() || !matches!(url.scheme(), "http" | "https") {
-        return Err(bad("This is not a web address."));
+        return Err(bad(say!("This is not a web address.")));
     }
     if !url.username().is_empty() || url.password().is_some() || url.query().is_some() || url.fragment().is_some() {
-        return Err(bad("The address must not contain a key or a name. Enter the key in its own field."));
+        return Err(bad(say!("The address must not contain a key or a name. Enter the key in its own field.")));
     }
     if url.scheme() == "http" && site::place_of(&url) == Place::Internet {
-        return Err(bad("Addresses outside this Mac and your home network must start with https://."));
+        return Err(bad(say!("Addresses outside this Mac and your home network must start with https://.")));
     }
     Ok(url)
 }
@@ -125,7 +126,7 @@ impl Endpoint {
             .user_agent("Selancar")
             .no_proxy_for_local(address)
             .build()
-            .map_err(|_| Problem::new(ProblemKind::Other, "The network could not be started."))?;
+            .map_err(|_| Problem::new(ProblemKind::Other, say!("The network could not be started.")))?;
         Ok(Self { style, base: api_address(address)?, key: key.map(|k| k.trim().to_owned()).filter(|k| !k.is_empty()), http })
     }
 
@@ -181,10 +182,10 @@ impl Endpoint {
         while let Some(chunk) = response.chunk().await.map_err(|e| self.unreachable(&e))? {
             data.extend_from_slice(&chunk);
             if data.len() > MAX_LINE {
-                return Err(Problem::new(ProblemKind::BadAnswer, "The answer was far too long."));
+                return Err(Problem::new(ProblemKind::BadAnswer, say!("The answer was far too long.")));
             }
         }
-        serde_json::from_slice(&data).map_err(|_| Problem::new(ProblemKind::BadAnswer, "The address answered, but not like an AI API."))
+        serde_json::from_slice(&data).map_err(|_| Problem::new(ProblemKind::BadAnswer, say!("The address answered, but not like an AI API.")))
     }
 
     async fn check(&self, mut response: reqwest::Response) -> Result<reqwest::Response, Problem> {
@@ -203,16 +204,16 @@ impl Endpoint {
         let body: Value = serde_json::from_slice(&data).unwrap_or(Value::Null);
         let said =
             body.pointer("/error/message").or(body.get("error")).or(body.get("message")).and_then(Value::as_str).map(|s| self.clean(s)).unwrap_or_default();
-        let with = |text: &str| if said.is_empty() { text.to_owned() } else { format!("{text} It said: {said}") };
+        let with = |problem: String| if said.is_empty() { problem } else { say!("{problem} It said: {said}", problem, said) };
         Err(match status.as_u16() {
-            300..=399 => Problem::new(ProblemKind::NotReachable, "The address points to another one. Enter the final address."),
-            401 | 403 => Problem::new(ProblemKind::KeyRefused, with("The key was not accepted.")),
-            404 => Problem::new(ProblemKind::ModelMissing, with("The model or address was not found.")),
+            300..=399 => Problem::new(ProblemKind::NotReachable, say!("The address points to another one. Enter the final address.")),
+            401 | 403 => Problem::new(ProblemKind::KeyRefused, with(say!("The key was not accepted."))),
+            404 => Problem::new(ProblemKind::ModelMissing, with(say!("The model or address was not found."))),
             402 | 429 => {
-                Problem { kind: ProblemKind::LimitReached, text: with("The limit of this API is reached."), resets_at: wait.map(|s| crate::now() + s) }
+                Problem { kind: ProblemKind::LimitReached, text: with(say!("The limit of this API is reached.")), resets_at: wait.map(|s| crate::now() + s) }
             }
             code => {
-                Problem::new(if code >= 500 { ProblemKind::NotReachable } else { ProblemKind::Other }, with(&format!("The API answered with error {code}.")))
+                Problem::new(if code >= 500 { ProblemKind::NotReachable } else { ProblemKind::Other }, with(say!("The API answered with error {code}.", code)))
             }
         })
     }
@@ -222,11 +223,11 @@ impl Endpoint {
         let (path, body) = wire::request(self.style, ask);
         // A local model may first have to be loaded from disk.
         let first = Duration::from_secs(if site::place_of(&self.base) == Place::Internet { 120 } else { 600 });
-        let stopped = || Problem::new(ProblemKind::Other, "Stopped.");
+        let stopped = || Problem::new(ProblemKind::Other, say!("Stopped."));
         let sent = self.with_key(self.http.post(self.url(path))).json(&body).send();
         let response = tokio::select! {
             _ = stop.stopped() => return Err(stopped()),
-            r = tokio::time::timeout(first, sent) => r.map_err(|_| Problem::new(ProblemKind::NotReachable, "The AI did not answer in time."))?.map_err(|e| self.unreachable(&e))?,
+            r = tokio::time::timeout(first, sent) => r.map_err(|_| Problem::new(ProblemKind::NotReachable, say!("The AI did not answer in time.")))?.map_err(|e| self.unreachable(&e))?,
         };
         let mut response = self.check(response).await?;
         let mut reader = wire::Reader::new(self.style);
@@ -236,12 +237,12 @@ impl Endpoint {
         'read: while !reader.finished {
             let chunk = tokio::select! {
                 _ = stop.stopped() => return Err(stopped()),
-                c = tokio::time::timeout(wait, response.chunk()) => c.map_err(|_| Problem::new(ProblemKind::NotReachable, "The AI stopped in the middle of its answer."))?,
+                c = tokio::time::timeout(wait, response.chunk()) => c.map_err(|_| Problem::new(ProblemKind::NotReachable, say!("The AI stopped in the middle of its answer.")))?,
             };
             let chunk = match chunk {
                 Ok(Some(chunk)) => chunk,
                 Ok(None) => break,
-                Err(_) => return Err(Problem::new(ProblemKind::NotReachable, "The connection broke in the middle of the answer.")),
+                Err(_) => return Err(Problem::new(ProblemKind::NotReachable, say!("The connection broke in the middle of the answer."))),
             };
             wait = Duration::from_secs(120);
             size += chunk.len();
@@ -249,7 +250,7 @@ impl Endpoint {
                 if byte != b'\n' {
                     line.push(byte);
                     if line.len() > MAX_LINE {
-                        return Err(Problem::new(ProblemKind::BadAnswer, "The answer could not be read."));
+                        return Err(Problem::new(ProblemKind::BadAnswer, say!("The answer could not be read.")));
                     }
                     continue;
                 }

@@ -122,7 +122,7 @@ final class Connectors {
             needApp.remove(id)
         } catch {
             problems[id] = AICenter.words(error)
-            if problems[id]?.contains("client ID") == true { needApp.insert(id) }
+            if case EngineError.Problem(let problem) = error, problem.kind == .needsClientId { needApp.insert(id) }
         }
         if let tab {
             Task { [host] in

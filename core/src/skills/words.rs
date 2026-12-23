@@ -2,6 +2,7 @@
 //! goes to the person, beside the old text, and nowhere else.
 
 use super::{Result, SkillText, checked};
+use crate::say::say;
 use crate::tools::clip;
 
 const RULES: &str = "A skill is a short text that tells an AI how to do a kind of task, so that the person does not explain it each time. \
@@ -34,7 +35,7 @@ pub fn question(old: &SkillText, wish: &str, chat: Option<&str>) -> String {
 
 /// The old skill with the new words. Its sites, files and maker are not the AI's to change.
 pub fn read(old: &SkillText, answer: &str) -> Result<SkillText> {
-    let not_clear = || "The AI's answer was not a skill. Try again, or say it in other words.".to_owned();
+    let not_clear = || say!("The AI's answer was not a skill. Try again, or say it in other words.");
     let answer = answer.trim().trim_start_matches("```markdown").trim_start_matches("```").trim_end_matches("```").trim();
     let at = answer.to_lowercase().find("title:").ok_or_else(not_clear)?;
     let answer = answer.get(at..).ok_or_else(not_clear)?;

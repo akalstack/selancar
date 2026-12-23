@@ -19,6 +19,7 @@ pub mod httpd;
 pub mod notebook;
 pub mod notes;
 pub mod routines;
+mod say;
 pub mod site;
 pub mod skills;
 pub mod store;

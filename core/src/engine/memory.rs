@@ -3,6 +3,7 @@
 use super::*;
 use crate::notebook::Notebook;
 use crate::notes::Notes;
+use crate::say::say;
 use crate::store::NotesFolder;
 use std::path::Path;
 
@@ -49,12 +50,12 @@ impl Engine {
     pub async fn set_notes_folder(&self, folder: Option<NotesFolder>) -> Result<()> {
         self.on_disk(move |inner| {
             if let Some(folder) = &folder {
-                let path = std::fs::canonicalize(&folder.path).ok().filter(|p| p.is_dir()).ok_or_else(|| other("This folder cannot be opened."))?;
+                let path = std::fs::canonicalize(&folder.path).ok().filter(|p| p.is_dir()).ok_or_else(|| other(say!("This folder cannot be opened.")))?;
                 let home = std::env::var_os("HOME").and_then(|h| std::fs::canonicalize(h).ok());
                 let own = std::fs::canonicalize(inner.shared.store.folder()).ok();
                 // All of a person's files are not their notes.
                 if [home, own].iter().flatten().any(|inside: &std::path::PathBuf| inside.starts_with(&path)) || path == Path::new("/") {
-                    return Err(other("Choose the folder that holds your notes, and not one that holds everything."));
+                    return Err(other(say!("Choose the folder that holds your notes, and not one that holds everything.")));
                 }
             }
             inner.shared.change_settings(|s| s.notes = folder);

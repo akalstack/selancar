@@ -6,6 +6,7 @@ use super::{Launch, ModelInfo, SERVER, window_name};
 use crate::backend::*;
 use crate::broker::Stop;
 use crate::chat::*;
+use crate::say::say;
 use serde_json::{Value, json};
 use std::path::Path;
 use std::sync::atomic::Ordering;
@@ -115,7 +116,7 @@ fn person(text: &str, files: &[File], id: &str, work: &Work) -> Value {
 }
 
 fn unsafe_tool(name: &str) -> Problem {
-    Problem::new(ProblemKind::NotSafe, format!("Claude Code offered its own tool \"{}\", so Selancar stopped it.", crate::tools::clip(name, 60)))
+    Problem::new(ProblemKind::NotSafe, say!("Claude Code offered its own tool “{tool}”, so Selancar stopped it.", tool = crate::tools::clip(name, 60)))
 }
 
 /// The kinds of errors Claude Code names, in our words.
@@ -123,14 +124,14 @@ fn problem(kind: &str, text: &str, resets_at: Option<u64>) -> Problem {
     let said = crate::tools::clip(&crate::tools::visible(text), 300);
     match kind {
         "authentication_failed" | "oauth_org_not_allowed" | "account_on_hold" => {
-            Problem::new(ProblemKind::NotSignedIn, "Claude Code is not signed in. Open Terminal, run claude and sign in there.")
+            Problem::new(ProblemKind::NotSignedIn, say!("Claude Code is not signed in. Open Terminal, run claude and sign in there."))
         }
         "rate_limit" | "billing_error" => {
-            Problem { kind: ProblemKind::LimitReached, text: if said.is_empty() { "The limit of the Claude plan is reached.".into() } else { said }, resets_at }
+            Problem { kind: ProblemKind::LimitReached, text: if said.is_empty() { say!("The limit of the Claude plan is reached.") } else { said }, resets_at }
         }
-        "model_not_found" => Problem::new(ProblemKind::ModelMissing, "This Claude model is not available for this login."),
-        "overloaded" | "server_error" => Problem::new(ProblemKind::NotReachable, "Claude is overloaded at the moment. Try again shortly."),
-        _ => Problem::new(ProblemKind::Other, if said.is_empty() { "Claude Code could not answer.".into() } else { said }),
+        "model_not_found" => Problem::new(ProblemKind::ModelMissing, say!("This Claude model is not available for this login.")),
+        "overloaded" | "server_error" => Problem::new(ProblemKind::NotReachable, say!("Claude is overloaded at the moment. Try again shortly.")),
+        _ => Problem::new(ProblemKind::Other, if said.is_empty() { say!("Claude Code could not answer.") } else { said }),
     }
 }
 
@@ -147,7 +148,8 @@ impl Backend for Claude {
     async fn answer(&mut self, input: &Input, work: &mut Work) -> Result<Ending, Problem> {
         let mut text = input.text.clone();
         if self.run.is_none() {
-            let server = ToolServer::start(work.chat.clone()).await.map_err(|_| Problem::new(ProblemKind::Other, "The browser tools could not be started."))?;
+            let server =
+                ToolServer::start(work.chat.clone()).await.map_err(|_| Problem::new(ProblemKind::Other, say!("The browser tools could not be started.")))?;
             let app = process::start(
                 &self.launch.program,
                 &arguments(&server.url(), &input.system, &input.ai),
@@ -203,7 +205,7 @@ async fn talk(app: &mut Running, input: &Input, text: &str, work: &mut Work) -> 
                 }
                 let connected = event["mcp_servers"].as_array().is_some_and(|s| s.iter().any(|s| s["name"] == SERVER && s["status"] != "failed"));
                 if !connected {
-                    return Err(Problem::new(ProblemKind::AppEnded, "Claude Code could not reach the browser tools."));
+                    return Err(Problem::new(ProblemKind::AppEnded, say!("Claude Code could not reach the browser tools.")));
                 }
             }
             "system" if event["subtype"] == "compact_boundary" => work.chat.add_part(MessagePart::Notice { notice: Notice::Shortened }),

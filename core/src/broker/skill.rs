@@ -3,6 +3,7 @@
 
 use super::wish::{Undo, own_step};
 use super::*;
+use crate::say::{say, step};
 use crate::skills::{self, Skill, SkillDraft, SkillSource, SkillText};
 
 impl ChatState {
@@ -50,7 +51,8 @@ impl ChatState {
                 ..Default::default()
             };
         }
-        let step = own_step(StepKind::Skill, format!("Used the skill {}", skill.skill.title));
+        let step =
+            own_step(StepKind::Skill, step!("Using the skill {name}", "Used the skill {name}", "Could not use the skill {name}", name = skill.skill.title));
         self.did(step, Ok(skills::for_ai(&skill)), None)
     }
 
@@ -59,8 +61,11 @@ impl ChatState {
             Ok((text, _)) => text,
             Err(why) => return Reply::mistake(why),
         };
-        let mut step = own_step(StepKind::Create, format!("Made the skill {}", tools::clip(&text.title, 60)));
-        let card = self.skill_card("Add this skill?", None, &text);
+        let mut step = own_step(
+            StepKind::Create,
+            step!("Making the skill {name}", "Made the skill {name}", "Could not make the skill {name}", name = tools::clip(&text.title, 60)),
+        );
+        let card = self.skill_card(say!("Add this skill?"), None, &text);
         if let Err(no) = self.may(&mut step, Level::Selancar, vec![Need::Review], card).await {
             return no;
         }
@@ -83,8 +88,11 @@ impl ChatState {
             Ok((text, _)) => text,
             Err(why) => return Reply::mistake(why),
         };
-        let mut step = own_step(StepKind::Create, format!("Changed the skill {}", tools::clip(&old.skill.title, 60)));
-        let card = self.skill_card("Change this skill?", Some(&old), &text);
+        let mut step = own_step(
+            StepKind::Create,
+            step!("Changing the skill {name}", "Changed the skill {name}", "Could not change the skill {name}", name = tools::clip(&old.skill.title, 60)),
+        );
+        let card = self.skill_card(say!("Change this skill?"), Some(&old), &text);
         if let Err(no) = self.may(&mut step, Level::Selancar, vec![Need::Review], card).await {
             return no;
         }
@@ -97,13 +105,13 @@ impl ChatState {
         self.did(step, changed.map(|_| "The skill is changed. The version before can come back.".into()), undo)
     }
 
-    fn skill_card(&self, title: &str, old: Option<&Skill>, new: &SkillText) -> Card {
-        let mut details = vec![if new.sites.is_empty() { "On every site".into() } else { format!("Only on {}", new.sites.join(", ")) }];
+    fn skill_card(&self, title: String, old: Option<&Skill>, new: &SkillText) -> Card {
+        let mut details = vec![if new.sites.is_empty() { say!("On every site") } else { say!("Only on {sites}", sites = new.sites.join(", ")) }];
         if let Some(same) = self.shared.common.skills.looks_like(&new.title, old.map(|o| o.id.as_str())) {
-            details.push(format!("You have a skill that looks the same: {same}"));
+            details.push(say!("You have a skill that looks the same: {name}", name = same));
         }
         let kind = QuestionKind::Skill { before: old.map(|o| o.skill.clone()), after: new.clone() };
-        Card { title: title.into(), details, kind, ..Default::default() }
+        Card { title, details, kind, ..Default::default() }
     }
 
     /// Tells about skills made for the site of a page, once in a chat.

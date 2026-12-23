@@ -5,6 +5,7 @@
 //! there is never half of a list. `scripts/gallery.py` makes it from the folder `gallery/`.
 
 use crate::broker::lock;
+use crate::say::say;
 use crate::skills::{self, SkillText};
 use crate::store::{private_dir, write_file};
 use ed25519_dalek::{Signature, VerifyingKey};
@@ -106,7 +107,7 @@ struct Entry {
 
 /// An entry this version does not understand is left out, and the others stay.
 fn read(data: &[u8]) -> Result<Gallery, String> {
-    let list: List = serde_json::from_slice(data).map_err(|_| "The Gallery's list cannot be read.")?;
+    let list: List = serde_json::from_slice(data).map_err(|_| say!("The Gallery's list cannot be read."))?;
     let mut items: Vec<GalleryItem> = vec![];
     for value in list.items.into_iter().take(MOST) {
         let Some(item) = serde_json::from_value::<Entry>(value).ok().and_then(item) else { continue };
@@ -186,7 +187,7 @@ impl Shelf {
     /// The list of the app, and the last one that was fetched when that is newer. The second is checked again, because
     /// other programs can write there.
     pub fn open(&self, brought: &Path, place: Option<&GalleryPlace>) -> Result<Gallery, String> {
-        self.put(read(&fs::read(brought).map_err(|_| "The Gallery's list is missing.")?)?);
+        self.put(read(&fs::read(brought).map_err(|_| say!("The Gallery's list is missing."))?)?);
         if let Some(place) = place
             && let (Ok(data), Ok(signature)) = (fs::read(self.root.join("gallery.json")), fs::read(self.root.join("gallery.json.sig")))
             && is_signed(&data, &signature, &place.key)
@@ -200,12 +201,12 @@ impl Shelf {
     /// Looks for a newer list. Nothing the person added changes because of it.
     pub async fn fetch(&self, place: &GalleryPlace) -> Result<Gallery, String> {
         if place.address.is_empty() || place.key.is_empty() {
-            return Err("There is no address for the Gallery yet.".into());
+            return Err(say!("There is no address for the Gallery yet."));
         }
         let data = skills::import::fetch(&place.address, LARGEST).await?;
         let signature = skills::import::fetch(&format!("{}.sig", place.address), 1_000).await?;
         if !is_signed(&data, &signature, &place.key) {
-            return Err("The new list is not signed by Selancar, so it was not used.".into());
+            return Err(say!("The new list is not signed by Selancar, so it was not used."));
         }
         if self.put(read(&data)?) {
             // Without them it is fetched again next time.

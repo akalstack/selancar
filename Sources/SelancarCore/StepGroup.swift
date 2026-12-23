@@ -23,10 +23,39 @@ public struct WorkStep: Equatable, Sendable, Identifiable {
     public var startedAt: Date
     public var endedAt: Date?
     /// What it is called when that is known already: "Clicked Add to cart on tokopedia.com".
-    public var title: String?
+    public var names: Names?
+    /// The same without the site, when `names` say it.
+    public var here: Names?
+    /// It only showed or looked through something, and changed nothing in the browser.
+    public var isLook: Bool
 
-    public init(id: Int, action: Action, subject: String, page: URL? = nil, startedAt: Date, title: String? = nil) {
-        self.title = title
+    /// Whole sentences, because a language may say each in its own way.
+    public struct Names: Equatable, Sendable {
+        public var doing: String
+        public var done: String
+        public var couldNot: String
+
+        public init(doing: String, done: String, couldNot: String) {
+            (self.doing, self.done, self.couldNot) = (doing, done, couldNot)
+        }
+
+        /// For a chat from before there were three. Nothing that failed is said as done.
+        public init(only title: String) { self.init(doing: title, done: title, couldNot: "This did not work: \(title)") }
+
+        func words(_ state: State) -> String {
+            switch state {
+            case .running: doing
+            case .done: done
+            case .failed: couldNot
+            }
+        }
+    }
+
+    public init(
+        id: Int, action: Action, subject: String, page: URL? = nil, startedAt: Date, names: Names? = nil, here: Names? = nil,
+        isLook: Bool = false
+    ) {
+        (self.names, self.here, self.isLook) = (names, here, isLook)
         self.id = id
         self.action = action
         self.subject = subject
@@ -41,12 +70,8 @@ public struct WorkStep: Equatable, Sendable, Identifiable {
 
     /// - Parameter namesSite: False below a line that already names it.
     public func words(namesSite: Bool) -> String {
+        if let names { return (namesSite ? names : here ?? names).words(state) }
         let place = namesSite ? site.map { " on \($0)" } ?? "" : ""
-        if let title {
-            let end = site.map { " on \($0)" } ?? ""
-            let short = !namesSite && title.hasSuffix(end) ? String(title.dropLast(end.count)) : title
-            return Self.words(short, state)
-        }
         return switch (action, state) {
         case (.search, .running): "Searching for “\(subject)”"
         case (.search, .done): "Searched for “\(subject)”"
@@ -70,32 +95,6 @@ public struct WorkStep: Equatable, Sendable, Identifiable {
         case (.wait, _): "Waited for the page"
         case (.look, _): subject
         }
-    }
-
-    /// Every title begins with what was done: now, done, and how it reads after "Could not".
-    private static let verbs: [(done: String, now: String, base: String)] = [
-        ("Read", "Reading", "read"), ("Looked", "Looking", "look"), ("Scrolled", "Scrolling", "scroll"),
-        ("Opened", "Opening", "open"), ("Searched", "Searching", "search"), ("Went", "Going", "go"),
-        ("Clicked", "Clicking", "click"), ("Typed", "Typing", "type"), ("Filled", "Filling", "fill"),
-        ("Chose", "Choosing", "choose"), ("Uploaded", "Uploading", "upload"), ("Showed", "Showing", "show"),
-        ("Closed", "Closing", "close"), ("Grouped", "Grouping", "group"), ("Pinned", "Pinning", "pin"),
-        ("Unpinned", "Unpinning", "unpin"), ("Moved", "Moving", "move"), ("Bookmarked", "Bookmarking", "bookmark"),
-        ("Changed", "Changing", "change"), ("Saved", "Saving", "save"), ("Removed", "Removing", "remove"),
-        ("Installed", "Installing", "install"), ("Set", "Setting", "set"), ("Made", "Making", "make"),
-        ("Remembered", "Remembering", "remember"), ("Checked", "Checking", "check"), ("Used", "Using", "use"),
-    ]
-
-    public static func words(_ title: String, _ state: State) -> String {
-        // What the person does. Until they did, it only says who is waited for.
-        if state != .done, title.hasPrefix("You ") { return state == .running ? "Waiting for you" : "Waited for you" }
-        guard state != .done,
-            let verb = verbs.first(where: { verb in
-                title.hasPrefix(verb.done) && !(title.dropFirst(verb.done.count).first?.isLetter ?? false)
-            })
-        else {
-            return title
-        }
-        return (state == .running ? verb.now : "Could not " + verb.base) + title.dropFirst(verb.done.count)
     }
 
     /// The same action several times: "Read 12 pages".
@@ -200,10 +199,7 @@ public struct StepGroup: Equatable, Sendable {
         guard action == .look else { return WorkStep.words(for: action, times: count) }
         let own = steps.filter { $0.action == .look && $0.state != .failed }
         if count == 1, let only = own.first { return only.words }
-        let areLooks = own.allSatisfy { step in
-            ["Looked", "Searched", "Showed"].contains { (step.title ?? step.subject).hasPrefix($0) }
-        }
-        return areLooks ? WorkStep.words(for: action, times: count) : "Did \(count) things in Selancar"
+        return own.allSatisfy(\.isLook) ? WorkStep.words(for: action, times: count) : "Did \(count) things in Selancar"
     }
 
     /// One line of an opened group. It stands for one step or for several that belong together.

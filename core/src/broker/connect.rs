@@ -4,6 +4,7 @@
 use super::*;
 use crate::connectors::{self, Connector, ConnectorTool};
 use crate::gate::ToolNeed;
+use crate::say::{count, say};
 
 impl ChatState {
     /// The connectors the person chose for this chat, as they are now.
@@ -111,11 +112,11 @@ impl ChatState {
                 let (title, _) = gate::question(None, &Facts::default(), &needs);
                 let mut details = vec![format!("{}: {}", connector.name, if tool.title.is_empty() { &tool.name } else { &tool.title })];
                 if !is_known {
-                    details.push("You have not seen this tool like this before.".into());
+                    details.push(say!("You have not seen this tool like this before."));
                 }
                 details.extend(show(&arguments));
-                if needs.iter().any(|n| matches!(n, Need::Leave(_))) && !title.contains("private things") {
-                    details.push(format!("This task has read private things from elsewhere, and this goes to {}.", connector.name));
+                if needs.iter().any(|n| matches!(n, Need::Leave(_))) && !matches!(gate::main_need(&needs), Some(Need::Leave(_))) {
+                    details.push(say!("This task has read private things from elsewhere, and this goes to {connector}.", connector = connector.name));
                 }
                 if !self.ask_card(Card { title, details, ..Default::default() }, &needs, choices).await {
                     refused(&mut step);
@@ -147,7 +148,7 @@ impl ChatState {
                 Reply::error(tools::untrusted(&place, &trouble.text))
             }
             Ok(said) => {
-                step.state = if said.is_error { StepState::Failed { reason: "The connector reported an error.".into() } } else { StepState::Done };
+                step.state = if said.is_error { StepState::Failed { reason: say!("The connector reported an error.") } } else { StepState::Done };
                 let room = (self.part_chars.load(Ordering::Relaxed) as usize).max(1_500) * 2;
                 let text = if said.text.trim().is_empty() { "It gave no text back.".to_owned() } else { tools::clip(&said.text, room) };
                 Reply { text: tools::untrusted(&place, &readable(&text)), picture: said.picture, is_error: said.is_error, is_mistake: false }
@@ -174,31 +175,19 @@ fn show(arguments: &Value) -> Vec<String> {
         .map(|(name, value)| {
             let text = tools::visible(&value.as_str().map(str::to_owned).unwrap_or_else(|| value.to_string()));
             let size = text.chars().count();
-            let cut = if size > 400 { format!(" ({size} letters in all)") } else { String::new() };
-            format!("{}: “{}”{cut}", tools::clip(&tools::visible(name), 40), tools::clip(&text, 400))
+            let (name, text) = (tools::clip(&tools::visible(name), 40), tools::clip(&text, 400));
+            if size > 400 { say!("{name}: “{text}” ({size} letters in all)", name, text, size) } else { say!("{name}: “{text}”", name, text) }
         })
         .collect();
     if object.len() > MOST {
-        lines.push(format!("And {} more things", object.len() - MOST));
+        lines.push(count!(object.len() - MOST, "And 1 more thing", "And {n} more things"));
     }
     lines
 }
 
 fn connector_step(connector: &Connector, tool: &ConnectorTool) -> Step {
     let what = if tool.title.is_empty() { tool.name.replace('_', " ") } else { tool.title.clone() };
-    Step {
-        id: random_id(12),
-        kind: StepKind::Connector,
-        title: format!("{}: {}", connector.name, tools::clip(&what, 60)),
-        site: None,
-        url: None,
-        page_title: None,
-        state: StepState::Running,
-        before: None,
-        after: None,
-        important: false,
-        can_undo: false,
-        started_at: now(),
-        ended_at: None,
-    }
+    // The words of a tool are somebody else's, so nothing is made of them.
+    let title = format!("{}: {}", connector.name, tools::clip(&what, 60));
+    super::wish::own_step(StepKind::Connector, StepWords { doing: title.clone(), done: title.clone(), could_not: title })
 }

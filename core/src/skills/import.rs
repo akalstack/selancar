@@ -2,6 +2,7 @@
 //! next, and nothing is added by itself.
 
 use super::*;
+use crate::say::say;
 use std::time::Duration;
 
 /// What an AI can read. Everything else of a folder stays where it is.
@@ -68,7 +69,7 @@ fn takes(path: &str, size: u64) -> bool {
 /// Makes a draft out of the words of a `SKILL.md`, with everything the person should know.
 pub fn draft(file: &str, files: Vec<SkillFile>, left_out: Vec<String>, source: SkillSource) -> Result<SkillDraft> {
     if file.len() > LONGEST + 4_000 {
-        return Err("This skill is too long to read through, so it was not opened.".into());
+        return Err(say!("This skill is too long to read through, so it was not opened."));
     }
     let (head, body) = format::read(file)?;
     let wants_tools = head.wants_tools;
@@ -77,13 +78,13 @@ pub fn draft(file: &str, files: Vec<SkillFile>, left_out: Vec<String>, source: S
     let (skill, hidden) = checked(text)?;
     let mut warnings = vec![];
     if left_out.iter().any(|p| p.starts_with("scripts/") || PROGRAMS.contains(&ending(p).as_str())) {
-        warnings.push("It comes with scripts. Selancar never runs them, so parts of it may not work.".into());
+        warnings.push(say!("It comes with scripts. Selancar never runs them, so parts of it may not work."));
     }
     if hidden {
-        warnings.push("It had characters that cannot be seen. They were taken out.".into());
+        warnings.push(say!("It had characters that cannot be seen. They were taken out."));
     }
     if wants_tools {
-        warnings.push("It asks to use tools without asking you. Selancar ignores that.".into());
+        warnings.push(say!("It asks to use tools without asking you. Selancar ignores that."));
     }
     Ok(SkillDraft { skill, source, left_out, warnings })
 }
@@ -110,18 +111,18 @@ pub fn look(path: &Path) -> Result<Vec<FoundSkill>> {
         }
     }
     all.sort_by(|a, b| a.name.cmp(&b.name));
-    if all.is_empty() { Err("There is no skill in this folder. A skill is a folder with a file called SKILL.md.".into()) } else { Ok(all) }
+    if all.is_empty() { Err(say!("There is no skill in this folder. A skill is a folder with a file called SKILL.md.")) } else { Ok(all) }
 }
 
 pub fn read(path: &Path) -> Result<SkillDraft> {
-    const NOT_READ: &str = "This file could not be read.";
+    let not_read = |_| say!("This file could not be read.");
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("a file").to_owned();
     let text = |p: &Path| -> Result<String> {
         // Not more than one that is allowed, however large the file is.
-        if fs::metadata(p).map_err(|_| NOT_READ)?.len() > (LONGEST + 4_000) as u64 {
-            return Err("This skill is too long to read through, so it was not opened.".into());
+        if fs::metadata(p).map_err(not_read)?.len() > (LONGEST + 4_000) as u64 {
+            return Err(say!("This skill is too long to read through, so it was not opened."));
         }
-        fs::read_to_string(p).map_err(|_| NOT_READ.into())
+        fs::read_to_string(p).map_err(not_read)
     };
     if path.is_dir() {
         let (files, left_out) = files_in(path);
@@ -143,27 +144,27 @@ struct Place {
 
 /// github.com/owner/repo, with "tree/main/folder" or "blob/main/folder/SKILL.md" behind it.
 fn place(address: &str) -> Result<Place> {
-    const WRONG: &str = "Paste the address of a skill on GitHub, such as https://github.com/owner/skills/tree/main/my-skill.";
+    let wrong = || say!("Paste the address of a skill on GitHub, such as {example}.", example = "https://github.com/owner/skills/tree/main/my-skill");
     let address = address.trim();
     let whole = if address.contains("://") { address.to_owned() } else { format!("https://{address}") };
-    let url = url::Url::parse(&whole).map_err(|_| WRONG)?;
+    let url = url::Url::parse(&whole).map_err(|_| wrong())?;
     if url.scheme() != "https" || !matches!(url.host_str(), Some("github.com" | "www.github.com")) || url.port().is_some() {
-        return Err(WRONG.into());
+        return Err(wrong());
     }
     let parts: Vec<_> = url.path_segments().into_iter().flatten().filter(|s| !s.is_empty()).map(str::to_owned).collect();
     let plain = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b)) && !s.starts_with('.');
-    let [owner, repo, rest @ ..] = parts.as_slice() else { return Err(WRONG.into()) };
+    let [owner, repo, rest @ ..] = parts.as_slice() else { return Err(wrong()) };
     let (at, path) = match rest {
         [] => ("HEAD".to_owned(), String::new()),
         [kind, at, path @ ..] if kind == "tree" || kind == "blob" => (at.clone(), path.join("/")),
-        _ => return Err(WRONG.into()),
+        _ => return Err(wrong()),
     };
     let path = path.strip_suffix("SKILL.md").unwrap_or(&path).trim_end_matches('/').to_owned();
     let repo = repo.trim_end_matches(".git").to_owned();
     if ![owner, &repo, &at].into_iter().all(|s| plain(s))
         || !path.split('/').filter(|p| !p.is_empty()).all(|p| plain(p) || p.starts_with('.') && plain(&p[1..]))
     {
-        return Err(WRONG.into());
+        return Err(wrong());
     }
     Ok(Place { owner: owner.clone(), repo, at, path })
 }
@@ -183,19 +184,19 @@ impl Default for Hosts {
 
 /// Fetches without a cookie, a login or a word about who asks.
 pub async fn fetch(url: &str, max: usize) -> Result<Vec<u8>> {
-    const NOT_THERE: &str = "This address could not be reached.";
-    let client = reqwest::Client::builder().user_agent("Selancar").timeout(TIME).redirect(reqwest::redirect::Policy::none()).build().map_err(|_| NOT_THERE)?;
-    let mut answer = client.get(url).send().await.map_err(|_| NOT_THERE)?;
+    let not_there = |_| say!("This address could not be reached.");
+    let client = reqwest::Client::builder().user_agent("Selancar").timeout(TIME).redirect(reqwest::redirect::Policy::none()).build().map_err(not_there)?;
+    let mut answer = client.get(url).send().await.map_err(not_there)?;
     match answer.status().as_u16() {
         200 => {}
-        404 => return Err("There is nothing at this address, or it is not public.".into()),
-        403 | 429 => return Err("GitHub does not answer more questions right now. Try again later.".into()),
-        code => return Err(format!("The address answered with an error ({code}).")),
+        404 => return Err(say!("There is nothing at this address, or it is not public.")),
+        403 | 429 => return Err(say!("GitHub does not answer more questions right now. Try again later.")),
+        code => return Err(say!("The address answered with an error ({code}).", code)),
     }
     let mut data = vec![];
-    while let Some(piece) = answer.chunk().await.map_err(|_| NOT_THERE)? {
+    while let Some(piece) = answer.chunk().await.map_err(not_there)? {
         if data.len() + piece.len() > max {
-            return Err("What is at this address is too large.".into());
+            return Err(say!("What is at this address is too large."));
         }
         data.extend_from_slice(&piece);
     }
@@ -221,7 +222,7 @@ struct Leaf {
 
 async fn tree(hosts: &Hosts, place: &Place) -> Result<Vec<Leaf>> {
     let url = format!("{}/repos/{}/{}/git/trees/{}?recursive=1", hosts.lists, place.owner, place.repo, place.at);
-    let tree: Tree = serde_json::from_slice(&fetch(&url, LONGEST_ANSWER).await?).map_err(|_| "GitHub answered with something unknown.")?;
+    let tree: Tree = serde_json::from_slice(&fetch(&url, LONGEST_ANSWER).await?).map_err(|_| say!("GitHub answered with something unknown."))?;
     let below = if place.path.is_empty() { String::new() } else { format!("{}/", place.path) };
     // "120000" is a link, which could lead anywhere.
     let files = tree.tree.into_iter().filter(|l| l.kind == "blob" && l.mode != "120000");
@@ -239,7 +240,7 @@ pub async fn look_online(hosts: &Hosts, address: &str) -> Result<Vec<FoundSkill>
         all.push(FoundSkill { name, place: address });
     }
     all.truncate(200);
-    if all.is_empty() { Err("There is no skill at this address.".into()) } else { Ok(all) }
+    if all.is_empty() { Err(say!("There is no skill at this address.")) } else { Ok(all) }
 }
 
 pub async fn read_online(hosts: &Hosts, address: &str) -> Result<SkillDraft> {
@@ -248,7 +249,7 @@ pub async fn read_online(hosts: &Hosts, address: &str) -> Result<SkillDraft> {
         let whole = [place.path.as_str(), path].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join("/");
         format!("{}/{}/{}/{}/{whole}", hosts.files, place.owner, place.repo, place.at)
     };
-    let text = |data: Vec<u8>| String::from_utf8(data).map_err(|_| "This file is not text.".to_owned());
+    let text = |data: Vec<u8>| String::from_utf8(data).map_err(|_| say!("This file is not text."));
     let main = text(fetch(&raw("SKILL.md"), LONGEST + 4_000).await?)?;
     let (mut files, mut left_out) = (vec![], vec![]);
     for leaf in tree(hosts, &place).await?.into_iter().filter(|l| l.path != "SKILL.md") {

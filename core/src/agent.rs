@@ -5,6 +5,7 @@ use crate::api::{Ask, Call, Content, Endpoint, Role, Turn, discover};
 use crate::backend::*;
 use crate::broker::lock;
 use crate::chat::*;
+use crate::say::say;
 use crate::site::Place;
 use crate::store::{ApiModel, ApiStyle, Summary};
 use crate::tools::{self, ToolSet, clip};
@@ -282,7 +283,7 @@ impl Backend for ApiAgent {
                 if let Some(why) = why {
                     mistakes += 1;
                     if mistakes > 1 {
-                        return Ok(Ending::Stuck { reason: "The AI gave no usable answer twice. Try again, or choose another AI.".into() });
+                        return Ok(Ending::Stuck { reason: say!("The AI gave no usable answer twice. Try again, or choose another AI.") });
                     }
                     done.push_back(complaint(if as_text { &answer.text } else { "(empty)" }, why));
                     continue;
@@ -294,7 +295,7 @@ impl Backend for ApiAgent {
                 // A message that came in while it wrote still belongs to this answer.
                 let more = pending(work);
                 if more.is_empty() {
-                    return Ok(if answer.cut { Ending::Stuck { reason: "The answer was too long and was cut.".into() } } else { Ending::Done });
+                    return Ok(if answer.cut { Ending::Stuck { reason: say!("The answer was too long and was cut.") } } else { Ending::Done });
                 }
                 done.push_back(Done {
                     said: Turn { role: Role::Model, content: vec![Content::Text(answer.text)] },
@@ -332,7 +333,7 @@ impl Backend for ApiAgent {
                 let count = seen.entry(fingerprint(call, &reply.text)).or_default();
                 *count += 1;
                 if *count >= self.limits.repeats {
-                    return Ok(Ending::Stuck { reason: "The AI did the same step again and again without getting further.".into() });
+                    return Ok(Ending::Stuck { reason: say!("The AI did the same step again and again without getting further.") });
                 }
                 notes.push(clip(
                     &format!(
@@ -348,7 +349,7 @@ impl Backend for ApiAgent {
             }
             mistakes = if wrong { mistakes + 1 } else { 0 };
             if mistakes > 1 {
-                return Ok(Ending::Stuck { reason: "The AI made the same kind of mistake twice.".into() });
+                return Ok(Ending::Stuck { reason: say!("The AI made the same kind of mistake twice.") });
             }
             results.extend(pending(work));
             done.push_back(Done { said: Turn { role: Role::Model, content: said }, results: Turn { role: Role::Person, content: results }, notes });
@@ -402,7 +403,7 @@ pub async fn known_model(endpoint: &Endpoint, saved: &[ApiModel], id: Option<&st
         (Ok(list), _) if find(&list).is_some() => Ok(find(&list).unwrap()),
         (_, Some(id)) => Ok(ApiModel { id: id.into(), can_act: None, reads_pictures: None, context: None }),
         (Err(problem), None) => Err(problem),
-        (Ok(_), None) => Err(Problem::new(ProblemKind::ModelMissing, "There is no model yet. Add one in that app first.")),
+        (Ok(_), None) => Err(Problem::new(ProblemKind::ModelMissing, say!("There is no model yet. Add one in that app first."))),
     }
 }
 

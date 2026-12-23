@@ -1,5 +1,6 @@
 //! The browser actions. The app implements `Browser`; an AI only ever sees the tools in `tools.rs`.
 
+use crate::say::say;
 use serde::{Deserialize, Serialize};
 
 /// One thing to do in the browser, already checked for its form but not yet for its permission.
@@ -385,6 +386,13 @@ pub struct PageLook {
     pub text: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct StepWords {
+    pub doing: String,
+    pub done: String,
+    pub could_not: String,
+}
+
 /// A finished action, for the chat and the activity list.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
 pub struct Step {
@@ -392,6 +400,12 @@ pub struct Step {
     pub kind: StepKind,
     /// Plain words: "Clicked Add to cart on tokopedia.com".
     pub title: String,
+    /// The title while it runs, when it is done, and when it did not work. Nil in chats from before there were three.
+    #[serde(default)]
+    pub words: Option<StepWords>,
+    /// The same without the site, for below a line that names it. Nil when they do not name it.
+    #[serde(default)]
+    pub here: Option<StepWords>,
     pub site: Option<String>,
     pub url: Option<String>,
     pub page_title: Option<String>,
@@ -444,13 +458,13 @@ pub enum StepState {
 
 impl std::fmt::Display for BrowserError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::TabIsClosed => write!(f, "The tab is closed."),
-            Self::PageChanged => write!(f, "The page changed in the meantime. Nothing was done. Read the page again."),
-            Self::CouldNotLoad { reason } => write!(f, "The page could not be loaded: {reason}"),
-            Self::NotFound { what } => write!(f, "Not found: {what}"),
-            Self::NotPossible { reason } => write!(f, "Not possible: {reason}"),
-        }
+        f.write_str(&match self {
+            Self::TabIsClosed => say!("The tab is closed."),
+            Self::PageChanged => say!("The page changed in the meantime. Nothing was done. Read the page again."),
+            Self::CouldNotLoad { reason } => say!("The page could not be loaded: {reason}", reason),
+            Self::NotFound { what } => say!("Not found: {what}", what),
+            Self::NotPossible { reason } => say!("Not possible: {reason}", reason),
+        })
     }
 }
 

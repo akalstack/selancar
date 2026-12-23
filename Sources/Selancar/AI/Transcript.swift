@@ -338,6 +338,10 @@ nonisolated struct Transcript: Sendable {
         return .submitted
     }
 
+    private static func names(_ words: StepWords) -> WorkStep.Names {
+        .init(doing: words.doing, done: words.done, couldNot: words.couldNot)
+    }
+
     private static func step(_ step: CoreStep, id: Int) -> WorkStep {
         let action: WorkStep.Action =
             switch step.kind {
@@ -353,7 +357,9 @@ nonisolated struct Transcript: Sendable {
             }
         var result = WorkStep(
             id: id, action: action, subject: step.title, page: step.url.flatMap(URL.init(string:)),
-            startedAt: Date(timeIntervalSince1970: TimeInterval(step.startedAt)), title: step.title)
+            startedAt: Date(timeIntervalSince1970: TimeInterval(step.startedAt)),
+            names: step.words.map(Self.names) ?? .init(only: step.title), here: step.here.map(Self.names),
+            isLook: [.look, .find, .show].contains(step.kind))
         result.endedAt = step.endedAt.map { Date(timeIntervalSince1970: TimeInterval($0)) }
         result.state =
             switch step.state {
@@ -375,7 +381,7 @@ nonisolated struct Transcript: Sendable {
                 switch problem.kind {
                 case .notInstalled, .notSafe, .limitReached, .modelMissing: [.otherAI]
                 case .notSignedIn, .keyRefused: [.settings, .otherAI]
-                case .notReachable, .badAnswer, .appEnded, .other: [.tryAgain, .otherAI]
+                case .notReachable, .badAnswer, .appEnded, .needsClientId, .other: [.tryAgain, .otherAI]
                 }
             return (.failed(problem.text), offers)
         }
@@ -427,8 +433,8 @@ nonisolated struct Transcript: Sendable {
         }
         return switch status {
         case .thinking: "Thinking"
-        case .reading(let site): "Reading" + (site.map { " \($0)" } ?? "")
-        case .acting(let site): "Working" + (site.map { " on \($0)" } ?? "")
+        case .reading(let site): site.map { "Reading \($0)" } ?? "Reading"
+        case .acting(let site): site.map { "Working on \($0)" } ?? "Working"
         case .writing: "Writing"
         case .waitingForPerson: "Needs you"
         case .paused: "Paused. You’re in control"

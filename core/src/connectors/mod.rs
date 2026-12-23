@@ -4,6 +4,7 @@
 //! Everything a server says, its tools' names and descriptions included, is text from outside. What it says
 //! about itself is a claim: it can make Selancar more careful and never less.
 
+use crate::say::say;
 pub mod client;
 pub mod oauth;
 
@@ -113,10 +114,13 @@ pub fn key_name(id: &str) -> String {
     format!("connector-{id}")
 }
 
+/// Before the name of a connector where a site would stand. Only the core and the AI see it.
+pub const PLACE: &str = "the connector ";
+
 impl Connector {
     /// How the gate and the cards call it.
     pub fn place_name(&self) -> String {
-        format!("the connector {}", self.name)
+        format!("{PLACE}{}", self.name)
     }
 }
 
@@ -130,11 +134,11 @@ pub fn split(new: NewConnector, id: String, taken: &[String]) -> Result<(Connect
     let place = match new.place {
         NewPlace::Program { command, args, env } => {
             if command.trim().is_empty() {
-                return Err("Enter a command or a web address.".into());
+                return Err(say!("Enter a command or a web address."));
             }
             let good = |k: &String| !k.is_empty() && !k.contains(['=', '\0']);
             if !env.keys().all(good) || env.values().chain(&args).any(|v| v.contains('\0')) {
-                return Err("One of the values cannot be passed to a program.".into());
+                return Err(say!("One of the values cannot be passed to a program."));
             }
             secrets.env = env.into_iter().collect();
             ConnectorPlace::Program { command: at_home(command.trim()), args, env_names: secrets.env.keys().cloned().collect() }
@@ -150,7 +154,7 @@ pub fn split(new: NewConnector, id: String, taken: &[String]) -> Result<(Connect
                     continue;
                 }
                 if !name_ok || reqwest::header::HeaderValue::from_str(&value).is_err() {
-                    return Err("The key has letters in it that cannot be sent.".into());
+                    return Err(say!("The key has letters in it that cannot be sent."));
                 }
                 secrets.headers.insert(name.trim().to_ascii_lowercase(), value);
             }
@@ -168,7 +172,7 @@ fn at_home(path: &str) -> String {
 }
 
 fn web_place(text: &str) -> Result<Url, String> {
-    let bad = || "This is not a web address.".to_owned();
+    let bad = || say!("This is not a web address.");
     let text = text.trim();
     let with_scheme = if text.contains("://") {
         text.to_owned()
@@ -181,10 +185,10 @@ fn web_place(text: &str) -> Result<Url, String> {
         return Err(bad());
     }
     if !url.username().is_empty() || url.password().is_some() {
-        return Err("The address must not contain a name or password. Enter the key in its own field.".into());
+        return Err(say!("The address must not contain a name or password. Enter the key in its own field."));
     }
     if url.scheme() == "http" && site::place_of(&url) == Place::Internet {
-        return Err("Addresses outside this Mac and your home network must start with https://.".into());
+        return Err(say!("Addresses outside this Mac and your home network must start with https://."));
     }
     url.set_fragment(None);
     Ok(url)
@@ -195,11 +199,11 @@ fn web_place(text: &str) -> Result<Url, String> {
 pub fn read(text: &str) -> Result<Vec<NewConnector>, String> {
     let text = text.trim();
     if text.is_empty() {
-        return Err("Enter a command or a web address.".into());
+        return Err(say!("Enter a command or a web address."));
     }
     if text.starts_with('{') || text.starts_with('"') && text.contains('{') {
         let whole = if text.starts_with('{') { text.to_owned() } else { format!("{{{}}}", text.trim_end_matches(',')) };
-        let value: Value = serde_json::from_str(&whole).map_err(|_| "This text is not complete. Copy it again from the first { to the last }.")?;
+        let value: Value = serde_json::from_str(&whole).map_err(|_| say!("This text is not complete. Copy it again from the first { to the last }."))?;
         return from_snippet(&value);
     }
     let is_web = text.starts_with("http://") || text.starts_with("https://") || {
@@ -221,7 +225,7 @@ pub fn read(text: &str) -> Result<Vec<NewConnector>, String> {
         words.remove(0);
     }
     if words.is_empty() {
-        return Err("Enter a command or a web address.".into());
+        return Err(say!("Enter a command or a web address."));
     }
     let command = words.remove(0);
     let name = program_name(&command, &words);
@@ -242,7 +246,7 @@ fn from_snippet(value: &Value) -> Result<Vec<NewConnector>, String> {
     let named: Vec<(Option<&String>, &Value)> =
         if is_one(list) { vec![(None, list)] } else { list.as_object().into_iter().flatten().map(|(k, v)| (Some(k), v)).filter(|(_, v)| is_one(v)).collect() };
     if named.is_empty() {
-        return Err("There is no connector in this text.".into());
+        return Err(say!("There is no connector in this text."));
     }
     named
         .into_iter()
@@ -304,14 +308,14 @@ fn split_words(text: &str) -> Result<Vec<String>, String> {
                 word.get_or_insert_default();
             }
             (None, '\\') => word.get_or_insert_default().extend(chars.next().filter(|c| *c != '\n')),
-            (None, '|' | ';' | '&' | '<' | '>' | '`') => return Err("Selancar starts one program, without a shell. Leave out signs such as | and &.".into()),
-            (None, '$') if chars.peek() == Some(&'(') => return Err("Selancar starts one program, without a shell. Leave out $( ).".into()),
+            (None, '|' | ';' | '&' | '<' | '>' | '`') => return Err(say!("Selancar starts one program, without a shell. Leave out signs such as | and &.")),
+            (None, '$') if chars.peek() == Some(&'(') => return Err(say!("Selancar starts one program, without a shell. Leave out $( ).")),
             (None, c) if c.is_whitespace() => words.extend(word.take()),
             (None, c) => word.get_or_insert_default().push(c),
         }
     }
     if quote.is_some() {
-        return Err("A quotation mark is missing.".into());
+        return Err(say!("A quotation mark is missing."));
     }
     words.extend(word);
     Ok(words)
@@ -452,8 +456,7 @@ impl Hub {
                 Client::web(&address, secrets, secrets.token.as_ref().map(|t| t.access().to_owned())).await?
             }
         };
-        let listed =
-            tokio::time::timeout(Duration::from_secs(40), client.tools()).await.unwrap_or(Err(Fault::Said("It did not say what it can do.".into())))?;
+        let listed = tokio::time::timeout(Duration::from_secs(40), client.tools()).await.unwrap_or(Err(Fault::Said(say!("It did not say what it can do."))))?;
         Ok((client, read_tools(&listed)))
     }
 
@@ -461,9 +464,9 @@ impl Hub {
         match fault {
             Fault::SignIn(challenge) => {
                 lock(&self.challenges).insert(connector.id.clone(), challenge);
-                Trouble { text: format!("You have to sign in to {}. You can do that in Settings.", connector.name), needs_sign_in: true }
+                Trouble { text: say!("You have to sign in to {connector}. You can do that in Settings.", connector = connector.name), needs_sign_in: true }
             }
-            Fault::Lost => Trouble { text: format!("The connection to {} ended.", connector.name), needs_sign_in: false },
+            Fault::Lost => Trouble { text: say!("The connection to {connector} ended.", connector = connector.name), needs_sign_in: false },
             Fault::Said(text) => Trouble { text, needs_sign_in: false },
         }
     }
@@ -505,7 +508,7 @@ impl Hub {
             // It must still be the tool the person's yes was for.
             if !slot.tools.contains(tool) {
                 slot.live = Some(client);
-                return Err(Trouble { text: "The connector has changed this tool. Look at its tools again.".into(), needs_sign_in: false });
+                return Err(Trouble { text: say!("The connector has changed this tool. Look at its tools again."), needs_sign_in: false });
             }
             let result = tokio::time::timeout(CALL_TIME, client.call(&tool.name, arguments, &schema)).await;
             match result {
@@ -545,7 +548,7 @@ impl Hub {
     /// Prepares a sign-in. The app opens its address in a tab.
     pub async fn begin_sign_in(&self, connector: &Connector) -> Result<oauth::Waiting, String> {
         let ConnectorPlace::Web { address, .. } = &connector.place else {
-            return Err("Only connectors on the web have a sign-in.".into());
+            return Err(say!("Only connectors on the web have a sign-in."));
         };
         let challenge = lock(&self.challenges).get(&connector.id).cloned().unwrap_or_default();
         let secrets = self.secrets(&connector.id).await;
@@ -558,7 +561,7 @@ impl Hub {
         let mut secrets = self.secrets(&connector.id).await;
         secrets.token = Some(token);
         if !self.keep(&connector.id, &secrets).await {
-            return Err("The sign-in could not be kept safely.".into());
+            return Err(say!("The sign-in could not be kept safely."));
         }
         lock(&self.challenges).remove(&connector.id);
         self.close(Some(&connector.id)).await;
@@ -586,7 +589,7 @@ pub fn describe(tools: &[ConnectorTool], query: &str, room: usize) -> String {
     if !rest.is_empty() {
         text += &format!("More tools, without details: {}. Ask again with a query to see one of them.", clip(&rest.join(", "), room.max(500)));
     }
-    if text.is_empty() { "It has no tools.".into() } else { text.trim_end().to_owned() }
+    if text.is_empty() { say!("It has no tools.") } else { text.trim_end().to_owned() }
 }
 
 #[cfg(test)]

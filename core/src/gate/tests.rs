@@ -593,3 +593,11 @@ fn a_card_names_every_reason() {
     assert_eq!(title, "Send something on evil.net?");
     assert!(details.iter().any(|d| d.contains("private")), "{details:?}");
 }
+
+#[test]
+fn a_card_names_each_of_two_sites_and_nothing_twice() {
+    let needs = [Need::Leave("one.com".into()), Need::Leave("two.com".into())];
+    let (title, details) = question(None, &Facts::default(), &needs);
+    let names = |site: &str| std::iter::once(&title).chain(&details).filter(|text| text.contains(site)).count();
+    assert_eq!((names("one.com"), names("two.com")), (1, 1), "{title} {details:?}");
+}

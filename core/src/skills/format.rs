@@ -4,6 +4,7 @@
 //! The head is YAML, of which only the part that the format uses is read here: names with text, one map, and long
 //! text over several lines. It forgives what other apps forgive, such as a colon inside a description.
 
+use crate::say::say;
 use std::collections::BTreeMap;
 
 pub const TITLE: &str = "selancar-title";
@@ -22,11 +23,11 @@ pub struct Head {
 
 /// The head and the words below it.
 pub fn read(file: &str) -> Result<(Head, String), String> {
-    const NONE: &str = "This is not a skill. A skill begins with its name and description between two lines of ---.";
+    let none = || Err(say!("This is not a skill. A skill begins with its name and description between two lines of ---."));
     let file = file.trim_start_matches('\u{feff}').replace("\r\n", "\n");
     let mut lines = file.trim_start().split('\n');
     if lines.next().map(str::trim_end) != Some("---") {
-        return Err(NONE.into());
+        return none();
     }
     let mut head_lines = vec![];
     let mut ended = false;
@@ -38,7 +39,7 @@ pub fn read(file: &str) -> Result<(Head, String), String> {
         head_lines.push(line.replace('\t', "  "));
     }
     if !ended {
-        return Err(NONE.into());
+        return none();
     }
     let mut head = Head::default();
     let mut at = 0;

@@ -1,6 +1,7 @@
 //! The three dialects: how a request looks, and how an answer is read line by line.
 
 use super::*;
+use crate::say::say;
 use serde_json::json;
 use std::collections::BTreeMap;
 
@@ -214,9 +215,9 @@ impl Reader {
             self.ended_well = true;
             return Ok(None);
         }
-        let value: Value = serde_json::from_str(data).map_err(|_| Problem::new(ProblemKind::BadAnswer, "The answer could not be read."))?;
+        let value: Value = serde_json::from_str(data).map_err(|_| Problem::new(ProblemKind::BadAnswer, say!("The answer could not be read.")))?;
         if let Some(error) = value.get("error").filter(|e| !e.is_null()) {
-            let text = error.get("message").and_then(Value::as_str).or(error.as_str()).unwrap_or("The AI reported an error.");
+            let text = error.get("message").and_then(Value::as_str).or(error.as_str()).map(str::to_owned).unwrap_or_else(|| say!("The AI reported an error."));
             let kind = match error.get("type").and_then(Value::as_str) {
                 Some("rate_limit_error" | "insufficient_quota") => ProblemKind::LimitReached,
                 Some("authentication_error" | "permission_error") => ProblemKind::KeyRefused,
@@ -334,7 +335,7 @@ impl Reader {
 
     pub fn answer(mut self) -> Result<Answer, Problem> {
         if !self.ended_well && !self.cut {
-            return Err(Problem::new(ProblemKind::BadAnswer, "The answer broke off."));
+            return Err(Problem::new(ProblemKind::BadAnswer, say!("The answer broke off.")));
         }
         if let Some(held) = self.thinking.take()
             && !held.trim_start().starts_with("<think>")

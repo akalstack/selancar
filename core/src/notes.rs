@@ -2,6 +2,7 @@
 //! never gets out of the folder: no hidden files, no links, and nothing but Markdown and plain text.
 
 use crate::broker::lock;
+use crate::say::say;
 use crate::tools::{clip, visible, visible_lines};
 use std::collections::HashMap;
 use std::fs;
@@ -40,18 +41,18 @@ pub struct Hit {
 
 /// Only names an AI or a person may use: "Trips/Bali.md", and nothing that leads elsewhere.
 fn inside(root: &Path, path: &str) -> Result<PathBuf, String> {
-    const NO: &str = "Only Markdown and text files inside the notes folder can be used.";
+    let no = || Err(say!("Only Markdown and text files inside the notes folder can be used."));
     let relative = Path::new(path.trim());
     let is_plain = relative.components().all(|c| matches!(c, Component::Normal(n) if !n.to_string_lossy().starts_with('.')));
     if path.trim().is_empty() || !is_plain || path.chars().any(|c| c.is_control()) || !is_note(relative) {
-        return Err(NO.into());
+        return no();
     }
     // A link anywhere on the way could lead out.
     let mut now = root.to_path_buf();
     for part in relative.components() {
         now.push(part);
         if fs::symlink_metadata(&now).is_ok_and(|m| m.file_type().is_symlink()) {
-            return Err(NO.into());
+            return no();
         }
     }
     Ok(now)
@@ -62,7 +63,7 @@ fn is_note(path: &Path) -> bool {
 }
 
 fn read(path: &Path) -> Result<String, String> {
-    let gone = |_| "There is no such note.".to_owned();
+    let gone = |_| say!("There is no such note.");
     let mut options = fs::File::options();
     options.read(true);
     #[cfg(unix)]
@@ -70,10 +71,10 @@ fn read(path: &Path) -> Result<String, String> {
     let file = options.open(path).map_err(gone)?;
     let facts = file.metadata().map_err(gone)?;
     if !facts.is_file() {
-        return Err("There is no such note.".into());
+        return Err(say!("There is no such note."));
     }
     if facts.len() > LARGEST {
-        return Err("This note is too large.".into());
+        return Err(say!("This note is too large."));
     }
     let mut data = Vec::new();
     file.take(LARGEST).read_to_end(&mut data).map_err(gone)?;
@@ -162,13 +163,13 @@ impl Notes {
     pub fn save(&self, root: &Path, path: &str, before: Option<&str>, text: &str) -> Result<(), String> {
         let place = inside(root, path)?;
         if text.len() as u64 > LARGEST {
-            return Err("This is too long for a note.".into());
+            return Err(say!("This is too long for a note."));
         }
         if self.now(root, path)?.as_deref() != before {
-            return Err("The note was changed meanwhile, so nothing was done.".into());
+            return Err(say!("The note was changed meanwhile, so nothing was done."));
         }
-        let trouble = |e: std::io::Error| format!("The note could not be saved: {e}");
-        let folder = place.parent().ok_or("There is no such folder.")?;
+        let trouble = |e: std::io::Error| say!("The note could not be saved: {reason}", reason = e);
+        let folder = place.parent().ok_or(say!("There is no such folder."))?;
         fs::create_dir_all(folder).map_err(trouble)?;
         let next = folder.join(format!(".{}.new", crate::random_id(8)));
         let written = fs::File::options().write(true).create_new(true).open(&next).and_then(|mut f| f.write_all(text.as_bytes()).and_then(|_| f.sync_all()));
@@ -183,7 +184,7 @@ impl Notes {
         let place = inside(root, path)?;
         match self.now(root, path)? {
             Some(now) if now == text => fs::remove_file(place).map_err(|e| e.to_string()),
-            _ => Err("The note was changed since, so it stays.".into()),
+            _ => Err(say!("The note was changed since, so it stays.")),
         }
     }
 
@@ -222,9 +223,9 @@ fn part(path: &Path, low: &str, words: &[String]) -> String {
 
 /// A folder the person chose. The whole disk or the home folder is not one for notes.
 pub fn checked(path: &str) -> Result<PathBuf, String> {
-    let place = fs::canonicalize(path).map_err(|_| "This folder is not there.".to_owned())?;
+    let place = fs::canonicalize(path).map_err(|_| say!("This folder is not there."))?;
     if !place.is_dir() {
-        return Err("Choose a folder.".into());
+        return Err(say!("Choose a folder."));
     }
     let home = std::env::var_os("HOME").and_then(|h| fs::canonicalize(h).ok());
     let is_too_much = place.components().count() < 3
@@ -235,7 +236,7 @@ pub fn checked(path: &str) -> Result<PathBuf, String> {
                     && !place.starts_with(h.join("Library/CloudStorage"))
         });
     if is_too_much {
-        return Err("Choose a folder that holds only your notes.".into());
+        return Err(say!("Choose a folder that holds only your notes."));
     }
     Ok(place)
 }

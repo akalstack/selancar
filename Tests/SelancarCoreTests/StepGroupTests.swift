@@ -53,25 +53,42 @@ struct StepGroupTests {
     }
 
     @Test func `a step of its own kind is named, and what did not happen is not said as done`() {
-        func own(_ title: String, _ state: WorkStep.State) -> WorkStep {
-            var step = WorkStep(id: title.count, action: .look, subject: title, startedAt: start, title: title)
+        func own(_ names: WorkStep.Names, _ state: WorkStep.State, isLook: Bool = false) -> WorkStep {
+            var step = WorkStep(
+                id: names.done.count, action: .look, subject: names.done, startedAt: start, names: names, isLook: isLook)
             step.state = state
             return step
         }
         var read = WorkStep(id: 0, action: .read, subject: "Kuta", startedAt: start)
         read.state = .done
-        let connector = own("Set up the connector Maps", .running)
-        #expect(StepGroup([connector], isSettled: false).summary == "Setting up the connector Maps")
-        #expect(StepGroup([read, connector], isSettled: false).summary == "Read 1 page, setting up the connector Maps")
-        #expect(own("Remembered: Surfs goofy", .running).words == "Remembering: Surfs goofy")
-        #expect(own("Remembered: Surfs goofy", .failed).words == "Could not remember: Surfs goofy")
-        #expect(own("Set a reminder: Wax", .failed).words == "Could not set a reminder: Wax")
-        #expect(own("Made the routine News", .running).words == "Making the routine News")
-        #expect(own("You filled in a private field on a.com", .running).words == "Waiting for you")
-        #expect(own("You filled in a private field on a.com", .failed).words == "Waited for you")
-        let looks = [own("Looked through open tabs", .done), own("Searched history", .done)]
+        let connector = WorkStep.Names(
+            doing: "Setting up the connector Maps", done: "Set up the connector Maps",
+            couldNot: "Could not set up the connector Maps")
+        #expect(own(connector, .done).words == "Set up the connector Maps")
+        #expect(own(connector, .failed).words == "Could not set up the connector Maps")
+        let running = own(connector, .running)
+        #expect(StepGroup([running], isSettled: false).summary == "Setting up the connector Maps")
+        #expect(StepGroup([read, running], isSettled: false).summary == "Read 1 page, setting up the connector Maps")
+        let looks = [
+            own(.init(only: "Looked through open tabs"), .done, isLook: true),
+            own(.init(only: "Searched history"), .done, isLook: true),
+        ]
         #expect(StepGroup(looks, isSettled: true).summary == "Looked through the browser twice")
-        #expect(StepGroup(looks + [own("Set a reminder: Wax", .done)], isSettled: true).summary == "Did 3 things in Selancar")
+        #expect(StepGroup(looks + [own(connector, .done)], isSettled: true).summary == "Did 3 things in Selancar")
+    }
+
+    @Test func `a chat from before never says that a failed step was done`() {
+        #expect(WorkStep.Names(only: "Clicked Buy").couldNot == "This did not work: Clicked Buy")
+    }
+
+    @Test func `below a line that names the site, a step does not say it again`() {
+        let names = WorkStep.Names(
+            doing: "Clicking Next on a.com", done: "Clicked Next on a.com", couldNot: "Could not click Next on a.com")
+        let here = WorkStep.Names(doing: "Clicking Next", done: "Clicked Next", couldNot: "Could not click Next")
+        let step = WorkStep(
+            id: 0, action: .click, subject: "Next", page: URL(string: "https://a.com"), startedAt: start, names: names, here: here
+        )
+        #expect([step.words, step.words(namesSite: false)] == ["Clicking Next on a.com", "Clicking Next"])
     }
 
     @Test func repeatedStepsMergeAndSmallOnesCountUnderTheirPage() {

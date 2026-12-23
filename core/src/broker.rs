@@ -8,6 +8,7 @@ use crate::common::Common;
 use crate::connectors::Hub;
 use crate::gate::{self, Check, Choice, Gate, Level, Need, PageEvent, Rules, Verdict};
 use crate::routines::{RoutineNews, Routines};
+use crate::say::{count, say, step};
 use crate::store::{Record, Settings, Store};
 use crate::tools::{self, Numbers, Request};
 use crate::{now, random_id, site};
@@ -505,7 +506,7 @@ impl ChatState {
     }
 
     async fn browser_call<T>(&self, call: impl Future<Output = Result<T, BrowserError>>) -> Result<T, BrowserError> {
-        tokio::time::timeout(ACTION_TIME, call).await.unwrap_or(Err(BrowserError::NotPossible { reason: "it took too long".into() }))
+        tokio::time::timeout(ACTION_TIME, call).await.unwrap_or(Err(BrowserError::NotPossible { reason: say!("It took too long.") }))
     }
 
     fn finish(self: &Arc<Self>, step: Option<Step>, result: Result<(Outcome, Reply), String>) -> Reply {
@@ -601,8 +602,8 @@ impl ChatState {
         let mut facts = Facts { tab: Some(tab), ..Default::default() };
         facts.changes = match event {
             PageEvent::GoesTo { url, .. } => vec![tools::clip(&url, 300)],
-            PageEvent::Downloads { name, .. } => vec![format!("File: {}", tools::clip(&tools::visible(&name), 120))],
-            PageEvent::Asks { question } => vec![format!("The page asks: “{}”", tools::clip(&tools::visible(&question), 300))],
+            PageEvent::Downloads { name, .. } => vec![say!("File: {file}", file = tools::clip(&tools::visible(&name), 120))],
+            PageEvent::Asks { question } => vec![say!("The page asks: “{question}”", question = tools::clip(&tools::visible(&question), 300))],
             PageEvent::WantsMore { .. } => vec![],
         };
         tokio::select! {
@@ -723,10 +724,10 @@ impl ChatState {
     }
 
     pub async fn undo(self: &Arc<Self>, step: &str) -> Result<(), BrowserError> {
-        let token = lock(&self.record).undo.get(step).cloned().ok_or(BrowserError::NotFound { what: "this step can no longer be undone".into() })?;
+        let token = lock(&self.record).undo.get(step).cloned().ok_or(BrowserError::NotPossible { reason: say!("This step can no longer be undone.") })?;
         match token.strip_prefix(wish::OWN) {
             Some(own) => {
-                let undo = serde_json::from_str(own).map_err(|_| BrowserError::NotFound { what: "this step".into() })?;
+                let undo = serde_json::from_str(own).map_err(|_| BrowserError::NotPossible { reason: say!("This step can no longer be undone.") })?;
                 self.undo_own(undo).map_err(|reason| BrowserError::NotPossible { reason })?
             }
             None => self.browser_call(self.shared.browser.undo(token)).await?,
@@ -764,80 +765,171 @@ fn same_thing(a: &Facts, b: &Facts) -> bool {
 fn new_step(action: &BrowserAction, facts: &Facts) -> Step {
     use BrowserAction as A;
     let site = facts.tab.as_ref().and_then(|t| site::site_of_text(&t.url));
-    let at = site.as_ref().map(|s| format!(" on {s}")).unwrap_or_default();
-    let label = |i: usize| {
-        facts.elements.get(i).map(|e| tools::clip(&tools::visible(&e.label), 60)).filter(|l| !l.is_empty()).unwrap_or_else(|| "a button without a name".into())
+    let name = |text: &str, max: usize| tools::clip(&tools::visible(text), max);
+    let button = || facts.elements.first().map(|e| name(&e.label, 60)).filter(|l| !l.is_empty()).unwrap_or_else(|| say!("a button without a name"));
+    let page = || facts.tab.as_ref().map(|t| name(&t.title, 60)).filter(|t| !t.is_empty()).or_else(|| site.clone()).unwrap_or_else(|| say!("a page"));
+    // With the site where there is one, and without it for below a line that names it.
+    let mut here = None;
+    let mut on_site = |with: &dyn Fn(&str) -> StepWords, without: StepWords| match &site {
+        Some(site) => {
+            here = Some(without);
+            with(site)
+        }
+        None => without,
     };
-    let host = |url: &str| site::site_of_text(url).unwrap_or_else(|| "a page".into());
-    let many = |n: usize| if n == 1 { "1 tab".to_owned() } else { format!("{n} tabs") };
-    let page =
-        facts.tab.as_ref().map(|t| tools::clip(&tools::visible(&t.title), 60)).filter(|t| !t.is_empty()).or(site.clone()).unwrap_or_else(|| "a page".into());
-    let (kind, title) = match action {
-        A::ReadPage { .. } => (StepKind::Read, format!("Read {page}")),
-        A::TakePicture { .. } => (StepKind::Look, format!("Looked at {page}")),
-        A::FindInPage { text, .. } => (StepKind::Find, format!("Looked for “{}”{at}", tools::clip(text, 40))),
-        A::Scroll { .. } => (StepKind::Scroll, format!("Scrolled{at}")),
-        A::OpenAddress { url, .. } => (StepKind::Open, format!("Opened {}", host(url))),
-        A::Search { query, .. } => (StepKind::Search, format!("Searched for “{}”", tools::clip(query, 60))),
-        A::GoBack { .. } => (StepKind::Back, format!("Went back{at}")),
-        A::Click { .. } => (StepKind::Click, format!("Clicked {}{at}", label(0))),
-        A::TypeText { .. } => (StepKind::Type, format!("Typed into {}{at}", label(0))),
-        A::FillIn { fields, .. } => (StepKind::Type, format!("Filled in {} fields{at}", fields.len())),
-        A::Choose { option, .. } => (StepKind::Choose, format!("Chose {}{at}", tools::clip(option, 40))),
-        A::Upload { name, .. } => (StepKind::Upload, format!("Uploaded {}{at}", tools::clip(name, 60))),
-        A::FindTabs { .. } => (StepKind::Find, "Looked through open tabs".into()),
-        A::FindHistory { .. } => (StepKind::Find, "Searched history".into()),
-        A::FindBookmarks { .. } => (StepKind::Find, "Searched bookmarks".into()),
-        A::FindDownloads { .. } => (StepKind::Find, "Searched downloads".into()),
-        A::FindSettings { .. } => (StepKind::Find, "Searched settings".into()),
+    let (kind, words) = match action {
+        A::ReadPage { .. } => (StepKind::Read, step!("Reading {page}", "Read {page}", "Could not read {page}", page = page())),
+        A::TakePicture { .. } => (StepKind::Look, step!("Looking at {page}", "Looked at {page}", "Could not look at {page}", page = page())),
+        A::FindInPage { text, .. } => {
+            let text = tools::clip(text, 40);
+            let without = step!("Looking for “{text}”", "Looked for “{text}”", "Could not look for “{text}”", text);
+            let with =
+                |site: &str| step!("Looking for “{text}” on {site}", "Looked for “{text}” on {site}", "Could not look for “{text}” on {site}", text, site);
+            (StepKind::Find, on_site(&with, without))
+        }
+        A::Scroll { .. } => {
+            let with = |site: &str| step!("Scrolling on {site}", "Scrolled on {site}", "Could not scroll on {site}", site);
+            (StepKind::Scroll, on_site(&with, step!("Scrolling", "Scrolled", "Could not scroll")))
+        }
+        A::OpenAddress { url, .. } => {
+            let page = site::site_of_text(url).unwrap_or_else(|| say!("a page"));
+            (StepKind::Open, step!("Opening {page}", "Opened {page}", "Could not open {page}", page))
+        }
+        A::Search { query, .. } => {
+            let query = tools::clip(query, 60);
+            (StepKind::Search, step!("Searching for “{query}”", "Searched for “{query}”", "Could not search for “{query}”", query))
+        }
+        A::GoBack { .. } => {
+            let with = |site: &str| step!("Going back on {site}", "Went back on {site}", "Could not go back on {site}", site);
+            (StepKind::Back, on_site(&with, step!("Going back", "Went back", "Could not go back")))
+        }
+        A::Click { .. } => {
+            let button = button();
+            let with = |site: &str| step!("Clicking {button} on {site}", "Clicked {button} on {site}", "Could not click {button} on {site}", button, site);
+            (StepKind::Click, on_site(&with, step!("Clicking {button}", "Clicked {button}", "Could not click {button}", button)))
+        }
+        A::TypeText { .. } => {
+            let field = button();
+            let without = step!("Typing into {field}", "Typed into {field}", "Could not type into {field}", field);
+            let with =
+                |site: &str| step!("Typing into {field} on {site}", "Typed into {field} on {site}", "Could not type into {field} on {site}", field, site);
+            (StepKind::Type, on_site(&with, without))
+        }
+        A::FillIn { fields, .. } => {
+            let n = fields.len();
+            let without = StepWords {
+                doing: count!(n, "Filling in 1 field", "Filling in {n} fields"),
+                done: count!(n, "Filled in 1 field", "Filled in {n} fields"),
+                could_not: count!(n, "Could not fill in 1 field", "Could not fill in {n} fields"),
+            };
+            let with = |site: &str| StepWords {
+                doing: count!(n, "Filling in 1 field on {site}", "Filling in {n} fields on {site}", site),
+                done: count!(n, "Filled in 1 field on {site}", "Filled in {n} fields on {site}", site),
+                could_not: count!(n, "Could not fill in 1 field on {site}", "Could not fill in {n} fields on {site}", site),
+            };
+            (StepKind::Type, on_site(&with, without))
+        }
+        A::Choose { option, .. } => {
+            let option = tools::clip(option, 40);
+            let with = |site: &str| step!("Choosing {option} on {site}", "Chose {option} on {site}", "Could not choose {option} on {site}", option, site);
+            (StepKind::Choose, on_site(&with, step!("Choosing {option}", "Chose {option}", "Could not choose {option}", option)))
+        }
+        A::Upload { name, .. } => {
+            let file = tools::clip(name, 60);
+            let with = |site: &str| step!("Uploading {file} to {site}", "Uploaded {file} to {site}", "Could not upload {file} to {site}", file, site);
+            (StepKind::Upload, on_site(&with, step!("Uploading {file}", "Uploaded {file}", "Could not upload {file}", file)))
+        }
+        A::FindTabs { .. } => (StepKind::Find, step!("Looking through open tabs", "Looked through open tabs", "Could not look through open tabs")),
+        A::FindHistory { .. } => (StepKind::Find, step!("Searching history", "Searched history", "Could not search history")),
+        A::FindBookmarks { .. } => (StepKind::Find, step!("Searching bookmarks", "Searched bookmarks", "Could not search bookmarks")),
+        A::FindDownloads { .. } => (StepKind::Find, step!("Searching downloads", "Searched downloads", "Could not search downloads")),
+        A::FindSettings { .. } => (StepKind::Find, step!("Searching settings", "Searched settings", "Could not search settings")),
         A::Show { target } => (
             StepKind::Show,
             match target {
-                ShowTarget::History => "Showed history".into(),
-                ShowTarget::Bookmarks => "Showed bookmarks".into(),
-                ShowTarget::Downloads => "Showed downloads".into(),
-                ShowTarget::Settings | ShowTarget::Setting { .. } => "Showed settings".into(),
+                ShowTarget::History => step!("Showing history", "Showed history", "Could not show history"),
+                ShowTarget::Bookmarks => step!("Showing bookmarks", "Showed bookmarks", "Could not show bookmarks"),
+                ShowTarget::Downloads => step!("Showing downloads", "Showed downloads", "Could not show downloads"),
+                ShowTarget::Settings | ShowTarget::Setting { .. } => step!("Showing settings", "Showed settings", "Could not show settings"),
             },
         ),
-        A::ShowTab { .. } => (StepKind::Show, "Showed a tab".into()),
-        A::CloseTabs { tabs } => (StepKind::Organize, format!("Closed {}", many(tabs.len()))),
-        A::GroupTabs { tabs, name } => (StepKind::Organize, format!("Grouped {} as {}", many(tabs.len()), tools::clip(name, 40))),
-        A::PinTabs { tabs, pinned } => (StepKind::Organize, format!("{} {}", if *pinned { "Pinned" } else { "Unpinned" }, many(tabs.len()))),
-        A::MoveTabs { tabs, .. } => (StepKind::Organize, format!("Moved {}", many(tabs.len()))),
-        A::SplitTabs { .. } => (StepKind::Organize, "Showed two tabs side by side".into()),
-        A::SaveBookmark { title, .. } => (StepKind::Organize, format!("Bookmarked {}", tools::clip(&tools::visible(title), 60))),
-        A::ChangeSetting { key, .. } => (StepKind::Setting, format!("Changed {}", facts.setting.as_ref().map(|s| &s.title).unwrap_or(key))),
+        A::ShowTab { .. } => (StepKind::Show, step!("Showing a tab", "Showed a tab", "Could not show a tab")),
+        A::CloseTabs { tabs } => (
+            StepKind::Organize,
+            StepWords {
+                doing: count!(tabs.len(), "Closing 1 tab", "Closing {n} tabs"),
+                done: count!(tabs.len(), "Closed 1 tab", "Closed {n} tabs"),
+                could_not: count!(tabs.len(), "Could not close 1 tab", "Could not close {n} tabs"),
+            },
+        ),
+        A::GroupTabs { tabs, name } => {
+            let (n, group) = (tabs.len(), tools::clip(name, 40));
+            let words = StepWords {
+                doing: count!(n, "Grouping 1 tab as {group}", "Grouping {n} tabs as {group}", group),
+                done: count!(n, "Grouped 1 tab as {group}", "Grouped {n} tabs as {group}", group),
+                could_not: count!(n, "Could not group 1 tab as {group}", "Could not group {n} tabs as {group}", group),
+            };
+            (StepKind::Organize, words)
+        }
+        A::PinTabs { tabs, pinned: true } => (
+            StepKind::Organize,
+            StepWords {
+                doing: count!(tabs.len(), "Pinning 1 tab", "Pinning {n} tabs"),
+                done: count!(tabs.len(), "Pinned 1 tab", "Pinned {n} tabs"),
+                could_not: count!(tabs.len(), "Could not pin 1 tab", "Could not pin {n} tabs"),
+            },
+        ),
+        A::PinTabs { tabs, pinned: false } => (
+            StepKind::Organize,
+            StepWords {
+                doing: count!(tabs.len(), "Unpinning 1 tab", "Unpinning {n} tabs"),
+                done: count!(tabs.len(), "Unpinned 1 tab", "Unpinned {n} tabs"),
+                could_not: count!(tabs.len(), "Could not unpin 1 tab", "Could not unpin {n} tabs"),
+            },
+        ),
+        A::MoveTabs { tabs, .. } => (
+            StepKind::Organize,
+            StepWords {
+                doing: count!(tabs.len(), "Moving 1 tab", "Moving {n} tabs"),
+                done: count!(tabs.len(), "Moved 1 tab", "Moved {n} tabs"),
+                could_not: count!(tabs.len(), "Could not move 1 tab", "Could not move {n} tabs"),
+            },
+        ),
+        A::SplitTabs { .. } => {
+            (StepKind::Organize, step!("Showing two tabs side by side", "Showed two tabs side by side", "Could not show two tabs side by side"))
+        }
+        A::SaveBookmark { title, .. } => {
+            (StepKind::Organize, step!("Bookmarking {page}", "Bookmarked {page}", "Could not bookmark {page}", page = name(title, 60)))
+        }
+        A::ChangeSetting { key, .. } => {
+            let setting = facts.setting.as_ref().map(|s| &s.title).unwrap_or(key);
+            (StepKind::Setting, step!("Changing {setting}", "Changed {setting}", "Could not change {setting}", setting))
+        }
         A::Remove { kind, .. } => (
             StepKind::Remove,
             match kind {
-                RemoveKind::Bookmarks => "Removed bookmarks".into(),
-                RemoveKind::History => "Removed history".into(),
-                RemoveKind::SiteData => "Removed site data".into(),
-                RemoveKind::Extensions => "Removed an extension".into(),
+                RemoveKind::Bookmarks => step!("Removing bookmarks", "Removed bookmarks", "Could not remove bookmarks"),
+                RemoveKind::History => step!("Removing history", "Removed history", "Could not remove history"),
+                RemoveKind::SiteData => step!("Removing site data", "Removed site data", "Could not remove site data"),
+                RemoveKind::Extensions => step!("Removing an extension", "Removed an extension", "Could not remove an extension"),
             },
         ),
-        A::InstallExtension { .. } => (StepKind::Create, "Installed an extension".into()),
-        A::SaveFile { name, .. } => (StepKind::Create, format!("Saved {} to Downloads", tools::clip(name, 60))),
-        A::ReadDownload { name } => (StepKind::Read, format!("Read the file {}", tools::clip(&tools::visible(name), 60))),
-        A::PageProblems { .. } => (StepKind::Look, format!("Checked what is wrong with {page}")),
+        A::InstallExtension { .. } => (StepKind::Create, step!("Installing an extension", "Installed an extension", "Could not install an extension")),
+        A::SaveFile { name, .. } => {
+            let file = tools::clip(name, 60);
+            (StepKind::Create, step!("Saving {file} to Downloads", "Saved {file} to Downloads", "Could not save {file} to Downloads", file))
+        }
+        A::ReadDownload { name: file } => {
+            (StepKind::Read, step!("Reading the file {file}", "Read the file {file}", "Could not read the file {file}", file = name(file, 60)))
+        }
+        A::PageProblems { .. } => (
+            StepKind::Look,
+            step!("Checking what is wrong with {page}", "Checked what is wrong with {page}", "Could not check what is wrong with {page}", page = page()),
+        ),
         // These have a card or a line of their own.
-        A::HandOver { .. } | A::TakeBack { .. } | A::TellWhenDone => (StepKind::Person, "Waited for you".into()),
+        A::HandOver { .. } | A::TakeBack { .. } | A::TellWhenDone => (StepKind::Person, step!("Waiting for you", "Waited for you", "Waited for you")),
     };
-    Step {
-        id: random_id(12),
-        kind,
-        title,
-        url: facts.tab.as_ref().map(|t| t.url.clone()),
-        page_title: facts.tab.as_ref().map(|t| t.title.clone()),
-        site,
-        state: StepState::Running,
-        before: None,
-        after: None,
-        important: false,
-        can_undo: false,
-        started_at: now(),
-        ended_at: None,
-    }
+    Step { here, url: facts.tab.as_ref().map(|t| t.url.clone()), page_title: facts.tab.as_ref().map(|t| t.title.clone()), site, ..wish::own_step(kind, words) }
 }
 
 /// Sends news about routines to the app.

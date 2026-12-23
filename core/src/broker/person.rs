@@ -4,6 +4,7 @@
 use super::wish::own_step;
 use super::*;
 use crate::gallery::{ConnectorSignIn, GalleryThing};
+use crate::say::{say, step};
 use crate::tools::{clip, visible, visible_lines};
 
 const MOST_OPTIONS: usize = 8;
@@ -65,8 +66,8 @@ impl ChatState {
             Ok(facts) => facts,
             Err(no) => return no,
         };
-        let site = facts.tab.as_ref().and_then(|t| site::site_of_text(&t.url)).unwrap_or_else(|| "this page".into());
-        let mut step = own_step(StepKind::Person, format!("You did a step on {site}"));
+        let site = facts.tab.as_ref().and_then(|t| site::site_of_text(&t.url)).unwrap_or_else(|| say!("this page"));
+        let mut step = own_step(StepKind::Person, step!("Waiting for you", "You did a step on {site}", "Waited for you", site));
         (step.site, step.state) = (Some(site.clone()), StepState::WaitingForPerson);
         // From here on nobody reads the page, in this chat or in another one.
         let hand = |action| self.browser_call(self.shared.browser.perform(self.id.clone(), action, facts.clone()));
@@ -75,7 +76,7 @@ impl ChatState {
         }
         self.put_step(&step);
         let card = Card {
-            title: format!("Your turn on {site}"),
+            title: say!("Your turn on {site}", site),
             details: vec![one_line(task, 300)].into_iter().filter(|t| !t.is_empty()).collect(),
             site: Some(site),
             tab: Some(tab.clone()),
@@ -108,12 +109,12 @@ impl ChatState {
         // A frame of another site is that other site, whatever the page around it says.
         let address = field.frame_url.as_deref().or(facts.tab.as_ref().map(|t| t.url.as_str())).unwrap_or_default();
         let Some(site) = site::site_of_text(address) else { return Reply::error("This page has no address, so nothing private belongs there.") };
-        let mut step = own_step(StepKind::Person, format!("You filled in a private field on {site}"));
+        let mut step = own_step(StepKind::Person, step!("Waiting for you", "You filled in a private field on {site}", "Waited for you", site));
         (step.site, step.state) = (Some(site.clone()), StepState::WaitingForPerson);
         self.put_step(&step);
         let label = one_line(&field.label, 80);
         let card = Card {
-            title: format!("Fill in a private field on {site}"),
+            title: say!("Fill in a private field on {site}", site),
             site: Some(site.clone()),
             tab: Some(tab),
             kind: QuestionKind::Private { element, field: label, is_known: lock(&self.gate).memory.person_sites.contains(&site), site },
@@ -156,10 +157,11 @@ impl ChatState {
         let reviewed = known.is_some();
         let (name, about, sign_in) =
             known.unwrap_or_else(|| (name, one_line(about, 300), if needs_key { ConnectorSignIn::Key } else { ConnectorSignIn::Browser }));
-        let mut step = own_step(StepKind::Create, format!("Set up the connector {name}"));
+        let mut step =
+            own_step(StepKind::Create, step!("Setting up the connector {name}", "Set up the connector {name}", "Could not set up the connector {name}", name));
         // The gate says whether this chat may change anything at all. The card comes in every mode.
         let card = Card {
-            title: "Set up this connector?".into(),
+            title: say!("Set up this connector?"),
             kind: QuestionKind::Connector { name: name.clone(), address: url.into(), about, sign_in, reviewed },
             ..Default::default()
         };

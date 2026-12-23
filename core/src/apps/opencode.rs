@@ -9,6 +9,7 @@ use super::process::{self, Running};
 use super::{Launch, ModelInfo, SERVER};
 use crate::backend::*;
 use crate::chat::*;
+use crate::say::say;
 use crate::store::Leftover;
 use crate::tools;
 use serde_json::{Value, json};
@@ -80,12 +81,12 @@ impl Connection {
         };
         let base = tokio::time::timeout(Duration::from_secs(30), address)
             .await
-            .map_err(|_| Problem::new(ProblemKind::AppEnded, "OpenCode did not start in time."))??;
+            .map_err(|_| Problem::new(ProblemKind::AppEnded, say!("OpenCode did not start in time.")))??;
         let http = reqwest::Client::builder()
             .no_proxy()
             .redirect(reqwest::redirect::Policy::none())
             .build()
-            .map_err(|_| Problem::new(ProblemKind::Other, "The network could not be started."))?;
+            .map_err(|_| Problem::new(ProblemKind::Other, say!("The network could not be started.")))?;
         Ok(Self { app, base, secret, http, folder: folder.to_string_lossy().into_owned() })
     }
 
@@ -104,7 +105,7 @@ impl Connection {
         let text = response.text().await.map_err(|_| self.app.ended())?;
         if !status.is_success() {
             let said = serde_json::from_str::<Value>(&text).ok().and_then(|v| v["message"].as_str().map(str::to_owned)).unwrap_or_default();
-            return Err(failed(format!("OpenCode refused ({}). {}", status.as_u16(), tools::clip(&tools::visible(&said), 200))));
+            return Err(failed(say!("OpenCode refused ({status}). {said}", status = status.as_u16(), said = tools::clip(&tools::visible(&said), 200))));
         }
         let value: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
         Ok(value.get("data").cloned().unwrap_or(value))
@@ -127,7 +128,10 @@ impl Connection {
         let session = self.call(reqwest::Method::POST, "/api/session", Some(&body)).await?;
         let id = session["id"].as_str().unwrap_or_default().to_owned();
         if id.is_empty() || session["permissions"] != rules() {
-            return Err(Problem::new(ProblemKind::NotSafe, "This version of OpenCode did not accept the rules that turn its own tools off. Update OpenCode."));
+            return Err(Problem::new(
+                ProblemKind::NotSafe,
+                say!("This version of OpenCode did not accept the rules that turn its own tools off. Update OpenCode."),
+            ));
         }
         Ok(id)
     }
@@ -172,7 +176,7 @@ impl Connection {
                 _ => tokio::time::sleep(Duration::from_millis(100)).await,
             }
         }
-        Err(Problem::new(ProblemKind::AppEnded, "OpenCode could not reach the browser tools."))
+        Err(Problem::new(ProblemKind::AppEnded, say!("OpenCode could not reach the browser tools.")))
     }
 }
 
@@ -271,9 +275,10 @@ impl Backend for OpenCode {
         if self.run.is_none() {
             let model = input.ai.model.as_deref().and_then(|m| m.split_once('/'));
             if model.is_some_and(|(provider, _)| is_nested(provider)) {
-                return Err(Problem::new(ProblemKind::NotSafe, "Choose Claude Code directly instead of through OpenCode."));
+                return Err(Problem::new(ProblemKind::NotSafe, say!("Choose Claude Code directly instead of through OpenCode.")));
             }
-            let server = ToolServer::start(work.chat.clone()).await.map_err(|_| Problem::new(ProblemKind::Other, "The browser tools could not be started."))?;
+            let server =
+                ToolServer::start(work.chat.clone()).await.map_err(|_| Problem::new(ProblemKind::Other, say!("The browser tools could not be started.")))?;
             let configuration = configuration(Some((&server.url(), &server.secret)), &input.system);
             let allow = |pid| server.app.store(pid, Ordering::SeqCst);
             let connection = Connection::open(&self.launch.program, &configuration, self.launch.login.as_deref(), &self.launch.folder, allow).await?;
@@ -283,7 +288,7 @@ impl Backend for OpenCode {
                 // Without an answer it is not known what would run, so that is a no as well.
                 if default["providerID"].as_str().is_none_or(is_nested) {
                     connection.end().await;
-                    return Err(Problem::new(ProblemKind::NotSafe, "Choose a model of OpenCode that is not Claude Agent."));
+                    return Err(Problem::new(ProblemKind::NotSafe, say!("Choose a model of OpenCode that is not Claude Agent.")));
                 }
             }
             connection.tools_ready().await?;
@@ -352,21 +357,21 @@ async fn talk(run: &mut Run, input: &Input, text: &str, work: &mut Work) -> Resu
                 if !name.is_empty() && !is_ours(name) {
                     return Err(Problem::new(
                         ProblemKind::NotSafe,
-                        format!("OpenCode wanted to use its own tool ({}), so Selancar stopped it.", tools::clip(name, 40)),
+                        say!("OpenCode wanted to use its own tool ({tool}), so Selancar stopped it.", tool = tools::clip(name, 40)),
                     ));
                 }
             }
             // Our rules never ask, so something else wants a permission.
             "permission.asked" | "session.shell.started" => {
-                return Err(Problem::new(ProblemKind::NotSafe, "OpenCode wanted to use something other than the browser tools, so Selancar stopped it."));
+                return Err(Problem::new(ProblemKind::NotSafe, say!("OpenCode wanted to use something other than the browser tools, so Selancar stopped it.")));
             }
             "session.compaction.ended" => work.chat.add_part(MessagePart::Notice { notice: Notice::Shortened }),
             "session.execution.failed" => {
                 let error = &data["error"];
-                let said = tools::clip(&tools::visible(error["message"].as_str().unwrap_or("OpenCode could not answer.")), 300);
+                let said = tools::clip(&tools::visible(error["message"].as_str().unwrap_or(&say!("OpenCode could not answer."))), 300);
                 return Err(match error["status"].as_u64() {
                     Some(401 | 403) => {
-                        Problem::new(ProblemKind::NotSignedIn, "OpenCode is not signed in for this model. Open Terminal and run opencode auth login.")
+                        Problem::new(ProblemKind::NotSignedIn, say!("OpenCode is not signed in for this model. Open Terminal and run opencode auth login."))
                     }
                     Some(402 | 429) => Problem::new(ProblemKind::LimitReached, said),
                     _ => Problem::new(ProblemKind::Other, said),

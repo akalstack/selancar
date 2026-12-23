@@ -4,6 +4,7 @@
 use super::wish::{Undo, own_step};
 use super::*;
 use crate::routines::RoutinePlan;
+use crate::say::{say, step};
 
 impl ChatState {
     pub fn may_make_routines(&self) -> bool {
@@ -18,10 +19,13 @@ impl ChatState {
             Ok(plan) => plan,
             Err(why) => return Reply::mistake(why),
         };
-        let mut step = own_step(StepKind::Create, format!("Made the routine {}", tools::clip(&plan.title, 60)));
-        let sites = if plan.sites.is_empty() { "It may open no websites".to_owned() } else { format!("Only on {}", plan.sites.join(", ")) };
-        let details = vec![plan.title.clone(), self.shared.routines.when_words(&plan), sites, format!("Task: {}", plan.task)];
-        let card = Card { title: "Make this routine?".into(), details, ..Default::default() };
+        let mut step = own_step(
+            StepKind::Create,
+            step!("Making the routine {name}", "Made the routine {name}", "Could not make the routine {name}", name = tools::clip(&plan.title, 60)),
+        );
+        let sites = if plan.sites.is_empty() { say!("It may open no websites") } else { say!("Only on {sites}", sites = plan.sites.join(", ")) };
+        let details = vec![plan.title.clone(), self.shared.routines.when_words(&plan), sites, say!("Task: {task}", task = plan.task)];
+        let card = Card { title: say!("Make this routine?"), details, ..Default::default() };
         if let Err(no) = self.may(&mut step, Level::Selancar, vec![Need::Review], card).await {
             return no;
         }

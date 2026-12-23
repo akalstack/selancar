@@ -167,7 +167,7 @@ class Web(BaseHTTPRequestHandler):
                 "issuer": self.base(),
                 "authorization_endpoint": self.base() + "/authorize",
                 "token_endpoint": self.base() + "/token",
-                "registration_endpoint": self.base() + "/register",
+                **({} if options.knows_its_apps else {"registration_endpoint": self.base() + "/register"}),
                 "code_challenge_methods_supported": ["S256"],
                 "token_endpoint_auth_methods_supported": ["none"],
                 "authorization_response_iss_parameter_supported": True,
@@ -251,6 +251,7 @@ parser.add_argument("--speaks", choices=["new", "old", "silent"], default="old")
 parser.add_argument("--log")
 parser.add_argument("--key")
 parser.add_argument("--sign-in", action="store_true")
+parser.add_argument("--knows-its-apps", action="store_true", help="an app needs a client ID that the person enters")
 parser.add_argument("--issuer", help="names another service in the answer of the sign-in, as an attacker would")
 parser.add_argument("--token-seconds", type=float, default=3600)
 parser.add_argument("--says-seconds", type=int, default=3600)

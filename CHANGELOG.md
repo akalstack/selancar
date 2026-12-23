@@ -18,6 +18,7 @@ Stage 4D: skills, the Gallery, and more tools for AI and people.
 - **What Is Wrong with This Page** explains errors in plain words, also without AI
 - Routines can run once, also only to remind you, and AI can tell you when a long task is done
 - Notifications no longer show the words of a question
+- A card with several reasons, such as two sites, now names each of them
 
 Stage 4O: typing.
 

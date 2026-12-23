@@ -6,6 +6,7 @@ use crate::actions::{BrowserError, StepKind};
 use crate::routines::page::Snapshot;
 use crate::routines::time::{self, When};
 use crate::routines::*;
+use crate::say::{count, say};
 use crate::store::OfRoutine;
 use crate::tools::{clip, untrusted, visible};
 
@@ -51,7 +52,7 @@ impl Inner {
 
     pub(super) fn routines_must_be_on(&self) -> Result<()> {
         self.must_be_on()?;
-        if self.shared.common.settings().routines_on { Ok(()) } else { Err(other("Routines are turned off in Settings.")) }
+        if self.shared.common.settings().routines_on { Ok(()) } else { Err(other(say!("Routines are turned off in Settings."))) }
     }
 
     fn with_own_connectors(&self, mut plan: RoutinePlan) -> RoutinePlan {
@@ -210,7 +211,7 @@ impl Inner {
         }
         // The chat is there first, so whoever hears of the run can open it.
         if self.shared.store.save(&record).is_err() {
-            self.end_run(routine, run, RunState::Failed { reason: "The chat could not be saved. The disk may be full.".into() }, String::new());
+            self.end_run(routine, run, RunState::Failed { reason: say!("The chat could not be saved. The disk may be full.") }, String::new());
             return false;
         }
         // From here on it counts as started, whatever happens next.
@@ -282,12 +283,9 @@ impl Inner {
                 });
             }
             let why = if worked > u64::from(plan.minutes) * 60 {
-                Some(match plan.minutes {
-                    1 => "It took longer than 1 minute.".to_owned(),
-                    m => format!("It took longer than {m} minutes."),
-                })
+                Some(count!(plan.minutes, "It took longer than 1 minute.", "It took longer than {n} minutes."))
             } else if waited > PERSON_PATIENCE {
-                Some("It waited for your answer for 12 hours.".into())
+                Some(say!("It waited for your answer for 12 hours."))
             } else {
                 None
             };
@@ -333,7 +331,7 @@ impl Inner {
             {
                 k.routine.on = false;
                 k.failures = 0;
-                let why = format!("It failed {FAILURES} times in a row. The last time: {reason}");
+                let why = say!("It failed {n} times in a row. The last time: {reason}", n = FAILURES, reason);
                 k.routine.paused_because = Some(why.clone());
                 paused = Some(why);
             }
@@ -375,15 +373,15 @@ impl Inner {
         };
         let When::PageChange { url, words, .. } = &plan.when else { return };
         let look = tokio::time::timeout(Duration::from_secs(90), self.shared.browser.check_page(id.to_owned(), url.clone())).await;
-        let look = look.unwrap_or(Err(BrowserError::CouldNotLoad { reason: "it took too long".into() }));
+        let look = look.unwrap_or(Err(BrowserError::CouldNotLoad { reason: say!("It took too long.") }));
         let now = routines.now();
         let seen = match look {
             // A page that sends you to its sign-in says nothing about what is watched.
             Ok(page) if site::site_of_text(&page.url) != site::site_of_text(url) => {
-                Err(format!("The page leads to {} now. You may have to sign in there again.", site::site_of_text(&page.url).unwrap_or_default()))
+                Err(say!("The page leads to {site} now. You may have to sign in there again.", site = site::site_of_text(&page.url).unwrap_or_default()))
             }
             Ok(page) => Ok(Snapshot::of(&page.text, now)),
-            Err(e) => Err(format!("The page could not be looked at: {e}")),
+            Err(e) => Err(say!("The page could not be looked at: {reason}", reason = e)),
         };
         let _ = routines.change_one(id, |k| {
             // The person changed or stopped it meanwhile.
@@ -473,7 +471,7 @@ fn ending_of(record: &Record) -> (Option<RunState>, String) {
     let state = match &answer.ending {
         None | Some(Ending::Stopped) => None,
         Some(Ending::Done) => Some(RunState::Done),
-        Some(Ending::StepLimit) => Some(RunState::Failed { reason: "It needed too many steps.".into() }),
+        Some(Ending::StepLimit) => Some(RunState::Failed { reason: say!("It needed too many steps.") }),
         Some(Ending::Stuck { reason }) => Some(RunState::Failed { reason: reason.clone() }),
         Some(Ending::Failed { problem }) => Some(RunState::Failed { reason: problem.text.clone() }),
     };
@@ -564,7 +562,7 @@ impl Engine {
         self.on_disk(move |inner| {
             let routines = &inner.shared.routines;
             if on && matches!(routines.plan_of(&id).map(|p| p.when), Some(When::Once { at }) if at <= routines.now()) {
-                return Err(other("This time has passed already."));
+                return Err(other(say!("This time has passed already.")));
             }
             let fresh = time::begin(routines.now(), &routines.clock.zone());
             let done = routines.change_one(&id, |k| {
@@ -598,7 +596,7 @@ impl Engine {
             routines.wake.notify_one();
             match done {
                 None => Err(no_routine()),
-                Some(false) => Err(other("It is already running.")),
+                Some(false) => Err(other(say!("It is already running."))),
                 Some(true) => Ok(()),
             }
         })
@@ -703,5 +701,5 @@ impl Engine {
 }
 
 fn no_routine() -> EngineError {
-    other("This routine was removed.")
+    other(say!("This routine was removed."))
 }

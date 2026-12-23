@@ -1,6 +1,7 @@
 //! Finds AI apps that run on this computer, and tries out a new connection.
 
 use super::*;
+use crate::say::say;
 use crate::store::ApiModel;
 use serde_json::json;
 
@@ -64,7 +65,7 @@ pub async fn list_models(endpoint: &Endpoint) -> Result<Vec<ApiModel>, Problem> 
     let data = list["data"]
         .as_array()
         .or(list["models"].as_array())
-        .ok_or_else(|| Problem::new(ProblemKind::BadAnswer, "The address answered, but gave no list of models."))?;
+        .ok_or_else(|| Problem::new(ProblemKind::BadAnswer, say!("The address answered, but gave no list of models.")))?;
     Ok(data
         .iter()
         .filter_map(|m| {
@@ -101,8 +102,8 @@ pub struct TestReport {
 
 pub fn place_name(url: &Url) -> String {
     match site::place_of(url) {
-        Place::ThisComputer => "On this Mac".into(),
-        Place::HomeNetwork => "On your network".into(),
+        Place::ThisComputer => say!("On this Mac"),
+        Place::HomeNetwork => say!("On your network"),
         Place::Internet => url.host_str().unwrap_or_default().into(),
     }
 }
@@ -124,7 +125,7 @@ pub async fn test(endpoint: &Endpoint, model: Option<&str>) -> TestReport {
         Err(_) => {}
     }
     let Some(name) = model.map(str::to_owned).or_else(|| report.models.first().map(|m| m.id.clone())) else {
-        report.problem = Some(Problem::new(ProblemKind::ModelMissing, "The connection works, but there is no model yet. Add one in that app first."));
+        report.problem = Some(Problem::new(ProblemKind::ModelMissing, say!("The connection works, but there is no model yet. Add one in that app first.")));
         return report;
     };
     let mut tried =

@@ -10,6 +10,7 @@ use super::{Launch, claude, codex, display_name, opencode};
 use crate::broker::lock;
 use crate::chat::*;
 use crate::httpd::{self, Outgoing, Received, Server};
+use crate::say::say;
 use crate::tools::{self, ToolSet};
 use serde_json::{Value, json};
 use std::path::Path;
@@ -165,7 +166,7 @@ fn said_ok(path: &str, body: &Value) -> String {
 
 /// Starts the app against the pretend service and returns the tools it offered.
 pub async fn offered_tools(kind: AiKind, launch: &Launch) -> Result<Vec<String>, Problem> {
-    let failed = || Problem::new(ProblemKind::Other, "The check of the app could not be started.");
+    let failed = || Problem::new(ProblemKind::Other, say!("The check of the app could not be started."));
     let pretend = pretend().await.map_err(|_| failed())?;
     let base = format!("http://127.0.0.1:{}", pretend.server.port);
     let chat = nobody()?;
@@ -222,7 +223,8 @@ fn nobody() -> Result<Arc<crate::broker::ChatState>, Problem> {
     }
     let folder = std::env::temp_dir().join(format!("selancar-check-{}", crate::random_id(8)));
     let common = Arc::new(crate::common::Common::nowhere());
-    let store = crate::store::Store::open(folder.clone(), None).map_err(|_| Problem::new(ProblemKind::Other, "The check of the app could not be started."))?;
+    let store =
+        crate::store::Store::open(folder.clone(), None).map_err(|_| Problem::new(ProblemKind::Other, say!("The check of the app could not be started.")))?;
     let _ = std::fs::remove_dir_all(folder);
     let (events, _) = tokio::sync::mpsc::unbounded_channel();
     let connectors = crate::connectors::Hub::new(Arc::new(NoKeys), &common);
@@ -260,10 +262,10 @@ fn nobody() -> Result<Arc<crate::broker::ChatState>, Problem> {
 }
 
 async fn check_claude(launch: &Launch, base: &str, chat: Arc<crate::broker::ChatState>) -> Result<(), Problem> {
-    let server = super::mcp::ToolServer::start(chat).await.map_err(|_| Problem::new(ProblemKind::Other, "The browser tools could not be started."))?;
+    let server = super::mcp::ToolServer::start(chat).await.map_err(|_| Problem::new(ProblemKind::Other, say!("The browser tools could not be started.")))?;
     // Its own empty login folder and a made-up key, so the real login is not even near.
     let login = std::env::temp_dir().join(format!("selancar-check-{}", crate::random_id(8)));
-    std::fs::create_dir_all(&login).map_err(|_| Problem::new(ProblemKind::Other, "The check of the app could not be started."))?;
+    std::fs::create_dir_all(&login).map_err(|_| Problem::new(ProblemKind::Other, say!("The check of the app could not be started.")))?;
     let mut env = claude::environment(&server.secret, login.to_str());
     env.push(("ANTHROPIC_API_KEY".into(), "pretend".into()));
     env.push(("ANTHROPIC_BASE_URL".into(), base.into()));
@@ -308,7 +310,7 @@ async fn check_codex(launch: &Launch, base: &str) -> Result<(), Problem> {
 }
 
 async fn check_opencode(launch: &Launch, base: &str, chat: Arc<crate::broker::ChatState>) -> Result<(), Problem> {
-    let server = super::mcp::ToolServer::start(chat).await.map_err(|_| Problem::new(ProblemKind::Other, "The browser tools could not be started."))?;
+    let server = super::mcp::ToolServer::start(chat).await.map_err(|_| Problem::new(ProblemKind::Other, say!("The browser tools could not be started.")))?;
     let mut configuration = opencode::configuration(Some((&server.url(), &server.secret)), "Check.");
     configuration["providers"] = json!({"selancar-check": {"name": "check", "package": "@opencode/ai/providers/openai-compatible", "settings": {"baseURL": format!("{base}/v1"), "apiKey": "pretend"}, "models": {"check": {"name": "check"}}}});
     let allow = |pid| server.app.store(pid, std::sync::atomic::Ordering::SeqCst);

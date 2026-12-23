@@ -6,6 +6,7 @@
 
 use super::Secrets;
 use crate::apps::process::{self, Running};
+use crate::say::say;
 use crate::site::{self, Place};
 use crate::tools::{clip, visible};
 use serde_json::{Map, Value, json};
@@ -85,7 +86,7 @@ pub fn http(address: &str) -> Result<reqwest::Client> {
     if Url::parse(address).is_ok_and(|u| site::place_of(&u) != Place::Internet) {
         builder = builder.no_proxy();
     }
-    builder.build().map_err(|_| said("The network could not be started."))
+    builder.build().map_err(|_| said(say!("The network could not be started.")))
 }
 
 impl Client {
@@ -93,23 +94,23 @@ impl Client {
     pub async fn program(command: &str, args: &[String], secrets: &Secrets, folder: &Path) -> Result<Self> {
         let path = Path::new(command);
         let found = if path.is_absolute() { Some(path.to_path_buf()) } else { process::find_program(command) };
-        let program = found.ok_or_else(|| said(format!("The program {} was not found on this Mac.", clip(command, 80))))?;
+        let program = found.ok_or_else(|| said(say!("The program {name} was not found on this Mac.", name = clip(command, 80))))?;
         let mut env = process::environment();
         // Where AI apps keep their logins is not a connector's business.
         env.retain(|(name, _)| !matches!(name.as_str(), "CLAUDE_CONFIG_DIR" | "CODEX_HOME"));
         env.extend(secrets.env.iter().map(|(k, v)| (k.clone(), v.clone())));
         let running = process::start(&program, args, &env, folder).map_err(|p| said(p.text))?;
         let mut client = Self { link: Link::Program(Box::new(running)), version: NEW.into(), next: 1 };
-        timeout(START_TIME, client.greet_program()).await.unwrap_or_else(|_| Err(said("The program did not answer.")))?;
+        timeout(START_TIME, client.greet_program()).await.unwrap_or_else(|_| Err(said(say!("The program did not answer."))))?;
         Ok(client)
     }
 
     pub async fn web(address: &str, secrets: &Secrets, token: Option<String>) -> Result<Self> {
-        let url = Url::parse(address).map_err(|_| said("This is not a web address."))?;
+        let url = Url::parse(address).map_err(|_| said(say!("This is not a web address.")))?;
         let headers = secrets.headers.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
         let web = Web { http: http(address)?, url, headers, token, session: None };
         let mut client = Self { link: Link::Web(web), version: NEW.into(), next: 1 };
-        timeout(Duration::from_secs(40), client.greet_web()).await.unwrap_or_else(|_| Err(said("The server did not answer.")))?;
+        timeout(Duration::from_secs(40), client.greet_web()).await.unwrap_or_else(|_| Err(said(say!("The server did not answer."))))?;
         Ok(client)
     }
 
@@ -160,7 +161,7 @@ impl Client {
     fn agree(&mut self, hello: &Value) -> Result<()> {
         let version = hello["protocolVersion"].as_str().unwrap_or(OLD);
         if !OLD_ONES.contains(&version) {
-            return Err(said("The server speaks a version that Selancar does not know."));
+            return Err(said(say!("The server speaks a version that Selancar does not know.")));
         }
         self.version = version.into();
         Ok(())
@@ -212,7 +213,7 @@ impl Client {
         match answer {
             (_, Some(m)) if m["result"].is_object() => self.agree(&m["result"])?,
             (_, Some(m)) if m["error"].is_object() => return Err(refused(&m["error"])),
-            (status, _) => return Err(said(format!("No connector answers at this address (error {status})."))),
+            (status, _) => return Err(said(say!("No connector answers at this address (error {status}).", status))),
         }
         let version = self.version.clone();
         self.web_link().post(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"}), None, &version, &[]).await?;
@@ -238,7 +239,7 @@ impl Client {
         let old = !self.is_new();
         let running = self.program_link();
         loop {
-            let line = running.line().await.map_err(|p| said(p.text.replace("The AI app", "The program")))?;
+            let line = running.line().await.map_err(|p| said(p.text))?;
             // Some programs write other words between their messages.
             let Ok(message) = serde_json::from_str::<Value>(&line) else { continue };
             if message["method"].is_string() {
@@ -264,14 +265,14 @@ impl Client {
             Link::Web(web) => match web.post(&question, Some(id), &version, extra).await? {
                 (404, _) if web.session.is_some() => return Err(Fault::Lost),
                 (_, Some(message)) => outcome(message),
-                (status, None) => return Err(said(format!("The server answered with error {status}."))),
+                (status, None) => return Err(said(say!("The server answered with error {status}.", status))),
             },
         };
         let result = answer.map_err(|e| refused(&e))?;
         match result["resultType"].as_str() {
             None | Some("complete") => Ok(result),
             // It would need an answer of the person in the middle of a call.
-            Some(_) => Err(said("This tool asks for more than Selancar can pass on. Nothing more was done.")),
+            Some(_) => Err(said(say!("This tool asks for more than Selancar can pass on. Nothing more was done."))),
         }
     }
 
@@ -325,7 +326,7 @@ fn outcome(mut message: Value) -> Result<Value, Value> {
 
 fn refused(error: &Value) -> Fault {
     let text = clip(&visible(error["message"].as_str().unwrap_or_default()), 300);
-    said(if text.is_empty() { "The server refused without a reason.".into() } else { format!("The server said: {text}") })
+    said(if text.is_empty() { say!("The server refused without a reason.") } else { say!("The server said: {text}", text) })
 }
 
 fn refusal(message: &Value, id: &Value) -> Value {
@@ -425,13 +426,17 @@ impl Web {
     /// Sends one message. Gives the status and, when there is one, the answer to `id`.
     async fn post(&mut self, body: &Value, id: Option<u64>, version: &str, extra: &[(String, String)]) -> Result<(u16, Option<Value>)> {
         let request = self.request(body, version, extra);
-        let mut response =
-            request.send().await.map_err(|e| said(if e.is_connect() { "The server cannot be reached." } else { "The connection to the server broke." }))?;
+        let mut response = request
+            .send()
+            .await
+            .map_err(|e| said(if e.is_connect() { say!("The server cannot be reached.") } else { say!("The connection to the server broke.") }))?;
         let status = response.status().as_u16();
         let header = |name: &str| response.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_owned);
         if (300..400).contains(&status) {
-            let to = header("location").map(|l| format!(" It points to {}", clip(&visible(&l), 200))).unwrap_or_default();
-            return Err(said(format!("This address has moved.{to}")));
+            return Err(said(match header("location") {
+                Some(place) => say!("This address has moved. It points to {place}", place = clip(&visible(&place), 200)),
+                None => say!("This address has moved."),
+            }));
         }
         let challenge = header("www-authenticate").unwrap_or_default();
         if status == 401 || status == 403 && challenge.contains("insufficient_scope") {
@@ -450,11 +455,11 @@ impl Web {
         let streams = header("content-type").is_some_and(|t| t.starts_with("text/event-stream"));
         let mut data = Vec::new();
         let mut size = 0;
-        let broken = |_| said("The connection to the server broke.");
+        let broken = |_| said(say!("The connection to the server broke."));
         while let Some(chunk) = response.chunk().await.map_err(broken)? {
             size += chunk.len();
             if size > MAX_BODY {
-                return Err(said("The server sent more than Selancar reads."));
+                return Err(said(say!("The server sent more than Selancar reads.")));
             }
             data.extend_from_slice(&chunk);
             if !streams {

@@ -6,6 +6,7 @@
 
 use crate::actions::*;
 use crate::connectors::ConnectorTool;
+use crate::say::say;
 use crate::site::{self, Place};
 use crate::words;
 use serde::{Deserialize, Serialize};
@@ -371,7 +372,7 @@ impl Gate {
                 let fine = |from: &String| from == to || full(from) && full(to) || person.contains(to) && (from == OWN_FILES || person.contains(from));
                 self.grants.leave.contains(to) || rules.search_site.as_ref() == Some(to) || {
                     // Notes have a question of their own for each site, see `Need::Notes`.
-                    let counts = |from: &&String| *from != NOTES || to.starts_with("the connector ");
+                    let counts = |from: &&String| *from != NOTES || to.starts_with(crate::connectors::PLACE);
                     self.memory.private_sources.iter().filter(counts).all(fine)
                 }
             }
@@ -822,84 +823,90 @@ fn quoted(text: &str) -> String {
     format!("“{}”", text.chars().filter(|c| !c.is_control()).take(120).collect::<String>().trim())
 }
 
+/// The most serious one, which is what the question is about.
+pub fn main_need(needs: &[Need]) -> Option<&Need> {
+    needs.iter().max_by_key(|n| weight(n))
+}
+
 /// The question in plain words. Only the browser's own facts are used, and text of the page is quoted.
 pub fn question(action: Option<&BrowserAction>, facts: &Facts, needs: &[Need]) -> (String, Vec<String>) {
-    let title = needs
-        .iter()
-        .max_by_key(|n| weight(n))
+    let main = main_need(needs);
+    let title = main
         .map(|need| match need {
             Need::Important(kind, s) => match kind {
-                Important::Buy => format!("Buy or pay on {s}?"),
-                Important::Send => format!("Send something on {s}?"),
-                Important::Post => format!("Post something on {s}?"),
-                Important::Delete => format!("Delete something on {s}?"),
-                Important::SubmitPersonalData => format!("Send personal data to {s}?"),
-                Important::Upload => format!("Upload a file to {s}?"),
-                Important::Download => format!("Download a file from {s}?"),
-                Important::AccountSettings => format!("Change account settings on {s}?"),
-                Important::SignIn => format!("Sign in or change sign-in settings on {s}?"),
-                Important::DeleteAccount => format!("Delete the account on {s}?"),
-                Important::Unsure => format!("Do this on {s}? Selancar is not sure what it does."),
+                Important::Buy => say!("Buy or pay on {site}?", site = s),
+                Important::Send => say!("Send something on {site}?", site = s),
+                Important::Post => say!("Post something on {site}?", site = s),
+                Important::Delete => say!("Delete something on {site}?", site = s),
+                Important::SubmitPersonalData => say!("Send personal data to {site}?", site = s),
+                Important::Upload => say!("Upload a file to {site}?", site = s),
+                Important::Download => say!("Download a file from {site}?", site = s),
+                Important::AccountSettings => say!("Change account settings on {site}?", site = s),
+                Important::SignIn => say!("Sign in or change sign-in settings on {site}?", site = s),
+                Important::DeleteAccount => say!("Delete the account on {site}?", site = s),
+                Important::Unsure => say!("Do this on {site}? Selancar is not sure what it does.", site = s),
             },
             Need::Tool(tool) => {
                 let c = &tool.connector;
                 match tool.kind {
-                    Some(Important::Buy) => format!("Buy or pay with {c}?"),
-                    Some(Important::Send) => format!("Send something with {c}?"),
-                    Some(Important::Post) => format!("Post something with {c}?"),
-                    Some(Important::Delete) => format!("Delete something with {c}?"),
-                    Some(Important::SignIn) => format!("Sign in or give access with {c}?"),
-                    Some(Important::DeleteAccount) => format!("Delete an account with {c}?"),
-                    _ => format!("Let {c} do this?"),
+                    Some(Important::Buy) => say!("Buy or pay with {connector}?", connector = c),
+                    Some(Important::Send) => say!("Send something with {connector}?", connector = c),
+                    Some(Important::Post) => say!("Post something with {connector}?", connector = c),
+                    Some(Important::Delete) => say!("Delete something with {connector}?", connector = c),
+                    Some(Important::SignIn) => say!("Sign in or give access with {connector}?", connector = c),
+                    Some(Important::DeleteAccount) => say!("Delete an account with {connector}?", connector = c),
+                    _ => say!("Let {connector} do this?", connector = c),
                 }
             }
-            Need::Connector(c) => format!("Look something up with {c}?"),
-            Need::Leave(s) if s.starts_with("the connector ") => format!("Send this to {s}? This task has read private things from elsewhere."),
-            Need::Notes(s) => format!("Go on with {s}? This task has read your notes, and that site would get what AI types or opens there."),
-            Need::Save => "Save a file to Downloads?".into(),
-            Need::File(name) => format!("Read the file {}?", quoted(name)),
-            Need::Act(s) => format!("Press buttons and type on {s}?"),
-            Need::SignedIn(s) => format!("Use {s}, where you are signed in?"),
-            Need::Leave(s) => format!("Go on to {s}? This task has read private things, and that site is not part of it."),
-            Need::OwnNetwork(s) => format!("Open {s}, which is on this computer or your own network?"),
-            Need::AfterPage => "Change Selancar? This task has read a web page, which may have asked for it.".into(),
-            Need::History => "Search your history?".into(),
-            Need::Review => "Save this?".into(),
-            Need::Remove => "Remove or install this?".into(),
+            Need::Connector(c) => say!("Look something up with {connector}?", connector = c),
+            Need::Leave(s) if let Some(name) = s.strip_prefix(crate::connectors::PLACE) => {
+                say!("Send this to the connector {name}? This task has read private things from elsewhere.", name)
+            }
+            Need::Notes(s) => say!("Go on with {site}? This task has read your notes, and that site would get what AI types or opens there.", site = s),
+            Need::Save => say!("Save a file to Downloads?"),
+            Need::File(name) => say!("Read the file {file}?", file = quoted(name)),
+            Need::Act(s) => say!("Press buttons and type on {site}?", site = s),
+            Need::SignedIn(s) => say!("Use {site}, where you are signed in?", site = s),
+            Need::Leave(s) => say!("Go on to {site}? This task has read private things, and that site is not part of it.", site = s),
+            Need::OwnNetwork(s) => say!("Open {site}, which is on this computer or your own network?", site = s),
+            Need::AfterPage => say!("Change Selancar? This task has read a web page, which may have asked for it."),
+            Need::History => say!("Search your history?"),
+            Need::Review => say!("Save this?"),
+            Need::Remove => say!("Remove or install this?"),
             Need::Never(why) => why.clone(),
         })
         .unwrap_or_default();
 
     let mut details = Vec::new();
     let quote = quoted;
-    let name = |i: usize| {
-        facts.elements.get(i).map(|e| if e.label.trim().is_empty() { "a button without a name".into() } else { quote(&e.label) }).unwrap_or_default()
-    };
+    let name =
+        |i: usize| facts.elements.get(i).map(|e| if e.label.trim().is_empty() { say!("a button without a name") } else { quote(&e.label) }).unwrap_or_default();
     match action {
-        Some(BrowserAction::Click { .. }) => details.push(format!("Press {}", name(0))),
+        Some(BrowserAction::Click { .. }) => details.push(say!("Press {button}", button = name(0))),
         Some(BrowserAction::TypeText { text, submit, .. }) => {
-            details.push(format!("Type {} into {}{}", quote(text), name(0), if *submit { " and send it" } else { "" }));
+            let (text, field) = (quote(text), name(0));
+            details.push(if *submit { say!("Type {text} into {field} and send it", text, field) } else { say!("Type {text} into {field}", text, field) });
         }
         Some(BrowserAction::FillIn { fields, .. }) => {
             for (i, field) in fields.iter().enumerate() {
                 details.push(format!("{}: {}", name(i), quote(&field.text)));
             }
         }
-        Some(BrowserAction::Choose { option, .. }) => details.push(format!("Choose {} in {}", quote(option), name(0))),
-        Some(BrowserAction::Upload { name: file, .. }) => details.push(format!("File: {}", quote(file))),
+        Some(BrowserAction::Choose { option, .. }) => details.push(say!("Choose {option} in {field}", option = quote(option), field = name(0))),
+        Some(BrowserAction::Upload { name: file, .. }) => details.push(say!("File: {file}", file = quote(file))),
         Some(BrowserAction::OpenAddress { url, .. } | BrowserAction::SaveBookmark { url, .. }) => details.push(url.chars().take(300).collect()),
         Some(BrowserAction::SaveFile { name, text, .. }) => {
             details.push(quote(name));
-            details.push(format!("It begins with {}", quote(text)));
+            details.push(say!("It begins with {text}", text = quote(text)));
         }
-        Some(BrowserAction::ReadDownload { .. }) => details.push("From your Downloads. Its words go to the AI of this chat.".into()),
-        Some(BrowserAction::Search { query, .. } | BrowserAction::FindHistory { query }) => details.push(format!("Search for {}", quote(query))),
+        Some(BrowserAction::ReadDownload { .. }) => details.push(say!("From your Downloads. Its words go to the AI of this chat.")),
+        Some(BrowserAction::Search { query, .. } | BrowserAction::FindHistory { query }) => details.push(say!("Search for {query}", query = quote(query))),
         _ => {}
     }
     if let Some(form) = facts.elements.first().and_then(|e| e.form.as_ref()).filter(|_| needs.iter().any(|n| matches!(n, Need::Important(..)))) {
         let filled: Vec<_> = form.fields.iter().filter(|f| f.filled).map(|f| f.label.trim()).filter(|l| !l.is_empty()).take(12).collect();
         if !filled.is_empty() {
-            details.push(format!("The form holds: {}", filled.join(", ")));
+            details.push(say!("The form holds: {fields}", fields = filled.join(", ")));
         }
     }
     if let Some(setting) = &facts.setting {
@@ -907,14 +914,12 @@ pub fn question(action: Option<&BrowserAction>, facts: &Facts, needs: &[Need]) -
     }
     details.extend(facts.changes.iter().cloned());
     // The other reasons, so one yes never hides a second one.
-    for need in needs {
+    for need in needs.iter().filter(|n| Some(*n) != main) {
         match need {
-            Need::Leave(s) if !title.contains("not part of it") => details.push(format!("This task has read private things, and {s} is not part of it.")),
-            Need::Notes(s) if !title.contains("your notes") => {
-                details.push(format!("This task has read your notes, and {s} would get what AI types or opens there."))
-            }
-            Need::SignedIn(s) if !title.starts_with("Use ") => details.push(format!("You are signed in on {s}.")),
-            Need::OwnNetwork(s) if !title.starts_with("Open ") => details.push(format!("{s} is on this computer or your own network.")),
+            Need::Leave(s) => details.push(say!("This task has read private things, and {site} is not part of it.", site = s)),
+            Need::Notes(s) => details.push(say!("This task has read your notes, and {site} would get what AI types or opens there.", site = s)),
+            Need::SignedIn(s) => details.push(say!("You are signed in on {site}.", site = s)),
+            Need::OwnNetwork(s) => details.push(say!("{site} is on this computer or your own network.", site = s)),
             _ => {}
         }
     }
