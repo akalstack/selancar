@@ -207,10 +207,14 @@ public enum CommandBar {
 
     /// The bookmarks that fit, the best first. There can be thousands, so this runs beside the main thread.
     public static func bookmarks(for query: String, in all: [Bookmarks.Found], limit: Int = 10) -> [Bookmarks.Found] {
-        var seen: Set<URL> = []
+        var seen: Set<URL> = [], found: [Bookmarks.Found] = []
         // The same page can be in two folders. The bar lists it once.
-        return ranked(all, query: query) { [$0.bookmark.title, $0.folder, $0.bookmark.url?.shortAddress ?? ""] }.lazy.map(\.value)
-            .filter { $0.bookmark.url.map { seen.insert($0).inserted } ?? false }.prefix(limit).map { $0 }
+        let fits = ranked(all, query: query) { [$0.bookmark.title, $0.folder, $0.bookmark.url?.shortAddress ?? ""] }
+        for (value, _) in fits {
+            if found.count == limit { break }
+            if let url = value.bookmark.url, seen.insert(url).inserted { found.append(value) }
+        }
+        return found
     }
 
     private static func ranked<T>(
