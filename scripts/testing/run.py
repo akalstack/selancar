@@ -503,7 +503,10 @@ def fingerprint():
                 whole.update(f"{path}\0{os.access(full, os.X_OK)}\0{hashlib.sha256(file.read()).hexdigest()}\n".encode())
     rust = subprocess.run(["scripts/core.sh", "--version"], cwd=ROOT, capture_output=True, text=True).stdout
     macos = subprocess.run(["sw_vers"], capture_output=True, text=True).stdout
-    apps = [os.path.realpath(shutil.which(name) or "") for name in ("claude", "codex", "opencode")]
+    # In fixed folders, because PATH is another one in each terminal. The names behind the links carry the versions.
+    folders = [os.path.expanduser(folder) for folder in ("~/.local/bin", "~/.opencode/bin", "/opt/homebrew/bin", "/usr/local/bin")]
+    places = [os.path.join(folder, name) for folder in folders for name in ("claude", "codex", "opencode")]
+    apps = [f"{os.path.realpath(place)} {os.path.getmtime(place):.0f}" for place in places if os.path.exists(place)]
     whole.update("\n".join([swift_version()[0], rust, macos, os.uname().machine, *apps]).encode())
     return whole.hexdigest()[:32]
 

@@ -99,6 +99,27 @@ class Reading(unittest.TestCase):
         self.assertEqual(failure.again, 'make test ONLY="TabsAndSplitTests/a page moves"')
 
 
+class Remembering(unittest.TestCase):
+    def test_the_same_code_is_the_same_in_every_terminal(self):
+        known, path = run.fingerprint(), os.environ["PATH"]
+        try:
+            os.environ["PATH"] = ":".join(reversed([part for part in path.split(":") if "opencode" not in part]))
+            self.assertEqual(run.fingerprint(), known)
+        finally:
+            os.environ["PATH"] = path
+
+    def test_a_new_file_makes_it_other_code_and_words_do_not(self):
+        known = run.fingerprint()
+        for name, is_same in [("new.md", True), ("new.swift", False)]:
+            # At the top, where nothing builds or checks it meanwhile.
+            path = os.path.join(run.ROOT, f"fingerprint-{os.getpid()}-{name}")
+            try:
+                open(path, "w").close()
+                self.assertEqual(run.fingerprint() == known, is_same, name)
+            finally:
+                os.remove(path)
+
+
 class Programs(unittest.TestCase):
     def test_one_that_hangs_is_ended_with_all_it_started(self):
         with tempfile.NamedTemporaryFile() as log:
