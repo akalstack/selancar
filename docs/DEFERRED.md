@@ -22,7 +22,7 @@ Things that could not be finished without the owner, another device or a paid ac
 - [ ] A real signature for the app with Chromium. Only then can its pretend keychain go, see Stage 3. Until then saved passwords and cookies are not protected, so no real accounts in it
 
 ## Stage 4L
-- [ ] **Ask Apple to add Selancar to the browsers that may use Apple Passwords.** Do it early, because it only starts to work with a later macOS update. It is a public request in Apple's `password-manager-resources` project on GitHub, with the app's name, `com.akalstack.selancar` and the signing team, so it needs the owner's yes
+- [ ] **Ask Apple to add Selancar to the browsers that may use Apple Passwords.** Early, because it only starts to work with a later macOS update. It is a public request in Apple's `password-manager-resources` project on GitHub, with the app's name, `com.akalstack.selancar` and the signing team, and the owner said yes to it on 2026-12-23. It is sent as soon as there is a signed app with Chromium, by the chat that plans Selancar and not by a build thread
 - [ ] Passkeys from Apple Passwords. Apple's form asks for an organization's developer account, and the current certificate is in a person's name
 
 ## Stage 1
