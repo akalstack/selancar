@@ -56,7 +56,15 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 - With AI chat turned off, Ask AI is gone and only Open and Search remain.
 
 ### New tab
-- The logo, a short greeting, one large centered input with **Add tabs** and the choice of AI, up to three suggestions, and pinned Apps. No news, ads or lists of recent items; recent chats are in the chat history and the command bar.
+- The logo, a short greeting, one large centered input with **Add tabs** and the choice of AI, up to three suggestions, and pinned Apps. No news, ads or lists of recent items; recent chats are in the chat history and the command bar. The one exception is tasks that matter now:
+- **Tasks now:** a small row under the input, only while a task is working, needs an answer or has just finished. With no such task there is no row and no empty space. Decided on 2026-12-23.
+  - Each task shows its short name, its mark and the same words as elsewhere: Needs you, Working in the background, Done. Needs you comes first, then working, then done.
+  - It shows three at most, then "2 more", which opens the chat history. While the row shows, the suggestions step aside, so the page stays calm.
+  - A click goes to the task, with its tabs and chat. If its tabs are closed, its chat opens.
+  - A finished task leaves the row once it was opened, or after a day. It stays in the chat history.
+  - Routines appear only when they need an answer. Simple questions without tabs never appear.
+  - It shows tasks of the profile in view, from all its windows, and nothing from private windows. With AI chat off there is no row.
+  - It fades in and changes in place. The input never moves because of it.
 - **Quiet glow:** a soft blue light under the input. It grows a little with focus and typing, and moves down with the input when a message is sent. Chosen by the owner on 2026-12-22.
 - **Greeting:** the logo font (Plus Jakarta Sans, medium) in two tones: a quiet grey-blue "Good evening." and a brighter "Where to?", white to light blue in the dark theme and navy to blue in the light theme. Setup titles use the same font. Buttons, tabs, menus and chat text stay in the Mac's system font. The font ships inside the app with its license. Chosen by the owner on 2026-12-22.
 - Ready to type at once. The animation never delays typing.
@@ -112,7 +120,7 @@ Several tabs side by side in one window, such as a document beside a video, or s
 
 - Switching layouts keeps every tab, group and pin, and takes effect at once: tabs glide from the sidebar to the top and back.
 - Both tab layouts have the same features, including groups, pins, dragging and the Continue card.
-- **Address bar:** a faint background without a border at rest, a little brighter under the mouse. Open, it is a floating panel set apart by its shadow and a lighter surface, without a border (on dark pages only a faint white edge). The caret and the selected address are in the accent color. Only the bottom grows; size, position and text stay where they are. Return goes to the address, and no row looks chosen before an arrow key. The list shows open tabs and recent pages; commands appear when typed. "Not secure" and problems always show.
+- **Address bar:** a faint background without a border at rest, a little brighter under the mouse. Open, it is a floating panel set apart by its shadow and a lighter surface, without a border (on dark pages only a faint white edge). The caret and the selected address are in the accent color. Only the bottom grows; size, position and text stay where they are. Return goes to the address, and no row looks chosen before an arrow key. The list shows open tabs and recent pages; commands appear when typed. "Not secure" and problems always show. In the light theme the background at rest is only a touch darker than what is around it, never a heavy grey block.
 - **Language**, decided on 2026-12-23: English and Indonesian first, as in Ramu.
   - Everything Selancar says is in both: windows, menus, setup, notifications, the names VoiceOver reads, approval cards, ready skills and macros, and errors of the AI core. The website follows when it goes online.
   - Dates, numbers and sorting follow the region set in macOS.
@@ -139,6 +147,7 @@ A chat is one task. It belongs to the tab it started in and to the tabs AI opens
 - Tabs that AI opens form a group and share the same chat.
 - Closing a tab keeps its chat in history, where it can be opened again.
 - Other tabs are added to a chat with `@`.
+- **No separate list of tasks in the sidebar,** decided on 2026-12-23. A task lives with its tabs: one group, with its chat beside it and its mark on the group. A quick question stays a simple chat without a group. The new tab shows the tasks that matter now.
 
 **From chat to page**
 1. On Enter, the input glides from the center to the bottom and the transcript fills the tab.
@@ -308,7 +317,7 @@ AI can be off completely, or only in part. Every switch is on by default. The ch
 
 | Switch | What disappears when it is off |
 |---|---|
-| AI chat | The button at the top right, the side panel, Ask AI in the bar, recent chats, and AI items in menus and shortcuts |
+| AI chat | The button at the top right, the side panel, the tasks on the new tab, Ask AI in the bar, recent chats, and AI items in menus and shortcuts |
 | AI browsing | Navigating and acting on pages. Chat can still read the tabs it is given |
 | Writing help | Explain and rewrite for selected text |
 | Tidy tabs | The Tidy button and its command. Grouping by hand stays |
@@ -650,6 +659,7 @@ A short recording of the Duet animations you like will guide the final feel.
 - **App icon:** a layered macOS icon that uses the system's glass, and stays recognisable in default, dark, clear and tinted looks. Older macOS versions get a normal icon.
 - **In the app:** glass is for parts that float, such as the sidebar, command bar, AI panel and menus. The web page and long text stay on solid backgrounds, so they are easy to read.
 - **Sidebar:** glass both when it is fixed and when it slides out over the page. In the dark theme a near-black tint keeps it black, not grey. Tabs sit in front of the glass, never inside it, so they move smoothly. Chosen by the owner on 2026-12-22.
+- **Sidebar edge in the light theme:** no hard grey line. The change in tone and a very soft shadow separate it from the page. Increase Contrast brings a clear line back. Decided on 2026-12-23.
 - **Older macOS and Intel Macs:** use the standard blurred background, or a solid one in the lighter effects mode.
 - **Accessibility:** follow the Mac's Reduce Transparency and Increase Contrast settings.
 - **Smoothness first:** if glass makes an animation miss its frame rate target, that part uses a simpler background while it moves.
@@ -800,7 +810,7 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 **Pass when:** Claude Code and Codex complete a fixed set of browsing tasks, OpenCode and two different local apps work for chat, a local model that supports actions completes the simple tasks, and hostile test pages cannot trigger an important action or change Selancar without your approval, in Auto as well. With Full access, they cannot reach beyond the chosen sites, or pay. Every tool has a test for its permission and, where it applies, its Undo.
 
 ### Stage 3: Public Mac beta
-- Motion measured again on a calm Mac, and every movement brought to its target. Stage 0C measured 8 to 20 ms of main-thread work at the peak, and 41 ms in setup, while Chromium was building
+- Motion measured again on a calm Mac, and every movement brought to its target. Stage 0C measured 8 to 20 ms of main-thread work at the peak, and 41 ms in setup, while Chromium was building. The command bar, Settings and Library come first, and everything is measured again with Chromium as the engine
 - Signed and notarized downloads, automatic updates, website and contributor guide
 - Name and trademark check, and the contributor agreement ready
 - Import from Safari, Firefox, Arc and Dia
@@ -843,6 +853,12 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 - Replay for chats, routines and other AI apps
 
 **Pass when:** Claude Code in a terminal finishes a task in Selancar with the same cards, a program that was not connected gets nothing, hostile pages cannot use this way in, and no covered field can be read in a replay.
+
+### Stage 4H: Tasks on the new tab, and a softer light theme
+- The row of tasks that need an answer, are working or have just finished
+- The sidebar edge and the address bar in the light theme
+
+**Pass when:** the row is right with no task, one and ten tasks, also with several windows and profiles, the input never moves because of it, and pictures before and after show a softer light theme with text still at 4.5:1 and Increase Contrast still clear.
 
 ### Stage 5: Phone app
 Starts after version 1.0 for Mac.
