@@ -169,7 +169,7 @@ Decided on 2026-12-23. Music, a video or a call in another tab can be controlled
 - **Floating video** has the same buttons and look, and its picture is then not shown a second time in the player.
 - **The Mac's own controls:** the media keys, headphones and Control Center control the same thing.
 - **Private windows** show it only in their own window, and keep the name out of the Mac's own controls. Tabs AI opened are muted and never appear in it.
-- **Look:** the played part of the position is a fine wave that rolls while it plays and turns flat when paused. A soft glow takes its color from the cover, kept weak enough that text stays easy to read. Everything else follows the sidebar.
+- **Look:** the position is one slim plain bar in the text color, without a knob or a wave. It grows a little when the pointer is on it. A soft glow takes its color from the cover, kept weak enough that text stays easy to read. Everything else follows the sidebar.
 
 ### Switching profiles
 Decided on 2026-12-23. Work and personal use stay apart, and going from one to the other takes one move. This replaces the earlier choice of one window for each profile.
@@ -934,7 +934,7 @@ This is the main thing that should make Selancar feel special.
 | Small window to tab | It glides into the main window, and the new tab lights up briefly |
 | Translate a page | The words in view fade to the new language in place. Nothing scrolls or jumps |
 | Floating video | The video glides from its place in the page to the corner, and back into its place |
-| Media player | It rises from the bottom of the sidebar and folds away again. It opens upward from its small line. The wave rolls only while the player is open and in view, and turns flat when paused |
+| Media player | It rises from the bottom of the sidebar and folds away again. It opens upward from its small line. The position bar grows under the pointer without moving anything around it |
 | Draft preview | The card grows from the chat's line, and folds into "Sent" when it is done |
 | Result card | It fades in at its full size, and values change in place |
 | Buy card | It grows from the chat's line, and folds into what was bought and the total |
