@@ -91,7 +91,10 @@ private struct ChatScroll: View {
     private func arrival(of entry: ChatEntry) -> AnyTransition {
         if motion.effects == .reduced { return .opacity }
         if entry.isQuestion { return .offset(y: 12).combined(with: .opacity) }
-        return .opacity.animation(.easeOut(duration: 0.16).delay(0.12))
+        // What leaves, such as a card that was answered, is gone before the next line takes its place.
+        return .asymmetric(
+            insertion: .opacity.animation(.easeOut(duration: 0.16).delay(0.12)),
+            removal: .opacity.animation(.easeOut(duration: 0.1)))
     }
 
     private func isGrowing(_ entry: ChatEntry) -> Bool { chat.isRunning && entry.id == chat.entries.last?.id }
