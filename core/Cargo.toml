@@ -2,7 +2,8 @@
 name = "selancar-ai"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.89"
+# Rust before 1.98 makes build helpers that macOS 27 refuses to load: rust-lang/rust#157750
+rust-version = "1.98"
 license = "GPL-3.0-only"
 publish = false
 description = "The AI core of Selancar: chats, connections, browser actions and the permission gate"

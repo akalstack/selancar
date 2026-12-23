@@ -14,7 +14,7 @@ Very welcome now:
 
 You need a Mac with Apple silicon, macOS 14 or later, Xcode with Swift 6.2 or later, and Rust.
 
-1. Install Rust once from [rustup.rs](https://rustup.rs)
+1. Install Rust 1.98 or later once from [rustup.rs](https://rustup.rs). `rustup update` brings an older one up to date
 2. `git clone https://github.com/akalstack/selancar.git && cd selancar`
 3. `make dev`
 

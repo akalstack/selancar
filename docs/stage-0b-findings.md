@@ -17,7 +17,7 @@ Finished on 2026-12-23 for Apple silicon. Intel is [put off by the owner](DEFERR
 
 **What the go depends on:**
 1. **A build machine with at least 32 GB of memory.** This Mac can make test builds only. Chromium brings a new version every two weeks, so this is needed before anybody outside uses it.
-2. **A real signature**, so that the pretend keychain can go. Until then no real accounts.
+2. ~~**A real signature**, so that the pretend keychain can go.~~ Done in [Stage 4L](stage-4l-findings.md).
 3. **The [known gaps](#known-gaps) are closed**, before Chromium becomes the default engine. Until then WebKit stays the default.
 
 **All speed numbers here come from a less optimized test build**, without link-time optimization and speed profiles. They show that Swift and Chromium fit together, not how fast Selancar will be. A released version should be faster, never compare these with Chrome.
@@ -198,7 +198,7 @@ Other:
 - Dragging a link to the edge for split view works with WebKit only
 - Chromium still loads parts of Google's own features, such as its AI assistant extension. Stage 1 should turn off what Selancar does not use
 - Chromium's timer for Memory Saver was not seen running out, see [Sleeping tabs](#sleeping-tabs)
-- The app uses a pretend keychain (`--use-mock-keychain`) until it is signed. Saved passwords and cookies are therefore not protected yet. **This must go before anybody uses it with real accounts**
+- ~~The app uses a pretend keychain until it is signed.~~ Gone with [Stage 4L](stage-4l-findings.md)
 
 ### How to close them
 **Read** in the source of Chromium 160, none of it tried. Paths start at Chromium's `src/`. "Our window" is `SelancarWindow` in `chromium/selancar/bridge/browser_window.cc`. Every new call also needs a line in `selancar_bridge.h` and a new number there.
@@ -220,4 +220,3 @@ Other:
 | Extensions screen | `chrome://extensions` is a page and shows everything. For our own screen: `extensions::ExtensionRegistrar` with `EnableExtension`, `DisableExtension` and `UninstallExtension` | Installing from the store asks through `ExtensionInstallPrompt::GetDefaultShowDialogCallback`. That is the place for a hook to our card |
 | Sites that stay awake | The setting `performance_manager::user_tuning::prefs::kTabDiscardingExceptionsWithTime` | The list counts for the timer and for low memory |
 | Deleting pages from the history | `history::HistoryService::DeleteURLs` and `ExpireHistoryBetween` | Ours stays the one that is shown |
-| Pretend keychain | Remove `--use-mock-keychain` in `Sources/SelancarChromium/ChromiumEngine.swift` | Only with a real signature. Without one macOS asks again after every build. Cookies and passwords saved before cannot be read afterwards |

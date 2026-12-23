@@ -276,6 +276,7 @@ The chat reads as an answer first. The steps behind it stay out of the way until
 
 **One status line**
 - Thinking, reading, acting and writing use the same line in the same place. The words change; the line never disappears and comes back.
+- **Its place is fixed, just above the input,** and not in the text. It does not travel with the answer. The live picture of a task sits above it.
 - The logo's two drops circle beside it while AI works, and settle into the S when it is done.
 - It says what is really happening, such as "Reading 3 pages". After 10 seconds it also shows the time. No invented percentages.
 
@@ -297,11 +298,17 @@ The chat reads as an answer first. The steps behind it stay out of the way until
 - Important actions that were done: bought, sent, posted, submitted, deleted, downloaded
 - A problem that changed or stopped the result. A step that failed and then worked stays quietly inside its group.
 
+**A calm answer**, decided by the owner on 2026-12-23. What is being read never moves by itself.
+- **One movement at the start:** after sending, the question glides near the top once, with free space below it. The answer fills that space downward from a fixed first line.
+- **No scrolling by itself.** When the text goes past the bottom, a small arrow button appears. After pressing it, the view keeps up with the newest text, in calm steps of about half a page and never line by line, until the person scrolls.
+- **Steps fold before the answer begins,** and never above a text that is being read. When something above must change its height, the lines in view stay where they are.
+- **A quiet end:** the place for the copy button and other ways on is kept from the start, so they only fade in. The free space stays until the next message.
+- **A question or approval** that is out of view shows as **Needs you** in the status line, and a click goes there. When the person is at the newest text, it comes into view once.
+
 **Text appearing**
-- New words fade in softly in small groups, at an even pace, even when they arrive in bursts. No letter-by-letter typing.
+- New text fades in softly line by line, at an even pace, even when it arrives in bursts. No letter-by-letter typing.
 - The text on screen is never more than 0.3 seconds behind what has arrived, and all of it shows at once when the answer is complete.
 - Only the opacity of new words changes. Lines already shown never move, and unfinished formatting is never shown as raw symbols. Tables and code appear row by row.
-- The view stays at the newest text only if the person is already at the bottom. Otherwise a small button offers to go there.
 - Text can be selected and copied while it is still being written.
 - With Reduce Motion, text appears without fading. A chat that is out of view does no animation and is up to date when opened.
 
@@ -769,7 +776,7 @@ This is the main thing that should make Selancar feel special.
 | Focus the address bar | It expands into the command bar |
 | Drag a tab | It follows the pointer exactly and keeps its speed when released |
 | AI is working | The two drops circle beside one status line that changes in place, then settle into the S |
-| AI is answering | New words fade in at an even pace, and nothing already on screen moves |
+| AI is answering | The question glides near the top once. Then new lines fade in below it at an even pace, and nothing already on screen moves |
 | Open a group of steps | The list appears at its full height with a short fade, so text does not slide around |
 | Watching the AI | The view glides to the AI's tab and scrolls with it, and stops at once when the person scrolls |
 | A task starts, ends or needs an answer | The AI button changes in place. The number and **Needs you** slide out beside the drops, and nothing else moves |
@@ -784,6 +791,28 @@ This is the main thing that should make Selancar feel special.
 | Buy card | It grows from the chat's line, and folds into what was bought and the total |
 | Sign in for AI | The filled field gets a short soft highlight |
 | AI is browsing | Its own pointer glides to each target, and the target highlights before the click |
+
+**Switching**, decided on 2026-12-23 after the owner saw odd movement between a page, a task's tab and its chat.
+
+Going to something that is already open is not opening it. It shows at once, finished, the way it was left. Only the highlight in the tab list glides.
+
+| From and to | What happens |
+|---|---|
+| Tab to tab, both with the same chat beside them | Only the page changes. The chat is not touched: same place, same scroll position, no fade |
+| Tab to tab, each with its own chat | Page and chat change together in one step. The panel itself does not move |
+| A tab with the panel to one without, and back | The panel is there or not, in the same step as the page. It does not slide |
+| A page with its chat to the chat in full, by choosing a tab | At once, at the same place in the chat |
+| The same by the button that makes the chat larger or smaller | The chat moves as one thing from its place to the new one. The text is laid out once, and the line being read stays in view |
+| The person opens or closes the panel | It slides, like the sidebar |
+| Window to window, or back from another app | Nothing moves |
+
+- **One step:** page, chat, address bar, tab list and input never change one after the other, and no old or empty content flashes in between.
+- **Fast switching** through many tabs shows only the last one. Nothing queues up.
+- What was typed, selected or scrolled stays with its tab and chat.
+
+**Small windows and menus**
+- They open at the size of their content, up to most of the window, and then scroll. Text is never cut through the middle, and a soft edge shows that there is more.
+- Nothing shines through or shows below the input, and no button covers words that are being read.
 
 **Rules**
 - Every animation can be interrupted and reversed from where it is.
@@ -1011,11 +1040,20 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 ### Stage 4H: Tasks on the right, and a softer light theme
 - The AI button that shows running tasks, and the panel with the list and the chats
 - Sent messages and chosen answers that move into the chat
+- An answer that stays in place while it is written, with the status line fixed above the input
 - A task's chat with a live picture that grows into the page, its tabs, dragging a tab to AI and back, and AI's tabs muted from the start
 - The sidebar edge and the address bar in the light theme
 - Switching profiles in the same window, by swipe, shortcut or letter, with the tint, the dot, and opening links and sites in another profile
 
-**Pass when:** the button and the list are right with no task, one and ten tasks, also with several windows and profiles, with tabs on top and with a hidden sidebar, the tab list never changes because of a task, every drag can be canceled and also done by keyboard, no tab AI opened is missing from its task, an answer moves into the chat as one thing, the live picture adds no measurable load while hidden and opens the right page, no tab opened by AI makes a sound by itself, and pictures before and after show a softer light theme with text still at 4.5:1 and Increase Contrast still clear. Switching profiles keeps every tab, typed text and running task as it was, a shortcut shows the other profile within 100 ms, a swipe can turn back at any point, no cookie, chat or history crosses over, and no page or AI can open something in another profile by itself.
+**Pass when:** the button and the list are right with no task, one and ten tasks, also with several windows and profiles, with tabs on top and with a hidden sidebar, the tab list never changes because of a task, every drag can be canceled and also done by keyboard, no tab AI opened is missing from its task, an answer moves into the chat as one thing, while AI writes no line already shown moves by even a point, from the first word to the copy button, also with steps, tables, code and a narrow panel, the live picture adds no measurable load while hidden and opens the right page, no tab opened by AI makes a sound by itself, and pictures before and after show a softer light theme with text still at 4.5:1 and Increase Contrast still clear. Switching profiles keeps every tab, typed text and running task as it was, a shortcut shows the other profile within 100 ms, a swipe can turn back at any point, no cookie, chat or history crosses over, and no page or AI can open something in another profile by itself.
+
+### Stage 4N: Switching, and nothing cut off
+Starts after Stage 4H, and before new surfaces are added in Stage 4I where possible.
+
+- Every switch in the table of section 4, looked at in films and fixed
+- Every small window, menu and list looked at with short, long and very long content
+
+**Pass when:** each switch is right from the first frame in recorded films, by click, keyboard and AI, with tabs in the sidebar and on top, in one and two windows, also when done ten times quickly; the same chat does not move by a point between two tabs that share it; and no text is cut or covered at 760 by 480 points, at a large size, and with long names in English and Indonesian.
 
 ### Stage 4I: Peek, small windows, translation, video and draft preview
 - The five features as in section 2, each with its motion from section 4

@@ -26,7 +26,8 @@ final class PretendAI {
     let api: String
     let pages: URL
 
-    private init() {
+    /// One of its own is for a test that leaves questions behind. They would use up what the next test prepared.
+    init() {
         let folder = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Tools/demo").standardized
         api = Self.start(folder.appending(path: "pretend_ai.py"))
         pages = URL(string: Self.start(folder.appending(path: "server.py")))!

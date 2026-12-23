@@ -30,6 +30,11 @@ enum LaunchOptions {
     /// A folder with made-up browsers, such as Tools/demo/browsers.py makes. The real ones are not looked at then.
     static let browsersFolder = value(after: "--browsers").map { URL(filePath: $0, directoryHint: .isDirectory) }
 
+    /// Only the person's own data is worth a key in the real Keychain. One check looks at exactly that.
+    static var usesPretendKeychain: Bool {
+        (usesScratch || dataFolder != nil || AppFolders.isTestBuild) && !has("--real-keychain")
+    }
+
     private static var isMeasuring: Bool {
         ["--bench", "--steps", "--check-engine", "--watch-memory-saver", "--time-start"].contains(where: has)
     }

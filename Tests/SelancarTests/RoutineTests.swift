@@ -22,6 +22,7 @@ extension AppTests {
 
         /// What waits for the core used to reach for a window that was gone.
         @Test func `a window may close at any moment after a question`() async throws {
+            let ai = PretendAI()
             for wait in [0, 1, 5, 20, 60, 150] {
                 weak var gone: ShellModel?
                 do {
