@@ -17,6 +17,13 @@ protocol ShellStage: AnyObject {
     func removeMention()
     /// At the end of what is typed, as if the person had typed it.
     func insert(_ text: String)
+    /// Something new comes into the chat, and what is in view now glides away.
+    func willSend()
+    /// The words in the input are sent, and travel into the chat.
+    func sendTyped(_ text: String)
+    /// The person chose this answer in a card.
+    /// - Parameter place: Of its button, in the chat.
+    func sendChosen(_ text: String, from place: CGRect, entry: Int)
     /// Whether text in the transcript is selected, or being selected.
     var isSelectingTranscript: Bool { get }
     /// Someone could see the window.
@@ -202,10 +209,20 @@ final class ShellModel {
     let taskSearch = TaskSearch()
     /// The task in the list that the pointer rests on.
     var hoveredTask: ChatID?
-    /// Room above the input for the live picture. Set by the stage.
-    var pictureHeight: CGFloat = 0
-    /// What the transcript keeps clear of.
-    var bottomHeight: CGFloat { inputHeight + pictureHeight }
+    /// What the transcript keeps clear of at its bottom: the input, the status line and the live picture. Set by the stage.
+    var bottomHeight: CGFloat = 0
+    /// How each chat is read in this window.
+    @ObservationIgnored private var readings: [ChatID: Reading] = [:]
+    /// Messages on their way into the chat.
+    let flights = Flights()
+
+    func reading(of chat: ChatModel) -> Reading {
+        if let known = readings[chat.id], known.chat === chat { return known }
+        let new = Reading(chat: chat, motion: motion)
+        readings[chat.id] = new
+        return new
+    }
+    func forgetReading(of chat: ChatID?) { if let chat { readings[chat] = nil } else { readings = [:] } }
 
     func layout(in window: CGSize) -> ShellLayout {
         ShellLayout(
@@ -380,7 +397,7 @@ final class ShellModel {
         AttentionGuard(
             hasDraft: !(input?.text.isEmpty ?? true) || bar.isOpen,
             isSelectingText: stage?.isSelectingTranscript ?? false,
-            isScrolledBack: view == .chat && chat?.isScrolledBack == true
+            isScrolledBack: view == .chat && chat.map { reading(of: $0).isScrolledBack } == true
         ).allowsSwitch
     }
 
@@ -550,6 +567,9 @@ final class ShellModel {
         question.fullAccess = input.fullAccessSites
         question.connectors = input.connectors
         question.sites = sites
+        // What was typed goes into the chat as one thing. What a button asks only appears there.
+        stage?.willSend()
+        if input.text.trimmingCharacters(in: .whitespacesAndNewlines) == text { stage?.sendTyped(text) }
         input.clear()
         if view == .page, panel != .page { return askTask(question) }
         if view == .start {

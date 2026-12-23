@@ -215,7 +215,6 @@ final class CoreChats {
             if let tab { controller.attach(tab, to: id) }
             transcripts[id] = Transcript()
         }
-        controller.models[id]?.isScrolledBack = false
         let isRunning = transcripts[id]?.isWorking == true
         if isRunning, transcripts[id]?.question != nil {
             // Words instead of a yes: not like this, but in another way.

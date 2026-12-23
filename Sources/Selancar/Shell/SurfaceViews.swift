@@ -23,7 +23,15 @@ final class HostView<Content: View>: NSHostingView<Content> {
         isCatchingUp = false
         WorkCount.laidOut(name)
         super.layout()
+        // What scrolled to a place that was not built yet needs another look, before anything is drawn.
+        var looks = 0
+        while laidOut?() == true, looks < 4 {
+            looks += 1
+            super.layout()
+        }
     }
+    /// Everything in it has its new place, and nothing of it was drawn yet. True lays it out once more.
+    var laidOut: (() -> Bool)?
 
     /// It only carries what SwiftUI drew. A group without a name around every part is one more thing to step into.
     override func isAccessibilityElement() -> Bool { false }

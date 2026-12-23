@@ -1,51 +1,103 @@
 import SelancarCore
 import SwiftUI
 
-/// The one line that says what is happening. Its words change and the line stays. While steps run, it is the
-/// headline of their group, so the mark that said "Thinking" becomes the first step in the same place.
-struct StatusLine: View {
+/// What stands above the input and never moves with the text: the messages that wait, and the one line that says what is
+/// happening. Its words change and the line stays. The drops circle while AI works, and settle there.
+struct ChatStatus: View {
+    let shell: ShellModel
+    let chats: ChatController
+
+    static let line: CGFloat = 32
+    private static let message: CGFloat = 41
+
+    static func height(_ chat: ChatModel?) -> CGFloat {
+        guard let chat else { return 0 }
+        return line + (chat.waiting.isEmpty ? 0 : CGFloat(min(chat.waiting.count, 2)) * message)
+    }
+
+    var body: some View {
+        let _ = WorkCount.built("ChatStatus")
+        if let chat = shell.shownChat {
+            VStack(alignment: .trailing, spacing: 0) {
+                ForEach(Array(chat.waiting.suffix(2).enumerated()), id: \.offset) { _, text in
+                    WaitingMessage(text: text, key: FlightKey(chat: chat.id, entry: nil), flights: shell.flights)
+                        .frame(height: Self.message, alignment: .top)
+                }
+                StatusLine(shell: shell, chats: chats, chat: chat, reading: shell.reading(of: chat)).frame(height: Self.line)
+            }
+            .frame(maxHeight: .infinity, alignment: .bottom)
+        }
+    }
+}
+
+/// Sent while AI works, and read at its next step or when it is done.
+private struct WaitingMessage: View {
+    let text: String
+    let key: FlightKey
+    let flights: Flights
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("Sent next").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+            BubbleText(text: text).lineLimit(1).landing(key, text, flights)
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct StatusLine: View {
     let shell: ShellModel
     let chats: ChatController
     let chat: ChatModel
+    let reading: Reading
     @Environment(MotionSettings.self) private var motion
 
     var body: some View {
         let _ = WorkCount.built("StatusLine")
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 9) {
+        HStack(spacing: 9) {
+            ZStack {
                 if chat.needsAnswer {
-                    Circle().fill(Theme.accent).frame(width: 8, height: 8).frame(width: 18, height: 18).transition(.opacity)
+                    Circle().fill(Theme.accent).frame(width: 8, height: 8).transition(.opacity)
                 } else {
-                    LogoView(motion: chat.isRunning ? .working : .still).frame(width: 18, height: 18).transition(.opacity)
+                    LogoView(motion: chat.isRunning ? .working : .still).transition(.opacity)
                 }
-                if let entry = chat.liveSteps, case .work(let steps) = entry.content {
-                    FoldButton(isOpen: isOpen(entry), label: words) {
-                        toggle(entry)
-                    } content: {
-                        SiteIcons(sites: steps.sites, store: shell.store)
-                        text
-                    }
-                } else if chat.isRunning {
-                    text
-                } else if chat.entries.contains(where: \.isAnswer) {
-                    IconButton(symbol: "square.on.square", label: "Copy the answer", size: 24, iconSize: 11, reach: 0) {
-                        chats.copyAnswer(of: chat.id)
-                    }
-                    if chats.replaces[chat.id] != nil, chat.entries.last?.isAnswer == true {
-                        ChoiceButton(title: "Replace the text", isMain: false) { shell.replaceSelection(in: chat.id) }
-                    }
+            }
+            .frame(width: 18, height: 18)
+            .animation(motion.fade, value: chat.needsAnswer)
+            if chat.needsAnswer {
+                Button {
+                    reading.goToRequest()
+                } label: {
+                    text.foregroundStyle(Theme.accent).contentShape(Rectangle())
                 }
-                Spacer(minLength: 0)
-                AgentButtons(shell: shell, chats: chats, chat: chat)
+                .buttonStyle(PressStyle(scale: 0.985))
+                .help("Go to the question")
+                .accessibilityHint("Goes to the question")
+            } else if let entry = chat.liveSteps, case .work(let steps) = entry.content {
+                FoldButton(isOpen: chat.folds.isOpen("group \(entry.id)"), label: words) {
+                    toggle(entry)
+                } content: {
+                    SiteIcons(sites: steps.sites, store: shell.store)
+                    text.foregroundStyle(Theme.quiet)
+                }
+            } else if chat.isRunning {
+                text.foregroundStyle(Theme.quiet)
             }
-            .frame(minHeight: 24)
-            if let entry = chat.liveSteps, case .work(let steps) = entry.content, isOpen(entry) {
-                StepList(shell: shell, chats: chats, chat: chat, group: entry.id, steps: steps)
+            Spacer(minLength: 0)
+            AgentButtons(shell: shell, chats: chats, chat: chat)
+            // Beside the text and never over it.
+            ZStack {
+                if reading.hasMore {
+                    IconButton(
+                        symbol: "arrow.down", label: chat.isRunning ? "Follow the newest text" : "Go to the newest message",
+                        size: 26, iconSize: 11, reach: 0
+                    ) { reading.goToNewest() }
+                    .transition(.opacity)
+                }
             }
+            .animation(motion.fade, value: reading.hasMore)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(motion.fade, value: chat.status)
-        .animation(motion.fade, value: chat.needsAnswer)
     }
 
     private var words: String { chat.status ?? "" }
@@ -55,21 +107,37 @@ struct StatusLine: View {
         TimelineView(.periodic(from: chat.startedAt, by: 1)) { time in
             let seconds = Int(time.date.timeIntervalSince(chat.startedAt))
             Text(seconds >= 10 && !chat.needsAnswer ? "\(words)  ·  \(StepGroup.duration(seconds))" : words)
-                .font(.system(size: 13)).monospacedDigit().foregroundStyle(Theme.quiet).lineLimit(1)
+                .font(.system(size: 13)).monospacedDigit().lineLimit(1)
         }
         // New words take the place at once and only fade in. Two texts over each other cannot be read.
+        .modifier(FadesIn())
         .id(words)
-        .transition(.asymmetric(insertion: .opacity, removal: .identity))
         .accessibilityLabel(words)
         .accessibilityAddTraits(.updatesFrequently)
     }
 
-    private func isOpen(_ entry: ChatEntry) -> Bool { chat.folds.isOpen("group \(entry.id)") }
     private func toggle(_ entry: ChatEntry) { withAnimation(motion.morph(.entry)) { chat.folds.toggle("group \(entry.id)") } }
 }
 
-extension ChatEntry {
-    var isAnswer: Bool { if case .answer = content { true } else { false } }
+/// Fades in when it appears, and leaves at once.
+private struct FadesIn: ViewModifier {
+    @Environment(MotionSettings.self) private var motion
+    @State private var isIn = false
+
+    func body(content: Content) -> some View {
+        content.opacity(isIn ? 1 : 0).onAppear { withAnimation(motion.fade) { isIn = true } }
+    }
+}
+
+/// The other way round, for what is no longer there.
+private struct FadesOut: ViewModifier {
+    @Environment(MotionSettings.self) private var motion
+    @State private var isOut = false
+
+    func body(content: Content) -> some View {
+        content.opacity(isOut ? 0 : 1).onAppear { withAnimation(motion.fade) { isOut = true } }
+            .allowsHitTesting(false).accessibilityHidden(true)
+    }
 }
 
 /// Steps that are over: one line that sums them up and opens into them.
@@ -325,9 +393,33 @@ private struct MoreButton: View {
 /// A question, or an approval before something important. The task waits.
 struct RequestCard: View {
     let request: ChatRequest
-    let answer: (String) -> Void
+    let flights: Flights
+    let key: FlightKey
+    /// With the place of the button, in the chat.
+    let answer: (String, CGRect) -> Void
+    @State private var places: [Int: CGRect] = [:]
 
     var body: some View {
+        if request.kind == .question, let answer = request.answer {
+            // The question stays, and the answer is a message of the person.
+            VStack(alignment: .trailing, spacing: TurnLayout.spacing) {
+                card(answer: answer)
+                    .overlay(alignment: .top) {
+                        // Only when somebody saw it asked: the card and the other choices fade, and nothing below moves.
+                        if !places.isEmpty {
+                            card(answer: nil, without: answer).fixedSize(horizontal: false, vertical: true).modifier(FadesOut())
+                        }
+                    }
+                BubbleText(text: answer).landing(key, answer, flights).padding(.leading, BubbleText.room)
+                    .accessibilityLabel("You answered: \(answer)")
+            }
+        } else {
+            card(answer: request.answer)
+        }
+    }
+
+    /// - Parameter chosen: On its way out of the card already, together with the question, which stays.
+    private func card(answer: String?, without chosen: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(request.text).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink)
@@ -336,32 +428,41 @@ struct RequestCard: View {
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
-            if let answer = request.answer {
+            .opacity(chosen == nil ? 1 : 0)
+            if answer == nil {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { options(without: chosen) }
+                    VStack(alignment: .leading, spacing: 8) { options(without: chosen) }
+                }
+            } else if request.kind == .approval, let answer {
                 Label(answer, systemImage: "checkmark").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accent)
                     .accessibilityLabel("You answered: \(answer)")
-            } else {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { options }
-                    VStack(alignment: .leading, spacing: 8) { options }
-                }
             }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.accent.opacity(request.answer == nil ? 0.08 : 0))
+            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.accent.opacity(answer == nil ? 0.08 : 0))
         )
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.hairline))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(request.text)
     }
 
-    private var options: some View {
+    private func options(without chosen: String?) -> some View {
         ForEach(Array(request.options.enumerated()), id: \.offset) { index, option in
             // For a question every option is as good. An approval has one that goes ahead.
-            ChoiceButton(title: option, isMain: request.kind == .approval && index == 0) { answer(option) }
-                // For somebody who gets here with Tab and has not heard what it is about.
-                .accessibilityHint(request.detail.isEmpty ? request.text : "\(request.text) \(request.detail)")
+            ChoiceButton(title: option, isMain: request.kind == .approval && index == 0, isMessage: request.kind == .question) {
+                answer(option, places[index] ?? .zero)
+            }
+            .opacity(option == chosen ? 0 : 1)
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .named("chat"))
+            } action: {
+                places[index] = $0
+            }
+            // For somebody who gets here with Tab and has not heard what it is about.
+            .accessibilityHint(request.detail.isEmpty ? request.text : "\(request.text) \(request.detail)")
         }
     }
 }
@@ -369,12 +470,15 @@ struct RequestCard: View {
 struct ChoiceButton: View {
     let title: String
     let isMain: Bool
+    /// It becomes a message of the person, so it is written like one.
+    var isMessage = false
     let action: () -> Void
     @State private var isHovering = false
 
     var body: some View {
         Button(action: action) {
-            Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(isMain ? Theme.onAccent : Theme.ink)
+            Text(title).font(.system(size: isMessage ? 14 : 13, weight: isMessage ? .regular : .medium))
+                .foregroundStyle(isMain ? Theme.onAccent : Theme.ink)
                 .padding(.horizontal, 12).frame(height: 28)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous).fill(

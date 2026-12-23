@@ -27,120 +27,171 @@ private struct ChatScroll: View {
     let shell: ShellModel
     let chats: ChatController
     let chat: ChatModel
-    @Environment(MotionSettings.self) private var motion
-    private static let end = "end"
 
     var body: some View {
         let _ = WorkCount.built("ChatScroll")
+        let reading = shell.reading(of: chat)
         GeometryReader { area in
-            let height = area.size.height
             ScrollViewReader { scroll in
                 ScrollView(.vertical) {
-                    let lastQuestion = chat.entries.last(where: \.isQuestion)?.id
-                    LazyVStack(alignment: .leading, spacing: 18) {
-                        ForEach(chat.entries) { entry in
-                            EntryView(
-                                shell: shell, chats: chats, chat: chat, entry: entry, isGrowing: isGrowing(entry),
-                                isLastQuestion: chats.core != nil && entry.id == lastQuestion
+                    let newest = chat.turns.last?.id
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(chat.turns) { turn in
+                            TurnView(
+                                shell: shell, chats: chats, chat: chat, reading: reading, turn: turn,
+                                isNewest: turn.id == newest, viewport: area.size.height
                             )
                             .equatable()
-                            .transition(arrival(of: entry))
                         }
-                        StatusLine(shell: shell, chats: chats, chat: chat)
-                        if !chat.waiting.isEmpty { WaitingMessages(texts: chat.waiting) }
                     }
-                    .animation(motion.morph(.entry), value: chat.entries.count)
-                    .padding(.top, 10)
-                    .padding(.bottom, shell.bottomHeight + 30)
                     .frame(maxWidth: TranscriptView.columnWidth, alignment: .leading)
                     .padding(.horizontal, 16)
-                    .frame(maxWidth: .infinity)
-                    .background { SmoothFollow(spring: motion.layerSpring(.entry), isHeld: chat.folds.isChanging) }
-                    .onGeometryChange(for: Position.self) { content in
-                        let frame = content.frame(in: .named("transcript"))
-                        return Position(
-                            isScrolledBack: frame.maxY > height + 40, isLong: frame.height > height)
-                    } action: { position in
-                        chat.isLong = position.isLong
-                        if chat.isScrolledBack != position.isScrolledBack { chat.isScrolledBack = position.isScrolledBack }
-                    }
-                    Color.clear.frame(height: 0).id(Self.end)
+                    // The scroll bar comes once there is more than fits. Its room is kept, or every line would wrap anew then.
+                    .frame(width: max(0, area.size.width - Reading.barWidth))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background { ReadingView(reading: reading) }
                 }
-                .coordinateSpace(.named("transcript"))
-                .opensAtNewest()
-                .scrollEdgeFade()
-                .onChange(of: chat.entries.last(where: \.isQuestion)?.id) {
-                    scroll.scrollTo(Self.end, anchor: .bottom)
-                }
-                .overlay(alignment: .bottom) {
-                    if chat.isScrolledBack {
-                        IconButton(symbol: "arrow.down", label: "Go to the newest message", size: 30, iconSize: 12, reach: 0) {
-                            scroll.scrollTo(Self.end, anchor: .bottom)
-                        }
-                        .background(Circle().fill(Theme.input).strokeBorder(Theme.hairline))
-                        .padding(.bottom, shell.bottomHeight + 28)
-                        .transition(.opacity)
-                    }
-                }
-                .animation(motion.fade, value: chat.isScrolledBack)
-            }
-        }
-    }
-
-    /// What the person said rises from the input. Everything else appears where the status line was, once that has moved on.
-    private func arrival(of entry: ChatEntry) -> AnyTransition {
-        if motion.effects == .reduced { return .opacity }
-        if entry.isQuestion { return .offset(y: 12).combined(with: .opacity) }
-        return .opacity.animation(.easeOut(duration: 0.16).delay(0.12))
-    }
-
-    private func isGrowing(_ entry: ChatEntry) -> Bool { chat.isRunning && entry.id == chat.entries.last?.id }
-
-    private nonisolated struct Position: Equatable {
-        var isScrolledBack: Bool
-        var isLong: Bool
-    }
-}
-
-extension View {
-    /// From then on `SmoothFollow` stays there.
-    @ViewBuilder
-    fileprivate func opensAtNewest() -> some View {
-        if #available(macOS 15, *) { defaultScrollAnchor(.bottom, for: .initialOffset) } else { defaultScrollAnchor(.bottom) }
-    }
-
-    /// Text runs out softly below the header instead of being cut.
-    fileprivate func scrollEdgeFade() -> some View {
-        mask {
-            VStack(spacing: 0) {
-                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 10)
-                Rectangle()
+                .mask { ChatEdge(shell: shell) }
+                .onAppear { reading.bringIn = { scroll.scrollTo($0, anchor: .top) } }
             }
         }
     }
 }
 
-extension ChatEntry {
-    fileprivate var isQuestion: Bool { if case .question = content { true } else { false } }
+/// Text runs out softly below the header and above the status line, instead of being cut. Nothing of it is behind the input.
+private struct ChatEdge: View {
+    let shell: ShellModel
 
+    var body: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 10)
+            Rectangle()
+            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 10)
+            Color.clear.frame(height: max(0, shell.bottomHeight - 10))
+        }
+    }
+}
+
+/// A question and what belongs to it.
+private struct TurnView: View, Equatable {
+    let shell: ShellModel
+    let chats: ChatController
+    let chat: ChatModel
+    let reading: Reading
+    let turn: ChatTurn
+    let isNewest: Bool
+    let viewport: CGFloat
+
+    nonisolated static func == (a: TurnView, b: TurnView) -> Bool {
+        a.turn == b.turn && a.isNewest == b.isNewest && a.viewport == b.viewport && a.reading === b.reading
+    }
+
+    var body: some View {
+        let _ = WorkCount.built("TurnView")
+        let lastQuestion = isNewest && chats.core != nil ? turn.entries.last(where: \.isQuestion)?.id : nil
+        TurnLayout(
+            bottom: isNewest ? shell.bottomHeight + 8 : 0, viewport: viewport, leadRow: isNewest ? chat.lead : nil,
+            isNewest: isNewest, follows: isNewest && reading.follows, geometry: reading.geometry(of: turn.id)
+        ) {
+            ForEach(rows) { entry in
+                EntryView(
+                    shell: shell, chats: chats, chat: chat, reading: reading, entry: entry,
+                    isGrowing: chat.isRunning && entry.id == chat.entries.last?.id, isLastQuestion: entry.id == lastQuestion,
+                    isNewest: isNewest && entry.id == turn.entries.last?.id
+                )
+                .equatable()
+                .modifier(Arrival(isNew: reading.isNew(entry), isText: entry.isAnswer))
+                .layoutValue(key: RowID.self, value: entry.id)
+            }
+            if turn.answer != nil || (isNewest && chat.isRunning) {
+                WaysOn(shell: shell, chats: chats, chat: chat, turn: turn, isNewest: isNewest)
+            }
+        }
+        .background { TurnMark(turn: turn.id, reading: reading) }
+    }
+
+    /// Steps that are still running are told by the status line. Opened, they are listed here.
+    private var rows: [ChatEntry] {
+        guard isNewest, let live = chat.liveSteps, chat.folds.isOpen("group \(live.id)") else { return turn.entries }
+        return turn.entries + [live]
+    }
+}
+
+/// What is new fades in where it stays. A message of the person has its own way there.
+private struct Arrival: ViewModifier {
+    let isNew: Bool
+    /// Its lines appear one by one.
+    let isText: Bool
+    @State private var isShown = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isShown || !isNew || isText ? 1 : 0)
+            .onAppear {
+                if isNew, !isText {
+                    withAnimation(.easeOut(duration: MotionToken.fade)) { isShown = true }
+                } else {
+                    isShown = true
+                }
+            }
+    }
+}
+
+/// At the end of an answer. Its room is there from the start, so it only fades in.
+private struct WaysOn: View {
+    let shell: ShellModel
+    let chats: ChatController
+    let chat: ChatModel
+    let turn: ChatTurn
+    let isNewest: Bool
+    @State private var isHovering = false
+    @Environment(MotionSettings.self) private var motion
+
+    var body: some View {
+        let isOver = !isNewest || !chat.isRunning
+        HStack(spacing: 8) {
+            if isOver, let answer = turn.answer {
+                IconButton(symbol: "square.on.square", label: "Copy the answer", size: 24, iconSize: 11, reach: 0) {
+                    chats.copy(answer)
+                }
+                // The newest one shows it. Above, it waits for the pointer.
+                .opacity(isNewest || isHovering ? 1 : 0)
+                .transition(.opacity)
+            }
+            if isNewest, isOver, chats.replaces[chat.id] != nil, turn.entries.last?.isAnswer == true {
+                ChoiceButton(title: "Replace the text", isMain: false) { shell.replaceSelection(in: chat.id) }
+                    .transition(.opacity)
+            }
+            Spacer(minLength: 0)
+            if isNewest, isOver { CloseOpenedButton(shell: shell, chats: chats, chat: chat).transition(.opacity) }
+        }
+        .frame(height: 28)
+        .padding(.leading, -5)
+        .contentShape(Rectangle())
+        .onHover { isHovering = $0 }
+        .animation(motion.fade, value: isOver)
+        .animation(motion.fade, value: isHovering)
+    }
 }
 
 private struct EntryView: View, Equatable {
     let shell: ShellModel
     let chats: ChatController
     let chat: ChatModel
+    let reading: Reading
     let entry: ChatEntry
     let isGrowing: Bool
     /// The one that can be changed or asked again.
     let isLastQuestion: Bool
+    let isNewest: Bool
 
     nonisolated static func == (a: EntryView, b: EntryView) -> Bool {
-        a.entry == b.entry && a.isGrowing == b.isGrowing && a.isLastQuestion == b.isLastQuestion
+        a.entry == b.entry && a.isGrowing == b.isGrowing && a.isLastQuestion == b.isLastQuestion && a.isNewest == b.isNewest
     }
 
     /// The ways on. Only the newest entry has them, a new question takes them away.
     @ViewBuilder private var offers: some View {
-        if !entry.offers.isEmpty, chat.entries.last?.id == entry.id, !chat.isRunning {
+        if !entry.offers.isEmpty, isNewest, !chat.isRunning {
             HStack(spacing: 8) {
                 ForEach(entry.offers, id: \.self) { offer in
                     ChoiceButton(title: offer.title, isMain: false) { shell.take(offer, in: chat.id) }
@@ -153,14 +204,20 @@ private struct EntryView: View, Equatable {
         let _ = WorkCount.built("EntryView")
         switch entry.content {
         case .question(let text):
-            QuestionRow(chats: chats, chat: chat, entry: entry, text: text, isLast: isLastQuestion)
+            QuestionRow(shell: shell, chats: chats, chat: chat, entry: entry, text: text, isLast: isLastQuestion)
         case .work(let steps):
             FinishedSteps(shell: shell, chats: chats, chat: chat, id: entry.id, steps: steps)
         case .answer(let text):
             AnswerView(
                 text: text, isGrowing: isGrowing, background: shell.view == .page ? Theme.panel : Theme.surface,
+                register: { reading.texts[entry.id] = Reading.Weak(view: $0) },
                 open: { shell.openFromChat($0) })
-        case .request(let request): RequestCard(request: request) { chats.answer($0, for: chat.id) }
+        case .request(let request):
+            RequestCard(request: request, flights: shell.flights, key: FlightKey(chat: chat.id, entry: entry.id)) {
+                answer, place in
+                if request.kind == .question { shell.stage?.sendChosen(answer, from: place, entry: entry.id) }
+                chats.answer(answer, for: chat.id)
+            }
         case .done(let action): ActionRow(action: action)
         case .problem(let text): ProblemRow(text: text)
         case .stopped:
@@ -193,6 +250,7 @@ extension ChatEntry.Offer {
 
 /// What the person said. The last one can be changed or asked again, with buttons that appear under the pointer.
 private struct QuestionRow: View {
+    let shell: ShellModel
     let chats: ChatController
     let chat: ChatModel
     let entry: ChatEntry
@@ -209,27 +267,14 @@ private struct QuestionRow: View {
             if draft != nil {
                 editor
             } else {
-                HStack(spacing: 2) {
-                    if isLast, !chat.isRunning {
-                        Group {
-                            IconButton(symbol: "arrow.clockwise", label: "Ask again", size: 26, iconSize: 11, reach: 0) {
-                                chats.core?.tryAgain(chat.id)
-                            }
-                            IconButton(symbol: "pencil", label: "Edit the question", size: 26, iconSize: 11, reach: 0) {
-                                draft = text
-                                isWriting = true
-                            }
-                        }
-                        .opacity(isHovering ? 1 : 0)
-                    }
-                    if !text.isEmpty {
-                        Text(text)
-                            .font(.system(size: 14)).foregroundStyle(Theme.ink)
-                            .textSelection(.enabled)
-                            .padding(.horizontal, 14).padding(.vertical, 9)
-                            .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Theme.bubble))
-                            .accessibilityLabel("You asked: \(text)")
-                    }
+                if !text.isEmpty {
+                    BubbleText(text: text).textSelection(.enabled)
+                        .landing(FlightKey(chat: chat.id, entry: entry.id), text, shell.flights)
+                        .accessibilityLabel("You asked: \(text)")
+                        // Beside the bubble, so its lines never wrap anew for them.
+                        .overlay(alignment: .leading) { buttons.offset(x: -BubbleText.room) }
+                } else {
+                    buttons
                 }
             }
             let with = entry.sharedTabs + entry.files
@@ -241,11 +286,26 @@ private struct QuestionRow: View {
                 .font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(2).multilineTextAlignment(.trailing)
             }
         }
-        .padding(.leading, isLast ? 0 : 40)
+        .padding(.leading, BubbleText.room)
         .frame(maxWidth: .infinity, alignment: .trailing)
         .contentShape(Rectangle())
         .onHover { isHovering = $0 }
         .animation(motion.fade, value: isHovering)
+    }
+
+    @ViewBuilder private var buttons: some View {
+        if isLast, !chat.isRunning {
+            HStack(spacing: 2) {
+                IconButton(symbol: "arrow.clockwise", label: "Ask again", size: 26, iconSize: 11, reach: 0) {
+                    chats.core?.tryAgain(chat.id)
+                }
+                IconButton(symbol: "pencil", label: "Edit the question", size: 26, iconSize: 11, reach: 0) {
+                    draft = text
+                    isWriting = true
+                }
+            }
+            .opacity(isHovering ? 1 : 0)
+        }
     }
 
     private var editor: some View {
@@ -270,24 +330,6 @@ private struct QuestionRow: View {
         let next = (draft ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         draft = nil
         if !next.isEmpty { chats.core?.edit(chat.id, next) }
-    }
-}
-
-/// Sent while AI works, and read when it is done.
-private struct WaitingMessages: View {
-    let texts: [String]
-
-    var body: some View {
-        VStack(alignment: .trailing, spacing: 6) {
-            ForEach(Array(texts.enumerated()), id: \.offset) { _, text in
-                Text(text).font(.system(size: 14)).foregroundStyle(Theme.quiet)
-                    .padding(.horizontal, 14).padding(.vertical, 9)
-                    .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Theme.bubble.opacity(0.6)))
-            }
-            Text("Sent when AI is done").font(.system(size: 12)).foregroundStyle(Theme.quiet)
-        }
-        .padding(.leading, 40)
-        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 }
 

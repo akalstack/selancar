@@ -8,12 +8,14 @@ struct AnswerView: NSViewRepresentable {
     /// More is coming, so symbols that are not finished stay hidden and new words fade in.
     let isGrowing: Bool
     let background: Color
+    /// Where the lines are, for the scroll position.
+    var register: (AnswerTextView) -> Void = { _ in }
     let open: (URL) -> Void
     @Environment(MotionSettings.self) private var motion
 
     func makeNSView(context: Context) -> AnswerTextView {
         let view = AnswerTextView.make()
-        view.fades = isGrowing && motion.effects != .reduced
+        register(view)
         return view
     }
 
@@ -21,6 +23,7 @@ struct AnswerView: NSViewRepresentable {
         view.open = open
         view.paper = background
         view.show(text, isComplete: !isGrowing)
+        // What was there when somebody began to look is simply there. So is everything while nobody does.
         view.fades = motion.effects != .reduced
     }
 
@@ -30,7 +33,7 @@ struct AnswerView: NSViewRepresentable {
     }
 }
 
-/// Lays text out once, in its final place. New words are only covered for a moment: a layer in the color of the
+/// Lays text out once, in its final place. New lines are only covered for a moment: a layer in the color of the
 /// paper lies over them and fades away. Core Animation does that alone, and no line can move.
 final class AnswerTextView: NSTextView, NSTextViewDelegate {
     var open: (URL) -> Void = { _ in }
@@ -71,7 +74,10 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         let old = document.blocks
         document.update(to: text, isComplete: isComplete)
         let new = document.blocks
-        guard new != old, let storage = textStorage else { return }
+        guard new != old, let storage = textStorage else {
+            if isComplete { appearNow() }
+            return
+        }
         var same = 0
         while same < min(old.count, new.count), old[same] == new[same] { same += 1 }
 
@@ -97,9 +103,11 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
             in: range, with: tail.attributedSubstring(from: NSRange(location: common, length: tail.length - common)))
         measured = nil
         invalidateIntrinsicContentSize()
-        if fades, common > 0 || same == old.count {
-            cover(NSRange(location: start + common, length: tail.length - common))
-        }
+        // The lines are known once there is a width.
+        let part = NSRange(location: start + common, length: tail.length - common)
+        arrived = arrived.map { NSUnionRange($0, part) } ?? part
+        self.isComplete = isComplete
+        endsLine = isComplete || text.last?.isNewline == true || document.blocks.last?.isWhole == true
     }
 
     func height(for width: CGFloat) -> CGFloat {
@@ -113,7 +121,25 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         // The text ends with a line break, and the empty line after it does not count.
         let height = ceil(layoutManager.usedRect(for: textContainer).height - layoutManager.extraLineFragmentRect.height)
         measured = (width, storage.length, height)
+        appear()
         return height
+    }
+
+    // MARK: Lines, for whoever keeps them in place
+
+    /// The first character of the line at a height.
+    func character(at y: CGFloat) -> Int? {
+        guard let layoutManager, let textContainer, layoutManager.numberOfGlyphs > 0 else { return nil }
+        let glyph = layoutManager.glyphIndex(for: CGPoint(x: 0, y: y), in: textContainer)
+        var line = NSRange()
+        _ = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: &line)
+        return layoutManager.characterIndexForGlyph(at: line.location)
+    }
+
+    func top(ofCharacter index: Int) -> CGFloat {
+        guard let layoutManager, index < textStorage?.length ?? 0 else { return 0 }
+        let glyph = layoutManager.glyphIndexForCharacter(at: index)
+        return layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY
     }
 
     func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
@@ -122,61 +148,117 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         return true
     }
 
-    // MARK: New words
+    // MARK: New lines
 
-    private func cover(_ range: NSRange) {
-        guard range.length > 0, window != nil, let layer, let layoutManager, let textContainer, textContainer.size.width > 0
-        else { return }
-        let glyphs = layoutManager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
-        let isBox =
-            textStorage.map {
-                !(($0.attribute(.paragraphStyle, at: range.location, effectiveRange: nil) as? NSParagraphStyle)?.textBlocks
-                    .isEmpty ?? true)
-            } ?? false
-        var rects: [CGRect] = []
-        if isBox {
-            // A row of a table or a line of code appears with its background.
-            let box = layoutManager.boundingRect(forGlyphRange: glyphs, in: textContainer)
-            rects = [CGRect(x: 0, y: box.minY - 8, width: textContainer.size.width, height: box.height + 16)]
-        } else {
-            layoutManager.enumerateEnclosingRects(
-                forGlyphRange: glyphs, withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0), in: textContainer
-            ) { rect, _ in rects.append(rect) }
+    private var pace = LinePace()
+    private var arrived: NSRange?
+    private var isComplete = false
+    private var endsLine = false
+    private var covers: [Cover] = []
+
+    private struct Cover {
+        var line: Int
+        var layer: CALayer
+        var due: Double
+    }
+
+    /// Rows and lines of code come as a whole. Every other text is shown in the lines it was wrapped to.
+    private func appear() {
+        guard let range = arrived, let layoutManager, let textContainer else { return }
+        arrived = nil
+        guard fades, range.length > 0, window?.occlusionState.contains(.visible) == true else { return appearNow() }
+        let width = textContainer.size.width
+        var lines: [(line: Int, rect: CGRect)] = []
+        for (index, start) in starts.enumerated() {
+            let end = index + 1 < starts.count ? starts[index + 1] : textStorage?.length ?? start
+            let part = NSIntersectionRange(range, NSRange(location: start, length: end - start))
+            guard part.length > 0, index < document.blocks.count else { continue }
+            let glyphs = layoutManager.glyphRange(forCharacterRange: part, actualCharacterRange: nil)
+            let kind = document.blocks[index]
+            if kind.isWhole {
+                // It appears with its background.
+                let box = layoutManager.boundingRect(forGlyphRange: glyphs, in: textContainer)
+                lines.append((start, CGRect(x: 0, y: box.minY - 8, width: width, height: box.height + 16)))
+                continue
+            }
+            layoutManager.enumerateLineFragments(forGlyphRange: glyphs) { rect, _, _, line, _ in
+                let new = NSIntersectionRange(line, glyphs)
+                guard new.length > 0 else { return }
+                let words = layoutManager.boundingRect(forGlyphRange: new, in: textContainer)
+                let isWhole = new.location == line.location
+                lines.append(
+                    (
+                        layoutManager.characterIndexForGlyph(at: line.location),
+                        CGRect(
+                            x: isWhole ? 0 : words.minX, y: rect.minY, width: isWhole ? width : words.width + 2,
+                            height: rect.height)
+                    ))
+            }
+        }
+        let now = CACurrentMediaTime()
+        var due: [Int: Double] = [:]
+        if !isComplete {
+            var order: [Int] = []
+            for line in lines where order.last != line.line { order.append(line.line) }
+            due = pace.arrive(order, isLastFull: endsLine, at: now)
         }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            for rect in rects {
+            for (line, rect) in lines {
                 let cover = CALayer()
                 cover.backgroundColor = NSColor(paper).cgColor
                 cover.frame = rect
                 cover.opacity = 0
                 cover.zPosition = 1
-                layer.addSublayer(cover)
-                covers.append(cover)
-                let fade = CABasicAnimation(keyPath: "opacity")
-                fade.fromValue = 1
-                fade.toValue = 0
-                fade.duration = Self.revealTime
-                fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                cover.add(fade, forKey: "reveal")
+                layer?.addSublayer(cover)
+                covers.append(Cover(line: line, layer: cover, due: .infinity))
             }
         }
+        if isComplete { appearNow() } else { for (line, time) in due { reveal(line, at: time) } }
         CATransaction.commit()
+        clean()
+    }
+
+    /// The answer is complete, so all of it comes at once.
+    private func appearNow() {
+        let now = CACurrentMediaTime()
+        for line in Set(covers.map(\.line)) { reveal(line, at: now) }
+    }
+
+    private func reveal(_ line: Int, at time: Double) {
+        for index in covers.indices where covers[index].line == line && covers[index].due > time {
+            covers[index].due = time
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = 1
+            fade.toValue = 0
+            fade.duration = Self.revealTime
+            fade.beginTime = covers[index].layer.convertTime(time, from: nil)
+            fade.fillMode = .backwards
+            fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            covers[index].layer.add(fade, forKey: "reveal")
+        }
+    }
+
+    private func clean() {
         Task {
-            try? await Task.sleep(for: .seconds(Self.revealTime + 0.1))
-            while let first = covers.first, first.animation(forKey: "reveal") == nil {
-                first.removeFromSuperlayer()
-                covers.removeFirst()
+            try? await Task.sleep(for: .seconds(LinePace.longestWait + Self.revealTime + 0.1))
+            let now = CACurrentMediaTime()
+            covers.removeAll { cover in
+                guard cover.due + Self.revealTime < now else { return false }
+                cover.layer.removeFromSuperlayer()
+                return true
             }
         }
     }
 
-    private var covers: [CALayer] = []
+    /// For tests: how much of the text is still covered.
+    var isCovered: Bool { covers.contains { $0.due > CACurrentMediaTime() } }
 
     private func uncover() {
-        covers.forEach { $0.removeFromSuperlayer() }
+        covers.forEach { $0.layer.removeFromSuperlayer() }
         covers = []
+        pace = LinePace()
     }
 
     // MARK: Form
@@ -222,6 +304,7 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
             style.lineSpacing = 2
         case .row(let cells, let isHeader, let table): return row(cells, isHeader: isHeader, table: table)
         }
+        Self.fix(style, size: block.kind == .code ? size - 1.5 : size)
         let text = NSMutableAttributedString()
         if !lead.isEmpty {
             text.append(
@@ -235,6 +318,15 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         text.append(NSAttributedString(string: "\n", attributes: [.font: NSFont.systemFont(ofSize: size)]))
         text.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: text.length))
         return text
+    }
+
+    private static var lineHeights: [CGFloat: CGFloat] = [:]
+
+    /// A line keeps its height when code or an emoji comes into it later. Otherwise the words before them would move.
+    private static func fix(_ style: NSMutableParagraphStyle, size: CGFloat) {
+        let height = lineHeights[size] ?? NSLayoutManager().defaultLineHeight(for: .systemFont(ofSize: size))
+        lineHeights[size] = height
+        (style.minimumLineHeight, style.maximumLineHeight) = (height, height)
     }
 
     private func styled(
@@ -319,6 +411,7 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
             let style = NSMutableParagraphStyle()
             style.textBlocks = [cell]
             style.lineSpacing = 2
+            Self.fix(style, size: 13)
             let part = NSMutableAttributedString(
                 attributedString: styled(
                     column < cells.count ? cells[column] : [], size: 13, weight: isHeader ? .semibold : .regular, color: Theme.ink
@@ -333,4 +426,6 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
 
 extension AnswerDocument.Block {
     fileprivate var isRow: Bool { if case .row = kind { true } else { false } }
+    /// It arrives in one piece.
+    fileprivate var isWhole: Bool { kind == .code || isRow }
 }

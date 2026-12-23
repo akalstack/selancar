@@ -70,17 +70,23 @@ struct AgentButtons: View {
             } else if chat.isRunning, !chat.isPaused, let place = chats.place(of: chat.id), place != shell.store.activeID {
                 ChoiceButton(title: "Watch", isMain: false) { chats.watch(chat.id) }
                     .help("Go where AI is now")
-            } else if !chat.isRunning {
-                let opened = chats.closableTabs(of: chat)
-                if !opened.isEmpty {
-                    ChoiceButton(
-                        title: opened.count == 1 ? "Close the tab AI opened" : "Close \(opened.count) tabs AI opened",
-                        isMain: false
-                    ) {
-                        shell.closeTabs(opened, from: .pointer)
-                    }
-                }
             }
+        }
+    }
+}
+
+/// After a task: what AI opened goes away with one click, and comes back with Undo.
+struct CloseOpenedButton: View {
+    let shell: ShellModel
+    let chats: ChatController
+    let chat: ChatModel
+
+    var body: some View {
+        let opened = chats.core == nil ? [] : chats.closableTabs(of: chat)
+        if !opened.isEmpty {
+            ChoiceButton(
+                title: opened.count == 1 ? "Close the tab AI opened" : "Close \(opened.count) tabs AI opened", isMain: false
+            ) { shell.closeTabs(opened, from: .pointer) }
         }
     }
 }

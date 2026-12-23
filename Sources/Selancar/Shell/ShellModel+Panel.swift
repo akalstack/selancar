@@ -215,6 +215,7 @@ extension ShellModel {
     /// The chat was deleted.
     func chatIsGone(_ id: ChatID) {
         taskInputs[id] = nil
+        forgetReading(of: id)
         if beneathList == .task(id) { beneathList = .page }
         guard panel == .task(id) else { return }
         beneathList = .page
@@ -227,6 +228,7 @@ extension ShellModel {
         panel = .page
         beneathList = .page
         taskInputs = [:]
+        forgetReading(of: nil)
         listInput.clear()
         taskSearch.query = ""
     }

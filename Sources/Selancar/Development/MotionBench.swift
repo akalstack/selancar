@@ -543,6 +543,8 @@ final class MotionBench {
         }
     }
 
+    private var reading: Reading? { shell.chat.map { shell.reading(of: $0) } }
+
     private func answerScenes() async {
         await scene("A long answer in bursts") { _ in
             await ask("Write a surf guide with a tide table")
@@ -556,8 +558,7 @@ final class MotionBench {
             self.watcher = nil
             check("the answer was seen while it grew", watcher.looks > 60)
             check("no line that was shown moved", watcher.moved == 0)
-            check(
-                "the end of a long answer is in view", shell.chat?.isScrolledBack == false && window.stage.transcriptOffset > 100)
+            check("the question stays near the top, and the arrow says that more is below", reading?.hasMore == true)
         }
         await scene("Reading back while text arrives") { _ in
             shell.ask("Write a surf guide with a tide table")
@@ -568,7 +569,7 @@ final class MotionBench {
             let before = window.stage.transcriptOffset
             await pause(1.5)
             check("the transcript stays where someone reads", abs(window.stage.transcriptOffset - before) < 1)
-            check("it knows that someone reads", shell.chat?.isScrolledBack == true)
+            check("it knows that someone reads", reading?.isScrolledBack == true)
             key(".")
             await pause(0.2)
         }

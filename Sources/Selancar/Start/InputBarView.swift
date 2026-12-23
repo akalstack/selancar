@@ -20,6 +20,7 @@ final class InputBarView: SurfaceView {
     private var layout: ShellLayout?
     private var textHeight: CGFloat = 18
 
+    private static let mostText: CGFloat = 20 * 7
     private static let trailingWidth: CGFloat = 150
     private static let textLeft: CGFloat = 17
     /// The buttons sit in the corners of the input. Without AI there is one line, and the button fills more of it.
@@ -140,6 +141,17 @@ final class InputBarView: SurfaceView {
         text.didChangeText()
     }
 
+    /// Nothing covers the words, and all of them are in view.
+    func isShowing(_ words: String) -> Bool {
+        !isHidden && text.alphaValue == 1 && text.string.trimmingCharacters(in: .whitespacesAndNewlines) == words
+            && text.textHeight <= Self.mostText
+    }
+
+    func empty() {
+        model?.text = ""
+        takeOver()
+    }
+
     func removeMention() {
         guard let range = mention?.range else { return }
         let place = NSRange(location: range.lowerBound, length: range.count)
@@ -189,7 +201,7 @@ final class InputBarView: SurfaceView {
     // MARK: Layout
 
     private func measure() {
-        let height = min(text.textHeight, 20 * 7)
+        let height = min(text.textHeight, Self.mostText)
         guard height != textHeight else { return }
         textHeight = height
         tellHeight()
