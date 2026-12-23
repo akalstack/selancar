@@ -313,6 +313,12 @@ extension AppTests {
             let memory = try #require(shell.center?.memory)
             await memory.setNotes(NotesFolder(path: folder.path, maySave: false))
             #expect(memory.problem == nil && memory.notes != nil)
+            // A private window next to it knows nothing of them, also with its AI on.
+            let hidden = ShellModel(
+                store: BrowserStore(space: .makePrivate(from: shell.space), motion: shell.motion), motion: shell.motion,
+                ai: shell.ai, aiHome: .ofPrivateWindow(besides: home))
+            #expect(try await hidden.center?.open().notesFolder() == .some(nil))
+            hidden.shutDown()
             try await open("form")
             try await ask(
                 "Fill in my doctor", .call("read_page", [:]),

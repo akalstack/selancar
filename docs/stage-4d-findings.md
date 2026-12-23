@@ -56,6 +56,9 @@ One Markdown file for each profile, one line for each memory, in the folder of t
 - After a note was read, typing into a site and opening an address with something in it asks, once for each site in a task, in every mode.
 - Saving shows the difference, and only writes over exactly what was shown. There is no way to delete or move a note.
 - A routine reads notes only when that is on for it. Private windows never do.
+- Disconnecting the folder or removing the profile leaves the person's files as they are.
+- **For Stage 4E:** a note must not start a macro either. `core/tests/it/tricks.rs` is the place to try it.
+- **For Stage 4G:** other AI apps that use Selancar must not get `find_notes`, `read_note` or `save_note`.
 
 ## What is sent to the AI
 

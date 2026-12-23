@@ -415,6 +415,37 @@ async fn a_note_is_saved_only_after_the_person_saw_the_difference() {
     assert_eq!(std::fs::read_dir(folder.path()).unwrap().count(), 1);
 }
 
+/// The folder is the person's. Selancar only looks into it.
+#[tokio::test]
+async fn disconnecting_the_folder_or_removing_the_profile_leaves_the_notes_as_they_are() {
+    let world = world().await;
+    let folder = tempfile::tempdir().unwrap();
+    std::fs::create_dir(folder.path().join("Trips")).unwrap();
+    std::fs::write(folder.path().join("Rome.md"), "# Rome\nThe door code is 4711.\n").unwrap();
+    std::fs::write(folder.path().join("Trips/Bali.md"), "# Bali\n").unwrap();
+    let is_whole = || {
+        let mut names: Vec<_> = std::fs::read_dir(folder.path()).unwrap().flatten().map(|e| e.file_name()).collect();
+        names.sort();
+        names == ["Rome.md", "Trips"]
+            && std::fs::read_to_string(folder.path().join("Rome.md")).unwrap() == "# Rome\nThe door code is 4711.\n"
+            && std::fs::read_to_string(folder.path().join("Trips/Bali.md")).unwrap() == "# Bali\n"
+    };
+    let notes = || Some(NotesFolder { path: folder.path().to_str().unwrap().into(), may_save: true });
+
+    world.engine.set_notes_folder(notes()).await.unwrap();
+    world.engine.set_notes_folder(None).await.unwrap();
+    assert!(world.engine.notes_folder().await.unwrap().is_none() && is_whole());
+    let chat = at_the_shop(&world, Mode::Auto).await;
+    asks(&world, &chat, vec![("read_note", json!({"note": "Rome.md"}))]).await;
+    world.ended(&chat).await;
+    assert!(!sent(&world).contains("door code"), "it is not read any more");
+
+    let work = crate::profiles::Other::open(&world, "work").await;
+    work.engine.set_notes_folder(notes()).await.unwrap();
+    world.engine.core().remove_profile("work".into()).await.unwrap();
+    assert!(is_whole());
+}
+
 #[tokio::test]
 async fn a_routine_asks_nobody_and_reads_notes_only_when_it_was_turned_on_for_it() {
     for notes in [false, true] {
