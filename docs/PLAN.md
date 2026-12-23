@@ -30,6 +30,7 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 - Session restore after a quit or crash
 - Site permissions for camera, microphone, location and notifications
 - Password saving
+- Peek, small windows for links from other apps, page translation and floating video (details below)
 - Import from other browsers during setup, and optional updates from Chrome afterwards
 - Split view for two to four pages (details below)
 - Chrome extensions, including install from the Chrome Web Store
@@ -56,7 +57,15 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 - With AI chat turned off, Ask AI is gone and only Open and Search remain.
 
 ### New tab
-- The logo, a short greeting, one large centered input with **Add tabs** and the choice of AI, up to three suggestions, and pinned Apps. No news, ads or lists of recent items; recent chats are in the chat history and the command bar.
+- The logo, a short greeting, one large centered input with **Add tabs** and the choice of AI, up to three suggestions, and pinned Apps. No news, ads or lists of recent items; recent chats are in the chat history and the command bar. The one exception is tasks that matter now:
+- **Tasks now:** a small row under the input, only while a task is working, needs an answer or has just finished. With no such task there is no row and no empty space. Decided on 2026-12-23.
+  - Each task shows its short name, its mark and the same words as elsewhere: Needs you, Working in the background, Done. Needs you comes first, then working, then done.
+  - It shows three at most, then "2 more", which opens the chat history. While the row shows, the suggestions step aside, so the page stays calm.
+  - A click goes to the task, with its tabs and chat. If its tabs are closed, its chat opens.
+  - A finished task leaves the row once it was opened, or after a day. It stays in the chat history.
+  - Routines appear only when they need an answer. Simple questions without tabs never appear.
+  - It shows tasks of the profile in view, from all its windows, and nothing from private windows. With AI chat off there is no row.
+  - It fades in and changes in place. The input never moves because of it.
 - **Quiet glow:** a soft blue light under the input. It grows a little with focus and typing, and moves down with the input when a message is sent. Chosen by the owner on 2026-12-22.
 - **Greeting:** the logo font (Plus Jakarta Sans, medium) in two tones: a quiet grey-blue "Good evening." and a brighter "Where to?", white to light blue in the dark theme and navy to blue in the light theme. Setup titles use the same font. Buttons, tabs, menus and chat text stay in the Mac's system font. The font ships inside the app with its license. Chosen by the owner on 2026-12-22.
 - Ready to type at once. The animation never delays typing.
@@ -98,6 +107,30 @@ Several tabs side by side in one window, such as a document beside a video, or s
 - **Remembered:** the layout returns after a restart. A split sleeps only when none of its pages is in view.
 - **With AI:** it can put pages side by side when asked, and pages in view can be shared with the chat in one step.
 
+### Peek, small windows, translation and video
+Decided on 2026-12-23. Everyday help that works without AI and stays out of the way until it is used.
+
+**Peek**
+- Shift-click a link, or press firmly on it, to look at the page without opening a tab. It opens as a panel over the page, which stays visible around it. In a pinned tab or an App, a plain click on a link to another site opens it this way.
+- **Open as Tab** or Command-Return keeps it, without loading it again. Escape or a click beside it closes it. A page with typed text that was not sent asks first.
+- One Peek at a time, with the site's address always in view. It counts as a normal visit in the history.
+- Shift-click in the tab list still selects several tabs.
+
+**Small window**
+- When Selancar is the default browser, a link from another app opens in a compact window with the page, its address and **Open as Tab**. That moves the page into the last used window without loading it again.
+- It uses the last used profile, which can be changed in the window. One setting opens such links as normal tabs instead.
+- Small windows are not brought back after a restart.
+
+**Translate a page**
+- When a page is in a language the person does not read, a quiet mark appears in the address bar. No question pops up. It is also in the page menu and the command bar, and for selected text.
+- The page is translated in place. Layout, links and reading position stay, and one click shows the original. What the person types is never translated.
+- **On this Mac by default,** with Apple's translation where macOS has it. macOS may first ask to download a language. Where that is missing or not good enough, AI can translate, but only after the person chose it, because the text then goes to that AI.
+- **Always translate this language** and **Never for this site** can be chosen.
+
+**Floating video**
+- A video that plays with sound moves into a small floating window when its tab is left, and back into the page when the tab is opened again. It uses the Mac's own picture in picture.
+- Never for silent videos, ads next to a text or tabs AI opened. One switch turns it off, and closing the floating video keeps it closed for that tab.
+
 ### Layout and appearance
 | Option | Choices |
 |---|---|
@@ -112,7 +145,7 @@ Several tabs side by side in one window, such as a document beside a video, or s
 
 - Switching layouts keeps every tab, group and pin, and takes effect at once: tabs glide from the sidebar to the top and back.
 - Both tab layouts have the same features, including groups, pins, dragging and the Continue card.
-- **Address bar:** a faint background without a border at rest, a little brighter under the mouse. Open, it is a floating panel set apart by its shadow and a lighter surface, without a border (on dark pages only a faint white edge). The caret and the selected address are in the accent color. Only the bottom grows; size, position and text stay where they are. Return goes to the address, and no row looks chosen before an arrow key. The list shows open tabs and recent pages; commands appear when typed. "Not secure" and problems always show.
+- **Address bar:** a faint background without a border at rest, a little brighter under the mouse. Open, it is a floating panel set apart by its shadow and a lighter surface, without a border (on dark pages only a faint white edge). The caret and the selected address are in the accent color. Only the bottom grows; size, position and text stay where they are. Return goes to the address, and no row looks chosen before an arrow key. The list shows open tabs and recent pages; commands appear when typed. "Not secure" and problems always show. In the light theme the background at rest is only a touch darker than what is around it, never a heavy grey block.
 - **Language**, decided on 2026-12-23: English and Indonesian first, as in Ramu.
   - Everything Selancar says is in both: windows, menus, setup, notifications, the names VoiceOver reads, approval cards, ready skills and macros, and errors of the AI core. The website follows when it goes online.
   - Dates, numbers and sorting follow the region set in macOS.
@@ -139,6 +172,7 @@ A chat is one task. It belongs to the tab it started in and to the tabs AI opens
 - Tabs that AI opens form a group and share the same chat.
 - Closing a tab keeps its chat in history, where it can be opened again.
 - Other tabs are added to a chat with `@`.
+- **No separate list of tasks in the sidebar,** decided on 2026-12-23. A task lives with its tabs: one group, with its chat beside it and its mark on the group. A quick question stays a simple chat without a group. The new tab shows the tasks that matter now.
 
 **From chat to page**
 1. On Enter, the input glides from the center to the bottom and the transcript fills the tab.
@@ -177,6 +211,9 @@ The input stays simple: **+**, the AI button, the permission button, and Send. W
   - **It still asks** before paying, changing a password or sign-in settings, and deleting an account.
   - A clear mark stays on the permission button and on the task's tabs, and the activity list shows every step.
 - The question appears as a card in the chat with **Allow once**, **Always on this site** and **Don't allow**. For important steps there is **Allow for this task** instead of **Always**, for that one kind of step on that site. Allowed sites are listed in Settings and can be removed.
+- **Draft preview,** decided on 2026-12-23: before sending an email, a message or a post, or adding a calendar event, the card shows it the way it will look, with the account, the recipients, the subject, the whole text and the attachments.
+  - It is read from the page itself at that moment, not from what AI says it wrote. When anything changes after the yes, the card asks again.
+  - **Send**, **Change** and **Don't send**. **Change** goes to the draft on the page, or tells AI what to improve. Anything the card could not read is named on it.
 - Each chat keeps its mode, and new chats use the one from Settings. A stricter mode works at once, a looser one from the next step. AI can never change it.
 
 **While AI works**
@@ -248,6 +285,32 @@ The chat reads as an answer first. The steps behind it stay out of the way until
 - Text can be selected and copied while it is still being written.
 - With Reduce Motion, text appears without fading. A chat that is out of view does no animation and is up to date when opened.
 
+### Cards in the chat
+Decided on 2026-12-23. Some things are easier to see than to read. There are two kinds of cards, and they never mix.
+
+| | Who decides what it says | Who draws it | For |
+|---|---|---|---|
+| **Approval cards** | Selancar, from the page itself | Selancar | Buying, sending, posting, deleting, signing in |
+| **Result cards** | AI, with a link to where each fact came from | Selancar, or AI from Selancar's own parts (A2UI) | Products, comparisons, places, choices, small forms |
+
+**Buy card**
+- Shows the shop and its address, the items with amounts, delivery, the total with its currency, and how it is paid, such as "Visa ending in 1234".
+- It is read from the page at that moment, like the draft preview. When the shop, an item, the address or the total changes after the yes, it asks again. What could not be read is named, and a total that could not be read is never guessed.
+- A subscription or a payment that repeats says so clearly.
+- The person fills in card details and codes from the bank. AI never does.
+
+**Ready result cards:** product, comparison side by side, list to choose from, place, and trip or time. Selancar draws them, so they always look the same and work with every AI, also small local models. Prices show when they were read.
+
+**A2UI,** the open standard for cards that AI puts together, is for results the ready cards do not cover, and for connectors and other AI apps that send such cards.
+- **Only Selancar's own parts:** text, picture, row, list, table, small chart, choice, field, date and button, in Selancar's style. The set belongs to Selancar and has a version. Unknown parts are left out, and the plain text shows instead.
+- **A ready card first.** AI puts one together only when none fits.
+- **A button in such a card is only an answer to AI,** as if the person had typed it. It allows nothing, and the gate still asks. Links open as a normal tab or a Peek and show their address first.
+- **It cannot look like an approval card.** Approval cards have a place, a frame and a mark that no other card can use. Words such as "Pay" on a result card do nothing by themselves.
+- **No code, no web page inside, and no private fields.** Passwords, cards and codes are only asked for with Private entry. Pictures load through Selancar, without cookies, and not from addresses AI made up.
+- **Limits** for size, depth and number of parts, so a card cannot slow the app down. It shows who made it when that was a connector or another AI app.
+
+**Look and motion:** a card has its full size before it appears, so the text around it does not jump. It fades in softly, and values change in place. A choice folds the card into one line with the answer. Every card works by keyboard and with VoiceOver, and can be copied as text.
+
 ### Watch the AI, or keep browsing
 AI works in its own tabs without getting in the way. The person can watch at any time.
 
@@ -266,7 +329,7 @@ AI works in its own tabs without getting in the way. The person can watch at any
 | Progress | A small moving mark on the group, and steps in the chat | The page itself, with each target highlighted before a click |
 
 - **Stop watching:** switch to another tab, or scroll. AI keeps working. No question is asked.
-- **Watch again:** the **Watch** button in the chat, or a click on the group's moving mark. The view goes straight to where AI is now.
+- **Watch again:** the **Watch** button in the chat, or a click on the live picture of the task. The view goes straight to where AI is now.
 - **Take over:** clicking or typing in the AI's page pauses AI, and **Let AI continue** gives it back.
 - **Never interrupts:** AI does not take the keyboard, the pointer or the front window, and opens no window over the person's work.
 - **When AI needs an answer** or is done, the group shows a badge, with a Mac notification if Selancar is not in front. The view does not jump.
@@ -297,6 +360,13 @@ The website's icon always stays, so tabs are easy to recognise. A small mark sit
 | AI is done with it | None. It is a normal tab again |
 
 - **Group:** tabs opened by AI sit together under the task's short name, such as "Compare laptops". A folded group shows the most important mark of its tabs: needs an answer, then working, then paused.
+- **One line for a task,** decided on 2026-12-23. The tab list shows a task as one line with its name, such as "Cancel subscription", and its mark. The number of tabs shows only under the pointer. The line stays closed while the person watches, and is highlighted then.
+  - **A click opens the task:** its full chat, with a small live picture of the page AI is using in the corner. A question that waits is in view.
+  - **A click on the picture opens the real page,** with the chat beside it, to watch or take over.
+  - **A small arrow** at the line shows and hides the task's tabs, so nothing AI opened is ever hidden. The person's choice stays. With tabs on top the task is one closed group with the same behavior.
+  - The line sits among the tabs, not in a section of its own. It leaves when the task's tabs are closed, and the chat stays in the history.
+- **Live picture:** the corner of the task's chat shows the page AI is using, with its pointer and the current step. Resting the pointer on the task's line shows the same picture. It takes no keyboard focus, never wakes a sleeping tab, and does no work while hidden. Keyboard and VoiceOver users get the current step as text.
+- **Muted:** tabs opened by AI start without sound, with the usual muted mark. The sound comes on when the person turns it on, or takes over the tab. Tabs the person opened keep their sound when AI uses them.
 - **In the page:** while AI controls the page in view, a thin blue line surrounds it, next to the "Watching AI" text. Both are drawn by Selancar outside the page, so a website cannot fake or hide them.
 - **The person's own tab** gets the same mark while AI uses it, so it is always clear which tabs AI is touching.
 - **Reading only:** tabs shared with a chat are listed in the chat, not marked in the sidebar.
@@ -308,7 +378,7 @@ AI can be off completely, or only in part. Every switch is on by default. The ch
 
 | Switch | What disappears when it is off |
 |---|---|
-| AI chat | The button at the top right, the side panel, Ask AI in the bar, recent chats, and AI items in menus and shortcuts |
+| AI chat | The button at the top right, the side panel, the tasks on the new tab, Ask AI in the bar, recent chats, and AI items in menus and shortcuts |
 | AI browsing | Navigating and acting on pages. Chat can still read the tabs it is given |
 | Writing help | Explain and rewrite for selected text |
 | Tidy tabs | The Tidy button and its command. Grouping by hand stays |
@@ -629,11 +699,22 @@ This is the main thing that should make Selancar feel special.
 | AI is answering | New words fade in at an even pace, and nothing already on screen moves |
 | Open a group of steps | The list appears at its full height with a short fade, so text does not slide around |
 | Watching the AI | The view glides to the AI's tab and scrolls with it, and stops at once when the person scrolls |
+| Open a task | Its chat opens at once, and the live picture settles into the corner |
+| Open the page from the live picture | The picture grows into the page while the chat becomes the side panel, and the same way back |
+| Peek | The panel grows from the link, and shrinks back to it when closed. **Open as Tab** lets it grow into the page while its tab appears in the list |
+| Small window to tab | It glides into the main window, and the new tab lights up briefly |
+| Translate a page | The words in view fade to the new language in place. Nothing scrolls or jumps |
+| Floating video | The video glides from its place in the page to the corner, and back into its place |
+| Draft preview | The card grows from the chat's line, and folds into "Sent" when it is done |
+| Result card | It fades in at its full size, values change in place, and a choice folds it into one line |
+| Buy card | It grows from the chat's line, and folds into what was bought and the total |
+| Sign in for AI | The filled field gets a short soft highlight |
 | AI is browsing | Its own pointer glides to each target, and the target highlights before the click |
 
 **Rules**
 - Every animation can be interrupted and reversed from where it is.
-- Keyboard actions feel instant.
+- Keyboard actions feel instant. Escape closes a Peek at once.
+- A page inside a moving panel or window is laid out once, at its final size. Only its finished picture moves.
 - The web page is not laid out again on every frame.
 - The Mac's Reduce Motion setting is respected.
 - Targets: 120 fps on ProMotion screens and 60 fps on Intel, with lighter effects there.
@@ -650,6 +731,7 @@ A short recording of the Duet animations you like will guide the final feel.
 - **App icon:** a layered macOS icon that uses the system's glass, and stays recognisable in default, dark, clear and tinted looks. Older macOS versions get a normal icon.
 - **In the app:** glass is for parts that float, such as the sidebar, command bar, AI panel and menus. The web page and long text stay on solid backgrounds, so they are easy to read.
 - **Sidebar:** glass both when it is fixed and when it slides out over the page. In the dark theme a near-black tint keeps it black, not grey. Tabs sit in front of the glass, never inside it, so they move smoothly. Chosen by the owner on 2026-12-22.
+- **Sidebar edge in the light theme:** no hard grey line. The change in tone and a very soft shadow separate it from the page. Increase Contrast brings a clear line back. Decided on 2026-12-23.
 - **Older macOS and Intel Macs:** use the standard blurred background, or a solid one in the lighter effects mode.
 - **Accessibility:** follow the Mac's Reduce Transparency and Increase Contrast settings.
 - **Smoothness first:** if glass makes an animation miss its frame rate target, that part uses a simpler background while it moves.
@@ -702,7 +784,13 @@ Selancar gives the AI a small set of browser actions through a private local con
 
 - **Current page or its own tabs:** quick help happens on the page you are viewing. Longer tasks run in a separate AI tab group, so you can keep browsing.
 - **You stay in control:** you can see each step, and Stop always works. If you click or type in the AI's tab, it pauses.
-- **Logins:** you sign in yourself. The AI never sees saved passwords, and password and card fields are blocked.
+- **Logins:** the AI never sees saved passwords, and password and card fields are blocked for it.
+- **Sign in for AI,** decided on 2026-12-23. When a task meets a sign-in page, Selancar itself can fill in a saved login. AI only learns whether it worked. Until this is ready, the person signs in and AI waits.
+  - **Only on the exact site it was saved for,** over a secure connection and in the page's own sign-in form. A lookalike address gets nothing and a clear warning.
+  - **It asks with Touch ID or the Mac's password:** once, for this task, or always on this site. No permission mode skips this, not even Full access. A routine can use it only on sites set to always.
+  - **AI cannot get it back out:** the field stays covered in page text, pictures and Replay, also when a page tries to show the password. While it is filled in, AI cannot read or type in that form.
+  - One-time codes and passkeys stay with the person at first, through **Your turn**. Cards are never filled in for AI.
+  - Not in private windows, and not for other AI apps in the first version. A list shows every use, and each permission can be removed.
 - **Signed-in sites:** the AI asks before using a site where you are signed in, unless the chat is in Auto (the default) or has Full access there.
 - **Limits of this protection:** a hostile page may still mislead the AI, and Selancar may not recognise every important button. When it is unsure, it asks.
 - **Model quality:** Claude Code and Codex should handle browsing best. Small local models may only be reliable for reading and simple navigation, so we test and label them.
@@ -800,7 +888,7 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 **Pass when:** Claude Code and Codex complete a fixed set of browsing tasks, OpenCode and two different local apps work for chat, a local model that supports actions completes the simple tasks, and hostile test pages cannot trigger an important action or change Selancar without your approval, in Auto as well. With Full access, they cannot reach beyond the chosen sites, or pay. Every tool has a test for its permission and, where it applies, its Undo.
 
 ### Stage 3: Public Mac beta
-- Motion measured again on a calm Mac, and every movement brought to its target. Stage 0C measured 8 to 20 ms of main-thread work at the peak, and 41 ms in setup, while Chromium was building
+- Motion measured again on a calm Mac, and every movement brought to its target. Stage 0C measured 8 to 20 ms of main-thread work at the peak, and 41 ms in setup, while Chromium was building. The command bar, Settings and Library come first, and everything is measured again with Chromium as the engine
 - Signed and notarized downloads, automatic updates, website and contributor guide
 - Name and trademark check, and the contributor agreement ready
 - Import from Safari, Firefox, Arc and Dia
@@ -843,6 +931,32 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 - Replay for chats, routines and other AI apps
 
 **Pass when:** Claude Code in a terminal finishes a task in Selancar with the same cards, a program that was not connected gets nothing, hostile pages cannot use this way in, and no covered field can be read in a replay.
+
+### Stage 4H: Tasks on the new tab, calmer AI tabs, and a softer light theme
+- The row of tasks that need an answer, are working or have just finished
+- A task as one line in the tab list, its chat with a live picture of the page, and AI's tabs muted from the start
+- The sidebar edge and the address bar in the light theme
+
+**Pass when:** the row is right with no task, one and ten tasks, also with several windows and profiles, the input never moves because of it, a background task with ten tabs takes one line, its live picture adds no measurable load while hidden and opens the right page, no tab opened by AI makes a sound by itself, and pictures before and after show a softer light theme with text still at 4.5:1 and Increase Contrast still clear.
+
+### Stage 4I: Peek, small windows, translation, video and draft preview
+- The five features as in section 2, each with its motion from section 4
+
+**Pass when:** a Peek and a small window become a tab without loading the page again, translating keeps the reading position and sends nothing out unless the person chose AI, the draft card shows exactly what the page would send and asks again after a change, hostile pages cannot fake or hide it, and every new movement can be interrupted, keeps its frame rate and respects Reduce Motion.
+
+### Stage 4K: Cards in the chat
+Comes before Stage 4J, which waits for Chromium.
+
+- The buy card, then the ready result cards, then A2UI with Selancar's own parts
+
+**Pass when:** hostile shops cannot get a yes for another total, shop, address or item than the card showed, no result card can approve anything or be mistaken for an approval card in tests, broken or huge A2UI messages fall back to text without slowing the chat, and every AI, also a small local model, can show at least the ready cards.
+
+### Stage 4J: Sign in for AI
+Starts when Selancar uses its own Chromium with saved passwords and a real signature, see Stage 0B and Stage 3.
+
+- A security review of the design first, then building it, then a second review of the result
+
+**Pass when:** hostile pages, lookalike addresses, frames, skills, connectors and routines cannot get a password filled in or read out in tests, no password is found in chats, logs, pictures or anything sent to an AI, and every use needed a permission the person gave.
 
 ### Stage 5: Phone app
 Starts after version 1.0 for Mac.
