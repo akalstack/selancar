@@ -42,6 +42,9 @@ public struct ShellLayout: Equatable, Sendable {
     /// A chat's title and buttons, as high as a button with its gaps.
     public static let chatHeader: CGFloat = button + Corner.gap * 2
     private static let smallestAddressBar: CGFloat = 64
+    /// Where a name and the start of a path can still be read.
+    private static let easyAddressBar: CGFloat = 360
+    private static let widestAddressBar: CGFloat = 900
     /// From one extension to the next.
     private static let extensionStep = button + Corner.gap
 
@@ -286,8 +289,11 @@ public struct ShellLayout: Equatable, Sendable {
     public var addressBar: CGRect {
         let left = navigation.maxX + 8
         let right = visibleExtensions > 0 ? extensionButtons.minX - 8 : toolbarEnd
-        let width = min(460, max(Self.smallestAddressBar, right - left))
-        let center = isPanelBeside && view == .page ? pageArea.midX : card.midX
+        let row = isPanelBeside && view == .page ? pageArea : card, center = row.midX
+        // About half of the row, and easy to read in a small window. It gives up some of that to stay in the middle.
+        let wanted = min(max(row.width / 2, Self.easyAddressBar), Self.widestAddressBar)
+        let inTheMiddle = 2 * min(center - left, right - center)
+        let width = max(Self.smallestAddressBar, min(wanted, right - left, max(Self.easyAddressBar, inTheMiddle)))
         let x = min(max(center - width / 2, left), max(left, right - width))
         return CGRect(x: x, y: top + (Self.toolbarHeight - 34) / 2, width: width, height: 34)
     }

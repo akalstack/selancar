@@ -184,6 +184,39 @@ struct ShellLayoutTests {
         #expect(closed.assistantButton == button)
     }
 
+    /// The width of the bar in windows from small to very wide.
+    @Test(arguments: TabLayout.allCases, [(760.0, 360.0, 380.0), (1280, 480, 640), (1728, 700, 864), (2560, 900, 900)])
+    func `the address bar takes half of the row above the page`(tabs: TabLayout, sizes: (Double, Double, Double)) {
+        for sidebar in [true, false] {
+            let layout = ShellLayout(
+                window: CGSize(width: sizes.0, height: 800), tabs: tabs, isSidebarOpen: sidebar, isAssistantOpen: false)
+            let bar = layout.addressBar
+            if sizes.0 > 760 || !sidebar { #expect(bar.width >= sizes.1 && bar.width <= sizes.2, "\(bar.width)") }
+            if sizes.0 >= 1280 { #expect(abs(bar.midX - layout.page.midX) < 1, "it stays in the middle") }
+        }
+    }
+
+    @Test(arguments: TabLayout.allCases, [true, false])
+    func `the address bar follows the window without a jump and never covers a button`(tabs: TabLayout, sidebar: Bool) {
+        for (extensions, panel) in [(0, false), (4, false), (0, true), (4, true)] {
+            var last: CGRect?
+            for width in stride(from: 760.0, through: 2560, by: 4) {
+                let layout = ShellLayout(
+                    window: CGSize(width: width, height: 800), tabs: tabs, isSidebarOpen: sidebar, isAssistantOpen: panel,
+                    extensionCount: extensions)
+                let bar = layout.addressBar
+                #expect(bar.width <= 900 && bar.minX >= layout.navigation.maxX + 8)
+                if layout.visibleExtensions > 0 { #expect(bar.maxX <= layout.extensionButtons.minX - 8) }
+                // An extension that fits now takes its place, and the panel stops floating at one width.
+                if let last, extensions == 0, !panel {
+                    #expect(abs(bar.width - last.width) <= 8 && abs(bar.minX - last.minX) <= 8)
+                }
+                #expect(layout.openAddressBar(height: 300).width >= bar.width, "the list is as wide as the bar")
+                last = bar
+            }
+        }
+    }
+
     @Test(arguments: [720.0, 900, 1200, 2400], [true, false])
     func `toolbar parts never overlap`(width: Double, assistant: Bool) {
         for (sidebar, extensions) in [(true, 0), (false, 0), (true, 6), (false, 6)] {
@@ -276,9 +309,9 @@ struct ShellLayoutTests {
     }
 
     @Test func `without AI its button leaves no gap`() {
-        let on = ShellLayout(window: CGSize(width: 800, height: 600), isSidebarOpen: true, isAssistantOpen: false)
+        let on = ShellLayout(window: CGSize(width: 680, height: 600), isSidebarOpen: true, isAssistantOpen: false)
         let off = ShellLayout(
-            window: CGSize(width: 800, height: 600), isSidebarOpen: true, isAssistantOpen: true, hasAssistant: false)
+            window: CGSize(width: 680, height: 600), isSidebarOpen: true, isAssistantOpen: true, hasAssistant: false)
         #expect(!off.isAssistantOpen)
         #expect(off.addressBar.maxX > on.addressBar.maxX)
         #expect(off.page.width == on.page.width)
