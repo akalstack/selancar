@@ -61,7 +61,13 @@ Things that cost time and are worth knowing:
 - Comparing the headers we use between both versions showed these places before the compiler did. Building only our own files first (`build.sh arm64 selancar:bridge`) shows the rest within minutes instead of hours.
 - Nothing that worked before was lost.
 
-So a new version costs under an hour of attention and most of a day of this Mac for both architectures. Chromium brings one about every four weeks, and security fixes in between. Those stay inside one version and should need less, but that was not tried.
+So a new version costs under an hour of attention and most of a day of this Mac for both architectures.
+
+**Read** in `docs/process/release_cycle.md`: Chromium now brings a new version every **two** weeks, and security fixes every week. So the move above comes every two weeks, not once in a while. It needs a machine that builds without the owner, see [the official build](#the-official-fully-optimized-build).
+
+There is a slower way: every fourth version is an "extended stable" one that gets security fixes for eight weeks, also for browsers built on Chromium. But Chromium recommends the normal one where security comes first, because large fixes are sometimes left out of the other. For a browser that is the right choice. The slower one is the way out when a move takes too long.
+
+The weekly fixes stay inside one version and should need less. That was not tried.
 
 ## Extensions
 **Measured** with uBlock Origin Lite 2026.1218.1630 and our own test extension, both loaded from a folder.
