@@ -174,6 +174,11 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 | Language | The same as macOS (default), English or Bahasa Indonesia. More come later |
 
 - Switching layouts keeps every tab, group and pin, and takes effect at once: tabs glide from the sidebar to the top and back.
+- **Close button in a tab**, decided on 2026-12-23: a small quiet cross that belongs to the row, not a second box in it.
+  - It appears when the pointer is on the tab, as large as the site's icon and as far from the right edge as the icon is from the left. Its soft round background shows only when the pointer is on the cross itself.
+  - The place to click is larger than what is drawn, as high as the tab.
+  - The title does not jump or get new dots when it appears. It fades out softly below it.
+  - Every small button inside a row looks the same: groups, downloads, history, files in a message and lists.
 - Both tab layouts have the same features, including groups, pins, dragging and the Continue card.
 - **Address bar:** a faint background without a border at rest, a little brighter under the mouse. Open, it is a floating panel set apart by its shadow and a lighter surface, without a border (on dark pages only a faint white edge). The caret and the selected address are in the accent color. Only the bottom grows; size, position and text stay where they are. Return goes to the address, and no row looks chosen before an arrow key. The list shows open tabs and recent pages; commands appear when typed. "Not secure" and problems always show. In the light theme the background at rest is only a touch darker than what is around it, never a heavy grey block.
 - **Language**, decided on 2026-12-23: English and Indonesian first, as in Ramu.
@@ -1090,6 +1095,7 @@ Starts after Stage 4H, and before new surfaces are added in Stage 4I where possi
 
 - Every switch in the table of section 4, looked at in films and fixed
 - A page that changes its width together with the panel, the sidebar and a split view
+- The close button of a tab, and the other small buttons in rows
 - Every small window, menu and list looked at with short, long and very long content
 
 **Pass when:** each switch is right from the first frame in recorded films, by click, keyboard and AI, with tabs in the sidebar and on top, in one and two windows, also when done ten times quickly; the same chat does not move by a point between two tabs that share it; no frame shows a jump, a gap or an empty strip while a page changes its width, on light and heavy pages and also on a busy Mac; and no text is cut or covered at 760 by 480 points, at a large size, and with long names in English and Indonesian.
