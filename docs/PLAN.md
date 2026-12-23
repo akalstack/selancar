@@ -123,6 +123,7 @@ Several tabs side by side in one window, such as a document beside a video, or s
   - The pages make room while the tab is still held, so the result is visible before letting go. Escape cancels.
   - Drag a page by the small handle at its top to swap places, or back to the tab list to take it out.
   - Dropping a tab on the middle of a page changes nothing, so a split is never made by accident.
+  - **Tab onto tab**, decided on 2026-12-23: hold a tab still for a moment over the middle of another tab in the list. That row lights up and shows both icons, and letting go opens the two side by side. On a split it joins as the next page, up to four. Moving on, or being near the edge of a row, changes the order as always.
   - Every drag also has a menu item and a shortcut, for people who do not use a mouse.
 - **Two to four pages:** two or three in a row, or four in a grid. If the window is too narrow, Selancar says so instead of making pages unusably small.
 - **Resize:** drag the line between pages. Double-click it to make them equal.
@@ -586,7 +587,7 @@ AI can be off completely, or only in part. Every switch is on by default. The ch
 ### Tab organizing
 | Way | Default | What it does |
 |---|---|---|
-| By hand | Always there | Drag tabs together, or select several and group them |
+| By hand | Always there | Select several and group them, or drag a tab into a group. Dropping one tab on another opens them side by side instead |
 | Tidy tabs (AI) | Button and command, runs only when used | Groups loose tabs by topic and names each group |
 | By activity | Suggests only | When several tabs come from the same search or page, a small chip offers to group them |
 | By time | On | Tabs not used for 3 days move to a folded **Earlier** section. Nothing is closed |
