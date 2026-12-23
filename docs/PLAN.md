@@ -825,7 +825,11 @@ A change that makes a target worse is fixed or removed before release.
 - **Compared with Chrome:** memory, startup time and battery use on the same Mac.
 - **Security updates:** follow every Chromium security release. Target: ship urgent fixes within 72 hours of the Chromium release.
 - **Privacy:** no tracking by default. Crash reports only if the user agrees.
-- **Distribution:** direct download and Homebrew, not the Mac App Store.
+- **Distribution:** direct download and Homebrew, not the Mac App Store. Looked at again on 2026-12-23:
+  - Its rules ask browsers to use Apple's WebKit (guideline 2.5.6). The exceptions are for iPhone and iPad only, so our Chromium does not fit
+  - Apps there run in a sandbox (2.4.5), which would very likely stop Selancar from using the person's installed Claude Code, Codex or OpenCode
+  - Updates only go through the store and its review, which makes a security fix within 72 hours uncertain
+- **App Store for the phone:** the iPhone app uses WebKit anyway and goes through the App Store, once its license is settled.
 
 ## 8. Main risks
 

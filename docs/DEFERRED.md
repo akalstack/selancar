@@ -59,7 +59,7 @@ Waits for Chromium, see [the findings](stage-2-findings.md#what-an-engine-must-s
 ## Stage 3
 What was built and tried is in [the findings](stage-3-findings.md), and the steps are in [releasing.md](releasing.md).
 
-- [ ] Apple Developer account for signing and notarization. The release script is ready, and was only practiced without one
+- [ ] Sign and notarize with the real certificate. The owner has the Apple Developer account, the certificate and a key for notarization (2026-12-23). The release script is ready, and was only practiced without them. This no longer waits for the owner. Publishing still does
 - [ ] Make the real key for updates and keep it in two safe places. Only keys that lived for one test were made so far
 - [ ] An address and a host for the feed, the downloads and the website. Until then no build looks for updates
 - [ ] Approve the website and the public download. The site is done in `website/`, and its download button says that it is not out yet
