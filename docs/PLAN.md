@@ -143,7 +143,7 @@ Decided on 2026-12-23. Everyday help that works without AI and stays out of the 
 - **Always translate this language** and **Never for this site** can be chosen.
 
 **Floating video**
-- A video that plays with sound moves into a small floating window when its tab is left, and back into the page when the tab is opened again. It uses the Mac's own picture in picture.
+- A video that plays with sound moves into a small floating window when its tab is left, and back into the page when the tab is opened again. With Chromium it uses Chromium's own automatic picture in picture.
 - Never for silent videos, ads next to a text or tabs AI opened. One switch turns it off, and closing the floating video keeps it closed for that tab.
 
 ### Switching profiles
@@ -825,6 +825,10 @@ A shared Rust core sits beside the bridge for AI connections and Selancar's own 
 - **Large movements:** Core Animation from the start, on the layers of AppKit views that hold the SwiftUI content (section 7).
 - **When to move another part to AppKit:** only when a test shows a problem, such as missing the frame rate target or tab dragging that does not follow the pointer closely. Tab dragging is the most likely one.
 - **Keep parts separate:** the tab list and other parts can each be replaced without changing the rest.
+- **Chromium first,** the owner's rule since 2026-12-23: before building something for pages, look in Chromium's source for it. In this order: a setting or flag, then its own service called through the bridge, then a hook, and a patch with logic of its own last. Such a patch says at its top why the others were not enough.
+  - Checked that day: none of the 29 patches rebuilds something Chromium has. Most are hooks for our window and cards. Sleeping tabs, passwords, extensions, profiles and permissions use Chromium's own.
+  - Selancar keeps its own version only of what the person sees and what Chromium cannot give, such as the tab list, history and bookmarks as shown, and the command bar.
+  - **WebKit is only for working on the app without Chromium.** New features for pages are built for Chromium. In WebKit they may be missing, and nobody spends time on them there.
 - **Main rule:** put new code in our own folders and change as few Chromium files as possible, so updates stay manageable.
 - **Why Rust comes in Stage 2:** until then, Chromium and Swift cover what is needed. Rust does not make pages or animations faster.
 - **Windows and Linux:** they reuse the core, most of the bridge and our Chromium patches, but need a new interface. That is the price of the best motion on Mac.
@@ -1201,6 +1205,18 @@ Starts after Stage 4H, which makes the light theme softer.
 - The rest of "The input" and all of "Send now, or when done"
 
 **Pass when:** 500 lines typed or pasted stay inside the box in every size of window and panel, Return never sends while an input method composes, everything works with the keyboard alone and with VoiceOver, and with each AI a message sent now is read during the same task while waiting ones go out once each, in order, also after a restart, and never after Stop.
+
+### Stage 4S: Everything through Chromium's own parts
+Starts after Stage 4L and comes before other work on the bridge. Closes the [known gaps](stage-0b-findings.md#known-gaps), so that Chromium can become the usual engine.
+
+- Find in page, zoom, printing, the history of a tab after a restart, and downloads with pause and the warning for dangerous files
+- Sleeping: the sites that stay awake, and Settings showing Chromium's real times (6, 4 and 2 hours) instead of ours
+- The remaining permissions, notifications, full screen video, and deleting single pages from Chromium's own history too
+- One place for each thing: with Chromium, our own lists for zoom, permissions and sleeping no longer decide
+- The password patch smaller, where Chromium's own setting for filling only after a choice does the same
+- Google's features that Selancar does not use turned off with settings and flags
+
+**Pass when:** each point works in the app with Chromium, with a check for each, the same value is never kept in two places, no patch does what a setting can do, the password checks of Stage 4L still pass, and the list of known gaps is empty or says why something stays.
 
 ### Stage 4R: Real clicks, and sites that check for bots
 Needs the Chromium version from Stage 4L and **Your turn** from Stage 4D.
