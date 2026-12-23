@@ -363,7 +363,7 @@ struct SiteIcon: View {
 
     var body: some View {
         if let icon = store.space.icons[site] {
-            Image(nsImage: icon).resizable().interpolation(.high).scaledToFit().frame(width: size, height: size)
+            SitePicture(icon: icon, size: size)
                 .accessibilityHidden(true)
         } else {
             SiteTile(name: site, size: size)
@@ -477,7 +477,7 @@ private struct ShowPageButton: View {
             HStack(spacing: 7) {
                 Group {
                     if let icon = page.favicon {
-                        Image(nsImage: icon).resizable().interpolation(.high).scaledToFit()
+                        SitePicture(icon: icon, size: 15)
                     } else {
                         Image(systemName: "doc").font(.system(size: 12, weight: .medium))
                     }

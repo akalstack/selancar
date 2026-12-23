@@ -189,6 +189,9 @@ public protocol BrowserEngine: AnyObject {
     func clearData(since time: Date?) async
     /// - Parameter site: Such as "example.com", with all of its parts.
     func clearData(ofSite site: String) async
+    /// What `clearData(ofSite:)` really clears: "example.com" for "mail.example.com", because sites share a sign-in between
+    /// their parts. Nil when the engine cannot tell.
+    func reach(ofSite site: String) async -> String?
     /// The tabs of a window in order, told after every change. Extensions see the same order.
     func arrange(_ pages: [any PageEngine], pinnedCount: Int, active: (any PageEngine)?, in window: NSWindow)
     /// This window shows pages, and is the one in front now.
@@ -226,6 +229,7 @@ extension BrowserEngine {
     public func sibling(folder: String) -> (any BrowserEngine)? { nil }
     public func privateSibling() -> (any BrowserEngine)? { nil }
     public func deleteProfile() async { await clearData(since: nil) }
+    public func reach(ofSite site: String) async -> String? { nil }
     public var hasMemorySaver: Bool { false }
     public func setMemorySaver(_ level: MemorySaver) {}
     public func recordWork(_ isOn: Bool) {}

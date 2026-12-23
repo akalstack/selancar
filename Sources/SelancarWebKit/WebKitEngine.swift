@@ -26,7 +26,17 @@ public final class WebKitEngine: BrowserEngine {
         configuration.applicationNameForUserAgent = "Version/26.0 Safari/605.1.15"
         TroubleWatch.install(in: configuration.userContentController)
         IconWatch.install(in: configuration.userContentController)
+        configuration.userContentController.addUserScript(Self.noPasskeys)
     }
+
+    /// Without Apple's permission for browsers a passkey never works here. A site that finds none offers the password
+    /// instead of a question that fails. WebKit has nothing else behind `navigator.credentials`.
+    private static let noPasskeys = WKUserScript(
+        source: """
+            for (const name of ['PublicKeyCredential', 'AuthenticatorResponse', 'AuthenticatorAssertionResponse',
+              'AuthenticatorAttestationResponse', 'CredentialsContainer']) delete globalThis[name];
+            delete Navigator.prototype.credentials;
+            """, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .page)
 
     public func makePage() -> any PageEngine { WebKitPage(configuration: configuration) }
 
@@ -35,12 +45,18 @@ public final class WebKitEngine: BrowserEngine {
     }
 
     public func clearData(ofSite site: String) async {
-        let types = WKWebsiteDataStore.allWebsiteDataTypes()
-        // WebKit names a record after the main part of a site: "example.com" for "mail.example.com".
-        let records = await data.dataRecords(ofTypes: types).filter {
+        await data.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), for: records(ofSite: site))
+    }
+
+    public func reach(ofSite site: String) async -> String? {
+        await records(ofSite: site).map(\.displayName).min { $0.count < $1.count }
+    }
+
+    /// WebKit names a record after the main part of a site: "example.com" for "mail.example.com".
+    private func records(ofSite site: String) async -> [WKWebsiteDataRecord] {
+        await data.dataRecords(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes()).filter {
             site == $0.displayName || site.hasSuffix("." + $0.displayName)
         }
-        await data.removeData(ofTypes: types, for: records)
     }
 
     /// For a profile that was removed. Its pages have to be closed.
@@ -51,6 +67,7 @@ final class WebKitPage: NSObject, PageEngine {
     let webView: PageWebView
     private var observations: [NSKeyValueObservation] = []
     private var faviconTask: Task<Void, Never>?
+    private var hasThemedIcons = false
     private(set) var state = PageState()
     /// Something of a site was shown. A page that never was is closed when it turns out to be a download.
     private var hasContent = false
@@ -194,21 +211,33 @@ final class WebKitPage: NSObject, PageEngine {
 
     private func findFavicon() async -> (NSImage, URL?)? {
         let script = """
-            [...document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]')].map(l => l.href)
+            [...document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]')].slice(0, 40).map(l => [
+              l.href, l.getAttribute('sizes') || '', l.type || '', l.media ? (matchMedia(l.media).matches ? 'yes' : 'no') : '',
+              l.rel.includes('apple') ? 'phone' : ''])
             """
-        let links = (try? await webView.evaluateJavaScript(script)) as? [String] ?? []
-        for link in links.prefix(3) where link.hasPrefix("data:") {
-            if let image = Self.inlineImage(link) { return (image, nil) }
-        }
-        var candidates = links.prefix(3).compactMap(URL.init(string:))
+        let found = (try? await webView.evaluateJavaScript(script)) as? [[String]] ?? []
+        hasThemedIcons = found.contains { $0.count > 3 && !$0[3].isEmpty }
+        let links = IconLink.best(
+            found.filter { $0.count == 5 }.map {
+                IconLink(
+                    address: $0[0], sizes: $0[1], type: $0[2], fits: $0[3].isEmpty ? nil : $0[3] == "yes",
+                    isForPhone: !$0[4].isEmpty)
+            }
+        ).prefix(3).map(\.address)
+        var candidates = Array(links)
         if let page = webView.url, page.scheme?.hasPrefix("http") == true,
             let fallback = URL(string: "/favicon.ico", relativeTo: page)
         {
-            candidates.append(fallback.absoluteURL)
+            candidates.append(fallback.absoluteString)
         }
-        for url in candidates where ["http", "https"].contains(url.scheme) {
+        for link in candidates {
+            if link.hasPrefix("data:") {
+                if let image = Self.inlineImage(link) { return (image, nil) }
+                continue
+            }
             guard !Task.isCancelled else { return nil }
-            guard let (data, response) = try? await URLSession.favicons.data(from: url),
+            guard let url = URL(string: link), ["http", "https"].contains(url.scheme),
+                let (data, response) = try? await URLSession.favicons.data(from: url),
                 (response as? HTTPURLResponse)?.statusCode ?? 200 == 200,
                 let image = NSImage(data: data), image.isValid, image.size.width > 0
             else { continue }
@@ -216,6 +245,9 @@ final class WebKitPage: NSObject, PageEngine {
         }
         return nil
     }
+
+    /// The page looks light or dark now, and some sites have an icon for each.
+    fileprivate func looksDifferent() { if hasThemedIcons { loadFavicon(after: .milliseconds(200)) } }
 
     /// Icons written into the page. `URL` changes their text, so they are read directly.
     private static func inlineImage(_ link: String) -> NSImage? {
@@ -253,6 +285,11 @@ final class PageWebView: WKWebView {
             let url = NSURL(from: sender.draggingPasteboard) as URL?, ["http", "https"].contains(url.scheme)
         else { return false }
         return catcher.holdLink(url, over: page, at: sender.draggingLocation)
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        page?.looksDifferent()
     }
 
     /// When the person last pressed something in the page.

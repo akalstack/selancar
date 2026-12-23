@@ -43,8 +43,7 @@ struct LoadingGlyph: View {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 12)).foregroundStyle(Theme.warning)
         } else if let icon {
-            Image(nsImage: icon).resizable().interpolation(.high).scaledToFit()
-                .clipShape(RoundedRectangle(cornerRadius: 3.5, style: .continuous))
+            SitePicture(icon: icon, size: 20)
         } else {
             Image(systemName: fallback).font(.system(size: 13)).foregroundStyle(Theme.quiet)
         }

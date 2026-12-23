@@ -172,7 +172,7 @@ private struct Apps: View {
 
     @ViewBuilder private func icon(_ tab: BrowserTab) -> some View {
         if let icon = shell.store.icon(of: tab.id) {
-            Image(nsImage: icon).resizable().interpolation(.high).scaledToFit().frame(width: 24, height: 24)
+            SitePicture(icon: icon, size: 24)
         } else {
             SiteTile(name: name(tab), size: 26)
         }

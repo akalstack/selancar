@@ -276,8 +276,7 @@ struct TabIcon: View {
 
     var body: some View {
         if let icon = shell.store.icon(of: id) {
-            Image(nsImage: icon).resizable().interpolation(.high).scaledToFit().frame(width: size, height: size)
-                .clipShape(RoundedRectangle(cornerRadius: size * 0.2, style: .continuous))
+            SitePicture(icon: icon, size: size)
                 .accessibilityHidden(true)
         } else {
             SiteTile(name: String(name.prefix { $0 != "/" }), size: size)

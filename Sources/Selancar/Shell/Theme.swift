@@ -20,6 +20,8 @@ enum Theme {
 
     /// The sidebar and the side panel.
     static let panel = dynamic(light: 0xF3F6FA, dark: 0x080B12)
+    /// Behind the icon of a site that would vanish: light for a dark mark, dark for a light one.
+    static let iconTile = dynamic(light: 0x5B6679, dark: 0xD9DFEA)
     /// The input lies on the page color and has to stand out from it.
     static let input = dynamic(light: 0xFFFFFF, dark: 0x111723)
     /// Behind the active tab.

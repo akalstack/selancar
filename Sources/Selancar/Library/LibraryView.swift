@@ -103,7 +103,7 @@ private struct SiteRow: View {
         HStack(spacing: 10) {
             Group {
                 if let icon = shell.space.icons[url.siteName] {
-                    Image(nsImage: icon).resizable().interpolation(.high).scaledToFit()
+                    SitePicture(icon: icon, size: 16)
                 } else {
                     SiteTile(name: url.siteName, size: 16)
                 }
