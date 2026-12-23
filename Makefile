@@ -32,6 +32,7 @@ lint: ## Check the code style
 
 format: ## Fix the code style
 	swift format --in-place --recursive Sources Tests Tools Package.swift
+	scripts/core.sh --format
 
 bench: build ## Play every movement and measure the frame timing
 	@$(TESTS) --screen scripts/bench.sh full release --metronome

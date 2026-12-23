@@ -6,6 +6,7 @@
 #   scripts/core.sh --resolve    only when there is no build at all: enough for tests that do not use the core
 # or works on the core itself:
 #   scripts/core.sh --check      style, lint and all its tests
+#   scripts/core.sh --format     fixes the style
 #   scripts/core.sh --lint       style and lint, and builds the tests without running them
 #   scripts/core.sh --test-build only builds the tests
 #   scripts/core.sh --test       runs its tests, all or those with a name
@@ -37,6 +38,7 @@ lint() {
 case "${1:-}" in
 --check) cd core; lint; exec cargo test ;;
 --lint) cd core; lint; exec cargo test --no-run ;;
+--format) cd core; exec cargo fmt ;;
 --test-build) cd core; exec cargo test --no-run ;;
 --test) shift; cd core; exec cargo test --no-fail-fast "$@" ;;
 --version) exec rustc --version ;;

@@ -1053,7 +1053,22 @@ mod tests {
     /// The list is what stands between an AI and a purchase, so a word that gets lost there must be noticed.
     #[test]
     fn words_for_buying_ask_first() {
-        for label in ["Buy", "Purchase", "Pay now", "Place order", "Order now", "Confirm order", "Checkout", "Book now", "Donate", "Place bid", "Send money", "Transfer", "Start free trial", "Upgrade"] {
+        for label in [
+            "Buy",
+            "Purchase",
+            "Pay now",
+            "Place order",
+            "Order now",
+            "Confirm order",
+            "Checkout",
+            "Book now",
+            "Donate",
+            "Place bid",
+            "Send money",
+            "Transfer",
+            "Start free trial",
+            "Upgrade",
+        ] {
             assert_eq!(important_click(&button(label)), Some(Important::Buy), "{label}");
         }
     }
