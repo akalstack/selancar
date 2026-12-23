@@ -1055,6 +1055,11 @@ Starts after Stage 4H, and before new surfaces are added in Stage 4I where possi
 
 **Pass when:** each switch is right from the first frame in recorded films, by click, keyboard and AI, with tabs in the sidebar and on top, in one and two windows, also when done ten times quickly; the same chat does not move by a point between two tabs that share it; and no text is cut or covered at 760 by 480 points, at a large size, and with long names in English and Indonesian.
 
+### Stage 4O: Typing without lag
+- Every input measured from the key to the screen, and everything that holds it back moved away from the main thread
+
+**Pass when:** in the release build, 99 of 100 letters show within two frames and none takes longer than 50 ms, in every input, with the amounts named under "Typing" in section 7, and a test fails when work for suggestions returns to the main thread.
+
 ### Stage 4I: Peek, small windows, translation, video and draft preview
 - The five features as in section 2, each with its motion from section 4
 
@@ -1183,6 +1188,12 @@ Every Mac app draws its windows and handles clicks on one main thread. That is n
 - During an animation, no single piece of our work takes longer than 4 ms, which is half a frame at 120 fps.
 - Calls to Chromium never wait for an answer on the main thread.
 - Updates that arrive quickly, such as loading progress or AI text, are combined to at most one per frame.
+
+**Typing**, decided on 2026-12-23 after the owner felt it lag
+- A typed letter shows in the next frame, in every input: address bar, new tab, chat, lists with search, find and Settings. Nothing else may come before it.
+- Suggestions are searched and sorted in the background and follow when they are ready. A newer letter drops the older search.
+- Until then the old rows stay, so the list does not flash. Return always uses what is in the input at that moment.
+- It holds with 300 tabs, 100,000 pages in history, a loading page and AI at work, and also when the Mac is busy.
 
 **Animation**
 - Large movements (sidebar, AI panel, page, setup) move and fade finished layers. They do not lay out text or web pages again on each frame.
