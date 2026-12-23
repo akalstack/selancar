@@ -29,6 +29,11 @@ main() {
   plutil -replace NSPrincipalClass -string BrowserCrApplication "$info"
   # The folder in Application Support, so Selancar never shares a profile with Chromium.
   plutil -replace CrProductDirName -string Selancar "$info"
+  # Chromium's own programs belong to Selancar, so macOS and its Keychain see one app and not two.
+  find "$app/Contents/Frameworks/Chromium Framework.framework/Versions" -name Info.plist | while IFS= read -r part; do
+    id="$(plutil -extract CFBundleIdentifier raw "$part" 2>/dev/null)" || continue
+    case "$id" in org.chromium.Chromium*) plutil -replace CFBundleIdentifier -string "com.akalstack.selancar${id#org.chromium.Chromium}" "$part" ;; esac
+  done
   scripts/sign.sh "$app"
   echo "Built $app"
 }

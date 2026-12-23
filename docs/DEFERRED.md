@@ -19,7 +19,7 @@ Things that could not be finished without the owner, another device or a paid ac
 - [ ] Test on a real Intel Mac
 - [ ] Try the Chromium version by hand for a while, on real sites and with real input methods. So far a program typed and clicked on local test pages, behind a locked screen
 - [ ] A Mac or build machine with at least 32 GB of memory for the official, fully optimized build. This Mac has too little
-- [ ] A real signature for the app with Chromium. Only then can its pretend keychain go, see Stage 3. Until then saved passwords and cookies are not protected, so no real accounts in it
+- [x] A real signature for the app with Chromium. Done on 2026-12-23 with `scripts/with-signature.sh`, see [the findings](stage-4l-findings.md)
 
 ## Stage 4L
 - [ ] **Ask Apple to add Selancar to the browsers that may use Apple Passwords.** Early, because it only starts to work with a later macOS update. It is a public request in Apple's `password-manager-resources` project on GitHub, with the app's name, `com.akalstack.selancar` and the signing team, and the owner said yes to it on 2026-12-23. It is sent as soon as there is a signed app with Chromium, by the chat that plans Selancar and not by a build thread
@@ -75,7 +75,7 @@ What was built and tried is in [the findings](stage-3-findings.md), and the step
 - [ ] Import once from your real Safari, Firefox, Arc and Dia. Only made-up profiles were used, because the real ones are private. The open tabs of Safari and everything in Arc and Dia are not documented by their makers
 - [ ] Two or three people who never saw Selancar, for the first day: install, import, browse, update
 - [ ] Test on a real Intel Mac, with and without an update
-- [ ] Remove the pretend keychain when the app with Chromium is signed. Before that, no real accounts in it
+- [x] Remove the pretend keychain when the app with Chromium is signed. Done on 2026-12-23. Only tests still use it
 - [ ] Decide who watches Chromium's security releases, and a machine that can build them within 72 hours
 
 ## Stage 4: smoothness, accessibility, battery
