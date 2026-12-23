@@ -42,7 +42,7 @@ struct LibraryView: View {
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
                 Spacer(minLength: 0)
-                TextField("Search", text: $query, prompt: Theme.prompt("Search")).textFieldStyle(.roundedBorder).frame(
+                PromptField("Search", text: $query, prompt: "Search", inset: 7).textFieldStyle(.roundedBorder).frame(
                     maxWidth: 220
                 )
                 .accessibilityLabel("Search \(page.title)")

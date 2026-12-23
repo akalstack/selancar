@@ -116,13 +116,14 @@ struct PromptSettings: View {
                     .sheet(isPresented: $isAdding) { AddPrompt(prompts: prompts) { isAdding = false } }
             } label: {
                 Text("Your own prompt")
-                Text("Shows beside a page and in the command bar. One with sites stays on them.")
+                Text("Shows beside a page and in the command bar. One with sites stays on them.").foregroundStyle(Theme.quiet)
             }
             LabeledContent {
                 Button("Choose…") { prompts.choose() }
             } label: {
                 Text("From a file")
                 Text(prompts.problem ?? (isOver ? "Let go to read it" : "Someone shared an App action? Read it here first."))
+                    .foregroundStyle(Theme.quiet)
                     .foregroundStyle(prompts.problem != nil && !isOver ? Theme.warning : isOver ? Theme.accent : Theme.quiet)
             }
             .contentShape(.rect)
@@ -278,11 +279,11 @@ private struct AddPrompt: View {
     var body: some View {
         VStack(spacing: 0) {
             Form {
-                TextField("Name", text: $title, prompt: Theme.prompt("Weekly report"))
-                TextField("What AI should do", text: $text, prompt: Theme.prompt("Turn this page into…"), axis: .vertical)
+                PromptField("Name", text: $title, prompt: "Weekly report", at: .trailing)
+                PromptField("What AI should do", text: $text, prompt: "Turn this page into…", axis: .vertical, at: .topTrailing)
                     .lineLimit(
                         3...8)
-                TextField("Only on these sites", text: $sites, prompt: Theme.prompt("Everywhere"))
+                PromptField("Only on these sites", text: $sites, prompt: "Everywhere", at: .trailing)
             }
             .formStyle(.grouped)
             HStack {

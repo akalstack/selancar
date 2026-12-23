@@ -126,7 +126,7 @@ struct CommandBarView: View {
     private func fieldAndRows(_ items: [CommandBarItem], width: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) {
-                TextField(placeholder, text: Bindable(bar).text, prompt: Theme.prompt(placeholder))
+                PromptField(placeholder, text: Bindable(bar).text, prompt: placeholder)
                     .textFieldStyle(.plain)
                     .font(.system(size: isAddress ? 13 : 16, weight: isAddress ? .medium : .regular))
                     .foregroundStyle(Theme.ink)

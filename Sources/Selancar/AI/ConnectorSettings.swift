@@ -20,7 +20,7 @@ struct ConnectorSettings: View {
                         ConnectorIcon(connector: connector)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(connector.name).lineLimit(1)
-                            Text(connectors.words(for: connector)).font(.caption)
+                            Text(connectors.words(for: connector)).font(.caption).foregroundStyle(Theme.quiet)
                                 .foregroundStyle(connectors.problems[connector.id] == nil ? Theme.quiet : Theme.warning)
                                 .lineLimit(2).contentTransition(.opacity)
                         }
@@ -88,8 +88,8 @@ struct AddConnector: View {
         VStack(spacing: 0) {
             Form {
                 Section {
-                    TextField(
-                        "Command or web address", text: $text, prompt: Theme.prompt("A command or an https:// address"),
+                    PromptField(
+                        "Command or web address", text: $text, prompt: "A command or an https:// address",
                         axis: .vertical
                     )
                     .labelsHidden().multilineTextAlignment(.leading).lineLimit(2...6).autocorrectionDisabled()
@@ -129,7 +129,7 @@ struct AddConnector: View {
             case .web(let address, let headers):
                 LabeledContent("Address") { Text(address).multilineTextAlignment(.trailing).textSelection(.enabled) }
                 if headers.isEmpty {
-                    SecureField("Key", text: draft.key, prompt: Theme.prompt("Only if it needs one"))
+                    PromptField("Key", text: draft.key, prompt: "Only if it needs one", isSecret: true, at: .trailing)
                 } else {
                     ForEach(draft.wrappedValue.names, id: \.self) { name in SecureField(name, text: value(name, of: draft)) }
                 }
@@ -280,7 +280,7 @@ struct ConnectorPage: View {
         Section {
             LabeledContent("Address to come back to") { Text(connectors.returnAddress).textSelection(.enabled) }
             TextField("Client ID", text: $clientID)
-            SecureField("Client secret", text: $secret, prompt: Theme.prompt("Only if it gave you one"))
+            PromptField("Client secret", text: $secret, prompt: "Only if it gave you one", isSecret: true, at: .trailing)
             LabeledContent("") {
                 Button("Sign In…") { connectors.setApp(id, clientID: clientID, secret: secret) }.disabled(clientID.isEmpty)
             }

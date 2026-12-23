@@ -264,9 +264,9 @@ private struct AddModel: View {
                     }
                 }
                 Section {
-                    TextField("Name", text: $name, prompt: Theme.prompt("My model"))
-                    TextField("Address", text: $address, prompt: Theme.prompt("http://127.0.0.1:11434"))
-                    SecureField("Key", text: $key, prompt: Theme.prompt("Only if it needs one"))
+                    PromptField("Name", text: $name, prompt: "My model", at: .trailing)
+                    PromptField("Address", text: $address, prompt: "http://127.0.0.1:11434", at: .trailing)
+                    PromptField("Key", text: $key, prompt: "Only if it needs one", isSecret: true, at: .trailing)
                 } footer: {
                     Text(destination).modifier(SettingsFooter())
                 }

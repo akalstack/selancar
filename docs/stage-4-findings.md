@@ -106,7 +106,7 @@ Tests walk the tree of the real window, the one VoiceOver reads: every place of 
 | A finished answer was not announced | Its beginning is read once, when it is complete |
 | "Allow once" said nothing about what is allowed | The card has the question as its name, and the button as its hint |
 | Quiet text, warnings, switches that are off, and group colors were too faint in places | At least 4.5 to 1 for text and 3 to 1 for controls and marks, in both themes, and on glass over a black and a white page. A test works it out from the colors |
-| Text of empty fields and small words in Settings used faint greys of the system | They use ours |
+| Text of empty fields and small words in Settings used faint greys of the system | They use ours, measured in pictures. SwiftUI drops the color of a `prompt` in an app linked for the SDK of macOS 14, so `PromptField` draws these words itself |
 | Increase Contrast changed little | Stronger text, solid edges, and a line around the open tab |
 | Marks of AI at work relied on color | Each has a symbol and words of its own with Differentiate Without Color |
 | With fewer than twelve tabs, the list could draw over the bottom edge of the sidebar in a small window | It is cut off by its real height |

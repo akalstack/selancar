@@ -28,9 +28,9 @@ struct RoutineEditor: View {
             Form {
                 if draft.routine == nil { sentence }
                 Section {
-                    TextField("Name", text: $draft.plan.title, prompt: Theme.prompt("Morning news"))
-                    TextField(
-                        "Task", text: $draft.plan.task, prompt: Theme.prompt("What AI should do each time"), axis: .vertical
+                    PromptField("Name", text: $draft.plan.title, prompt: "Morning news", at: .trailing)
+                    PromptField(
+                        "Task", text: $draft.plan.task, prompt: "What AI should do each time", axis: .vertical, at: .topTrailing
                     )
                     .lineLimit(2...8)
                 }
@@ -69,8 +69,8 @@ struct RoutineEditor: View {
     private var sentence: some View {
         Section {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                TextField(
-                    "Describe it", text: $draft.sentence, prompt: Theme.prompt("Every weekday at 9, tell me what is new on…"),
+                PromptField(
+                    "Describe it", text: $draft.sentence, prompt: "Every weekday at 9, tell me what is new on…",
                     axis: .vertical
                 )
                 .labelsHidden().multilineTextAlignment(.leading).lineLimit(1...4).accessibilityIdentifier("routine.sentence")
@@ -148,22 +148,22 @@ struct RoutineEditor: View {
                     }, displayedComponents: .hourAndMinute)
             case .every(let minutes): pause("Every", minutes) { draft.plan.when = .every(minutes: $0) }
             case .pageChange(let url, let minutes, let words):
-                TextField(
+                PromptField(
                     "Page",
                     text: Binding {
                         url
                     } set: {
                         draft.plan.when = .pageChange(url: $0, minutes: minutes, words: words)
                     },
-                    prompt: Theme.prompt("https://…"))
-                TextField(
+                    prompt: "https://…", at: .trailing)
+                PromptField(
                     "Only with these words",
                     text: Binding {
                         words
                     } set: {
                         draft.plan.when = .pageChange(url: url, minutes: minutes, words: $0)
                     },
-                    prompt: Theme.prompt("Any change"))
+                    prompt: "Any change", at: .trailing)
                 pause("Looks every", minutes) { draft.plan.when = .pageChange(url: url, minutes: $0, words: words) }
             }
         } footer: {
@@ -215,12 +215,12 @@ struct RoutineEditor: View {
                 }
             }
             HStack(spacing: 8) {
-                TextField("Add a site", text: $newSite, prompt: Theme.prompt("example.com")).onSubmit(addSite)
+                PromptField("Add a site", text: $newSite, prompt: "example.com", at: .trailing).onSubmit(addSite)
                 Button("Add", action: addSite).disabled(newSite.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             Toggle(isOn: $draft.plan.mayAct) {
                 Text("May press and type there")
-                Text("Without this it only opens and reads pages.")
+                Text("Without this it only opens and reads pages.").foregroundStyle(Theme.quiet)
             }
         } header: {
             Text("Sites it may open")

@@ -277,7 +277,7 @@ private struct FullAccessForm: View {
                 .scrollBounceBehavior(.basedOnSize)
                 .frame(height: CGFloat(min(5, draft.sites.count)) * 30)
                 HStack(spacing: 8) {
-                    TextField("Add a site", text: typed, prompt: Theme.prompt("Add a site, such as example.com"))
+                    PromptField("Add a site", text: typed, prompt: "Add a site, such as example.com")
                         .accessibilityLabel("Add a site")
                         .textFieldStyle(.plain).font(.system(size: 13)).focused($isTyping).onSubmit(submit)
                         .padding(.horizontal, 10).frame(height: 30)

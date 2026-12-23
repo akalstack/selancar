@@ -88,9 +88,6 @@ enum Theme {
     static let tabRadius: CGFloat = 9
     static let inputRadius: CGFloat = 18
 
-    /// What an empty field says. The grey SwiftUI has for this is too faint to read easily.
-    static func prompt(_ text: String) -> Text { Text(text).foregroundStyle(quiet) }
-
     /// The font of the logo, for the greeting and the titles of setup. All other text is in the system's font.
     private static func titleFont(_ size: CGFloat) -> Font {
         hasTitleFont ? .custom(titleFontName, fixedSize: size) : .system(size: size, weight: .medium)

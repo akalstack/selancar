@@ -44,7 +44,7 @@ struct UpdateSettings: View {
                 }
             } label: {
                 Text("Selancar \(UpdateCenter.currentVersion)")
-                Text(detail).font(.system(size: 12))
+                Text(detail).font(.system(size: 12)).foregroundStyle(Theme.quiet)
             }
             if updates.isAvailable {
                 SwitchRow(
