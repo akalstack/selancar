@@ -2,7 +2,7 @@
 """Runs the tests that a change needs, or all of them, and says shortly how it went.
 
     run.py                    what the change touches, compared with origin/main, with files that are not committed
-    run.py --only NAME        a group, a test file, or a part of a test's name
+    run.py --only NAME        a group, a test file, or a part of a test's name, or several with commas
     run.py --all              everything, once before a push. Remembers when exactly this code has passed
     run.py --plan             only says what it would run
     run.py --check-map        fails when a test file or a source folder is missing in map.ini
@@ -160,6 +160,25 @@ class Tests:
             for found in re.finditer(r"#\[(?:tokio::)?test[^\]]*\][^\n]*\n(?:\s*#[^\n]*\n)*\s*(?:async )?fn (\w+)", text):
                 self.rust.append((path, module, found[1]))
         self.map = tests_map
+
+    def find_all(self, names):
+        """The same for several names with commas between them, so they share one build and one app."""
+        found = [self.find(name.strip()) for name in names.split(",") if name.strip()]
+        if len(found) == 1:
+            return found[0]
+        if not found or any(choice.named for choice in found):
+            raise Problem(f"{names}: only tests and groups can be put together, not engine or updates.")
+        swift, rust = [], []
+        for choice in found:
+            if choice.is_part:
+                swift += choice.swift or []
+                rust += choice.rust or []
+            else:
+                files = {path for group in choice.groups for path in self.map.files(group)}
+                swift += [test for test in self.swift if test[0] in files]
+                rust += self.rust if "core" in choice.groups else []
+        groups = {group for choice in found for group in choice.groups}
+        return Choice([group for group in self.map.groups if group in groups], swift=list(dict.fromkeys(swift)), rust=list(dict.fromkeys(rust)))
 
     def find(self, name):
         """What a name stands for: groups, or single tests."""
@@ -771,7 +790,7 @@ def main():
     choice, files, suggested, code = None, [], {}, None
     if asked.only:
         tests = Tests(tests_map)
-        choice = tests.find(asked.only)
+        choice = tests.find_all(asked.only)
         choice.all = tests.swift
         groups = choice.groups
         if choice.is_part:

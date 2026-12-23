@@ -15,7 +15,7 @@ A browser for Mac with Apple silicon: Swift, SwiftUI and AppKit, an AI core in R
 | Before a push, once, on the exact code | `make test-all` |
 | Nothing changed since it passed | Nothing. `make test-all` says so by itself |
 
-- `ONLY` takes a file (`RoutineTests`), a part of a test's name (`"TabsAndSplitTests/a page moves"`), a Rust module (`hostile`, `gate`) or a group: `rules`, `window`, `movement`, `ai`, `core`.
+- `ONLY` takes a file (`RoutineTests`), a part of a test's name (`"TabsAndSplitTests/a page moves"`), a Rust module (`hostile`, `gate`) or a group: `rules`, `window`, `movement`, `ai`, `core`. Several go in one run with commas between them.
 - `make test` compares with origin/main, with files that are not committed, and says which groups it chose and why. `make test PLAN=1` only says it. If you doubt its choice, correct `scripts/testing/map.ini`.
 - **Do not run everything again and again.** After a failure, fix it, run the line that begins with `again:`, and only then go on.
 - After a merge the code is another one, so `make test-all` once more before the push.

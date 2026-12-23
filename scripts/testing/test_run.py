@@ -72,6 +72,14 @@ class Choosing(unittest.TestCase):
 class Names(unittest.TestCase):
     tests = run.Tests(run.Map())
 
+    def test_several_names_are_one_run(self):
+        both = self.tests.find_all("RoutineTests, TabsAndSplitTests/a page moves by its handle")
+        self.assertEqual(both.groups, ["window", "ai"])
+        self.assertEqual(len(both.swift), len(self.tests.find("RoutineTests").swift) + 1)
+        with_group = self.tests.find_all("rules,RoutineTests")
+        self.assertEqual({test[0] for test in with_group.swift if "Core" in test[0]}, set(self.tests.map.files("rules")) & {test[0] for test in self.tests.swift})
+        self.assertRaises(run.Problem, self.tests.find_all, "RoutineTests,updates")
+
     def test_a_name_can_be_a_group_a_file_or_words(self):
         self.assertEqual(self.tests.find("window").groups, ["window"])
         self.assertEqual(self.tests.find("RoutineTests").groups, ["ai"])
