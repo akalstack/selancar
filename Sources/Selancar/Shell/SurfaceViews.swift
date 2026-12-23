@@ -67,7 +67,7 @@ final class HostView<Content: View>: NSHostingView<Content>, CatchesUp {
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("Not used") }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
-        (window as? BrowserWindow)?.pretendsToBeActive ?? false || super.acceptsFirstMouse(for: event)
+        HandsOff.isOn || (window as? BrowserWindow)?.pretendsToBeActive ?? false || super.acceptsFirstMouse(for: event)
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {

@@ -1,4 +1,5 @@
 import AppKit
+import WebKit
 
 /// Tests, engine checks and films run beside a person who uses the same Mac. Their windows must not be in the way: no
 /// click and no pointer reaches them, they stay behind everything else, and they never come to the front or take the
@@ -18,6 +19,7 @@ enum HandsOff {
         self.staysBehind = staysBehind
         ignorePointer()
         stayInactive()
+        takeFirstClick()
     }
 
     /// Behind the windows of all other apps, and still above the desktop.
@@ -45,6 +47,14 @@ enum HandsOff {
             window.ignoresMouseEvents = true
             if staysBehind { window.level = level }
         }
+    }
+
+    /// The first click on a window behind others only brings it to the front. These never come there, so what a run clicks
+    /// on a page counts at once. `HostView` does the same for the parts of the window.
+    private static func takeFirstClick() {
+        let accepts: @convention(block) (AnyObject, NSEvent?) -> Bool = { _, _ in true }
+        class_replaceMethod(
+            WKWebView.self, #selector(NSView.acceptsFirstMouse(for:)), imp_implementationWithBlock(accepts), "B@:@")
     }
 
     private static func stayInactive() {

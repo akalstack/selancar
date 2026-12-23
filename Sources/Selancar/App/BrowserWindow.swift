@@ -124,7 +124,7 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate {
     func windowWillExitFullScreen(_ notification: Notification) { shell.isFullScreen = false }
     func windowDidExitFullScreen(_ notification: Notification) { showTitleBarSpace() }
 
-    private func handleClick(_ event: NSEvent) -> NSEvent? {
+    func handleClick(_ event: NSEvent) -> NSEvent? {
         guard event.window === self else { return event }
         if event.type == .scrollWheel, swipe.takes(event, in: self) { return nil }
         takeFromAI(event)
