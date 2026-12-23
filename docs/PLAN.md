@@ -193,8 +193,20 @@ Decided on 2026-12-23. A call, a film, a form or a PDF has to work on the first 
 - **Protected video**, such as Netflix, looked at again on 2026-12-23:
   - **The real solution is Widevine with a signature.** Google sends browser makers to its partner labs. One of them, castLabs, checks a browser built on Chromium and then lets it sign its own builds. The open source browser Helium did this and has had Netflix, Spotify and others on the Mac since 2026-12-10. Selancar goes the same way once the owner agrees to the contract and its price, which is not public.
   - **Off until it is wanted.** Widevine is not part of the download, because it is not open source. When a site needs it, Selancar asks once to install it, and then asks for each site. Settings can remove it completely.
-  - **Until then, Apple's own protection,** which is part of macOS and needs no contract. Selancar offers **Play with Apple's engine**, and that tab goes on there, in the same place. The choice is kept for the site. It says beforehand that the site may ask to sign in once more, and that extensions do not work in that tab. It will not work everywhere: users of Orion, which is built on the same engine, report that Disney+ plays and Netflix often does not.
+  - **Until then, protected playback with the engine of the system.** macOS and Windows each have a web engine of their own that may play protected video and needs no contract from us: WebKit on the Mac, WebView2 on Windows. Linux has none, so there it waits for Widevine. People see one name for it everywhere, **Protected playback**, and never have to know an engine. It will not work for every service: users of Orion, which is built on WebKit, report that Disney+ plays and Netflix often does not.
   - A service is only named as working after it has really played. Selancar never copies Widevine out of Chrome and never works around protection.
+
+**Protected playback in a tab** (the owner, 2026-12-23: one window, only the tab is different, and the site is remembered)
+- **The offer:** when a page asks for protection that our engine does not have, a small card under the address bar says "This video is protected" with **Play here** and **Not now**. It says beforehand that the site may ask to sign in again and that extensions stay off in this tab. Nothing on the page moves.
+- **The switch:** the same tab goes on in the same place and window. The old picture stays until the new page has drawn, so nothing flashes.
+- **Remembered:** Play here keeps the choice for this site in this profile. Next time the site opens like that right away, without a question and without loading twice. Settings lists these sites and can remove them. A private window forgets them when it closes.
+- **The mark:** a quiet **Protected playback** in the address bar and a small sign on the tab, with the same words for VoiceOver. In a narrow window only the sign is left. No logo of Apple or Microsoft.
+- **What works here:** a click on the mark lists what works in this tab and what does not, with **Always for this site** and **Open normally**. The list comes from the engine itself and is never fixed text, because WebKit and WebView2 can do different things. On the Mac today, extensions, passkeys and Selancar's saved passwords are missing. Ask AI works, except for real clicks.
+- What does not work is shown faded with the reason, instead of vanishing.
+- **Links:** the site and its sign-in stay in this tab. A link to another site opens in the normal engine.
+- **Data:** the two engines share no cookies, and Selancar copies none. Clearing the data of a site or profile clears both.
+- AI can neither switch a tab nor answer the offer.
+- Once Widevine is installed, a remembered site is offered to go back to the normal engine.
 
 **PDF**
 - Opens in the tab with Chromium's own viewer, in Selancar's look: pages, contents, search, zoom, turn, fill in forms, print, save, and present over the whole screen.
@@ -1455,9 +1467,9 @@ Starts after Stage 4S, together with the floating video of Stage 4I, because bot
 Comes in two halves. What needs a new build of Chromium goes into the same build as Stage 4S. The rest follows after Stage 4V.
 
 - **With Stage 4S:** H.264 and AAC, HEVC through the Mac, the choice of devices, sharing the screen, the PDF viewer, developer tools, spelling and security keys
-- **After Stage 4V:** Selancar's own look for all of them, reader view, protected video with Apple's engine, dangerous sites and connections, addresses and cards in forms, devices, crashed pages, and what uses the most memory
+- **After Stage 4V:** Selancar's own look for all of them, reader view, protected playback with the system's engine, dangerous sites and connections, addresses and cards in forms, devices, crashed pages, and what uses the most memory
 
-**Pass when:** on local test pages a call changes its camera, microphone and speaker while it runs and survives unplugging them; a site gets no picture, sound or screen before the yes; H.264, AAC and HEVC play with the Mac's decoder; protected test video plays in an Apple tab and going back works; a PDF of 500 pages scrolls smoothly and AI's answer goes to the right page; the reader view keeps all text and pictures of 20 saved articles of different kinds, stays away from shops, lists and mail, runs nothing of the page, and going back leaves the page as it was; Google's test pages for dangerous sites are stopped; a crashed page leaves the rest alone; AI cannot answer any of these questions in any mode; and a list says for each everyday service whether it was really tried.
+**Pass when:** on local test pages a call changes its camera, microphone and speaker while it runs and survives unplugging them; a site gets no picture, sound or screen before the yes; H.264, AAC and HEVC play with the Mac's decoder; protected test video plays in a tab with the system's engine, between normal tabs in the same window, without a flash; the site opens there again after a restart without loading twice, Open normally goes back, and clearing its data clears both engines; a PDF of 500 pages scrolls smoothly and AI's answer goes to the right page; the reader view keeps all text and pictures of 20 saved articles of different kinds, stays away from shops, lists and mail, runs nothing of the page, and going back leaves the page as it was; Google's test pages for dangerous sites are stopped; a crashed page leaves the rest alone; AI cannot answer any of these questions in any mode; and a list says for each everyday service whether it was really tried.
 
 ### Stage 4R: Real clicks, and sites that check for bots
 Needs the Chromium version from Stage 4L and **Your turn** from Stage 4D.
@@ -1664,7 +1676,7 @@ A change that makes a target worse is fixed or removed before release.
 | Limited disk space here | Both Chromium builds may not fit at once | About 107 GB is free on the external drive, so Stage 0B builds one architecture at a time |
 | This Mac has 16 GB of memory | Full builds take hours and slow the Mac down | Build overnight; consider a separate build machine before the beta |
 | Intel Macs are being phased out | Fewer users and harder testing | Deferred. Shared code stays free of parts that only work on Apple silicon |
-| Protected video needs Google's approval | Some streaming services will not work | Get Selancar checked by castLabs, a partner of Google, as Helium did. Until then use Apple's own protection in a tab with Apple's engine, and say clearly which services were really tried |
+| Protected video needs Google's approval | Some streaming services will not work | Get Selancar checked by castLabs, a partner of Google, as Helium did. Until then use the protection of the system in a tab with the system's engine, and say clearly which services were really tried |
 
 ## 9. What we need
 
