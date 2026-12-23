@@ -14,6 +14,7 @@ struct RoutineEditor: View {
     @State private var problem: String?
     @State private var newSite = ""
     @State private var isSaving = false
+    @State private var goesOn = false
 
     init(routines: Routines, draft: RoutineDraft, close: @escaping () -> Void) {
         self.routines = routines
@@ -35,6 +36,7 @@ struct RoutineEditor: View {
                     .lineLimit(2...8)
                 }
                 when
+                if asksToGoOn { question }
                 sites
                 if !routines.connectors.isEmpty { connectors }
                 limits
@@ -198,6 +200,22 @@ struct RoutineEditor: View {
         return "\(minutes) minutes"
     }
 
+    // MARK: After quitting
+
+    /// Once, for the first routine that runs by itself.
+    private var asksToGoOn: Bool { plan.when.isByItself && routines.background?.asksInEditor == true }
+
+    private var question: some View {
+        Section {
+            SwitchRow(
+                title: "Also when Selancar is closed",
+                detail: "It stays as a small icon in the menu bar, and opens there at login", isOn: goesOn
+            ) { goesOn = $0 }
+        } footer: {
+            Text("Otherwise it only runs while Selancar is open. You can change this in Settings.").modifier(SettingsFooter())
+        }
+    }
+
     // MARK: Where
 
     private var sites: some View {
@@ -308,8 +326,10 @@ struct RoutineEditor: View {
             guard newSite.isEmpty else { return }
         }
         isSaving = true
+        let asked = asksToGoOn
         Task {
             problem = await routines.save(draft)
+            if problem == nil, asked { routines.background?.asked(goesOn) }
             isSaving = false
             if problem == nil { close() }
         }

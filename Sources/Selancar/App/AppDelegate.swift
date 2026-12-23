@@ -6,7 +6,13 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let center = WindowCenter()
     /// There is always a window before anything asks for it.
-    private lazy var menu = MainMenu(center: center)
+    /// Nil without a window.
+    private var menu: MainMenu?
+    private func showMenu() {
+        guard center.front != nil else { return }
+        if menu == nil { menu = MainMenu(center: center) }
+        menu?.show()
+    }
     private lazy var settings = PanelWindow(title: "Settings")
     private lazy var library = PanelWindow(title: "Library", isResizable: true)
     private lazy var routines = PanelWindow(title: "Routines", isResizable: true)
@@ -21,12 +27,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let engine else { return }
         self.engine = engine
         center.quit = { [unowned self] in quit() }
-        center.lastClosed = center.quit
     }
 
     /// For an engine that ends the app itself: everything is saved first.
     func quit() {
-        guard !isQuitting, mayQuit() else { return }
+        let reason = QuitReason(NSAppleEventManager.shared().currentAppleEvent)
+        guard !isQuitting, !staysBehind(reason), mayQuit(reason) else { return }
         isQuitting = true
         Task {
             await center.prepareToQuit()
@@ -42,20 +48,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func start() {
         Usage.launching()
         center.look.appearance.apply()
-        center.look.didChangeShortcuts.listen(self) { [unowned self] in menu.show() }
+        center.look.didChangeShortcuts.listen(self) { [unowned self] in showMenu() }
         center.frontChanged = { [unowned self] shell in
-            menu.show()
+            showMenu()
             if let window = center.windows.last(where: { $0.shell === shell })?.window {
                 shell.store.attach(to: window)
                 shell.extensions.attach()
             }
         }
+        // Not from inside the main queue: a question may open, and what is saved on the way out needs that queue.
+        center.lastClosed = { [center] in
+            RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated { center.quit() } }
+        }
+        center.background.end = { [unowned self] in quitCompletely() }
+        center.background.didChange = { [unowned self] in
+            // The menus know the window they are about, and nothing of it may stay.
+            if center.background.isActive {
+                menu = nil
+                NSApp.mainMenu = nil
+            }
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willPowerOffNotification, object: nil, queue: .main
+        ) {
+            [weak self] _ in MainActor.assumeIsolated { self?.letGo() }
+        }
         center.closing = { [unowned self] shell in [settings, library, routines].forEach { $0.close(about: shell) } }
         center.prepare = { [unowned self] in prepare($0) }
         News.listen(center)
-        NSApp.activate(ignoringOtherApps: true)
+        let behind =
+            Background.returns() || LaunchOptions.has("--background")
+            || LoginItem.isLogin(NSAppleEventManager.shared().currentAppleEvent)
+        NSApp.setActivationPolicy(behind ? .accessory : .regular)
+        if !behind { NSApp.activate(ignoringOtherApps: true) }
         Task {
-            await center.start()
+            await center.start(behind: behind)
+            if behind {
+                center.background.begin()
+                isReady = true
+                open(waiting)
+                waiting = []
+                return
+            }
             guard let first = center.windows.first else { return }
             if !Preferences.hasSeenSetup, !LaunchOptions.skipsSetup { first.window.showSetup() }
             Usage.timeStart(first.window)
@@ -69,7 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func prepare(_ open: WindowCenter.Open) {
         let shell = open.shell, window = open.window
-        shell.didChangeAI = { [unowned self, weak shell] in if center.front === shell { menu.show() } }
+        shell.didChangeAI = { [unowned self, weak shell] in if center.front === shell { showMenu() } }
         shell.showSettings = { [unowned self, unowned shell] in
             settings.show(SettingsView(shell: shell, center: center).environment(shell.motion), about: shell)
         }
@@ -89,23 +123,77 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window?.makeKeyAndOrderFront(nil)
             window?.showSetup(only: .bring)
         }
-        window.handleShortcut = { [unowned self] in menu.handleShortcut($0) }
+        window.handleShortcut = { [unowned self] in menu?.handleShortcut($0) ?? false }
     }
 
-    private func mayQuit() -> Bool {
-        guard DownloadCenter.isBusy else { return true }
-        let alert = NSAlert()
-        alert.messageText = "Stop downloads and quit?"
-        alert.informativeText = "Files that are still on their way will not be complete."
-        alert.addButton(withTitle: "Quit")
-        alert.addButton(withTitle: "Cancel")
-        if alert.runModal() == .alertFirstButtonReturn { return true }
-        center.updates.stayed()
+    /// The person quits, but routines are to go on.
+    private func staysBehind(_ reason: QuitReason) -> Bool {
+        guard reason == .person, !endsCompletely, !center.updates.isRestarting, center.background.staysAfterQuit else {
+            return false
+        }
+        later { [unowned self] in
+            switch center.background.agrees() {
+            case true?: Task { await center.background.enter() }
+            case false?: quitCompletely()
+            // macOS closed the note to log out.
+            case nil: break
+            }
+        }
+        return true
+    }
+
+    /// Outside of the answer to macOS and of the main queue. A question that opened in there would hold up a logout.
+    private func later(_ body: @escaping @MainActor () -> Void) {
+        RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated { body() } }
+    }
+
+    private func quitCompletely() {
+        endsCompletely = true
+        center.quit()
+    }
+    private var endsCompletely = false
+
+    /// macOS is about to log out or shut down. An open sheet or question would hold that up.
+    private func letGo() { for window in NSApp.windows { window.preventsApplicationTerminationWhenModal = false } }
+
+    /// Asks first when something would be lost, and quits again after a yes.
+    private func mayQuit(_ reason: QuitReason) -> Bool {
+        if reason == .system {
+            // Whatever question is open, nobody is there to answer it.
+            if NSApp.modalWindow != nil { NSApp.abortModal() }
+            return true
+        }
+        guard DownloadCenter.isBusy, !losesDownloads else { return true }
+        guard !isAsking else { return false }
+        isAsking = true
+        later { [unowned self] in
+            let alert = NSAlert()
+            alert.messageText = "Stop downloads and quit?"
+            alert.informativeText = "Files that are still on their way will not be complete."
+            alert.addButton(withTitle: "Quit")
+            alert.addButton(withTitle: "Cancel")
+            alert.window.preventsApplicationTerminationWhenModal = false
+            let answer = alert.runModal()
+            isAsking = false
+            switch answer {
+            case .alertFirstButtonReturn:
+                losesDownloads = true
+                // It was meant for good already, or nothing would have been asked.
+                quitCompletely()
+            case .abort: break
+            default:
+                center.updates.stayed()
+                endsCompletely = false
+            }
+        }
         return false
     }
+    private var isAsking = false
+    private var losesDownloads = false
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard mayQuit() else { return .terminateCancel }
+        let reason = QuitReason(NSAppleEventManager.shared().currentAppleEvent)
+        guard !staysBehind(reason), mayQuit(reason) else { return .terminateCancel }
         Task {
             await center.prepareToQuit()
             sender.reply(toApplicationShouldTerminate: true)
@@ -120,7 +208,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppFolders.removeScratch()
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    /// Selancar decides itself, because it may go on without one.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    /// Selancar was opened again, from the Dock, Finder or Spotlight.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        guard center.background.isActive else { return true }
+        center.background.open(nil)
+        return false
+    }
 
     func application(_ application: NSApplication, open urls: [URL]) {
         if isReady { open(urls) } else { waiting += urls }
@@ -129,6 +225,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Never in a private window: another app should not leave something there, or see that there is one.
     private func open(_ urls: [URL]) {
         guard !urls.isEmpty else { return }
+        if center.background.isActive {
+            Task {
+                await center.background.leave()
+                open(urls)
+            }
+            return
+        }
         let shell =
             center.front.flatMap { $0.space.isPrivate ? nil : $0 } ?? center.windows.last { !$0.shell.space.isPrivate }?.shell
         let store = (shell ?? center.open(nil).shell).store
@@ -167,7 +270,11 @@ final class PanelWindow {
     private weak var shell: ShellModel?
 
     /// It has nothing to be about any more.
-    func close(about shell: ShellModel) { if self.shell === shell { window.close() } }
+    func close(about shell: ShellModel) {
+        guard self.shell === shell else { return }
+        window.close()
+        window.contentViewController = nil
+    }
 
     func show(_ view: some View, about shell: ShellModel, quietly: Bool = false) {
         self.shell = shell

@@ -244,6 +244,8 @@ extension AppTests {
             _ = open(1)
             await window.rest()
             #expect(await tree("toolbar with a download").has("Button", "Downloads"))
+            // Selancar waits for downloads before it ends, also in the tests after this one.
+            downloads.downloadDidEnd(running, problem: "It was stopped")
 
             shell.openFind()
             shell.find.text = "wave"

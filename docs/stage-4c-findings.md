@@ -28,3 +28,63 @@ AI/layout.json                 which arrangement this is
 AI/profiles/<profile>/         chats/, settings.json, routines.json
 AI/before-profiles/            the old files, for three days after the move
 ```
+
+**Moving older data.** Everything is copied into the folder of the first profile and checked. Only then `layout.json` says that it is done. Before that, a crash begins again from the old files. After it, the old files wait in `before-profiles` for three days. A chat that is deleted meanwhile is deleted there too.
+
+## Routines after quitting
+
+Without a window there is one small object, `Background`, and nothing else: no window, no menu bar of the app, no Dock icon and no page.
+
+| Situation | What happens |
+| --- | --- |
+| Command-Q, Quit in the Dock, or the last window closes | With the switch on and a routine that runs by itself, the windows go and the icon stays. Otherwise Selancar ends |
+| The first time | One note says that routines keep running, with **Keep Running** and **Quit Completely** |
+| Option-Command-Q, or **Quit Completely** in the icon's menu | Selancar ends |
+| macOS logs out, restarts or shuts down | Selancar ends at once and asks nothing. An open question or sheet does not hold it up |
+| Another app asks Selancar to quit | It ends. Only the person can mean "go on" |
+| Nothing needs the icon any more | Selancar ends by itself, after the last run and the last download |
+| An update is ready | It is installed between runs, and only the icon comes back |
+| It was opened again, a link or a card was clicked | Every window comes back first, as after a restart |
+| The Mac sleeps | Nothing. Selancar never wakes it. A missed run starts once after waking up |
+| It crashes in the background | It does not start by itself. At the next start, a run that had not done anything yet begins again once |
+
+**Choices**
+- **Open at login** uses `SMAppService`. macOS keeps the choice, so Selancar asks macOS each time and never remembers its own answer. It knows a start at login from the event macOS sends with it.
+- **`LSUIElement` is set in Info.plist.** Otherwise a Dock icon would flash at login. With a window, Selancar takes its place in the Dock itself.
+- **The icon is a template picture**, so macOS colors it for light, dark and tinted menu bars. A small dot means that a routine works, a mark with "!" that one needs an answer. It never moves.
+- **Pause** holds for all profiles and stays after a restart. A click still starts a routine. The page of routines says it too, with **Resume**.
+- **The note and the question about downloads open outside of the answer to macOS.** Inside of it, they held up a logout. This was found by playing the logout to the app.
+
+## Measured
+
+On this Mac (Apple silicon, 16 GB), a debug build, with one routine a day:
+
+| Without a window | Processor | Wakeups | Memory |
+| --- | --- | --- | --- |
+| Started at login, after one run, 55 seconds | 0 ms | 0 | 21 MB |
+| After Command-Q, 40 seconds | 17 ms (0.04 %) | 19 | 38 MB |
+
+After the run, WebKit's network and graphics processes stayed with 14 MB and 0.01 % together. The process of the page was gone.
+
+## What Chromium needs for the same
+
+Only WebKit was tried. With Chromium inside, these need a look:
+
+- **The bridge holds the profile until the app quits**, because Chromium lets go of it with the last tab. So the profile and its network and graphics processes stay in memory while only the icon is there. Either that is measured and small enough, or the bridge has to let go of the profile between runs and open it again.
+- **Chromium ends the app when its last window is gone**, unless something keeps it alive. The bridge has to do that while the icon is there.
+- **Pages of a run have no window.** Chromium counts such a page as hidden: it slows its timers, and it draws nothing until it is shown. Reading, scrolling and pictures have to be tried like that.
+- **Chromium has its own app delegate.** "Opened again" from the Dock or Finder and the event at login have to be handed on, and the patch that asks the interface before quitting has to accept "stay".
+
+## Tested
+
+- Windows: two answer at once, a tab moves with a running answer, a window closes in the middle, and a run goes on in another window or in none.
+- Profiles: a hostile AI looks for tabs, history and chats of another profile, by name and by number, with and without windows. Data of the version before was moved in a test, with a crash at each step, and once in the real app.
+- Background, in the real app: start at login with a missed run, logout with a window, with an open sheet, with the note open and with only the icon, another app that quits Selancar, and a process killed in the middle of a run. It ran again once.
+- One small real task with Claude Code went through: it read a page and pressed one button.
+- **Open at login** was registered with macOS once, for a build with a test name, and taken out again. Nothing of it is left on this Mac.
+
+**Only partly tested**
+- A real login, logout, shutdown, sleep and fast user switching. The events were played to the app, because the Mac was not to be restarted.
+- An update that arrives in the background. The waiting and the way back were tested with a pretend update.
+- `scripts/try-update.sh`. With a window, the app found an update, installed it and came back with its page. Then the Mac restarted in the middle of the rest. Afterwards commands ran outside of the person's login session, and there no build finds an update, also not the one from before this stage.
+- The icon in a real menu bar. The screen was locked, so its menu was photographed, but not the icon beside others.

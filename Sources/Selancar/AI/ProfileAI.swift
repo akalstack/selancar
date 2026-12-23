@@ -83,12 +83,12 @@ final class ProfileAI {
 
     /// A window closes. Runs of routines go on in another one, or behind. What the person asked there stops, as when its
     /// tab closes, and stays in the history.
-    func leave(_ shell: ShellModel) {
+    func leave(_ shell: ShellModel, keepsUnsent: Bool = true) {
         members.removeAll { $0.shell == nil || $0.shell === shell }
         guard let chats else { return }
         center?.hands.move(from: shell, to: nil)
         for (id, model) in shell.store.models {
-            chats.keepUnsent(model)
+            if keepsUnsent { chats.keepUnsent(model) }
             chats.core?.didClose(id)
             chats.detach(id)
         }
