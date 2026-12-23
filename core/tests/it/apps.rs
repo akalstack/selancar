@@ -67,7 +67,8 @@ async fn an_app_that_cannot_be_checked_is_not_used() {
 }
 
 /// Runs one answer of the Claude Code connection with a made-up program behind it.
-async fn answer_of(text: &str, stop_after: Option<Duration>) -> (Result<Ending, Problem>, tempfile::TempDir) {
+/// `stop_at` is a file: once the program has written it, the person stops the answer.
+async fn answer_of(text: &str, stop_at: Option<&str>) -> (Result<Ending, Problem>, tempfile::TempDir) {
     let folder = tempfile::tempdir().unwrap();
     let program = script(folder.path(), text);
     let chat = chat(folder.path(), Default::default(), Mode::Auto);
@@ -76,9 +77,11 @@ async fn answer_of(text: &str, stop_after: Option<Duration>) -> (Result<Ending, 
     let mut work = Work { chat, stop: stop.clone(), steer };
     let mut claude = Claude::new(Launch { program, login: None, folder: folder.path().to_owned() });
     let input = Input { text: "Hi".into(), files: vec![], system: String::new(), ai: AiChoice::app(AiKind::ClaudeCode) };
-    if let Some(after) = stop_after {
+    if let Some(file) = stop_at.map(|name| folder.path().join(name)) {
         tokio::spawn(async move {
-            tokio::time::sleep(after).await;
+            while !std::fs::read_to_string(&file).is_ok_and(|text| text.ends_with('\n')) {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
             stop.stop();
         });
     }
@@ -107,7 +110,7 @@ async fn an_app_with_a_foreign_tool_is_stopped() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_app_that_does_not_listen_is_ended_with_its_helpers() {
     let start = Instant::now();
-    let (ending, folder) = answer_of("trap '' TERM INT; sleep 47.11 & echo $! > helper; while true; do sleep 1; done", Some(Duration::from_millis(500))).await;
+    let (ending, folder) = answer_of("trap '' TERM INT; sleep 47.11 & echo $! > helper; while true; do sleep 1; done", Some("helper")).await;
     assert_eq!(ending, Ok(Ending::Stopped));
     assert!(start.elapsed() < Duration::from_secs(20), "{:?}", start.elapsed());
     let helper = std::fs::read_to_string(folder.path().join("helper")).unwrap();
