@@ -108,6 +108,7 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             // Without AI only when there are macros for it.
             if shell.gallerySkills != nil { command(.showGallery, in: menu) }
             menu.addItem(.separator())
+            command(.showSite, in: menu)
             command(.clearSiteData, "Clear Data of This Site…", in: menu)
         }
         if shell.ai.isOn(.chat) {

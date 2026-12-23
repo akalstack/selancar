@@ -1,0 +1,373 @@
+import AppKit
+import SelancarCore
+import SelancarEngine
+import SwiftUI
+
+/// What opens below the icon of a site: whether the connection is secure, what the site may use, and what it keeps here.
+/// Only the person changes something in it. AI has no way to it.
+@Observable
+final class SitePanelModel {
+    struct Site: Equatable {
+        let url: URL
+        /// As permissions name it. Nil for a page that cannot ask for anything.
+        let origin: String?
+        let name: String
+        let connection: SiteConnection
+    }
+
+    fileprivate(set) var site: Site? { didSet { if (site == nil) != (oldValue == nil) { didChange() } } }
+    var isOpen: Bool { site != nil }
+    /// The icon stays lit while it is open.
+    @ObservationIgnored var didChange: () -> Void = {}
+
+    /// What the site asked for before. One that is asked again later stays in the list as long as it is open.
+    fileprivate(set) var kinds: [SitePermission] = []
+    /// The page has to load again before it notices.
+    fileprivate(set) var hasChanged = false
+    /// Nil while it is counted.
+    fileprivate(set) var kept: KeptData?
+    /// Clearing is asked once.
+    var isAsking = false
+    var isClearing = false
+    /// The line the arrow keys are on. Nil while only the pointer is used.
+    var line: Int?
+    @ObservationIgnored var height: CGFloat = 0
+
+    /// Pages of an extension and files keep nothing that could be cleared for them alone.
+    var hasData: Bool { site?.origin != nil }
+    var lines: Int { kinds.count + (hasData ? 1 : 0) }
+}
+
+extension ShellModel {
+    private var sitePage: PageModel? { view == .page ? store.activePage : nil }
+
+    func toggleSitePanel(from origin: ActionOrigin) {
+        sitePanel.isOpen ? closeSitePanel() : openSitePanel(from: origin)
+    }
+
+    private func openSitePanel(from origin: ActionOrigin) {
+        guard let site = currentSite else { return }
+        if bar.isOpen { closeBar(from: .keyboard) }
+        picker.close()
+        let asked = questions.filter { $0.site == site.origin }.flatMap(\.kinds)
+        let answers = site.origin.flatMap { space.sites.rules.permissions[$0] } ?? [:]
+        sitePanel.kinds = SitePermission.allCases.filter { answers[$0] != nil || asked.contains($0) }
+        sitePanel.hasChanged = false
+        sitePanel.isAsking = false
+        sitePanel.isClearing = false
+        sitePanel.kept = nil
+        sitePanel.line = origin == .keyboard && sitePanel.lines > 0 ? 0 : nil
+        withAnimation(motion.move(.picker, from: origin) ?? motion.fade) { sitePanel.site = site }
+        countKept()
+    }
+
+    func closeSitePanel(returnsKeyboard: Bool = true) {
+        guard sitePanel.isOpen else { return }
+        withAnimation(motion.fade) { sitePanel.site = nil }
+        if returnsKeyboard { focusForView() }
+    }
+
+    /// Of the page in view now.
+    var currentSite: SitePanelModel.Site? {
+        guard let page = sitePage, let url = page.url else { return nil }
+        let isWeb = ["http", "https"].contains(url.scheme?.lowercased())
+        return .init(
+            url: url, origin: isWeb ? SiteRules.origin(url) : nil, name: AddressSite.name(of: page, in: self),
+            connection: SiteConnection(url, hasFailed: page.failure != nil))
+    }
+
+    /// The page went on to another site, or failed. What stands there would be wrong.
+    func siteMayHaveChanged() {
+        guard let shown = sitePanel.site, let now = currentSite else { return closeSitePanel(returnsKeyboard: false) }
+        if shown.origin != now.origin || shown.connection != now.connection || shown.origin == nil && shown.url != now.url {
+            closeSitePanel(returnsKeyboard: false)
+        }
+    }
+
+    /// - Parameter isAllowed: Nil asks again next time.
+    func setPermission(_ kind: SitePermission, _ isAllowed: Bool?) {
+        guard let origin = sitePanel.site?.origin, space.sites.rules.permissions[origin]?[kind] != isAllowed else { return }
+        space.sites.change { $0.set(isAllowed, [kind], for: origin) }
+        withAnimation(motion.fade) { sitePanel.hasChanged = true }
+    }
+
+    func reloadSite() {
+        store.activePage?.engine.reload()
+        closeSitePanel()
+    }
+
+    func clearSite() {
+        guard let page = sitePage, let host = sitePanel.site?.url.host()?.lowercased(), !sitePanel.isClearing else { return }
+        sitePanel.isClearing = true
+        Task {
+            await space.engine.clearData(ofSite: host)
+            page.engine.reload()
+            announce("Cleared")
+            guard sitePanel.site?.url.host()?.lowercased() == host else { return }
+            withAnimation(motion.fade) {
+                sitePanel.isClearing = false
+                sitePanel.isAsking = false
+                sitePanel.kept = KeptData(cookies: 0)
+            }
+        }
+    }
+
+    /// The size is what the browser itself tells a page about its own site.
+    private func countKept() {
+        guard let site = sitePanel.site, site.origin != nil else { return }
+        guard let page = sitePage?.engine as? any PageActions else { return sitePanel.kept = KeptData(cookies: 0) }
+        Task {
+            let cookies = await page.cookies(for: site.url).count
+            var bytes: Int64?
+            if site.connection != .failed, let said = try? await page.run(Self.sizeScript, [:]) { bytes = Int64(said) }
+            guard sitePanel.site == site else { return }
+            withAnimation(motion.fade) { sitePanel.kept = KeptData(cookies: cookies, bytes: bytes) }
+        }
+    }
+
+    private static let sizeScript = """
+        let size = 0;
+        try { size += (await navigator.storage.estimate()).usage || 0; } catch {}
+        try { for (const [name, text] of Object.entries(localStorage)) size += 2 * (name.length + text.length); } catch {}
+        return String(Math.round(size));
+        """
+
+    // MARK: Keys
+
+    /// - Returns: False for a key that is not for the panel.
+    func pressInSitePanel(_ key: KeyEquivalent, isBackwards: Bool = false) -> Bool {
+        let panel = sitePanel
+        if panel.isAsking {
+            switch key {
+            // Never the button that clears without looking.
+            case .return, .space: return true
+            case .escape: panel.isAsking = false
+            default: return false
+            }
+            return true
+        }
+        let kind = panel.line.flatMap { panel.kinds.indices.contains($0) ? panel.kinds[$0] : nil }
+        switch key {
+        case .escape: closeSitePanel()
+        case .downArrow, .upArrow, .tab:
+            guard panel.lines > 0 else { return true }
+            let step = key == .upArrow || key == .tab && isBackwards ? -1 : 1
+            panel.line = panel.line.map { ($0 + step + panel.lines) % panel.lines } ?? (step > 0 ? 0 : panel.lines - 1)
+        case .leftArrow, .rightArrow:
+            guard let kind, let origin = panel.site?.origin else { return true }
+            let all = SiteAnswer.allCases
+            let now = all.firstIndex(of: SiteAnswer(space.sites.rules.permissions[origin]?[kind])) ?? 0
+            let next = min(max(now + (key == .rightArrow ? 1 : -1), 0), all.count - 1)
+            setPermission(kind, all[next].isAllowed)
+        case .return, .space:
+            if kind == nil, panel.line != nil, panel.kept?.isEmpty == false { panel.isAsking = true }
+        default: return false
+        }
+        return true
+    }
+}
+
+/// What the person decided for one thing a site can use.
+enum SiteAnswer: String, CaseIterable {
+    case allow = "Allow", ask = "Ask", block = "Block"
+
+    init(_ isAllowed: Bool?) { self = isAllowed.map { $0 ? .allow : .block } ?? .ask }
+    var isAllowed: Bool? { self == .ask ? nil : self == .allow }
+}
+
+struct SitePanelView: View {
+    let shell: ShellModel
+    @FocusState private var hasKeys: Bool
+    @FocusState private var button: Choice?
+    private enum Choice { case cancel, clear }
+
+    private static let width: CGFloat = 320
+    private static let row: CGFloat = 36
+    private static let dataRow: CGFloat = 48
+    private var panel: SitePanelModel { shell.sitePanel }
+
+    static func frame(in layout: ShellLayout, shell: ShellModel) -> CGRect {
+        guard shell.sitePanel.isOpen else { return .zero }
+        return layout.sitePanel(size: CGSize(width: width, height: shell.sitePanel.height))
+    }
+
+    var body: some View {
+        let _ = WorkCount.built("SitePanelView")
+        GeometryReader { window in
+            let place = shell.layout(in: window.size).sitePanel(size: CGSize(width: Self.width, height: 0))
+            if let site = panel.site {
+                content(site)
+                    .frame(width: place.width)
+                    .background(FloatingPanel(shape: RoundedRectangle(cornerRadius: 12, style: .continuous)))
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.height
+                    } action: {
+                        panel.height = $0
+                    }
+                    .transition(enters)
+                    .offset(x: place.minX, y: place.minY)
+            }
+        }
+        .onChange(of: shell.currentSite) { if panel.isOpen { shell.siteMayHaveChanged() } }
+    }
+
+    private var enters: AnyTransition {
+        shell.motion.effects == .reduced
+            ? .opacity : .opacity.combined(with: .scale(scale: 0.96, anchor: .topLeading))
+    }
+
+    private func content(_ site: SitePanelModel.Site) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header(site)
+            if panel.lines > 0 { line }
+            ForEach(Array(panel.kinds.enumerated()), id: \.element) { index, kind in permission(kind, index, site) }
+            if panel.hasChanged { reload }
+            if panel.hasData { data }
+        }
+        .padding(6)
+        .focusable().focusEffectDisabled().focused($hasKeys)
+        .onKeyPress(phases: [.down, .repeat]) { press in
+            shell.pressInSitePanel(press.key, isBackwards: press.modifiers.contains(.shift)) ? .handled : .ignored
+        }
+        .onExitCommand { _ = shell.pressInSitePanel(.escape) }
+        .onAppear { Task { hasKeys = true } }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("About \(site.name)")
+    }
+
+    // MARK: Parts
+
+    private func header(_ site: SitePanelModel.Site) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: site.connection.symbol).font(.system(size: 13, weight: .medium))
+                .foregroundStyle(site.connection.isWarning ? Theme.warning : Theme.quiet).frame(width: 20, height: 18)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(site.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink)
+                    .lineLimit(1).truncationMode(.middle).frame(height: 18).help(site.name)
+                Text(site.connection.title).font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(site.connection.isWarning ? Theme.warning : Theme.ink)
+                Text(site.connection.detail).font(.system(size: 12)).foregroundStyle(Theme.quiet)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 8).padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var line: some View { Theme.hairline.frame(height: 1).padding(.horizontal, 8).padding(.vertical, 4) }
+
+    private func permission(_ kind: SitePermission, _ index: Int, _ site: SitePanelModel.Site) -> some View {
+        let answer = SiteAnswer(site.origin.flatMap { shell.space.sites.rules.permissions[$0]?[kind] })
+        return row(kind.symbol, kind.title, isMarked: panel.line == index) {
+            SmallChoice(values: SiteAnswer.allCases, chosen: answer, title: \.rawValue) {
+                shell.setPermission(kind, $0.isAllowed)
+            }
+        }
+        .accessibilityElement(children: .contain).accessibilityLabel(kind.title).accessibilityValue(answer.rawValue)
+    }
+
+    private var reload: some View {
+        HStack(spacing: 8) {
+            Text("Reload to use the change.").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+            Spacer(minLength: 0)
+            Button("Reload") { shell.reloadSite() }.buttonStyle(.quiet)
+        }
+        .padding(.leading, 38).padding(.trailing, 6).frame(height: Self.row)
+    }
+
+    private var data: some View {
+        Group {
+            if panel.isAsking {
+                HStack(spacing: 6) {
+                    Text("You will be signed out.").font(.system(size: 12)).foregroundStyle(Theme.ink).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Button("Cancel") { panel.isAsking = false }.focused($button, equals: .cancel)
+                    Button("Clear", role: .destructive) { shell.clearSite() }.focused($button, equals: .clear)
+                        .disabled(panel.isClearing)
+                }
+                .buttonStyle(.quiet)
+                .padding(.leading, 38).padding(.trailing, 6).frame(height: Self.dataRow)
+                .onAppear { Task { button = .cancel } }
+                .onDisappear { hasKeys = true }
+            } else {
+                row(
+                    "internaldrive", "Cookies and data", detail: panel.kept.map(\.text) ?? "…",
+                    isMarked: panel.line == panel.kinds.count
+                ) {
+                    if panel.kept?.isEmpty == false {
+                        Button("Clear…") { panel.isAsking = true }.buttonStyle(.quiet)
+                            .accessibilityLabel("Clear cookies and data")
+                    }
+                }
+            }
+        }
+        .transition(.opacity)
+    }
+
+    private func row(
+        _ symbol: String, _ title: String, detail: String = "", isMarked: Bool, @ViewBuilder end: () -> some View
+    ) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet).frame(width: 20)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
+                if !detail.isEmpty {
+                    Text(detail).font(.system(size: 12)).monospacedDigit().foregroundStyle(Theme.quiet).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+            end()
+        }
+        .padding(.leading, 8).padding(.trailing, 6).frame(height: detail.isEmpty ? Self.row : Self.dataRow)
+        .background(
+            RoundedRectangle(cornerRadius: Corner.radius(in: 12, gap: 6), style: .continuous)
+                .fill(isMarked ? Theme.hover : .clear))
+    }
+}
+
+/// The icon of the site at the start of the address bar has a click area of its own. `AddressSite` draws the icon.
+final class SiteButton: SurfaceView {
+    private let shell: ShellModel
+    private var isHovering = false { didSet { if isHovering != oldValue { look() } } }
+    var isChosen = false { didSet { if isChosen != oldValue { look() } } }
+
+    init(shell: ShellModel) {
+        self.shell = shell
+        super.init(fill: .clear, radius: 7)
+        toolTip = "About this site"
+        addTrackingArea(
+            NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+        setAccessibilityLabel("About this site")
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { false }
+    override var mouseDownCanMoveWindow: Bool { false }
+    override func mouseEntered(with event: NSEvent) { isHovering = true }
+    override func mouseExited(with event: NSEvent) { isHovering = false }
+    override func mouseDown(with event: NSEvent) {}
+    override func mouseUp(with event: NSEvent) {
+        if bounds.contains(convert(event.locationInWindow, from: nil)) { shell.toggleSitePanel(from: .pointer) }
+    }
+    override func accessibilityPerformPress() -> Bool {
+        shell.toggleSitePanel(from: .keyboard)
+        return true
+    }
+    override func isAccessibilityElement() -> Bool { shell.currentSite != nil && !isHidden }
+    override func accessibilityValue() -> Any? { shell.currentSite?.connection.title }
+
+    private func look() {
+        fill = isHovering || isChosen ? Theme.hover : .clear
+        guard let layer else { return }
+        let change = CABasicAnimation(keyPath: "backgroundColor")
+        change.fromValue = layer.presentation()?.backgroundColor ?? layer.backgroundColor
+        change.duration = MotionToken.fade
+        layer.add(change, forKey: "hover")
+    }
+}

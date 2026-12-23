@@ -136,6 +136,7 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
         }
         closeBarIfOutside(event)
         closePickerIfOutside(event)
+        closeSitePanelIfOutside(event)
         activatePage(event)
         return event
     }
@@ -179,6 +180,16 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
         guard !PickerView.frame(in: stage.layout, shell: shell).contains(point) else { return }
         picker.justClosed = kind
         shell.closePicker(returnsKeyboard: stage.input.frame.contains(point))
+    }
+
+    /// The icon closes it by itself.
+    private func closeSitePanelIfOutside(_ event: NSEvent) {
+        guard shell.sitePanel.isOpen else { return }
+        let point = stage.convert(event.locationInWindow, from: nil)
+        let bar = stage.layout.addressBar, icon = ShellLayout.siteButton.offsetBy(dx: bar.minX, dy: bar.minY)
+        if !icon.contains(point), !SitePanelView.frame(in: stage.layout, shell: shell).contains(point) {
+            shell.closeSitePanel(returnsKeyboard: false)
+        }
     }
 
     // MARK: Setup

@@ -307,6 +307,18 @@ public struct ShellLayout: Equatable, Sendable {
         return CGRect(x: x, y: bar.minY, width: width, height: height)
     }
 
+    /// What is known about a site opens below its icon.
+    public func sitePanel(size: CGSize) -> CGRect {
+        let bar = addressBar, width = min(size.width, window.width - Self.margin * 2)
+        let y = bar.maxY + 6
+        return CGRect(
+            x: min(max(bar.minX, Self.margin), window.width - Self.margin - width), y: y, width: width,
+            height: min(size.height, max(0, window.height - Self.margin - y)))
+    }
+
+    /// The icon of the site in the address bar, as large as a click needs. In the coordinates of the bar.
+    public static let siteButton = CGRect(x: 7, y: 4, width: 26, height: 26)
+
     /// The list of commands grows out of the address bar.
     public func commandBar(height: CGFloat) -> CGRect {
         let width = min(640, window.width - Self.margin * 4)

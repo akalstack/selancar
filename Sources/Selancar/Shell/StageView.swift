@@ -35,6 +35,7 @@ final class StageView: NSView, ShellStage {
     private let glow = GlowView()
     private let bar: HostView<AnyView>
     private let picker: HostView<AnyView>
+    private let sitePanel: HostView<AnyView>
     /// Both exist only while AI chat is on.
     private(set) var chat: ChatSurface?
     private(set) var assistantButton: NSView?
@@ -75,8 +76,9 @@ final class StageView: NSView, ShellStage {
         input = InputBarView(shell: shell)
         bar = host(CommandBarView(shell: shell))
         picker = host(PickerView(shell: shell))
+        sitePanel = host(SitePanelView(shell: shell))
         super.init(frame: .zero)
-        for view in [notice, tools, bar, picker] { view.isLate = true }
+        for view in [notice, tools, bar, picker, sitePanel] { view.isLate = true }
         wantsLayer = true
         layer?.cornerCurve = .continuous
 
@@ -89,7 +91,7 @@ final class StageView: NSView, ShellStage {
             sidebarEdge,
             sidebarButton,
             tabs,
-            notice, tools, picker, bar, ghost,
+            notice, tools, sitePanel, picker, bar, ghost,
         ] {
             addSubview(view)
         }
@@ -104,6 +106,8 @@ final class StageView: NSView, ShellStage {
                 : shell.bar.isAtRest || shell.view == .start ? .zero : layout.addressBar
         }
         picker.clickArea = { [unowned self] in PickerView.frame(in: layout, shell: shell) }
+        sitePanel.clickArea = { [unowned self] in SitePanelView.frame(in: layout, shell: shell) }
+        shell.sitePanel.didChange = { [unowned self] in address.button.isChosen = shell.sitePanel.isOpen }
         shell.bar.handOver = { [unowned self] in handOverAddress() }
         registerForDraggedTypes(Self.chatTypes)
         input.energyChanged = { [glow] in glow.energy = $0 }
@@ -270,6 +274,7 @@ final class StageView: NSView, ShellStage {
         backstage.fill(bounds)
         bar.fill(bounds)
         picker.fill(bounds)
+        sitePanel.fill(bounds)
         notice.fill(bounds)
         tools.fill(bounds)
         pages.fill(bounds)

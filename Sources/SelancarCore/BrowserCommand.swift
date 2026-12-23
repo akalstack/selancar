@@ -9,7 +9,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     case newWindow, newPrivateWindow, closeWindow, toggleFullScreen
     case toggleBookmark, showBookmarks, showHistory, showDownloads
     case find, findNext, findPrevious, zoomIn, zoomOut, actualSize, printPage
-    case moveToNewWindow, sleepTab, sleepOtherTabs, pageProblems, clearSiteData, clearData, importData, checkUpdates
+    case moveToNewWindow, sleepTab, sleepOtherTabs, pageProblems, showSite, clearSiteData, clearData, importData, checkUpdates
     case settings, setup
     case toggleAssistant, showTasks, toggleFullChat, newChat, stopAnswer, explainSelection, rewriteSelection
     case widenPanel, narrowPanel
@@ -94,6 +94,8 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .sleepOtherTabs: ("Sleep Other Tabs", "moon.zzz", nil, "memory unload suspend free")
         case .pageProblems:
             ("What Is Wrong with This Page…", "stethoscope", nil, "error broken problem fix not working load console network")
+        case .showSite:
+            ("About This Site", "info.circle", nil, "secure connection lock permissions camera microphone location cookies")
         case .clearSiteData: ("Clear Data of This Site", "eraser", nil, "cookies storage delete sign out")
         case .clearData:
             ("Clear Browsing Data…", "trash", Shortcut("delete", [.shift, .command]), "history cookies delete privacy")
@@ -174,7 +176,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
             .split
         case .openAddress, .back, .forward, .reload, .copyAddress, .toggleBookmark, .find, .findNext, .findPrevious, .zoomIn,
             .zoomOut,
-            .actualSize, .printPage, .clearSiteData, .pageProblems:
+            .actualSize, .printPage, .showSite, .clearSiteData, .pageProblems:
             .page
         case .showBookmarks, .showHistory, .showDownloads, .clearData, .importData: .library
         case .newWindow, .newPrivateWindow, .closeWindow, .toggleFullScreen, .openCommands, .toggleSidebar, .switchSidebarSide,

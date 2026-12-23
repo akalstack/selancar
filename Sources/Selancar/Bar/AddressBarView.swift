@@ -10,6 +10,7 @@ final class AddressBarView: SurfaceView {
     private let shell: ShellModel
     private let site: HostView<AnyView>
     private let warning: HostView<AnyView>
+    let button: SiteButton
     private var isHovering = false {
         didSet {
             guard isHovering != oldValue else { return }
@@ -23,8 +24,10 @@ final class AddressBarView: SurfaceView {
         self.shell = shell
         site = .of(AddressSite(shell: shell).accessibilityHidden(true), shell.motion, isCalm: true)
         warning = .of(AddressWarning(shell: shell).accessibilityHidden(true), shell.motion, isCalm: true)
+        button = SiteButton(shell: shell)
         super.init(fill: Theme.bar, border: Theme.hairline, radius: Self.radius, clips: true)
         showsBorder = .withContrast
+        addSubview(button)
         addSubview(site)
         addSubview(warning)
         for view in [site, warning] { view.setAccessibilityHidden(true) }
@@ -42,6 +45,8 @@ final class AddressBarView: SurfaceView {
         let target = layout.addressBar
         move(to: target, with: spring)
         fade(to: layout.view == .start ? 0 : 1, over: spring == nil ? nil : MotionToken.fade)
+        button.frame = ShellLayout.siteButton
+        button.isHidden = layout.view == .start
         // The name keeps to the left edge, the warning to the right one.
         let room = AddressWarning.width(in: target.width)
         let page = shell.view == .page ? shell.store.activePage : nil
@@ -52,7 +57,12 @@ final class AddressBarView: SurfaceView {
 
     // MARK: Using it
 
-    override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil || alphaValue == 0 ? nil : self }
+    /// Everything opens the address, only the icon of the site has a use of its own.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard super.hitTest(point) != nil, alphaValue > 0 else { return nil }
+        let isOnIcon = shell.currentSite != nil && button.frame.contains(convert(point, from: superview))
+        return isOnIcon ? button : self
+    }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { false }
     override var mouseDownCanMoveWindow: Bool { false }
     override func mouseEntered(with event: NSEvent) { isHovering = true }
@@ -101,7 +111,7 @@ struct AddressSite: View {
             LoadingGlyph(
                 icon: page?.favicon, fallback: page == nil ? "magnifyingglass" : "globe",
                 isLoading: isSeen && page?.isLoading == true, progress: page?.progress ?? 0, hasFailed: page?.failure != nil)
-            Text(page.map(name(of:)) ?? "Search or enter address")
+            Text(page.map { Self.name(of: $0, in: shell) } ?? "Search or enter address")
                 .font(.system(size: 13, weight: .medium)).foregroundStyle(page == nil ? Theme.quiet : Theme.ink).lineLimit(1)
                 .opacity(showsName ? 1 : 0)
             Spacer(minLength: 0)
@@ -111,7 +121,7 @@ struct AddressSite: View {
     }
 
     /// The site. The address of an extension is only a long row of letters, so its name stands there.
-    private func name(of page: PageModel) -> String {
+    static func name(of page: PageModel, in shell: ShellModel) -> String {
         guard let url = page.url, url.scheme == "chrome-extension" else { return page.url?.siteName ?? "Untitled" }
         return shell.extensions.buttons.first { $0.id == url.host() }?.name ?? "Extension"
     }

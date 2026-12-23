@@ -62,6 +62,7 @@ final class ShellModel {
     var space: Space { store.space }
     /// Find in the page in view.
     let find = FindModel()
+    let sitePanel = SitePanelModel()
     /// Sites that wait for a yes or a no, the first one first.
     var questions: [SiteQuestion] = []
     /// The other windows and profiles. Nil in tests.
@@ -348,6 +349,7 @@ final class ShellModel {
         rowsKnown = nil
         if bar.isOpen { shutBar(from: .keyboard) }
         picker.close()
+        closeSitePanel(returnsKeyboard: false)
         if find.isOpen { closeFind(returnsKeyboard: false) }
         store.wakeActive()
         // Pages side by side share one side panel.
@@ -368,6 +370,7 @@ final class ShellModel {
         cancelHold?()
         if bar.isOpen { shutBar(from: .keyboard) }
         picker.close()
+        closeSitePanel(returnsKeyboard: false)
         isPeeking = false
     }
 
@@ -663,6 +666,7 @@ final class ShellModel {
         // The same shortcut again closes it, a different one changes what it is for.
         if bar.isOpen, bar.mode == mode { return closeBar(from: origin) }
         if mode == .address, view == .start { stage?.focusInput(selectingAll: true); return }
+        closeSitePanel(returnsKeyboard: false)
         if !bar.isOpen { stage?.releaseFocus() }
         let address = ShownAddress(view == .page && mode == .address ? store.activePage?.url : nil)
         // From rest it changes places with `AddressBarView` in one step, before anything moves.
@@ -893,6 +897,7 @@ final class ShellModel {
         case .widenPage, .narrowPage, .equalPages: split != nil
         case .find, .findNext, .findPrevious, .printPage: page != nil && page?.failure == nil
         case .zoomIn, .zoomOut, .actualSize, .clearSiteData, .pageProblems: page?.url?.host() != nil
+        case .showSite: page?.url != nil
         case .toggleBookmark: page?.url.map(History.remembers) == true
         case .moveToNewWindow: windows?.canMove(chosenTabs, from: self) == true
         case .sleepTab: !sleepable.isEmpty
@@ -987,6 +992,7 @@ final class ShellModel {
         case .moveToNewWindow: windows?.move(chosenTabs, from: self)
         case .sleepTab: sleep(sleepable)
         case .sleepOtherTabs: sleep(SleepPlan.others(in: store.tabs, loaded: store.loaded))
+        case .showSite: toggleSitePanel(from: .keyboard)
         case .clearSiteData: clearSiteData()
         case .pageProblems: showPageProblems()
         case .clearData: openSettings(.privacy)
