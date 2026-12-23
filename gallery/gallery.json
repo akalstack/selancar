@@ -1,5 +1,5 @@
 {
- "number": 1,
+ "number": 2,
  "items": [
   {
    "id": "calendar-day",
@@ -36,7 +36,7 @@
   {
    "id": "check-claim",
    "kind": "skill",
-   "version": 1,
+   "version": 2,
    "title": "Is this true?",
    "description": "Checks a claim against independent sources. Use when the person doubts something they read, or asks whether it is true.",
    "maker": "Selancar",
@@ -44,7 +44,7 @@
    "sites": [],
    "starter": false,
    "license": "GPL-3.0",
-   "text": "1. Say in one sentence what exactly is claimed, so that it can be checked.\n2. Look for the first source of it: a study, an office, the person who said it. Pages that only repeat each other count once.\n3. Find at least two good sources that do not depend on each other. Look at their date.\n4. Answer with one of: \"True\", \"Mostly true\", \"Misleading\", \"False\", \"Not known\". Then give the reason in two or three sentences.\n5. Link each source next to what it shows.\n\nLook as hard for what speaks against your answer as for what speaks for it. When sources disagree, say so.",
+   "text": "1. Say in one sentence what exactly is claimed, so that it can be checked.\n2. Look for the first source of it: a study, an office, the person who said it. Pages that only repeat each other count once.\n3. Find at least two good sources that do not depend on each other. Look at their date. If there is only one good source, say so and answer with care.\n4. Answer with one of: \"True\", \"Mostly true\", \"Misleading\", \"False\", \"Not known\". Then give the reason in two or three sentences.\n5. Link each source next to what it shows.\n\nLook as hard for what speaks against your answer as for what speaks for it. When sources disagree, say so.",
    "files": []
   },
   {
@@ -261,7 +261,7 @@
   {
    "id": "quiz-me",
    "kind": "skill",
-   "version": 1,
+   "version": 2,
    "title": "Quiz me on this",
    "description": "Helps the person learn a page or text by asking questions, one at a time. Use when they study for something or want to remember it.",
    "maker": "Selancar",
@@ -269,13 +269,13 @@
    "sites": [],
    "starter": false,
    "license": "GPL-3.0",
-   "text": "1. Read the page and choose the five to eight things most worth knowing.\n2. Ask one question at a time, and wait for the answer. Begin easy. Mix knowing, understanding and using it.\n3. After each answer, say whether it was right, and why, in one or two sentences. Give a hint before giving a solution.\n4. Ask again later about what was wrong, in other words.\n5. At the end, say what sits well and what to read again, with the place on the page.\n\nTake questions only from the text. Be friendly and brief.",
+   "text": "1. Read the page and choose the five to eight things most worth knowing. A short page may hold fewer.\n2. Ask one question at a time, and wait for the answer. Begin easy. Mix knowing, understanding and using it.\n3. After each answer, say whether it was right, and why, in one or two sentences. Give a hint before giving a solution.\n4. Ask again later about what was wrong, in other words.\n5. At the end, say what sits well and what to read again, with the place on the page.\n\nTake questions only from the text. Be friendly and brief.",
    "files": []
   },
   {
    "id": "recipe-list",
    "kind": "skill",
-   "version": 1,
+   "version": 2,
    "title": "Recipe and shopping list",
    "description": "Takes the recipe out of a page, fits it to the number of people and makes a shopping list. Use on pages about cooking.",
    "maker": "Selancar",
@@ -283,7 +283,7 @@
    "sites": [],
    "starter": false,
    "license": "GPL-3.0",
-   "text": "1. Take only the recipe: how many it feeds, the time, what goes in, and the steps. Leave the story out.\n2. Fit the amounts to the number of people. If the person did not say it, keep the number of the page and name it.\n3. Give amounts in the units the person uses, and keep the first ones in brackets.\n4. Write the steps short, one action each, with heat and time.\n5. Then the shopping list, in groups as in a shop. Mark what most people have at home.\n6. Name common allergens, and a replacement for anything hard to find.",
+   "text": "1. Take only the recipe: how many it feeds, the time, what goes in, and the steps. Leave the story out.\n2. Fit the amounts to the number of people. If the person did not say it, keep the number of the page and name it.\n3. Give amounts in the units the person uses, and keep the first ones in brackets.\n4. Write the steps short, one action each, with heat and time. When the page leaves one out, give a usual value and say that it is yours.\n5. Then the shopping list, in groups as in a shop. Mark what most people have at home.\n6. Name common allergens, and a replacement for anything hard to find.",
    "files": []
   },
   {
@@ -349,7 +349,7 @@
   {
    "id": "translate",
    "kind": "skill",
-   "version": 1,
+   "version": 2,
    "title": "Translate this",
    "description": "Translates a text or page and keeps its tone and form. Use when the person wants something in another language.",
    "maker": "Selancar",
@@ -357,13 +357,13 @@
    "sites": [],
    "starter": true,
    "license": "GPL-3.0",
-   "text": "1. Translate into the language the person names, otherwise into the language they write in.\n2. Keep the tone, lists, headings, names, numbers and links. Do not shorten and do not explain in the middle of the text.\n3. Translate what is meant, not word by word. For a saying, use one that people say in the other language.\n4. After the text, list only the places where a choice was needed, such as polite or familiar, or a word with two meanings. Leave the list out if there are none.\n\nFor official papers, say that a certified translation may be needed.",
+   "text": "1. Translate into the language the person names, otherwise into the language they write in.\n2. Keep the tone, lists, headings, names, numbers and links. Do not shorten and do not explain in the middle of the text.\n3. Translate what is meant, not word by word. For a saying, use one that people say in the other language.\n4. After the text, list only the places where a choice was needed, such as polite or familiar, or a word with two meanings. Leave the list out if there are none. Write it in the language the person writes in.\n\nFor official papers, say that a certified translation may be needed.",
    "files": []
   },
   {
    "id": "trip-plan",
    "kind": "skill",
-   "version": 1,
+   "version": 2,
    "title": "Plan a trip",
    "description": "Makes a day by day plan for a trip with times, ways and costs. Use when the person plans a journey, a weekend or a visit.",
    "maker": "Selancar",
@@ -371,7 +371,7 @@
    "sites": [],
    "starter": false,
    "license": "GPL-3.0",
-   "text": "1. Make sure of the place, the dates, who comes along, the budget and what they like. Ask for what is missing, all in one question.\n2. Look up what changes: opening days, holidays, weather at that time of year, papers needed to enter, and how to get around.\n3. Plan each day with no more than three fixed things, close to each other, and time to eat and rest. Name a way for each step and how long it takes.\n4. Give another idea for rain or a closed door.\n5. End with a rough sum of costs in the person's currency, and a short list of what has to be reserved, the most urgent first.\n\nLink the page behind each opening time and price. Book and pay nothing.",
+   "text": "1. Make sure of the place, the dates, who comes along, the budget and what they like. Ask for what is missing, all in one question.\n2. Look up what changes: opening days, holidays, weather at that time of year, papers needed to enter, and how to get around.\n3. Plan each day with no more than three fixed things, close to each other, and time to eat and rest. Name a way for each step and how long it takes.\n4. Give another idea for rain or a closed door.\n5. End with a rough sum of costs in the person's currency, and a short list of what has to be reserved, the most urgent first.\n\nIf something important is missing, make a draft with a sensible guess, say what you guessed, and ask at the end.\n\nLink the page behind each opening time and price. Book and pay nothing.",
    "files": []
   },
   {

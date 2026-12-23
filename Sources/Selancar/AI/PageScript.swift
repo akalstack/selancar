@@ -645,15 +645,16 @@ enum PageScript {
             const about = performance.getEntriesByType('navigation')[0];
             if (about?.responseStatus >= 400) add('page', hideIn(location.href), String(about.responseStatus));
             if (!navigator.onLine) add('offline', '', '');
+            for (const e of document.images) if (e.currentSrc && e.complete && !e.naturalWidth) add('picture', hideIn(e.currentSrc), e.alt);
+            for (const e of document.querySelectorAll('link[rel~=stylesheet][href]')) if (!e.sheet && !e.disabled) add('style', hideIn(e.href), '');
+            for (const e of globalThis.selancarTrouble || []) add(e.kind, e.kind === 'error' ? e.what : hideIn(e.what), e.detail);
             for (const e of performance.getEntriesByType('resource')) if (e.responseStatus >= 400) add('request', hideIn(e.name), String(e.responseStatus));
-            for (const e of document.images) if (e.currentSrc && e.complete && !e.naturalWidth) add('picture', e.currentSrc, e.alt);
-            for (const e of document.querySelectorAll('link[rel~=stylesheet][href]')) if (!e.sheet && !e.disabled) add('style', e.href, '');
-            for (const e of globalThis.selancarTrouble || []) add(e.kind, e.what, e.detail);
             if (!navigator.cookieEnabled) add('cookies', '', '');
             const text = document.body?.innerText.trim() ?? '';
             if (!text && !document.querySelector('img, canvas, video, svg, iframe')) add('empty', '', '');
             const seen = new Set();
-            return found.filter(f => { const key = f.kind + f.what; return !seen.has(key) && seen.add(key); });
+            // One line for each address, with the words that say the most about it.
+            return found.filter(f => { const key = f.what || f.kind; return !seen.has(key) && seen.add(key); });
           };
           const uncover = () => {
             for (const [e, style] of covers) if (style === null) e.removeAttribute('style'); else e.setAttribute('style', style);

@@ -103,6 +103,17 @@ What was built and tried is in [the findings](stage-4c-findings.md).
 - [ ] Two weeks with **Keep routines running after I quit**, with the Mac asleep at night
 - [ ] When Chromium is the engine: the four points under "What Chromium needs for the same"
 
+## Stage 4D
+What was built and tried is in [the findings](stage-4d-findings.md).
+
+- [ ] Where the Gallery's list will be on the internet. Until then `SelancarGalleryAddress` in Info.plist is empty and nothing is loaded
+- [ ] A key pair for the Gallery. Make it on your own Mac, keep the private half outside the repository like the key for updates, and put the public half into `SelancarGalleryKey`. `scripts/gallery.py --sign <file>` prints it
+- [ ] Read the 24 skills once, as a person who did not write them
+- [ ] Add one or two of the 10 connectors that you really use, and sign in
+- [ ] Choose your own notes folder for a week, and look at what AI finds there
+- [ ] When Chromium is the engine: the same watcher for errors of a page as `TroubleWatch` in the WebKit engine, before the page's own scripts run
+- [ ] The app's list of licenses has to name the crates of the AI core too
+
 ## Stage 5
 - [ ] The phone app's license
 - [ ] An iPhone and an Android phone for testing, and the store accounts

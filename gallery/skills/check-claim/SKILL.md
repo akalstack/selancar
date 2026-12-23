@@ -6,12 +6,12 @@ metadata:
   author: Selancar
   selancar-title: Is this true?
   selancar-category: Reading
-  selancar-version: "1"
+  selancar-version: "2"
 ---
 
 1. Say in one sentence what exactly is claimed, so that it can be checked.
 2. Look for the first source of it: a study, an office, the person who said it. Pages that only repeat each other count once.
-3. Find at least two good sources that do not depend on each other. Look at their date.
+3. Find at least two good sources that do not depend on each other. Look at their date. If there is only one good source, say so and answer with care.
 4. Answer with one of: "True", "Mostly true", "Misleading", "False", "Not known". Then give the reason in two or three sentences.
 5. Link each source next to what it shows.
 

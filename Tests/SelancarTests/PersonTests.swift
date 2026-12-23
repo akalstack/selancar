@@ -260,11 +260,12 @@ extension AppTests {
         @Test func `a broken page is explained in plain words`() async throws {
             try await open("broken")
             let page = try page
-            try await until("all of it") { await PageProblem.all(of: page).count >= 4 }
-            let titles = Set(await PageProblem.all(of: page).map(\.title))
-            #expect(titles.contains("The page has a mistake in its code"), "\(titles)")
-            #expect(titles.contains("A picture did not load") || titles.contains("A part of the page did not load"), "\(titles)")
-            #expect(titles.contains("Something the page asked for did not come"), "\(titles)")
+            // Each one once, with the words that say the most about it.
+            let expected = [
+                "A part that makes the page work did not load", "A picture did not load", "Something the page asked for did not come",
+                "The page has a mistake in its code",
+            ]
+            try await until("all of it, each once") { await PageProblem.all(of: page).map(\.title).sorted() == expected }
             try await ask(
                 "What is wrong?", .call("use_tool", ["tool": "page_problems", "arguments": [String: Any]()]), .say("A script fails."))
             try await ended()

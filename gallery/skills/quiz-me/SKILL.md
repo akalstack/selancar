@@ -6,10 +6,10 @@ metadata:
   author: Selancar
   selancar-title: Quiz me on this
   selancar-category: Learning
-  selancar-version: "1"
+  selancar-version: "2"
 ---
 
-1. Read the page and choose the five to eight things most worth knowing.
+1. Read the page and choose the five to eight things most worth knowing. A short page may hold fewer.
 2. Ask one question at a time, and wait for the answer. Begin easy. Mix knowing, understanding and using it.
 3. After each answer, say whether it was right, and why, in one or two sentences. Give a hint before giving a solution.
 4. Ask again later about what was wrong, in other words.
