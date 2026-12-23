@@ -9,9 +9,10 @@ struct TranscriptTests {
         CoreMessage(id: "m\(index)", author: author, parts: parts, attachments: [], at: 0, ai: nil, ending: ending)
     }
 
-    private static func step(_ id: String, _ state: StepState) -> CoreStep {
+    private static func step(_ id: String, _ state: StepState, words: StepWords? = nil) -> CoreStep {
         CoreStep(
-            id: id, kind: .read, title: "Read \(id)", site: "a.example", url: "https://a.example/\(id)", pageTitle: nil,
+            id: id, kind: .read, title: "Read \(id)", words: words, here: nil, site: "a.example", url: "https://a.example/\(id)",
+            pageTitle: nil,
             state: state,
             before: nil, after: nil, important: false, canUndo: false, startedAt: 0, endedAt: state == .done ? 1 : nil)
     }
@@ -67,5 +68,16 @@ struct TranscriptTests {
         var transcript = Transcript()
         let fits = transcript.apply(.text(message: "unknown", text: "?"))
         #expect(!fits)
+    }
+
+    @Test(arguments: [
+        (StepState.running, "Membaca Kuta"), (.done, "Sudah membaca Kuta"), (.failed(reason: ""), "Gagal membaca Kuta"),
+    ])
+    func `a step is shown in the words of the core, in any language`(state: StepState, shown: String) throws {
+        let words = StepWords(doing: "Membaca Kuta", done: "Sudah membaca Kuta", couldNot: "Gagal membaca Kuta")
+        var transcript = Transcript()
+        _ = transcript.apply(.messageAdded(message: Self.message(1, .ai, [.step(step: Self.step("a", state, words: words))])))
+        let steps = transcript.entries.compactMap { if case .work(let group) = $0.content { group.steps } else { nil } }.joined()
+        #expect(steps.map(\.words) == [shown])
     }
 }
