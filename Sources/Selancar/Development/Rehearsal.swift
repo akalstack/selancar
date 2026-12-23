@@ -46,7 +46,9 @@ enum Rehearsal {
             "Compare the three boards", "Find a train to the coast", "Book a table for four", "Tide times for Saturday",
             "Collect prices for wax", "Summarize the forecast", "What is a point break?", "Plan three days by the sea",
         ]
-        let words = ["Reading 3 pages", "Comparing times", "Waits for your answer", "Reading the forecast", "Reading Board shapes"]
+        let words = [
+            "Reading 3 pages", "Comparing times", "Waits for your answer", "Reading the forecast", "Reading Board shapes",
+        ]
         let date = Date.now.addingTimeInterval(Double(index) * -4000)
         var chat = Chat(question: titles[index % titles.count], at: date)
         switch kind {
@@ -151,7 +153,8 @@ enum Rehearsal {
             chats.setPlace(tab, of: id)
             shell.openChat(id, from: .pointer)
         case "button": shell.pressAssistantButton()
-        case "openTask": if let task = shell.chats?.tasks.first(where: { $0.title == value }) { shell.openChat(task.id, from: .pointer) }
+        case "openTask":
+            if let task = shell.chats?.tasks.first(where: { $0.title == value }) { shell.openChat(task.id, from: .pointer) }
         // Over a row of the list of tasks, counted from its top.
         case "hoverTask":
             let frames = window.stage.list?.rows.frames.sorted { $0.value.minY < $1.value.minY } ?? []

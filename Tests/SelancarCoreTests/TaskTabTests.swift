@@ -12,7 +12,9 @@ struct TaskTabTests {
 
     private mutating func open(_ titles: String) -> [TabID] { titles.map { list.open(url: nil, title: String($0)) } }
     private mutating func work(_ titles: String, for task: String = "one", from opener: TabID? = nil) -> [TabID] {
-        titles.map { list.open(url: URL(string: "https://\($0).test"), title: String($0), opener: opener, task: task, activate: false) }
+        titles.map {
+            list.open(url: URL(string: "https://\($0).test"), title: String($0), opener: opener, task: task, activate: false)
+        }
     }
 
     @Test mutating func `the list stays the same while tasks open ten tabs`() {

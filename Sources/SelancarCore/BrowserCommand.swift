@@ -97,7 +97,10 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .setup: ("Show Setup Again", "slider.horizontal.3", nil, "welcome import")
         case .toggleAssistant: ("Open or Close AI Panel", "sidebar.right", Shortcut("e"), "chat assistant")
         case .showTasks:
-            ("Show All AI Tasks", "list.bullet.rectangle", Shortcut("e", [.option, .command]), "ai chats history running list panel")
+            (
+                "Show All AI Tasks", "list.bullet.rectangle", Shortcut("e", [.option, .command]),
+                "ai chats history running list panel"
+            )
         case .widenPanel: ("Make AI Panel Wider", "arrow.left.to.line.compact", nil, "resize bigger width chat")
         case .narrowPanel:
             ("Make AI Panel Narrower", "arrow.right.to.line.compact", nil, "resize smaller width chat")

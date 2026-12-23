@@ -211,8 +211,10 @@ final class ShellModel {
         ShellLayout(
             window: window, tabs: look.tabs, isSidebarOpen: isSidebarOpen, isSidebarPeeking: isPeeking, side: look.side,
             sidebarWidth: look.sidebarWidth, tabSize: look.tabSize, toolbarButtons: toolbarButtons.count + extraButtons,
-            hasSidebarButton: look.toolbar.contains(.sidebar), isAssistantOpen: isAssistantOpen, isListOpen: isListOpen, assistantWidth: look.panelWidth,
-            signWidth: sign.width, hasAssistant: ai.isOn(.chat), view: view, hasPage: tab?.page != nil, isFullScreen: isFullScreen,
+            hasSidebarButton: look.toolbar.contains(.sidebar), isAssistantOpen: isAssistantOpen, isListOpen: isListOpen,
+            assistantWidth: look.panelWidth,
+            signWidth: sign.width, hasAssistant: ai.isOn(.chat), view: view, hasPage: tab?.page != nil,
+            isFullScreen: isFullScreen,
             extensionCount: extensions.buttons.count)
     }
 

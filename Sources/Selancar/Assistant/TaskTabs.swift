@@ -119,7 +119,9 @@ private struct TaskTabRow: View {
                 .accessibilityHint("Shows the page")
                 .accessibilityActions { menu }
                 if isHovering {
-                    IconButton(symbol: "plus.square.on.square", label: "Keep as tab", size: 24, iconSize: 12, reach: 0) { keepTab() }
+                    IconButton(symbol: "plus.square.on.square", label: "Keep as tab", size: 24, iconSize: 12, reach: 0) {
+                        keepTab()
+                    }
                     IconButton(symbol: "xmark", label: "Close tab", size: 24, iconSize: 10, reach: 0) { close() }
                 }
             }

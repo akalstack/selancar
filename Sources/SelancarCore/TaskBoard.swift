@@ -60,8 +60,11 @@ public struct TaskBoard: Equatable, Sendable {
             a.element.updatedAt == b.element.updatedAt
                 ? a.offset < b.offset : a.element.updatedAt > b.element.updatedAt
         }.map(\.element)
-        parts = [Part(section: .needsAnswer, items: asking), Part(section: .working, items: working), Part(section: .past, items: past)]
-            .filter { !$0.items.isEmpty }
+        parts = [
+            Part(section: .needsAnswer, items: asking), Part(section: .working, items: working),
+            Part(section: .past, items: past),
+        ]
+        .filter { !$0.items.isEmpty }
     }
 
     /// Running tasks in a new order: one of them goes a step up or down among its own kind.

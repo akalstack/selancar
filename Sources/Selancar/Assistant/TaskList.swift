@@ -198,7 +198,11 @@ struct TaskList: View {
                 if shell.hoveredTask != rows.hovered { shell.hoveredTask = rows.hovered }
             }
         }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("tasks")) } action: { rows.frames[item.id] = $0 }
+        .onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .named("tasks"))
+        } action: {
+            rows.frames[item.id] = $0
+        }
         .onDisappear { rows.frames[item.id] = nil }
         .offset(y: held?.id == item.id ? held!.offset : 0)
         .zIndex(held?.id == item.id ? 1 : 0)
@@ -306,7 +310,8 @@ private struct TaskRow: View {
             }
             .padding(.horizontal, 10).frame(height: height)
             .background(
-                shape.fill(isAimedAt ? Theme.accent.opacity(0.14) : isSelected ? Theme.selected : isHovering ? Theme.hover : .clear)
+                shape.fill(
+                    isAimedAt ? Theme.accent.opacity(0.14) : isSelected ? Theme.selected : isHovering ? Theme.hover : .clear)
             )
             .overlay { if isAimedAt { shape.strokeBorder(Theme.accent.opacity(0.5)) } }
             .contentShape(Rectangle())

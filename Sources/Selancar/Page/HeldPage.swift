@@ -204,7 +204,8 @@ final class PageHolder {
     func letGo(drops: Bool) -> Bool {
         isCancelled = false
         guard let item else { return false }
-        let done = preview, wasOverList = isOverList, wasOverChat = isOverChat, overTask = task, returnsTo = returnsTo, outside = outside
+        let done = preview, wasOverList = isOverList, wasOverChat = isOverChat, overTask = task, returnsTo = returnsTo,
+            outside = outside
         self.outside = nil
         self.item = nil
         preview = nil

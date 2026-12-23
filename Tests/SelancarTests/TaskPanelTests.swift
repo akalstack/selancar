@@ -234,7 +234,9 @@ extension AppTests {
             await finish()
         }
 
-        @Test(arguments: TabLayout.allCases) func `a page of a task is dragged into the list of tabs, or not`(tabs: TabLayout) async throws {
+        @Test(arguments: TabLayout.allCases) func `a page of a task is dragged into the list of tabs, or not`(tabs: TabLayout)
+            async throws
+        {
             _ = try await open("page/1")
             shell.look.set(tabs)
             defer { shell.look.set(TabLayout.vertical) }
@@ -338,7 +340,8 @@ extension AppTests {
 
         // MARK: Windows, profiles and private windows
 
-        @Test func `all windows of a profile show the same tasks, other profiles and private windows none of them`() async throws {
+        @Test func `all windows of a profile show the same tasks, other profiles and private windows none of them`() async throws
+        {
             let center = WindowCenter()
             center.motion.override(.reduced)
             await center.start()

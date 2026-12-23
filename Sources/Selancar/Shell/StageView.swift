@@ -81,7 +81,8 @@ final class StageView: NSView, ShellStage {
         // The sidebar and its tabs lie above the pages, because a hidden sidebar slides out over them.
         backstage.setAccessibilityHidden(true)
         for view in [
-            backstage, background, dragArea, navigation, address, extensions, paper, pages, panelShadow, glow, start, input, sidebar,
+            backstage, background, dragArea, navigation, address, extensions, paper, pages, panelShadow, glow, start, input,
+            sidebar,
             sidebarEdge,
             sidebarButton,
             tabs,
@@ -167,7 +168,8 @@ final class StageView: NSView, ShellStage {
                 return leave(picture)
             }
             // It goes out with the panel.
-            return picture.move(to: picture.frame.offsetBy(dx: layout.chat().minX - layout.assistantPanel.minX, dy: 0), with: spring)
+            return picture.move(
+                to: picture.frame.offsetBy(dx: layout.chat().minX - layout.assistantPanel.minX, dy: 0), with: spring)
         }
         let isNew = picture.isHidden || picture.tab != wanted
         if isNew { picture.stopMoving() }
@@ -244,7 +246,8 @@ final class StageView: NSView, ShellStage {
         arrangeStart(from: old, with: spring)
         // From the live picture to the page itself, and back.
         let active = layout.view == .page ? shell.store.activeID : nil
-        let grows = spring != nil && motion.effects != .reduced && picture?.isLive == true && picture?.isHidden == false
+        let grows =
+            spring != nil && motion.effects != .reduced && picture?.isLive == true && picture?.isHidden == false
             && picture?.tab == active
         if grows, let spring, let picture {
             pages.arrange(layout, growing: picture.frameOnScreen, with: spring)

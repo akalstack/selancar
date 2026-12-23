@@ -227,7 +227,8 @@ struct ShellLayoutTests {
     @Test func `where the page would get too narrow the panel lies over it, and nothing moves`() {
         func layout(_ view: TabPlace.View, panel: Bool = false, list: Bool = false) -> ShellLayout {
             ShellLayout(
-                window: CGSize(width: 800, height: 560), isSidebarOpen: true, isAssistantOpen: panel, isListOpen: list, view: view)
+                window: CGSize(width: 800, height: 560), isSidebarOpen: true, isAssistantOpen: panel, isListOpen: list, view: view
+            )
         }
         let closed = layout(.page), open = layout(.page, panel: true)
         #expect(open.isPanelFloating && open.page == closed.page && open.addressBar == closed.addressBar)
@@ -238,13 +239,16 @@ struct ShellLayoutTests {
     @Test func `the list lies beside a new tab and beside a full chat`() {
         for view in [TabPlace.View.start, .chat, .page] {
             let layout = ShellLayout(
-                window: window, isSidebarOpen: true, isAssistantOpen: false, isListOpen: true, view: view, hasPage: view != .start)
+                window: window, isSidebarOpen: true, isAssistantOpen: false, isListOpen: true, view: view, hasPage: view != .start
+            )
             #expect(layout.hasPanel && layout.list() == layout.assistantPanel && !layout.input().isEmpty)
             #expect((view == .page ? layout.page : layout.card).maxX == layout.assistantPanel.minX - ShellLayout.margin)
         }
     }
 
-    @Test(arguments: [300, 348, 500, 720] as [CGFloat]) func `the panel is as wide as it was made, and its picture fits`(width: CGFloat) {
+    @Test(arguments: [300, 348, 500, 720] as [CGFloat]) func `the panel is as wide as it was made, and its picture fits`(
+        width: CGFloat
+    ) {
         let layout = ShellLayout(
             window: CGSize(width: 1500, height: 900), isSidebarOpen: true, isAssistantOpen: true, assistantWidth: width)
         #expect(layout.assistantPanel.width == width)

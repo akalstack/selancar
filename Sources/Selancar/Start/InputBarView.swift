@@ -110,7 +110,8 @@ final class InputBarView: SurfaceView {
         let asks = shell.view != .start
         text.placeholder =
             asks
-            ? (shell.isListOpen && shell.view == .page ? "Give AI a new task" : shell.chat == nil ? "Ask about this page" : "Reply")
+            ? (shell.isListOpen && shell.view == .page
+                ? "Give AI a new task" : shell.chat == nil ? "Ask about this page" : "Reply")
             : shell.ai.isOn(.chat) ? "Search, open a site or ask" : "Search or open a site"
         text.setAccessibilityLabel(asks ? "Message to AI" : text.placeholder)
         let destination = asks ? nil : shell.inputDestination
