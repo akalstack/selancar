@@ -15,6 +15,7 @@ Things that could not be finished without the owner, another device or a paid ac
 - [x] Measure again on a calm Mac. Done on 2026-12-23, see [the findings](stage-4-findings.md#smoothness)
 
 ## Stage 0B
+- [ ] **The Chromium build for Intel. Deferred by the owner on 2026-12-23: Apple silicon first, all of it complete.** It ran for about an hour with version 160.0.8195.45, without an error, and got through 42,000 of 120,000 steps. The begun build (4.4 GB) is kept in `out/x64` and can be deleted at any time. To go on, with nothing else heavy running: `JOBS=4 scripts/chromium/build.sh x64`, then `make build`, `scripts/chromium/bundle.sh x64`, and `ENGINE_ARCH=x86_64 APP=build/chromium-x64/Selancar.app scripts/check-engine.sh intel` for the check under Rosetta. A newer version of Chromium starts it from the beginning
 - [ ] Test on a real Intel Mac
 - [ ] Try the Chromium version by hand for a while, on real sites and with real input methods. So far a program typed and clicked on local test pages, behind a locked screen
 - [ ] A Mac or build machine with at least 32 GB of memory for the official, fully optimized build. This Mac has too little

@@ -1,6 +1,28 @@
 # Stage 0B findings
 
-**Work in progress.** Each part says whether it was **measured** here, only **read** in Chromium's source or documents, or is an **estimate**.
+Finished on 2026-12-23 for Apple silicon. Intel is [put off by the owner](DEFERRED.md#stage-0b). Each part says whether it was **measured** here, only **read** in Chromium's source or documents, or is an **estimate**.
+
+## Decision: go
+**Go for Apple silicon.** Our own Chromium carries Selancar, and nothing we found speaks against building the browser on it.
+
+| Question | Answer | |
+|---|---|---|
+| Does a real Chromium tab run in our Swift window? | Yes, with 17 small patches | [More](#where-it-stands) |
+| Do calls to Chromium ever make the interface wait? | No. Changes arrive at most once per frame | [More](#the-main-thread) |
+| Do our movements stay smooth while pages load? | Yes, as smooth as with WebKit. Chromium's own work is typically about 1 ms, the longest was 9 to 17 ms and once 149 ms. No movement had to change because of it | [More](#the-main-thread) |
+| Do extensions work? | Yes, uBlock Origin Lite and one that uses tabs. Installing from the store is open | [More](#extensions) |
+| Can AI work in a tab nobody looks at? | Yes, at full speed, without touching the keyboard, the pointer or the front window. It appears without an empty frame | [More](#working-in-a-tab-that-is-not-in-view) |
+| Does Chromium's own tab unloading work with our window? | Yes. It freed about 325 MB of a heavy tab. It needs the bridge to say which tab is shown and to follow a tab that gets a new id, and both are done | [More](#sleeping-tabs) |
+| Can we keep up with Chromium? | Yes. One big version took under an hour of attention and 4 hours of building | [More](#moving-to-a-newer-chromium) |
+
+**What the go depends on:**
+1. **A build machine with at least 32 GB of memory.** This Mac can make test builds only. Chromium brings a new version every two weeks, so this is needed before anybody outside uses it.
+2. **A real signature**, so that the pretend keychain can go. Until then no real accounts.
+3. **The [known gaps](#known-gaps) are closed**, before Chromium becomes the default engine. Until then WebKit stays the default.
+
+**All speed numbers here come from a less optimized test build**, without link-time optimization and speed profiles. They show that Swift and Chromium fit together, not how fast Selancar will be. A released version should be faster, never compare these with Chrome.
+
+**Not shown:** 120 Hz, real sites by hand, a real Intel Mac, and the time an official build takes.
 
 ## Conditions
 - Apple M4, 10 cores, 16 GB memory, macOS 27. Built and measured first with Chromium 159.0.8154.113, then moved to 160.0.8195.45. The motion and main-thread numbers come from 159, the engine check from 160.
@@ -15,7 +37,8 @@ Not run here. It is what a released Selancar needs (`is_official_build = true`, 
 | Memory | Chromium reserves 20 GB for each large link with link-time optimization, and 10 GB for the rest of the machine | Read: `build/toolchain/concurrent_links.gni` |
 | Speed profiles | One file for each architecture: 88.6 MB for Apple silicon, 90.0 MB for Intel. Chromium publishes them for every version | Read: `chrome/build/mac-arm.pgo.txt`, `mac.pgo.txt`, and the size the server reports |
 | Extra setup | `checkout_pgo_profiles` in the fetch settings, then the hooks once more | Read: `docs/pgo.md` |
-| Time | Longer than our build. A Chromium developer says link-time optimization is what costs time and the profiles add little. No figure for a Mac like this one was found | Read: [chromium-dev](https://groups.google.com/a/chromium.org/g/chromium-dev/c/-0t4s0RlmOI) |
+| Disk | Plan 150 GB free. The source is 54 GB. Our own build folder is 7.4 GB for one architecture, and an official one is larger, because link-time optimization keeps its files in a second form | Source and our build: measured. The rest: estimate |
+| Time | Longer than our build, which took 4 to 5½ hours here. Plan a night for each architecture on a machine with enough memory (estimate). A Chromium developer says link-time optimization is what costs time and the profiles add little. No figure for a Mac like this one was found | Read: [chromium-dev](https://groups.google.com/a/chromium.org/g/chromium-dev/c/-0t4s0RlmOI) |
 
 This Mac has 16 GB, less than the 20 GB for one link alone. An official build here would depend on heavy swapping, on an internal disk that has only a few GB free. Plan a machine with at least 32 GB for it, for both architectures.
 
@@ -26,7 +49,7 @@ This Mac has 16 GB, less than the 20 GB for one link alone. An official build he
 
 **Measured:** the same with Chromium 160 after the update below: all 89 checks pass.
 
-Still to come: Intel.
+**Intel is not done.** The build ran for about an hour without an error and got through about a third of its steps, then the owner put it off. So nothing is known yet about how the Intel app runs under Rosetta.
 
 ## What it took
 | | Result |
@@ -132,8 +155,8 @@ Not proven: 120 Hz. The display ran at 60 Hz while it was locked.
 
 | Hidden page | Timers a second (set to 25) | Frames a second | Waits of 20 ms in three seconds | All processes |
 |---|---|---|---|---|
-| Left alone | 1 | 0 | not measured | 1.8% of one core, 235 MB |
-| Controlled | 24 | 60 | 136 to 139 | 9.2% of one core, 245 MB |
+| Left alone | 1 | 0 | not measured | 1 to 3% of one core, 235 MB |
+| Controlled | 24 | 60 | 136 to 139 | 3 to 11% of one core, 245 MB |
 | The same page in view | 26 | 60 | 137 to 138 | |
 
 - **The first version of this test was too kind, and hid a real problem.** It only compared with the page in view, which was sometimes slowed as well. Counted properly, a script that waits again and again got 16 waits instead of 138, with 159 and with 160: Chromium told macOS to hold back the process of the hidden page, although the page itself counted as visible. The bridge now tells Chromium that work goes on in the tab, the same way Chrome does for Google's own AI. This needs no patch, and is on only while a page is controlled.

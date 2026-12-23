@@ -1,6 +1,6 @@
 # Selancar: complete plan
 
-Updated 2026-12-22. **Stage 0A is done, approved by the owner on 2026-12-22. Stage 0B is in progress.** Later stages have not started.
+Updated 2026-12-22. **Stage 0A is done, approved by the owner on 2026-12-22. Stage 0B is done for Apple silicon with a [go](stage-0b-findings.md#decision-go), and its Intel build waits.** Later stages have not started.
 
 ## 1. Summary
 
