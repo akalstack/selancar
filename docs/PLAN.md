@@ -326,6 +326,11 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
   - The window can be resized and opens on the page used last. Changing the page is instant.
 
 ### AI
+- **Chromium's own settings, for the rare things** (looked at on 2026-12-24, Dia does it in a similar way): Selancar's Settings has everything people need often. The last row of Privacy, **More engine settings**, opens Chromium's own page in a tab, for things such as certificates, languages, fonts, text size and permissions that are seldom changed.
+  - Every value exists once. Where both show the same setting, both change Chromium's own, so they never disagree.
+  - What Selancar does itself or does not use is hidden there, or leads to Selancar's Settings: Google sign-in and sync, passwords, search engine, new tab, look, start, extensions, and Google's AI.
+  - The search in Settings also finds these rare settings by name and opens the right place.
+  - AI cannot open or change that page, just as it cannot change settings of safety. A tab with the system's engine does not have it.
 - Ask about the current page
 - Ask across tabs you select with `@`
 - Summarize a page, and explain or rewrite selected text
