@@ -1004,7 +1004,13 @@ Approved by the owner on 2026-12-23. AI uses the person's own browser, and Selan
 
 - **Real clicks and typing:** with Chromium, AI's clicks, keys and scrolling go through the browser's normal input. Sites that ignore a script's clicks then work. The checks before a step stay the same: the gate, the blocked password and card fields, and nothing lying over the target.
 - **A sensible pace:** AI loads only a few pages of one site at a time, and leaves a short moment between steps on it. When a site says "too many requests", AI waits as long as it asks, tells the person, and does not keep trying. Several tasks on one site share this limit.
-- **A CAPTCHA belongs to the person.** AI stops on that page, and the chat shows **Your turn**: "This site wants to know that you are a person." The page with the CAPTCHA is one click away.
+- **A CAPTCHA belongs to the person.** AI stops on that page, and the chat shows **Your turn**: "This site wants to know that you are a person."
+  - **Solve** opens it right where the person is. The live picture of the task grows into a small window over their own page, with the real page inside, moved to the CAPTCHA. Nobody has to look for a tab.
+  - Once it is solved, a short check mark shows, the window shrinks back into the task, and the person's own page is as they left it. Usually that is one click on **Solve** and the CAPTCHA itself.
+  - **Several at once** come one after the other in the same window, with "1 of 3". It never opens by itself.
+  - **An old one** is loaded again when the window opens, so nobody solves a CAPTCHA that has run out. When a site asks again, the window stays and says so. After three times it suggests trying later.
+  - Clicks and keys go to the real page and are not kept or shown to AI. **Open page** shows it in full. Escape puts it away, and the task keeps waiting.
+  - If Selancar is not in front, one Mac notification leads straight to it. It works with the keyboard and VoiceOver, and the CAPTCHA's own sound version works too.
   - AI goes on by itself once it is solved. **Skip this site** and **Stop** are there too.
   - Selancar's own code recognises the usual CAPTCHAs and blocks AI from clicking or typing in them, also a single checkbox, in every mode, in macros, in routines and for other AI apps. No solving service is built in.
   - Checks that pass by themselves, without a question, need nothing.
@@ -1015,6 +1021,8 @@ Approved by the owner on 2026-12-23. AI uses the person's own browser, and Selan
 - **No disguise:** no made-up browser name, no false details about the Mac, no borrowed internet addresses, and no pretended human mouse shakes.
 
 **Others, checked on 2026-12-23:** Claude in Chrome stops and asks the person, in its own documentation. Browser Use solves CAPTCHAs by itself, on by default. BrowserOS neo has a solver in its code. For Dia, Opera Neon, Comet, Gemini in Chrome and Aside no clear statement by their makers was found.
+
+**The owner's rule:** solve them automatically only if the popular AI browsers do. None was found that clearly offers it, so Selancar does not, and makes solving one by hand as easy as possible instead.
 
 ### Chat can operate Selancar
 
@@ -1201,7 +1209,7 @@ Needs the Chromium version from Stage 4L and **Your turn** from Stage 4D.
 - The pace for each site, and what happens at "too many requests"
 - CAPTCHAs handed to the person and back, and sites that turn AI away
 
-**Pass when:** on test pages that ignore a script's clicks, AI clicks, types, chooses and scrolls, also in a hidden tab and in frames from other sites, no important step slips past the gate, the usual CAPTCHAs are recognised on their makers' test pages, AI cannot press or type in one in any mode, solving it lets the task go on without another click, and two tasks on one site stay within its pace.
+**Pass when:** on test pages that ignore a script's clicks, AI clicks, types, chooses and scrolls, also in a hidden tab and in frames from other sites, no important step slips past the gate, the usual CAPTCHAs are recognised on their makers' test pages, AI cannot press or type in one in any mode, solving it lets the task go on without another click, **Solve** shows the CAPTCHA over the person's own page and leaves that page as it was, also with three waiting, a narrow window, the keyboard only and VoiceOver, and two tasks on one site stay within its pace.
 
 ### Stage 4I: Peek, small windows, translation, video and draft preview
 - The five features as in section 2, each with its motion from section 4
