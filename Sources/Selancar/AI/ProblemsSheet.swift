@@ -23,24 +23,12 @@ struct ProblemsSheet: View {
             )
             .font(.system(size: 13)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true).padding(.top, 3)
             if !problems.isEmpty {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 12) {
-                        ForEach(problems) { problem in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(problem.title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
-                                Text(problem.advice).font(.system(size: 13)).foregroundStyle(Theme.quiet)
-                                if !problem.what.isEmpty {
-                                    Text(problem.what).font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.quiet)
-                                        .lineLimit(2).truncationMode(.middle).textSelection(.enabled)
-                                }
-                            }
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityElement(children: .combine)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 14)
+                // As high as the list, up to a limit.
+                ViewThatFits(in: .vertical) {
+                    list
+                    ScrollView { list }.scrollBounceBehavior(.basedOnSize)
                 }
-                .scrollBounceBehavior(.basedOnSize).frame(minHeight: 60, maxHeight: 320)
+                .frame(maxHeight: 320).fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 8) {
                 Button("Clear Data of This Site…", action: clear)
@@ -54,6 +42,24 @@ struct ProblemsSheet: View {
         .frame(width: 460)
         .background(Theme.surface)
         .buttonStyle(.quiet)
+    }
+
+    private var list: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(problems) { problem in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(problem.title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
+                    Text(problem.advice).font(.system(size: 13)).foregroundStyle(Theme.quiet)
+                    if !problem.what.isEmpty {
+                        Text(problem.what).font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.quiet)
+                            .lineLimit(2).truncationMode(.middle).textSelection(.enabled)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 14)
     }
 }
 

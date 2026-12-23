@@ -166,6 +166,8 @@ enum Rehearsal {
             chats.setPlace(tab, of: id)
             shell.openChat(id, from: .pointer)
         case "button": shell.pressAssistantButton()
+        // The chat of the page in view, whatever the panel shows now.
+        case "beside": shell.showPagePanel(from: .pointer)
         case "openTask":
             if let task = shell.chats?.tasks.first(where: { $0.title == value }) { shell.openChat(task.id, from: .pointer) }
         // Over a row of the list of tasks, counted from its top.

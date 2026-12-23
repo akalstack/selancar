@@ -520,10 +520,13 @@ struct ChatSuggestions: View {
                         }
                     }
                 }
-                section("This page", isDemo: false) {
+                // With a skill for it, asking the same twice helps nobody.
+                if !skills.contains(where: { $0.title == "Summarize this page" }) {
                     let general = ["Summarize this page", "What are the key points?", "Explain it in simple words"]
-                    ForEach(skills.isEmpty ? general : Array(general.prefix(1)), id: \.self) { question in
-                        SuggestionRow(symbol: "arrow.turn.down.right", title: question) { shell.ask(question) }
+                    section("This page", isDemo: false) {
+                        ForEach(skills.isEmpty ? general : Array(general.prefix(1)), id: \.self) { question in
+                            SuggestionRow(symbol: "arrow.turn.down.right", title: question) { shell.ask(question) }
+                        }
                     }
                 }
             }
