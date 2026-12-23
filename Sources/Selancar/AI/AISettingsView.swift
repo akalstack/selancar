@@ -264,7 +264,7 @@ private struct AddModel: View {
                 }
                 Section { result }
             }
-            .formStyle(.grouped).scrollContentBackground(.hidden)
+            .formStyle(.grouped).scrollContentBackground(.hidden).slimScrollBar()
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) {
@@ -277,7 +277,7 @@ private struct AddModel: View {
                         address.isEmpty || isBusy)
                 }
             }
-            .padding(16)
+            .padding(.horizontal, Theme.formEdge).padding(.vertical, 16)
         }
         .frame(width: 440, height: 480)
         .background(Theme.surface)

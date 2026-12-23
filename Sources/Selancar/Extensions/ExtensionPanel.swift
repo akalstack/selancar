@@ -1,10 +1,11 @@
 import AppKit
+import SelancarCore
 import SelancarEngine
 import SwiftUI
 
 /// An extension's own page beside the tab. The page belongs to the engine.
 final class ExtensionPanelView: SurfaceView {
-    private static let header: CGFloat = 40
+    private static let header = ShellLayout.chatHeader
     private let shell: ShellModel
     private let title: NSView
     private var content: NSView?
@@ -65,7 +66,7 @@ private struct PanelTitle: View {
             Spacer(minLength: 0)
             IconButton(symbol: "xmark", label: "Close Side Panel", iconSize: 11) { shell.extensions.closePanel() }
         }
-        .padding(.leading, 14).padding(.trailing, 6)
+        .padding(.leading, 14).padding(.trailing, Corner.gap - ShellLayout.buttonReach)
         .frame(maxHeight: .infinity)
     }
 }

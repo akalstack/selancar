@@ -330,7 +330,8 @@ final class InputBarView: SurfaceView {
             if isOther { text.showCursor() }
         }
         cards.isHidden = !hasCards
-        cards.fill(CGRect(x: 10, y: 10, width: max(0, target.width - 20), height: SharedTabs.height))
+        // In the corner like the buttons below them, and on the same edge.
+        cards.fill(CGRect(x: button.gap, y: button.gap, width: max(0, target.width - button.gap * 2), height: SharedTabs.height))
         leading.isHidden = !hasAI
         // In a chat only the send button is on the right.
         let right = layout.view == .start ? Self.trailingWidth : button.height + button.gap * 2
@@ -596,7 +597,10 @@ private struct SharedTabs: View {
             IconButton(symbol: "xmark", label: remove, size: 18, iconSize: 8, radius: 5, reach: 0, action: action)
         }
         .padding(.leading, 8).padding(.trailing, 5).frame(height: Self.height)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.field).strokeBorder(Theme.hairline))
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.field)
+                .strokeBorder(DisplayNeeds.shared.increasesContrast ? Theme.hairline : .clear)
+        )
         .help(note.map { "\(title). \($0)" } ?? title)
         .fixedSize()
     }

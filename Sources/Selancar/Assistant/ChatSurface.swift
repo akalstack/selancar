@@ -84,7 +84,7 @@ final class ChatSurface: SurfaceView {
         if fades, isShown { fadeIn(over: MotionToken.fade) }
 
         // Everything inside belongs to one of the edges of the surface and moves with it.
-        let bar = ShellLayout.chatHeader
+        let bar = layout.view == .page ? ShellLayout.chatHeader : ShellLayout.fullChatHeader
         let header = bar + 6
         title.move(to: CGRect(x: 0, y: 0, width: target.width, height: bar), with: spring)
         actions.move(

@@ -594,10 +594,8 @@ final class StageView: NSView, ShellStage {
 
     /// Where a message can be seen.
     private var messageArea: CGRect {
-        let area = layout.chat()
-        return CGRect(
-            x: area.minX, y: area.minY + ShellLayout.chatHeader, width: area.width,
-            height: area.height - ShellLayout.chatHeader - 10)
+        let area = layout.chat(), header = layout.view == .page ? ShellLayout.chatHeader : ShellLayout.fullChatHeader
+        return CGRect(x: area.minX, y: area.minY + header, width: area.width, height: area.height - header - 10)
     }
 
     private func chatMoved(isByHand: Bool) {

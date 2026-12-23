@@ -41,6 +41,8 @@ public struct ShellLayout: Equatable, Sendable {
     public static let plainInputHeight: CGFloat = 56
     /// A chat's title and buttons, as high as a button with its gaps.
     public static let chatHeader: CGFloat = button + Corner.gap * 2
+    /// The same above the full chat, which is as large as a page: its button has the wider gap to both edges.
+    public static let fullChatHeader: CGFloat = button + Corner.pageGap * 2
     private static let smallestAddressBar: CGFloat = 64
     /// Where a name and the start of a path can still be read.
     private static let easyAddressBar: CGFloat = 360

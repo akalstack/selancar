@@ -101,14 +101,14 @@ struct AddConnector: View {
                 }
                 ForEach($found) { $draft in fields($draft) }
             }
-            .formStyle(.grouped).scrollContentBackground(.hidden)
+            .formStyle(.grouped).scrollContentBackground(.hidden).slimScrollBar()
             HStack {
                 Spacer()
                 Button("Cancel") { close(nil) }.keyboardShortcut(.cancelAction)
                 Button(found.count > 1 ? "Add \(found.count) Connectors" : "Add", action: add)
                     .buttonStyle(.main).keyboardShortcut(.defaultAction).disabled(found.isEmpty || isBusy)
             }
-            .padding(16)
+            .padding(.horizontal, Theme.formEdge).padding(.vertical, 16)
         }
         .frame(width: 460, height: 460)
         .background(Theme.surface)
@@ -226,13 +226,13 @@ struct ConnectorPage: View {
                     tools(connector.tools.filter { $0.asks == .reads }, "May run by itself")
                     tools(connector.tools.filter { $0.asks != .reads }, "Asks you first")
                 }
-                .formStyle(.grouped).scrollContentBackground(.hidden)
+                .formStyle(.grouped).scrollContentBackground(.hidden).slimScrollBar()
                 HStack {
                     Button("Remove…", role: .destructive) { isRemoving = true }
                     Spacer()
                     Button("Done", action: close).buttonStyle(.main).keyboardShortcut(.defaultAction)
                 }
-                .padding(16)
+                .padding(.horizontal, Theme.formEdge).padding(.vertical, 16)
                 .confirmationDialog("Remove \(connector.name)?", isPresented: $isRemoving) {
                     Button("Remove", role: .destructive) {
                         close()

@@ -5,6 +5,8 @@ import CoreGraphics
 public enum Corner {
     /// Between a surface's edge and a toolbar button in it, and between two toolbar buttons.
     public static let gap: CGFloat = 4
+    /// Between the edge of the page's place and a button in its corner.
+    public static let pageGap: CGFloat = 8
 
     public static func radius(in surface: CGFloat, gap: CGFloat = gap) -> CGFloat { max(0, surface - gap) }
 

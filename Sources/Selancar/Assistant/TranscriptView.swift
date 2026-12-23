@@ -411,7 +411,7 @@ struct ChatTitle: View {
             .trailing,
             shell.view == .page
                 ? (ShellLayout.button + Corner.gap) * 2 + 8
-                : shell.fullChatPage == nil ? 16 : ChatActions.pageButtonWidth(isNarrow: shell.isChatNarrow) + 24
+                : shell.fullChatPage == nil ? 16 : ChatActions.pageButtonWidth(isNarrow: shell.isChatNarrow) + Corner.pageGap * 2
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
@@ -445,7 +445,7 @@ struct ChatActions: View {
                     ShowPageButton(page: page, isWaiting: shell.tab?.isPageWaiting == true, isNarrow: shell.isChatNarrow) {
                         shell.showPageOfFullChat(from: .pointer)
                     }
-                    .padding(.trailing, 12)
+                    .padding(.trailing, Corner.pageGap)
                 }
             } else if shell.shownChat != nil {
                 IconButton(
@@ -493,8 +493,9 @@ private struct ShowPageButton: View {
             .padding(.horizontal, isNarrow ? 0 : 10)
             .frame(width: isNarrow ? ShellLayout.button : nil, height: ShellLayout.button)
             .background {
+                // A border only where the person asked macOS for more contrast, as on every other quiet button.
                 shape.fill(isWaiting ? Theme.accent.opacity(isHovering ? 0.2 : 0.14) : isHovering ? Theme.hover : Theme.field)
-                    .strokeBorder(isWaiting ? Theme.accent.opacity(0.3) : Theme.hairline)
+                    .strokeBorder(DisplayNeeds.shared.increasesContrast ? Theme.hairline : .clear)
             }
             .contentShape(Rectangle())
         }

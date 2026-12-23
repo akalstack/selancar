@@ -58,7 +58,7 @@ struct RoutineEditor: View {
                     limits
                 }
             }
-            .formStyle(.grouped).scrollContentBackground(.hidden)
+            .formStyle(.grouped).scrollContentBackground(.hidden).slimScrollBar()
             // It stays where it is and only pales, so nothing jumps when the fields are filled in.
             .disabled(isSaving).opacity(isReading ? 0.55 : 1).animation(.easeOut(duration: 0.15), value: isReading)
             HStack(spacing: 10) {
@@ -72,7 +72,7 @@ struct RoutineEditor: View {
                 )
                 .disabled(isSaving || isReading || plan.skill == nil && plan.task.trimmed.isEmpty)
             }
-            .padding(16)
+            .padding(.horizontal, Theme.formEdge).padding(.vertical, 16)
         }
         .frame(width: 520, height: 600)
         .background(Theme.surface)

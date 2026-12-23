@@ -13,7 +13,9 @@ struct AllTasksButton: View {
             shell.openList(from: .pointer)
         }
         .overlay(alignment: .topTrailing) {
-            Circle().fill(Theme.accent).frame(width: 6, height: 6).padding(5).opacity(calls ? 1 : 0)
+            // On the corner of the symbol, as on the letter of the profile.
+            Circle().fill(Theme.accent).frame(width: 7, height: 7)
+                .padding(.top, 5.5).padding(.trailing, 5).opacity(calls ? 1 : 0)
                 .allowsHitTesting(false).accessibilityHidden(true)
         }
     }

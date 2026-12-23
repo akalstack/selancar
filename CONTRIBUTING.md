@@ -92,6 +92,7 @@ Keep a pull request to one thing. Say what changed in plain words, and add a pic
 - **One place for AI in the interface.** Everything that belongs to AI is wrapped in `AIItem`, so it is gone when AI is off. A test looks for what was forgotten.
 - **Texts can be translated.** Whole sentences, never put together from parts, with a sentence of their own for one and for several. Leave room for words that are a third longer. In the core they go through `say.rs`, see [docs/ai-core.md](docs/ai-core.md#parts). Never decide anything by what a text says.
 - **Colors live in `Theme.swift`, corners in `Corner.swift`.**
+- **A button in a corner has the same gap to both edges.** What stands below something else shares its left and right edge, also where the Mac always shows scroll bars. `CornerTests` measures it. A plain button has a soft fill and no border; borders are for fields, cards and Increase Contrast.
 - **Springs live in `Motion.swift`.** Do not write durations or curves anywhere else.
 - **Every animation can be interrupted.** It continues from where it is, at the speed it has. Nobody waits for an animation, and keyboard actions are close to instant.
 - **Reduce Motion, Reduce Transparency, Increase Contrast and Differentiate Without Color** must keep working. Ask `DisplayNeeds.shared`, never the system, so tests and pictures can choose them.

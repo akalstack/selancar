@@ -93,6 +93,8 @@ enum Theme {
     /// Toolbar buttons follow the corners of the sidebar and the side panel.
     static let buttonRadius = Corner.radius(in: sidebarRadius)
     static let pageRadius: CGFloat = 10
+    /// Where macOS lets the cards of a form begin. What stands below a form begins and ends there too.
+    static let formEdge: CGFloat = 20
     static let tabRadius: CGFloat = 9
     static let inputRadius: CGFloat = 18
 

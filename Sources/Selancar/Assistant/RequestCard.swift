@@ -207,7 +207,7 @@ private struct AskCard: View {
             )
             .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1...6).onSubmit(send)
             .accessibilityLabel("Your answer")
-            .padding(.horizontal, 10).padding(.vertical, 7)
+            .padding(.horizontal, 12).padding(.vertical, 7)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.input).strokeBorder(Theme.hairline)
             )

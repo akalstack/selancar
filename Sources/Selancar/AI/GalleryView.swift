@@ -51,6 +51,8 @@ private struct GalleryPage: View {
     @Environment(MotionSettings.self) private var motion
     @State private var query = ""
     @State private var filter = GalleryFilter.all
+    @State private var width: CGFloat = 0
+    private static let edge: CGFloat = 24
     @State private var connector: GalleryItem?
 
     private var hasAI: Bool { shell.ai.isOn(.chat) }
@@ -77,7 +79,7 @@ private struct GalleryPage: View {
                     }
                 }
             }
-            .padding(.horizontal, 24).padding(.top, 14).padding(.bottom, 10)
+            .padding(.horizontal, Self.edge).padding(.top, 14).padding(.bottom, 10)
             if let problem = skills.galleryProblem {
                 Text(problem).font(.system(size: 12)).foregroundStyle(Theme.warning).padding(.bottom, 6)
                     .accessibilityIdentifier("gallery.problem")
@@ -96,7 +98,15 @@ private struct GalleryPage: View {
                         }
                     }
                 }
-                .padding(.horizontal, 24).padding(.bottom, 24).frame(maxWidth: .infinity, alignment: .leading)
+                // As wide as the row above. A scroll bar that is always there lies in the margin and moves nothing.
+                .frame(width: max(0, width - Self.edge * 2), alignment: .leading)
+                .padding(.leading, Self.edge).padding(.top, 4).padding(.bottom, 24)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.width
+            } action: {
+                width = $0
             }
             .overlay {
                 if items.isEmpty {

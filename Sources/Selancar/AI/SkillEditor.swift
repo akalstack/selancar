@@ -54,7 +54,7 @@ struct SkillEditor: View {
                         .disabled(isSaving || asking != nil || isEmpty || draft.text.title.trimmed.isEmpty)
                 }
             }
-            .padding(16)
+            .padding(.horizontal, Theme.formEdge).padding(.vertical, 16)
         }
         .frame(width: 620, height: 620)
         .background(Theme.surface)
@@ -109,7 +109,7 @@ struct SkillEditor: View {
                 }
             }
         }
-        .formStyle(.grouped).scrollContentBackground(.hidden).disabled(isSaving)
+        .formStyle(.grouped).scrollContentBackground(.hidden).slimScrollBar().disabled(isSaving)
         .opacity(asking == nil ? 1 : 0.55).animation(.easeOut(duration: 0.15), value: asking == nil)
     }
 
