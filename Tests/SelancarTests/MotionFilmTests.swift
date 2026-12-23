@@ -48,6 +48,46 @@ extension AppTests {
             #expect(moving > 40)
         }
 
+        /// What moves inside a surface: the rows of the list, notices and cards on the page.
+        @Test(arguments: TabLayout.allCases) func `rows, notices and cards come and go without a flash`(
+            _ tabs: TabLayout
+        ) async throws {
+            shell.look.set(tabs)
+            var ids: [TabID] = []
+            for name in ["bay", "cove", "dune", "mole", "pier"] { ids.append(await page(name)) }
+            let group = [ids[1], ids[2]]
+            let steps: [(String, () -> Void)] = [
+                ("a tab opens", { _ = store.open(URL(string: "https://a.example/new")!, from: .pointer) }),
+                ("it closes", { store.close(store.activeID!, from: .pointer) }),
+                ("a tab is pinned", { store.setPinned(true, [ids[0]], from: .pointer) }),
+                ("it goes back", { store.setPinned(false, [ids[0]], from: .pointer) }),
+                ("tabs become a group", { store.arrange { $0.group(group, name: "Sea") } }),
+                ("the group folds", { shell.perform(.foldGroup, from: .pointer) }),
+                ("the group opens", { shell.perform(.foldGroup, from: .pointer) }),
+                ("the group goes", { shell.perform(.ungroupTabs, from: .pointer) }),
+                (
+                    "tabs go to Earlier",
+                    { store.arrange { $0.sweep(olderThan: 60, now: .now + 3600, keeping: Set(ids.prefix(3))) } }
+                ),
+                ("Earlier opens", { store.toggleEarlier(from: .pointer) }),
+                ("Earlier closes", { store.toggleEarlier(from: .pointer) }),
+                ("a notice", { shell.notify(Notice(text: "Copied")) }),
+                ("another notice", { shell.notify(Notice(text: "Saved to Downloads")) }),
+                ("a site asks", { Task { _ = await shell.ask(store.activeID!, [.camera], "a.example") } }),
+                ("it is answered", { shell.question.map { shell.answer($0, false) } }),
+            ]
+            for (name, step) in steps {
+                if name.contains("group") { store.select(group[0], from: .keyboard) }
+                await window.rest()
+                let fine = try await Film.take(of: window, seconds: 0.5, step), film = fine.coarse(5)
+                #expect(film.pictures.count > 12, "\(name)")
+                let (before, after) = try (#require(fine.pictures.first), #require(fine.pictures.last))
+                let changed = fine.area { Film.difference(before.squares[$0], after.squares[$0]) > 0.02 }
+                #expect(changed.count > 2, "\(name): something happened")
+                #expect(film.flashes(tolerance: 0.25) == [], "\(name)")
+            }
+        }
+
         /// Pages as they are out there, in the system's engine. A page that changes its size shows only what it showed before
         /// or shows afterwards.
         @Test(arguments: ["fixed", "centered", "wide", "dark", "typing"])
