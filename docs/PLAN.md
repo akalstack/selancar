@@ -349,9 +349,13 @@ Files, pictures, text and parts of a page can be added to any chat, in the new t
 The chat reads as an answer first. The steps behind it stay out of the way until someone wants them.
 
 **One status line**
-- Thinking, reading, acting and writing use the same line in the same place. The words change; the line never disappears and comes back.
-- **Its place is fixed, just above the input,** and not in the text. It does not travel with the answer. The live picture of a task sits above it.
-- The logo's two drops circle beside it while AI works, and settle into the S when it is done.
+Changed by the owner on 2026-12-23: it was fixed above the input for a short time, where it lay over the text.
+
+- **Its place is in the chat,** right below the last thing there, in line with the text. Thinking, reading and acting use the same line; only its words change.
+- The logo's two drops circle in front of it while AI works.
+- **It is hidden while AI writes.** At the first word it fades out, and the answer begins at the same place, so the line never travels down with the text. If AI goes back to work after some text, it fades in below that text once the work has lasted about half a second, so it does not flicker.
+- **When the answer is complete,** the S fades in below it, in front of the copy button, in the place kept for that row. Only the newest answer has it.
+- **Above the input** there is only what must be reachable: **Needs you**, the buttons for a running task, the messages that wait and the arrow to the newest text. The text fades out completely before it, so nothing lies over words.
 - It says what is really happening, such as "Reading 3 pages". After 10 seconds it also shows the time. No invented percentages.
 
 **Steps**
@@ -377,7 +381,7 @@ The chat reads as an answer first. The steps behind it stay out of the way until
 - **No scrolling by itself.** When the text goes past the bottom, a small arrow button appears. After pressing it, the view keeps up with the newest text, in calm steps of about half a page and never line by line, until the person scrolls.
 - **Steps fold before the answer begins,** and never above a text that is being read. When something above must change its height, the lines in view stay where they are.
 - **A quiet end:** the place for the copy button and other ways on is kept from the start, so they only fade in. The free space stays until the next message.
-- **A question or approval** that is out of view shows as **Needs you** in the status line, and a click goes there. When the person is at the newest text, it comes into view once.
+- **A question or approval** that is out of view shows as **Needs you** above the input, and a click goes there. When the person is at the newest text, it comes into view once.
 
 **Text appearing**
 - New text fades in softly line by line, at an even pace, even when it arrives in bursts. No letter-by-letter typing.
@@ -867,7 +871,7 @@ This is the main thing that should make Selancar feel special.
 | Click the address | It can be typed in where it stands, and the list opens below it |
 | Send from the command window or a new tab | The box travels to where the work goes on, see "Where the command goes" |
 | Drag a tab | It follows the pointer exactly and keeps its speed when released |
-| AI is working | The two drops circle beside one status line that changes in place, then settle into the S |
+| AI is working | The two drops circle beside one status line below the last text. It fades out when the answer begins there, and the S fades in below the finished answer |
 | AI is answering | The question glides near the top once. Then new lines fade in below it at an even pace, and nothing already on screen moves |
 | Open a group of steps | The list appears at its full height with a short fade, so text does not slide around |
 | Watching the AI | The view glides to the AI's tab and scrolls with it, and stops at once when the person scrolls |
@@ -1201,7 +1205,7 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 ### Stage 4H: Tasks on the right, and a softer light theme
 - The AI button that shows running tasks, and the panel with the list and the chats
 - Sent messages and chosen answers that move into the chat
-- An answer that stays in place while it is written, with the status line fixed above the input
+- An answer that stays in place while it is written, with the status line below the last text and hidden while AI writes
 - A task's chat with a live picture that grows into the page, its tabs, dragging a tab to AI and back, and AI's tabs muted from the start
 - The sidebar edge and the address bar in the light theme
 - Switching profiles in the same window, by swipe, shortcut or letter, with the tint, the dot, and opening links and sites in another profile
