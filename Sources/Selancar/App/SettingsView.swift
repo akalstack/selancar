@@ -2,7 +2,7 @@ import SelancarCore
 import SwiftUI
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case general, tabs, privacy, passwords, profiles, shortcuts, ai
+    case general, tabs, privacy, passwords, extensions, profiles, shortcuts, ai
     var id: Self { self }
 
     /// What the command bar found is on one of these.
@@ -12,6 +12,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
             case .tabs, .sidebar, .earlier, .sleep: .tabs
             case .privacy, .permissions: .privacy
             case .passwords: .passwords
+            case .extensions: .extensions
             case .profiles: .profiles
             case .appearance, .toolbar, .motion, .start, .downloads, .importing, .updates: .general
             case .shortcuts: .shortcuts
@@ -43,6 +44,7 @@ struct SettingsView: View {
                     SleepSettings(look: shell.look, sites: shell.space.sites)
                 case .privacy: PrivacySettings(shell: shell, center: center)
                 case .passwords: PasswordSettings(shell: shell, center: center)
+                case .extensions: ExtensionSettings(shell: shell, center: center)
                 case .profiles: ProfileSettings(shell: shell, center: center)
                 case .shortcuts: ShortcutSettings(shell: shell)
                 case .ai: AISettingsView(shell: shell)
@@ -248,7 +250,7 @@ private struct ShortcutSettings: View {
 }
 
 /// Shows keys, and waits for new ones after a click.
-private struct ShortcutField: View {
+struct ShortcutField: View {
     let label: String?
     let isRecording: Bool
     let toggle: () -> Void

@@ -1,0 +1,34 @@
+diff --git a/chrome/browser/ui/extensions/extension_install_ui_desktop.cc b/chrome/browser/ui/extensions/extension_install_ui_desktop.cc
+index 8214047a40..f011b7b6ac 100644
+--- a/chrome/browser/ui/extensions/extension_install_ui_desktop.cc
++++ b/chrome/browser/ui/extensions/extension_install_ui_desktop.cc
+@@ -50,6 +50,7 @@
+ #include "content/public/browser/web_contents.h"
+ #include "extensions/browser/install/crx_install_error.h"
+ #include "extensions/common/extension.h"
++#include "selancar/hooks.h"
+ #include "ui/base/l10n/l10n_util.h"
+ 
+ #if BUILDFLAG(IS_CHROMEOS)
+@@ -117,7 +118,8 @@ ExtensionInstallUIDesktop::~ExtensionInstallUIDesktop() = default;
+ void ExtensionInstallUIDesktop::OnInstallSuccess(
+     scoped_refptr<const extensions::Extension> extension,
+     const SkBitmap* icon) {
+-  if (IsUiDisabled() || skip_post_install_ui() || extension->is_theme()) {
++  if (IsUiDisabled() || skip_post_install_ui() || extension->is_theme() ||
++      selancar::GetHooks().ask_about_extension) {
+     return;
+   }
+ 
+@@ -184,6 +186,11 @@ void ExtensionInstallUIDesktop::OnInstallFailure(
+     return;
+   }
+ 
++  if (const auto failed = selancar::GetHooks().extension_failed) {
++    failed(profile(), error.message());
++    return;
++  }
++
+   BrowserWindowInterface* const browser =
+       ProfileBrowserCollection::GetForProfile(profile())
+           ->GetLastActiveBrowser();

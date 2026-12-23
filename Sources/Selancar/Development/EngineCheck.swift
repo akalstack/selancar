@@ -80,11 +80,13 @@ final class EngineCheck {
         let parts: [(String, () async -> Void)] = [
             ("loading", loading), ("history", history), ("data", siteData), ("failures", failures), ("input", input),
             ("resizing", resizing),
-            ("windows", windows), ("profiles", profiles), ("passwords", passwords), ("control", control), ("actions", actions),
+            ("windows", windows), ("profiles", profiles), ("passwords", passwords), ("apple", apple), ("control", control),
+            ("actions", actions),
             ("crash", crash),
             ("hidden", hiddenControl),
             ("sleeping", sleeping),
-            ("tabs", manyTabs), ("extensions", tabExtension), ("blocker", adBlocker),
+            ("tabs", manyTabs), ("extensions", tabExtension), ("blocker", adBlocker), ("panel", panelExtension),
+            ("bitwarden", bitwarden),
         ]
         // `--parts input,crash` runs only these, after the first page has loaded.
         let wanted = LaunchOptions.value(after: "--parts").map { ["loading"] + $0.split(separator: ",").map(String.init) }
@@ -653,6 +655,17 @@ final class EngineCheck {
                     with: type, location: point, modifierFlags: [],
                     timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
                     eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1)
+            else { return }
+            NSApp.postEvent(event, atStart: false)
+        }
+    }
+
+    func rightClick(at point: CGPoint) {
+        for type in [NSEvent.EventType.rightMouseDown, .rightMouseUp] {
+            guard
+                let event = NSEvent.mouseEvent(
+                    with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
             else { return }
             NSApp.postEvent(event, atStart: false)
         }

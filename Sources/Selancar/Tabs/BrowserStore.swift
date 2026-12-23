@@ -22,6 +22,8 @@ final class PageModel {
     var suggestions: PasswordSuggestions?
     /// Whether to save what they just signed in with.
     var passwordQuestion: PasswordQuestion?
+    /// What stands behind the suggestions, when they come from Apple Passwords.
+    @ObservationIgnored var appleOffer: AppleOffer?
 
     init(engine: any PageEngine) {
         self.engine = engine
@@ -610,6 +612,7 @@ final class BrowserStore {
     /// Pinned tabs without a page are not in the engine's list.
     private var pinnedPages: Int { tabs.pinned.filter { models[$0.id]?.page != nil }.count }
 
+    func holds(_ page: any PageEngine) -> Bool { id(of: page) != nil }
     private func id(of page: any PageEngine) -> TabID? { models.first { $0.value.page?.engine === page }?.key }
 
     // MARK: Sleeping

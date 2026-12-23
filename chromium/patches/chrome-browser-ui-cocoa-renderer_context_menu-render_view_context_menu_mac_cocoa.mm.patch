@@ -1,0 +1,24 @@
+diff --git a/chrome/browser/ui/cocoa/renderer_context_menu/render_view_context_menu_mac_cocoa.mm b/chrome/browser/ui/cocoa/renderer_context_menu/render_view_context_menu_mac_cocoa.mm
+index 10829d1e59..b3ffaeaad5 100644
+--- a/chrome/browser/ui/cocoa/renderer_context_menu/render_view_context_menu_mac_cocoa.mm
++++ b/chrome/browser/ui/cocoa/renderer_context_menu/render_view_context_menu_mac_cocoa.mm
+@@ -78,6 +78,19 @@
+   views::Widget* widget = views::Widget::GetTopLevelWidgetForNativeView(
+       source_web_contents_->GetNativeView());
+ 
++  // Selancar: its windows are not Chromium's, but one of Chromium's lies over
++  // each of them, see selancar/bridge/browser_window.h.
++  for (NSWindow* window = parent_view_.window; !widget && window;
++       window = window.parentWindow) {
++    for (NSWindow* child in window.childWindows) {
++      widget =
++          views::Widget::GetWidgetForNativeWindow(gfx::NativeWindow(child));
++      if (widget) {
++        break;
++      }
++    }
++  }
++
+   if (!widget || headless::IsHeadlessMode()) {
+     return;
+   }

@@ -1,0 +1,12 @@
+diff --git a/components/autofill/core/browser/BUILD.gn b/components/autofill/core/browser/BUILD.gn
+index 2031f6aa95..8bf86d3a81 100644
+--- a/components/autofill/core/browser/BUILD.gn
++++ b/components/autofill/core/browser/BUILD.gn
+@@ -1580,6 +1580,7 @@ static_library("browser") {
+     "//google_apis/common:request_util",
+     "//net",
+     "//services/data_decoder/public/cpp",
++    "//selancar:hooks",
+     "//services/metrics/public/cpp:metrics_cpp",
+     "//services/metrics/public/cpp:ukm_builders",
+     "//services/network/public/cpp",

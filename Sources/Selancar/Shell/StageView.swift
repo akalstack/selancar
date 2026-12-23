@@ -21,6 +21,7 @@ final class StageView: NSView, ShellStage {
     private let navigation: HostView<AnyView>
     private let address: AddressBarView
     private let extensions: NSView
+    let sidePanel: ExtensionPanelView
     /// White behind the new tab and a chat without a page.
     private let paper = SurfaceView(fill: Theme.surface, border: Theme.hairline, radius: Theme.pageRadius)
     private let start: NSView
@@ -68,6 +69,7 @@ final class StageView: NSView, ShellStage {
         navigation = host(NavigationButtons(shell: shell), isCalm: true)
         address = AddressBarView(shell: shell)
         extensions = host(ExtensionButtons(shell: shell), isCalm: true)
+        sidePanel = ExtensionPanelView(shell: shell)
         start = host(StartView(shell: shell), isCalm: true)
         pages = PagesView(shell: shell)
         input = InputBarView(shell: shell)
@@ -81,7 +83,8 @@ final class StageView: NSView, ShellStage {
         // The sidebar and its tabs lie above the pages, because a hidden sidebar slides out over them.
         backstage.setAccessibilityHidden(true)
         for view in [
-            backstage, background, dragArea, navigation, address, extensions, paper, pages, panelShadow, glow, start, input,
+            backstage, background, dragArea, navigation, address, extensions, paper, pages, sidePanel, panelShadow, glow, start,
+            input,
             sidebar,
             sidebarEdge,
             sidebarButton,
@@ -239,6 +242,8 @@ final class StageView: NSView, ShellStage {
         }
         extensions.move(to: Self.reach(layout.extensionButtons), with: spring)
         extensions.isHidden = layout.visibleExtensions == 0
+        sidePanel.arrange(at: layout.sidePanel, isOpen: layout.isSidePanelOpen, with: spring)
+        if fades, layout.isSidePanelOpen, !old.isSidePanelOpen { sidePanel.fadeIn(over: MotionToken.fade) }
         assistantButton?.move(to: Self.reach(layout.assistantButton), with: spring)
 
         paper.move(to: layout.card, with: spring)
@@ -284,6 +289,7 @@ final class StageView: NSView, ShellStage {
         sidebar.isHidden = !layout.isSidebarShown
         tabs.isHidden = layout.tabs == .vertical && !layout.isSidebarShown
         start.isHidden = layout.view != .start
+        sidePanel.rest(isOpen: layout.isSidePanelOpen)
         chat?.isHidden = layout.view == .start || (layout.view == .page && (!layout.isAssistantOpen || layout.isListOpen))
         list?.isHidden = !layout.isListOpen
         if let picture, shell.pictured == nil, !picture.isHidden, !layout.hasPanel { picture.hide() }

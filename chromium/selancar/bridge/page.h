@@ -25,6 +25,8 @@ namespace favicon {
 class FaviconDriver;
 }
 
+class SkBitmap;
+
 namespace selancar {
 
 // Tells the interface about one tab, and passes on what the interface asks of it.
@@ -69,6 +71,8 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
  private:
   // An answer that several may give. Only the first one counts.
   using Once = base::RefCountedData<base::OnceClosure>;
+  // What extensions show in a page, such as names from a vault, is not for AI.
+  SkBitmap WithoutExtensions(const SkBitmap& picture);
   static void Finish(scoped_refptr<Once> answer);
   static void AwaitPicture(base::WeakPtr<Page> page, scoped_refptr<Once> answer, int tries);
 

@@ -17,6 +17,7 @@ final class Space {
     let downloads: DownloadCenter
     let icons: IconShelf
     let passwords: Passwords
+    let extensions: Extensions
     @ObservationIgnored let archive: PageArchive
 
     /// - Parameters:
@@ -25,7 +26,7 @@ final class Space {
     ///   - passwords: The same.
     init(
         profile: Profile, isPrivate: Bool, engine: any BrowserEngine, folder: URL?, bookmarks: BookmarkShelf? = nil,
-        passwords: Passwords? = nil, downloads: DownloadCenter? = nil
+        passwords: Passwords? = nil, extensions: Extensions? = nil, downloads: DownloadCenter? = nil
     ) {
         self.profile = profile
         self.isPrivate = isPrivate
@@ -35,6 +36,7 @@ final class Space {
         self.downloads = downloads ?? DownloadCenter(file: folder?.appending(path: "downloads.json"))
         icons = IconShelf(folder: folder?.appending(path: "Icons", directoryHint: .isDirectory))
         self.passwords = passwords ?? Passwords(engine: engine.passwords, file: folder?.appending(path: "passwords.json"))
+        self.extensions = extensions ?? Extensions(engine: engine.extensions, file: folder?.appending(path: "extensions.json"))
         archive = PageArchive(folder: folder?.appending(path: "Pages", directoryHint: .isDirectory))
     }
 
@@ -59,7 +61,7 @@ final class Space {
         space.passwords.add(engine.passwords)
         return Space(
             profile: space.profile, isPrivate: true, engine: engine, folder: nil, bookmarks: space.library.shelf,
-            passwords: space.passwords)
+            passwords: space.passwords, extensions: space.extensions)
     }
 
     /// For tests: in memory, with any engine.
@@ -73,6 +75,7 @@ final class Space {
         await sites.file.flush()
         await downloads.file.flush()
         await passwords.file.flush()
+        await extensions.file.flush()
     }
 
     // MARK: Clearing

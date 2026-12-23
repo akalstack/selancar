@@ -28,6 +28,9 @@ void DetachAnchor(gfx::NativeWindow anchor);
 gfx::Rect BoundsInScreen(void* interface_window);
 void Activate(void* interface_window);
 
+// `event` is a key press of the interface.
+input::NativeWebKeyboardEvent KeyOf(void* event);
+
 // Gives a key that the page did not use back to the interface's menu.
 bool SendUnusedKey(const input::NativeWebKeyboardEvent& event);
 

@@ -8,7 +8,7 @@ import SelancarEngine
 /// There is one for each profile, and one for its private windows.
 public final class ChromiumEngine: BrowserEngine {
     /// The tabs of one window. Chromium only borrows the window, so it stays here until it has let go.
-    fileprivate final class Row {
+    final class Row {
         let id: SelancarWindowID
         let window: NSWindow?
         weak var delegate: (any BrowserEngineDelegate)?
@@ -28,6 +28,7 @@ public final class ChromiumEngine: BrowserEngine {
     public var extensions: (any ExtensionEngine)? { self }
     public var passwords: (any PasswordEngine)? { self }
     public var passwordsChanged: () -> Void = {}
+    public var extensionEvent: (ExtensionEvent) -> Void = { _ in }
 
     let bridge: SelancarEngine
     let id: SelancarProfileID
@@ -140,8 +141,8 @@ public final class ChromiumEngine: BrowserEngine {
         Row(id: bridge.window_open(id, window.map { Unmanaged.passUnretained($0).toOpaque() }), window: window)
     }
 
-    fileprivate func row(_ window: NSWindow) -> Row? { rows.first { $0.window === window } }
-    fileprivate func row(_ id: SelancarWindowID) -> Row? { rows.first { $0.id == id } }
+    func row(_ window: NSWindow) -> Row? { rows.first { $0.window === window } }
+    func row(_ id: SelancarWindowID) -> Row? { rows.first { $0.id == id } }
 
     public func attach(to window: NSWindow) {
         if let index = rows.firstIndex(where: { $0.window === window }) {
@@ -298,45 +299,6 @@ public final class ChromiumEngine: BrowserEngine {
     }
 }
 
-extension ChromiumEngine: ExtensionEngine {
-    public func setExtensionDelegate(_ delegate: any ExtensionEngineDelegate, in window: NSWindow) {
-        row(window)?.extensionDelegate = delegate
-    }
-
-    public func extensionButtons(in window: NSWindow) -> [ExtensionButton] {
-        guard let row = row(window) else { return [] }
-        let list = Box<[ExtensionButton]>([])
-        withExtendedLifetime(list) {
-            bridge.extensions_visit(
-                row.id,
-                { context, found in
-                    guard let found = found?.pointee else { return }
-                    let button = ExtensionButton(
-                        id: String(cString: found.id), name: String(cString: found.name),
-                        tooltip: String(cString: found.tooltip), isEnabled: found.enabled,
-                        icon: found.icon.image.map { NSImage(cgImage: $0, size: NSSize(width: 28, height: 28)) })
-                    Box<[ExtensionButton]>.from(context).value.append(button)
-                }, Unmanaged.passUnretained(list).toOpaque())
-        }
-        return list.value
-    }
-
-    public func pressExtension(_ id: String, in window: NSWindow) {
-        if let row = row(window) { bridge.extension_press(row.id, id) }
-    }
-    public func closeExtensionPopup(in window: NSWindow) { if let row = row(window) { bridge.popup_close(row.id) } }
-
-    public func loadExtension(at folder: URL) async -> String? {
-        await ready()
-        do {
-            _ = try await answer { bridge.extension_load(id, folder.path, $0, $1) }
-            return nil
-        } catch {
-            return error.reason
-        }
-    }
-}
-
 // MARK: Starting
 
 extension ChromiumEngine {
@@ -488,7 +450,7 @@ private final class Session {
         }
         client.suggestions_shown = { context, id, field, items, count in
             let rows = (0..<Int(count)).compactMap { items?[$0] }.map {
-                PasswordSuggestions.Row(name: String(cString: $0.name), isPasskey: $0.is_passkey)
+                PasswordSuggestions.Row(name: String(cString: $0.name), kind: $0.is_passkey ? .passkey : .password)
             }
             Session.tell(context, id, .suggestions(PasswordSuggestions(rows: rows, field: field.rect)))
         }
@@ -503,10 +465,11 @@ private final class Session {
             for engine in Session.from(context).engines.values { engine.tellAll(.questionEnded(id)) }
         }
         client.passwords_changed = { Session.from($0).engines[$1]?.passwordsChanged() }
-        client.password_field_focused = { context, page, request, site, field in
-            Session.tell(
-                context, page, .field(PasswordField(request: request, site: String(cString: site!), place: field.rect)))
+        client.password_field_focused = { context, page, request, site, field, isCode in
+            let field = PasswordField(request: request, site: String(cString: site!), place: field.rect, isCode: isCode)
+            Session.tell(context, page, .field(field))
         }
+        client.password_field_left = { Session.tell($0, $1, .fieldLeft) }
         client.password_sent = { context, page, site, username, password in
             let sent = SentPassword(
                 site: String(cString: site!), username: String(cString: username!), password: Secret(String(cString: password!)))
@@ -527,6 +490,39 @@ private final class Session {
             }
         }
         client.popup_closed = { Session.window($0, $1) { $1.extensionDelegate?.extensionPopupDidClose() } }
+        client.side_panel_opened = { context, window, id, name, view in
+            guard let id, let name, let view else { return }
+            Session.window(context, window) {
+                $1.extensionDelegate?.extensionDidOpenSidePanel(
+                    String(cString: id), name: String(cString: name),
+                    view: Unmanaged<NSView>.fromOpaque(view).takeUnretainedValue())
+            }
+        }
+        client.side_panel_closed = { Session.window($0, $1) { $1.extensionDelegate?.extensionSidePanelDidClose() } }
+        client.extension_asks = { context, profile, page, id, kind, about, icon in
+            let session = Session.from(context)
+            guard let engine = session.engines[profile],
+                let question = ExtensionQuestion(
+                    id: id, kind, about: about.map { String(cString: $0) } ?? "", icon: icon?.pointee.image,
+                    page: session.engines.values.lazy.compactMap { $0.page(page) }.first)
+            else {
+                session.bridge?.extension_answer(id, false)
+                return
+            }
+            engine.extensionEvent(.asks(question))
+        }
+        client.extension_question_ended = { context, id in
+            for engine in Session.from(context).engines.values { engine.extensionEvent(.questionEnded(id)) }
+        }
+        client.extension_installed = { context, profile, id, name in
+            guard let id, let name else { return }
+            Session.from(context).engines[profile]?.extensionEvent(
+                .installed(id: String(cString: id), name: String(cString: name)))
+        }
+        client.extension_failed = { context, profile, message in
+            Session.from(context).engines[profile]?.extensionEvent(.failed(message.map { String(cString: $0) } ?? ""))
+        }
+        client.extensions_list_changed = { Session.from($0).engines[$1]?.extensionEvent(.listChanged) }
         return client
     }
 }

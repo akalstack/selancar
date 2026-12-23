@@ -47,6 +47,15 @@ private final class PretendPasswords: PasswordEngine {
     }
 }
 
+/// A browser with a place for passwords, and nothing else.
+private final class PasswordBrowser: BrowserEngine {
+    let passwords: (any PasswordEngine)?
+    init(_ passwords: PretendPasswords) { self.passwords = passwords }
+    func makePage() -> any PageEngine { BlankPage() }
+    func clearData(since time: Date?) async {}
+    func clearData(ofSite site: String) async {}
+}
+
 extension AppTests {
     /// Everything about passwords that needs no web page. The rest is in the engine check, part `passwords`.
     @Suite struct PasswordTests {
@@ -78,6 +87,17 @@ extension AppTests {
             passwords.delete(login)
             #expect(engine.saved["one"]?.password == Secret("made-up"))
             #expect(passwords.takenBy == "Vault", "who keeps them is no secret")
+        }
+
+        @Test func `a password extension is offered as the place once, and not when nothing is left to turn off`() async {
+            let bitwarden = "nngceckbapebfimnlniiiahkandclblb"
+            #expect(PasswordExtensions.contains(bitwarden) && !PasswordExtensions.contains(String(bitwarden.reversed())))
+            #expect(passwords.offersToLeave(to: bitwarden) && !passwords.offersToLeave(to: bitwarden))
+            passwords.choose(.off)
+            #expect(!passwords.offersToLeave(to: "another"))
+            passwords.choose(.selancar)
+            await passwords.refresh()
+            #expect(!passwords.offersToLeave(to: "another"), "one has taken them already")
         }
 
         @Test func `after Touch ID they are shown until they are locked`() async throws {
@@ -128,6 +148,110 @@ extension AppTests {
             dump(sent, to: &dumped)
             dump(login, to: &dumped)
             #expect(!"\(sent) \(login) \(String(reflecting: login)) \(dumped)".contains("made-up"))
+        }
+
+        // MARK: Apple Passwords, always with a pretend helper
+
+        private struct Apple {
+            let file = FileManager.default.temporaryDirectory.appending(path: "selancar-\(UUID().uuidString).json")
+            let all: ApplePasswords
+            var code: String { get throws { try #require(try state()["code"] as? String) } }
+
+            init() throws {
+                let logins = [["name": "ann", "password": "made-up", "sites": ["tides.example"]] as [String: Any]]
+                try JSONSerialization.data(withJSONObject: ["logins": logins]).write(to: file)
+                let program = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                    .deletingLastPathComponent().appending(path: "Tools/demo/apple_helper.py")
+                all = ApplePasswords(
+                    helper: AppleHelper(program: URL(filePath: "/usr/bin/python3"), arguments: ["-B", program.path, file.path]))
+            }
+            func state() throws -> [String: Any] {
+                try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+            }
+        }
+
+        @Test func `Apple Passwords waits for Apple, and comes by itself once it works`() async throws {
+            let refused = Passwords(
+                engine: engine, file: nil, apple: ApplePasswords(helper: AppleHelper(program: URL(filePath: "/usr/bin/false"))))
+            await refused.apple.check()
+            #expect(refused.apple.state == .notAvailable && !refused.canChoose(.apple))
+            #expect(refused.detail(of: .apple).hasPrefix("Not available yet"))
+            let allowed = Passwords(engine: engine, file: nil, apple: try Apple().all)
+            #expect(!allowed.canChoose(.apple), "not before macOS was asked")
+            await allowed.apple.check()
+            #expect(allowed.canChoose(.apple) && allowed.detail(of: .apple) == PasswordPlace.apple.detail)
+        }
+
+        @Test func `digits that are wrong bring new ones, and the right ones connect`() async throws {
+            let apple = try Apple()
+            await apple.all.check()
+            await apple.all.connect(in: nil)
+            let first = try apple.code
+            #expect(await !apple.all.pair(code: first == "000000" ? "000001" : "000000"))
+            #expect(apple.all.pairing?.problem != nil && apple.all.pairing?.isWaiting == false)
+            let second = try apple.code
+            #expect(await apple.all.pair(code: second))
+            #expect(apple.all.state == .ready && apple.all.pairing == nil)
+        }
+
+        @Test func `what Apple Passwords filled in is not handed back to it, and what is new is`() async throws {
+            let apple = try Apple()
+            func sent(_ name: String, _ password: String) -> SentPassword {
+                SentPassword(site: "https://tides.example", username: name, password: Secret(password))
+            }
+            func count() throws -> Int { try #require(try apple.state()["logins"] as? [Any]).count }
+            await apple.all.check()
+            #expect(await !apple.all.save(sent("ben", "new"), for: "tides.example"), "not connected yet")
+            await apple.all.connect(in: nil)
+            _ = await apple.all.pair(code: try apple.code)
+            let login = try #require(await apple.all.logins(for: "tides.example").first)
+            #expect(await apple.all.password(of: login, for: "tides.example") == Secret("made-up"))
+            #expect(await apple.all.save(sent("ann", "made-up"), for: "tides.example"))
+            #expect(try count() == 1)
+            #expect(await apple.all.save(sent("ann", "changed"), for: "tides.example"))
+            #expect(try count() == 2)
+        }
+
+        @Test(
+            arguments: [
+                ("https://tides.example", "tides.example"), ("https://TIDES.example:443", "tides.example"),
+                ("http://tides.example", nil), ("https://tides.example:8443", nil),
+                ("http://tides.localhost:8126", "tides.localhost"),
+                ("http://localhost.evil.example", nil), ("chrome-extension://abc", nil), ("null", nil),
+            ] as [(String, String?)])
+        func `Apple Passwords is only asked for sites with https`(site: String, host: String?) {
+            #expect(ShellModel.appleHost(site) == host)
+        }
+
+        // MARK: Setup
+
+        @Test func `setup asks for one place, and imports nothing by itself`() {
+            let motion = MotionSettings()
+            func setup(_ engine: any BrowserEngine) -> SetupModel {
+                SetupModel(shell: ShellModel(store: BrowserStore(engine: engine, motion: motion), motion: motion))
+            }
+            let without = setup(BlankEngine())
+            #expect(!without.steps.contains(.passwords), "WebKit keeps none")
+            let with = setup(PasswordBrowser(engine))
+            with.next()
+            with.skip()
+            #expect(with.step == .passwords && with.passwords.place == .selancar && !with.bringsPasswords)
+            with.choose(PasswordPlace.apple)
+            #expect(with.passwords.place == .selancar, "not available yet")
+            with.choose(PasswordPlace.off)
+            with.next()
+            #expect(with.step == .ai && with.passwords.place == .off && with.passwords.importing == .idle)
+            with.back()
+            #expect(with.step == .passwords)
+        }
+
+        @Test(arguments: [
+            ("https://tides.example/login", true), ("about:blank", true), ("file:///tmp/a.html", true),
+            ("chrome-extension://x/popup.html", false), ("CHROME-EXTENSION://x/", false), ("webkit-extension://x/", false),
+            ("blob:chrome-extension://x/1", false), ("view-source:chrome-extension://x/", false),
+            ("chrome://password-manager/passwords", false), ("devtools://devtools/a.html", false),
+        ]) func `pages of extensions and of the browser are not for AI`(address: String, isForAI: Bool) {
+            #expect(BrowserHands.isForAI(URL(string: address)) == isForAI)
         }
 
         @Test func `AI only learns where passwords are`() throws {

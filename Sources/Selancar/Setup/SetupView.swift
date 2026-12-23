@@ -1,4 +1,5 @@
 import SelancarCore
+import SelancarEngine
 import SwiftUI
 
 /// One choice per screen: words and choices on the left, a small picture of the window on the right that
@@ -71,6 +72,7 @@ struct SetupView: View {
             switch model.step {
             case .welcome: EmptyView()
             case .bring: BringStep(model: model).transition(slide)
+            case .passwords: PasswordStep(model: model).transition(slide)
             case .ai: AIStep(model: model).transition(slide)
             case .look: LookStep(model: model).transition(slide)
             case .ready: ReadyStep(model: model).transition(slide)
@@ -127,7 +129,7 @@ private struct Buttons: View {
                 QuietButton(title: model.isSingle ? "Cancel" : "Skip") { model.skip() }
             }
             MainButton(title: title) { model.next() }
-                .disabled(model.importer.state == .working)
+                .disabled(model.importer.state == .working || model.passwords.importing == .working)
         }
     }
 
@@ -136,14 +138,14 @@ private struct Buttons: View {
         HStack(spacing: 8) {
             IconButton(symbol: "chevron.left", label: "Back", iconSize: 12) { model.back() }.padding(.leading, -11)
             HStack(spacing: 5) {
-                ForEach(SetupModel.Step.allCases.dropFirst(), id: \.self) { step in
+                ForEach(model.steps.dropFirst(), id: \.self) { step in
                     Capsule().fill(step == model.step ? Theme.accent : Theme.hairline)
                         .frame(width: step == model.step ? 16 : 6, height: 6)
                 }
             }
             .accessibilityElement()
             .accessibilityAddTraits(.isStaticText)
-            .accessibilityLabel("Step \(model.step.rawValue) of 4")
+            .accessibilityLabel("Step \(model.steps.firstIndex(of: model.step) ?? 0) of \(model.steps.count - 1)")
         }
     }
 
@@ -154,6 +156,7 @@ private struct Buttons: View {
                 ? (model.isSingle ? "Done" : "Continue")
                 : model.importer.state == .working
                     ? "Importing…" : model.needsFile || model.browser == nil ? "Choose File…" : "Import"
+        case .passwords: model.passwords.importing == .working ? "Importing…" : model.bringsPasswords ? "Import" : "Continue"
         case .ready: "Start browsing"
         default: "Continue"
         }
@@ -257,6 +260,82 @@ extension Choice where More == EmptyView {
         @ViewBuilder icon: @escaping () -> Icon
     ) {
         self.init(title: title, detail: detail, isChosen: isChosen, height: height, action: action, icon: icon) { EmptyView() }
+    }
+}
+
+/// Only one place asks to save and fills in.
+private struct PasswordStep: View {
+    let model: SetupModel
+
+    var body: some View {
+        let passwords = model.passwords
+        VStack(alignment: .leading, spacing: 0) {
+            StepText(
+                title: "Keep your passwords", detail: "One place saves them and fills them in. You can change it in Settings.")
+            FadingScroll {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(PasswordPlace.allCases, id: \.self) { place in
+                        let canChoose = passwords.canChoose(place)
+                        Choice(title: place.title, detail: detail(place), isChosen: passwords.place == place) {
+                            model.choose(place)
+                        } icon: {
+                            Image(systemName: symbol(place)).font(.system(size: 15, weight: .medium)).foregroundStyle(
+                                Theme.accent
+                            )
+                            .frame(width: 24)
+                        } more: {
+                            if place == .selancar { more }
+                        }
+                        .disabled(!canChoose).opacity(canChoose ? 1 : 0.55)
+                    }
+                }
+            }
+            .disabled(passwords.importing == .working)
+        }
+    }
+
+    @ViewBuilder private var more: some View {
+        let passwords = model.passwords
+        VStack(alignment: .leading, spacing: 8) {
+            if model.canBringPasswords {
+                Toggle("Import them from Chrome", isOn: Bindable(model).bringsPasswords)
+                    .toggleStyle(.checkbox).font(.system(size: 12.5)).foregroundStyle(Theme.ink)
+                if model.bringsPasswords {
+                    note("macOS asks whether Selancar may use Chrome’s key. Nothing is changed in Chrome.")
+                }
+            }
+            switch passwords.importing {
+            case .idle: EmptyView()
+            case .working: note("Importing…")
+            case .done(let text): note(text + ".")
+            case .problem(let text): note(text, isProblem: true)
+            }
+        }
+        .padding(.horizontal, 13).padding(.bottom, isEmpty ? 0 : 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var isEmpty: Bool { !model.canBringPasswords && model.passwords.importing == .idle }
+
+    private func note(_ text: String, isProblem: Bool = false) -> some View {
+        Text(text).font(.system(size: 12)).foregroundStyle(isProblem ? Theme.warning : Theme.quiet).lineSpacing(2)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func detail(_ place: PasswordPlace) -> String {
+        switch place {
+        case .selancar: "On this Mac, locked with your Keychain"
+        case .apple: model.passwords.canChoose(.apple) ? "The ones on your iPhone and Mac" : "Not available yet"
+        case .off: "For a password extension"
+        }
+    }
+
+    private func symbol(_ place: PasswordPlace) -> String {
+        switch place {
+        case .selancar: "key"
+        case .apple: "apple.logo"
+        case .off: "minus.circle"
+        }
     }
 }
 

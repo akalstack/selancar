@@ -10,16 +10,39 @@ name="${1:-engine}"; [ $# -gt 0 ] && shift
 mkdir -p build/check
 python3 Tools/demo/server.py ${CHECK_PORT:-8126} & server=$!
 profile="$(mktemp -d)"
-trap 'kill $server 2>/dev/null || true; rm -rf "$profile"' EXIT INT TERM
+# A home of its own, with a made-up helper program in it for extensions, as apps put theirs there for Chrome.
+home="$(mktemp -d)"
+trap 'kill $server ${vault:-} 2>/dev/null || true; rm -rf "$profile" "$home"' EXIT INT TERM
+Tools/demo/helper.py --install "$home"
+# Stands in for the program of Apple Passwords. The real one is never started here.
+cp Tools/demo/apple_helper.py "$home/"
+cat > "$home/apple.json" <<'END'
+{"logins": [
+  {"name": "ann", "password": "apple-made-up-secret", "sites": ["tides.localhost"], "code": "123456"},
+  {"name": "ben", "password": "other-made-up-secret", "sites": ["deep.sign.tides.localhost", "tides.example"]},
+  {"name": "eve", "password": "third-made-up-secret", "sites": ["www.tides.localhost"]}
+]}
+END
 # uBlock Origin Lite, unpacked. Left out when it is not there.
 blocker="${AD_BLOCKER:-${CHROMIUM_ROOT:-/Volumes/Drive/DeveloperData/selancar-chromium}/extensions/ubol}"
 [ -d "$blocker" ] && set -- --ad-blocker "$blocker" "$@"
+# Bitwarden, unpacked, with a made-up server and vault. The real servers are never reached.
+bitwarden="${BITWARDEN:-${CHROMIUM_ROOT:-/Volumes/Drive/DeveloperData/selancar-chromium}/extensions/bitwarden}"
+names=""; vault=""
+case " $* " in *bitwarden*) if [ -d "$bitwarden" ]; then
+  python3 -B Tools/demo/vault.py 8127 "$home" & vault=$!
+  while [ ! -s "$home/vault.key" ]; do kill -0 $vault; sleep 0.2; done
+  names=",MAP *.bitwarden.com 127.0.0.1,MAP *.bitwarden.net 127.0.0.1,MAP bitwarden.com 127.0.0.1"
+  set -- --bitwarden "$bitwarden" --vault https://localhost:8127 --vault-log "$home/vault.log" \
+    "--ignore-certificate-errors-spki-list=$(cat "$home/vault.key")" "$@"
+fi ;; esac
 # Chromium stops drawing a window that others cover, which happens to a check behind a locked screen.
 set -- --disable-backgrounding-occluded-windows "$@"
 # Made-up sites, for what depends on the name of one. "insecure.example" is not on this Mac, so it counts as plain http.
-set -- "--host-resolver-rules=MAP *.example 127.0.0.1" "$@"
-arch -"${ENGINE_ARCH:-arm64}" "${APP:-build/Selancar.app}"/Contents/MacOS/Selancar --check-engine "build/check/$name.json" \
-  --pages http://127.0.0.1:${CHECK_PORT:-8126} --user-data-dir="$profile" --tab-extension "$PWD/Tools/demo/extension" "$@" 2>"build/check/$name.log"
+set -- "--host-resolver-rules=MAP *.example 127.0.0.1$names" "$@"
+CFFIXED_USER_HOME="$home" arch -"${ENGINE_ARCH:-arm64}" "${APP:-build/Selancar.app}"/Contents/MacOS/Selancar --check-engine "build/check/$name.json" \
+  --pages http://127.0.0.1:${CHECK_PORT:-8126} --user-data-dir="$profile" --tab-extension "$PWD/Tools/demo/extension" --panel-extension "$PWD/Tools/demo/panel-extension" \
+  --apple-helper "$home/apple_helper.py" --apple-state "$home/apple.json" "$@" 2>"build/check/$name.log"
 # Every password of the check ends like this. None may be in what the app or Chromium writes down.
 if grep -q -- "-made-up-secret" "build/check/$name.log" "build/check/$name.json"; then
   echo "a password is in the log or the report"

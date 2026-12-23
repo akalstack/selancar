@@ -22,8 +22,9 @@ namespace selancar {
 
 class ExtensionButtons;
 class SelancarWindow;
+class ExtensionKeys;
+class SidePanel;
 class StubLocationBar;
-class StubSidePanel;
 
 // A page that asks for full screen fills the page area. Real full screen needs the interface's help and
 // comes later. Chromium owns this and ends it before the window.
@@ -64,6 +65,8 @@ class SelancarWindow : public BrowserWindow,
 
   BrowserWindowInterface* browser() { return browser_; }
   ExtensionButtons* extensions() { return extensions_.get(); }
+  ExtensionKeys* keys() { return keys_.get(); }
+  SidePanel* side_panel() { return side_panel_.get(); }
   views::Widget* anchor() { return anchor_.get(); }
   void SetActive(bool active);
   content::WebContents* ActiveContents() const;
@@ -212,8 +215,9 @@ class SelancarWindow : public BrowserWindow,
   bool is_active_;
   std::unique_ptr<views::Widget> anchor_;
   std::unique_ptr<StubLocationBar> location_bar_;
-  std::unique_ptr<StubSidePanel> side_panel_;
+  std::unique_ptr<SidePanel> side_panel_;
   std::unique_ptr<ExtensionButtons> extensions_;
+  std::unique_ptr<ExtensionKeys> keys_;
   base::ObserverList<web_modal::ModalDialogHostObserver> dialog_observers_;
   bool is_page_fullscreen_ = false;
   base::WeakPtrFactory<SelancarWindow> weak_factory_{this};

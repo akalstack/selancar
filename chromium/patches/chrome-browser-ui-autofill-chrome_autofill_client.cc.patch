@@ -1,0 +1,25 @@
+diff --git a/chrome/browser/ui/autofill/chrome_autofill_client.cc b/chrome/browser/ui/autofill/chrome_autofill_client.cc
+index 94e1bfb832..45703e4532 100644
+--- a/chrome/browser/ui/autofill/chrome_autofill_client.cc
++++ b/chrome/browser/ui/autofill/chrome_autofill_client.cc
+@@ -194,6 +194,7 @@
+ #include "content/public/browser/storage_partition.h"
+ #include "content/public/common/content_features.h"
+ #include "content/public/common/page_type.h"
++#include "selancar/hooks.h"
+ #include "services/network/public/cpp/shared_url_loader_factory.h"
+ #include "third_party/blink/public/common/input/web_keyboard_event.h"
+ #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
+@@ -964,6 +965,12 @@ void ChromeAutofillClient::UpdateAutofillSuggestions(
+ void ChromeAutofillClient::HideSuggestions(
+     SuggestionHidingReason reason,
+     std::optional<FillingProduct> product) {
++  // Leaving a field also comes as kRendererEvent. This one can come after the
++  // new field has asked, because it looks at what Chromium itself has shown.
++  if (const auto hide = selancar::GetHooks().hide_other_passwords;
++      hide && reason != SuggestionHidingReason::kFocusChanged) {
++    hide(web_contents());
++  }
+   if (!suggestion_controller_) {
+     return;
+   }

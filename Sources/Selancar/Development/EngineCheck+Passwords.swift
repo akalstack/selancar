@@ -12,7 +12,7 @@ extension EngineCheck {
         return parts.url!
     }
 
-    private func visit(_ host: String, _ path: String = "login", in open: ShellModel? = nil) async -> PageModel {
+    func visit(_ host: String, _ path: String = "login", in open: ShellModel? = nil) async -> PageModel {
         let store = (open ?? shell).store
         let url = site(host, path)
         store.open(url, from: .keyboard)
@@ -25,7 +25,7 @@ extension EngineCheck {
     }
 
     /// Clicks into a field, as a person does.
-    private func enter(_ field: String, of page: PageModel, in other: BrowserWindow? = nil) async {
+    func enter(_ field: String, of page: PageModel, in other: BrowserWindow? = nil) async {
         let window = other ?? window
         let text = await say(
             "const r = document.getElementById('\(field)').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2].join()",
@@ -42,14 +42,14 @@ extension EngineCheck {
         }
     }
 
-    private func say(_ script: String, _ page: PageModel) async -> String {
+    func say(_ script: String, _ page: PageModel) async -> String {
         (try? await (page.engine as? any PageActions)?.run(script, [:])) ?? ""
     }
-    private func value(_ field: String, _ page: PageModel) async -> String {
+    func value(_ field: String, _ page: PageModel) async -> String {
         await say("return document.getElementById('\(field)').value", page)
     }
 
-    private func type(_ text: String, in window: NSWindow? = nil) async {
+    func write(_ text: String, in window: NSWindow? = nil) async {
         // A text field goes through the input method, which looks at the key too.
         let codes: [Character: UInt16] = [
             "a": 0, "n": 45, "b": 11, "e": 14, "p": 35, "r": 15, "i": 34, "v": 9, "t": 17, "o": 31, "f": 3,
@@ -60,15 +60,15 @@ extension EngineCheck {
         }
     }
 
-    private func signIn(_ page: PageModel, _ name: String, _ password: String, in window: BrowserWindow? = nil) async {
+    func signIn(_ page: PageModel, _ name: String, _ password: String, in window: BrowserWindow? = nil) async {
         await enter("user", of: page, in: window)
         _ = await say("document.getElementById('user').value = ''; document.getElementById('pass').value = ''; return ''", page)
-        await type(name, in: window)
+        await write(name, in: window)
         _ = await eventually { await self.value("user", page) == name }
         // The list may lie over the next field, so a person goes on with Tab.
         key("\t", 48, in: window)
         _ = await eventually { await self.say("return document.activeElement.id", page) == "pass" }
-        await type(password, in: window)
+        await write(password, in: window)
         key("\r", 36, in: window)
         _ = await wait { page.title == "Signed in" }
     }
@@ -118,6 +118,7 @@ extension EngineCheck {
         check("Return fills it in", await eventually { await self.value("pass", page) == Self.first })
         check("with the name", await value("user", page) == "ann")
         check("and the list closes", await wait(2) { page.suggestions == nil })
+        await whatAIReads(page)
 
         await signIn(page, "ann", Self.second)
         check(
@@ -136,6 +137,27 @@ extension EngineCheck {
     }
 
     // MARK: Parts
+
+    /// A page that shows the password and writes it out, as some do.
+    private func whatAIReads(_ page: PageModel) async {
+        guard let engine = page.engine as? any PageActions else { return }
+        let show = """
+            const pass = document.getElementById('pass'), line = document.createElement('p');
+            pass.type = 'text'; line.id = 'line'; line.textContent = 'Welcome ann, your password is ' + pass.value;
+            document.body.append(line); return pass.value;
+            """
+        let isThere = await say(show, page) == Self.first
+        let read = (try? await engine.run(PageScript.read, [:])) ?? ""
+        let near = (try? await engine.run(PageScript.find, ["text": "your password", "isCalm": true])) ?? ""
+        check("AI reads the page without what was filled in", isThere && read.contains("Welcome") && !read.contains(Self.first))
+        check("also when it searches there", near.contains("Welcome") && !near.contains(Self.first))
+        _ = try? await engine.run(PageScript.cover, [:])
+        let color = await say("return getComputedStyle(document.getElementById('pass')).webkitTextFillColor", page)
+        _ = try? await engine.run(PageScript.uncover, [:])
+        check("and its pictures cover the field", color == "rgba(0, 0, 0, 0)", color)
+        _ = await say(
+            "document.getElementById('line').remove(); document.getElementById('pass').type = 'password'; return ''", page)
+    }
 
     /// Lookalikes, plain http, frames of others and fields nobody sees.
     private func onlyThere() async {
@@ -302,7 +324,7 @@ extension EngineCheck {
         return await passwords.password(of: login)?.value
     }
 
-    private func eventually(_ isDone: () async -> Bool) async -> Bool {
+    func eventually(_ isDone: () async -> Bool) async -> Bool {
         for _ in 0..<40 {
             if await isDone() { return true }
             await pause(0.1)

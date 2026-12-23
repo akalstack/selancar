@@ -34,9 +34,11 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
 
         contentView = root
         root.show(stage)
-        shell.extensions.anchor = { [weak self] index in
-            guard let stage = self?.stage else { return nil }
-            return (stage, stage.layout.extensionButton(at: index))
+        shell.extensions.anchor = { [weak self] id in
+            guard let self, stage.layout.visibleExtensions > 0 else { return nil }
+            let row = self.shell.extensions.row(places: stage.layout.visibleExtensions)
+            // One without a button of its own opens at the menu.
+            return (stage, stage.layout.extensionButton(at: row.shown.firstIndex { $0.id == id } ?? row.shown.count))
         }
         clickMonitor = NSEvent.addLocalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
@@ -167,6 +169,7 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
             if !setup.handle(event) { super.sendEvent(event) }
             return
         }
+        if let view = firstResponder as? NSView, shell.pageTab(under: view) != nil, shell.pressInAppleList(event) { return }
         // A new tab takes typing from anywhere, also after a click beside the input.
         if shell.view == .start, !shell.bar.isOpen, !(firstResponder is NSTextView), !(firstResponder is TabListView),
             event.modifierFlags.isDisjoint(with: [.command, .control]), let key = event.characters?.unicodeScalars.first,
@@ -257,6 +260,7 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if handleShortcut(event) { return true }
         if NSApp.mainMenu?.performKeyEquivalent(with: event) == true { return true }
+        if shell.extensions.pressKeys(event) { return true }
         return super.performKeyEquivalent(with: event)
     }
 }

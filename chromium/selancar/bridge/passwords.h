@@ -17,6 +17,11 @@
 
 class Profile;
 
+namespace autofill {
+class AutofillClient;
+class FormFieldData;
+}  // namespace autofill
+
 namespace content {
 class WebContents;
 }
@@ -52,6 +57,9 @@ class Passwords : public password_manager::SavedPasswordsPresenter::Observer {
   static void ShowOther(password_manager::PasswordManagerClient* client,
                         password_manager::PasswordManagerDriver* driver,
                         const gfx::RectF& field);
+
+  static void ShowCodes(autofill::AutofillClient& client, const autofill::FormFieldData& field);
+  static void HideOther(content::WebContents* contents);
 
   static void Answer(uint64_t question, SelancarPasswordAnswer answer, const char* username);
   // The tab is gone, and with it everything that waits for an answer.

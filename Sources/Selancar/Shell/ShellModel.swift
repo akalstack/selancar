@@ -129,7 +129,7 @@ final class ShellModel {
         ownsProfile = profile == nil
         self.isBehind = isBehind
         self.store = store
-        extensions = ExtensionsModel(engine: store.space.engine.extensions)
+        extensions = ExtensionsModel(engine: store.space.engine.extensions, all: store.space.extensions)
         self.motion = motion
         self.ai = ai
         self.look = look
@@ -159,6 +159,8 @@ final class ShellModel {
             stage?.arrange(motion.layerSpring(.makeRoom, from: origin))
         }
         extensions.didChange = { [unowned self] in stage?.arrange(nil) }
+        extensions.panelChanged = { [unowned self] in stage?.arrange(motion.layerSpring(.slide)) }
+        followExtensions()
         look.didChangeTabs.listen(self) { [unowned self] in
             isPeeking = false
             stage?.arrange(motion.layerSpring(.tabLayout))
@@ -216,7 +218,7 @@ final class ShellModel {
             assistantWidth: look.panelWidth,
             signWidth: sign.width, hasAssistant: ai.isOn(.chat), view: view, hasPage: tab?.page != nil,
             isFullScreen: isFullScreen,
-            extensionCount: extensions.buttons.count)
+            extensionCount: extensions.places, hasSidePanel: extensions.panel != nil)
     }
 
     /// The buttons before the address bar. The one for the sidebar has its own place.

@@ -33,12 +33,17 @@
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
+#include "extensions/common/constants.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "net/base/net_errors.h"
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/image.h"
 #include "selancar/bridge/native.h"
 #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkCanvas.h"
+#include "third_party/skia/include/core/SkPaint.h"
+#include "third_party/skia/include/core/SkRect.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
@@ -212,12 +217,46 @@ void Page::Snapshot(SelancarImageDone done, void* context) {
   }
   view->CopyFromSurface(gfx::Rect(), gfx::Size(), base::Milliseconds(250),
                         base::BindPostTaskToCurrentDefault(base::BindOnce(
-                            [](SelancarImageDone done, void* context,
+                            [](base::WeakPtr<Page> page, SelancarImageDone done, void* context,
                                const content::CopyFromSurfaceResult& result) {
-                              done(context, result.has_value() ? SharedImage(result->bitmap).get()
-                                                               : nullptr);
+                              if (!result.has_value() || !page) {
+                                done(context, nullptr);
+                                return;
+                              }
+                              done(context, SharedImage(page->is_used_by_ai()
+                                                            ? page->WithoutExtensions(result->bitmap)
+                                                            : result->bitmap)
+                                                .get());
                             },
-                            done, context)));
+                            weak_factory_.GetWeakPtr(), done, context)));
+}
+
+SkBitmap Page::WithoutExtensions(const SkBitmap& picture) {
+  const gfx::Rect whole = contents()->GetRenderWidgetHostView()
+                              ? contents()->GetRenderWidgetHostView()->GetViewBounds()
+                              : gfx::Rect();
+  std::vector<gfx::Rect> places;
+  contents()->GetPrimaryMainFrame()->ForEachRenderFrameHost([&](content::RenderFrameHost* frame) {
+    content::RenderWidgetHostView* view = frame->GetView();
+    if (view && frame->GetLastCommittedURL().SchemeIs(extensions::kExtensionScheme)) {
+      places.push_back(view->GetViewBounds() - whole.OffsetFromOrigin());
+    }
+  });
+  SkBitmap covered;
+  if (places.empty() || whole.IsEmpty()) {
+    return picture;
+  }
+  if (!covered.tryAllocPixels(picture.info()) || !picture.readPixels(covered.pixmap())) {
+    return covered;
+  }
+  SkCanvas canvas(covered);
+  const float scale = static_cast<float>(picture.width()) / whole.width();
+  for (const gfx::Rect& place : places) {
+    canvas.drawRect(SkRect::MakeXYWH(place.x() * scale, place.y() * scale, place.width() * scale,
+                                     place.height() * scale),
+                    SkPaint(SkColors::kGray));
+  }
+  return covered;
 }
 
 void Page::DidRender(SelancarDone done, void* context) {

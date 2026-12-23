@@ -42,9 +42,13 @@
 #include "extensions/common/extension.h"
 #include "selancar/bridge/browser_window.h"
 #include "selancar/bridge/extension_buttons.h"
+#include "selancar/bridge/extension_center.h"
+#include "selancar/bridge/extension_keys.h"
+#include "selancar/bridge/native.h"
 #include "selancar/bridge/page.h"
 #include "selancar/bridge/page_control.h"
 #include "selancar/bridge/passwords.h"
+#include "selancar/bridge/side_panel.h"
 #include "selancar/bridge/site_data.h"
 #include "selancar/bridge/suggestion_list.h"
 #include "ui/base/page_transition_types.h"
@@ -71,6 +75,13 @@ template <typename Body>
 void WithPage(SelancarPageID id, Body body) {
   if (Page* page = Engine::Get().Find(id)) {
     body(*page);
+  }
+}
+
+template <typename Body>
+void WithCenter(SelancarProfileID id, Body body) {
+  if (ExtensionCenter* center = Engine::Get().CenterOf(id)) {
+    body(*center);
   }
 }
 
@@ -301,6 +312,44 @@ const SelancarEngine kTable = {
             buttons->HideActivePopup();
           }
         },
+    .side_panel_close =
+        [](SelancarWindowID id) {
+          if (SelancarWindow* window = Engine::Get().WindowFor(id)) {
+            window->side_panel()->Close();
+          }
+        },
+    .extensions_key =
+        [](SelancarWindowID id, void* event) {
+          SelancarWindow* window = Engine::Get().WindowFor(id);
+          return window && window->keys()->Press(native::KeyOf(event));
+        },
+    .extension_answer = &ExtensionCenter::Answer,
+    .extensions_list =
+        [](SelancarProfileID id, SelancarTextDone done, void* context) {
+          if (ExtensionCenter* center = Engine::Get().CenterOf(id)) {
+            done(context, true, center->List().c_str());
+          } else {
+            done(context, false, "The profile is not ready.");
+          }
+        },
+    .extension_set_enabled =
+        [](SelancarProfileID id, const char* extension, bool on) {
+          WithCenter(id, [&](ExtensionCenter& center) { center.SetEnabled(extension, on); });
+        },
+    .extension_set_private =
+        [](SelancarProfileID id, const char* extension, bool allowed) {
+          WithCenter(id, [&](ExtensionCenter& center) { center.SetPrivate(extension, allowed); });
+        },
+    .extension_set_shortcut =
+        [](SelancarProfileID id, const char* extension, const char* command, const char* keys) {
+          WithCenter(id, [&](ExtensionCenter& center) {
+            center.SetShortcut(extension, command, keys);
+          });
+        },
+    .extension_remove =
+        [](SelancarProfileID id, const char* extension) {
+          WithCenter(id, [&](ExtensionCenter& center) { center.Remove(extension); });
+        },
     .tasks_record = [](bool on) { Engine::Get().task_clock().Record(on); },
     .tasks_visit = [](SelancarTaskVisitor visitor,
                       void* context) { Engine::Get().task_clock().Visit(visitor, context); },
@@ -372,6 +421,20 @@ Passwords* Engine::PasswordsOf(Profile* profile) {
     }
   }
   return nullptr;
+}
+
+ExtensionCenter* Engine::CenterOf(SelancarProfileID id) {
+  auto found = homes_.find(id);
+  return found == homes_.end() ? nullptr : found->second.extensions.get();
+}
+
+SelancarProfileID Engine::ProfileIDOf(Profile* profile) const {
+  for (const auto& [id, home] : homes_) {
+    if (home.profile && home.profile == profile) {
+      return id;
+    }
+  }
+  return 0;
 }
 
 void Engine::SetPasswordPlace(SelancarProfileID id, SelancarPasswordPlace place) {
@@ -448,6 +511,7 @@ void Engine::ProfileLoaded(SelancarProfileID id, Profile* profile) {
         std::make_unique<ScopedProfileKeepAlive>(profile, ProfileKeepAliveOrigin::kBackgroundMode);
     found->second.passwords = std::make_unique<Passwords>(id, profile);
     found->second.passwords->SetPlace(found->second.password_place);
+    found->second.extensions = std::make_unique<ExtensionCenter>(id, profile);
   }
   client_->profile_ready(client_->context, id, profile != nullptr);
 }
@@ -737,6 +801,7 @@ void Engine::OnTabStripModelChanged(TabStripModel* model,
       for (const auto& removed : change.GetRemove()->contents) {
         const SelancarPageID id = IdOf(removed.contents);
         Passwords::Forget(id);
+        ExtensionCenter::Forget(id);
         pages_.erase(id);
         if (!interface_acts_) {
           client_->page_closed(context, id);
@@ -756,6 +821,7 @@ void Engine::OnTabStripModelChanged(TabStripModel* model,
       const SelancarPageID old_id = IdOf(replace->old_contents);
       const SelancarPageID id = IdOf(replace->new_contents);
       Passwords::Forget(old_id);
+      ExtensionCenter::Forget(old_id);
       pages_.erase(old_id);
       pages_[id] = std::make_unique<Page>(id, replace->new_contents);
       client_->page_replaced(context, old_id, id);

@@ -21,7 +21,7 @@ extern "C" {
 #endif
 
 // Change it with every change to this file. The engine refuses an interface with another version.
-#define SELANCAR_BRIDGE_VERSION 8
+#define SELANCAR_BRIDGE_VERSION 9
 
 // The same number that extensions see as the tab's id. 0 is no page.
 typedef int32_t SelancarPageID;
@@ -74,6 +74,14 @@ typedef enum SelancarPasswordAnswer {
   SELANCAR_PASSWORD_NEVER = 1,  // for this site
   SELANCAR_PASSWORD_LATER = 2,
 } SelancarPasswordAnswer;
+
+typedef enum SelancarExtensionQuestion {
+  SELANCAR_EXTENSION_INSTALL = 0,
+  // One that is off because a new version wants to do more.
+  SELANCAR_EXTENSION_ENABLE = 1,
+  // One that is on asks for something it left out before.
+  SELANCAR_EXTENSION_ALLOW_MORE = 2,
+} SelancarExtensionQuestion;
 
 // In the page's view, from its top left corner.
 typedef struct SelancarRect {
@@ -190,7 +198,11 @@ typedef struct SelancarClient {
                                  SelancarPageID page,
                                  uint64_t request,
                                  const char* site,
-                                 SelancarRect field);
+                                 SelancarRect field,
+                                 // It wants a one-time code: `password` of password_fill, without a name.
+                                 bool is_code);
+  // With SELANCAR_PASSWORDS_OTHER only. The person left the field, or it moved. Also comes without need.
+  void (*password_field_left)(void* context, SelancarPageID page);
   // With SELANCAR_PASSWORDS_OTHER only. The person signed in with something that Chromium does not know.
   void (*password_sent)(void* context,
                         SelancarPageID page,
@@ -209,6 +221,29 @@ typedef struct SelancarClient {
                        int height);
   void (*popup_resized)(void* context, SelancarWindowID window, int width, int height);
   void (*popup_closed)(void* context, SelancarWindowID window);
+  // An extension's page beside the tabs. Also sent when another one takes its place.
+  void (*side_panel_opened)(void* context,
+                            SelancarWindowID window,
+                            const char* extension,
+                            const char* name,
+                            void* native_view);
+  void (*side_panel_closed)(void* context, SelancarWindowID window);
+
+  // Needs one extension_answer. `about`: {"id", "name", "permissions": [{"text", "details": [text]}]}. `page` is 0 when
+  // no page asks. `icon` can be NULL.
+  void (*extension_asks)(void* context,
+                         SelancarProfileID profile,
+                         SelancarPageID page,
+                         uint64_t id,
+                         SelancarExtensionQuestion question,
+                         const char* about,
+                         const SelancarImage* icon);
+  // The page went away, so the answer is no.
+  void (*extension_question_ended)(void* context, uint64_t id);
+  void (*extension_installed)(void* context, SelancarProfileID profile, const char* extension, const char* name);
+  void (*extension_failed)(void* context, SelancarProfileID profile, const char* message);
+  // See extensions_list.
+  void (*extensions_list_changed)(void* context, SelancarProfileID profile);
 } SelancarClient;
 
 // Development only: a piece of Chromium's work on the main thread.
@@ -336,6 +371,23 @@ typedef struct SelancarEngine {
   // Loads an unpacked extension from a folder.
   void (*extension_load)(SelancarProfileID profile, const char* path, SelancarTextDone done, void* context);
   void (*popup_close)(SelancarWindowID window);
+  void (*side_panel_close)(SelancarWindowID window);
+  // `native_event`: a key press that the interface has no use for. Whether an extension took it.
+  bool (*extensions_key)(SelancarWindowID window, void* native_event);
+
+  void (*extension_answer)(uint64_t id, bool yes);
+  // [{"id", "name", "version", "about", "icon": path, "isOn", "canChange", "isPrivateAllowed", "isFromStore",
+  // "options": URL, "permissions": [{"text", "details": [text]}], "shortcuts": [{"command", "title", "keys"}]}]
+  void (*extensions_list)(SelancarProfileID profile, SelancarTextDone done, void* context);
+  // Turning one on can ask first, see extension_asks.
+  void (*extension_set_enabled)(SelancarProfileID profile, const char* extension, bool on);
+  void (*extension_set_private)(SelancarProfileID profile, const char* extension, bool allowed);
+  // `keys` as in a manifest: "Command+Shift+Y". Empty takes them away. What another extension had goes to this one.
+  void (*extension_set_shortcut)(SelancarProfileID profile,
+                                 const char* extension,
+                                 const char* command,
+                                 const char* keys);
+  void (*extension_remove)(SelancarProfileID profile, const char* extension);
 
   // Measures how long Chromium keeps the main thread. Off unless asked. A visit empties the list.
   void (*tasks_record)(bool on);

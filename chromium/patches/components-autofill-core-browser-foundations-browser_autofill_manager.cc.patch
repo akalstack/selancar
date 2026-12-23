@@ -1,0 +1,25 @@
+diff --git a/components/autofill/core/browser/foundations/browser_autofill_manager.cc b/components/autofill/core/browser/foundations/browser_autofill_manager.cc
+index e8838d1c15..a47a48fa84 100644
+--- a/components/autofill/core/browser/foundations/browser_autofill_manager.cc
++++ b/components/autofill/core/browser/foundations/browser_autofill_manager.cc
+@@ -164,6 +164,7 @@
+ #include "components/personal_context/core/personal_context_types.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/strings/grit/components_strings.h"
++#include "selancar/hooks.h"
+ #include "services/metrics/public/cpp/ukm_source_id.h"
+ #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
+ #include "third_party/abseil-cpp/absl/functional/overload.h"
+@@ -1315,6 +1316,12 @@ void BrowserAutofillManager::OnAskForValuesToFillImpl(
+ 
+   const FormFieldData& field = CHECK_DEREF(form.FindFieldByGlobalId(field_id));
+ 
++  if (const auto show = selancar::GetHooks().show_one_time_codes;
++      show && field.parsed_autocomplete() &&
++      field.parsed_autocomplete()->field_type == HtmlFieldType::kOneTimeCode) {
++    show(client(), field);
++  }
++
+   // In case we cannot fetch the parsed `FormStructure` and `AutofillField`, we
+   // still need to offer Autocomplete.
+   // TODO(crbug.com/433224307): Consider early returning here when the cache

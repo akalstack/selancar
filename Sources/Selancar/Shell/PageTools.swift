@@ -12,13 +12,16 @@ struct PageTools: View {
     static func frame(in layout: ShellLayout, shell: ShellModel) -> CGRect {
         let hasFind = shell.find.isOpen && shell.view == .page, hasQuestion = shell.question != nil
         let asked = shell.passwordQuestion?.question
+        let height = max(0, layout.page.height - 24)
         let heights = [
             hasFind ? findHeight : nil, hasQuestion ? questionHeight : nil, asked.map(PasswordCard.height),
+            shell.applePairing.map { _ in AppleCodeCard.height },
+            shell.extensionQuestion.map { min(ExtensionCard.height($0), height) },
         ].compactMap { $0 }
         guard !heights.isEmpty else { return .zero }
-        let height = heights.reduce(0, +) + CGFloat(heights.count - 1) * 8
+        let sum = heights.reduce(0, +) + CGFloat(heights.count - 1) * 8
         let width = min(width, layout.page.width - 24)
-        return CGRect(x: layout.page.maxX - 12 - width, y: layout.page.minY + 12, width: width, height: height)
+        return CGRect(x: layout.page.maxX - 12 - width, y: layout.page.minY + 12, width: width, height: min(sum, height))
     }
 
     var body: some View {
@@ -36,6 +39,14 @@ struct PageTools: View {
                 }
                 if let (page, question) = shell.passwordQuestion {
                     PasswordCard(shell: shell, page: page, question: question).frame(height: PasswordCard.height(question))
+                        .id(question.id).transition(enters)
+                }
+                if let pairing = shell.applePairing {
+                    AppleCodeCard(shell: shell, pairing: pairing).frame(height: AppleCodeCard.height).transition(enters)
+                }
+                if let question = shell.extensionQuestion {
+                    ExtensionCard(question: question) { shell.answer(question, $0) }
+                        .frame(height: min(ExtensionCard.height(question), max(0, layout.page.height - 24)))
                         .id(question.id).transition(enters)
                 }
             }

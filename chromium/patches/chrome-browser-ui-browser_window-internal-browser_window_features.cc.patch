@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/ui/browser_window/internal/browser_window_features.cc b/chrome/browser/ui/browser_window/internal/browser_window_features.cc
-index b6230cf12d..698fc720b5 100644
+index b6230cf12d..7e085cfc93 100644
 --- a/chrome/browser/ui/browser_window/internal/browser_window_features.cc
 +++ b/chrome/browser/ui/browser_window/internal/browser_window_features.cc
 @@ -212,6 +212,7 @@
@@ -19,3 +19,16 @@ index b6230cf12d..698fc720b5 100644
    }
  
    exclusive_access_manager_ = std::make_unique<ExclusiveAccessManager>(
+@@ -855,10 +858,10 @@ void BrowserWindowFeatures::InitPostWindowConstruction(
+             focus_manager);
+   }
+ 
+-  if (browser_view) {
++  if (browser_view || selancar::GetHooks().create_window) {
+     extension_side_panel_manager_ =
+         std::make_unique<extensions::ExtensionSidePanelManager>(
+-            browser_view->browser(), side_panel_registry_.get());
++            browser, side_panel_registry_.get());
+   }
+ 
+   extension_window_controller_ =

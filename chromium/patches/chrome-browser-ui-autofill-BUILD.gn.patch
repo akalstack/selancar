@@ -1,0 +1,12 @@
+diff --git a/chrome/browser/ui/autofill/BUILD.gn b/chrome/browser/ui/autofill/BUILD.gn
+index 7a6c51298a..2aad9ef6d5 100644
+--- a/chrome/browser/ui/autofill/BUILD.gn
++++ b/chrome/browser/ui/autofill/BUILD.gn
+@@ -149,6 +149,7 @@ source_set("impl") {
+   ]
+ 
+   deps = [
++    "//selancar:hooks",
+     ":autofill",
+     ":autofill_ai_ui_utils_impl",
+     "//base/i18n:language_tag",

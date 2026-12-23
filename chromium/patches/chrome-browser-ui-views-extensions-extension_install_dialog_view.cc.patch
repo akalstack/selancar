@@ -1,0 +1,33 @@
+diff --git a/chrome/browser/ui/views/extensions/extension_install_dialog_view.cc b/chrome/browser/ui/views/extensions/extension_install_dialog_view.cc
+index fd9b154754..8b66d22a90 100644
+--- a/chrome/browser/ui/views/extensions/extension_install_dialog_view.cc
++++ b/chrome/browser/ui/views/extensions/extension_install_dialog_view.cc
+@@ -46,6 +46,7 @@
+ #include "ui/base/page_transition_types.h"
+ #include "ui/base/resource/resource_bundle.h"
+ #include "ui/display/screen.h"
++#include "selancar/hooks.h"
+ #include "ui/gfx/geometry/insets.h"
+ #include "ui/gfx/geometry/rect.h"
+ #include "ui/gfx/geometry/size.h"
+@@ -152,6 +153,20 @@ void ShowExtensionInstallDialogImpl(
+     BrowserWebContentsDelegate::From(browser)->ActivateContents(web_contents);
+   }
+ 
++  if (const auto ask = selancar::GetHooks().ask_about_extension) {
++    Profile* const profile = show_params->profile();
++    prompt->OnDialogOpened();
++    ask(web_contents, profile, std::move(prompt),
++        base::BindOnce(
++            [](ExtensionInstallPrompt::DoneCallback done, bool yes) {
++              using Result = ExtensionInstallPrompt::Result;
++              std::move(done).Run(ExtensionInstallPrompt::DoneCallbackPayload(
++                  yes ? Result::ACCEPTED : Result::USER_CANCELED));
++            },
++            std::move(done_callback)));
++    return;
++  }
++
+   gfx::NativeWindow parent_window = show_params->GetParentWindow();
+   auto dialog = std::make_unique<ExtensionInstallDialogView>(
+       std::move(show_params), std::move(done_callback), std::move(prompt));

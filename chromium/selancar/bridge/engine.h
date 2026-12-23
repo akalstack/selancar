@@ -32,6 +32,7 @@ class WebContents;
 namespace selancar {
 
 class ExtensionButtons;
+class ExtensionCenter;
 class Page;
 class Passwords;
 class SelancarWindow;
@@ -65,6 +66,10 @@ class Engine : public TabStripModelObserver {
   // Null when there is no page in it.
   SelancarWindow* WindowFor(SelancarWindowID id);
   ExtensionButtons* ExtensionsOf(SelancarWindowID id);
+  // Null for a private one, and while the profile is loaded.
+  ExtensionCenter* CenterOf(SelancarProfileID id);
+  // 0 when the interface did not open it.
+  SelancarProfileID ProfileIDOf(Profile* profile) const;
   // Null while it is loaded, and after it closed.
   Profile* ProfileOf(SelancarProfileID id);
 
@@ -116,6 +121,7 @@ class Engine : public TabStripModelObserver {
     std::unique_ptr<ScopedProfileKeepAlive> keep_alive;
     SelancarPasswordPlace password_place = SELANCAR_PASSWORDS_OFF;
     std::unique_ptr<Passwords> passwords;
+    std::unique_ptr<ExtensionCenter> extensions;
   };
   // A window of the interface. Chromium has one for it as long as there are pages in it.
   struct Shell {

@@ -5,6 +5,7 @@
 #define SELANCAR_HOOKS_H_
 
 #include <memory>
+#include <string>
 
 #include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
@@ -14,10 +15,13 @@ class BrowserWindowInterface;
 class ChromeBrowserMainExtraParts;
 class ExclusiveAccessContext;
 class GURL;
+class Profile;
 
 namespace autofill {
+class AutofillClient;
 class AutofillPopupController;
 class AutofillPopupView;
+class FormFieldData;
 }  // namespace autofill
 
 namespace content {
@@ -25,6 +29,10 @@ class JavaScriptDialogManager;
 class NavigationThrottleRegistry;
 class WebContents;
 }  // namespace content
+
+namespace extensions {
+class InstallPromptData;
+}
 
 namespace gfx {
 class RectF;
@@ -70,9 +78,22 @@ struct Hooks {
   void (*show_other_passwords)(password_manager::PasswordManagerClient* client,
                                password_manager::PasswordManagerDriver* driver,
                                const gfx::RectF& field) = nullptr;
+  // The same for a field that wants a one-time code. Chromium does nothing for those.
+  void (*show_one_time_codes)(autofill::AutofillClient& client,
+                              const autofill::FormFieldData& field) = nullptr;
+  // The person left the field, or it moved. Also comes when nothing is shown.
+  void (*hide_other_passwords)(content::WebContents* contents) = nullptr;
   // The list under a field. Null shows none.
   base::WeakPtr<autofill::AutofillPopupView> (*create_suggestions)(
       base::WeakPtr<autofill::AutofillPopupController> controller) = nullptr;
+
+  // Instead of Chromium's dialog. `contents` can be null.
+  void (*ask_about_extension)(content::WebContents* contents,
+                              Profile* profile,
+                              std::unique_ptr<extensions::InstallPromptData> prompt,
+                              base::OnceCallback<void(bool)> done) = nullptr;
+  // Instead of Chromium's infobar.
+  void (*extension_failed)(Profile* profile, const std::u16string& message) = nullptr;
 };
 
 Hooks& GetHooks();

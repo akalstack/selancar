@@ -17,6 +17,11 @@
 #include "chrome/browser/password_manager/chrome_password_manager_client.h"
 #include "chrome/browser/password_manager/factories/profile_password_store_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "components/autofill/content/browser/content_autofill_client.h"
+#include "components/autofill/content/browser/content_autofill_driver.h"
+#include "components/autofill/core/common/form_field_data.h"
+#include "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
+#include "components/autofill/core/common/unique_ids.h"
 #include "components/keyed_service/core/service_access_type.h"
 #include "components/password_manager/content/browser/content_password_manager_driver.h"
 #include "components/password_manager/core/browser/password_form.h"
@@ -57,6 +62,8 @@ struct Request {
   SelancarPageID page;
   content::GlobalRenderFrameHostId frame;
   url::Origin origin;
+  // Set when it wants a one-time code.
+  std::optional<autofill::FieldGlobalId> code_field;
 };
 
 struct Waiting {
@@ -86,6 +93,22 @@ void EndQuestions(SelancarPageID page) {
     Client().password_question_ended(Client().context, item.first);
     return true;
   });
+}
+
+// Tells the interface about a field it may fill in.
+void Offer(SelancarPageID page,
+           content::RenderFrameHost* frame,
+           const gfx::RectF& field,
+           std::optional<autofill::FieldGlobalId> code_field) {
+  // Only the last field counts.
+  std::erase_if(GetWaiting().requests, [&](const auto& item) { return item.second.page == page; });
+  const uint64_t id = ++GetWaiting().last_id;
+  GetWaiting().requests[id] = {page, frame->GetGlobalId(), frame->GetLastCommittedOrigin(),
+                               code_field};
+  Client().password_field_focused(Client().context, page, id,
+                                  frame->GetLastCommittedOrigin().Serialize().c_str(),
+                                  {field.x(), field.y(), field.width(), field.height()},
+                                  code_field.has_value());
 }
 
 // The same for one site and name, and safe to show.
@@ -236,14 +259,33 @@ void Passwords::ShowOther(password_manager::PasswordManagerClient* client,
       driver->HasCrossOriginAncestor()) {
     return;
   }
-  // Only the last field counts.
-  std::erase_if(GetWaiting().requests,
-                [&](const auto& item) { return item.second.page == page->id(); });
-  const uint64_t id = ++GetWaiting().last_id;
-  GetWaiting().requests[id] = {page->id(), frame->GetGlobalId(), frame->GetLastCommittedOrigin()};
-  Client().password_field_focused(Client().context, page->id(), id,
-                                  frame->GetLastCommittedOrigin().Serialize().c_str(),
-                                  {field.x(), field.y(), field.width(), field.height()});
+  Offer(page->id(), frame, field, std::nullopt);
+}
+
+// static
+void Passwords::ShowCodes(autofill::AutofillClient& client, const autofill::FormFieldData& field) {
+  // Chromium has only this one in a tab.
+  auto* contents = &static_cast<autofill::ContentAutofillClient&>(client).GetWebContents();
+  Page* page = Engine::Get().Find(contents);
+  Passwords* passwords = ForContents(contents);
+  auto* frame = contents->GetPrimaryMainFrame();
+  // Never in a frame of another site, and only where a person can see it.
+  if (!page || page->is_used_by_ai() || !passwords || passwords->place() != PasswordPlace::kOther ||
+      !network::IsUrlPotentiallyTrustworthy(contents->GetLastCommittedURL()) ||
+      field.origin() != frame->GetLastCommittedOrigin() || !field.is_visible()) {
+    return;
+  }
+  Offer(page->id(), frame, field.bounds(), field.global_id());
+}
+
+// static
+void Passwords::HideOther(content::WebContents* contents) {
+  Page* page = Engine::Get().Find(contents);
+  Passwords* passwords = page ? ForContents(contents) : nullptr;
+  // What was asked for stays: macOS may be asking who is there, in a window of its own.
+  if (passwords && passwords->place() == PasswordPlace::kOther) {
+    Client().password_field_left(Client().context, page->id());
+  }
 }
 
 // static
@@ -263,6 +305,14 @@ void Passwords::FillOther(uint64_t request, const char* username, const char* pa
   Passwords* passwords = ForContents(page->contents());
   auto* driver = password_manager::ContentPasswordManagerDriver::GetForRenderFrameHost(frame);
   if (!driver || !passwords || passwords->place() != PasswordPlace::kOther) {
+    return;
+  }
+  if (asked.code_field) {
+    if (autofill::AutofillDriver* fields = autofill::ContentAutofillDriver::GetForRenderFrameHost(frame)) {
+      fields->ApplyFieldAction(autofill::mojom::FieldActionType::kReplaceAll,
+                               autofill::mojom::ActionPersistence::kFill, *asked.code_field,
+                               base::UTF8ToUTF16(password));
+    }
     return;
   }
   driver->FillSuggestion(base::UTF8ToUTF16(username), base::UTF8ToUTF16(password),

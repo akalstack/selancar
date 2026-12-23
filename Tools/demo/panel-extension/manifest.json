@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "Panel test",
+  "version": "1.2",
+  "description": "Tries what Selancar gives extensions.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwJItple9l6bmfPhasDaCmbSiQL9y+9KuX/oJbjtBxz6LLMB8obpiAZ92AYgPPVbnrRLazVykUh0Zkc6SPFKihB2xe6Ljiw597XlArmloKVbeReAHwuO1modHzJyYsAi36WqwNnQNiIPlCYfd+O5338l3pMSi+xWQQ7AkkmfIS1RqCZOEVe5AQA4wSZUiVDofEYVAtLXVtqLLZbLchaK3rc2OBL6JHAxd6AkcJexwUanLyggBs22uT5r1PEqeyzI0WzUDOAfNeUPPx8XUOnsHlAi6FzlvvbTODt45VLKtR1weeA0lEyGWfjTJD9J8CZ3EY0iF+Do33MMBQsYVqRpvyQIDAQAB",
+  "action": {
+    "default_title": "waiting"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "options_page": "options.html",
+  "permissions": [
+    "sidePanel",
+    "contextMenus",
+    "nativeMessaging",
+    "privacy",
+    "storage",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://notes.example/*"
+  ],
+  "optional_permissions": [
+    "history"
+  ],
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "mac": "MacCtrl+Shift+7",
+        "default": "Ctrl+Shift+7"
+      }
+    },
+    "note": {
+      "suggested_key": {
+        "default": "Alt+Shift+8"
+      },
+      "description": "Write a note"
+    },
+    "bare": {
+      "description": "Has no keys"
+    }
+  }
+}

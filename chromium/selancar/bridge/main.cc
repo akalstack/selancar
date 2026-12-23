@@ -7,6 +7,7 @@
 #include "base/containers/span.h"
 #include "selancar/bridge/browser_window.h"
 #include "selancar/bridge/engine.h"
+#include "selancar/bridge/extension_center.h"
 #include "selancar/bridge/guard.h"
 #include "selancar/bridge/passwords.h"
 #include "selancar/bridge/permission_prompt.h"
@@ -36,7 +37,11 @@ int SelancarMain(int argc, const char** argv, const SelancarClient* client) {
                           .password_place = &selancar::Passwords::PlaceFor,
                           .ask_to_save_password = &selancar::Passwords::AskToSave,
                           .show_other_passwords = &selancar::Passwords::ShowOther,
-                          .create_suggestions = &selancar::SuggestionList::Create};
+                          .show_one_time_codes = &selancar::Passwords::ShowCodes,
+                          .hide_other_passwords = &selancar::Passwords::HideOther,
+                          .create_suggestions = &selancar::SuggestionList::Create,
+                          .ask_about_extension = &selancar::ExtensionCenter::Ask,
+                          .extension_failed = &selancar::ExtensionCenter::Failed};
 
   selancar::create_permission_prompt = &selancar::CreatePermissionPrompt;
 

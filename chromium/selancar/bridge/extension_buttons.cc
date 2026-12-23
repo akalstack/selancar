@@ -130,7 +130,7 @@ class ActionDelegate : public ExtensionActionDelegate {
 
   void AttachToModel(ExtensionActionViewModel* model) override { model_ = model; }
   void DetachFromModel() override { model_ = nullptr; }
-  // Keyboard shortcuts of extensions come later, with the interface's own shortcuts.
+  // ExtensionKeys knows them.
   void RegisterCommand() override {}
   void UnregisterCommand() override {}
   bool IsShowingPopup() const override { return buttons_->IsShowingPopup(model_->GetId()); }
@@ -205,6 +205,18 @@ void ExtensionButtons::Press(const std::string& id) {
   } else if (model_->GetActionModelForId(id)) {
     model_->ExecuteUserAction(id, ToolbarActionViewModel::InvocationSource::kToolbarButton);
   }
+}
+
+bool ExtensionButtons::PressKeys(const std::string& id) {
+  if (!model_->GetActionModelForId(id)) {
+    return false;
+  }
+  if (IsShowingPopup(id)) {
+    HideActivePopup();
+  } else {
+    model_->ExecuteUserAction(id, ToolbarActionViewModel::InvocationSource::kCommand);
+  }
+  return true;
 }
 
 void ExtensionButtons::ShowPopup(const std::string& id,

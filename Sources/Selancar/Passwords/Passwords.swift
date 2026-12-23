@@ -54,8 +54,11 @@ final class Passwords {
     @ObservationIgnored var chromeKey: @concurrent @Sendable () async -> Data? = Passwords.askKeychain
     @ObservationIgnored private var lock: Task<Void, Never>?
 
-    init(engine: (any PasswordEngine)?, file: URL?) {
+    let apple: ApplePasswords
+
+    init(engine: (any PasswordEngine)?, file: URL?, apple: ApplePasswords = .shared) {
         self.engine = engine
+        self.apple = apple
         self.file = SavedFile(file)
         engine?.passwordsChanged = { [weak self] in Task { await self?.refresh() } }
         Task {
@@ -67,7 +70,15 @@ final class Passwords {
     var isPossible: Bool { engine != nil }
     var place: PasswordPlace { isPossible ? choices.place : .off }
 
-    func detail(of place: PasswordPlace) -> String { place.detail }
+    func detail(of place: PasswordPlace) -> String {
+        guard place == .apple, apple.state == .notAvailable else { return place.detail }
+        return "Not available yet. Apple decides which browsers may use it, and Selancar is not on its list"
+    }
+
+    /// The one that is chosen can always be left, and Apple's comes back by itself once it works.
+    func canChoose(_ place: PasswordPlace) -> Bool {
+        place != .apple || self.place == .apple || apple.state == .locked || apple.state == .ready
+    }
 
     func add(_ privateEngine: (any PasswordEngine)?) {
         privateEngines.removeAll { $0.engine == nil }
@@ -79,8 +90,16 @@ final class Passwords {
     func choose(_ place: PasswordPlace) {
         guard place != choices.place else { return }
         change { $0.place = place }
+        if place != .apple { apple.cancelPairing() }
         tellEngines()
         Task { await refresh() }
+    }
+
+    /// Whether to ask if this extension should keep them instead. Only once, and not when it is settled already.
+    func offersToLeave(to id: String) -> Bool {
+        guard isPossible, place != .off, takenBy == nil, !choices.askedAbout.contains(id) else { return false }
+        change { $0.askedAbout.append(id) }
+        return true
     }
 
     func change(_ body: (inout Choices) -> Void) {

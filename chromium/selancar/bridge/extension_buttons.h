@@ -33,6 +33,8 @@ class ExtensionButtons : public ExtensionsToolbarViewModel::Delegate,
 
   void Visit(SelancarExtensionVisitor visitor, void* context);
   void Press(const std::string& id);
+  // The keys for its button. Whether this window has it.
+  bool PressKeys(const std::string& id);
 
   void ShowPopup(const std::string& id,
                  std::unique_ptr<extensions::ExtensionViewHost> host,

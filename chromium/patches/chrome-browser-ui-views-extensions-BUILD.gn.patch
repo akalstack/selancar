@@ -1,0 +1,12 @@
+diff --git a/chrome/browser/ui/views/extensions/BUILD.gn b/chrome/browser/ui/views/extensions/BUILD.gn
+index f306833bb3..38d6da770b 100644
+--- a/chrome/browser/ui/views/extensions/BUILD.gn
++++ b/chrome/browser/ui/views/extensions/BUILD.gn
+@@ -791,6 +791,7 @@ source_set("extension_install_dialog_view_impl") {
+   sources = [ "extension_install_dialog_view.cc" ]
+   public_deps = [ ":extension_install_dialog_view" ]
+   deps = [
++    "//selancar:hooks",
+     ":extensions_views_utils",
+     "//base",
+     "//chrome/app:generated_resources",

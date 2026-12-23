@@ -69,6 +69,10 @@ void Activate(void* interface_window) {
   [(__bridge NSWindow*)interface_window makeKeyAndOrderFront:nil];
 }
 
+input::NativeWebKeyboardEvent KeyOf(void* event) {
+  return input::NativeWebKeyboardEvent(base::apple::OwnedNSEvent((__bridge NSEvent*)event));
+}
+
 bool SendUnusedKey(const input::NativeWebKeyboardEvent& event) {
   if (event.skip_if_unhandled || !event.os_event) {
     return false;

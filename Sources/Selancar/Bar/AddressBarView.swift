@@ -83,12 +83,18 @@ struct AddressSite: View {
             LoadingGlyph(
                 icon: page?.favicon, fallback: page == nil ? "magnifyingglass" : "globe", isLoading: page?.isLoading ?? false,
                 progress: page?.progress ?? 0, hasFailed: page?.failure != nil)
-            Text(page?.url?.siteName ?? "Search or enter address")
+            Text(page.map(name(of:)) ?? "Search or enter address")
                 .font(.system(size: 13, weight: .medium)).foregroundStyle(page == nil ? Theme.quiet : Theme.ink).lineLimit(1)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    /// The site. The address of an extension is only a long row of letters, so its name stands there.
+    private func name(of page: PageModel) -> String {
+        guard let url = page.url, url.scheme == "chrome-extension" else { return page.url?.siteName ?? "Untitled" }
+        return shell.extensions.buttons.first { $0.id == url.host() }?.name ?? "Extension"
     }
 }
 

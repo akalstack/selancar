@@ -1,5 +1,6 @@
 import AppKit
 import SelancarCore
+import SelancarEngine
 import SwiftUI
 
 /// The five steps before the first new tab. Every choice takes effect at once, so skipping keeps what is there:
@@ -7,7 +8,9 @@ import SwiftUI
 /// choices when setup is shown again.
 @Observable
 final class SetupModel {
-    enum Step: Int, CaseIterable { case welcome, bring, ai, look, ready }
+    enum Step: Int, CaseIterable { case welcome, bring, passwords, ai, look, ready }
+    /// Without the ones that this version has nothing for.
+    let steps: [Step]
     enum AIChoice: CaseIterable { case all, some, none }
 
     let shell: ShellModel
@@ -30,11 +33,13 @@ final class SetupModel {
 
     init(shell: ShellModel, only step: Step? = nil) {
         self.shell = shell
+        steps = Step.allCases.filter { $0 != .passwords || shell.space.passwords.isPossible }
         isSingle = step != nil
         importer = Importer(space: shell.space, store: shell.store)
         if let step { self.step = step }
         aiChoice = shell.ai.features == .all ? .all : shell.ai.features.isAllOff ? .none : .some
         choose(browsers.first)
+        if steps.contains(.passwords) { Task { await passwords.apple.check() } }
     }
 
     func choose(_ next: InstalledBrowser?) {
@@ -81,18 +86,24 @@ final class SetupModel {
     /// The main button of a step, and Return.
     func next() {
         if step == .bring, !hasImported { return bring() }
+        if step == .passwords, bringsPasswords { return bringPasswords() }
         skip()
     }
 
     func skip() {
         if isSingle { return finish() }
-        guard let next = Step(rawValue: step.rawValue + 1) else { return finish() }
+        guard let next = neighbor(1) else { return finish() }
         move(to: next)
     }
 
     func back() {
         if isSingle { return }
-        if let previous = Step(rawValue: step.rawValue - 1) { move(to: previous) }
+        if let previous = neighbor(-1) { move(to: previous) }
+    }
+
+    private func neighbor(_ offset: Int) -> Step? {
+        guard let place = steps.firstIndex(of: step), steps.indices.contains(place + offset) else { return nil }
+        return steps[place + offset]
     }
 
     // MARK: Choices
@@ -110,6 +121,32 @@ final class SetupModel {
     }
 
     func choose(_ tabs: TabLayout) { withAnimation(shell.motion.morph(.tabLayout)) { shell.look.set(tabs) } }
+
+    // MARK: Passwords
+
+    var passwords: Passwords { shell.space.passwords }
+    /// Off until the person chooses it. macOS then asks them once more.
+    var bringsPasswords = false
+    var canBringPasswords: Bool {
+        browser?.source == .chrome && profile != nil && !needsFile && passwords.place == .selancar && !hasPasswords
+    }
+    var hasPasswords: Bool { if case .done = passwords.importing { true } else { false } }
+
+    func choose(_ place: PasswordPlace) {
+        guard passwords.canChoose(place) else { return }
+        withAnimation(shell.motion.morph(.setupStep)) {
+            passwords.choose(place)
+            if place != .selancar { bringsPasswords = false }
+        }
+    }
+
+    private func bringPasswords() {
+        guard passwords.importing != .working, canBringPasswords, let profile else { return }
+        Task {
+            await passwords.importChrome(profile)
+            withAnimation(shell.motion.morph(.setupStep)) { bringsPasswords = false }
+        }
+    }
 
     // MARK: Bringing things
 
@@ -166,6 +203,7 @@ final class SetupModel {
         switch step {
         case .bring: if let browser, !browsers.isEmpty { choose(neighbor(browsers, browser)) }
         case .ai: choose(neighbor(AIChoice.allCases, aiChoice))
+        case .passwords: choose(neighbor(PasswordPlace.allCases.filter(passwords.canChoose), passwords.place))
         case .look: choose(neighbor(TabLayout.allCases, shell.look.tabs))
         case .welcome, .ready: break
         }

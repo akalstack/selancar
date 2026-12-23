@@ -24,6 +24,7 @@ struct PasswordSettings: View {
             }
         }
         .task { await passwords.refresh() }
+        .task { await passwords.apple.check() }
         .onDisappear { passwords.lockAgain() }
         // Neither a recording nor a shared screen shows them.
         .background(HiddenFromRecording(isHidden: passwords.isUnlocked))
@@ -64,9 +65,11 @@ private struct PlaceSection: View {
                         Text(passwords.detail(of: place)).font(.system(size: 12)).foregroundStyle(Theme.quiet)
                     }
                     .tag(place)
+                    .selectionDisabled(!passwords.canChoose(place))
                 }
             }
             .pickerStyle(.radioGroup).labelsHidden()
+            if passwords.place == .apple { AppleConnection(apple: passwords.apple) }
         } header: {
             Text(title)
         } footer: {
@@ -75,10 +78,36 @@ private struct PlaceSection: View {
     }
 
     private var footer: String {
+        if passwords.place == .apple, passwords.apple.state == .notAvailable {
+            return "Selancar neither saves nor fills in until Apple allows it. It then works by itself. Until then you can use "
+                + "Selancar’s own passwords, or Apple’s iCloud Passwords extension from the Chrome Web Store."
+        }
         if let name = passwords.takenBy, passwords.place != .off {
             return "\(name.isEmpty ? "An extension" : name) keeps your passwords and has turned this off."
         }
         return "Only this place asks to save and fills in. Passwords that were saved before stay, and can be looked up here."
+    }
+}
+
+/// macOS asks for six digits about once for every start.
+private struct AppleConnection: View {
+    let apple: ApplePasswords
+
+    var body: some View {
+        if let pairing = apple.pairing, pairing.window == nil {
+            LabeledContent(AppleCodeField.text(pairing)) {
+                HStack {
+                    AppleCodeField(pairing: pairing) { code in Task { _ = await apple.pair(code: code) } }.frame(width: 90)
+                    Button("Cancel") { apple.cancelPairing() }
+                }
+            }
+        } else if apple.state == .ready {
+            LabeledContent("Connected") { Text("Until you quit Selancar").foregroundStyle(Theme.quiet) }
+        } else if apple.state == .locked {
+            LabeledContent("Not connected yet") {
+                Button("Connect…") { Task { await apple.connect(in: nil) } }.accessibilityLabel("Connect Apple Passwords")
+            }
+        }
     }
 }
 

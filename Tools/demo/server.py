@@ -172,6 +172,8 @@ def login(password="", form=""):
 
 LOGINS = {"/login": login(), "/login/unseen": login("opacity:0"), "/login/nothing": login("", "opacity:0.01"),
           "/login/outside": login("position:absolute;left:-900px"), "/login/tiny": login("width:1px;height:1px;padding:0;border:0"),
+          "/code": f"""<!doctype html><meta charset=utf-8><title>Code</title>{STYLE}<h1>One more step</h1>
+<p><input id=user name=code autocomplete=one-time-code aria-label="One-time code"></p>""",
           "/signed-in": "<!doctype html><title>Signed in</title><h1>Welcome back</h1>"}
 
 

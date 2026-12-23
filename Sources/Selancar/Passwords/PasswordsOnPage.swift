@@ -27,7 +27,11 @@ extension ShellModel {
         case .questionEnded(let id):
             guard page.passwordQuestion?.id == id else { return }
             withAnimation(motion.morph(.entry)) { page.passwordQuestion = nil }
-        case .field, .sent: break
+        case .field(let field): Task { await offerApple(field, on: page) }
+        case .fieldLeft:
+            page.appleOffer?.isLeft = true
+            if page.suggestions?.isFromApple == true { withAnimation(motion.fade) { page.suggestions = nil } }
+        case .sent(let sent): Task { await saveInApple(sent) }
         }
     }
 
@@ -62,10 +66,10 @@ struct SuggestionList: View {
         ScrollView {
             VStack(spacing: 0) {
                 ForEach(Array(suggestions.rows.enumerated()), id: \.offset) { index, row in
-                    SavedNameRow(name: row.name, isPasskey: row.isPasskey, isSelected: suggestions.selected == index) { isOver in
-                        (page.engine as? any PasswordPage)?.selectSuggestion(isOver ? index : nil)
+                    SavedNameRow(row: row, isSelected: suggestions.selected == index) { isOver in
+                        shell.selectSuggestion(isOver ? index : nil, of: page)
                     } press: {
-                        (page.engine as? any PasswordPage)?.acceptSuggestion(index)
+                        shell.acceptSuggestion(index, of: page)
                     }
                     .frame(height: Self.row)
                 }
@@ -82,8 +86,7 @@ struct SuggestionList: View {
 }
 
 private struct SavedNameRow: View {
-    let name: String
-    let isPasskey: Bool
+    let row: PasswordSuggestions.Row
     let isSelected: Bool
     let hover: (Bool) -> Void
     let press: () -> Void
@@ -91,10 +94,10 @@ private struct SavedNameRow: View {
     var body: some View {
         Button(action: press) {
             HStack(spacing: 10) {
-                Image(systemName: isPasskey ? "person.badge.key" : "key").font(.system(size: 12, weight: .medium))
+                Image(systemName: symbol).font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.quiet).frame(width: 18).accessibilityHidden(true)
-                Text(name.isEmpty ? "No username" : name).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
-                    .foregroundStyle(name.isEmpty ? Theme.quiet : Theme.ink)
+                Text(title).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
+                    .foregroundStyle(row.name.isEmpty ? Theme.quiet : Theme.ink)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 10)
@@ -104,7 +107,27 @@ private struct SavedNameRow: View {
         }
         .buttonStyle(.plain)
         .onHover(perform: hover)
-        .accessibilityLabel(isPasskey ? "Passkey for \(name)" : "Password for \(name.isEmpty ? "this site" : name)")
+        .accessibilityLabel(spoken)
+    }
+
+    private var symbol: String {
+        switch row.kind {
+        case .password: "key"
+        case .passkey: "person.badge.key"
+        case .code: "number"
+        case .connect: "link"
+        }
+    }
+    private var title: String {
+        if row.kind == .code { return row.name.isEmpty ? "Fill in the code" : "Code for \(row.name)" }
+        return row.name.isEmpty ? "No username" : row.name
+    }
+    private var spoken: String {
+        switch row.kind {
+        case .password: "Password for \(row.name.isEmpty ? "this site" : row.name)"
+        case .passkey: "Passkey for \(row.name)"
+        case .code, .connect: title
+        }
     }
 }
 

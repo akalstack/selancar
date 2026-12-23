@@ -19,6 +19,8 @@ public struct ShellLayout: Equatable, Sendable {
     public static let assistantWidths: ClosedRange<CGFloat> = 300...720
     /// A page narrower than this is no use beside the panel, so the panel lies over it.
     private static let smallestPage: CGFloat = 360
+    /// Of an extension.
+    public static let sidePanelWidth: CGFloat = 360
     public static let margin: CGFloat = 8
     /// What can be seen of a toolbar button. A click counts a little around it, up to the next button.
     public static let button: CGFloat = 28
@@ -65,6 +67,8 @@ public struct ShellLayout: Equatable, Sendable {
     /// The window buttons are away, and what is beside them takes their place.
     public var isFullScreen: Bool
     public var extensionCount: Int
+    /// An extension shows its own page beside the tab. It takes room from the page only.
+    public var hasSidePanel: Bool
 
     public init(
         window: CGSize, tabs: TabLayout = .vertical, isSidebarOpen: Bool, isSidebarPeeking: Bool = false,
@@ -72,7 +76,7 @@ public struct ShellLayout: Equatable, Sendable {
         toolbarButtons: Int = 3, hasSidebarButton: Bool = true, isAssistantOpen: Bool, isListOpen: Bool = false,
         assistantWidth: CGFloat = Self.assistantWidth, signWidth: CGFloat = Self.button, hasAssistant: Bool = true,
         view: TabPlace.View = .page, hasPage: Bool = true, isFullScreen: Bool = false,
-        extensionCount: Int = 0
+        extensionCount: Int = 0, hasSidePanel: Bool = false
     ) {
         self.window = window
         self.tabs = tabs
@@ -94,6 +98,7 @@ public struct ShellLayout: Equatable, Sendable {
         self.hasPage = hasPage
         self.isFullScreen = isFullScreen
         self.extensionCount = extensionCount
+        self.hasSidePanel = hasSidePanel
     }
 
     /// How far the toolbar moves down to make room for tabs on top.
@@ -188,6 +193,13 @@ public struct ShellLayout: Equatable, Sendable {
     }
 
     public var page: CGRect {
+        var page = pageArea
+        if isSidePanelOpen { page.size.width = max(0, page.width - sidePanelStep) }
+        return page
+    }
+
+    /// With the side panel in it.
+    private var pageArea: CGRect {
         var page = card
         if view == .page, isPanelBeside {
             page.size.width = max(0, besidePanel)
@@ -197,6 +209,16 @@ public struct ShellLayout: Equatable, Sendable {
             page.size.width = 0
         }
         return page
+    }
+
+    public var isSidePanelOpen: Bool { hasSidePanel && view == .page && hasPage }
+    private var sidePanelStep: CGFloat { min(Self.sidePanelWidth, (pageArea.width - Self.margin) / 2) + Self.margin }
+
+    /// Closed, it waits outside the window.
+    public var sidePanel: CGRect {
+        let width = max(0, sidePanelStep - Self.margin)
+        let x = isSidePanelOpen ? pageArea.maxX - width : window.width + Self.margin
+        return CGRect(x: x, y: card.minY, width: width, height: card.height)
     }
 
     /// The size the page is laid out for. It is ready before the page slides in.
@@ -253,12 +275,12 @@ public struct ShellLayout: Equatable, Sendable {
             x: extensionButtons.minX + Self.extensionStep * CGFloat(index), y: buttonTop, width: Self.button, height: Self.button)
     }
 
-    /// The closed address bar, centered over the page when there is room.
+    /// The closed address bar, centered over the page and an extension's panel when there is room.
     public var addressBar: CGRect {
         let left = navigation.maxX + 8
         let right = visibleExtensions > 0 ? extensionButtons.minX - 8 : toolbarEnd
         let width = min(460, max(Self.smallestAddressBar, right - left))
-        let center = isPanelBeside && view == .page ? page.midX : card.midX
+        let center = isPanelBeside && view == .page ? pageArea.midX : card.midX
         let x = min(max(center - width / 2, left), max(left, right - width))
         return CGRect(x: x, y: top + (Self.toolbarHeight - 34) / 2, width: width, height: 34)
     }

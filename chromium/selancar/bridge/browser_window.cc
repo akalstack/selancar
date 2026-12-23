@@ -24,9 +24,10 @@
 #include "content/public/browser/web_contents.h"
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/extension_buttons.h"
+#include "selancar/bridge/extension_keys.h"
 #include "selancar/bridge/native.h"
 #include "selancar/bridge/stub_location_bar.h"
-#include "selancar/bridge/stub_side_panel.h"
+#include "selancar/bridge/side_panel.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
 #include "ui/native_theme/native_theme.h"
 #include "ui/views/widget/widget_delegate.h"
@@ -52,15 +53,18 @@ SelancarWindow::SelancarWindow(BrowserWindowInterface* browser,
   anchor_->ShowInactive();
 
   location_bar_ = std::make_unique<StubLocationBar>(browser_);
-  side_panel_ = std::make_unique<StubSidePanel>(browser_);
+  side_panel_ = std::make_unique<SidePanel>(browser_, id_);
   extensions_ = std::make_unique<ExtensionButtons>(browser_, id_);
+  keys_ = std::make_unique<ExtensionKeys>(browser_, extensions_.get());
 }
 
 SelancarWindow::~SelancarWindow() {
+  side_panel_->TearDownPreBrowserWindowDestruction();
   Engine::Get().WindowGone(id_);
   browser_->GetTabStripModel()->RemoveObserver(&Engine::Get());
   browser_->GetFeatures().TearDownPreBrowserWindowDestruction();
   dialog_observers_.Notify(&web_modal::ModalDialogHostObserver::OnHostDestroying);
+  keys_.reset();
   extensions_.reset();
   native::DetachAnchor(anchor_->GetNativeWindow());
   anchor_.reset();
@@ -162,7 +166,7 @@ void SelancarWindow::SetTopControlsGestureScrollInProgress(bool) {}
 std::vector<StatusBubble*> SelancarWindow::GetStatusBubbles() { return {}; }
 void SelancarWindow::UpdateTitleBar() {}
 void SelancarWindow::UpdateLoadingAnimations(bool) {}
-void SelancarWindow::OnActiveTabChanged(content::WebContents*,
+void SelancarWindow::OnActiveTabChanged(content::WebContents* old_contents,
                                         content::WebContents* new_contents,
                                         int,
                                         int) {
@@ -173,6 +177,7 @@ void SelancarWindow::OnActiveTabChanged(content::WebContents*,
   if (new_contents) {
     new_contents->UpdateWebContentsVisibility(content::Visibility::VISIBLE);
   }
+  side_panel_->OnActiveTabChanged(old_contents, new_contents, /*tab_removed_for_deletion=*/false);
 }
 void SelancarWindow::OnTabDetached(content::WebContents*, bool) {}
 gfx::Size SelancarWindow::GetContentsSize() const {
@@ -229,8 +234,11 @@ void SelancarWindow::PreHandleDragExit() {}
 void SelancarWindow::HandleDragEnded() {}
 
 content::KeyboardEventProcessingResult SelancarWindow::PreHandleKeyboardEvent(
-    const input::NativeWebKeyboardEvent&) {
+    const input::NativeWebKeyboardEvent& event) {
   // The interface has already taken its own shortcuts before the page's view sees a key.
+  if (event.GetType() == blink::WebInputEvent::Type::kRawKeyDown && keys_->Press(event)) {
+    return content::KeyboardEventProcessingResult::HANDLED;
+  }
   return content::KeyboardEventProcessingResult::NOT_HANDLED;
 }
 

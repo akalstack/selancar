@@ -19,6 +19,8 @@ public enum PasswordEvent {
     case questionEnded(PasswordQuestion.ID)
     /// Only with passwords from elsewhere: the person is in a field for signing in.
     case field(PasswordField)
+    /// Only with passwords from elsewhere: they left it, or it moved. Also comes without need.
+    case fieldLeft
     /// Only with passwords from elsewhere: a password nobody knows yet was used.
     case sent(SentPassword)
 }
@@ -27,13 +29,22 @@ public struct PasswordSuggestions: Equatable {
     public struct Row: Equatable {
         /// Empty when none was saved with the password.
         public var name: String
-        public var isPasskey: Bool
-        public init(name: String, isPasskey: Bool = false) { (self.name, self.isPasskey) = (name, isPasskey) }
+        public var kind: Kind
+        public init(name: String, kind: Kind = .password) { (self.name, self.kind) = (name, kind) }
+        public enum Kind {
+            case password, passkey
+            /// A one-time code.
+            case code
+            /// The place of the passwords has to be connected first.
+            case connect
+        }
     }
     public var rows: [Row]
     /// In the page's view, from its top left corner.
     public var field: CGRect
     public var selected: Int?
+    /// Not the list of the engine, which only made room for it.
+    public var isFromApple = false
     public init(rows: [Row], field: CGRect) { (self.rows, self.field) = (rows, field) }
 }
 
@@ -55,7 +66,11 @@ public struct PasswordField: Equatable {
     public let request: UInt64
     public let site: String
     public let place: CGRect
-    public init(request: UInt64, site: String, place: CGRect) { (self.request, self.site, self.place) = (request, site, place) }
+    /// It wants a one-time code instead of a password.
+    public let isCode: Bool
+    public init(request: UInt64, site: String, place: CGRect, isCode: Bool = false) {
+        (self.request, self.site, self.place, self.isCode) = (request, site, place, isCode)
+    }
 }
 
 /// A secret that a careless `print` or an error text cannot give away.
