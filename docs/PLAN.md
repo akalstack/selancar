@@ -183,6 +183,16 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 | Language | The same as macOS (default), English or Bahasa Indonesia. More come later |
 
 - Switching layouts keeps every tab, group and pin, and takes effect at once: tabs glide from the sidebar to the top and back.
+**Tabs on top**, designed again on 2026-12-23 with Safari as a reference, not as a copy
+
+- **Order:** the row with the window buttons, back, forward, the address bar and the AI button is on top. The tabs are below it, right above the page. So the toolbar is in the same place as with tabs in the sidebar, and changing the layout moves only the tabs.
+- **One bar for all tabs:** a quiet field as wide as the page, 34 points high, with the tabs in it. The open tab is raised in it: 28 points high, lighter, with a soft edge that also shows in dark. The other tabs are quieter text with a thin line between them, and a soft background under the pointer.
+- **Not stretched:** a tab is up to about 210 points wide. Icon and name start at the left, as in the sidebar, so they stay where they are when a tab opens or closes. The **+** follows the last tab.
+- **Many tabs** shrink together, down to the icon. The open tab keeps its name and its close button. When even icons do not fit, the bar scrolls with a soft edge, and the open tab always comes into view.
+- **Pinned tabs** are icons at the start. **A group** has a thin line below its tabs in its color, with its name before the first one. Folded, only the name and the number stay.
+- **The AI panel** stands beside all of it at full height, as with the sidebar. The toolbar and the tabs become narrower together with the page.
+- The empty part of the bar moves the window, and a double click there does what the Mac's title bar does. With one tab the bar stays, so the page does not jump.
+
 - **Close button in a tab**, decided on 2026-12-23: a small quiet cross that belongs to the row, not a second box in it.
   - It appears when the pointer is on the tab, as large as the site's icon and as far from the right edge as the icon is from the left. Its soft round background shows only when the pointer is on the cross itself.
   - The place to click is larger than what is drawn, as high as the tab.
@@ -233,7 +243,8 @@ The input stays simple: **+**, the AI button, the permission button, and Send. W
 **Choosing the AI**
 - One button shows the AI in use, such as "Claude · Opus". It opens a short list: favorites first, then Claude Code, Codex, OpenCode, local models and added APIs, and search when the list is long.
 - Each AI shows its own icon, or a plain symbol for an API the person added, in the button, the list and the chat, so it is always clear who answers.
-- **Effort** (how long AI thinks) and **Fast mode** sit in the same menu, and only for models that have them.
+- **Effort** (how long AI thinks) and **Fast mode** sit in the same menu, and only for models that have them. Each choice gets a soft background under the pointer, weaker than the chosen one.
+- **The check mark** of the chosen model is at the right edge of the row, in one line with the text at the right of the headings. The star for favorites is to its left and only takes room when it shows.
 - The list comes from what is installed and signed in, so new models appear without a Selancar update. An AI that is not ready shows one line on how to fix it.
 - Each model shows what matters here: reads pictures, can browse, runs on this Mac.
 - **No entry called "Default",** decided on 2026-12-23. The real model is always shown by name, such as "Claude · Opus 5.6", in the button, the list, the chat and Settings.
@@ -1246,6 +1257,13 @@ Starts after Stage 4H, and before new surfaces are added in Stage 4I where possi
 - Every small window, menu and list looked at with short, long and very long content
 
 **Pass when:** each switch is right from the first frame in recorded films, by click, keyboard and AI, with tabs in the sidebar and on top, in one and two windows, also when done ten times quickly; the same chat does not move by a point between two tabs that share it; no frame shows a jump, a gap or an empty strip while a page changes its width, on light and heavy pages and also on a busy Mac; and no text is cut or covered at 760 by 480 points, at a large size, and with long names in English and Indonesian.
+
+### Stage 4U: Tabs on top
+Starts after Stage 4N, which makes switching calm.
+
+- The design in "Tabs on top", with everything tabs can do: drag, groups, pages side by side, pinned tabs, selection, marks of AI, profiles
+
+**Pass when:** pictures with 1, 4, 10, 30 and 100 tabs, with and without the panel, in light, dark and Increase Contrast, at 760 by 480 points and on a large screen were looked at; the toolbar does not move by a point when the layout changes; closing several tabs in a row keeps the close button under the pointer; every drag that works in the sidebar works here; and opening, closing and resizing with 100 tabs drops no frames.
 
 ### Stage 4P: Themes and your own new tab
 Starts after Stage 4H, which makes the light theme softer.
