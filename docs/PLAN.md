@@ -31,6 +31,7 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 - Site permissions for camera, microphone, location and notifications
 - Passwords from Selancar itself, Apple Passwords or an extension such as Bitwarden (details below)
 - Peek, small windows for links from other apps, page translation and floating video (details below)
+- Media controls for music, video and calls in other tabs (details below)
 - Import from other browsers during setup, and optional updates from Chrome afterwards
 - Split view for two to four pages (details below)
 - Chrome extensions, including install from the Chrome Web Store
@@ -154,6 +155,21 @@ Decided on 2026-12-23. Everyday help that works without AI and stays out of the 
 **Floating video**
 - A video that plays with sound moves into a small floating window when its tab is left, and back into the page when the tab is opened again. With Chromium it uses Chromium's own automatic picture in picture.
 - Never for silent videos, ads next to a text or tabs AI opened. One switch turns it off, and closing the floating video keeps it closed for that tab.
+
+### Media controls
+Decided on 2026-12-23. Music, a video or a call in another tab can be controlled without going there.
+
+- **When it shows:** the player rises at the bottom of the sidebar when the person leaves a tab that plays with sound. It folds away when they go back to that tab. A click on its name goes there. A paused one stays for a while, so it can go on, and can be closed.
+- **Small first:** one line with the cover, the name, the site and play or pause, with a thin line for the progress. Resting the pointer on it, or reaching it by keyboard, opens the rest above that line. So the button under the pointer never moves.
+- **Open:** the position with its times, 10 seconds back and forward, the previous and next song, mute, and for a video its live picture and **Float**. Only what the site supports is shown.
+- **Calls:** the small line has the microphone. Open, it also has the camera, **Float** and **Leave the call**, which is never in the small line, so nobody leaves by accident.
+- **Several at once:** each gets its own line, the newest at the bottom. More than three scroll.
+- **Tabs on top or a hidden sidebar:** a small button with moving sound bars appears beside the AI button. It opens the same player below it.
+- **On the tab:** small sound bars show that it plays. Pointing at them shows a speaker, and a click mutes the tab.
+- **Floating video** has the same buttons and look, and its picture is then not shown a second time in the player.
+- **The Mac's own controls:** the media keys, headphones and Control Center control the same thing.
+- **Private windows** show it only in their own window, and keep the name out of the Mac's own controls. Tabs AI opened are muted and never appear in it.
+- **Look:** the played part of the position is a fine wave that rolls while it plays and turns flat when paused. A soft glow takes its color from the cover, kept weak enough that text stays easy to read. Everything else follows the sidebar.
 
 ### Switching profiles
 Decided on 2026-12-23. Work and personal use stay apart, and going from one to the other takes one move. This replaces the earlier choice of one window for each profile.
@@ -918,6 +934,7 @@ This is the main thing that should make Selancar feel special.
 | Small window to tab | It glides into the main window, and the new tab lights up briefly |
 | Translate a page | The words in view fade to the new language in place. Nothing scrolls or jumps |
 | Floating video | The video glides from its place in the page to the corner, and back into its place |
+| Media player | It rises from the bottom of the sidebar and folds away again. It opens upward from its small line. The wave rolls only while the player is open and in view, and turns flat when paused |
 | Draft preview | The card grows from the chat's line, and folds into "Sent" when it is done |
 | Result card | It fades in at its full size, and values change in place |
 | Buy card | It grows from the chat's line, and folds into what was bought and the total |
@@ -1304,6 +1321,14 @@ Starts after Stage 4L and comes before other work on the bridge. Closes the [kno
 - Google's features that Selancar does not use turned off with settings and flags
 
 **Pass when:** each point works in the app with Chromium, with a check for each, the same value is never kept in two places, no patch does what a setting can do, the password checks of Stage 4L still pass, and the list of known gaps is empty or says why something stays.
+
+### Stage 4V: Media controls
+Starts after Stage 4S, together with the floating video of Stage 4I, because both use the same parts of Chromium.
+
+- The player in the sidebar and behind the button, sound marks on tabs, calls, and floating video with the same buttons
+- What plays and every button come from Chromium's own media session. No script in the page, and no second list of what plays
+
+**Pass when:** music, a video, a live stream, a call and two at once work on test pages, also with a site that supports only some buttons, going back to the tab always removes the player, nothing under the pointer moves when it opens, the media keys and Control Center agree with the player, a private window's name never appears outside it, it works by keyboard and VoiceOver and with Reduce Motion, and a closed player costs no measurable work.
 
 ### Stage 4R: Real clicks, and sites that check for bots
 Needs the Chromium version from Stage 4L and **Your turn** from Stage 4D.
