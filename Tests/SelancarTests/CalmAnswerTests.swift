@@ -202,6 +202,148 @@ extension AppTests {
             #expect(reading.width == before && before != nil)
         }
 
+        // MARK: The width of the lines
+
+        private static let everything = """
+            In the browser I can **find something** in your tabs, history, bookmarks or downloads, and put them in order for you.
+
+            - You enter passwords, card numbers and codes yourself. I hand you the tab for logins and captchas.
+            - I see the tabs you share with me and the ones that I open.
+
+            | Place | Tide | Wind |
+            |---|---|---|
+            | Bay with a long name in the far west of the island | Low in the early morning | West |
+
+            ```
+            let waves = [7, 5, 3].filter { $0 > 3 }.map { "A wave of \\($0) meters comes in from the west" }
+            ```
+
+            Want to start now? Think of an animal, and I will try to guess it with yes-or-no questions. **Does it live on land?**
+            """
+
+        /// What is wrong with the lines of an answer in the frame it has.
+        private func faults(in text: AnswerTextView) throws -> [String] {
+            let manager = try #require(text.layoutManager), container = try #require(text.textContainer)
+            manager.ensureLayout(for: container)
+            let used = manager.usedRect(for: container).height - manager.extraLineFragmentRect.height
+            var faults: [String] = []
+            if abs(container.size.width - text.frame.width) >= 1 {
+                faults.append("lines for \(container.size.width) in a frame of \(text.frame.width)")
+            }
+            if abs(used - text.frame.height) > 1.5 { faults.append("\(used) high in a frame of \(text.frame.height)") }
+            return faults
+        }
+
+        @Test func `asking an answer for its height does not change the lines it shows`() throws {
+            let text = AnswerTextView.make()
+            text.show(Self.everything, isComplete: true)
+            let wide = text.height(for: 700), narrow = text.height(for: 320)
+            #expect(narrow > wide)
+            text.setFrameSize(CGSize(width: 700, height: wide))
+            #expect(try faults(in: text) == [])
+            text.setSelectedRange(NSRange(location: 12, length: 30))
+            #expect(text.height(for: 320) == narrow && text.height(for: 700) == wide)
+            #expect(try faults(in: text) == [], "a question alone changes nothing")
+            text.setFrameSize(CGSize(width: 320, height: narrow))
+            #expect(try faults(in: text) == [])
+            #expect(text.selectedRange() == NSRange(location: 12, length: 30))
+            text.show(Self.everything + "\n\nAnd one more line.", isComplete: true)
+            #expect(text.height(for: 700) > wide, "new words, new heights")
+        }
+
+        /// Every answer in view uses the width it has, and no row lies over the next.
+        private func faultsInView() throws -> [String] {
+            var faults: [String] = [], seen = 0
+            for turn in try #require(shell.shownChat).turns {
+                guard let mark = reading.marks[turn.id]?.view, mark.window != nil else { continue }
+                let state = reading.geometry(of: turn.id).now, rows = state.rows.filter { $0.id >= 0 && $0.height > 0 }
+                for (row, next) in zip(rows, rows.dropFirst()) where row.y + row.height > next.y {
+                    faults.append("row \(row.id) ends below the start of row \(next.id)")
+                }
+                for row in rows {
+                    guard let text = reading.texts[row.id]?.view, text.window != nil else { continue }
+                    seen += 1
+                    faults += try self.faults(in: text).map { "answer \(row.id): \($0)" }
+                    if abs(text.frame.width - state.size.width) >= 1 {
+                        faults.append("answer \(row.id) is \(text.frame.width) wide in \(state.size.width)")
+                    }
+                    if abs(text.frame.height - row.height) >= 1 {
+                        faults.append("answer \(row.id) is \(text.frame.height) high in a row of \(row.height)")
+                    }
+                }
+            }
+            #expect(seen > 0)
+            return faults
+        }
+
+        @Test func `answers use the width they have, however the chat changes its size`() async throws {
+            shell.store.open(URL(string: "https://surf.example/")!, from: .keyboard)
+            var chat = Chat(question: "Write a surf guide", at: .now)
+            chats.put(chat)
+            // Beside the page of this tab, so both change places in it.
+            shell.openChat(chat.id, here: true, from: .keyboard)
+            shell.tab?.isPanelOpen = true
+            for question in ["And in winter?", "And at night?", "What else?", nil] {
+                chat.apply(.text(Self.everything), at: .now)
+                chat.finish(at: .now)
+                if let question { chat.ask(question, at: .now) }
+            }
+            chats.put(chat)
+            stage.arrange(nil)
+            await window.rest()
+            #expect(try faultsInView() == [])
+
+            for round in 0..<10 {
+                shell.showFullChat(from: .pointer)
+                // Also in the middle of the movement, at another moment each time.
+                if round.isMultiple(of: 2) { await window.rest() } else { await wait(round * 25) }
+                #expect(shell.view == .chat)
+                #expect(try faultsInView() == [], "full chat, round \(round)")
+                shell.showPage(from: .pointer)
+                if round.isMultiple(of: 3) { await window.rest() } else { await wait(round * 20) }
+                #expect(shell.view == .page)
+                #expect(try faultsInView() == [], "panel, round \(round)")
+            }
+            await window.rest()
+            #expect(try faultsInView() == [])
+
+            for width in stride(from: 340, through: 520, by: 22.5) {
+                shell.resizePanel(to: width)
+                await wait(12)
+                #expect(try faultsInView() == [], "dragged to \(width)")
+            }
+            shell.finishPanel(at: 348)
+            await window.rest()
+            #expect(try faultsInView() == [])
+
+            shell.showFullChat(from: .pointer)
+            for width in [700, 900, 640, 1200] {
+                window.setContentSize(CGSize(width: width, height: 800))
+                await wait(15)
+                #expect(try faultsInView() == [], "a window of \(width)")
+            }
+
+            chat.ask("Once more", at: .now)
+            chats.put(chat)
+            var isFull = true, rest = Substring(Self.everything), count = 0
+            while !rest.isEmpty {
+                chat.apply(.text(String(rest.prefix(19))), at: .now)
+                chats.put(chat)
+                rest = rest.dropFirst(19)
+                count += 1
+                if count.isMultiple(of: 4) {
+                    if isFull { shell.showPage(from: .pointer) } else { shell.showFullChat(from: .pointer) }
+                    isFull.toggle()
+                }
+                await wait(15)
+                #expect(try faultsInView() == [], "while it is written, part \(count)")
+            }
+            chat.finish(at: .now)
+            chats.put(chat)
+            await window.rest()
+            #expect(try faultsInView() == [])
+        }
+
         // MARK: What AI does right now
 
         /// The line about the work and the words above it, in the newest turn. Nil when the line is not there.

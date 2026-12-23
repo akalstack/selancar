@@ -46,7 +46,8 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
     private var rowCounts: [Int: Int] = [:]
     private var codeBox: NSTextBlock?
     private var quoteBox: NSTextBlock?
-    private var measured: (width: CGFloat, length: Int, height: CGFloat)?
+    /// How high the text is at every width somebody asked about.
+    private var heights: [CGFloat: CGFloat] = [:]
     static let revealTime = 0.24
 
     static func make() -> AnswerTextView {
@@ -101,7 +102,7 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         let range = NSRange(location: start + common, length: storage.length - start - common)
         storage.replaceCharacters(
             in: range, with: tail.attributedSubstring(from: NSRange(location: common, length: tail.length - common)))
-        measured = nil
+        heights = [:]
         invalidateIntrinsicContentSize()
         // The lines are known once there is a width.
         let part = NSRange(location: start + common, length: tail.length - common)
@@ -110,20 +111,65 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         endsLine = isComplete || text.last?.isNewline == true || document.blocks.last?.isWhole == true
     }
 
+    /// How high the text would be at a width. SwiftUI asks for several and then chooses one, so a question changes nothing
+    /// that is shown: only the frame does.
     func height(for width: CGFloat) -> CGFloat {
         guard let layoutManager, let textContainer, let storage = textStorage else { return 0 }
-        if let measured, measured.width == width, measured.length == storage.length { return measured.height }
-        if textContainer.size.width != width {
-            uncover()
-            textContainer.size = CGSize(width: width, height: .greatestFiniteMagnitude)
+        // Before it has a frame nothing is shown, and the first question is most likely the width it gets.
+        if frame.width == 0, textContainer.size.width != width { wrap(to: width) }
+        let isShown = textContainer.size.width == width
+        if let known = heights[width] {
+            if isShown { appear() }
+            return known
         }
-        layoutManager.ensureLayout(for: textContainer)
-        // The text ends with a line break, and the empty line after it does not count.
-        let height = ceil(layoutManager.usedRect(for: textContainer).height - layoutManager.extraLineFragmentRect.height)
-        measured = (width, storage.length, height)
-        appear()
+        let height = isShown ? Self.height(of: layoutManager, in: textContainer) : Self.ruler.height(of: storage, for: width)
+        // While somebody drags an edge, every width is a new one.
+        if heights.count > 24 { heights = [:] }
+        heights[width] = height
+        if isShown { appear() }
         return height
     }
+
+    override func setFrameSize(_ size: NSSize) {
+        super.setFrameSize(size)
+        guard size.width > 0, let textContainer else { return }
+        // The frame is on whole pixels. The lines are those of the width that was asked about, or its height would be wrong.
+        let width = heights.keys.filter { abs($0 - size.width) < 0.6 }.min { abs($0 - size.width) < abs($1 - size.width) }
+        if abs(textContainer.size.width - size.width) >= 0.6 { wrap(to: width ?? size.width) }
+        if abs(height(for: textContainer.size.width) - size.height) > 1 { invalidateIntrinsicContentSize() }
+    }
+
+    private func wrap(to width: CGFloat) {
+        uncover()
+        textContainer?.size = CGSize(width: width, height: .greatestFiniteMagnitude)
+        needsDisplay = true
+    }
+
+    private static func height(of manager: NSLayoutManager, in container: NSTextContainer) -> CGFloat {
+        manager.ensureLayout(for: container)
+        // The text ends with a line break, and the empty line after it does not count.
+        return ceil(manager.usedRect(for: container).height - manager.extraLineFragmentRect.height)
+    }
+
+    /// Lays a text out beside the one that is shown, only to see how high it gets.
+    private final class Ruler {
+        private let manager = NSLayoutManager()
+        private let container = NSTextContainer(size: .zero)
+
+        init() {
+            container.lineFragmentPadding = 0
+            manager.addTextContainer(container)
+        }
+
+        func height(of storage: NSTextStorage, for width: CGFloat) -> CGFloat {
+            container.size = CGSize(width: width, height: .greatestFiniteMagnitude)
+            storage.addLayoutManager(manager)
+            defer { storage.removeLayoutManager(manager) }
+            return AnswerTextView.height(of: manager, in: container)
+        }
+    }
+
+    private static let ruler = Ruler()
 
     // MARK: Lines, for whoever keeps them in place
 
