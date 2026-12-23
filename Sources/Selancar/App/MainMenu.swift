@@ -106,7 +106,7 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         }
         if shell.ai.isOn(.chat) {
             add("Chat", to: main) { menu in
-                for name in [BrowserCommand.toggleAssistant, .toggleFullChat, .newChat, .stopAnswer] { command(name, in: menu) }
+                for name in [BrowserCommand.toggleAssistant, .showTasks, .toggleFullChat, .newChat, .stopAnswer] { command(name, in: menu) }
                 if shell.ai.isOn(.writing) {
                     menu.addItem(.separator())
                     for name in [BrowserCommand.explainSelection, .rewriteSelection] { command(name, in: menu) }

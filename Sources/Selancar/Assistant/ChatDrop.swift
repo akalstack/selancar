@@ -33,7 +33,7 @@ enum ChatDrop {
     /// What letting go does, on the input.
     var title: String {
         switch self {
-        case .tabs(let ids): ids.count == 1 ? "Add tab to the question" : "Add \(ids.count) tabs to the question"
+        case .tabs(let ids): ids.count == 1 ? "Let AI read this tab" : "Let AI read \(ids.count) tabs"
         case .link: "Add link"
         case .text: "Add text"
         case .files(let count): count == 1 ? "Add file" : "Add \(count) files"
@@ -64,7 +64,7 @@ extension ShellModel {
     }
 
     func add(_ drop: ChatDrop, from board: NSPasteboard? = nil) {
-        guard let drop = accepts(drop), let input = tab?.input else { return }
+        guard let drop = accepts(drop), let input else { return }
         switch drop {
         case .tabs(let ids):
             withAnimation(motion.morph(.entry)) {
@@ -90,7 +90,7 @@ extension StageView {
     var chatArea: CGRect? {
         guard shell.stage === self, !shell.isInSetup else { return nil }
         switch layout.view {
-        case .page: return layout.isAssistantOpen ? layout.chat() : nil
+        case .page: return layout.isAssistantOpen ? layout.assistantPanel : nil
         case .chat: return layout.chat()
         case .start:
             let input = layout.input(height: shell.inputHeight)

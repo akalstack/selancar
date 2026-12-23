@@ -11,7 +11,8 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     case find, findNext, findPrevious, zoomIn, zoomOut, actualSize, printPage
     case moveToNewWindow, sleepTab, sleepOtherTabs, clearSiteData, clearData, importData, checkUpdates
     case settings, setup
-    case toggleAssistant, toggleFullChat, newChat, stopAnswer, explainSelection, rewriteSelection
+    case toggleAssistant, showTasks, toggleFullChat, newChat, stopAnswer, explainSelection, rewriteSelection
+    case widenPanel, narrowPanel
     case showRoutines, newRoutine, routineFromChat
 
     private var facts: (title: String, symbol: String, shortcut: Shortcut?, words: String) {
@@ -95,6 +96,11 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .settings: ("Settings", "gearshape", Shortcut(","), "preferences options")
         case .setup: ("Show Setup Again", "slider.horizontal.3", nil, "welcome import")
         case .toggleAssistant: ("Open or Close AI Panel", "sidebar.right", Shortcut("e"), "chat assistant")
+        case .showTasks:
+            ("Show All AI Tasks", "list.bullet.rectangle", Shortcut("e", [.option, .command]), "ai chats history running list panel")
+        case .widenPanel: ("Make AI Panel Wider", "arrow.left.to.line.compact", nil, "resize bigger width chat")
+        case .narrowPanel:
+            ("Make AI Panel Narrower", "arrow.right.to.line.compact", nil, "resize smaller width chat")
         case .toggleFullChat: ("Switch Between Chat and Page", "arrow.left.arrow.right", Shortcut("e", [.shift, .command]), "")
         case .newChat: ("New Chat", "square.and.pencil", Shortcut("n", [.option, .command]), "")
         case .stopAnswer: ("Stop AI", "stop.circle", Shortcut("."), "")
@@ -116,7 +122,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     /// The AI it belongs to. With that turned off, the command does not exist.
     public var feature: AIFeature? {
         switch self {
-        case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer: .chat
+        case .toggleAssistant, .showTasks, .widenPanel, .narrowPanel, .toggleFullChat, .newChat, .stopAnswer: .chat
         case .explainSelection, .rewriteSelection: .writing
         case .tidyTabs: .tidy
         case .showRoutines, .newRoutine, .routineFromChat: .routines
@@ -149,7 +155,8 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
             .widenSidebar, .narrowSidebar,
             .toggleTabLayout, .toggleTabSize, .settings, .setup, .checkUpdates:
             .window
-        case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer, .explainSelection, .rewriteSelection,
+        case .toggleAssistant, .showTasks, .widenPanel, .narrowPanel, .toggleFullChat, .newChat, .stopAnswer,
+            .explainSelection, .rewriteSelection,
             .showRoutines, .newRoutine, .routineFromChat:
             .chat
         }

@@ -81,7 +81,7 @@ final class InputBarView: SurfaceView {
             describe()
             _ = shell.inputRows.count
             _ = shell.ai.isOn(.chat)
-            hasCards = shell.ai.isOn(.chat) && (!shell.sharedTabs.isEmpty || shell.tab?.input.drafts.isEmpty == false)
+            hasCards = shell.ai.isOn(.chat) && (!shell.sharedTabs.isEmpty || shell.input?.drafts.isEmpty == false)
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.observe()
@@ -93,7 +93,7 @@ final class InputBarView: SurfaceView {
     /// The text of the tab in view. Observation tells about another tab a moment later, and a letter typed in that
     /// moment would go to the old one. So every arrangement asks for this too.
     private func takeOver() {
-        let model = shell.tab?.input
+        let model = shell.input
         if self.model !== model {
             self.model = model
             text.undoManager?.removeAllActions()
@@ -110,7 +110,7 @@ final class InputBarView: SurfaceView {
         let asks = shell.view != .start
         text.placeholder =
             asks
-            ? (shell.chat == nil ? "Ask about this page" : "Reply")
+            ? (shell.isListOpen && shell.view == .page ? "Give AI a new task" : shell.chat == nil ? "Ask about this page" : "Reply")
             : shell.ai.isOn(.chat) ? "Search, open a site or ask" : "Search or open a site"
         text.setAccessibilityLabel(asks ? "Message to AI" : text.placeholder)
         let destination = asks ? nil : shell.inputDestination
@@ -327,7 +327,7 @@ private struct InputPills: View {
                 .help("Files, a picture, tabs or connectors for the question")
                 .accessibilityLabel("Add to the question")
             }
-            if shell.view == .page, shell.center != nil, let input = shell.tab?.input {
+            if shell.view == .page, shell.center != nil, let input = shell.input {
                 AIItem(.chat, "thisPage", shell.ai) {
                     Button {
                         input.includesPage.toggle()
@@ -452,7 +452,7 @@ private struct SharedTabs: View {
                         .transition(.opacity)
                     }
                 }
-                ForEach(shell.tab?.input.drafts ?? []) { draft in
+                ForEach(shell.input?.drafts ?? []) { draft in
                     let problem = shell.problem(of: draft)
                     card(title: draft.name, note: problem, remove: "Remove \(draft.name)") {
                         shell.remove(draft)
@@ -468,7 +468,7 @@ private struct SharedTabs: View {
         }
         .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
         .animation(motion.fade, value: tabs.map(\.id))
-        .animation(motion.fade, value: shell.tab?.input.drafts.map(\.id))
+        .animation(motion.fade, value: shell.input?.drafts.map(\.id))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("What the question comes with")
@@ -598,7 +598,7 @@ private struct SendButton: View {
 
     var body: some View {
         let _ = WorkCount.built("SendButton")
-        let hasText = !(shell.tab?.input.text.isEmpty ?? true)
+        let hasText = !(shell.input?.text.isEmpty ?? true)
         // A new question interrupts the answer, so with text in the input it sends.
         let stops = shell.chat?.isRunning == true && !hasText
         let isActive = hasText || stops
@@ -632,7 +632,7 @@ private struct InputRows: View {
 
     var body: some View {
         let _ = WorkCount.built("InputRows")
-        let selected = shell.tab?.input.row
+        let selected = shell.input?.row
         VStack(spacing: 0) {
             ForEach(Array(shell.inputRows.enumerated()), id: \.element.id) { index, item in
                 CommandBarRow(

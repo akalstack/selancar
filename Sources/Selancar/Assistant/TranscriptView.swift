@@ -11,8 +11,12 @@ struct TranscriptView: View {
 
     var body: some View {
         let _ = WorkCount.built("TranscriptView")
-        if let chat = chats.model(of: shell.store.activeID) {
-            ChatScroll(shell: shell, chats: chats, chat: chat).id(chat.id)
+        if let chat = shell.shownChat {
+            VStack(spacing: 0) {
+                TaskTabs(shell: shell, chats: chats, chat: chat)
+                ChatScroll(shell: shell, chats: chats, chat: chat).id(chat.id)
+            }
+            .coordinateSpace(.named("chat"))
         } else {
             EmptyChat(shell: shell, chats: chats)
         }
@@ -47,7 +51,7 @@ private struct ChatScroll: View {
                     }
                     .animation(motion.morph(.entry), value: chat.entries.count)
                     .padding(.top, 10)
-                    .padding(.bottom, shell.inputHeight + 30)
+                    .padding(.bottom, shell.bottomHeight + 30)
                     .frame(maxWidth: TranscriptView.columnWidth, alignment: .leading)
                     .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity)
@@ -74,7 +78,7 @@ private struct ChatScroll: View {
                             scroll.scrollTo(Self.end, anchor: .bottom)
                         }
                         .background(Circle().fill(Theme.input).strokeBorder(Theme.hairline))
-                        .padding(.bottom, shell.inputHeight + 28)
+                        .padding(.bottom, shell.bottomHeight + 28)
                         .transition(.opacity)
                     }
                 }
@@ -327,16 +331,17 @@ struct ChatTitle: View {
     var body: some View {
         let _ = WorkCount.built("ChatTitle")
         HStack(spacing: 8) {
-            Text(chats.model(of: shell.store.activeID)?.title ?? "Ask")
+            if shell.view == .page { AllTasksButton(shell: shell, chats: chats).padding(.trailing, -4) }
+            Text(shell.shownChat?.title ?? "Ask")
                 .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
             if chats.core == nil {
                 DemoTag()
-            } else if let chat = chats.model(of: shell.store.activeID) {
+            } else if let chat = shell.shownChat {
                 ChatMenuButton(shell: shell, chats: chats, chat: chat)
             }
         }
-        .padding(.leading, 16)
+        .padding(.leading, shell.view == .page ? Corner.gap - ShellLayout.buttonReach : 16)
         // The name gets shorter before it touches a button.
         .padding(
             .trailing,
@@ -378,7 +383,7 @@ struct ChatActions: View {
                     }
                     .padding(.trailing, 12)
                 }
-            } else if chats.model(of: shell.store.activeID) != nil {
+            } else if shell.shownChat != nil {
                 IconButton(
                     symbol: "arrow.up.left.and.arrow.down.right", label: "Show the full chat", iconSize: 12
                 ) {
@@ -451,7 +456,7 @@ private struct EmptyChat: View {
             ChatSuggestions(shell: shell, chats: chats, limit: 4, demoLimit: 7)
         }
         .padding(.horizontal, 10)
-        .padding(.bottom, shell.inputHeight + 24)
+        .padding(.bottom, shell.bottomHeight + 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
     }
 }
@@ -476,12 +481,12 @@ struct ChatSuggestions: View {
                 section("Continue", isDemo: false) {
                     ForEach(recent) { chat in
                         SuggestionRow(symbol: Destination.Kind.ask.symbol, title: chat.title) {
-                            shell.openChat(chat.id, from: .pointer)
+                            shell.openChat(chat.id, here: true, from: .pointer)
                         }
                     }
                 }
             }
-            if chats.core != nil, shell.view == .page, shell.tab?.input.includesPage == true {
+            if chats.core != nil, shell.view == .page, shell.input?.includesPage == true {
                 let prompts = Array(shell.offeredPrompts.prefix(6))
                 if !prompts.isEmpty {
                     section(prompts.first?.app ?? "Saved prompts", isDemo: false) {

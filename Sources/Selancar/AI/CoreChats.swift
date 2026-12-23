@@ -5,16 +5,13 @@ import SelancarCore
 /// What AI does with a tab right now, for its mark.
 enum AgentMark: Equatable {
     case working, needsAnswer, paused
-    /// It ended while nobody looked.
-    case done
 
     /// A folded group shows the most important one of its tabs.
     var weight: Int {
         switch self {
-        case .needsAnswer: 3
-        case .working: 2
-        case .paused: 1
-        case .done: 0
+        case .needsAnswer: 2
+        case .working: 1
+        case .paused: 0
         }
     }
 
@@ -24,7 +21,6 @@ enum AgentMark: Equatable {
         case .working: "ellipsis.circle"
         case .needsAnswer: "questionmark.circle.fill"
         case .paused: "pause.circle"
-        case .done: "checkmark.circle.fill"
         }
     }
 
@@ -33,7 +29,6 @@ enum AgentMark: Equatable {
         case .working: "AI is using this tab"
         case .needsAnswer: "AI needs an answer"
         case .paused: "AI is paused here"
-        case .done: "AI is done"
         }
     }
 }
@@ -208,11 +203,16 @@ final class CoreChats {
 
     // MARK: Asking
 
-    func ask(_ question: Question, in tab: TabID) {
-        let id = controller.owners[tab] ?? ChatID()
-        if controller.owners[tab] == nil {
+    /// - Parameter tab: Nil for a task without one. It works in tabs of its own then.
+    /// - Parameter chat: One that goes on, whatever tab it has.
+    /// - Parameter shell: The window it was asked in.
+    @discardableResult
+    func ask(_ question: Question, in tab: TabID?, of chat: ChatID? = nil, from shell: ShellModel? = nil) -> ChatID {
+        let known = chat ?? tab.flatMap { controller.owners[$0] }
+        let id = known ?? ChatID()
+        if known == nil {
             controller.put(SelancarCore.Chat(id: id, title: Self.title(question), startedAt: .now, updatedAt: .now))
-            controller.attach(tab, to: id)
+            if let tab { controller.attach(tab, to: id) }
             transcripts[id] = Transcript()
         }
         controller.models[id]?.isScrolledBack = false
@@ -227,11 +227,11 @@ final class CoreChats {
             show(id)
         }
         let before = sending[id]
-        sending[id] = Task { [host, controller] in
+        sending[id] = Task { [host, controller, weak shell] in
             defer { keep(host, controller) }
             await before?.value
             do {
-                try await send(question, to: id, from: tab, isRunning: isRunning)
+                try await send(question, to: id, from: tab, shell, isRunning: isRunning)
             } catch is CancellationError {
                 transcripts[id]?.fail(.stopped, [])
                 show(id)
@@ -243,11 +243,12 @@ final class CoreChats {
                 show(id)
             }
         }
+        return id
     }
 
     private struct NobodyThere: Error { var words: String }
 
-    private func send(_ question: Question, to id: ChatID, from tab: TabID, isRunning: Bool) async throws {
+    private func send(_ question: Question, to id: ChatID, from tab: TabID?, _ shell: ShellModel?, isRunning: Bool) async throws {
         let engine = try await center.open()
         try Task.checkCancellation()
         let core: String
@@ -266,7 +267,7 @@ final class CoreChats {
             if !question.connectors.isEmpty { try await engine.setConnectors(chat: core, ids: question.connectors) }
             if !question.fullAccess.isEmpty { giveFullAccess(question.fullAccess, for: id) }
         }
-        hands.begin(core, in: tab, watches: host.model(tab)?.place.view != .page)
+        hands.begin(core, in: tab, from: shell, watches: tab.map { host.model($0)?.place.view != .page } ?? false)
 
         var shared: [TabFacts] = []
         for tab in question.tabs { if let facts = try? await hands.tabFacts(tab) { shared.append(facts) } }
@@ -327,12 +328,12 @@ final class CoreChats {
     func tryAgain(_ id: ChatID, with ai: AiChoice? = nil) {
         guard let core = coreIDs[id], let question = transcripts[id]?.lastQuestion else {
             // It never got to the core, so it is asked anew.
-            guard let tab = controller.owners.first(where: { $0.value == id })?.key,
-                case .question(let text) = controller.book[id]?.entries.last(where: {
+            guard case .question(let text) = controller.book[id]?.entries.last(where: {
                     if case .question = $0.content { true } else { false }
                 })?.content
             else { return }
-            return ask(Question(text: text, ai: ai), in: tab)
+            ask(Question(text: text, ai: ai), in: controller.owners.first { $0.value == id }?.key, of: id)
+            return
         }
         restart(id, question)
         run(id) { try await $0.tryAgain(chat: core, ai: ai) }

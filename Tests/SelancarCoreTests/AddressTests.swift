@@ -206,7 +206,7 @@ struct ShellLayoutTests {
 
     @Test(arguments: TabLayout.allCases, [true, false])
     func `the chat, its input and the page share the window`(tabs: TabLayout, sidebar: Bool) {
-        for size in [CGSize(width: 760, height: 480), CGSize(width: 1280, height: 820), CGSize(width: 2560, height: 1400)] {
+        for size in [CGSize(width: 1040, height: 480), CGSize(width: 1280, height: 820), CGSize(width: 2560, height: 1400)] {
             func layout(_ view: TabPlace.View, _ hasPage: Bool, panel: Bool = true) -> ShellLayout {
                 ShellLayout(
                     window: size, tabs: tabs, isSidebarOpen: sidebar, isAssistantOpen: panel, view: view, hasPage: hasPage)
@@ -222,6 +222,43 @@ struct ShellLayoutTests {
             #expect(full.pageRest == side.page.size)
             #expect(layout(.page, true, panel: false).chat().minX >= size.width)
         }
+    }
+
+    @Test func `where the page would get too narrow the panel lies over it, and nothing moves`() {
+        func layout(_ view: TabPlace.View, panel: Bool = false, list: Bool = false) -> ShellLayout {
+            ShellLayout(
+                window: CGSize(width: 800, height: 560), isSidebarOpen: true, isAssistantOpen: panel, isListOpen: list, view: view)
+        }
+        let closed = layout(.page), open = layout(.page, panel: true)
+        #expect(open.isPanelFloating && open.page == closed.page && open.addressBar == closed.addressBar)
+        #expect(open.assistantPanel.contains(open.assistantButton) && open.assistantPanel.contains(open.input()))
+        #expect(layout(.start, list: true).card == layout(.start).card)
+    }
+
+    @Test func `the list lies beside a new tab and beside a full chat`() {
+        for view in [TabPlace.View.start, .chat, .page] {
+            let layout = ShellLayout(
+                window: window, isSidebarOpen: true, isAssistantOpen: false, isListOpen: true, view: view, hasPage: view != .start)
+            #expect(layout.hasPanel && layout.list() == layout.assistantPanel && !layout.input().isEmpty)
+            #expect((view == .page ? layout.page : layout.card).maxX == layout.assistantPanel.minX - ShellLayout.margin)
+        }
+    }
+
+    @Test(arguments: [300, 348, 500, 720] as [CGFloat]) func `the panel is as wide as it was made, and its picture fits`(width: CGFloat) {
+        let layout = ShellLayout(
+            window: CGSize(width: 1500, height: 900), isSidebarOpen: true, isAssistantOpen: true, assistantWidth: width)
+        #expect(layout.assistantPanel.width == width)
+        #expect(layout.assistantWidth(draggedTo: layout.assistantPanel.minX) == width)
+        let picture = layout.picture()
+        #expect(layout.assistantPanel.contains(picture) && picture.maxY < layout.input().minY)
+        #expect(abs(picture.width / picture.height - layout.page.width / layout.page.height) < 0.02, "the shape of the page")
+    }
+
+    @Test func `the button grows to the left, away from the corner`() {
+        func button(_ sign: AssistantSign) -> CGRect {
+            ShellLayout(window: window, isSidebarOpen: true, isAssistantOpen: false, signWidth: sign.width).assistantButton
+        }
+        #expect(button(.needsAnswer(1)).maxX == button(.rest).maxX && button(.needsAnswer(1)).width == 92)
     }
 
     @Test func `without AI its button leaves no gap`() {

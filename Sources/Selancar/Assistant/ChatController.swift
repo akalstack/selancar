@@ -29,9 +29,13 @@ final class ChatModel: Identifiable {
     var connectors: [String] = []
     /// The person took over.
     private(set) var isPaused = false
+    /// It ended, and nobody has looked at it since.
+    private(set) var hasNews = false
+    private(set) var updatedAt = Date.now
     /// Messages that go out when AI is done.
     private(set) var waiting: [String] = []
 
+    func setNews(_ hasNews: Bool) { if self.hasNews != hasNews { self.hasNews = hasNews } }
     func setPaused(_ isPaused: Bool) { if self.isPaused != isPaused { self.isPaused = isPaused } }
 
     /// The answer that is appearing.
@@ -54,6 +58,9 @@ final class ChatModel: Identifiable {
         if liveSteps != live { liveSteps = live }
         if startedAt != chat.startedAt { startedAt = chat.startedAt }
         if isRunning != chat.isRunning { isRunning = chat.isRunning }
+        // The list sorts by it once the work is over.
+        if !chat.isRunning, updatedAt != chat.updatedAt { updatedAt = chat.updatedAt }
+        if chat.isRunning, hasNews { hasNews = false }
         if waiting != chat.waiting { waiting = chat.waiting }
         let needsAnswer = chat.openRequest != nil
         if self.needsAnswer != needsAnswer { self.needsAnswer = needsAnswer }
@@ -135,6 +142,10 @@ final class ChatController {
     @ObservationIgnored unowned let host: ProfileAI
     /// The real AI. Without it the demo answers, in development and tests.
     @ObservationIgnored private(set) var core: CoreChats?
+    /// Where AI is in each running chat, when that is a page.
+    private(set) var places: [ChatID: TabID] = [:]
+    /// How the person dragged running tasks.
+    var taskOrder: [ChatID] = []
     /// The chat whose work the view follows.
     var watchedID: ChatID?
     /// Rewritten text can go back to where it was selected.
@@ -188,6 +199,26 @@ final class ChatController {
         // A routine goes on, as nobody has to look at it.
         if book.tabs(of: chat).isEmpty, !ofRoutines.contains(chat) { stop(chat) }
         takeOverOwners()
+    }
+
+    /// The tab begins something new. What it had goes on without it, and stands in the list of tasks.
+    func release(_ tab: TabID) {
+        guard book.chatID(of: tab) != nil else { return }
+        book.detach(tab)
+        takeOverOwners()
+    }
+
+    func setPlace(_ tab: TabID?, of id: ChatID) { if places[id] != tab { places[id] = tab } }
+
+    /// Every task and chat of the person. A run of a routine is among them while it works.
+    var tasks: [TaskItem] {
+        let runs = models.values.filter { $0.isRunning && !recentIDs.contains($0.id) }.sorted { $0.startedAt < $1.startedAt }
+        return (runs + recentIDs.compactMap { models[$0] }).map { chat in
+            let state: TaskItem.State =
+                chat.needsAnswer
+                ? .needsAnswer : chat.isPaused ? .paused : chat.isRunning ? .working : chat.hasNews ? .news : .past
+            return TaskItem(id: chat.id, title: chat.title, state: state, updatedAt: chat.updatedAt)
+        }
     }
 
     /// Chats of routines. Their runs stand on the Routines page, not among the person's own chats.
@@ -254,7 +285,9 @@ final class ChatController {
     func keepTabs(_ tabs: [TabID], from origin: ActionOrigin) {
         for shell in host.visible {
             let mine = tabs.filter { shell.store.tabs[$0]?.task != nil }
-            if !mine.isEmpty { shell.store.arrange(from: origin) { $0.keep(mine) } }
+            guard !mine.isEmpty else { continue }
+            shell.store.arrange(from: origin) { $0.keep(mine) }
+            shell.settlePanel()
         }
     }
 
@@ -276,8 +309,12 @@ final class ChatController {
 
     /// Its window closes. What waits in the input comes back with the chat.
     func keepUnsent(_ model: TabModel) {
-        guard let id = owners[model.id], !model.input.text.isEmpty || !model.input.drafts.isEmpty else { return }
-        unsent[id] = Left(text: model.input.text, drafts: model.input.drafts)
+        if let id = owners[model.id] { keepUnsent(model.input, of: id) }
+    }
+
+    func keepUnsent(_ input: InputModel, of id: ChatID) {
+        guard !input.text.isEmpty || !input.drafts.isEmpty else { return }
+        unsent[id] = Left(text: input.text, drafts: input.drafts)
     }
 
     func returnUnsent(of id: ChatID, to input: InputModel) {
@@ -303,11 +340,22 @@ final class ChatController {
         }
     }
 
+    /// A task that has no tab of the person: a new one, or one that is open in the panel.
+    func ask(_ question: Question, of chat: ChatID?, from shell: ShellModel) -> ChatID {
+        if let core { return core.ask(question, in: nil, of: chat, from: shell) }
+        return ask(question.text, sharing: question.tabs.compactMap(host.tab), in: nil, of: chat, near: shell.store.activeID)
+    }
+
     /// The demo answers.
-    private func ask(_ question: String, sharing shared: [BrowserTab], in tab: TabID) {
-        if let waiting = book.chatID(of: tab), answers[waiting] != nil { return answer(question, for: waiting) }
-        if let running = book.chatID(of: tab) { end(running) }
-        let id = book.ask(question, sharing: shared.map(\.displayTitle), in: tab)
+    @discardableResult
+    private func ask(
+        _ question: String, sharing shared: [BrowserTab], in tab: TabID?, of chat: ChatID? = nil, near place: TabID? = nil
+    ) -> ChatID {
+        let known = chat ?? tab.flatMap(book.chatID(of:))
+        if let known, answers[known] != nil { answer(question, for: known); return known }
+        if let known { end(known) }
+        let id = book.ask(question, sharing: shared.map(\.displayTitle), in: tab, of: known)
+        guard let tab = tab ?? place else { return id }
         if models[id] == nil { models[id] = ChatModel(book[id]!) }
         models[id]?.isScrolledBack = false
         refresh(id)
@@ -335,8 +383,11 @@ final class ChatController {
             self.runs[id] = nil
             self.book.update(id) { $0.finish(failure: failure, at: .now) }
             self.refresh(id)
+            if !self.isLookedAt(id) { self.models[id]?.setNews(true) }
+            self.setPlace(nil, of: id)
             self.hidePointers(of: id)
         }
+        return id
     }
 
     func stop(_ id: ChatID) {
@@ -375,6 +426,8 @@ final class ChatController {
         for shell in host.shells { keepLost(in: shell) { $0 == task } }
         book.remove(id)
         models[id] = nil
+        places[id] = nil
+        for shell in host.visible { shell.chatIsGone(id) }
         unsent[id] = nil
         ofRoutines.remove(id)
         takeOverOwners()
@@ -387,6 +440,7 @@ final class ChatController {
         runs[id] = nil
         answers.removeValue(forKey: id)?.resume(throwing: CancellationError())
         flush(id)
+        setPlace(nil, of: id)
         hidePointers(of: id)
     }
 
@@ -425,8 +479,7 @@ final class ChatController {
 
     func isLookedAt(_ id: ChatID) -> Bool {
         host.visible.contains { shell in
-            guard let tab = shell.store.tabs.activeID, owners[tab] == id else { return false }
-            return (shell.view == .chat || shell.isAssistantOpen) && shell.isWindowVisible
+            shell.chatID == id && (shell.view == .chat || shell.isAssistantOpen) && shell.isWindowVisible
         }
     }
 
@@ -554,6 +607,7 @@ private final class TabTools: AssistantTools {
             store.load(url, in: tab)
             model.place.addPage()
             shell.didAddPage(to: tab)
+            controller.setPlace(tab, of: chat)
         } else {
             // The person's own page stays. The new one opens beside it and shares the chat.
             let isInView = store.tabs.activeID == tab, isWatching = store.tabs[tab]?.task != nil
@@ -561,6 +615,7 @@ private final class TabTools: AssistantTools {
             store.models[next]?.isPanelOpen = true
             controller.attach(next, to: chat)
             tab = next
+            controller.setPlace(next, of: chat)
             // Beside a page of the person it stays behind. After that the view goes along with AI.
             if isInView, isWatching, shell.allowsSwitch { store.select(next, from: .pointer) }
         }

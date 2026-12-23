@@ -106,6 +106,14 @@ final class BrowserHands {
         }
     }
 
+    /// Tasks without any tab, asked in the panel of this window. Nobody waits for them any more when it closes.
+    func tasks(only shell: ShellModel) -> [String] {
+        works.filter { chat, work in
+            work.place === shell && chats?.isWorking(chat) == true && chats?.isRunOfRoutine(chat) != true
+                && ([work.current, work.asked, work.home].compactMap { $0 } + work.opened).allSatisfy { host.model($0) == nil }
+        }.map(\.key)
+    }
+
     /// What lies behind a window comes out before the tab goes to another one.
     func willMove(_ tabs: [TabID], from shell: ShellModel) {
         for tab in tabs {
@@ -139,16 +147,19 @@ final class BrowserHands {
         body(&works[chat, default: AgentWork(home: chats?.home(of: chat))])
     }
 
-    /// A question was asked in this tab.
-    func begin(_ chat: String, in tab: TabID, watches: Bool) {
+    /// A question was asked in this tab, or in the panel of a window, for a task that has no tab.
+    func begin(_ chat: String, in tab: TabID?, from shell: ShellModel?, watches: Bool) {
         change(chat) { work in
-            if work.home == nil || !work.opened.contains(tab) { work.home = tab }
-            if work.current == nil { work.current = tab }
+            if let tab {
+                if work.home == nil || !work.opened.contains(tab) { work.home = tab }
+                if work.current == nil { work.current = tab }
+            }
             work.asked = tab
             work.isWatched = watches
             work.touched = []
+            if let shell { work.place = shell }
         }
-        if watches { chats?.watchedID = chats?.owners[tab] }
+        if watches, let tab { chats?.watchedID = chats?.owners[tab] }
     }
 
     func stopWatching() { for chat in works.keys where works[chat]?.isWatched == true { works[chat]?.isWatched = false } }

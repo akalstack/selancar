@@ -354,10 +354,12 @@ extension AppTests {
 
             try await ai.will(.say("Found it."))
             shell.ask("And now?")
+            // Closing the panel beside AI's page leads back to the person's own.
             shell.toggleAssistant(from: .keyboard)
-            try await until("the mark") { shell.chats?.marks.values.contains(.done) == true }
+            #expect(shell.store.tabs.activeID == mine && !shell.isAssistantOpen)
+            try await until("the news") { shell.agentBar?.text == "Done" }
             shell.agentBar?.run()
-            #expect(shell.isAssistantOpen && shell.chats?.marks.isEmpty == true)
+            #expect(shell.isAssistantOpen && shell.agentBar == nil && shell.sign == .rest)
             await finish()
         }
 

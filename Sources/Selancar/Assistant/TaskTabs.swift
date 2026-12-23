@@ -1,0 +1,174 @@
+import SelancarCore
+import SwiftUI
+
+/// From a chat in the panel to the list. A dot says that another task has something to tell.
+struct AllTasksButton: View {
+    let shell: ShellModel
+    let chats: ChatController
+
+    var body: some View {
+        let others = AssistantSign(chats.tasks.filter { $0.id != shell.chatID })
+        let calls = if case .needsAnswer = others { true } else { others == .news }
+        IconButton(symbol: "list.bullet", label: calls ? "All tasks. Another one has news" : "All tasks") {
+            shell.openList(from: .pointer)
+        }
+        .overlay(alignment: .topTrailing) {
+            Circle().fill(Theme.accent).frame(width: 6, height: 6).padding(5).opacity(calls ? 1 : 0)
+                .allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+}
+
+/// The tabs AI opened for a task, in one line of its chat. They are not in the list of tabs, which is the person's own.
+struct TaskTabs: View {
+    let shell: ShellModel
+    let chats: ChatController
+    let chat: ChatModel
+    @Environment(MotionSettings.self) private var motion
+    @State private var isHovering = false
+
+    private static let fold = "tabs"
+    private static let rowHeight: CGFloat = 32
+
+    var body: some View {
+        let _ = WorkCount.built("TaskTabs")
+        let tabs = chats.openedTabs(of: chat.id)
+        if !tabs.isEmpty {
+            let isOpen = chat.folds.isOpen(Self.fold)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 4) {
+                    line(tabs, isOpen: isOpen)
+                    Spacer(minLength: 0)
+                    if shell.view == .page, shell.isShowingTask, shell.store.tabs.lastOwn != nil {
+                        Button {
+                            shell.showOwnPage(from: .pointer)
+                        } label: {
+                            Label("Back to my page", systemImage: "arrow.uturn.backward").font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(Theme.accent).padding(.horizontal, 8).frame(height: 26)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressStyle(scale: 0.97))
+                        .help("The task goes on beside it")
+                    }
+                }
+                if isOpen {
+                    ScrollView(.vertical) {
+                        VStack(spacing: 1) { ForEach(tabs, id: \.self) { TaskTabRow(shell: shell, chats: chats, id: $0) } }
+                    }
+                    .frame(height: min(CGFloat(tabs.count), 5.5) * (Self.rowHeight + 1))
+                    .transition(.opacity)
+                }
+            }
+            .padding(.horizontal, 8).padding(.bottom, 4)
+            .frame(maxWidth: shell.view == .page ? .infinity : TranscriptView.columnWidth + 32)
+            .animation(motion.morph(.entry), value: isOpen)
+        }
+    }
+
+    private func line(_ tabs: [TabID], isOpen: Bool) -> some View {
+        Button {
+            chat.folds.toggle(Self.fold)
+        } label: {
+            HStack(spacing: 6) {
+                HStack(spacing: -4) {
+                    ForEach(tabs.prefix(3), id: \.self) { id in
+                        SiteIcon(site: shell.profile.tab(id)?.url?.siteName ?? "", size: 15, store: shell.store)
+                    }
+                }
+                Text(tabs.count == 1 ? "1 tab" : "\(tabs.count) tabs").font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.quiet)
+                Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.quiet)
+                    .rotationEffect(.degrees(isOpen ? 90 : 0))
+            }
+            .padding(.horizontal, 8).frame(height: 26)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(isHovering ? Theme.hover : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(scale: 0.98))
+        .onHover { isHovering = $0 }
+        .accessibilityLabel(tabs.count == 1 ? "1 tab of this task" : "\(tabs.count) tabs of this task")
+        .accessibilityValue(isOpen ? "Open" : "Closed")
+    }
+}
+
+private struct TaskTabRow: View {
+    let shell: ShellModel
+    let chats: ChatController
+    let id: TabID
+    @State private var isHovering = false
+    /// Where a drag began that Escape ended.
+    @State private var cancelled: CGPoint?
+    @State private var isHeld = false
+
+    var body: some View {
+        if let tab = shell.profile.tab(id) {
+            HStack(spacing: 8) {
+                Button {
+                    shell.showPage(ofTask: id, from: .pointer)
+                } label: {
+                    HStack(spacing: 8) {
+                        SiteIcon(site: tab.url?.siteName ?? "", size: 16, store: shell.store)
+                        Text(tab.displayTitle).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
+                        Spacer(minLength: 0)
+                        if let mark = chats.marks[id] { AgentMarkView(mark: mark, size: 13) }
+                    }
+                    .frame(maxHeight: .infinity).contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle(scale: 0.985))
+                .accessibilityLabel(tab.displayTitle)
+                .accessibilityHint("Shows the page")
+                .accessibilityActions { menu }
+                if isHovering {
+                    IconButton(symbol: "plus.square.on.square", label: "Keep as tab", size: 24, iconSize: 12, reach: 0) { keepTab() }
+                    IconButton(symbol: "xmark", label: "Close tab", size: 24, iconSize: 10, reach: 0) { close() }
+                }
+            }
+            .padding(.leading, 8).padding(.trailing, 4).frame(height: 32)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(id == shell.store.activeID ? Theme.selected : isHovering ? Theme.hover : .clear)
+            )
+            .opacity(isHeld ? 0.4 : 1)
+            .onHover { isHovering = $0 }
+            .contextMenu { menu }
+            .gesture(drag)
+        }
+    }
+
+    @ViewBuilder private var menu: some View {
+        Button("Show Page") { shell.showPage(ofTask: id, from: .pointer) }
+        Button("Keep as Tab") { keepTab() }
+        Divider()
+        Button("Close Tab") { close() }
+    }
+
+    private func keepTab() {
+        chats.keepTabs([id], from: .pointer)
+        shell.announce("Kept as a tab")
+    }
+
+    private func close() { shell.profile.shell(of: id)?.closeTabs([id], from: .pointer) }
+
+    /// Onto the list of tabs it becomes one of the person's, and over the page it opens beside it.
+    private var drag: some Gesture {
+        DragGesture(minimumDistance: 5, coordinateSpace: .named("chat"))
+            .onChanged { value in
+                guard cancelled != value.startLocation, let stage = shell.stage as? StageView,
+                    shell.store.tabs[id] != nil, let chat = stage.chat
+                else { return }
+                isHeld = true
+                stage.hold(.tabs([id]), lead: id, at: stage.convert(chat.onStage(value.location), to: nil))
+                shell.cancelHold = {
+                    cancelled = value.startLocation
+                    isHeld = false
+                    shell.cancelHold = nil
+                    stage.letGo(drops: false)
+                }
+            }
+            .onEnded { _ in
+                guard isHeld else { return }
+                isHeld = false
+                shell.stage?.letGo(drops: true)
+            }
+    }
+}

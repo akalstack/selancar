@@ -79,19 +79,21 @@ extension ChatController {
         // A page that is only read stays as it is. Where the chat is, a question shows as well.
         let current = work?.current.flatMap { work?.touched.contains($0) == true ? $0 : nil }
         var next = marks.filter { owners[$0.key] != id }
-        if !core.isWorking(chat) {
-            for (tab, mark) in marks where owners[tab] == id && mark == .done { next[tab] = mark }
-        } else if core.question(of: id) != nil {
-            for tab in [current, work?.asked ?? work?.home].compactMap({ $0 }) { next[tab] = .needsAnswer }
-        } else if let current {
+        if core.question(of: id) != nil {
+            // The tab may have another chat by now.
+            for tab in [current, work?.asked ?? work?.home].compactMap({ $0 }) where tab == current || owners[tab] == id {
+                next[tab] = .needsAnswer
+            }
+        } else if let current, core.isWorking(chat) {
             next[current] = core.isPaused(chat) ? .paused : .working
         }
+        setPlace(core.isWorking(chat) ? work?.current : nil, of: id)
         if next != marks { withAnimation(host.motion.fade) { marks = next } }
     }
 
     /// Where AI is in this chat, when that is a page of its own.
     func place(of id: ChatID) -> TabID? {
-        marks.first { owners[$0.key] == id && $0.value != .done && host.model($0.key)?.page != nil }?.key
+        marks.first { owners[$0.key] == id && host.model($0.key)?.page != nil }?.key
     }
 
     /// Tabs the person kept or looks at are not among them.
@@ -107,9 +109,7 @@ extension ChatController {
 
     /// The person looks at the chat now, so there is no news in it.
     func sawResult(in shell: ShellModel) {
-        guard let tab = shell.store.tabs.activeID, let id = owners[tab] else { return }
-        let next = marks.filter { $0.value != .done || owners[$0.key] != id }
-        if next != marks { withAnimation(host.motion.fade) { marks = next } }
+        shell.chatID.flatMap { models[$0] }?.setNews(false)
     }
 
     func aim(at box: CGRect, in tab: TabID, presses: Bool) async {
@@ -151,11 +151,7 @@ extension ChatController {
     func didEnd(_ id: ChatID, _ ending: CoreEnding) {
         hidePointers(of: id)
         if case .stopped = ending { return }
-        if !isLookedAt(id), let chat = core?.core(id), let work = hands?.works[chat], let home = work.asked ?? work.home,
-            host.model(home) != nil
-        {
-            withAnimation(host.motion.fade) { marks[home] = .done }
-        }
+        if !isLookedAt(id) { withAnimation(host.motion.fade) { models[id]?.setNews(true) } }
         guard !isOfRoutine(id) else { return }
         News.tell(
             models[id]?.title ?? "AI", ending == .done ? "AI is done" : "AI stopped before it was done",
@@ -172,7 +168,11 @@ extension ChatController {
 
     /// Messages that waited for a task that was stopped. They go back to where they were typed.
     func giveBack(_ texts: [String], to id: ChatID) {
-        guard let tab = owners.first(where: { $0.value == id })?.key, let input = host.model(tab)?.input else {
+        let tab = owners.first { $0.value == id && host.tab($0.key)?.task == nil }?.key
+        guard
+            let input = tab.flatMap({ host.model($0)?.input })
+                ?? host.visible.first(where: { $0.panel == .task(id) })?.input(of: id)
+        else {
             return leave(texts.joined(separator: "\n\n"), for: id)
         }
         input.text = ([input.text] + texts).filter { !$0.isEmpty }.joined(separator: "\n\n")

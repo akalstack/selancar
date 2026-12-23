@@ -33,6 +33,8 @@ protocol ShellStage: AnyObject {
     func finishResizing()
     /// The tab list takes the arrow keys.
     func focusTabs()
+    /// The list of tasks takes the keyboard.
+    func focusTasks()
     /// Something is held over the window.
     /// - Parameter point: In the coordinates of the window.
     /// - Returns: Whether letting go here would do something.
@@ -190,16 +192,27 @@ final class ShellModel {
 
     var tab: TabModel? { store.active }
     var view: TabPlace.View { tab?.place.view ?? .start }
-    var isAssistantOpen: Bool { chats != nil && view == .page && tab?.isPanelOpen == true }
-    /// The chat of the tab in view, in full or in the side panel.
-    var chat: ChatModel? { chats?.model(of: store.activeID) }
+    /// What the AI panel shows. Everything about it is in `ShellModel+Panel`.
+    var panel = PanelContent.page
+    /// What the list of tasks lies over.
+    @ObservationIgnored var beneathList = PanelContent.page
+    /// What is typed for tasks that have no tab of the person, and for a new one from the list.
+    @ObservationIgnored var taskInputs: [ChatID: InputModel] = [:]
+    @ObservationIgnored let listInput = InputModel(includesPage: false)
+    let taskSearch = TaskSearch()
+    /// The task in the list that the pointer rests on.
+    var hoveredTask: ChatID?
+    /// Room above the input for the live picture. Set by the stage.
+    var pictureHeight: CGFloat = 0
+    /// What the transcript keeps clear of.
+    var bottomHeight: CGFloat { inputHeight + pictureHeight }
 
     func layout(in window: CGSize) -> ShellLayout {
         ShellLayout(
             window: window, tabs: look.tabs, isSidebarOpen: isSidebarOpen, isSidebarPeeking: isPeeking, side: look.side,
             sidebarWidth: look.sidebarWidth, tabSize: look.tabSize, toolbarButtons: toolbarButtons.count + extraButtons,
-            hasSidebarButton: look.toolbar.contains(.sidebar), isAssistantOpen: tab?.isPanelOpen ?? false,
-            hasAssistant: ai.isOn(.chat), view: view, hasPage: tab?.page != nil, isFullScreen: isFullScreen,
+            hasSidebarButton: look.toolbar.contains(.sidebar), isAssistantOpen: isAssistantOpen, isListOpen: isListOpen, assistantWidth: look.panelWidth,
+            signWidth: sign.width, hasAssistant: ai.isOn(.chat), view: view, hasPage: tab?.page != nil, isFullScreen: isFullScreen,
             extensionCount: extensions.buttons.count)
     }
 
@@ -269,6 +282,7 @@ final class ShellModel {
             store.models[id]?.isPanelOpen = store.models[lastID]?.isPanelOpen ?? false
         }
         lastID = store.tabs.activeID
+        settlePanel(arrives: true)
         chats?.viewChanged(in: self)
         stage?.arrange(arrival)
         center?.hands.viewChanged()
@@ -336,6 +350,7 @@ final class ShellModel {
             model.isPanelOpen = false
             if wasChat { model.input.clear() }
         }
+        forgetPanel()
     }
 
     // MARK: Side panel
@@ -345,10 +360,8 @@ final class ShellModel {
     func toggleAssistant(from origin: ActionOrigin) {
         guard chats != nil, let tab else { return }
         switch view {
-        case .page:
-            tab.isPanelOpen.toggle()
-            stage?.arrange(motion.layerSpring(.slide, from: origin))
-            if tab.isPanelOpen { stage?.focusInput(selectingAll: false) } else { stage?.focusPage() }
+        case .page: isAssistantOpen ? closePanel(from: origin) : openPanel(from: origin)
+        case .chat where isListOpen, .start where isListOpen: closePanel(from: origin)
         case .chat:
             if tab.page != nil { showPage(from: origin) } else { stage?.focusInput(selectingAll: false) }
         case .start:
@@ -363,7 +376,7 @@ final class ShellModel {
 
     var allowsSwitch: Bool {
         AttentionGuard(
-            hasDraft: !(tab?.input.text.isEmpty ?? true) || bar.isOpen,
+            hasDraft: !(input?.text.isEmpty ?? true) || bar.isOpen,
             isSelectingText: stage?.isSelectingTranscript ?? false,
             isScrolledBack: view == .chat && chat?.isScrolledBack == true
         ).allowsSwitch
@@ -399,7 +412,8 @@ final class ShellModel {
     }
 
     func showFullChat(from origin: ActionOrigin) {
-        guard chats != nil, chat != nil, view == .page, !isInSplit else { return }
+        guard canShowFullChat else { return }
+        guard panel == .page, !isShowingTask else { return openInFull(from: origin) }
         move(to: .chat, .page, from: origin)
         stage?.focusInput(selectingAll: false)
     }
@@ -410,8 +424,12 @@ final class ShellModel {
     }
 
     /// Brings back an earlier chat, in this tab or in the one that still has it.
-    func openChat(_ id: ChatID, from origin: ActionOrigin) {
+    /// - Parameter here: It goes on with the page in view. Otherwise a page of the person stays as it is, and the chat
+    ///   only comes beside it.
+    func openChat(_ id: ChatID, here: Bool = false, from origin: ActionOrigin) {
         guard let chats, let tab else { return }
+        if view == .page, !here { return openTask(id, from: origin) }
+        if isListOpen { panel = .page }
         if let other = store.tabs.tabs.first(where: { chats.owners[$0.id] == id }) {
             return store.select(other.id, from: origin)
         }
@@ -426,7 +444,7 @@ final class ShellModel {
         chats.core?.open(id)
         tab.input.clear()
         chats.returnUnsent(of: id, to: tab.input)
-        if view == .start { beginChat(in: tab) }
+        if view == .start { beginChat(in: tab) } else { stage?.arrange(motion.layerSpring(.slide, from: origin)) }
         stage?.focusInput(selectingAll: false)
     }
 
@@ -465,8 +483,9 @@ final class ShellModel {
         guard let chats, let tab else { return }
         switch view {
         case .page:
-            chats.detach(tab.id)
-            if !tab.isPanelOpen { toggleAssistant(from: .keyboard) }
+            if isShowingTask { showOwnPage(keepsPanel: false, from: .keyboard) }
+            if view == .page, let id = store.activeID { chats.release(id) }
+            showPagePanel(from: .keyboard)
         case .chat where !tab.place.isFromChat: chats.detach(tab.id)
         case .start, .chat: store.openNewTab(from: .keyboard)
         }
@@ -482,7 +501,7 @@ final class ShellModel {
 
     /// Where Enter goes from the new tab right now. Nil while there is nothing to send.
     var inputDestination: Destination? {
-        guard let input = tab?.input else { return nil }
+        guard let input else { return nil }
         // Files can be sent without a word.
         if input.text.isEmpty, !input.drafts.isEmpty { return .ask("") }
         // Tabs and files go to AI only, so with one of them Return always asks.
@@ -507,7 +526,7 @@ final class ShellModel {
             if let row = tab.input.row, rows.indices.contains(row) { return run(rows[row].action, from: .keyboard) }
             if let destination = inputDestination { go(to: destination, from: .keyboard) }
         } else {
-            ask(tab.input.text)
+            ask(input?.text ?? "")
         }
     }
 
@@ -518,18 +537,19 @@ final class ShellModel {
         on sites: [String] = []
     ) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let chats, let tab, !text.isEmpty || !tab.input.drafts.isEmpty || !drafts.isEmpty else { return }
+        guard let chats, let tab, let input, !text.isEmpty || !input.drafts.isEmpty || !drafts.isEmpty else { return }
         picker.close()
-        var picked = Set(tab.input.sharedTabs + tabs)
-        if view == .page, includesPage, tab.input.includesPage, chats.core != nil { picked.insert(tab.id) }
-        var question = Question(text: text, tabs: store.tabs.tabs.map(\.id).filter(picked.contains), waits: waits)
-        question.drafts = tab.input.drafts + drafts
-        question.ai = tab.input.ai
-        question.mode = tab.input.mode
-        question.fullAccess = tab.input.fullAccessSites
-        question.connectors = tab.input.connectors
+        var picked = Set(input.sharedTabs + tabs)
+        if view == .page, includesPage, input.includesPage, chats.core != nil { picked.insert(tab.id) }
+        var question = Question(text: text, tabs: store.tabs.all.map(\.id).filter(picked.contains), waits: waits)
+        question.drafts = input.drafts + drafts
+        question.ai = input.ai
+        question.mode = input.mode
+        question.fullAccess = input.fullAccessSites
+        question.connectors = input.connectors
         question.sites = sites
-        tab.input.clear()
+        input.clear()
+        if view == .page, panel != .page { return askTask(question) }
         if view == .start {
             chats.detach(tab.id)
             chats.ask(question, in: tab.id)
@@ -542,6 +562,7 @@ final class ShellModel {
     /// Escape steps back one thing at a time.
     func escapeInput() {
         guard let tab else { return }
+        if isListOpen { return closeList(from: .keyboard) }
         if let chat, chat.isRunning, view != .start { return stopAnswer() }
         switch view {
         case .start:
@@ -670,7 +691,7 @@ final class ShellModel {
         case .open(let url), .search(_, let url): load(url, from: origin)
         case .ask(let question):
             closeBar(from: origin)
-            if view == .page, tab?.isPanelOpen == false { toggleAssistant(from: .pointer) }
+            if view == .page { showPagePanel(from: .pointer) }
             ask(question)
         }
     }
@@ -755,7 +776,7 @@ final class ShellModel {
         case .forward: canGoForward
         case .reopenTab: store.tabs.canReopen
         case .toggleSidebar: look.tabs == .vertical
-        case .toggleFullChat: view == .chat ? tab?.page != nil : view == .page && chat != nil && !isInSplit
+        case .toggleFullChat: view == .chat ? tab?.page != nil : canShowFullChat
         case .stopAnswer: chat?.isRunning == true
         case .showRoutines, .newRoutine: hasRoutines
         case .routineFromChat: hasRoutines && canMakeRoutineOfChat
@@ -787,8 +808,10 @@ final class ShellModel {
         case .narrowSidebar: look.tabs == .vertical && isSidebarOpen && look.sidebarWidth > ShellLayout.sidebarWidths.lowerBound
         case .closeWindow, .toggleFullScreen, .showBookmarks, .showHistory, .showDownloads, .clearData, .importData, .newTab,
             .openAddress, .openCommands, .focusTabs, .toggleTabLayout, .toggleTabSize, .settings, .setup,
-            .toggleAssistant, .newChat:
+            .toggleAssistant, .showTasks, .newChat:
             true
+        case .widenPanel: hasPanel && look.panelWidth < ShellLayout.assistantWidths.upperBound
+        case .narrowPanel: hasPanel && look.panelWidth > ShellLayout.assistantWidths.lowerBound
         }
     }
 
@@ -848,6 +871,9 @@ final class ShellModel {
         case .settings: openSettings()
         case .setup: openSetup()
         case .toggleAssistant: toggleAssistant(from: origin)
+        case .showTasks: toggleList(from: origin)
+        case .widenPanel: stepPanel(by: 40)
+        case .narrowPanel: stepPanel(by: -40)
         case .toggleFullChat: view == .chat ? showPage(from: origin) : showFullChat(from: origin)
         case .find: openFind()
         case .findNext: findNext(forward: true)

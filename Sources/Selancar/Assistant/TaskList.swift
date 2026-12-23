@@ -1,0 +1,349 @@
+import AppKit
+import SelancarCore
+import SwiftUI
+
+/// The list of all tasks and past chats, in the place of the panel. Like the chat it is one surface, so it moves the same
+/// way, and between the two only their words change.
+final class TaskListSurface: SurfaceView {
+    private let shell: ShellModel
+    private let content: HostView<AnyView>
+    let rows = TaskRows()
+
+    init(shell: ShellModel, chats: ChatController) {
+        self.shell = shell
+        content = .of(TaskList(shell: shell, chats: chats, rows: rows), shell.motion)
+        super.init(fill: Theme.panel, border: Theme.hairline, radius: Theme.sidebarRadius, clips: true)
+        addSubview(content)
+        isHidden = true
+        setAccessibilityIdentifier(AIMark.prefix + "tasks")
+        setAccessibilityElement(true)
+        setAccessibilityEnabled(true)
+        setAccessibilityRole(.group)
+        setAccessibilityLabel("All tasks")
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    override func accessibilityChildren() -> [Any]? { NSAccessibility.unignoredChildren(from: [content]) }
+
+    /// - Parameter trades: The chat was in this place before, or is there next.
+    func arrange(_ layout: ShellLayout, from old: ShellLayout, trades: Bool, with spring: LayerSpring?, motion: MotionSettings) {
+        let slides = motion.effects != .reduced, isShown = layout.isListOpen
+        if trades {
+            // The same surface to the eye. It is there at once, and what is on it comes in from the side it belongs to.
+            move(to: layout.list(), with: nil)
+            alphaValue = 1
+            isHidden = !isShown
+            if isShown, let spring {
+                content.fadeIn(over: MotionToken.fade)
+                if slides { content.come(from: -24, with: spring) }
+            }
+        } else {
+            if isShown { isHidden = false }
+            move(to: layout.list(slidesOut: slides), with: spring)
+            fade(to: slides || isShown ? 1 : 0, over: spring == nil ? nil : MotionToken.fade)
+        }
+        content.move(to: CGRect(origin: .zero, size: layout.list().size), with: nil)
+    }
+
+    /// The row under a point of the window, for what is held over it.
+    func task(at point: CGPoint) -> ChatID? {
+        guard !isHidden, frame.contains(point) else { return nil }
+        let inside = CGPoint(x: point.x - frame.minX, y: point.y - frame.minY)
+        return rows.frames.first { $0.value.contains(inside) }?.key
+    }
+
+    func focus() {
+        func find(_ view: NSView) -> NSTextField? { (view as? NSTextField) ?? view.subviews.lazy.compactMap(find).first }
+        layoutSubtreeIfNeeded()
+        if let field = find(content) { window?.makeFirstResponder(field) }
+    }
+}
+
+/// Where the rows are, for what is held over them and for the live picture beside them.
+@Observable
+final class TaskRows {
+    @ObservationIgnored var frames: [ChatID: CGRect] = [:]
+    /// A tab is held over it.
+    var aimedAt: ChatID?
+    /// The pointer rests on it.
+    var hovered: ChatID?
+    /// Escape ended the drag that began here. What the hand still does means nothing.
+    @ObservationIgnored var cancelled: CGPoint?
+}
+
+struct TaskList: View {
+    let shell: ShellModel
+    let chats: ChatController
+    let rows: TaskRows
+    @Environment(MotionSettings.self) private var motion
+    @FocusState private var isSearching: Bool
+    @State private var held: Held?
+    @State private var deleted: TaskItem?
+
+    private struct Held {
+        var id: ChatID
+        /// From where the row lies now.
+        var offset: CGFloat
+        /// How far it was moved in the list already.
+        var moved: CGFloat = 0
+        var before: [ChatID]
+    }
+
+    private var board: TaskBoard { TaskBoard(chats.tasks, order: chats.taskOrder, query: shell.taskSearch.query) }
+
+    var body: some View {
+        let _ = WorkCount.built("TaskList")
+        let board = board, search = shell.taskSearch
+        VStack(alignment: .leading, spacing: 0) {
+            Text("All tasks").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.leading, 16).frame(height: ShellLayout.chatHeader)
+            field(board, search).padding(.horizontal, 10).padding(.bottom, 8)
+            if board.items.isEmpty {
+                Text(search.query.isEmpty ? "What you ask AI is listed here." : "Nothing found")
+                    .font(.system(size: 13)).foregroundStyle(Theme.quiet).padding(.horizontal, 16).padding(.top, 8)
+                Spacer(minLength: 0)
+            } else {
+                list(board, search)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .coordinateSpace(.named("tasks"))
+        .confirmationDialog(
+            "Delete this chat?", isPresented: Binding(get: { deleted != nil }, set: { if !$0 { deleted = nil } }),
+            presenting: deleted
+        ) { item in
+            Button("Delete Chat", role: .destructive) { shell.deleteChat(item.id) }
+        } message: { _ in
+            Text("Its tabs stay open. This cannot be undone.")
+        }
+    }
+
+    private func field(_ board: TaskBoard, _ search: TaskSearch) -> some View {
+        HStack(spacing: 7) {
+            Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
+                .accessibilityHidden(true)
+            PromptField("Search tasks", text: Bindable(search).query, prompt: "Search tasks")
+                .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.ink)
+                .autocorrectionDisabled()
+                .focused($isSearching)
+                .onChange(of: search.query) { search.selection = search.query.isEmpty ? nil : self.board.items.first?.id }
+                .onSubmit { if let id = search.selection { shell.openChat(id, from: .keyboard) } }
+                .onKeyPress(keys: [.downArrow, .upArrow]) { press in
+                    let step = press.key == .downArrow ? 1 : -1
+                    if press.modifiers.contains(.option), let id = search.selection {
+                        shell.moveTask(id, by: step)
+                    } else {
+                        select(step, in: board)
+                    }
+                    return .handled
+                }
+                .onExitCommand {
+                    if search.query.isEmpty { shell.closeList(from: .keyboard) } else { search.query = "" }
+                }
+        }
+        .padding(.horizontal, 9).frame(height: 30)
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.field))
+        .overlay {
+            if DisplayNeeds.shared.increasesContrast {
+                RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Theme.strongEdge)
+            }
+        }
+    }
+
+    private func select(_ step: Int, in board: TaskBoard) {
+        let ids = board.items.map(\.id), search = shell.taskSearch
+        guard !ids.isEmpty else { return }
+        let now = search.selection.flatMap(ids.firstIndex)
+        search.selection = ids[now.map { min(max($0 + step, 0), ids.count - 1) } ?? (step > 0 ? 0 : ids.count - 1)]
+        guard let id = search.selection, let item = board.items.first(where: { $0.id == id }) else { return }
+        shell.announce("\(item.title), \(item.state.words)")
+    }
+
+    private func list(_ board: TaskBoard, _ search: TaskSearch) -> some View {
+        ScrollViewReader { scroll in
+            ScrollView(.vertical) {
+                LazyVStack(alignment: .leading, spacing: 1) {
+                    ForEach(board.parts) { part in
+                        Text(part.section.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.quiet)
+                            .accessibilityAddTraits(.isHeader)
+                            .padding(.horizontal, 10).padding(.top, 8).frame(height: 32, alignment: .bottomLeading)
+                            .padding(.bottom, 3)
+                        ForEach(part.items) { item in
+                            row(item, in: board).id(item.id)
+                        }
+                    }
+                }
+                .padding(.horizontal, 6)
+                .padding(.bottom, shell.view == .page ? shell.inputHeight + 24 : 10)
+                .animation(motion.move(.entry), value: board.items.map(\.id))
+            }
+            .onChange(of: search.selection) { if let id = search.selection { scroll.scrollTo(id) } }
+        }
+    }
+
+    private func row(_ item: TaskItem, in board: TaskBoard) -> some View {
+        TaskRow(
+            item: item, model: chats.models[item.id], isSelected: shell.taskSearch.selection == item.id,
+            isAimedAt: rows.aimedAt == item.id
+        ) {
+            shell.openChat(item.id, from: .pointer)
+        }
+        .onHover { isOver in
+            if isOver { rows.hovered = item.id } else if rows.hovered == item.id { rows.hovered = nil }
+            // A pointer that only passes by shows nothing.
+            Task {
+                try? await Task.sleep(for: .milliseconds(rows.hovered == nil ? 80 : 260))
+                if shell.hoveredTask != rows.hovered { shell.hoveredTask = rows.hovered }
+            }
+        }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("tasks")) } action: { rows.frames[item.id] = $0 }
+        .onDisappear { rows.frames[item.id] = nil }
+        .offset(y: held?.id == item.id ? held!.offset : 0)
+        .zIndex(held?.id == item.id ? 1 : 0)
+        .gesture(drag(item), including: item.state.isRunning ? .all : .subviews)
+        .contextMenu { menu(item, board) }
+        .accessibilityActions { menu(item, board) }
+    }
+
+    @ViewBuilder private func menu(_ item: TaskItem, _ board: TaskBoard) -> some View {
+        Button("Open") { shell.openChat(item.id, from: .pointer) }
+        if item.state.isRunning {
+            Button("Stop") { chats.stop(item.id) }
+            if board.order(moving: item.id, by: -1) != nil { Button("Move Up") { shell.moveTask(item.id, by: -1) } }
+            if board.order(moving: item.id, by: 1) != nil { Button("Move Down") { shell.moveTask(item.id, by: 1) } }
+        }
+        if let id = shell.store.activeID, shell.isPage(id), shell.canGive([id], to: item.id) {
+            Button("Add Page in View") { shell.give([id], to: item.id) }
+        }
+        Divider()
+        Button("Delete Chat…", role: .destructive) { deleted = item }
+    }
+
+    /// Running tasks change their order under the hand. Escape puts them back.
+    private func drag(_ item: TaskItem) -> some Gesture {
+        DragGesture(minimumDistance: 5, coordinateSpace: .named("tasks"))
+            .onChanged { value in
+                if held == nil {
+                    guard rows.cancelled != value.startLocation else { return }
+                    held = Held(id: item.id, offset: 0, before: chats.taskOrder)
+                    shell.cancelHold = {
+                        rows.cancelled = value.startLocation
+                        withAnimation(motion.move(.drop)) {
+                            if let held { chats.taskOrder = held.before }
+                            held = nil
+                        }
+                        shell.cancelHold = nil
+                    }
+                }
+                guard var now = held, now.id == item.id else { return }
+                let board = board, step = TaskRow.height + 1
+                now.offset = value.translation.height - now.moved
+                if abs(now.offset) > step * 0.6, let next = board.order(moving: item.id, by: now.offset > 0 ? 1 : -1) {
+                    now.moved += now.offset > 0 ? step : -step
+                    now.offset = value.translation.height - now.moved
+                    withAnimation(motion.move(.neighbors)) { chats.taskOrder = next }
+                }
+                held = now
+            }
+            .onEnded { _ in
+                shell.cancelHold = nil
+                withAnimation(motion.move(.drop)) { held = nil }
+            }
+    }
+}
+
+extension TaskBoard.Section {
+    fileprivate var title: String {
+        switch self {
+        case .needsAnswer: "Needs you"
+        case .working: "Working"
+        case .past: "Earlier"
+        }
+    }
+}
+
+extension TaskItem.State {
+    var words: String {
+        switch self {
+        case .needsAnswer: "needs your answer"
+        case .working: "working"
+        case .paused: "paused"
+        case .news: "done, not opened yet"
+        case .past: "done"
+        }
+    }
+}
+
+private struct TaskRow: View {
+    static let height: CGFloat = 46
+    let item: TaskItem
+    let model: ChatModel?
+    let isSelected: Bool
+    let isAimedAt: Bool
+    let action: () -> Void
+    @State private var isHovering = false
+
+    private var height: CGFloat { item.state.isRunning ? Self.height : 34 }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        Button(action: action) {
+            HStack(spacing: 10) {
+                mark.frame(width: 18)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(item.title).font(.system(size: 13, weight: item.state == .past ? .regular : .medium))
+                        .foregroundStyle(Theme.ink).lineLimit(1)
+                    if item.state.isRunning {
+                        Text(step).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+                if !item.state.isRunning {
+                    Text(age).font(.system(size: 12)).monospacedDigit().foregroundStyle(Theme.quiet).fixedSize()
+                }
+            }
+            .padding(.horizontal, 10).frame(height: height)
+            .background(
+                shape.fill(isAimedAt ? Theme.accent.opacity(0.14) : isSelected ? Theme.selected : isHovering ? Theme.hover : .clear)
+            )
+            .overlay { if isAimedAt { shape.strokeBorder(Theme.accent.opacity(0.5)) } }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(scale: 0.985))
+        .onHover { isHovering = $0 }
+        .accessibilityLabel(item.title)
+        .accessibilityValue(item.state.isRunning ? "\(item.state.words). \(step)" : "\(item.state.words), \(age)")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    @ViewBuilder private var mark: some View {
+        switch item.state {
+        case .needsAnswer: AgentMarkView(mark: .needsAnswer, size: 11)
+        case .working: AgentMarkView(mark: .working, size: 15)
+        case .paused: AgentMarkView(mark: .paused, size: 15)
+        case .news: Circle().fill(Theme.accent).frame(width: 7, height: 7)
+        case .past: Image(systemName: "bubble.left").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
+        }
+    }
+
+    private var step: String {
+        switch item.state {
+        case .needsAnswer: "Waits for your answer"
+        case .paused: "Paused. You’re in control"
+        default: model?.status ?? "Working in the background"
+        }
+    }
+
+    private var age: String {
+        let seconds = Date.now.timeIntervalSince(item.updatedAt)
+        return switch seconds {
+        case ..<60: "now"
+        case ..<3600: "\(Int(seconds / 60)) min"
+        case ..<86400: "\(Int(seconds / 3600)) h"
+        case ..<(86400 * 7): "\(Int(seconds / 86400)) d"
+        default: item.updatedAt.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "en")))
+        }
+    }
+}

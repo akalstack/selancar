@@ -101,7 +101,7 @@ extension ShellModel {
     /// The tabs lie in the input, and the question is still to be typed.
     func askAbout(_ ids: [TabID]) {
         guard chats != nil else { return }
-        if view == .page, tab?.isPanelOpen == false { toggleAssistant(from: .pointer) }
+        if view == .page, !isAssistantOpen { showPagePanel(from: .pointer) }
         for id in ids where !isShared(id) { toggleShared(id) }
         stage?.focusInput(selectingAll: false)
     }

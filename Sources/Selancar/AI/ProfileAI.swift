@@ -88,6 +88,8 @@ final class ProfileAI {
         members.removeAll { $0.shell == nil || $0.shell === shell }
         guard let chats else { return }
         center?.hands.move(from: shell, to: nil)
+        for chat in center?.hands.tasks(only: shell) ?? [] { if let id = chats.core?.app(chat) { chats.stop(id) } }
+        if keepsUnsent { for (id, input) in shell.taskInputs { chats.keepUnsent(input, of: id) } }
         for (id, model) in shell.store.models {
             if keepsUnsent { chats.keepUnsent(model) }
             chats.core?.didClose(id)

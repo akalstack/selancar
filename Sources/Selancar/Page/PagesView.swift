@@ -31,11 +31,47 @@ final class PagesView: NSView {
         return hit === self || hit === landing ? nil : hit
     }
 
+    // MARK: From the live picture
+
+    /// The person's own page, while AI's page grows over it.
+    private var below: PageHostView?
+
+    /// The page in view comes out of its small picture. It has its size already, and the one that was here stays below it
+    /// until it has arrived.
+    func arrange(_ layout: ShellLayout, growing start: CGRect, with spring: LayerSpring) {
+        guard let id = shell.store.activeID, shell.splitInView(in: layout.page.size) == nil,
+            let old = hosts.first(where: { !$0.isHidden && $0.pane.tab != id })
+        else { return arrange(layout, .none) }
+        area = layout.page
+        split = nil
+        let host =
+            hosts.first { $0 !== old }
+            ?? {
+                let host = PageHostView(shell: shell)
+                hosts.append(host)
+                return host
+            }()
+        for other in hosts where other !== host && other !== old { other.leave() }
+        addSubview(host, positioned: .above, relativeTo: old)
+        host.claim(id)
+        host.isHeld = false
+        host.arrange(
+            tab: id, page: shell.tab?.page, frame: area, rest: layout.pageRest, isHidden: false, .none)
+        host.setPart(ofSplit: false, isActive: false, isMoving: false)
+        host.stopMoving()
+        host.grow(from: start, radius: LivePicture.radius, with: spring)
+        below = old
+        arrangeDividers(nil, .none)
+        // It begins over the panel.
+        layer?.zPosition = 1
+    }
+
     // MARK: Arranging
 
     /// - Parameter preview: How it would be after letting go.
     func arrange(_ layout: ShellLayout, preview: SplitPreview? = nil, _ movement: PageHostView.Movement) {
         let store = shell.store
+        if movement.spring == nil { layer?.zPosition = 0 }
         area = layout.page
         split = layout.view == .page ? preview?.layout ?? shell.splitInView(in: area.size) : nil
 
@@ -48,7 +84,7 @@ final class PagesView: NSView {
                 offset: layout.view == .chat ? -layout.pageRest.width : 0, isHidden: layout.view == .start, movement)
             host.setPart(ofSplit: false, isActive: false, isMoving: movement.spring != nil)
             host.isHeld = false
-            for other in hosts where other !== host { other.leave() }
+            for other in hosts where other !== host && (other !== below || movement.spring == nil) { other.leave() }
             return arrangeDividers(nil, movement)
         }
 
@@ -91,6 +127,9 @@ final class PagesView: NSView {
     }
 
     func rest() {
+        layer?.zPosition = 0
+        if let below, below.pane.tab != shell.store.activeID { below.leave() }
+        below = nil
         for host in hosts where !host.isHidden { host.rest() }
         // Out of sight, unless AI is working on it.
         if shell.view == .chat, shell.chat?.isRunning != true { for host in hosts { host.isHidden = true } }
