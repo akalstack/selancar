@@ -77,6 +77,15 @@ Decided on 2026-12-23. The person chooses it during setup, and nothing is chosen
 - The light is still when the window is not in front, on battery saving and with Reduce Motion.
 - Clickable sketch: version C in `design/home/preview.html`. The other two were not chosen.
 
+**Make it your own**, decided on 2026-12-23
+- A quiet **Customize** button in the corner opens a panel on the right. Every change shows at once on the real new tab behind it, with **Undo** and **Back to the Original**.
+- **Background:** the quiet glow (default), plain, one of a small set of calm backgrounds made for Selancar, or the person's own picture.
+- **An own picture** is copied into the profile and stays on this Mac. It can be moved and made larger to fit. Selancar darkens or lightens it just enough, so text always keeps its contrast, and offers a theme in its colors.
+- **Parts:** logo, greeting, suggestions and the row of sites can each be shown or hidden. The greeting can use the person's name or their own words. The input always stays.
+- **Sites:** the pinned Apps, sites chosen by hand, or the ones visited most. Add, rename, sort by dragging and remove.
+- Each profile has its own. A private window always has its own plain look.
+- Still no news and no ads, and nothing is loaded from the internet for it. Ready within 100 ms with every background.
+
 ### Selecting several tabs
 Works the same as selecting files in Finder, in both tab layouts.
 
@@ -156,7 +165,7 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 | Tabs | Vertical in the sidebar (default) or horizontal on top |
 | Sidebar | Left or right, resizable, or hidden until the pointer reaches the edge |
 | Tab size | Comfortable or compact |
-| Theme | Light, dark or automatic, with a color for each profile |
+| Theme | Light, dark or automatic, a ready theme or one from your own color, for each profile (section 4, "Themes") |
 | Toolbar | Choose which buttons show |
 | Shortcuts | Change any shortcut |
 | Motion | Full, lighter or reduced |
@@ -276,6 +285,7 @@ The chat reads as an answer first. The steps behind it stay out of the way until
 
 **One status line**
 - Thinking, reading, acting and writing use the same line in the same place. The words change; the line never disappears and comes back.
+- **Its place is fixed, just above the input,** and not in the text. It does not travel with the answer. The live picture of a task sits above it.
 - The logo's two drops circle beside it while AI works, and settle into the S when it is done.
 - It says what is really happening, such as "Reading 3 pages". After 10 seconds it also shows the time. No invented percentages.
 
@@ -297,11 +307,17 @@ The chat reads as an answer first. The steps behind it stay out of the way until
 - Important actions that were done: bought, sent, posted, submitted, deleted, downloaded
 - A problem that changed or stopped the result. A step that failed and then worked stays quietly inside its group.
 
+**A calm answer**, decided by the owner on 2026-12-23. What is being read never moves by itself.
+- **One movement at the start:** after sending, the question glides near the top once, with free space below it. The answer fills that space downward from a fixed first line.
+- **No scrolling by itself.** When the text goes past the bottom, a small arrow button appears. After pressing it, the view keeps up with the newest text, in calm steps of about half a page and never line by line, until the person scrolls.
+- **Steps fold before the answer begins,** and never above a text that is being read. When something above must change its height, the lines in view stay where they are.
+- **A quiet end:** the place for the copy button and other ways on is kept from the start, so they only fade in. The free space stays until the next message.
+- **A question or approval** that is out of view shows as **Needs you** in the status line, and a click goes there. When the person is at the newest text, it comes into view once.
+
 **Text appearing**
-- New words fade in softly in small groups, at an even pace, even when they arrive in bursts. No letter-by-letter typing.
+- New text fades in softly line by line, at an even pace, even when it arrives in bursts. No letter-by-letter typing.
 - The text on screen is never more than 0.3 seconds behind what has arrived, and all of it shows at once when the answer is complete.
 - Only the opacity of new words changes. Lines already shown never move, and unfinished formatting is never shown as raw symbols. Tables and code appear row by row.
-- The view stays at the newest text only if the person is already at the bottom. Otherwise a small button offers to go there.
 - Text can be selected and copied while it is still being written.
 - With Reduce Motion, text appears without fading. A chat that is out of view does no animation and is up to date when opened.
 
@@ -668,7 +684,7 @@ Decided on 2026-12-23 for version 1. Work and personal use stay apart for AI as 
 2. **Import:** choose a browser and what to bring (below).
 3. **AI:** **All AI features**, **Choose what I want** or **No AI**. A small picture of the window changes with the choice, so the AI button visibly comes and goes.
 4. **Search:** choose the search engine. None is selected at first, and this is the one step that needs an answer.
-5. **Look:** vertical or horizontal tabs, and light, dark or automatic.
+5. **Look:** vertical or horizontal tabs, light, dark or automatic, and a theme.
 6. **Ready:** the setup screen opens into the real window, ending on the new tab input.
 
 - One choice per screen, under a minute in total. Every step except Search can be skipped, and clicking ahead never waits for an animation. Leaving setup early goes to Search first, then opens the window.
@@ -769,7 +785,7 @@ This is the main thing that should make Selancar feel special.
 | Focus the address bar | It expands into the command bar |
 | Drag a tab | It follows the pointer exactly and keeps its speed when released |
 | AI is working | The two drops circle beside one status line that changes in place, then settle into the S |
-| AI is answering | New words fade in at an even pace, and nothing already on screen moves |
+| AI is answering | The question glides near the top once. Then new lines fade in below it at an even pace, and nothing already on screen moves |
 | Open a group of steps | The list appears at its full height with a short fade, so text does not slide around |
 | Watching the AI | The view glides to the AI's tab and scrolls with it, and stops at once when the person scrolls |
 | A task starts, ends or needs an answer | The AI button changes in place. The number and **Needs you** slide out beside the drops, and nothing else moves |
@@ -784,6 +800,40 @@ This is the main thing that should make Selancar feel special.
 | Buy card | It grows from the chat's line, and folds into what was bought and the total |
 | Sign in for AI | The filled field gets a short soft highlight |
 | AI is browsing | Its own pointer glides to each target, and the target highlights before the click |
+
+**Switching**, decided on 2026-12-23 after the owner saw odd movement between a page, a task's tab and its chat.
+
+Going to something that is already open is not opening it. It shows at once, finished, the way it was left. Only the highlight in the tab list glides.
+
+| From and to | What happens |
+|---|---|
+| Tab to tab, both with the same chat beside them | Only the page changes. The chat is not touched: same place, same scroll position, no fade |
+| Tab to tab, each with its own chat | Page and chat change together in one step. The panel itself does not move |
+| A tab with the panel to one without, and back | The panel is there or not, in the same step as the page. It does not slide |
+| A page with its chat to the chat in full, by choosing a tab | At once, at the same place in the chat |
+| The same by the button that makes the chat larger or smaller | The chat moves as one thing from its place to the new one. The text is laid out once, and the line being read stays in view |
+| The person opens or closes the panel | It slides, like the sidebar |
+| Window to window, or back from another app | Nothing moves |
+
+- **One step:** page, chat, address bar, tab list and input never change one after the other, and no old or empty content flashes in between.
+- **Fast switching** through many tabs shows only the last one. Nothing queues up.
+- What was typed, selected or scrolled stays with its tab and chat.
+
+**The page changes its width**, decided on 2026-12-23
+
+When the sidebar or the AI panel opens or closes, a split view changes, or the tabs move to the top, the page changes its size with that movement and not before or after it.
+
+- **One movement:** the page's edge and the panel's edge travel together, without a gap. During the same time the page as it was blends into the page as it will be. Nothing jumps at the start or at the end.
+- **The page is laid out once,** in the background, at its new size. The blend begins when that is ready. A slow page keeps its old look and blends a little later, but never jumps.
+- **What is being read stays in view:** the same paragraph is at the same height afterwards, also when the lines wrap differently.
+- **The same both ways,** opening and closing, and it can turn around halfway.
+- **From the keyboard** it is the same movement, only quicker.
+- **Dragging an edge or the window** follows the hand directly, without a blend. Video and games keep playing.
+- Choosing another tab is switching and has no such movement. Reduce Motion only fades.
+
+**Small windows and menus**
+- They open at the size of their content, up to most of the window, and then scroll. Text is never cut through the middle, and a soft edge shows that there is more.
+- Nothing shines through or shows below the input, and no button covers words that are being read.
 
 **Rules**
 - Every animation can be interrupted and reversed from where it is.
@@ -801,6 +851,21 @@ A short recording of the Duet animations you like will guide the final feel.
 - **Light:** almost white, with a clear blue accent.
 - Text has at least 4.5:1 contrast on every background, also over the moving one.
 - **Logo:** it has depth. Each drop goes from deep to bright. Chosen by the owner on 2026-12-22.
+
+### Themes
+Decided on 2026-12-23. A theme always has a light and a dark side that belong together, so changing between them never needs another choice.
+
+- **Light, dark or automatic** is one choice, the theme is another.
+- **Ready themes:** Selancar (navy, the default), Graphite, Teal, Forest, Sand, Copper, Rose and Violet. Few, and each one made and looked at by hand in both sides.
+- **Your color:** pick any color, and Selancar makes a whole theme from it, light and dark. A color that would be hard to read is moved to the nearest one that works, and the panel says so.
+- **The same rules for all of them:** the dark side stays near black, with the color only as light, selection and highlight. The light side stays almost white. No large colored areas. A slider **Color** goes from hardly any to clear, within those rules.
+- **What changes:** window, sidebar, tabs, bars, chat, the light on the new tab, and Settings. **What never does:** the meaning of warnings, the look of approval cards that says they come from Selancar, group colors, the app icon and websites. Websites only learn whether it is light or dark.
+- **For each profile.** A profile with a theme of its own needs no extra tint. The others keep the light tint in their color.
+- **Where:** the look step in setup, **Customize** on the new tab, Settings, the command bar, or by asking AI, which can be undone.
+- **Changing it** is a short fade of the whole window at once. Nothing is laid out again.
+- Text keeps 4.5:1 in every theme, and Increase Contrast, Reduce Transparency and Differentiate Without Color work in all of them. A private window has one dark look of its own.
+
+**Later:** sharing a theme as a file, themes from the Chrome Web Store, and different themes for light and dark.
 
 ### Look: macOS glass
 - **App icon:** a layered macOS icon that uses the system's glass, and stays recognisable in default, dark, clear and tinted looks. Older macOS versions get a normal icon.
@@ -1011,11 +1076,34 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 ### Stage 4H: Tasks on the right, and a softer light theme
 - The AI button that shows running tasks, and the panel with the list and the chats
 - Sent messages and chosen answers that move into the chat
+- An answer that stays in place while it is written, with the status line fixed above the input
 - A task's chat with a live picture that grows into the page, its tabs, dragging a tab to AI and back, and AI's tabs muted from the start
 - The sidebar edge and the address bar in the light theme
 - Switching profiles in the same window, by swipe, shortcut or letter, with the tint, the dot, and opening links and sites in another profile
 
-**Pass when:** the button and the list are right with no task, one and ten tasks, also with several windows and profiles, with tabs on top and with a hidden sidebar, the tab list never changes because of a task, every drag can be canceled and also done by keyboard, no tab AI opened is missing from its task, an answer moves into the chat as one thing, the live picture adds no measurable load while hidden and opens the right page, no tab opened by AI makes a sound by itself, and pictures before and after show a softer light theme with text still at 4.5:1 and Increase Contrast still clear. Switching profiles keeps every tab, typed text and running task as it was, a shortcut shows the other profile within 100 ms, a swipe can turn back at any point, no cookie, chat or history crosses over, and no page or AI can open something in another profile by itself.
+**Pass when:** the button and the list are right with no task, one and ten tasks, also with several windows and profiles, with tabs on top and with a hidden sidebar, the tab list never changes because of a task, every drag can be canceled and also done by keyboard, no tab AI opened is missing from its task, an answer moves into the chat as one thing, while AI writes no line already shown moves by even a point, from the first word to the copy button, also with steps, tables, code and a narrow panel, the live picture adds no measurable load while hidden and opens the right page, no tab opened by AI makes a sound by itself, and pictures before and after show a softer light theme with text still at 4.5:1 and Increase Contrast still clear. Switching profiles keeps every tab, typed text and running task as it was, a shortcut shows the other profile within 100 ms, a swipe can turn back at any point, no cookie, chat or history crosses over, and no page or AI can open something in another profile by itself.
+
+### Stage 4N: Switching, and nothing cut off
+Starts after Stage 4H, and before new surfaces are added in Stage 4I where possible.
+
+- Every switch in the table of section 4, looked at in films and fixed
+- A page that changes its width together with the panel, the sidebar and a split view
+- Every small window, menu and list looked at with short, long and very long content
+
+**Pass when:** each switch is right from the first frame in recorded films, by click, keyboard and AI, with tabs in the sidebar and on top, in one and two windows, also when done ten times quickly; the same chat does not move by a point between two tabs that share it; no frame shows a jump, a gap or an empty strip while a page changes its width, on light and heavy pages and also on a busy Mac; and no text is cut or covered at 760 by 480 points, at a large size, and with long names in English and Indonesian.
+
+### Stage 4P: Themes and your own new tab
+Starts after Stage 4H, which makes the light theme softer.
+
+- Ready themes and the theme from an own color, for each profile
+- **Customize** on the new tab, with backgrounds, an own picture, parts and sites
+
+**Pass when:** every ready theme and 200 colors chosen by chance keep the contrast on every surface in tests, light and dark, also with Increase Contrast; pictures of all main screens in every theme were looked at; a very bright, dark or colorful picture leaves all text readable; changing a theme drops no frames and leaves no old color behind; and a new tab with a large picture is ready within 100 ms and uses no processor time at rest.
+
+### Stage 4O: Typing without lag
+- Every input measured from the key to the screen, and everything that holds it back moved away from the main thread
+
+**Pass when:** in the release build, 99 of 100 letters show within two frames and none takes longer than 50 ms, in every input, with the amounts named under "Typing" in section 7, and a test fails when work for suggestions returns to the main thread.
 
 ### Stage 4I: Peek, small windows, translation, video and draft preview
 - The five features as in section 2, each with its motion from section 4
@@ -1145,6 +1233,12 @@ Every Mac app draws its windows and handles clicks on one main thread. That is n
 - During an animation, no single piece of our work takes longer than 4 ms, which is half a frame at 120 fps.
 - Calls to Chromium never wait for an answer on the main thread.
 - Updates that arrive quickly, such as loading progress or AI text, are combined to at most one per frame.
+
+**Typing**, decided on 2026-12-23 after the owner felt it lag
+- A typed letter shows in the next frame, in every input: address bar, new tab, chat, lists with search, find and Settings. Nothing else may come before it.
+- Suggestions are searched and sorted in the background and follow when they are ready. A newer letter drops the older search.
+- Until then the old rows stay, so the list does not flash. Return always uses what is in the input at that moment.
+- It holds with 300 tabs, 100,000 pages in history, a loading page and AI at work, and also when the Mac is busy.
 
 **Animation**
 - Large movements (sidebar, AI panel, page, setup) move and fade finished layers. They do not lay out text or web pages again on each frame.

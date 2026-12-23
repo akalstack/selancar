@@ -606,10 +606,10 @@ def run_groups(tests_map, groups, choice, scratch, checks, is_all=False):
             return before + more, took
     build_times = 0.0
     if "rules" in groups and not failed():
-        # Without the app, that is much less to build. "swift test" wants to see all test bundles though, old ones will do,
-        # so a new checkout builds everything once. Older Swift has only one bundle.
-        has_app = os.path.exists(os.path.join(ROOT, ".build/debug/SelancarTests.xctest"))
-        parts = ["--product", "SelancarCoreTests"] if has_app and swift_version()[1] >= (6, 4) else ["--build-tests"]
+        # Without the app, that is much less to build. But `swift test` wants the app's tests to be there too, so the first
+        # time in a new checkout builds everything.
+        has_both = os.path.exists(os.path.join(ROOT, ".build/out/Products/Debug/SelancarTests.xctest"))
+        parts = ["--product", "SelancarCoreTests"] if has_both and swift_version()[1] >= (6, 4) else ["--build-tests"]
         built = build("rules", ["sh", "-c", 'scripts/core.sh --resolve && swift build --disable-keychain "$@"', "sh", *parts], "make test ONLY=rules")
         build_times += built.seconds
         if built.failures:

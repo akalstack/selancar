@@ -11,7 +11,8 @@ if LaunchOptions.usesScratch {
 // so the interface can be worked on without a Chromium build.
 if ChromiumEngine.isBundled, !LaunchOptions.has("--webkit") {
     var delegate: AppDelegate?
-    let code = ChromiumEngine.run(folder: AppFolders.root.appending(path: "Chromium", directoryHint: .isDirectory)) {
+    let folder = AppFolders.root.appending(path: "Chromium", directoryHint: .isDirectory)
+    let code = ChromiumEngine.run(folder: folder, isTest: LaunchOptions.usesPretendKeychain) {
         // Chromium keeps its own app delegate, for links and files from other apps.
         delegate = AppDelegate(engine: $0)
         $0.quitAsked = { delegate?.quit() }
