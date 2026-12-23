@@ -99,4 +99,4 @@ Bug reports and feedback on how the motion feels are welcome. Outside code canno
 
 [GPL-3.0](LICENSE). The code may be copied under that license. The Selancar name may not be used for other products.
 
-The greeting uses [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans), under the [SIL Open Font License](Resources/Fonts/PlusJakartaSans-OFL.txt). Updates use [Sparkle](https://sparkle-project.org), under the MIT license.
+The greeting uses [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans), under the [SIL Open Font License](Resources/Fonts/PlusJakartaSans-OFL.txt). Updates use [Sparkle](https://sparkle-project.org), under the MIT license. How to talk to Apple Passwords was learned from [icloud-passwords-firefox](https://github.com/au2001/icloud-passwords-firefox) (Apache-2.0) and apwlib (MIT); the code is our own.

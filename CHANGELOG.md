@@ -15,6 +15,10 @@ Stage 4L: passwords and extensions, in the version with Chromium.
 
 - Selancar saves passwords, updates them, and offers them under the field. Only on the exact site they were saved for, over https, and never in a field nobody can see
 - Settings > Passwords: look them up with Touch ID, add, change and delete them, and import them from Chrome or a file. Importing again asks which one to keep when two differ
+- Extensions from the Chrome Web Store, with a card that says what each may do. Settings > Extensions turns them on or off, allows them in private windows, shows their keys and removes them. They can have a panel beside the page, and more than six of them fit
+- One place for passwords, chosen in setup or Settings: Selancar, Apple Passwords or Off. After you install a password extension such as Bitwarden, Selancar offers to step back
+- Apple Passwords is built in and says "Not available yet" until Apple allows Selancar to use it
+- AI never sees a filled in password, a page of an extension or the list under a field, and it cannot add or remove extensions
 - Profiles, private windows and several windows run on Chromium too. Before, only the first profile did
 
 Stage 4C: AI in every window and for each profile.

@@ -24,6 +24,9 @@ Things that could not be finished without the owner, another device or a paid ac
 ## Stage 4L
 - [ ] **Ask Apple to add Selancar to the browsers that may use Apple Passwords.** Early, because it only starts to work with a later macOS update. It is a public request in Apple's `password-manager-resources` project on GitHub, with the app's name, `com.akalstack.selancar` and the signing team, and the owner said yes to it on 2026-12-23. It is sent as soon as there is a signed app with Chromium, by the chat that plans Selancar and not by a build thread
 - [ ] Passkeys from Apple Passwords. Apple's form asks for an organization's developer account, and the current certificate is in a person's name
+- [ ] **Apple Passwords with Apple's real program.** Built and tested against a pretend one, because macOS ends the real one until Apple has added Selancar. Until then the choice says "Not available yet", and it starts to work by itself. Then try: the six digits, filling in, a one-time code, saving (Apple's own window should ask), and whether `www.` in front of a site matters to it. How codes and saving look was read from open projects and never seen answered
+- [ ] **Bitwarden with a real vault**, by hand: install it from the Chrome Web Store, sign in, save, fill in, a passkey, and unlock with Touch ID through its desktop app. All but the last was done with a made-up vault on this Mac. Touch ID needs the desktop app with an account, and that app is the owner's. The way it uses, a helper program with the name `com.8bit.bitwarden`, passed with a made-up helper
+- [ ] Import passwords from your real Chrome once. It was only tested with made-up ones
 
 ## Stage 1
 - [ ] Use Selancar as the main browser for one week
@@ -38,9 +41,9 @@ Things that could not be finished without the owner, another device or a paid ac
 - [ ] Listen to the find bar, the Library and the question of a site with VoiceOver
 
 Waits for Chromium, see [the findings](stage-1-findings.md#what-changes-with-chromium):
-- [ ] Saving and filling passwords, and importing them. Setup says that they come later
+- [x] Saving and filling passwords, and importing them. Done with [Stage 4L](stage-4l-findings.md)
 - [ ] Notifications of websites
-- [ ] Extensions
+- [x] Extensions. Done with [Stage 4L](stage-4l-findings.md)
 - [ ] Chromium's own Memory Saver, and the comparison of 100 tabs with Chrome
 
 Can go on without the owner, in a later part of Stage 1:

@@ -29,3 +29,35 @@ Chromium's store and its way to find fields stay. What people see is ours: the l
 - An extension that sets `chrome.privacy.services.passwordSavingEnabled` to false turns ours off, and Settings says who did it.
 - **Looking them up** needs Touch ID or the password of the Mac, locks again after five minutes or when the page closes, and the window stays out of recordings. A copied password leaves the clipboard after a minute, and clipboard managers are told to skip it.
 - **Import** reads files of Chrome, Google, Firefox, Apple and Bitwarden, and Chrome's own store on this Mac. macOS asks the person for the key of Chrome's store. When a password differs, Selancar always asks. It does not keep a copy to know which side changed.
+
+## Extensions
+Chromium's own extension system does the work. The buttons, the card before installing, the list, the keys and the side panel are ours.
+
+- **Installing** from the Chrome Web Store shows our card with what the extension may do. The same card asks when an extension wants more later on. Nothing is allowed by a click that is too early.
+- **Settings > Extensions** turns each one on or off, allows it in private windows, shows its keys and removes it. Each profile has its own.
+- Up to six buttons stand in the toolbar. The others are in a menu, and a person chooses which ones stand outside.
+- **Keys** of extensions work, unless Selancar uses the same ones. Then Selancar wins, and Settings says so.
+- **Side panels** open beside the page, which makes room.
+- **Helper programs** are looked up where programs put them for Chrome and Chromium, in the person's own folders and those of the Mac. Being there only makes one eligible: its `allowed_origins` must still name the extension. Tested with one that is allowed and one that is not.
+- Windows that an extension opens by itself, such as Bitwarden's question about a passkey, are Chromium's own windows.
+
+## Bitwarden
+Tested with version 2026.11.2 as the store delivers it, and a made-up server and vault on this Mac (`Tools/demo/vault.py`). No real server is reached in the check. `scripts/check-engine.sh bitwarden --parts bitwarden` does it again when the extension lies unpacked in `CHROMIUM_ROOT/extensions/bitwarden`.
+
+## Apple Passwords
+macOS has a small program for browsers, `PasswordManagerBrowserExtensionHelper`. It only runs for browsers on a list that Apple signs, so for Selancar it ends at once. We do not work around that.
+
+- Selancar looks once per start. When macOS refuses, the choice stays visible as **Not available yet**. After Apple's yes it works without an update of Selancar.
+- **Our own code**, tested against `Tools/demo/apple_helper.py`, a second and separate implementation of the same messages. What they look like was learned from two open projects, [icloud-passwords-firefox](https://github.com/au2001/icloud-passwords-firefox) (Apache-2.0) and apwlib (MIT). Nothing comes from Apple's extension.
+- macOS shows six digits, the person types them into a card, and both sides prove that they know them without sending them (SRP-6a, 3072 bits). After that everything is encrypted with AES-GCM. The key is only in memory, so this happens about once per start.
+- Names come first. A password is asked for only after the person chose one, goes into the page and is not kept. Only the exact site counts.
+- **Saving** hands the new password over, and Apple's window asks. What was filled in from there is not handed back.
+- The checks never start Apple's real program.
+
+## One place for passwords
+Setup and Settings > Passwords offer Selancar, Apple Passwords or Off, for each profile. When a password extension is installed, Selancar offers once to turn its own passwords off. Off deletes nothing.
+
+## What AI gets
+- Pages of extensions and of the browser itself are not there for AI: not in its list of tabs, not readable, and the one gate in the core refuses them. Skills, macros, routines and other AI apps go through the same gate.
+- AI cannot install or remove an extension, also not with a yes. Before, a card could allow it.
+- A field that was filled in from a store reads as "hidden", and the same text is taken out of everything else the page tells. Frames of extensions are left out of the text and painted over in pictures.

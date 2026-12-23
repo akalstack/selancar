@@ -1010,7 +1010,7 @@ As in Ramu, the chat has tools for the browser itself, not only for web pages. T
 | Change settings | Theme, tab layout, shortcuts, search engine | Runs at once, shows old and new value, with Undo |
 | Create | Routines, skills, macros, notes to remember | Shows a card to review first |
 | Devices | Send a tab to the phone, continue a task on the computer | Runs when asked |
-| Remove or install | Delete bookmarks or history, clear site data, install or remove extensions, add connectors | Always asks, and lists exactly what will change |
+| Remove or install | Delete bookmarks or history, clear site data, add connectors. AI cannot install or remove extensions at all | Always asks, and lists exactly what will change |
 | Show | Open the right page or setting and point to it | Runs at once |
 
 **Never available to the chat**

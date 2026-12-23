@@ -10,7 +10,7 @@ Finished on 2026-12-23 for Apple silicon. Intel is [put off by the owner](DEFERR
 | Does a real Chromium tab run in our Swift window? | Yes, with 17 small patches | [More](#where-it-stands) |
 | Do calls to Chromium ever make the interface wait? | No. Changes arrive at most once per frame | [More](#the-main-thread) |
 | Do our movements stay smooth while pages load? | Yes, as smooth as with WebKit. Chromium's own work is typically about 1 ms, the longest was 9 to 17 ms and once 149 ms. No movement had to change because of it | [More](#the-main-thread) |
-| Do extensions work? | Yes, uBlock Origin Lite and one that uses tabs. Installing from the store is open | [More](#extensions) |
+| Do extensions work? | Yes, uBlock Origin Lite and one that uses tabs. Installing from the store came with [Stage 4L](stage-4l-findings.md#extensions) | [More](#extensions) |
 | Can AI work in a tab nobody looks at? | Yes, at full speed, without touching the keyboard, the pointer or the front window. It appears without an empty frame | [More](#working-in-a-tab-that-is-not-in-view) |
 | Does Chromium's own tab unloading work with our window? | Yes. It freed about 325 MB of a heavy tab. It needs the bridge to say which tab is shown and to follow a tab that gets a new id, and both are done | [More](#sleeping-tabs) |
 | Can we keep up with Chromium? | Yes. One big version took under an hour of attention and 4 hours of building | [More](#moving-to-a-newer-chromium) |
@@ -97,7 +97,7 @@ The weekly fixes stay inside one version and should need less. That was not trie
 - uBlock Origin Lite blocks an advertisement script that comes without it. Its button shows the count, its popup opens in the right size and closes.
 - The test extension lists, opens, moves, pins, activates and closes tabs. After every step it sees the same list as our sidebar.
 
-Not done: installing from the Chrome Web Store, keyboard shortcuts of extensions, more than six buttons, and extensions that open a side panel.
+Installing from the Chrome Web Store, keyboard shortcuts, more than six buttons and side panels came with [Stage 4L](stage-4l-findings.md#extensions).
 
 ## Sleeping tabs
 We use Chromium's own Memory Saver and add no rules of our own (owner's decision). **It works with our window** and needed two things from the bridge: to say which tab is shown and whether our window is active, and to follow a tab that gets a new id.
@@ -217,6 +217,6 @@ Other:
 | ~~Several windows~~ done | One `SelancarWindow` for each window of the shell, with the tabs moved between their `TabStripModel`s | Then extensions see several windows too |
 | ~~Passwords: saving~~ done | `ManagePasswordsUIController` of the page: it knows when a password was sent, and has `SavePassword` and `NeverSavePassword` | Needs the real keychain first. Its bubble needs Chromium's own window, so our card must take its place |
 | Addresses and cards: filling. Passwords are done | `ChromeAutofillClient` shows the suggestions through `AutofillSuggestionController` and `AutofillPopupView::Create` | This list is Chromium's own small window. Whether it opens over our page was not tried |
-| Extensions screen | `chrome://extensions` is a page and shows everything. For our own screen: `extensions::ExtensionRegistrar` with `EnableExtension`, `DisableExtension` and `UninstallExtension` | Installing from the store asks through `ExtensionInstallPrompt::GetDefaultShowDialogCallback`. That is the place for a hook to our card |
+| ~~Extensions screen~~ done | `chrome://extensions` is a page and shows everything. For our own screen: `extensions::ExtensionRegistrar` with `EnableExtension`, `DisableExtension` and `UninstallExtension` | Installing from the store asks through `ExtensionInstallPrompt::GetDefaultShowDialogCallback`. That is the place for a hook to our card |
 | Sites that stay awake | The setting `performance_manager::user_tuning::prefs::kTabDiscardingExceptionsWithTime` | The list counts for the timer and for low memory |
 | Deleting pages from the history | `history::HistoryService::DeleteURLs` and `ExpireHistoryBetween` | Ours stays the one that is shown |
