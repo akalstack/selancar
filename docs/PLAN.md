@@ -85,7 +85,7 @@ Decided on 2026-12-23. The person chooses it during setup, and nothing is chosen
 - **Below the input:** the row of sites first, then the suggestions, with clear space between them. With neither, nothing takes their place.
 - **Font:** titles in setup use the logo's font (Plus Jakarta Sans, medium). Buttons, tabs, menus and chat text stay in the Mac's system font. The font ships inside the app with its license.
 - Ready to type at once. The animation never delays typing.
-- **Suggestions** are made on the Mac with simple rules, from open tabs and recent chats. Nothing is sent to AI until one is chosen. With AI chat off, there are no AI suggestions.
+- **Suggestions** are made on the Mac with simple rules, from open tabs and recent chats. Nothing is sent to AI until one is chosen. With AI chat off, there are no AI suggestions. **Suggestions** is also a switch of its own beside the other AI switches, in Settings and in setup, on by default. Off, a new tab and an empty chat show none, and no gap stays. A right-click on one offers **Hide Suggestions**. Recent chats, skills behind "/" and completions of addresses stay.
 - The light is still when the window is not in front, on battery saving and with Reduce Motion.
 - Clickable sketch: version C in `design/home/preview.html`. The other two were not chosen.
 
@@ -177,7 +177,11 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 - **In the same window:** the tabs, the page and the AI panel change to the other profile, just as they were left, also typed text and the reading position. A window shows one profile at a time, so sign-ins never mix.
 - **Ways to switch:** the colored letter in the toolbar, the command bar, the menu, a sideways swipe with two fingers on the sidebar, or **Control-1** to **Control-9**. The shortcuts can be changed, because macOS can use the same ones for its desktops. With tabs on top there is no swipe.
 - **Two side by side:** **Open in New Window** in the letter's menu. When a profile is already in view in another window, switching to it brings that window forward, so no tab is there twice.
-- **Clear which one it is:** the sidebar has a light tint in the profile's color, in both themes. It can be turned off.
+- **Clear which one it is:** a soft glow in the profile's color at the top of the sidebar, chosen by the owner on 2026-12-23. It replaces the even tint over the whole sidebar, which looked muddy in dark.
+  - It begins at the top left and is gone after about a third of the height. Below it the sidebar looks as always, near black in dark.
+  - **The selected tab follows:** in dark it takes the profile's color instead of navy. In light it stays white.
+  - With tabs on top, the glow lies behind the profile's letter and the first part of the bar.
+  - It changes over with the fingers during a swipe, stands still otherwise, and can be turned off. With Increase Contrast or Reduce Transparency, only the letter and the selected tab have the color.
 - **Work goes on:** AI tasks, downloads and sound continue in the profile that was left. When a task there needs an answer, the letter gets a small dot, and its menu shows which profile it is.
 - **Open Link in Work:** in the menu of a link and of a tab, with the names of the other profiles. The address opens there with that profile's sign-ins. The original stays, and nothing else is carried over.
 - **Always open this site in Work:** chosen for each site, also for links from other apps. A short note says where the page went, with **Open Here** to undo it.
@@ -224,6 +228,10 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
   - **The gate knows important buttons in both languages,** whichever one the app uses: "Bayar" asks just like "Pay".
   - **Another language is one file,** without a change to the code. A check fails when a text is missing or its blanks do not match.
 - Settings stay few and clear. A new option is added only when a good default is not enough.
+- **The Settings window**, decided on 2026-12-23: a sidebar with small icons instead of one bar with all names.
+  - General, Appearance and Tabs; Privacy, Passwords and Extensions; AI; Profiles and Shortcuts. **Appearance** has light or dark, themes, toolbar buttons and motion.
+  - **Search** finds every setting, and it can be changed right in the results. It uses the same list as the command bar.
+  - The window can be resized and opens on the page used last. Changing the page is instant.
 
 ### AI
 - Ask about the current page
@@ -268,6 +276,11 @@ The input stays simple: **+**, the AI button, the permission button, and Send. W
   - It is chosen already and stands first. When the plan or the AI changes its default, a person who never picked a model follows it. A picked model stays.
   - The model that is shown is the one that is sent. A chat keeps the name of the model that answered.
   - Older models are behind **More models**. When an AI does not say what its default is, the first model of its list is used, by its name.
+- **One model or several**, decided on 2026-12-23. **Models** is the first section of the AI settings.
+  - **Use one model for everything** is on by default. Choosing a model in a new chat changes it there too.
+  - Off, there is one each for **Chats**, **Routines** and **Quick jobs** (Tidy tabs, tidying memory, texts of skills). The last two begin as **Same as chats**, and choosing a model in a chat no longer changes them. A routine can still have its own.
+  - It is the same list as in the chat. A model that cannot use pages cannot be chosen for routines.
+  - Background work never goes from a model on this Mac to an online one by itself. It waits, or says so.
 - **Which AI is used:** set in Settings. Each chat remembers its own choice, and it can change in the middle of a chat. Moving a chat from a local model to an online one says first that the earlier messages will be sent there.
 - More than one login for the same AI can be added, such as work and personal.
 
@@ -563,7 +576,7 @@ AI can be off completely, or only in part. Every switch is on by default. The ch
 | Tidy tabs | The Tidy button and its command. Grouping by hand stays |
 | Routines and connectors | Their pages and commands, once they exist (Stage 4B) |
 
-- **On means ready to use, not running:** AI starts only when the person asks, or by a routine they made. Asking before acting on a site and before important steps stays the same (section 5).
+- **On means ready to use, not running:** AI starts only when the person asks, or by a routine they made. Tidying memory is the one exception, and it can be turned off. Asking before acting on a site and before important steps stays the same (section 5).
 - AI browsing, routines and connectors need AI chat, so they turn off with it.
 - **All off means off:** no AI process starts, Selancar does not look for AI apps or local models, and nothing asks to turn AI on again.
 - Turning a part off removes its buttons at once, with the space closing smoothly. No greyed-out icons stay behind.
@@ -743,6 +756,11 @@ Taken from what works well in Ramu. Each is a card or a page the person can also
 | What is wrong with this page? | Reads the page's errors and failed requests, explains them in plain words and offers a fix, such as clearing the site's data |
 
 - **Remember has its own switch** beside the other AI switches.
+- **Memory tidies itself**, decided on 2026-12-23. **Keep memory tidy** is on by default when Remember is on.
+  - AI joins memories that say the same, shortens long ones and removes what is over, such as a past flight. At most once a day, only when there is enough to do and the person is not busy.
+  - It never adds a fact or changes a name, number, address, date or a "not". Selancar checks this itself and drops such a change. When two memories do not fit together, both stay and the person is asked.
+  - Every change can be undone for 30 days, one by one or all. A memory can be left out with **Keep as it is**.
+  - It uses the model for quick jobs, without tools. The folder with the person's own notes is never tidied.
 - **The notes are plain Markdown files** in the profile's own folder. **Show in Finder** opens them, and changes made in another app count too.
 - All of them go through the one gate. A page, a skill or a connector can never answer a question, fill in a private field or add a memory for the person.
 
@@ -1017,7 +1035,7 @@ Decided on 2026-12-23. A theme always has a light and a dark side that belong to
 - **Your color:** pick any color, and Selancar makes a whole theme from it, light and dark. A color that would be hard to read is moved to the nearest one that works, and the panel says so.
 - **The same rules for all of them:** the dark side stays near black, with the color only as light, selection and highlight. The light side stays almost white. No large colored areas. A slider **Color** goes from hardly any to clear, within those rules.
 - **What changes:** window, sidebar, tabs, bars, chat, the light on the new tab, and Settings. **What never does:** the meaning of warnings, the look of approval cards that says they come from Selancar, group colors, the app icon and websites. Websites only learn whether it is light or dark.
-- **For each profile.** A profile with a theme of its own needs no extra tint. The others keep the light tint in their color.
+- **For each profile.** A profile with a theme of its own needs no extra glow. The others keep the soft glow in their color.
 - **Where:** the look step in setup, **Customize** on the new tab, Settings, the command bar, or by asking AI, which can be undone.
 - **Changing it** is a short fade of the whole window at once. Nothing is laid out again.
 - Text keeps 4.5:1 in every theme, and Increase Contrast, Reduce Transparency and Differentiate Without Color work in all of them. A private window has one dark look of its own.
@@ -1281,6 +1299,16 @@ Starts after Stage 4N, which makes switching calm.
 - The design in "Tabs on top", with everything tabs can do: drag, groups, pages side by side, pinned tabs, selection, marks of AI, profiles
 
 **Pass when:** pictures with 1, 4, 10, 30 and 100 tabs, with and without the panel, in light, dark and Increase Contrast, at 760 by 480 points and on a large screen were looked at; the toolbar does not move by a point when the layout changes; closing several tabs in a row keeps the close button under the pointer; every drag that works in the sidebar works here; and opening, closing and resizing with 100 tabs drops no frames.
+
+### Stage 4W: Settings, models and memory
+Four small parts, right after the model names.
+
+- The Settings window with its sidebar, search and the page Appearance
+- The soft glow for a profile, with the selected tab in its color
+- One model for everything, or one each for chats, routines and quick jobs
+- Memory that tidies itself, with undo
+
+**Pass when:** every setting is found by search and by keyboard; text on the glow keeps its contrast in all eight colors, light and dark, and nothing moves at rest; tests show which model each kind of work uses, also with old settings and a missing model, and that nothing goes from this Mac to an online model by itself; and made-up answers that add a fact, change a number or drop a "not" never reach the memory.
 
 ### Stage 4P: Themes and your own new tab
 Starts after Stage 4H, which makes the light theme softer.
