@@ -147,7 +147,7 @@ final class FlightDeck {
         above top: NSView
     ) {
         guard motion.effects != .reduced, !text.isEmpty else { return }
-        let view = FlyingBubble(text, width: width)
+        let view = FlyingBubble(text, width: width, scale: top.window?.backingScaleFactor ?? 2)
         guard view.lines <= Self.mostLines else { return }
         let flight = flights.begin(text, chat: chat, after: after, entry: entry)
         view.start(start)
@@ -219,17 +219,19 @@ private final class FlyingBubble: NSView {
     let lines: CGFloat
     let made: CGSize
 
-    init(_ text: String, width: CGFloat) {
+    init(_ text: String, width: CGFloat, scale: CGFloat) {
         let inset = BubbleText.inset
         let room = max(40, width - inset.width * 2)
         words = NSHostingView(
             rootView: AnyView(
                 Text(text).font(.system(size: 14)).foregroundStyle(Theme.ink).frame(width: room, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)))
-        // The bubble itself says how large it will be, so its lines break in the same places.
-        let bubble = NSHostingController(rootView: BubbleText(text: text))
+        // The bubble itself says how large it will be, so its lines break in the same places. Without a window it does not
+        // know the screen, and would round to whole points.
+        let bubble = NSHostingController(rootView: BubbleText(text: text).environment(\.displayScale, scale))
         let size = bubble.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
-        made = CGSize(width: ceil(size.width), height: ceil(size.height))
+        // Up to the next pixel, as the bubble in the chat. On a Retina screen that can be half a point.
+        made = CGSize(width: ceil(size.width * scale) / scale, height: ceil(size.height * scale) / scale)
         lines = ((made.height - inset.height * 2) / 17).rounded()
         super.init(frame: CGRect(origin: .zero, size: made))
         wantsLayer = true
