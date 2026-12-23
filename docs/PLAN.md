@@ -237,6 +237,10 @@ Decided on 2026-12-23. A call, a film, a form or a PDF has to work on the first 
   - One question for all of them that shows only what really works here. Until any works, sites are told that there are none, so they offer the password instead of an error.
 - Sites can ask for USB, Bluetooth and other devices, always with a choice of one device and never by AI.
 - The Mac's own proxy, VPN and company certificates are used. Secure DNS can be chosen.
+- **A proxy for each profile:** a profile can use a proxy of the person's own, such as one from work, a VPN provider or their own server (HTTP, HTTPS or SOCKS5). The other profiles are not touched. An ordinary VPN app works for the whole Mac and needs nothing here.
+  - Its password lies in the Keychain. AI can neither see nor change it. **Test** says whether it works before it is kept.
+  - A quiet mark shows that the profile uses one. When it fails, pages stop with a clear message and never go around it.
+  - Everything of the profile goes through it, in both engines: pages, downloads, names of sites (where the kind of proxy allows it), video calls and what extensions load. What cannot go through it is said, not hidden. AI's own connections stay outside, and the setting says so.
 
 **For people who build sites:** Chromium's developer tools, in the tab or in their own window, and the page's source.
 
@@ -1004,6 +1008,7 @@ Decided on 2026-12-23 for version 1. Work and personal use stay apart for AI as 
 - Selancar Sync, our own encrypted sync between devices
 - Widevine, Google's protection for video, unless the check by castLabs is done in time. Until then Apple's own is used, see **Ready for everyday sites**
 - Sites as their own apps in the Dock, and playing on a TV
+- A relay that hides the person's address, as a paid service. See **License and paid plan**
 - Phone app that connects to the desktop browser (Stage 5)
 
 ## 3. Architecture
@@ -1478,7 +1483,7 @@ Starts after Stage 4S, together with the floating video of Stage 4I, because bot
 Comes in two halves. What needs a new build of Chromium goes into the same build as Stage 4S. The rest follows after Stage 4V.
 
 - **With Stage 4S:** H.264 and AAC, HEVC through the Mac, the choice of devices, sharing the screen, the PDF viewer, developer tools, spelling, security keys and passkeys, and protected playback with the system's engine
-- **After Stage 4V:** Selancar's own look for all of them, reader view, dangerous sites and connections, addresses and cards in forms, devices, crashed pages, and what uses the most memory
+- **After Stage 4V:** Selancar's own look for all of them, reader view, a proxy for each profile, dangerous sites and connections, addresses and cards in forms, devices, crashed pages, and what uses the most memory
 
 **Pass when:** on local test pages a call changes its camera, microphone and speaker while it runs and survives unplugging them; a site gets no picture, sound or screen before the yes; H.264, AAC and HEVC play with the Mac's decoder; protected test video plays in a tab with the system's engine, between normal tabs in the same window, without a flash; the site opens there again after a restart without loading twice, Open normally goes back, and clearing its data clears both engines; a PDF of 500 pages scrolls smoothly and AI's answer goes to the right page; the reader view keeps all text and pictures of 20 saved articles of different kinds, stays away from shops, lists and mail, runs nothing of the page, and going back leaves the page as it was; Google's test pages for dangerous sites are stopped; a crashed page leaves the rest alone; AI cannot answer any of these questions in any mode; and a list says for each everyday service whether it was really tried.
 
@@ -1705,6 +1710,13 @@ A change that makes a target worse is fixed or removed before release.
 | AI included, without a Claude or Codex plan | Using your own Claude Code, Codex, OpenCode, local model or API key |
 | More phone connection capacity | Home network, Tailscale or your own link service |
 | Team features and business support | Everything for one person |
+| A relay that hides the person's address (later, if enough people want it) | A proxy of the person's own for each profile |
+
+**About a relay,** looked at on 2026-12-24. Nothing is decided or bought.
+- It is never free for everybody: all traffic of its users costs us money, and complaints about abuse come to us.
+- It must be built so that nobody knows both who somebody is and what they visit. That needs two separate companies. Cloudflare's Privacy Proxy offers this: we run the first step, Cloudflare the second. It is only for enterprise customers, and its price is not public.
+- With only our own server we could see both. Selancar does not offer that as privacy.
+- Streaming services, banks and others often block such addresses. Say so before anybody pays.
 
 **Rules from day one**
 1. **Contributor agreement:** outside contributors let akalstack also use their code under other licenses. No outside code is accepted before this is ready and checked by a lawyer.
