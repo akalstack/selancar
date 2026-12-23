@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+Stage 4H: your pages on the left, AI on the right.
+
+- The AI button at the top right says what your tasks do: how many work, that one **Needs you**, or a small dot for one that ended
+- **All tasks** opens in the AI panel: what needs an answer, what works, and every past chat, with a search. Option-Command-E opens it too
+- A task works beside the page you read. A live picture above the input shows the page AI is on, and a click makes it the real page
+- Pages AI opens are listed in their task, and no longer among your tabs. **Keep as Tab** or dragging one there makes it yours. Pages from before move into their task
+- Drag a tab onto a task to let AI read it. Every drag also has a menu item and a way with the keyboard
+- The AI panel can be made wider and narrower, and in a narrow window it lies over the page
+
 Stage 4C: AI in every window and for each profile.
 
 - AI works in several windows at the same time. A tab that moves to another window keeps its chat and its running work, and **Move AI Here** is gone
