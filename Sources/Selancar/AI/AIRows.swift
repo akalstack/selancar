@@ -29,7 +29,7 @@ struct AIRows: View {
                 Rectangle().fill(Theme.hairline).frame(height: 1)
             }
             ScrollViewReader { scroll in
-                ScrollView {
+                FadingScroll {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(picker.models.enumerated()), id: \.element.id) { index, row in
                             VStack(spacing: 0) {
@@ -44,18 +44,20 @@ struct AIRows: View {
                     }
                     .padding(PickerView.padding)
                 }
-                .scrollBounceBehavior(.basedOnSize)
                 .onAppear {
-                    if picker.models.indices.contains(picker.selection) { scroll.scrollTo(picker.models[picker.selection].id) }
+                    let chosen = picker.selection
+                    for from in [chosen + 1, chosen - 1] { scroll.follow(chosen, from: from, id: id) }
                 }
-                .onChange(of: picker.selection) { _, selection in
-                    if picker.followsSelection, picker.models.indices.contains(selection) {
-                        scroll.scrollTo(picker.models[selection].id)
-                    }
+                .onChange(of: picker.selection) { old, new in
+                    if picker.followsSelection { scroll.follow(new, from: old, id: id) }
                 }
             }
             if picker.modelChoices > 0 { choices }
         }
+    }
+
+    private func id(_ index: Int) -> AIList.Row.ID? {
+        shell.picker.models.indices.contains(index) ? shell.picker.models[index].id : nil
     }
 
     @ViewBuilder private func line(_ row: AIList.Row, _ index: Int) -> some View {
@@ -265,7 +267,7 @@ private struct FullAccessForm: View {
                     )
                     .font(.system(size: 11)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
                 }
-                ScrollView {
+                FadingScroll {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(draft.sites, id: \.self) { site in
                             Toggle(site, isOn: isChosen(site)).toggleStyle(.checkbox).font(.system(size: 13)).tint(Theme.accent)
@@ -274,7 +276,6 @@ private struct FullAccessForm: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .scrollBounceBehavior(.basedOnSize)
                 .frame(height: CGFloat(min(5, draft.sites.count)) * 30)
                 HStack(spacing: 8) {
                     PromptField("Add a site", text: typed, prompt: "Add a site, such as example.com")

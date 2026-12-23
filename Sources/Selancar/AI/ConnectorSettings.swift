@@ -332,7 +332,7 @@ struct ConnectorRows: View {
         let picker = shell.picker
         let chosen = shell.connectorIDs
         ScrollViewReader { scroll in
-            ScrollView {
+            FadingScroll {
                 LazyVStack(spacing: 0) {
                     ForEach(Array(picker.connectors.enumerated()), id: \.element.id) { index, connector in
                         let isChosen = chosen.contains(connector.id)
@@ -357,8 +357,7 @@ struct ConnectorRows: View {
                 }
                 .padding(PickerView.padding)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .onChange(of: picker.selection) { _, selection in if picker.followsSelection { scroll.scrollTo(selection) } }
+            .onChange(of: picker.selection) { old, new in if picker.followsSelection { scroll.follow(new, from: old) { $0 } } }
         }
     }
 }

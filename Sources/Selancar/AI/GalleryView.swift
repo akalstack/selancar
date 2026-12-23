@@ -84,7 +84,7 @@ private struct GalleryPage: View {
                 Text(problem).font(.system(size: 12)).foregroundStyle(Theme.warning).padding(.bottom, 6)
                     .accessibilityIdentifier("gallery.problem")
             }
-            ScrollView {
+            FadingScroll {
                 LazyVStack(alignment: .leading, spacing: 22) {
                     ForEach(parts(items), id: \.0) { name, items in
                         VStack(alignment: .leading, spacing: 8) {

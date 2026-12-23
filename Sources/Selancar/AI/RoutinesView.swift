@@ -176,7 +176,7 @@ private struct RoutineDetails: View {
     private var id: String { info.routine.id }
 
     var body: some View {
-        ScrollView {
+        FadingScroll {
             VStack(alignment: .leading, spacing: 0) {
                 head
                 if plan.skill != nil {
@@ -197,7 +197,6 @@ private struct RoutineDetails: View {
             .frame(maxWidth: 640, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .scrollBounceBehavior(.basedOnSize)
         .confirmationDialog("Remove “\(plan.title)”?", isPresented: $isRemoving) {
             Button("Remove", role: .destructive) { routines.remove(id) }
         } message: {

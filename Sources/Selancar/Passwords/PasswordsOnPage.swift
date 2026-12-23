@@ -63,7 +63,7 @@ struct SuggestionList: View {
 
     var body: some View {
         let frame = Self.frame(suggestions, in: size)
-        ScrollView {
+        FadingScroll {
             VStack(spacing: 0) {
                 ForEach(Array(suggestions.rows.enumerated()), id: \.offset) { index, row in
                     SavedNameRow(row: row, isSelected: suggestions.selected == index) { isOver in
@@ -76,7 +76,6 @@ struct SuggestionList: View {
             }
             .padding(Self.inset)
         }
-        .scrollIndicators(.never)
         .frame(width: frame.width, height: frame.height)
         .background(FloatingPanel(shape: RoundedRectangle(cornerRadius: 12, style: .continuous)))
         .offset(x: frame.minX, y: frame.minY)

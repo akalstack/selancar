@@ -5,7 +5,7 @@ import SwiftUI
 
 /// A look at a file, a picture or a text before it is sent. Only what is on this Mac, and nothing in it runs.
 struct DraftPreview: View {
-    private enum Look {
+    enum Look {
         case picture(NSImage)
         case text(String)
         case pages(PDFDocument)
@@ -13,7 +13,8 @@ struct DraftPreview: View {
     }
 
     let draft: Draft
-    @State private var look: Look?
+    /// Read before the window opens, so that it opens at its size.
+    let look: Look
     /// More than anybody reads in a small window.
     private nonisolated static let longest = 60_000
 
@@ -21,19 +22,17 @@ struct DraftPreview: View {
         VStack(alignment: .leading, spacing: 0) {
             Group {
                 switch look {
-                case nil: Color.clear.frame(width: 320, height: 200)
                 case .picture(let image):
                     let size = Self.fit(image.size, in: CGSize(width: 440, height: 360))
                     Image(nsImage: image).resizable().interpolation(.high).frame(width: size.width, height: size.height)
                 case .text(let text):
-                    ScrollView {
+                    FadingScroll(upTo: 340) {
                         Text(text.isEmpty ? "Empty" : text).font(.system(size: 12, design: .monospaced)).foregroundStyle(
                             Theme.ink
                         )
                         .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(14)
                     }
-                    .frame(
-                        width: 440, height: min(340, max(80, CGFloat(text.utf8.count { $0 == 10 } + text.count / 60) * 15 + 44)))
+                    .frame(width: 440)
                 case .pages(let document): PDFPages(document: document).frame(width: 440, height: 420)
                 case .nothing:
                     Text(draft.problem ?? "There is no preview for this kind of file").font(.system(size: 12))
@@ -43,7 +42,7 @@ struct DraftPreview: View {
             Rectangle().fill(Theme.hairline).frame(height: 1)
             HStack(spacing: 10) {
                 Text(draft.name).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
-                    .truncationMode(.middle)
+                    .truncationMode(.middle).help(draft.name)
                 Spacer(minLength: 0)
                 Text(Int64(draft.size).formatted(.byteCount(style: .file))).font(.system(size: 11)).foregroundStyle(Theme.quiet)
                     .fixedSize()
@@ -53,7 +52,6 @@ struct DraftPreview: View {
         .frame(minWidth: 260)
         .fixedSize()
         .presentationBackground(Theme.panel)
-        .task { look = await Self.read(draft) }
         .accessibilityLabel("Preview of \(draft.name)")
     }
 
@@ -62,7 +60,7 @@ struct DraftPreview: View {
         return CGSize(width: max(1, size.width * scale), height: max(1, size.height * scale))
     }
 
-    private static func read(_ draft: Draft) async -> Look {
+    static func read(_ draft: Draft) async -> Look {
         if draft.isPicture { return await Picture.large(draft.content).map(Look.picture) ?? .nothing }
         if case .text(let text) = draft.content { return .text(String(text.prefix(longest))) }
         guard draft.problem == nil, case .file(let url) = draft.content else { return .nothing }
@@ -98,10 +96,13 @@ struct TabPreview: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let picture {
-                Image(decorative: picture, scale: 1).resizable().interpolation(.high)
-                    .aspectRatio(CGFloat(picture.width) / CGFloat(max(picture.height, 1)), contentMode: .fit)
-                    .frame(width: 320)
+            if let page = shell.store.models[tab.id]?.page, !page.isAsleep {
+                // The room is there before the picture, so nothing grows when it comes.
+                let size = page.engine.view.bounds.size
+                Theme.field.overlay {
+                    if let picture { Image(decorative: picture, scale: 1).resizable().interpolation(.high) }
+                }
+                .frame(width: 320, height: 320 * min(2, max(0.3, size.height / max(size.width, 1)))).clipped()
                 Rectangle().fill(Theme.hairline).frame(height: 1)
             }
             HStack(spacing: 10) {
@@ -110,7 +111,7 @@ struct TabPreview: View {
                     Text(tab.displayTitle).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink)
                     Text(tab.url?.shortAddress ?? "").font(.system(size: 11)).foregroundStyle(Theme.quiet)
                 }
-                .lineLimit(1)
+                .lineLimit(1).help(tab.displayTitle)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 14).frame(width: 320, height: 50)

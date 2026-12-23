@@ -10,7 +10,6 @@ struct SkillCompare: View {
     /// In a chat there is less room, so a long text scrolls inside.
     var maxHeight: CGFloat = 260
     var label: String?
-    @State private var height: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -19,7 +18,7 @@ struct SkillCompare: View {
                 if old.about != new.about { line("What it is for", old.about, new.about) }
                 if old.sites != new.sites { line("Sites", Self.sites(old.sites), Self.sites(new.sites)) }
             }
-            ScrollView {
+            FadingScroll(upTo: maxHeight) {
                 Group {
                     if let old, old.text != new.text {
                         ViewThatFits(in: .horizontal) {
@@ -31,14 +30,7 @@ struct SkillCompare: View {
                     }
                 }
                 .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                .onGeometryChange(for: CGFloat.self) {
-                    $0.size.height
-                } action: {
-                    height = $0
-                }
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .frame(height: min(maxHeight, max(height, 36)))
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.field))
             .accessibilityLabel(label ?? (old == nil ? "The text of the skill" : "Old and new text"))
             if !new.files.isEmpty {

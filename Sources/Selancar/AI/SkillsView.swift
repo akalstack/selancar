@@ -148,7 +148,7 @@ private struct SkillDetails: View {
     }
 
     var body: some View {
-        ScrollView {
+        FadingScroll {
             VStack(alignment: .leading, spacing: 0) {
                 head
                 facts.padding(.top, 18)
@@ -168,7 +168,6 @@ private struct SkillDetails: View {
             .frame(maxWidth: 680, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .scrollBounceBehavior(.basedOnSize)
         .task(id: skill.changedAt) { versions = await skills.versions(of: skill.id) }
         .confirmationDialog("Remove “\(skill.skill.title)”?", isPresented: $isRemoving) {
             Button("Remove", role: .destructive) { skills.remove(skill.id) }

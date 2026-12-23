@@ -134,7 +134,7 @@ private struct SkillRows: View {
     var body: some View {
         let picker = shell.picker
         ScrollViewReader { scroll in
-            ScrollView {
+            FadingScroll {
                 LazyVStack(spacing: 0) {
                     ForEach(Array(picker.skills.enumerated()), id: \.element.id) { index, skill in
                         PickerRow(shell: shell, index: index, height: Self.row) {
@@ -158,8 +158,7 @@ private struct SkillRows: View {
                 }
                 .padding(PickerView.padding)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .onChange(of: picker.selection) { _, selection in if picker.followsSelection { scroll.scrollTo(selection) } }
+            .onChange(of: picker.selection) { old, new in if picker.followsSelection { scroll.follow(new, from: old) { $0 } } }
         }
     }
 }
@@ -175,7 +174,7 @@ private struct TabRows: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollViewReader { scroll in
-                ScrollView {
+                FadingScroll {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(picker.rows.enumerated()), id: \.element.id) { index, row in
                             // One view for each row: only then the stack knows its length without making all of them.
@@ -192,10 +191,9 @@ private struct TabRows: View {
                     }
                     .padding(padding)
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .onChange(of: picker.selection) { _, selection in
-                    if picker.followsSelection, picker.rows.indices.contains(selection) {
-                        scroll.scrollTo(picker.rows[selection].id)
+                .onChange(of: picker.selection) { old, new in
+                    if picker.followsSelection {
+                        scroll.follow(new, from: old) { picker.rows.indices.contains($0) ? picker.rows[$0].id : nil }
                     }
                 }
                 .onChange(of: picker.rows.first?.id) { _, first in if let first { scroll.scrollTo(first, anchor: .top) } }

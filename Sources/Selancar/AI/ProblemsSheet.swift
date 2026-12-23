@@ -23,12 +23,7 @@ struct ProblemsSheet: View {
             )
             .font(.system(size: 13)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true).padding(.top, 3)
             if !problems.isEmpty {
-                // As high as the list, up to a limit.
-                ViewThatFits(in: .vertical) {
-                    list
-                    ScrollView { list }.scrollBounceBehavior(.basedOnSize)
-                }
-                .frame(maxHeight: 320).fixedSize(horizontal: false, vertical: true)
+                FadingScroll(upTo: 320) { list }
             }
             HStack(spacing: 8) {
                 Button("Clear Data of This Site…", action: clear)

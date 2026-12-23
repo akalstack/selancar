@@ -169,11 +169,10 @@ struct CommandBarView: View {
         if items.count > CommandBar.visible {
             ScrollViewReader { scroll in
                 // Only the rows in view are built.
-                ScrollView { LazyVStack(spacing: 0) { list }.padding(Self.padding) }
-                    .scrollIndicators(.never)
+                FadingScroll { LazyVStack(spacing: 0) { list }.padding(Self.padding) }
                     .frame(height: (CGFloat(CommandBar.visible) + 0.5) * Self.rowHeight + Self.padding * 2)
-                    .onChange(of: bar.selection) { _, index in
-                        if let index, items.indices.contains(index) { scroll.scrollTo(items[index].id) }
+                    .onChange(of: bar.selection) { old, new in
+                        if let new { scroll.follow(new, from: old ?? new) { items.indices.contains($0) ? items[$0].id : nil } }
                     }
                     .onChange(of: items.first?.id) { _, first in if let first { scroll.scrollTo(first, anchor: .top) } }
             }

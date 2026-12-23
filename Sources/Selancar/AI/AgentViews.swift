@@ -101,6 +101,7 @@ struct ChatMenuButton: View {
     @State private var name = ""
     @State private var isDeleting = false
     @State private var showsActivity = false
+    @State private var steps: [CoreStep] = []
 
     var body: some View {
         Menu {
@@ -108,7 +109,13 @@ struct ChatMenuButton: View {
                 name = chat.title
                 isNaming = true
             }
-            Button("What AI Did…") { showsActivity = true }
+            Button("What AI Did…") {
+                // It opens at its final size, so what it shows is there first.
+                Task {
+                    steps = await chats.core?.activity(chat.id) ?? []
+                    showsActivity = true
+                }
+            }
             if chat.isRunning, let core = chats.core {
                 let isOn = core.tellsWhenDone(chat.id)
                 Button(isOn ? "Don’t Tell Me When It Is Done" : "Tell Me When It Is Done") {
@@ -149,35 +156,42 @@ struct ChatMenuButton: View {
         } message: {
             Text("Its tabs stay open. This cannot be undone.")
         }
-        .popover(isPresented: $showsActivity, arrowEdge: .bottom) { ActivityList(chats: chats, chat: chat) }
+        .popover(isPresented: $showsActivity, arrowEdge: .bottom) {
+            ActivityList(steps: steps) { step in
+                chats.core?.undo(step.id, in: chat.id)
+                Task {
+                    try? await Task.sleep(for: .milliseconds(300))
+                    steps = await chats.core?.activity(chat.id) ?? []
+                }
+            }
+            // Also while it works.
+            .task(id: chat.entries.count) { steps = await chats.core?.activity(chat.id) ?? [] }
+        }
     }
 }
 
 /// Every step of a chat, newest first, with what it changed.
-private struct ActivityList: View {
-    let chats: ChatController
-    let chat: ChatModel
-    @State private var steps: [CoreStep]?
+struct ActivityList: View {
+    let steps: [CoreStep]
+    let undo: (CoreStep) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("What AI did").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink)
                 .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 6)
-            if let steps, !steps.isEmpty {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
+            if !steps.isEmpty {
+                FadingScroll(upTo: 380) {
+                    VStack(alignment: .leading, spacing: 0) {
                         ForEach(steps.reversed(), id: \.id) { row($0) }
                     }
                     .padding(.bottom, 8)
                 }
             } else {
-                Text(steps == nil ? "Looking…" : "Nothing yet. It has only written.").font(.system(size: 12))
+                Text("Nothing yet. It has only written.").font(.system(size: 12))
                     .foregroundStyle(Theme.quiet).padding(.horizontal, 14).padding(.bottom, 14)
             }
         }
-        .frame(width: 340).frame(maxHeight: 420)
-        // Also while it works.
-        .task(id: chat.entries.count) { steps = await chats.core?.activity(chat.id) }
+        .frame(width: 340)
     }
 
     private func row(_ step: CoreStep) -> some View {
@@ -193,16 +207,12 @@ private struct ActivityList: View {
             }
             Spacer(minLength: 0)
             if step.canUndo, step.state == .done {
-                NoticeButton(title: "Undo", isMain: true) {
-                    chats.core?.undo(step.id, in: chat.id)
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(300))
-                        steps = await chats.core?.activity(chat.id)
-                    }
-                }
+                NoticeButton(title: "Undo", isMain: true) { undo(step) }
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 6)
+        // Longer ones are shortened after two lines.
+        .help([step.title, note(step)].compactMap(\.self).joined(separator: "\n"))
         .accessibilityElement(children: .combine)
     }
 

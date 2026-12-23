@@ -518,6 +518,7 @@ private struct SharedTabs: View {
     @Environment(MotionSettings.self) private var motion
     /// The card that is looked at.
     @State private var looksAt: AnyHashable?
+    @State private var look = DraftPreview.Look.nothing
 
     var body: some View {
         let _ = WorkCount.built("SharedTabs")
@@ -559,9 +560,9 @@ private struct SharedTabs: View {
                     } icon: {
                         DraftIcon(draft: draft)
                     } open: {
-                        looksAt = draft.id
+                        Task { (look, looksAt) = (await DraftPreview.read(draft), draft.id) }
                     }
-                    .popover(isPresented: isLooking(at: draft.id), arrowEdge: .top) { DraftPreview(draft: draft) }
+                    .popover(isPresented: isLooking(at: draft.id), arrowEdge: .top) { DraftPreview(draft: draft, look: look) }
                     .transition(.opacity)
                 }
             }

@@ -54,7 +54,7 @@ struct TaskTabs: View {
                     }
                 }
                 if isOpen {
-                    ScrollView(.vertical) {
+                    FadingScroll {
                         VStack(spacing: 1) { ForEach(tabs, id: \.self) { TaskTabRow(shell: shell, chats: chats, id: $0) } }
                     }
                     .frame(height: min(CGFloat(tabs.count), 5.5) * (Self.rowHeight + 1))

@@ -108,7 +108,7 @@ struct ExtensionCard: View {
             }
             .frame(height: 34)
             .help(question.name)
-            ScrollView {
+            FadingScroll {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(Self.lines(question).enumerated()), id: \.offset) { _, line in
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -122,7 +122,6 @@ struct ExtensionCard: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .scrollBounceBehavior(.basedOnSize)
             .padding(.leading, 12).padding(.top, 10)
             Spacer(minLength: 12)
             HStack(spacing: 6) {

@@ -172,7 +172,7 @@ struct MemoryPage: View {
             if let problem = memory.problem {
                 Text(problem).font(.system(size: 12)).foregroundStyle(Theme.warning).padding(.horizontal, 20).padding(.bottom, 6)
             }
-            ScrollView {
+            FadingScroll {
                 LazyVStack(alignment: .leading, spacing: 0) { ForEach(memory.all.reversed(), id: \.self) { row($0) } }
                     .padding(.horizontal, 12).padding(.bottom, 10)
             }
