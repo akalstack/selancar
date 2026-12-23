@@ -58,7 +58,7 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 
 ### New tab
 - The logo, a short greeting, one large centered input with **Add tabs** and the choice of AI, up to three suggestions, and pinned Apps. No news, ads or lists of recent items; recent chats are in the chat history and the command bar. The one exception is tasks that matter now:
-- **Tasks now:** a small row under the input, only while a task is working, needs an answer or has just finished. With no such task there is no row and no empty space. Decided on 2026-12-23.
+- **Tasks now:** when the sidebar is hidden or tabs are on top, a small row under the input, only while a task is working, needs an answer or has just finished. With the sidebar in view its Tasks section shows them, so nothing is shown twice. With no such task there is no row and no empty space. Decided on 2026-12-23.
   - Each task shows its short name, its mark and the same words as elsewhere: Needs you, Working in the background, Done. Needs you comes first, then working, then done.
   - It shows three at most, then "2 more", which opens the chat history. While the row shows, the suggestions step aside, so the page stays calm.
   - A click goes to the task, with its tabs and chat. If its tabs are closed, its chat opens.
@@ -172,7 +172,8 @@ A chat is one task. It belongs to the tab it started in and to the tabs AI opens
 - Tabs that AI opens form a group and share the same chat.
 - Closing a tab keeps its chat in history, where it can be opened again.
 - Other tabs are added to a chat with `@`.
-- **No separate list of tasks in the sidebar,** decided on 2026-12-23. A task lives with its tabs: one group, with its chat beside it and its mark on the group. A quick question stays a simple chat without a group. The new tab shows the tasks that matter now.
+- **Pages at the top, AI's work at the bottom.** Running tasks have their own small section in the sidebar, described under "Marks on tabs". A quick question stays a simple chat and never appears there.
+- **The words:** a **chat** is talking with AI, a **task** is a chat in which AI works with pages, and a **routine** is a task that runs by itself. The section is called **Tasks**, "Tugas" in Indonesian. Decided on 2026-12-23.
 
 **From chat to page**
 1. On Enter, the input glides from the center to the bottom and the transcript fills the tab.
@@ -360,11 +361,19 @@ The website's icon always stays, so tabs are easy to recognise. A small mark sit
 | AI is done with it | None. It is a normal tab again |
 
 - **Group:** tabs opened by AI sit together under the task's short name, such as "Compare laptops". A folded group shows the most important mark of its tabs: needs an answer, then working, then paused.
-- **One line for a task,** decided on 2026-12-23. The tab list shows a task as one line with its name, such as "Cancel subscription", and its mark. The number of tabs shows only under the pointer. The line stays closed while the person watches, and is highlighted then.
+- **The Tasks section,** decided on 2026-12-23. It has a fixed place at the bottom of the sidebar, always in view however long the tab list is. It grows upward, so tabs never move because of a task. It replaces the earlier idea of tasks among the tabs: a row that looks like a tab should act like one.
+  - It exists only while there is a task that needs an answer, is working, or is done and not opened yet, in that order. Three show, then "2 more".
+  - After a finished task was opened, it leaves. Tabs it left open become a normal group in the tab list.
+  - **Move it:** drag its heading above the tabs or back below them. The tabs make room while it moves.
+  - **More tasks or more tabs:** drag the line beside it. Pulled open, it also shows recent finished tasks and stays, for people who work mostly with tasks. Pushed closed, only the heading with a number and the marks is left. A double click on the line goes back to automatic.
+  - **Order:** drag a task up or down. That order stays, and a task that needs an answer still shows its mark on the heading when it is out of view.
+  - **Tabs and tasks:** a tab dropped on a task is added to it, the same as with `@`, after showing that AI will be able to read it. A tab dragged out of a task becomes a normal tab.
+  - Every drag has a menu item, a keyboard way and a VoiceOver action, and Escape cancels it. The choices are remembered for each profile. There is no page of settings for it.
+  - With tabs on top, one **Tasks** button at the end of the tabs opens the same list.
+- **One line for a task,** decided on 2026-12-23. The section shows a task as one line with its name, such as "Cancel subscription", and its mark. The number of tabs shows only under the pointer. The line stays closed while the person watches, and is highlighted then.
   - **A click opens the task:** its full chat, with a small live picture of the page AI is using in the corner. A question that waits is in view.
   - **A click on the picture opens the real page,** with the chat beside it, to watch or take over.
-  - **A small arrow** at the line shows and hides the task's tabs, so nothing AI opened is ever hidden. The person's choice stays. With tabs on top the task is one closed group with the same behavior.
-  - The line sits among the tabs, not in a section of its own. It leaves when the task's tabs are closed, and the chat stays in the history.
+  - **A small arrow** at the line shows and hides the task's tabs, so nothing AI opened is ever hidden. The person's choice stays.
 - **Live picture:** the corner of the task's chat shows the page AI is using, with its pointer and the current step. Resting the pointer on the task's line shows the same picture. It takes no keyboard focus, never wakes a sleeping tab, and does no work while hidden. Keyboard and VoiceOver users get the current step as text.
 - **Muted:** tabs opened by AI start without sound, with the usual muted mark. The sound comes on when the person turns it on, or takes over the tab. Tabs the person opened keep their sound when AI uses them.
 - **In the page:** while AI controls the page in view, a thin blue line surrounds it, next to the "Watching AI" text. Both are drawn by Selancar outside the page, so a website cannot fake or hide them.
@@ -699,6 +708,7 @@ This is the main thing that should make Selancar feel special.
 | AI is answering | New words fade in at an even pace, and nothing already on screen moves |
 | Open a group of steps | The list appears at its full height with a short fade, so text does not slide around |
 | Watching the AI | The view glides to the AI's tab and scrolls with it, and stops at once when the person scrolls |
+| Move the Tasks section | It lifts and follows the pointer, the tabs glide out of its way, and it settles into place |
 | Open a task | Its chat opens at once, and the live picture settles into the corner |
 | Open the page from the live picture | The picture grows into the page while the chat becomes the side panel, and the same way back |
 | Peek | The panel grows from the link, and shrinks back to it when closed. **Open as Tab** lets it grow into the page while its tab appears in the list |
@@ -934,10 +944,11 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 
 ### Stage 4H: Tasks on the new tab, calmer AI tabs, and a softer light theme
 - The row of tasks that need an answer, are working or have just finished
-- A task as one line in the tab list, its chat with a live picture of the page, and AI's tabs muted from the start
+- The Tasks section in the sidebar, with dragging to move it, to show more or fewer, to sort, and to add a tab
+- A task as one line, its chat with a live picture of the page, and AI's tabs muted from the start
 - The sidebar edge and the address bar in the light theme
 
-**Pass when:** the row is right with no task, one and ten tasks, also with several windows and profiles, the input never moves because of it, a background task with ten tabs takes one line, its live picture adds no measurable load while hidden and opens the right page, no tab opened by AI makes a sound by itself, and pictures before and after show a softer light theme with text still at 4.5:1 and Increase Contrast still clear.
+**Pass when:** the row is right with no task, one and ten tasks, also with several windows and profiles, the input never moves because of it, tabs never move because a task starts or ends, every drag can be canceled and also done by keyboard, a background task with ten tabs takes one line, its live picture adds no measurable load while hidden and opens the right page, no tab opened by AI makes a sound by itself, and pictures before and after show a softer light theme with text still at 4.5:1 and Increase Contrast still clear.
 
 ### Stage 4I: Peek, small windows, translation, video and draft preview
 - The five features as in section 2, each with its motion from section 4
