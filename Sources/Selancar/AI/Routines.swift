@@ -86,7 +86,8 @@ final class Routines {
     /// Read again, once for everything that came meanwhile.
     private func readAgain() {
         guard reading == nil else { return }
-        reading = Task {
+        reading = Task { [shell, center] in
+            defer { keep(shell, center) }
             try? await Task.sleep(for: .milliseconds(30))
             reading = nil
             if let engine = center.engine { await read(engine) }
@@ -149,7 +150,8 @@ final class Routines {
 
     private func run(_ id: String, _ body: @escaping (Engine) async throws -> Void) {
         problem = nil
-        Task {
+        Task { [shell, center] in
+            defer { keep(shell, center) }
             do {
                 let engine = try await center.open()
                 try await body(engine)

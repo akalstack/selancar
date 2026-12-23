@@ -237,7 +237,8 @@ final class ChatController {
         let tools = TabTools(
             chat: id, tab: tab, sharedTabs: shared.map { SharedTab(title: $0.displayTitle, site: $0.url?.siteName ?? "") },
             controller: self, shell: shell)
-        runs[id] = Task {
+        runs[id] = Task { [shell] in
+            defer { keep(shell) }
             var failure: String?
             do {
                 try await assistant.answer(question, tools: tools) { event in self.receive(event, for: id) }
@@ -314,7 +315,8 @@ final class ChatController {
         let isFirst = waiting[id, default: []].isEmpty
         waiting[id, default: []].append(event)
         guard isFirst else { return }
-        Task {
+        Task { [shell] in
+            defer { keep(shell) }
             try? await Task.sleep(for: .milliseconds(8), tolerance: .zero)
             flush(id)
         }
@@ -337,7 +339,11 @@ final class ChatController {
     private func refresh(_ id: ChatID) {
         guard let chat = book[id], let model = models[id] else { return }
         model.refresh(chat, isSeen: isSeen(id))
-        if clock == nil, model.isBehind(chat) { clock = Task { await self.catchUp() } }
+        guard clock == nil, model.isBehind(chat) else { return }
+        clock = Task { [shell] in
+            defer { keep(shell) }
+            await catchUp()
+        }
     }
 
     /// Runs only while words wait to appear.

@@ -8,7 +8,7 @@ What was built, what was chosen, what was measured and what was not tested.
 - The input says what letting go does ("Add 2 tabs to the question"). It keeps its size and place, so nothing jumps
 - A tab becomes a card. The tab list goes back to how it was, and the chat stays in view
 - A link becomes its address in the message, and text becomes words, both at the end. Long text and files become cards, as when they are pasted
-- Escape cancels and puts everything back. With Reduce Motion it only fades
+- Escape cancels and puts everything back, also the page and the chat that were in view before the tab was pressed. With Reduce Motion it only fades
 - A tab held over the AI button for a third of a second opens the side panel
 - When the held tab was in view, the tab the person came from comes into view, as for split view. Now that can also be a chat
 
@@ -128,13 +128,21 @@ The same kinds of tricks were then played through the app with its window and re
 | --- | --- |
 | Processor time of the open app with 60 waiting routines | 0.00 s in 20 s |
 | Whole tests of the core | 170 |
-| Tests of the app and its parts | 313 |
+| Tests of the app and its parts | 314 |
 | A run that was ended with a hard kill of the app | Began again at the next start, ended once, and its old tab was closed |
+
+## A crash found on the way
+
+A window that closed, or AI that was turned off, in the moments after a question could end the whole app: what waited for the core still reached for the window. A test on a very busy Mac showed it. Whatever waits now keeps its window until it ends, and a test closes windows at six different moments.
+
+## With a real AI
+
+One routine ran with Claude Code: open example.com and say in one sentence what the page is for. It ran in the app from start to end and the answer was right. Everything else was played with a pretend AI.
 
 ## Not tested
 - Weeks of real use, and a Mac that really slept or flew. The clock was a pretend one in the tests: a whole year with both clock changes, missed days, a flight, and a clock that was set wrong
 - Notifications of macOS. Test runs never send any. The line in the window was looked at
 - Connectors and sign-in of real services, only pretend ones
 - Codex, OpenCode and local models in a routine. They take the same way as in a chat
-- Pictures were taken with the screen locked, so a page beside a second window is sometimes grey in them
+- Pictures were taken with the screen locked. WebKit then throws away what it drew, so for the pictures with pages a local build kept it. That build is not in the repository
 - Chromium. Pages are only used through the shared interfaces, but the tests ran with WebKit

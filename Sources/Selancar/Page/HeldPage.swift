@@ -84,7 +84,8 @@ final class PageHolder {
             return opening = nil
         }
         guard opening == nil else { return }
-        opening = Task {
+        opening = Task { [stage] in
+            defer { keep(stage) }
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled, self.item != nil, !shell.isAssistantOpen else { return }
             shell.toggleAssistant(from: .pointer)

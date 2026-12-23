@@ -189,7 +189,8 @@ final class AICenter {
     }
 
     func readSettings(after body: ((inout AiSettings) -> Void)? = nil) {
-        settingsWork = Task { [last = settingsWork] in
+        settingsWork = Task { [shell, last = settingsWork] in
+            defer { keep(shell) }
             await last?.value
             guard let engine, var fresh = try? await engine.settings() else { return }
             if let body {
@@ -238,7 +239,12 @@ final class AICenter {
     /// Asks the installed AI apps. This starts each of them for a moment, so it only happens when someone needs it.
     /// Whoever asks while it is under way waits for the same answer.
     func look() async {
-        let task = lookWork ?? Task { await lookNow() }
+        let task =
+            lookWork
+            ?? Task { [shell] in
+                defer { keep(shell) }
+                await lookNow()
+            }
         lookWork = task
         await task.value
         if lookWork == task { lookWork = nil }

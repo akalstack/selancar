@@ -322,7 +322,7 @@ enum Rehearsal {
                 "view \(shell.view), tabs \(shell.store.tabs.tabs.count), panel \(shell.isAssistantOpen), focus",
                 window.firstResponder.map { String(describing: type(of: $0)) } ?? "none", "text", shell.tab?.input.text ?? "",
                 "question", shell.question?.text ?? "none", "notice",
-                shell.notice?.text ?? "none")
+                shell.notice?.text ?? "none", "seen", window.occlusionState.contains(.visible))
             if let page = shell.store.activePage {
                 print(
                     "  page", page.title, page.progress, page.isLoading, page.failure.map { "\($0)" } ?? "fine",

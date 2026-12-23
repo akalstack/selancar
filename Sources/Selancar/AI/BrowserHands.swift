@@ -9,12 +9,16 @@ nonisolated final class CoreBrowser: Browser {
 
     init(_ hands: BrowserHands) { self.hands = hands }
 
-    func facts(chat: String, action: BrowserAction) async throws -> Facts { try await hands.facts(chat, action) }
-    func perform(chat: String, action: BrowserAction, expected: Facts) async throws -> Outcome {
-        try await hands.perform(chat, action, expected)
+    func facts(chat: String, action: BrowserAction) async throws -> Facts {
+        try await hands.whileOpen { try await $0.facts(chat, action) }
     }
-    func undo(token: String) async throws { try await hands.undo(token) }
-    func checkPage(routine: String, url: String) async throws -> PageLook { try await hands.look(at: url) }
+    func perform(chat: String, action: BrowserAction, expected: Facts) async throws -> Outcome {
+        try await hands.whileOpen { try await $0.perform(chat, action, expected) }
+    }
+    func undo(token: String) async throws { try await hands.whileOpen { try $0.undo(token) } }
+    func checkPage(routine: String, url: String) async throws -> PageLook {
+        try await hands.whileOpen { try await $0.look(at: url) }
+    }
 }
 
 /// Where one task works.
@@ -41,6 +45,8 @@ struct AgentWork {
 final class BrowserHands {
     unowned let shell: ShellModel
     private unowned let center: AICenter
+    private weak var openShell: ShellModel?
+    private weak var openCenter: AICenter?
     private var store: BrowserStore { shell.store }
     private var chats: ChatController? { shell.chats }
     let signIns = SignIns()
@@ -52,6 +58,15 @@ final class BrowserHands {
     init(shell: ShellModel, center: AICenter) {
         self.shell = shell
         self.center = center
+        openShell = shell
+        openCenter = center
+    }
+
+    /// The core may still ask after the window closed. While it is answered, the window's parts stay.
+    func whileOpen<Result>(_ body: @MainActor (BrowserHands) async throws -> Result) async throws -> Result {
+        guard let openShell, let openCenter else { throw BrowserError.NotPossible(reason: "The window was closed.") }
+        defer { withExtendedLifetime((openShell, openCenter)) {} }
+        return try await body(self)
     }
 
     // MARK: Which tabs belong to AI
@@ -109,7 +124,7 @@ final class BrowserHands {
         for tab in work.watches.keys { rest(tab) }
         Task {
             try? await Task.sleep(for: .seconds(10))
-            guard chats?.isWorking(chat) != true else { return }
+            guard openShell != nil, openCenter != nil, chats?.isWorking(chat) != true else { return }
             for tab in work.watches.keys { release(tab, of: chat) }
         }
     }

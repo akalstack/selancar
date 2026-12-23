@@ -5,6 +5,8 @@
 Stage 4B: a better chat input, connectors and routines.
 
 - Drag tabs, links, text and files anywhere into the chat. The input says what letting go does, and Escape cancels
+- Escape while a tab is dragged also goes back to the page and chat that were in view
+- Closing a window or turning AI off right after a question no longer ends the app
 - Favorite models stand first in the list of AIs, and a click on a card shows what is in it
 - A message that was not sent comes back after a restart, with its cards and its chat
 - A saved prompt stays on its sites also when it is tried again after a restart

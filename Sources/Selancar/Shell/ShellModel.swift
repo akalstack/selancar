@@ -331,7 +331,13 @@ final class ShellModel {
             let chats = ChatController(
                 book: center == nil ? keptChats : ChatBook(), shell: self, center: center, makeAssistant: makeAssistant)
             withAnimation(motion.morph(.slide)) { self.chats = chats }
-            if let core = chats.core { Task { await core.load() } }
+            // The window may close meanwhile, so whoever waits for the core keeps it.
+            if let core = chats.core {
+                Task {
+                    defer { keep(self, chats) }
+                    await core.load()
+                }
+            }
         } else if !ai.isOn(.chat), let chats {
             picker.close()
             chats.stopAll()
@@ -339,7 +345,10 @@ final class ShellModel {
             keptChats = chats.core == nil ? chats.book : ChatBook()
             if let center {
                 self.center = nil
-                closing = Task { await center.close() }
+                closing = Task {
+                    defer { keep(self, chats) }
+                    await center.close()
+                }
             }
             withAnimation(motion.morph(.slide)) {
                 for model in store.models.values {
@@ -953,3 +962,7 @@ final class CommandBarModel {
         self.selection = (selection + offset + count) % count
     }
 }
+
+/// For `defer` in a task that waits: these stay until it ends, also when the window closes or AI is turned off
+/// meanwhile. A capture alone does not do that, because Swift leaves out what a closure does not use.
+func keep(_ parts: AnyObject...) { withExtendedLifetime(parts) {} }

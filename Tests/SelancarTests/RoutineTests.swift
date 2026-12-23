@@ -27,6 +27,25 @@ extension AppTests {
             shell.ai.set(.all)
         }
 
+        /// What waits for the core used to reach for a window that was gone.
+        @Test func `a window may close at any moment after a question`() async throws {
+            for wait in [0, 1, 5, 20, 60, 150] {
+                weak var gone: ShellModel?
+                do {
+                    let motion = MotionSettings()
+                    let other = ShellModel(
+                        store: BrowserStore(engine: WebKitEngine(), motion: motion), motion: motion,
+                        aiHome: .temporary(api: ai.api))
+                    other.ai.set(.all)
+                    other.ask("Is anyone there?")
+                    gone = other
+                    try await Task.sleep(for: .milliseconds(wait))
+                }
+                for _ in 0..<500 where gone != nil { try await Task.sleep(for: .milliseconds(20)) }
+                #expect(gone == nil, "nothing keeps it for good")
+            }
+        }
+
         private var routines: Routines { shell.center!.routines }
         private var site: String { "127.0.0.1:\(ai.pages.port!)" }
 

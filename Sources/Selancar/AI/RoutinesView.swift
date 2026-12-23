@@ -45,7 +45,11 @@ private struct RoutinesPage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task { _ = try? await shell.center?.open() }
+        .task {
+            _ = try? await shell.center?.open()
+            // It says which AI runs them, and whose plan they count toward.
+            if shell.center?.defaultChoice == nil { await routines.look() }
+        }
         .sheet(item: $routines.draft) { draft in
             RoutineEditor(routines: routines, draft: draft) { routines.draft = nil }.environment(motion)
         }
