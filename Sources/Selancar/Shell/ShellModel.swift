@@ -63,6 +63,8 @@ final class ShellModel {
     /// Find in the page in view.
     let find = FindModel()
     let sitePanel = SitePanelModel()
+    /// Of what the pointer rests on.
+    let labels = HoverLabels()
     /// Sites that wait for a yes or a no, the first one first.
     var questions: [SiteQuestion] = []
     /// The other windows and profiles. Nil in tests.
@@ -857,6 +859,9 @@ final class ShellModel {
 
     /// Setup covers the window. Browser shortcuts must not change what is behind it.
     @ObservationIgnored var isInSetup = false
+
+    /// The shortcut the person has for it, as macOS writes it.
+    func keys(_ command: BrowserCommand) -> String? { look.shortcuts[command]?.label }
 
     func isAvailable(_ command: BrowserCommand) -> Bool {
         if isInSetup { return command == .settings }

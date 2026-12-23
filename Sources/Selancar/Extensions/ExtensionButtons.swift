@@ -123,7 +123,7 @@ struct ExtensionButtons: View {
                     icon(button).opacity(button.isEnabled ? 1 : 0.4)
                 }
                 .buttonStyle(PressStyle())
-                .help(button.tooltip)
+                .hoverLabel(button.tooltip)
                 .accessibilityLabel(button.name)
             }
             if !row.rest.isEmpty { more(row.rest) }
@@ -155,7 +155,7 @@ struct ExtensionButtons: View {
                 .contentShape(Rectangle())
         }
         .menuStyle(.button).buttonStyle(PressStyle()).menuIndicator(.hidden)
-        .help("More extensions").accessibilityLabel("More extensions")
+        .hoverLabel("More extensions").accessibilityLabel("More extensions")
     }
 
     private func icon(_ button: ExtensionButton) -> some View {

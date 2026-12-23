@@ -337,7 +337,9 @@ final class SiteButton: SurfaceView {
     init(shell: ShellModel) {
         self.shell = shell
         super.init(fill: .clear, radius: 7)
-        toolTip = "About this site"
+        let spot = SpotView(HoverLabels.Label(text: "About this site"))
+        spot.autoresizingMask = [.width, .height]
+        addSubview(spot)
         addTrackingArea(
             NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
         setAccessibilityElement(true)

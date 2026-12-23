@@ -225,7 +225,8 @@ struct TabStrip: View {
         return TabCell(
             shell: shell, model: model, tab: tab, isActive: tab.id == store.activeID,
             isDragging: held?.isDragging == true, reach: frames.reach(of: tab.id, in: row),
-            isPart: frame.width < unit.width || frame.height < unit.height, badge: badge
+            isPart: frame.width < unit.width || frame.height < unit.height, badge: badge,
+            place: { [place] in CGRect(origin: place.inWindow(frame.origin), size: frame.size) }
         )
         .frame(width: frame.width, height: frame.height)
         .scaleEffect(scale(of: tab.id))
@@ -645,6 +646,8 @@ private struct TabCell: View {
     let isPart: Bool
     /// How many tabs are held together.
     let badge: Int?
+    /// Where it is in the window right now.
+    let place: () -> CGRect
     @State private var isHovering = false
     @Environment(MotionSettings.self) private var motion
 
@@ -707,8 +710,15 @@ private struct TabCell: View {
         .onHover {
             isHovering = $0
             shell.store.hover(model.id, $0)
+            guard $0 else { return shell.labels.leave(model.id) }
+            if let label {
+                shell.labels.enter(model.id, label, isBeside: !isPinned && isInSidebar, anchor: anchor)
+            } else {
+                // The row before may hear only later that the pointer is gone.
+                shell.labels.hide()
+            }
         }
-        .help(isFaded ? title + "\n" + sleeping : title)
+        .accessibilityHint(isFaded ? sleeping : "")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue(facts)
@@ -747,6 +757,26 @@ private struct TabCell: View {
     private var sleeping: String {
         if let saved = model.saved, saved > 0 { return "Sleeping, saves \(saved.bytes) of memory" }
         return "Sleeping"
+    }
+
+    private var isInSidebar: Bool { shell.look.tabs == .vertical }
+
+    /// Only where the row does not say it all.
+    private var label: HoverLabels.Label? {
+        guard !isDragging else { return nil }
+        let size = place().size, room = size.width - (isPart ? 7 + 20 + 6 : 9 + 20 + 8) - (size.height - 2)
+        let isCut = isPinned || size.width <= 72 || TabTitle.width(title, isActive: isActive) > room
+        guard isCut || isFaded else { return nil }
+        let site = showsPage ? page?.url?.siteName : nil
+        return HoverLabels.Label(text: title, detail: isFaded ? sleeping : site == title ? nil : site)
+    }
+
+    /// Beside the sidebar and not over it, also for a page that shares its row.
+    private func anchor() -> CGRect? {
+        let place = place()
+        guard isInSidebar, !isPinned else { return place }
+        let sidebar = shell.layout(in: CGSize(width: shell.windowWidth, height: 0)).sidebar
+        return CGRect(x: sidebar.minX, y: place.minY, width: sidebar.width, height: place.height)
     }
 
     private var showsClose: Bool { !isPinned && isHovering && !isDragging }
@@ -960,5 +990,13 @@ private final class LivePositions {
         let value = LivePosition()
         values[id] = value
         return value
+    }
+}
+
+/// How long a title is when nothing cuts it off.
+private enum TabTitle {
+    static func width(_ title: String, isActive: Bool) -> CGFloat {
+        (title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13, weight: isActive ? .medium : .regular)])
+            .width
     }
 }

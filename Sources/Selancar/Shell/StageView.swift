@@ -36,6 +36,8 @@ final class StageView: NSView, ShellStage {
     private let bar: HostView<AnyView>
     private let picker: HostView<AnyView>
     private let sitePanel: HostView<AnyView>
+    private let labelArea: HostView<AnyView>
+    var labels: HoverLabels { shell.labels }
     /// Both exist only while AI chat is on.
     private(set) var chat: ChatSurface?
     private(set) var assistantButton: NSView?
@@ -66,7 +68,9 @@ final class StageView: NSView, ShellStage {
         notice = host(NoticeArea(shell: shell))
         tools = host(PageTools(shell: shell))
         sidebarButton = host(
-            IconButton(symbol: "sidebar.left", label: "Show or hide sidebar") { shell.toggleSidebar(from: .pointer) })
+            IconButton(symbol: "sidebar.left", label: "Show or hide sidebar", keys: shell.keys(.toggleSidebar)) {
+                shell.toggleSidebar(from: .pointer)
+            })
         navigation = host(NavigationButtons(shell: shell), isCalm: true)
         address = AddressBarView(shell: shell)
         extensions = host(ExtensionButtons(shell: shell), isCalm: true)
@@ -77,8 +81,10 @@ final class StageView: NSView, ShellStage {
         bar = host(CommandBarView(shell: shell))
         picker = host(PickerView(shell: shell))
         sitePanel = host(SitePanelView(shell: shell))
+        labelArea = host(HoverLabelArea(labels: shell.labels))
         super.init(frame: .zero)
-        for view in [notice, tools, bar, picker, sitePanel] { view.isLate = true }
+        labelArea.clickArea = { .zero }
+        for view in [notice, tools, bar, picker, sitePanel, labelArea] { view.isLate = true }
         wantsLayer = true
         layer?.cornerCurve = .continuous
 
@@ -92,6 +98,7 @@ final class StageView: NSView, ShellStage {
             sidebarButton,
             tabs,
             notice, tools, sitePanel, picker, bar, ghost,
+            labelArea,
         ] {
             addSubview(view)
         }
@@ -275,6 +282,7 @@ final class StageView: NSView, ShellStage {
         bar.fill(bounds)
         picker.fill(bounds)
         sitePanel.fill(bounds)
+        labelArea.fill(bounds)
         notice.fill(bounds)
         tools.fill(bounds)
         pages.fill(bounds)
@@ -627,7 +635,9 @@ final class StageView: NSView, ShellStage {
 }
 
 extension View {
-    func stageEnvironment(_ motion: MotionSettings) -> some View { environment(motion).tint(Theme.accent) }
+    func stageEnvironment(_ motion: MotionSettings) -> some View {
+        environment(motion).environment(\.hasHoverLabels, true).tint(Theme.accent)
+    }
 }
 
 /// Only for a panel that lies over the page. The panel itself cuts off what is outside of it, also a shadow.

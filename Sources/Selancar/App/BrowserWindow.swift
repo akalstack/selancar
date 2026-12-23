@@ -225,6 +225,10 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
     /// SwiftUI moves the keyboard to the command bar a moment after it opens. Letters typed before that
     /// wait here, so "Cmd+T, type, Return" works at any speed.
     override func sendEvent(_ event: NSEvent) {
+        switch event.type {
+        case .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel: shell.labels.hide()
+        default: break
+        }
         guard event.type == .keyDown else { return super.sendEvent(event) }
         if let cancel = shell.cancelHold, event.characters == "\u{1B}" { return cancel() }
         if let setup, !event.modifierFlags.contains(.command) {

@@ -15,7 +15,7 @@ struct NavigationButtons: View {
                 switch button {
                 case .reload: reload
                 default:
-                    IconButton(symbol: button.command.symbol, label: label(button)) {
+                    IconButton(symbol: button.command.symbol, label: button.title, keys: shell.keys(button.command)) {
                         shell.perform(button.command, from: .pointer)
                     }
                     .disabled(!shell.isAvailable(button.command))
@@ -42,14 +42,13 @@ struct NavigationButtons: View {
         }
     }
 
-    private func label(_ button: ToolbarButton) -> String {
-        shell.look.shortcuts[button.command].map { "\(button.title) (\($0.label))" } ?? button.title
-    }
-
     private var reload: some View {
         let page = shell.view == .page ? shell.store.activePage : nil
         let isLoading = page?.isLoading ?? false
-        return IconButton(symbol: isLoading ? "xmark" : "arrow.clockwise", label: isLoading ? "Stop" : label(.reload)) {
+        return IconButton(
+            symbol: isLoading ? "xmark" : "arrow.clockwise", label: isLoading ? "Stop" : ToolbarButton.reload.title,
+            keys: isLoading ? nil : shell.keys(.reload)
+        ) {
             if let page, isLoading { page.engine.stopLoading() } else { shell.perform(.reload, from: .pointer) }
         }
         .disabled(page == nil)

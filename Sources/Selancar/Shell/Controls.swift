@@ -62,6 +62,8 @@ extension ButtonStyle where Self == WordButtonStyle {
 struct IconButton: View {
     let symbol: String
     let label: String
+    /// Its shortcut, for the label below the pointer.
+    var keys: String?
     var size: CGFloat = ShellLayout.button
     var iconSize: CGFloat = 13
     var radius: CGFloat?
@@ -89,7 +91,7 @@ struct IconButton: View {
         }
         .buttonStyle(PressStyle(radius: radius, reach: reach))
         .onHover { isHovering = $0 }
-        .help(label)
+        .hoverLabel(label, keys: keys)
         .accessibilityLabel(label)
     }
 }

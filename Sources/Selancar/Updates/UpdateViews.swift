@@ -25,7 +25,7 @@ struct UpdateButton: View {
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
         .fixedSize()
         .onHover { isHovering = $0 }
-        .help("Selancar \(version) is ready")
+        .hoverLabel("Selancar \(version) is ready")
         .accessibilityLabel("Update ready: Selancar \(version)")
     }
 }

@@ -141,7 +141,7 @@ struct TidyButton: View {
             }
             .buttonStyle(PressStyle(scale: 0.94))
             .onHover { isHovering = $0 }
-            .help("Tidy Tabs")
+            .hoverLabel("Tidy Tabs", keys: shell.keys(.tidyTabs))
             .accessibilityLabel("Tidy Tabs")
             .opacity(isShown ? 1 : 0)
             .allowsHitTesting(isShown)

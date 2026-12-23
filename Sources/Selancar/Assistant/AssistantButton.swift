@@ -33,7 +33,7 @@ struct AssistantButton: View {
             .animation(motion.move(.slide), value: isOpen)
             .animation(motion.fade, value: sign)
             .onHover { isHovering = $0 }
-            .help(label(isOpen, sign))
+            .hoverLabel(label(isOpen, sign), keys: shell.keys(.toggleAssistant))
             .accessibilityLabel(label(isOpen, sign))
             .frame(maxWidth: .infinity, alignment: .trailing)
         }

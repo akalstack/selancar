@@ -449,7 +449,8 @@ struct ChatActions: View {
                 }
             } else if shell.shownChat != nil {
                 IconButton(
-                    symbol: "arrow.up.left.and.arrow.down.right", label: "Open in Full", iconSize: 12
+                    symbol: "arrow.up.left.and.arrow.down.right", label: "Open in Full", keys: shell.keys(.toggleFullChat),
+                    iconSize: 12
                 ) {
                     shell.showFullChat(from: .pointer)
                 }
@@ -502,7 +503,7 @@ private struct ShowPageButton: View {
         .buttonStyle(PressStyle(scale: 0.96))
         .onHover { isHovering = $0 }
         .animation(motion.fade, value: isWaiting)
-        .help("Show \(page.displayTitle)")
+        .hoverLabel("Show page", detail: page.displayTitle)
         .accessibilityLabel("Show page")
         .accessibilityValue(page.displayTitle)
     }

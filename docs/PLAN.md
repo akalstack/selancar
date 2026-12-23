@@ -337,6 +337,12 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
   - The search in Settings also finds these rare settings by name and opens the right place.
   - AI cannot open or change that page, just as it cannot change settings of safety. A tab with the system's engine does not have it.
 
+**Labels under the pointer** (asked for by the owner on 2026-12-24). A small label of our own, after half a second and from one button to the next at once. It fades and never moves. A click, a key or scrolling takes it away.
+
+- **Has one:** a button that only shows a symbol, with its name and its shortcut. A pinned tab, a tab whose title is cut off and a sleeping tab, with the whole title and the site, beside the sidebar and not over the next tab.
+- **Has none:** what already says in words what it does, menus, suggestions and answers.
+- Other windows, such as Settings, keep the labels of macOS. VoiceOver hears the same words.
+
 ### AI
 - Ask about the current page
 - Ask across tabs you select with `@`

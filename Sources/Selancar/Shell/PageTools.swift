@@ -83,11 +83,15 @@ private struct FindBar: View {
                 Text(words).font(.system(size: 12)).monospacedDigit().fixedSize()
                     .foregroundStyle(find.result?.isFound == false ? Theme.warning : Theme.quiet).padding(.horizontal, 6)
             }
-            IconButton(symbol: "chevron.up", label: "Find Previous", iconSize: 11) { shell.findNext(forward: false) }.disabled(
+            IconButton(symbol: "chevron.up", label: "Find Previous", keys: shell.keys(.findPrevious), iconSize: 11) {
+                shell.findNext(forward: false)
+            }.disabled(
                 isEmpty)
-            IconButton(symbol: "chevron.down", label: "Find Next", iconSize: 11) { shell.findNext(forward: true) }.disabled(
+            IconButton(symbol: "chevron.down", label: "Find Next", keys: shell.keys(.findNext), iconSize: 11) {
+                shell.findNext(forward: true)
+            }.disabled(
                 isEmpty)
-            IconButton(symbol: "xmark", label: "Close Find", iconSize: 11) { shell.closeFind() }
+            IconButton(symbol: "xmark", label: "Close Find", keys: "esc", iconSize: 11) { shell.closeFind() }
         }
         .padding(.leading, 14).padding(.trailing, 6)
         .frame(maxHeight: .infinity)

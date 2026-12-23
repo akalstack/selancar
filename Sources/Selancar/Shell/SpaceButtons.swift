@@ -51,7 +51,7 @@ struct SpaceBadge: View {
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
         .fixedSize()
         .onHover { isHovering = $0 }
-        .help(space.isPrivate ? "Private window" : space.profile.displayName)
+        .hoverLabel(space.isPrivate ? "Private window" : space.profile.displayName)
         .accessibilityLabel(space.isPrivate ? "Private window" : "Profile: \(space.profile.displayName)")
         .accessibilityValue(waits ? "A task in another profile needs you" : "")
     }

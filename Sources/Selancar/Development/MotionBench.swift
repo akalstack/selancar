@@ -799,8 +799,12 @@ final class MotionBench {
                 eventNumber: 0, clickCount: 0, pressure: 0)
         else { return }
         window.pretendPointer = event.locationInWindow
+        rest(event, on: content)
         guard let view = content.hitTest(content.superview?.convert(event.locationInWindow, from: nil) ?? .zero) else { return }
-        for area in view.trackingAreas {
+        // In a list that scrolls, the view around it is the one that listens.
+        var listener = view
+        while listener.trackingAreas.isEmpty, let next = listener.superview { listener = next }
+        for area in listener.trackingAreas {
             let entered = NSEvent.enterExitEvent(
                 with: .mouseEntered, location: event.locationInWindow, modifierFlags: [], timestamp: event.timestamp,
                 windowNumber: window.windowNumber, context: nil, eventNumber: 0,
@@ -808,6 +812,16 @@ final class MotionBench {
             if let entered { (area.owner as? NSResponder)?.mouseEntered(with: entered) }
             (area.owner as? NSResponder)?.mouseMoved(with: event)
         }
+    }
+
+    /// macOS tells everything below the pointer, not only what would take a click.
+    private static func rest(_ event: NSEvent, on view: NSView) {
+        guard !view.isHidden else { return }
+        if let spot = view as? SpotView {
+            let isIn = spot.bounds.contains(spot.convert(event.locationInWindow, from: nil))
+            isIn ? spot.mouseEntered(with: event) : spot.mouseExited(with: event)
+        }
+        for part in view.subviews { rest(event, on: part) }
     }
 
     /// Whole lines, as a mouse wheel sends them. Positive goes back up.

@@ -413,7 +413,7 @@ private struct InputPills: View {
                         Image(systemName: "plus").font(.system(size: 11, weight: .semibold))
                     }
                 }
-                .help("Files, a picture, tabs or connectors for the question")
+                .hoverLabel("Add", detail: "Files, tabs or connectors")
                 .accessibilityLabel("Add to the question")
             }
             if shell.view == .page, shell.center != nil, let input = shell.input {
@@ -426,9 +426,9 @@ private struct InputPills: View {
                                 .system(size: 11, weight: .medium))
                         }
                     }
-                    .help(
-                        input.includesPage
-                            ? "AI may read this page. Click to leave it out." : "AI does not get this page. Click to add it."
+                    .hoverLabel(
+                        input.includesPage ? "This page is shared" : "This page is not shared",
+                        detail: input.includesPage ? "Click to leave it out" : "Click to add it"
                     )
                     .accessibilityLabel("This page")
                     .accessibilityValue(input.includesPage ? "Shared" : "Not shared")
@@ -473,7 +473,7 @@ private struct InputPills: View {
                             Image(systemName: permission.symbol).font(.system(size: 11, weight: .medium))
                         }
                     }
-                    .help(permission.summary)
+                    .hoverLabel(permission.title, detail: permission.summary)
                     .accessibilityLabel("What AI may do: \(permission.title)")
                 }
             }
@@ -721,7 +721,7 @@ private struct SendButton: View {
         .buttonStyle(PressStyle())
         .disabled(!isActive)
         .animation(motion.fade, value: stops)
-        .help(stops ? "Stop" : "Send")
+        .hoverLabel(stops ? "Stop" : "Send", keys: stops ? shell.keys(.stopAnswer) : "↩")
         .accessibilityLabel(stops ? "Stop" : "Send")
     }
 }
