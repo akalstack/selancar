@@ -1,9 +1,10 @@
 import AppKit
+import SwiftUI
 
 /// The icon in the menu bar, there only while Selancar runs without a window. It never moves and never takes a color, so
 /// macOS can draw it for light, dark and tinted menu bars.
 final class StatusIcon: NSObject, NSMenuDelegate {
-    enum Sign: CaseIterable {
+    nonisolated enum Sign: CaseIterable {
         case none, works, needsAnswer
     }
 
@@ -110,7 +111,9 @@ final class StatusIcon: NSObject, NSMenuDelegate {
 
     /// The two drops of the logo. A sign sits in the lower right corner, with a gap around it, so it reads without a color.
     static func image(_ sign: Sign) -> NSImage {
-        let image = NSImage(size: size, flipped: true) { frame in
+        let drop = Path(LogoLayerView.smallDrop)
+        // macOS draws it when and where it needs it, also on another thread.
+        let image = NSImage(size: size, flipped: true) { @Sendable frame in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
             context.setFillColor(.black)
             context.saveGState()
@@ -121,7 +124,7 @@ final class StatusIcon: NSObject, NSMenuDelegate {
                 context.saveGState()
                 context.rotate(by: turn)
                 context.translateBy(x: -48, y: -48)
-                context.addPath(LogoLayerView.smallDrop)
+                context.addPath(drop.cgPath)
                 context.fillPath()
                 context.restoreGState()
             }

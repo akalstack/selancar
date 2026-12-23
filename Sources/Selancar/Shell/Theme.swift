@@ -118,9 +118,13 @@ enum Theme {
         light: UInt32, dark: UInt32, lightAlpha: CGFloat, darkAlpha: CGFloat, strong: (light: UInt32, dark: UInt32)? = nil,
         strongAlpha: CGFloat? = nil
     ) -> Color {
-        Color(
-            nsColor: NSColor(name: nil) { appearance in
-                let isDark = appearance.isDark, isStrong = DisplayNeeds.shared.increasesContrast
+        // Before the first color is asked for, the contrast it depends on has to be known.
+        _ = DisplayNeeds.shared
+        return Color(
+            // AppKit and SwiftUI ask for it on any thread while they draw.
+            nsColor: NSColor(name: nil) { @Sendable appearance in
+                // A switch in macOS can reach the appearance before the app is told about it.
+                let isDark = appearance.isDark, isStrong = DisplayNeeds.contrast.isIncreased || appearance.isStrong
                 let hex = isStrong ? (isDark ? strong?.dark ?? dark : strong?.light ?? light) : isDark ? dark : light
                 return NSColor(
                     srgbRed: CGFloat(hex >> 16 & 0xFF) / 255,
@@ -133,7 +137,8 @@ enum Theme {
 }
 
 extension NSAppearance {
-    var isDark: Bool {
+    nonisolated var isStrong: Bool { name == .accessibilityHighContrastAqua || name == .accessibilityHighContrastDarkAqua }
+    nonisolated var isDark: Bool {
         let all: [Name] = [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua]
         return [.darkAqua, .accessibilityHighContrastDarkAqua].contains(bestMatch(from: all))
     }
