@@ -4,6 +4,7 @@
 #   scripts/check.sh --layers    only the layers, without compiling
 #   scripts/check.sh --scripts   the scripts, and that every test belongs to a group
 set -eu
+[ -n "${SELANCAR_GENTLE:-}" ] || exec "$(dirname "$0")/gently.sh" "$0" "$@"
 cd "$(dirname "$0")/.."
 
 fail() { echo "error: $1" >&2; exit 1; }
@@ -33,4 +34,4 @@ if grep -rlE "import (AppKit|SwiftUI|WebKit)" Sources/SelancarCore; then
 fi
 [ "${1:-}" = "--layers" ] && exit 0
 scripts/core.sh
-swift build --disable-keychain
+swift build --disable-keychain --jobs "$SELANCAR_JOBS"

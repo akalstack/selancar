@@ -11,6 +11,7 @@
 #   SELANCAR_FEED_URL, SELANCAR_UPDATE_KEY       where updates are listed, and the public key that must have signed them
 #   SELANCAR_SIGN_IDENTITY                       "Developer ID Application: ..."
 set -eu
+[ -n "${SELANCAR_GENTLE:-}" ] || exec "$(dirname "$0")/gently.sh" "$0" "$@"
 cd "$(dirname "$0")/.."
 
 archs=arm64
@@ -19,13 +20,13 @@ if [ "${1:-}" = "--universal" ]; then archs="arm64 x86_64"; core=--universal; fi
 scripts/core.sh $core
 app=build/Selancar.app
 if [ "${1:-}" = "--debug" ]; then
-  swift build --disable-keychain --product Selancar
+  swift build --disable-keychain --jobs "$SELANCAR_JOBS" --product Selancar
   built="$(swift build --show-bin-path)"
   binary="$built/Selancar"
 else
   # One architecture at a time, then joined. This needs less memory than building both at once.
   for arch in $archs; do
-    swift build --disable-keychain -c release --product Selancar --arch "$arch" --scratch-path ".build/release-$arch"
+    swift build --disable-keychain --jobs "$SELANCAR_JOBS" -c release --product Selancar --arch "$arch" --scratch-path ".build/release-$arch"
   done
   built="$(swift build -c release --arch arm64 --scratch-path .build/release-arm64 --show-bin-path)"
   binary="$built/Selancar"

@@ -28,7 +28,7 @@ check: ## Compile and check that the layers stay apart
 	scripts/check.sh
 
 lint: ## Check the code style
-	swift format lint --strict --recursive Sources Tests Tools Package.swift
+	scripts/gently.sh swift format lint --strict --recursive Sources Tests Tools Package.swift
 
 format: ## Fix the code style
 	swift format --in-place --recursive Sources Tests Tools Package.swift

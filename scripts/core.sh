@@ -16,6 +16,7 @@
 #   git config selancar.rust <folder with rustup/ and cargo/>
 # which then also keeps finished builds there, so several checkouts do not build the same core again.
 set -eu
+[ -n "${SELANCAR_GENTLE:-}" ] || exec "$(dirname "$0")/gently.sh" "$0" "$@"
 cd "$(dirname "$0")/.."
 
 rust="$(git config selancar.rust 2>/dev/null || true)"
