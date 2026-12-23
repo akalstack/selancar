@@ -101,6 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             open(waiting)
             waiting = []
             MotionBench.startIfRequested(shell: first.shell, window: first.window)
+            TypingBench.startIfRequested(center: center, shell: first.shell, window: first.window)
             Rehearsal.startIfRequested(center: center, shell: first.shell, window: first.window)
         }
     }

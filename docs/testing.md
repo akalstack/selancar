@@ -159,6 +159,7 @@ make dev ARGS='--scratch --steps "open:http://127.0.0.1:8124;wait:1;shot:/tmp/pa
 | Command | What |
 | --- | --- |
 | `make bench` | Every movement, frame by frame. Before and after a change, on the same Mac |
+| `make typing` | Every letter in every input, with much made-up data. `ARGS=--busy` adds a page that loads and an AI that writes |
 | `make idle` | What an idle window uses, about six minutes |
 | `make memory` | What 100 sleeping tabs give back |
 
