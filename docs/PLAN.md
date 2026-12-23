@@ -810,6 +810,18 @@ Going to something that is already open is not opening it. It shows at once, fin
 - **Fast switching** through many tabs shows only the last one. Nothing queues up.
 - What was typed, selected or scrolled stays with its tab and chat.
 
+**The page changes its width**, decided on 2026-12-23
+
+When the sidebar or the AI panel opens or closes, a split view changes, or the tabs move to the top, the page changes its size with that movement and not before or after it.
+
+- **One movement:** the page's edge and the panel's edge travel together, without a gap. During the same time the page as it was blends into the page as it will be. Nothing jumps at the start or at the end.
+- **The page is laid out once,** in the background, at its new size. The blend begins when that is ready. A slow page keeps its old look and blends a little later, but never jumps.
+- **What is being read stays in view:** the same paragraph is at the same height afterwards, also when the lines wrap differently.
+- **The same both ways,** opening and closing, and it can turn around halfway.
+- **From the keyboard** it is the same movement, only quicker.
+- **Dragging an edge or the window** follows the hand directly, without a blend. Video and games keep playing.
+- Choosing another tab is switching and has no such movement. Reduce Motion only fades.
+
 **Small windows and menus**
 - They open at the size of their content, up to most of the window, and then scroll. Text is never cut through the middle, and a soft edge shows that there is more.
 - Nothing shines through or shows below the input, and no button covers words that are being read.
@@ -1051,9 +1063,10 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 Starts after Stage 4H, and before new surfaces are added in Stage 4I where possible.
 
 - Every switch in the table of section 4, looked at in films and fixed
+- A page that changes its width together with the panel, the sidebar and a split view
 - Every small window, menu and list looked at with short, long and very long content
 
-**Pass when:** each switch is right from the first frame in recorded films, by click, keyboard and AI, with tabs in the sidebar and on top, in one and two windows, also when done ten times quickly; the same chat does not move by a point between two tabs that share it; and no text is cut or covered at 760 by 480 points, at a large size, and with long names in English and Indonesian.
+**Pass when:** each switch is right from the first frame in recorded films, by click, keyboard and AI, with tabs in the sidebar and on top, in one and two windows, also when done ten times quickly; the same chat does not move by a point between two tabs that share it; no frame shows a jump, a gap or an empty strip while a page changes its width, on light and heavy pages and also on a busy Mac; and no text is cut or covered at 760 by 480 points, at a large size, and with long names in English and Indonesian.
 
 ### Stage 4O: Typing without lag
 - Every input measured from the key to the screen, and everything that holds it back moved away from the main thread
