@@ -213,6 +213,7 @@ struct TaskList: View {
 
     @ViewBuilder private func menu(_ item: TaskItem, _ board: TaskBoard) -> some View {
         Button("Open") { shell.openChat(item.id, from: .pointer) }
+        if shell.view == .page { Button("Open in Full") { shell.openInFull(item.id, from: .pointer) } }
         if item.state.isRunning {
             Button("Stop") { chats.stop(item.id) }
             if board.order(moving: item.id, by: -1) != nil { Button("Move Up") { shell.moveTask(item.id, by: -1) } }

@@ -448,22 +448,13 @@ final class ShellModel {
     func openChat(_ id: ChatID, here: Bool = false, from origin: ActionOrigin) {
         guard let chats, let tab else { return }
         if view == .page, !here { return openTask(id, from: origin) }
-        if isListOpen { panel = .page }
-        if let other = store.tabs.tabs.first(where: { chats.owners[$0.id] == id }) {
-            return store.select(other.id, from: origin)
-        }
-        // Another window has it.
-        for shell in profile.visible where shell !== self {
-            guard let other = shell.store.tabs.tabs.first(where: { chats.owners[$0.id] == id }) else { continue }
-            shell.store.select(other.id, from: .pointer)
-            (shell.stage as? NSView)?.window?.makeKeyAndOrderFront(nil)
-            return
-        }
+        if view != .page { return openInFull(id, from: origin) }
+        // The page in view goes on with it.
         chats.attach(tab.id, to: id)
         chats.core?.open(id)
         tab.input.clear()
         chats.returnUnsent(of: id, to: tab.input)
-        if view == .start { beginChat(in: tab) } else { stage?.arrange(motion.layerSpring(.slide, from: origin)) }
+        stage?.arrange(motion.layerSpring(.slide, from: origin))
         stage?.focusInput(selectingAll: false)
     }
 
@@ -475,7 +466,7 @@ final class ShellModel {
         stage?.arrange(nil)
     }
 
-    private func beginChat(in tab: TabModel) {
+    func beginChat(in tab: TabModel) {
         store.removePage(of: tab.id)
         tab.place.startChat()
         stage?.arrange(motion.layerSpring(.send))
@@ -798,7 +789,7 @@ final class ShellModel {
         case .forward: canGoForward
         case .reopenTab: store.tabs.canReopen
         case .toggleSidebar: look.tabs == .vertical
-        case .toggleFullChat: view == .chat ? tab?.page != nil : canShowFullChat
+        case .toggleFullChat: view == .chat ? fullChatPage != nil : canShowFullChat
         case .stopAnswer: chat?.isRunning == true
         case .showRoutines, .newRoutine: hasRoutines
         case .routineFromChat: hasRoutines && canMakeRoutineOfChat
@@ -896,7 +887,7 @@ final class ShellModel {
         case .showTasks: toggleList(from: origin)
         case .widenPanel: stepPanel(by: 40)
         case .narrowPanel: stepPanel(by: -40)
-        case .toggleFullChat: view == .chat ? showPage(from: origin) : showFullChat(from: origin)
+        case .toggleFullChat: view == .chat ? showPageOfFullChat(from: origin) : showFullChat(from: origin)
         case .find: openFind()
         case .findNext: findNext(forward: true)
         case .findPrevious: findNext(forward: false)

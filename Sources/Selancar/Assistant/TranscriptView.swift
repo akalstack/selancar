@@ -389,7 +389,7 @@ struct ChatTitle: View {
             .trailing,
             shell.view == .page
                 ? (ShellLayout.button + Corner.gap) * 2 + 8
-                : shell.store.activePage == nil ? 16 : ChatActions.pageButtonWidth(isNarrow: shell.isChatNarrow) + 24
+                : shell.fullChatPage == nil ? 16 : ChatActions.pageButtonWidth(isNarrow: shell.isChatNarrow) + 24
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
@@ -419,15 +419,15 @@ struct ChatActions: View {
         let _ = WorkCount.built("ChatActions")
         ZStack(alignment: .trailing) {
             if shell.view == .chat {
-                if let page = shell.store.activePage {
+                if let page = shell.fullChatPage {
                     ShowPageButton(page: page, isWaiting: shell.tab?.isPageWaiting == true, isNarrow: shell.isChatNarrow) {
-                        shell.showPage(from: .pointer)
+                        shell.showPageOfFullChat(from: .pointer)
                     }
                     .padding(.trailing, 12)
                 }
             } else if shell.shownChat != nil {
                 IconButton(
-                    symbol: "arrow.up.left.and.arrow.down.right", label: "Show the full chat", iconSize: 12
+                    symbol: "arrow.up.left.and.arrow.down.right", label: "Open in Full", iconSize: 12
                 ) {
                     shell.showFullChat(from: .pointer)
                 }

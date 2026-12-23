@@ -62,6 +62,18 @@ struct TaskTabs: View {
             .padding(.horizontal, 8).padding(.bottom, 4)
             .frame(maxWidth: shell.view == .page ? .infinity : TranscriptView.columnWidth + 32)
             .animation(motion.morph(.entry), value: isOpen)
+        } else if let page = chats.closedPage(of: chat.id) {
+            Button {
+                shell.reopenPage(of: chat.id, from: .pointer)
+            } label: {
+                Label("Open page again", systemImage: "arrow.clockwise").font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.accent).padding(.horizontal, 8).frame(height: 26)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle(scale: 0.97))
+            .help("Open \(page.siteName) again")
+            .frame(maxWidth: shell.view == .page ? .infinity : TranscriptView.columnWidth + 32, alignment: .leading)
+            .padding(.horizontal, 8).padding(.bottom, 4)
         }
     }
 

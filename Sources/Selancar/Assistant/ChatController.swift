@@ -295,6 +295,15 @@ final class ChatController {
         return host.shells.flatMap { $0.store.tabs.tabs(ofTask: task) }
     }
 
+    /// The page a task is on now, or was on last.
+    func page(ofTask chat: ChatID) -> TabID? { places[chat] ?? openedTabs(of: chat).last }
+
+    /// The last page of a task that is over, when no tab has it any more.
+    func closedPage(of chat: ChatID) -> URL? {
+        guard models[chat]?.isRunning == false, let page = book[chat]?.lastPage else { return nil }
+        return host.allTabs.contains { owners[$0.id] == chat && ($0.task != nil || $0.url == page) } ? nil : page
+    }
+
     /// After a start, tabs of tasks find their chats again. Without its chat nothing would list a tab, so it becomes the
     /// person's.
     func takeTabs(in shell: ShellModel) {
