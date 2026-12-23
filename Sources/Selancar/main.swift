@@ -2,6 +2,7 @@ import AppKit
 import SelancarChromium
 import SelancarEngine
 
+AppFolders.isTheApp = true
 if LaunchOptions.usesScratch {
     Preferences.useScratch()
 } else if let folder = LaunchOptions.dataFolder {

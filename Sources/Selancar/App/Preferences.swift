@@ -4,16 +4,21 @@ import SwiftUI
 
 /// Where choices are kept.
 enum Preferences {
-    private(set) static var store = UserDefaults.standard
+    private(set) static var store = AppFolders.usesScratch ? emptyScratch() : .standard
 
-    /// The benchmark and the tests begin with nothing chosen, and never touch what the person chose.
+    /// The benchmark and the tests begin with nothing chosen and nothing open, and never touch what the person has.
     static func useScratch() {
-        AppFolders.usesScratch = true
+        AppFolders.forgetWindows()
+        store = emptyScratch()
+    }
+
+    private static func emptyScratch() -> UserDefaults {
         try? FileManager.default.createDirectory(at: AppFolders.root, withIntermediateDirectories: true)
         // A path instead of a name keeps the file there. Every run left one behind in the person's Library otherwise.
         let file = AppFolders.root.appending(path: "Preferences").path
-        store = UserDefaults(suiteName: file)!
+        let store = UserDefaults(suiteName: file)!
         store.removePersistentDomain(forName: file)
+        return store
     }
 
     /// Choices that belong to a folder of test data. They stay for the next run with it.

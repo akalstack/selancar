@@ -131,6 +131,16 @@ What Stage 4F still finds in the app:
 - The reader of a routine in one sentence, `routines/words.rs`, knows English only when no AI helps.
 - Months and weekdays of the core are in `say.rs`. They do not follow the region of macOS yet.
 
+## Tests reached the real Selancar folder
+
+Found on 2026-12-23, and it was so on main since 12:37 that day. Some window tests made their `WindowCenter` before they asked for a scratch folder. It then used `~/Library/Application Support/Selancar` of whoever ran the tests: it read and wrote `profiles.json` and `session.json` there, and opened its AI home. The tests also failed because of it, whenever that folder had a second profile.
+
+- Only `main.swift` can say that this is the app (`AppFolders.isTheApp`). Everything else gets a temporary folder from its first line on, and there is nothing to switch off. `ScratchTests` checks it.
+- `Preferences.useScratch()` also forgets the profiles and windows of the test before.
+- Two tests looked before the list of tabs knew a title or an address. One routine test typed into an address bar that does not open in a new tab, so its check that nothing is offered could not fail.
+
+What the tests left in the real folder is still there, see [DEFERRED](DEFERRED.md).
+
 ## Not tested
 - **What Is Wrong with This Page** with a request that failed in the background, such as a shop that cannot load its prices. WebKit does not say so, and changing the page's own functions to find out would be a risk. Chromium says it, and the code for it is there. Pictures, scripts, styles, mistakes in code and the site's own answer are found with both.
 - The engine with Chromium. It has no error watcher yet, so **What Is Wrong with This Page** would see less there. What is needed is in [DEFERRED.md](DEFERRED.md#stage-4d).

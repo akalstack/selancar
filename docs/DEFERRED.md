@@ -8,6 +8,9 @@ Things that could not be finished without the owner, another device or a paid ac
 - Making the repository public, publishing a release, or spending money
 - Anything sent to other people or services in the owner's name
 
+## Made-up data of tests in the real folder
+- [ ] **Look at your profiles in Selancar.** On 2026-12-23 window tests wrote into `~/Library/Application Support/Selancar`, the last time at 21:26, see [the findings](stage-4d-findings.md#tests-reached-the-real-selancar-folder). A profile "Work" or tabs with an address like `127.0.0.1` are from the tests. Tabs and profiles of your own from before may have been replaced there. Nothing in the folder was read, repaired or deleted since. If nothing of yours is in it, move the folder to the Trash while Selancar is closed. **Until a checkout has this fix, its window tests still do it**
+
 ## Stage 0A and 0C
 - [ ] Approve the feel of the motion, new tab, chat and setup
 - [ ] Look at the open address bar, the tab list, the AI choice and the glass sidebar. Built as described, and pictures are in the report

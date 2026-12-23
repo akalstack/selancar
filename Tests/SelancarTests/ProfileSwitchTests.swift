@@ -26,7 +26,10 @@ extension AppTests {
 
         private func open(_ path: String, in window: BrowserWindow) async throws {
             let shell = window.shell, tab = shell.store.open(ai.pages.appending(path: path), from: .keyboard)
-            try await until("the page \(path)") { shell.store.models[tab]?.page?.engine.state.isLoading == false }
+            // The list learns the title a moment after the page has it.
+            try await until("the page \(path)") {
+                shell.store.models[tab]?.page?.engine.state.isLoading == false && shell.store.tabs[tab]?.title.isEmpty == false
+            }
         }
 
         private func end() async {
@@ -235,7 +238,8 @@ extension AppTests {
             let notice = try #require(window.shell.notice)
             #expect(notice.text == "Opened in Work" && notice.action?.title == "Open Here")
             notice.action?.run()
-            #expect(window.shell === first && first.store.tabs.active?.url == url)
+            #expect(window.shell === first)
+            try await until("the page is here") { first.store.tabs.active?.url == url }
             await end()
         }
 

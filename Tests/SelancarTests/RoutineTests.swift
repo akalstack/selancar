@@ -239,7 +239,11 @@ extension AppTests {
             #expect(shell.isAvailable(.showRoutines) && shell.isAvailable(.newRoutine))
             shell.ai.set(.routines, false)
             #expect(!shell.hasRoutines && !shell.isAvailable(.showRoutines) && !shell.isAvailable(.newRoutine))
+            // In a new tab the address goes into its own input, so the bar needs a page behind it.
+            shell.store.open(ai.pages.appending(path: "mail"), from: .keyboard)
+            try await until("the page") { shell.store.activePage?.title == "Mail" }
             shell.openBar(.address, from: .keyboard)
+            try #require(shell.bar.isOpen)
             shell.bar.text = "every day at 9 read example.com"
             try await until("the rows") { shell.bar.search.isReady }
             #expect(!shell.barItems.contains { if case .makeRoutine = $0.action { true } else { false } })

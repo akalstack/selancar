@@ -7,7 +7,11 @@ enum AppFolders {
     private static let scratch = FileManager.default.temporaryDirectory.appending(
         path: "selancar-scratch-\(ProcessInfo.processInfo.processIdentifier)", directoryHint: .isDirectory)
 
-    static var usesScratch = LaunchOptions.usesScratch
+    /// Only `main.swift` says so. Everything else that has this code in it, such as a test, never gets near what the person
+    /// has, no matter what it does first.
+    static var isTheApp = false
+
+    static var usesScratch: Bool { !isTheApp || LaunchOptions.usesScratch }
 
     /// A test build with a name of its own, as scripts/try-update.sh makes, never sees the person's data.
     static let isTestBuild =
@@ -36,6 +40,13 @@ enum AppFolders {
             return root.appending(path: "Downloads", directoryHint: .isDirectory)
         }
         return .downloadsDirectory
+    }
+
+    /// The next test begins like a first start. The choices stay: macOS keeps them in mind and has to empty them itself.
+    static func forgetWindows() {
+        for name in ["profiles.json", "session.json", "chrome.json"] {
+            try? FileManager.default.removeItem(at: scratch.appending(path: name))
+        }
     }
 
     static func removeScratch() { try? FileManager.default.removeItem(at: scratch) }
