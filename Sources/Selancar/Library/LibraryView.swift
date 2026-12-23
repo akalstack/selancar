@@ -42,8 +42,10 @@ struct LibraryView: View {
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
                 Spacer(minLength: 0)
-                TextField("Search", text: $query).textFieldStyle(.roundedBorder).frame(maxWidth: 220)
-                    .accessibilityLabel("Search \(page.title)")
+                TextField("Search", text: $query, prompt: Theme.prompt("Search")).textFieldStyle(.roundedBorder).frame(
+                    maxWidth: 220
+                )
+                .accessibilityLabel("Search \(page.title)")
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
             switch page {
@@ -54,6 +56,7 @@ struct LibraryView: View {
         }
         .frame(minWidth: 480, idealWidth: 680, maxWidth: .infinity, minHeight: 360, idealHeight: 560, maxHeight: .infinity)
         .background(Theme.surface)
+        .buttonStyle(.quiet)
         .tint(Theme.accent)
         .onChange(of: page) { query = "" }
         .sheet(item: $edited) { BookmarkForm(shelf: shell.space.library.shelf, bookmark: $0) }
@@ -326,11 +329,13 @@ private struct BookmarkForm: View {
                 }
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Save") { save() }.keyboardShortcut(.defaultAction).disabled(!bookmark.isFolder && url == nil)
+                Button("Save") { save() }.buttonStyle(.main).keyboardShortcut(.defaultAction).disabled(
+                    !bookmark.isFolder && url == nil)
             }
             .padding(.horizontal, 20).padding(.bottom, 18)
         }
         .frame(width: 420)
+        .buttonStyle(.quiet)
         .onAppear {
             title = bookmark.title
             address = bookmark.url?.absoluteString ?? ""

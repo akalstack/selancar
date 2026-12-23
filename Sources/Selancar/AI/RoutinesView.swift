@@ -19,6 +19,7 @@ struct RoutinesView: View {
         .frame(minWidth: 620, idealWidth: 780, maxWidth: .infinity, minHeight: 420, idealHeight: 600, maxHeight: .infinity)
         .background(Theme.surface)
         .tint(Theme.accent)
+        .buttonStyle(.quiet)
     }
 }
 
@@ -64,7 +65,7 @@ private struct RoutinesPage: View {
                 "A routine lets AI do a task again: when you click it, at set times, or when a page changes. It only opens the sites you choose. Buying, sending, posting and deleting always wait for you."
             )
             .font(.system(size: 13)).foregroundStyle(Theme.quiet).multilineTextAlignment(.center).frame(maxWidth: 380)
-            Button("New Routine…") { shell.makeRoutine(from: "") }.controlSize(.large).padding(.top, 12)
+            Button("New Routine…") { shell.makeRoutine(from: "") }.buttonStyle(.main).padding(.top, 12)
         }
         .padding(32)
     }
@@ -219,10 +220,19 @@ private struct RoutineDetails: View {
                     }
                 }
                 if needsAnswer, let chat = info.runs.first(where: { $0.state == .running })?.chat {
-                    Button("Answer") { shell.openRun(chat) }.keyboardShortcut(.defaultAction)
+                    Button("Answer") { shell.openRun(chat) }.buttonStyle(.main).keyboardShortcut(.defaultAction)
                 }
                 Button("Edit…") { routines.draft = RoutineDraft(routine: id, plan: plan) }
-                Button("Remove…") { isRemoving = true }
+                Spacer(minLength: 0)
+                Menu {
+                    Button("Remove…", role: .destructive) { isRemoving = true }
+                } label: {
+                    Label("More for this routine", systemImage: "ellipsis").labelStyle(.iconOnly)
+                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.quiet)
+                        .frame(width: 26, height: 26).contentShape(Rectangle())
+                }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                .help("More")
             }
             .padding(.top, 10)
         }

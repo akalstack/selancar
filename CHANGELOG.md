@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+Stage 4: smoother, easier to use without a mouse or perfect sight, and quiet when idle.
+
+- The sidebar, the command bar, the chat, loading pages and the line between pages move with much less work behind them
+- The sidebar and the line between pages can be resized with commands, and the keyboard goes back where it was after a panel closes
+- Stronger text and edges with Increase Contrast, and symbols beside colors with Differentiate Without Color. Quiet text is easier to read everywhere
+- A finished answer is announced once, and approval buttons say what they are about
+- Closed windows and pages give their memory back at once, and the first window appears sooner
+- Fewer checks in the background in Low Power Mode
+- Quieter buttons in Settings, the Library and the window of routines, with one clear main button
+
 Stage 4B: a better chat input, connectors and routines.
 
 - Drag tabs, links, text and files anywhere into the chat. The input says what letting go does, and Escape cancels

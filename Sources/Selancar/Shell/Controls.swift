@@ -3,7 +3,8 @@ import SwiftUI
 
 /// Compresses on mouse down and springs back on release.
 struct PressStyle: ButtonStyle {
-    @Environment(MotionSettings.self) private var motion
+    /// Missing where macOS draws a part of a form by itself.
+    @Environment(MotionSettings.self) private var motion: MotionSettings?
     var scale: CGFloat = 0.9
     /// The corners of the ring that shows where the keyboard is.
     var radius: CGFloat = 8
@@ -13,11 +14,49 @@ struct PressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let isPressed = configuration.isPressed
         configuration.label
-            .scaleEffect(isPressed && motion.effects != .reduced ? scale : 1)
-            .opacity(isPressed && motion.effects == .reduced ? 0.6 : 1)
-            .animation(motion.move(isPressed ? .pressDown : .pressUp), value: isPressed)
+            .scaleEffect(isPressed && motion?.effects != .reduced ? scale : 1)
+            .opacity(isPressed && motion?.effects == .reduced ? 0.6 : 1)
+            .animation(motion?.move(isPressed ? .pressDown : .pressUp), value: isPressed)
             .contentShape(.focusEffect, RoundedRectangle(cornerRadius: radius, style: .continuous).inset(by: reach))
     }
+}
+
+/// The app's own button for words. It is a style, so Return, Escape, Space, "disabled" and VoiceOver work as with any
+/// button of macOS. A window has one main button at most.
+struct WordButtonStyle: ButtonStyle {
+    var isMain = false
+
+    func makeBody(configuration: Configuration) -> some View { Drawn(configuration: configuration, isMain: isMain) }
+
+    private struct Drawn: View {
+        let configuration: Configuration
+        let isMain: Bool
+        @Environment(\.isEnabled) private var isEnabled
+        @State private var isHovering = false
+
+        private var ink: Color { isMain ? Theme.onAccent : configuration.role == .destructive ? Theme.warning : Theme.ink }
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
+            PressStyle(scale: 0.96, radius: 7).makeBody(configuration: configuration)
+                .font(.system(size: 12.5, weight: .medium)).foregroundStyle(ink).lineLimit(1)
+                .padding(.horizontal, 11).frame(height: 26)
+                .background {
+                    shape.fill(isMain ? Theme.accent : Theme.field)
+                    if !isMain, isHovering, isEnabled { shape.fill(Theme.hover) }
+                    if !isMain, DisplayNeeds.shared.increasesContrast { shape.strokeBorder(Theme.hairline) }
+                }
+                .opacity(isEnabled ? 1 : 0.45)
+                .contentShape(Rectangle())
+                .contentShape(.focusEffect, shape)
+                .onHover { isHovering = $0 }
+        }
+    }
+}
+
+extension ButtonStyle where Self == WordButtonStyle {
+    static var quiet: WordButtonStyle { WordButtonStyle() }
+    static var main: WordButtonStyle { WordButtonStyle(isMain: true) }
 }
 
 struct IconButton: View {

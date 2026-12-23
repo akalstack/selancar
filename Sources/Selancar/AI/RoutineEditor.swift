@@ -28,9 +28,11 @@ struct RoutineEditor: View {
             Form {
                 if draft.routine == nil { sentence }
                 Section {
-                    TextField("Name", text: $draft.plan.title, prompt: Text("Morning news"))
-                    TextField("Task", text: $draft.plan.task, prompt: Text("What AI should do each time"), axis: .vertical)
-                        .lineLimit(2...8)
+                    TextField("Name", text: $draft.plan.title, prompt: Theme.prompt("Morning news"))
+                    TextField(
+                        "Task", text: $draft.plan.task, prompt: Theme.prompt("What AI should do each time"), axis: .vertical
+                    )
+                    .lineLimit(2...8)
                 }
                 when
                 sites
@@ -46,13 +48,16 @@ struct RoutineEditor: View {
                     .accessibilityIdentifier("routine.note")
                 Spacer(minLength: 8)
                 Button("Cancel", action: close).keyboardShortcut(.cancelAction)
-                Button(draft.routine == nil ? "Add Routine" : "Save", action: save).keyboardShortcut(.defaultAction)
-                    .disabled(isSaving || isReading || plan.task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button(draft.routine == nil ? "Add Routine" : "Save", action: save).buttonStyle(.main).keyboardShortcut(
+                    .defaultAction
+                )
+                .disabled(isSaving || isReading || plan.task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             .padding(16)
         }
         .frame(width: 520, height: 600)
         .background(Theme.surface)
+        .buttonStyle(.quiet)
         .task {
             if !draft.sentence.isEmpty { await read() }
             await routines.look()
@@ -65,7 +70,7 @@ struct RoutineEditor: View {
         Section {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 TextField(
-                    "Describe it", text: $draft.sentence, prompt: Text("Every weekday at 9, tell me what is new on…"),
+                    "Describe it", text: $draft.sentence, prompt: Theme.prompt("Every weekday at 9, tell me what is new on…"),
                     axis: .vertical
                 )
                 .labelsHidden().multilineTextAlignment(.leading).lineLimit(1...4).accessibilityIdentifier("routine.sentence")
@@ -150,7 +155,7 @@ struct RoutineEditor: View {
                     } set: {
                         draft.plan.when = .pageChange(url: $0, minutes: minutes, words: words)
                     },
-                    prompt: Text("https://…"))
+                    prompt: Theme.prompt("https://…"))
                 TextField(
                     "Only with these words",
                     text: Binding {
@@ -158,7 +163,7 @@ struct RoutineEditor: View {
                     } set: {
                         draft.plan.when = .pageChange(url: url, minutes: minutes, words: $0)
                     },
-                    prompt: Text("Any change"))
+                    prompt: Theme.prompt("Any change"))
                 pause("Looks every", minutes) { draft.plan.when = .pageChange(url: url, minutes: $0, words: words) }
             }
         } footer: {
@@ -210,7 +215,7 @@ struct RoutineEditor: View {
                 }
             }
             HStack(spacing: 8) {
-                TextField("Add a site", text: $newSite, prompt: Text("example.com")).onSubmit(addSite)
+                TextField("Add a site", text: $newSite, prompt: Theme.prompt("example.com")).onSubmit(addSite)
                 Button("Add", action: addSite).disabled(newSite.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             Toggle(isOn: $draft.plan.mayAct) {

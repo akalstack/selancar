@@ -120,11 +120,11 @@ struct ChatMenuButton: View {
             Divider()
             Button("Delete Chat…", role: .destructive) { isDeleting = true }
         } label: {
-            Image(systemName: "ellipsis").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.quiet)
+            Label("More for this chat", systemImage: "ellipsis").labelStyle(.iconOnly).font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.quiet)
                 .frame(width: 24, height: 24).contentShape(Rectangle())
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-        .accessibilityLabel("More for this chat")
         .alert("Rename chat", isPresented: $isNaming) {
             TextField("Name", text: $name)
             Button("Rename") {

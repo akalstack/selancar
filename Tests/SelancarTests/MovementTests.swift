@@ -98,6 +98,26 @@ extension AppTests {
             expect("resizing", sum, views: 0)
         }
 
+        @Test func `something dragged over the chat builds nothing on its way`() async throws {
+            _ = await open(1)
+            shell.toggleAssistant(from: .pointer)
+            await rest()
+            let stage = try #require(shell.stage as? StageView)
+            let chat = try #require(stage.chatArea)
+            let board = NSPasteboard(name: .init("selancar.test.drag"))
+            board.clearContents()
+            board.setString("A line", forType: .string)
+            func drag(_ step: Int) -> PretendDrag {
+                let place = CGPoint(x: chat.minX + 40 + CGFloat(step), y: chat.midY)
+                return PretendDrag(board, at: stage.convert(place, to: nil), in: window)
+            }
+            #expect(stage.draggingEntered(drag(0)) == .copy)
+            await rest()
+            let sum = await work { for step in 0..<100 { _ = stage.draggingUpdated(drag(step)) } }
+            stage.draggingExited(nil)
+            expect("dragging", sum, views: 0)
+        }
+
         @Test func `nothing is worked out in a window where nothing happens`() async {
             _ = await open(4)
             await rest()

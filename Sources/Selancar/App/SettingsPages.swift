@@ -123,9 +123,11 @@ struct SleepSettings: View {
                 LabeledContent {
                     Button("Add") { add() }.disabled(site.isEmpty)
                 } label: {
-                    TextField("Site", text: $site, prompt: Text("mail.example.com")).labelsHidden().accessibilityLabel("Site")
-                        .onSubmit(add)
-                        .foregroundStyle(isWrong ? Theme.warning : Theme.ink)
+                    TextField("Site", text: $site, prompt: Theme.prompt("mail.example.com")).labelsHidden().accessibilityLabel(
+                        "Site"
+                    )
+                    .onSubmit(add)
+                    .foregroundStyle(isWrong ? Theme.warning : Theme.ink)
                 }
             }
             .onChange(of: site) { isWrong = false }

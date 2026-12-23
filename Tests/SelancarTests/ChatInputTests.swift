@@ -189,7 +189,7 @@ extension AppTests {
 }
 
 /// A drag from another app.
-private final class PretendDrag: NSObject, NSDraggingInfo {
+final class PretendDrag: NSObject, NSDraggingInfo {
     let draggingPasteboard: NSPasteboard
     let draggingLocation: NSPoint
     let draggingDestinationWindow: NSWindow?

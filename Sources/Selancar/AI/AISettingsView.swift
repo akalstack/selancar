@@ -101,9 +101,9 @@ private struct WhoAnswers: View {
                         Button("Remove This Login") { Task { await center.removeLogin(login) } }
                     }
                 } label: {
-                    Image(systemName: "ellipsis")
+                    Label("More for \(source.name)", systemImage: "ellipsis").labelStyle(.iconOnly)
                 }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel("More for \(source.name)")
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             }
         } label: {
             HStack(spacing: 10) {
@@ -264,9 +264,9 @@ private struct AddModel: View {
                     }
                 }
                 Section {
-                    TextField("Name", text: $name, prompt: Text("My model"))
-                    TextField("Address", text: $address, prompt: Text("http://127.0.0.1:11434"))
-                    SecureField("Key", text: $key, prompt: Text("Only if it needs one"))
+                    TextField("Name", text: $name, prompt: Theme.prompt("My model"))
+                    TextField("Address", text: $address, prompt: Theme.prompt("http://127.0.0.1:11434"))
+                    SecureField("Key", text: $key, prompt: Theme.prompt("Only if it needs one"))
                 } footer: {
                     Text(destination).modifier(SettingsFooter())
                 }
@@ -279,15 +279,17 @@ private struct AddModel: View {
                     work?.cancel(); close()
                 }.keyboardShortcut(.cancelAction)
                 if report?.problem == nil, report != nil {
-                    Button("Add", action: add).keyboardShortcut(.defaultAction)
+                    Button("Add", action: add).buttonStyle(.main).keyboardShortcut(.defaultAction)
                 } else {
-                    Button("Test", action: test).keyboardShortcut(.defaultAction).disabled(address.isEmpty || isBusy)
+                    Button("Test", action: test).buttonStyle(.main).keyboardShortcut(.defaultAction).disabled(
+                        address.isEmpty || isBusy)
                 }
             }
             .padding(16)
         }
         .frame(width: 440, height: 480)
         .background(Theme.surface)
+        .buttonStyle(.quiet)
         .task { local = await center.localApps() }
         .onChange(of: [address, key]) {
             report = nil

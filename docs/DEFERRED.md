@@ -12,7 +12,7 @@ Things that could not be finished without the owner, another device or a paid ac
 - [ ] Approve the feel of the motion, new tab, chat and setup
 - [ ] Look at the open address bar, the tab list, the AI choice and the glass sidebar. Built as described, and pictures are in the report
 - [ ] Listen to it with VoiceOver, and try Increase Contrast. Labels are tested, but nobody has listened yet
-- [ ] Measure again on a calm Mac. Every number so far was taken while Chromium was building
+- [x] Measure again on a calm Mac. Done on 2026-12-23, see [the findings](stage-4-findings.md#smoothness)
 
 ## Stage 0B
 - [ ] Test on a real Intel Mac
@@ -38,7 +38,7 @@ Waits for Chromium, see [the findings](stage-1-findings.md#what-changes-with-chr
 - [ ] Chromium's own Memory Saver, and the comparison of 100 tabs with Chrome
 
 Can go on without the owner, in a later part of Stage 1:
-- [ ] Measure the new movements on a calm Mac with the screen unlocked
+- [ ] Watch the new movements with the screen unlocked. They were measured on a calm Mac behind a locked one
 - [ ] Unread counts that a site only draws into its icon. Selancar only shows a dot, and only when the address of the icon says that something is new
 
 ## Stage 2
@@ -71,6 +71,14 @@ What was built and tried is in [the findings](stage-3-findings.md), and the step
 - [ ] Test on a real Intel Mac, with and without an update
 - [ ] Remove the pretend keychain when the app with Chromium is signed. Before that, no real accounts in it
 - [ ] Decide who watches Chromium's security releases, and a machine that can build them within 72 hours
+
+## Stage 4: smoothness, accessibility, battery
+What was changed and measured is in [the findings](stage-4-findings.md).
+
+- [ ] Look at the movements on an unlocked screen, best on one with 120 Hz. `make bench` plays all of them and prints the table. It takes several minutes. Leave the Mac alone meanwhile
+- [ ] Listen with VoiceOver for ten minutes: the tabs, a chat with an approval card, find, Settings. Tests read the same names and actions, but nobody has listened
+- [ ] Say whether chats should have a text size of their own. macOS has no such setting for apps of other makers. Meanwhile pages can be zoomed, chats cannot
+- [ ] `make idle` on a Mac that runs on its battery, and one start right after a restart of the Mac
 
 ## Stage 4B
 What was built and tried is in [the findings](stage-4b-findings.md).

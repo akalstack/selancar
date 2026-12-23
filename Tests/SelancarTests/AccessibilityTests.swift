@@ -46,8 +46,10 @@ struct AccessibilityTree {
                 ["accessibilityValue", "accessibilityLabel", "accessibilityTitle"].lazy
                     .compactMap { title.perform(Selector($0))?.takeUnretainedValue() as? String }.first { !$0.isEmpty }
             }
-            let words = [ask("accessibilityLabel"), ask("accessibilityTitle"), title].compactMap { $0 as? String }
-                .first { !$0.isEmpty }
+            let words = [ask("accessibilityLabel"), ask("accessibilityTitle"), title].compactMap {
+                ($0 as? NSAttributedString)?.string ?? $0 as? String
+            }
+            .first { !$0.isEmpty }
             let value = ask("accessibilityValue")
             var frame = CGRect.zero
             let selector = Selector(("accessibilityFrame"))
@@ -62,8 +64,8 @@ struct AccessibilityTree {
                     value: (value as? String) ?? (value as? NSAttributedString)?.string ?? value.map { "\($0)" } ?? "",
                     frame: frame, depth: depth, isEnabled: flag("isAccessibilityEnabled", true), object: object))
         }
-        // The parts of a scroll bar are Apple's.
-        if object is NSScroller { return }
+        // The parts of a scroll bar and of the arrows beside a time are Apple's.
+        if object is NSScroller || ask("accessibilityRole") as? String == "AXIncrementor" { return }
         // A list has stand-ins for its rows until somebody asks for one.
         if let table = object as? NSTableView {
             for row in 0..<table.numberOfRows {
@@ -93,6 +95,50 @@ struct AccessibilityTree {
     }
 }
 
+extension AccessibilityTree {
+    /// What holds everywhere: a control says what it is and has a place that can be pointed at.
+    func check(_ place: String) {
+        #expect(!controls.isEmpty, "nothing found in \(place)")
+        for item in controls {
+            #expect(!item.name.isEmpty, "\(place): a \(item.role) without a name, \(item.frame)")
+            #expect(item.frame.width >= 1 && item.frame.height >= 1, "\(place): \(item.role) “\(item.name)” has no place")
+        }
+        for item in controls where item.role == "Button" && item.isEnabled {
+            #expect(
+                item.frame.width >= 16 && item.frame.height >= 16, "\(place): “\(item.name)” is hard to hit, \(item.frame.size)")
+        }
+    }
+
+    func write(_ place: String) {
+        guard let folder = ProcessInfo.processInfo.environment["SELANCAR_TREES"] else { return }
+        try? description.write(toFile: "\(folder)/\(place).txt", atomically: true, encoding: .utf8)
+    }
+
+    /// SwiftUI makes the tree only once somebody asks for it, as VoiceOver does.
+    static func listen() {
+        NSApp.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
+    }
+
+    /// A page that has a window of its own in the app.
+    @discardableResult
+    static func checkWindow(_ place: String, _ view: some View, wait: Double = 0.25) async -> AccessibilityTree {
+        listen()
+        let host = NSHostingView(rootView: view)
+        let panel = NSWindow(
+            contentRect: CGRect(x: 100, y: 100, width: 720, height: 600), styleMask: .titled, backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.contentView = host
+        panel.orderFront(nil)
+        try? await Task.sleep(for: .seconds(wait))
+        host.layoutSubtreeIfNeeded()
+        let tree = AccessibilityTree(host)
+        tree.write(place)
+        tree.check(place)
+        panel.close()
+        return tree
+    }
+}
+
 extension AppTests {
     @Suite struct AccessibilityTests {
         private let shell: ShellModel
@@ -108,7 +154,7 @@ extension AppTests {
             window = BrowserWindow(shell: shell)
             window.setContentSize(CGSize(width: 1200, height: 800))
             window.orderFrontRegardless()
-            NSApp.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
+            AccessibilityTree.listen()
         }
 
         private func tree(_ place: String, of view: NSView? = nil) async -> AccessibilityTree {
@@ -116,25 +162,11 @@ extension AppTests {
             let view = view ?? window.contentView!
             view.layoutSubtreeIfNeeded()
             let tree = AccessibilityTree(view)
-            if let folder = ProcessInfo.processInfo.environment["SELANCAR_TREES"] {
-                try? tree.description.write(toFile: "\(folder)/\(place).txt", atomically: true, encoding: .utf8)
-            }
+            tree.write(place)
             return tree
         }
 
-        /// What holds everywhere: a control says what it is and has a place that can be pointed at.
-        private func check(_ tree: AccessibilityTree, _ place: String) {
-            #expect(!tree.controls.isEmpty, "nothing found in \(place)")
-            for item in tree.controls {
-                #expect(!item.name.isEmpty, "\(place): a \(item.role) without a name, \(item.frame)")
-                #expect(item.frame.width >= 1 && item.frame.height >= 1, "\(place): \(item.role) “\(item.name)” has no place")
-            }
-            for item in tree.controls where item.role == "Button" && item.isEnabled {
-                #expect(
-                    item.frame.width >= 16 && item.frame.height >= 16,
-                    "\(place): “\(item.name)” is hard to hit, \(item.frame.size)")
-            }
-        }
+        private func check(_ tree: AccessibilityTree, _ place: String) { tree.check(place) }
 
         private func open(_ count: Int) -> [TabID] {
             (0..<count).map { store.open(URL(string: "https://site\($0).example/")!, from: .keyboard) }
@@ -218,17 +250,7 @@ extension AppTests {
 
         @discardableResult
         private func checkWindow(_ place: String, _ view: some View) async -> AccessibilityTree {
-            let host = NSHostingView(rootView: view)
-            let panel = NSWindow(
-                contentRect: CGRect(x: 100, y: 100, width: 720, height: 600), styleMask: .titled, backing: .buffered, defer: false
-            )
-            panel.isReleasedWhenClosed = false
-            panel.contentView = host
-            panel.orderFront(nil)
-            let tree = await tree(place, of: host)
-            check(tree, place)
-            panel.close()
-            return tree
+            await AccessibilityTree.checkWindow(place, view)
         }
 
         /// The smallest window, names without an end, and writing that goes from right to left.

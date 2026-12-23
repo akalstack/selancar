@@ -173,11 +173,12 @@ private struct ReadyPrompts: View {
             .formStyle(.grouped)
             HStack {
                 Spacer()
-                Button("Done", action: close).keyboardShortcut(.defaultAction)
+                Button("Done", action: close).buttonStyle(.main).keyboardShortcut(.defaultAction)
             }
             .padding(16)
         }
         .frame(width: 460, height: 480)
+        .buttonStyle(.quiet)
     }
 }
 
@@ -205,10 +206,11 @@ private struct PromptMenu: View {
             Button("Save as File…") { Prompts.export(prompt) }
             if let remove { Button("Remove", role: .destructive, action: remove) }
         } label: {
-            Image(systemName: "ellipsis").frame(width: 24, height: 20).contentShape(.rect)
+            Label("More for \(prompt.title)", systemImage: "ellipsis").labelStyle(.iconOnly)
+                .frame(width: 24, height: 20).contentShape(.rect)
         }
         .menuStyle(.button).buttonStyle(.borderless).menuIndicator(.hidden).fixedSize()
-        .help("Save or remove").accessibilityLabel("More for \(prompt.title)")
+        .help("Save or remove")
     }
 }
 
@@ -249,12 +251,13 @@ private struct IncomingAction: View {
             HStack {
                 Spacer()
                 Button("Cancel") { close(false) }.keyboardShortcut(.cancelAction)
-                Button("Add") { close(true) }.keyboardShortcut(.defaultAction)
+                Button("Add") { close(true) }.buttonStyle(.main).keyboardShortcut(.defaultAction)
             }
             .padding(16)
         }
         .frame(width: 460, height: 480)
         .background(Theme.surface)
+        .buttonStyle(.quiet)
     }
 }
 
@@ -275,10 +278,11 @@ private struct AddPrompt: View {
     var body: some View {
         VStack(spacing: 0) {
             Form {
-                TextField("Name", text: $title, prompt: Text("Weekly report"))
-                TextField("What AI should do", text: $text, prompt: Text("Turn this page into…"), axis: .vertical).lineLimit(
-                    3...8)
-                TextField("Only on these sites", text: $sites, prompt: Text("Everywhere"))
+                TextField("Name", text: $title, prompt: Theme.prompt("Weekly report"))
+                TextField("What AI should do", text: $text, prompt: Theme.prompt("Turn this page into…"), axis: .vertical)
+                    .lineLimit(
+                        3...8)
+                TextField("Only on these sites", text: $sites, prompt: Theme.prompt("Everywhere"))
             }
             .formStyle(.grouped)
             HStack {
@@ -288,11 +292,13 @@ private struct AddPrompt: View {
                     prompts.add(title: title.trimmed, text: text.trimmed, sites: sitesFound ?? [])
                     close()
                 }
-                .keyboardShortcut(.defaultAction).disabled(title.trimmed.isEmpty || text.trimmed.isEmpty || sitesFound == nil)
+                .buttonStyle(.main).keyboardShortcut(.defaultAction).disabled(
+                    title.trimmed.isEmpty || text.trimmed.isEmpty || sitesFound == nil)
             }
             .padding(16)
         }
         .frame(width: 440)
+        .buttonStyle(.quiet)
     }
 }
 

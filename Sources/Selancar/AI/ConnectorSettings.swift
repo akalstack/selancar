@@ -65,7 +65,7 @@ private struct ConnectorIcon: View {
 
 /// One field for everything people have at hand: an address, a command, or the text of a guide. Then what Selancar
 /// understood, to check before anything is started.
-private struct AddConnector: View {
+struct AddConnector: View {
     let connectors: Connectors
     /// With the id of the new one.
     let close: (String?) -> Void
@@ -89,7 +89,8 @@ private struct AddConnector: View {
             Form {
                 Section {
                     TextField(
-                        "Command or web address", text: $text, prompt: Text("A command or an https:// address"), axis: .vertical
+                        "Command or web address", text: $text, prompt: Theme.prompt("A command or an https:// address"),
+                        axis: .vertical
                     )
                     .labelsHidden().multilineTextAlignment(.leading).lineLimit(2...6).autocorrectionDisabled()
                     .accessibilityIdentifier("connector.text")
@@ -105,12 +106,13 @@ private struct AddConnector: View {
                 Spacer()
                 Button("Cancel") { close(nil) }.keyboardShortcut(.cancelAction)
                 Button(found.count > 1 ? "Add \(found.count) Connectors" : "Add", action: add)
-                    .keyboardShortcut(.defaultAction).disabled(found.isEmpty || isBusy)
+                    .buttonStyle(.main).keyboardShortcut(.defaultAction).disabled(found.isEmpty || isBusy)
             }
             .padding(16)
         }
         .frame(width: 460, height: 460)
         .background(Theme.surface)
+        .buttonStyle(.quiet)
         .task(id: text) { await understand() }
     }
 
@@ -127,7 +129,7 @@ private struct AddConnector: View {
             case .web(let address, let headers):
                 LabeledContent("Address") { Text(address).multilineTextAlignment(.trailing).textSelection(.enabled) }
                 if headers.isEmpty {
-                    SecureField("Key", text: draft.key, prompt: Text("Only if it needs one"))
+                    SecureField("Key", text: draft.key, prompt: Theme.prompt("Only if it needs one"))
                 } else {
                     ForEach(draft.wrappedValue.names, id: \.self) { name in SecureField(name, text: value(name, of: draft)) }
                 }
@@ -207,7 +209,7 @@ private struct AddConnector: View {
 // MARK: - One connector
 
 /// What it can do, what of that asks first, and the sign-in.
-private struct ConnectorPage: View {
+struct ConnectorPage: View {
     let connectors: Connectors
     let id: String
     let close: () -> Void
@@ -228,7 +230,7 @@ private struct ConnectorPage: View {
                 HStack {
                     Button("Remove…", role: .destructive) { isRemoving = true }
                     Spacer()
-                    Button("Done", action: close).keyboardShortcut(.defaultAction)
+                    Button("Done", action: close).buttonStyle(.main).keyboardShortcut(.defaultAction)
                 }
                 .padding(16)
                 .confirmationDialog("Remove \(connector.name)?", isPresented: $isRemoving) {
@@ -243,6 +245,7 @@ private struct ConnectorPage: View {
         }
         .frame(width: 480, height: 540)
         .background(Theme.surface)
+        .buttonStyle(.quiet)
     }
 
     private func status(_ connector: Connector) -> some View {
@@ -277,7 +280,7 @@ private struct ConnectorPage: View {
         Section {
             LabeledContent("Address to come back to") { Text(connectors.returnAddress).textSelection(.enabled) }
             TextField("Client ID", text: $clientID)
-            SecureField("Client secret", text: $secret, prompt: Text("Only if it gave you one"))
+            SecureField("Client secret", text: $secret, prompt: Theme.prompt("Only if it gave you one"))
             LabeledContent("") {
                 Button("Sign In…") { connectors.setApp(id, clientID: clientID, secret: secret) }.disabled(clientID.isEmpty)
             }

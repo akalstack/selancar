@@ -1,6 +1,7 @@
 import AppKit
 import SelancarAI
 import SelancarCore
+import SwiftUI
 import SelancarEngine
 import SelancarWebKit
 import Testing
@@ -134,6 +135,27 @@ extension AppTests {
                 await #expect(throws: BrowserError.self) { try await shell.center!.hands.look(at: bad) }
             }
             await #expect(throws: BrowserError.self) { try await shell.center!.hands.look(at: "http://127.0.0.1:9/") }
+            await finish()
+        }
+
+        // MARK: The window
+
+        @Test func `the window and the editor can be used by ear and by keyboard`() async throws {
+            func window(_ place: String) async -> AccessibilityTree {
+                await .checkWindow(place, RoutinesView(shell: shell).environment(shell.motion), wait: 0.6)
+            }
+            _ = try await shell.center?.open()
+            #expect(await window("routines, none").has("Button", "New Routine…"))
+            _ = try await add { $0.when = .every(minutes: 120) }
+            let page = await window("routines")
+            for name in ["Run Now", "Edit…", "New Routine…"] { #expect(page.has("Button", name), "\(page.description)") }
+            #expect(page.items.contains { $0.name == "More for this routine" }, "\(page.description)")
+            #expect(page.items.contains { $0.name == "Runs by itself" && $0.value == "1" }, "\(page.description)")
+            #expect(!page.has("Button", "Remove"), "deleting is not beside running")
+            let editor = await AccessibilityTree.checkWindow(
+                "routine editor",
+                RoutineEditor(routines: routines, draft: RoutineDraft(plan: Routines.empty)) {}.environment(shell.motion))
+            #expect(editor.has("Button", "Cancel") && editor.has("Button", "Add Routine"), "\(editor.description)")
             await finish()
         }
 

@@ -60,6 +60,19 @@ extension AppTests {
             #expect(shell.connectorIDs.isEmpty, "another chat begins without")
         }
 
+        @Test func `connectors in Settings say what they are`() async throws {
+            let connector = try await add(), connectors = try #require(shell.center?.connectors)
+            shell.settingsPage = .ai
+            let settings = await AccessibilityTree.checkWindow(
+                "Settings with a connector", SettingsView(shell: shell, center: WindowCenter()).environment(shell.motion))
+            #expect(settings.has("Button", "Show \(connector.name)"), "\(settings.description)")
+            let page = await AccessibilityTree.checkWindow(
+                "connector", ConnectorPage(connectors: connectors, id: connector.id) {}.environment(shell.motion))
+            #expect(page.has("Button", "Remove…") && page.has("Button", "Done"), "\(page.description)")
+            await AccessibilityTree.checkWindow(
+                "new connector", AddConnector(connectors: connectors) { _ in }.environment(shell.motion))
+        }
+
         @Test func `what changes something waits for the person`() async throws {
             let connector = try await add()
             shell.toggle(shell.connectorChoices[0])

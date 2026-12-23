@@ -49,15 +49,17 @@ private struct FindBar: View {
         let find = shell.find
         let isEmpty = find.text.isEmpty
         HStack(spacing: 2) {
-            TextField("Find in page", text: Bindable(find).text).accessibilityLabel("Find in page")
-                .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.ink)
-                .focused($isFocused)
-                .autocorrectionDisabled()
-                .onSubmit {
-                    shell.findNext(forward: !NSEvent.modifierFlags.contains(.shift))
-                    isFocused = true
-                }
-                .onExitCommand { shell.closeFind() }
+            TextField("Find in page", text: Bindable(find).text, prompt: Theme.prompt("Find in page")).accessibilityLabel(
+                "Find in page"
+            )
+            .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.ink)
+            .focused($isFocused)
+            .autocorrectionDisabled()
+            .onSubmit {
+                shell.findNext(forward: !NSEvent.modifierFlags.contains(.shift))
+                isFocused = true
+            }
+            .onExitCommand { shell.closeFind() }
             if let words = ShellModel.words(for: find.result), !isEmpty {
                 Text(words).font(.system(size: 12)).monospacedDigit().fixedSize()
                     .foregroundStyle(find.result?.isFound == false ? Theme.warning : Theme.quiet).padding(.horizontal, 6)

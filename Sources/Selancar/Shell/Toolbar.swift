@@ -101,7 +101,7 @@ struct TabArea: View {
             .coordinateSpace(.named("tabArea"))
             .scrollIndicators(.never)
             // Tabs dragged up to be pinned pass over the window buttons, long lists do not.
-            .scrollClipDisabled(isVertical ? shell.store.tabs.tabs.count < 12 : fits(in: area.size))
+            .scrollClipDisabled(fits(in: area.size))
             .scrollDisabled(!isVertical && shell.windowWidth == 0)
             .onChange(of: shell.store.activeID) { reveal { $0.activeID.flatMap($0.outline.row(of:)) } }
             .onChange(of: shell.store.selection.cursor) { reveal { $0.selection.cursor } }
@@ -116,9 +116,11 @@ struct TabArea: View {
         .onChange(of: isVertical ? nil : shell.store.outline) { (shell.stage as? StageView)?.fitTabs() }
     }
 
-    /// A row on top that is longer than its room would run under the window buttons.
+    /// A row on top that is longer than its room would run under the window buttons, and a list over the edge of the
+    /// sidebar.
     private func fits(in size: CGSize) -> Bool {
-        Self.arrangement(for: shell).frames(shell.store.outline).size.width <= size.width + 1
+        let list = Self.arrangement(for: shell).frames(shell.store.outline).size
+        return shell.look.tabs == .vertical ? list.height <= size.height + 1 : list.width <= size.width + 1
     }
 
     private func reveal(_ row: @escaping (BrowserStore) -> TabOutline.RowID?) {
