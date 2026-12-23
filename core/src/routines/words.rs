@@ -78,7 +78,7 @@ pub fn guess(text: &str) -> RoutinePlan {
     if let Some(first) = title.chars().next() {
         title.replace_range(..first.len_utf8(), &first.to_uppercase().to_string());
     }
-    RoutinePlan { title, task, when, sites, connectors: vec![], may_act: false, ai: None, minutes: 10, runs_a_day: 4 }
+    RoutinePlan { title, task, skill: None, when, sites, connectors: vec![], may_act: false, ai: None, minutes: 10, runs_a_day: 4 }
 }
 
 /// "every 30 minutes", "every two hours", "hourly".

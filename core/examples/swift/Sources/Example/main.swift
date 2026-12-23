@@ -88,7 +88,7 @@ func run() async throws {
     let ai = AiChoice(kind: .api, connection: api.id, model: "pretend", effort: nil, fast: false)
     let chat = try await engine.newChat(ai: ai, mode: .auto)
     try await engine.shareTabs(chat: chat, tabs: [page.tab])
-    try await engine.send(chat: chat, text: "What do they cost?", attachments: [], onlySites: [], delivery: .whenDone)
+    try await engine.send(chat: chat, text: "What do they cost?", attachments: [], skill: nil, delivery: .whenDone)
 
     events: for await batch in listener.stream {
         for event in batch {

@@ -8,6 +8,7 @@ mod installed;
 mod profiles;
 mod routines;
 mod server;
+mod skills;
 mod tasks;
 mod tool_server;
 mod world;

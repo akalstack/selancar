@@ -262,7 +262,7 @@ pub fn write_json<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
 }
 
 /// Writes next to the file first, so a crash leaves the old one whole.
-fn write_file(path: &Path, data: &[u8]) -> io::Result<()> {
+pub fn write_file(path: &Path, data: &[u8]) -> io::Result<()> {
     let next = path.with_extension(format!("new-{}", crate::random_id(4)));
     let result = (|| {
         let mut options = fs::OpenOptions::new();

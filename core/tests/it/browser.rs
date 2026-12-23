@@ -225,7 +225,6 @@ impl Browser for Pretend {
             }
             A::Remove { ids, .. } => state.log.push(format!("remove {}", ids.join(", "))),
             A::InstallExtension { id } => state.log.push(format!("install {id}")),
-            A::SavePrompt { title, .. } => state.log.push(format!("save prompt {title}")),
             A::SaveBookmark { url, .. } => state.log.push(format!("bookmark {url}")),
             A::CloseTabs { tabs } => state.tabs.retain(|t| !tabs.contains(&t.id)),
             _ => {}

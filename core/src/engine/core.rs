@@ -71,7 +71,7 @@ impl House {
 
 #[derive(uniffi::Object)]
 pub struct Core {
-    house: Arc<House>,
+    pub(super) house: Arc<House>,
     clock: Arc<dyn Clock>,
     pace: Pace,
     handle: tokio::runtime::Handle,
@@ -79,11 +79,11 @@ pub struct Core {
 }
 
 impl Core {
-    async fn on_core<T: Send + 'static>(&self, work: impl Future<Output = Result<T>> + Send + 'static) -> Result<T> {
+    pub(super) async fn on_core<T: Send + 'static>(&self, work: impl Future<Output = Result<T>> + Send + 'static) -> Result<T> {
         self.handle.spawn(work).await.unwrap_or_else(|_| Err(other("Something went wrong inside Selancar's AI part.")))
     }
 
-    async fn on_disk<T: Send + 'static>(&self, work: impl FnOnce(&House) -> Result<T> + Send + 'static) -> Result<T> {
+    pub(super) async fn on_disk<T: Send + 'static>(&self, work: impl FnOnce(&House) -> Result<T> + Send + 'static) -> Result<T> {
         let house = self.house.clone();
         self.handle.spawn_blocking(move || work(&house)).await.unwrap_or_else(|_| Err(other("Something went wrong inside Selancar's AI part.")))
     }
@@ -143,7 +143,16 @@ impl Core {
             let (news, heard) = mpsc::unbounded_channel();
             let routines = Routines::open(store.routines_file(), core.clock.clone(), core.pace, news);
             let connectors = Hub::new(house.keys.clone(), &house.common);
-            let shared = Arc::new(Shared { common: house.common.clone(), browser, store, settings: Mutex::new(settings), events, connectors, routines });
+            let shared = Arc::new(Shared {
+                profile: id.clone(),
+                common: house.common.clone(),
+                browser,
+                store,
+                settings: Mutex::new(settings),
+                events,
+                connectors,
+                routines,
+            });
             let inner = Arc::new_cyclic(|me| Inner {
                 shared,
                 house: house.clone(),

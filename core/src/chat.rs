@@ -3,6 +3,7 @@
 use crate::actions::Step;
 use crate::gate::{Choice, Mode};
 use crate::routines::RoutineNews;
+use crate::skills::SkillText;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
@@ -114,10 +115,21 @@ pub struct Message {
     pub ai: Option<AiChoice>,
     /// How the answer ended. Nil while it is written, and for the person's messages.
     pub ending: Option<Ending>,
-    /// The only sites the AI may use for this message, from a saved prompt. Empty means anywhere.
+    /// The only sites the AI may use for this message, from a skill. Empty means anywhere.
     #[serde(default)]
     #[uniffi(default)]
     pub only_sites: Vec<String>,
+    /// The skill the person started it with.
+    #[serde(default)]
+    #[uniffi(default)]
+    pub skill: Option<MessageSkill>,
+}
+
+/// It is named here, so the chat still says so after the skill was removed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct MessageSkill {
+    pub id: String,
+    pub title: String,
 }
 
 impl Message {
@@ -233,6 +245,17 @@ pub struct Question {
     pub tab: Option<String>,
     pub choices: Vec<Choice>,
     pub important: bool,
+    pub kind: QuestionKind,
+}
+
+#[allow(clippy::large_enum_variant)] // Boxes cannot cross to Swift.
+#[derive(Debug, Clone, PartialEq, Default, uniffi::Enum)]
+pub enum QuestionKind {
+    /// May this be done?
+    #[default]
+    Approval,
+    /// All of a new skill, or the old and the new text beside each other.
+    Skill { before: Option<SkillText>, after: SkillText },
 }
 
 /// The one status line.

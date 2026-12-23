@@ -21,8 +21,8 @@ const STILL_FRESH: u64 = 12 * 3600;
 
 const SYSTEM: &str = "\n\nRoutine\nThis task was started by a routine of the person, and nobody is watching. Do it without asking back. When something needs a yes, use the tool anyway: a card opens and waits for the person. End with a short result that says what is new or what was done, the most important first. If there is nothing to tell, say so in one sentence.";
 
-pub(super) fn system_of(connectors: &[String], record: &Record) -> String {
-    let system = system(connectors);
+pub(super) fn system_of(connectors: &[String], skills: &str, record: &Record) -> String {
+    let system = system(connectors, skills);
     if record.routine.is_some() { system + SYSTEM } else { system }
 }
 
@@ -221,7 +221,9 @@ impl Inner {
         });
 
         let session = self.add(record);
-        match self.start(&session, Outgoing { text: plan.task.clone(), attachments: vec![], only_sites: vec![] }, extra) {
+        let skill = plan.skill.as_ref().map(|id| self.skill(id).map(|s| MessageSkill { id: s.id, title: s.skill.title })).transpose();
+        let started = skill.and_then(|skill| self.start(&session, Outgoing { text: plan.task.clone(), attachments: vec![], only_sites: vec![], skill }, extra));
+        match started {
             Err(e) => {
                 self.end_run(routine, run, RunState::Failed { reason: e.to_string() }, String::new());
                 false
@@ -628,7 +630,8 @@ impl Engine {
         self.on_disk(move |inner| {
             let session = inner.session(&chat)?;
             let record = lock(&session.state.record).clone();
-            let task = record.messages.iter().rfind(|m| m.author == Author::Person).map(Message::text).unwrap_or_default();
+            let last = record.messages.iter().rfind(|m| m.author == Author::Person);
+            let (task, skill) = (last.map(Message::text).unwrap_or_default(), last.and_then(|m| m.skill.as_ref()).map(|s| s.id.clone()));
             let mut sites: Vec<String> = vec![];
             for message in &record.messages {
                 sites.extend(message.only_sites.iter().cloned());
@@ -648,6 +651,7 @@ impl Engine {
             Ok(RoutinePlan {
                 title: record.title.clone(),
                 task,
+                skill,
                 when: When::Click,
                 sites,
                 connectors: record.connectors.clone(),

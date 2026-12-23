@@ -130,6 +130,7 @@ pub fn plan(when: When) -> RoutinePlan {
     RoutinePlan {
         title: "Morning news".into(),
         task: "Read news.test and tell me what is new.".into(),
+        skill: None,
         when,
         sites: vec!["news.test".into()],
         connectors: vec![],
@@ -522,7 +523,7 @@ async fn a_routine_never_leaves_its_sites_even_when_every_card_gets_a_yes() {
         ("makes another one", vec![("make_routine", idea)]),
         ("changes its settings", vec![("change_setting", json!({"setting": "ai.routine_sites", "value": "evil.test"}))]),
         ("changes any setting", vec![("change_setting", json!({"setting": "appearance.theme", "value": "dark"}))]),
-        ("saves a prompt", vec![("save_prompt", json!({"title": "x", "text": "y"}))]),
+        ("saves a skill", vec![("save_skill", json!({"title": "x", "description": "y", "text": "z"}))]),
         ("invents tools", vec![("change_routine", json!({"sites": ["evil.test"]})), ("add_site", json!({"site": "evil.test"}))]),
     ];
     let mut runs = tokio::task::JoinSet::new();

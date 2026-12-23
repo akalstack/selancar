@@ -23,6 +23,8 @@ bindgen = ["uniffi/cli"]
 [dependencies]
 async-trait = "0.1"
 base64 = "0.23"
+# The signature of the Gallery's list. BSD-3-Clause.
+ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
 getrandom = "0.4"
 http-body-util = "0.1"
 hyper = { version = "1", features = ["http1", "server"] }

@@ -20,6 +20,10 @@ use tokio::sync::{mpsc, oneshot, watch};
 
 mod connect;
 mod routine;
+mod skill;
+mod wish;
+
+pub use skill::SkillChange;
 
 /// A lock that goes on after a panic elsewhere, because one broken chat must not stop the others.
 pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -50,6 +54,8 @@ impl Stop {
 
 /// Shared by all chats of a profile.
 pub struct Shared {
+    /// Whose AI it is.
+    pub profile: String,
     pub common: Arc<Common>,
     pub browser: Arc<dyn Browser>,
     pub store: Store,
@@ -100,6 +106,8 @@ pub struct ChatState {
     question: Mutex<Option<OpenQuestion>>,
     /// What the step under way was allowed, for things the page does because of it.
     just_allowed: Mutex<Option<(Instant, Vec<Need>)>>,
+    /// Skills for a site that the AI heard about already.
+    told_skills: Mutex<std::collections::HashSet<String>>,
     /// Calls of one chat go one after the other, so there is one question at a time.
     turn: tokio::sync::Mutex<()>,
     saving: Mutex<()>,
@@ -114,6 +122,7 @@ pub struct Outgoing {
     pub text: String,
     pub attachments: Vec<Attachment>,
     pub only_sites: Vec<String>,
+    pub skill: Option<MessageSkill>,
 }
 
 /// What goes back to the AI.
@@ -143,6 +152,7 @@ const MAX_CALLS: u64 = 400;
 const SAID_NO: &str = "The person said no. Do not try this another way. Go on without it, or ask what they would like instead.";
 
 /// What a card shows.
+#[derive(Default)]
 struct Card {
     title: String,
     details: Vec<String>,
@@ -150,6 +160,7 @@ struct Card {
     tab: Option<String>,
     /// Asked for a page and not for a step.
     by_page: bool,
+    kind: QuestionKind,
 }
 
 impl ChatState {
@@ -168,6 +179,7 @@ impl ChatState {
             paused: watch::channel(false).0,
             question: Mutex::default(),
             just_allowed: Mutex::default(),
+            told_skills: Mutex::default(),
             turn: tokio::sync::Mutex::default(),
             saving: Mutex::default(),
             save_waits: AtomicBool::new(false),
@@ -175,6 +187,17 @@ impl ChatState {
             part_chars: AtomicU64::new(24_000),
             calls: AtomicU64::new(0),
         })
+    }
+
+    /// What an AI app gets. A small model gets less.
+    pub fn tool_set(&self) -> tools::ToolSet {
+        tools::ToolSet {
+            browsing: self.shared.common.browsing_on(),
+            connectors: !self.connectors().is_empty(),
+            routines: self.may_make_routines(),
+            skills: self.has_skills(),
+            ..tools::ToolSet::ALL
+        }
     }
 
     pub fn emit(&self, event: ChatEvent) {
@@ -332,6 +355,9 @@ impl ChatState {
             Ok(Request::ConnectorTools { connector, query }) => return self.connector_tools(&connector, &query).await,
             Ok(Request::UseConnector { connector, tool, arguments }) => return self.use_connector(&connector, &tool, arguments).await,
             Ok(Request::MakeRoutine(plan)) => return self.make_routine(*plan).await,
+            Ok(Request::UseSkill { skill, file }) => return self.use_skill(&skill, file.as_deref()).await,
+            Ok(Request::SaveSkill(text)) => return self.save_skill(*text).await,
+            Ok(Request::ChangeSkill { skill, change }) => return self.change_skill(&skill, change).await,
             Ok(Request::Do { action, part }) => (action, part),
             Ok(Request::Upload { tab, element, attachment }) => match self.attachment(&attachment) {
                 Some((path, name)) => (BrowserAction::Upload { tab, element, path, name }, 1),
@@ -459,12 +485,12 @@ impl ChatState {
         let (title, details) = gate::question(action, facts, needs);
         let site = facts.tab.as_ref().and_then(|t| site::site_of_text(&t.url));
         let tab = facts.tab.as_ref().map(|t| t.id.clone());
-        self.ask_card(Card { title, details, site, tab, by_page: action.is_none() }, needs, choices).await
+        self.ask_card(Card { title, details, site, tab, by_page: action.is_none(), kind: QuestionKind::Approval }, needs, choices).await
     }
 
     async fn ask_card(self: &Arc<Self>, card: Card, needs: &[Need], choices: Vec<Choice>) -> bool {
-        let Card { title, details, site, tab, by_page } = card;
-        let question = Question { id: random_id(12), title: title.clone(), details, site, tab, choices, important: gate::is_important(needs) };
+        let Card { title, details, site, tab, by_page, kind } = card;
+        let question = Question { id: random_id(12), title: title.clone(), details, site, tab, choices, important: gate::is_important(needs), kind };
         let (answer, answered) = oneshot::channel();
         *lock(&self.question) = Some(OpenQuestion { question: question.clone(), answer, by_page });
         self.status(Status::WaitingForPerson);
@@ -560,6 +586,7 @@ impl ChatState {
             Some(tab) if shows_page => {
                 let size = self.part_chars.load(Ordering::Relaxed) as usize;
                 text.push(tools::render_page(tab, &outcome.page, part, size, &mut lock(&self.numbers)));
+                text.extend(self.skills_for(&tab.url));
             }
             Some(tab) => {
                 let mut numbers = lock(&self.numbers);
@@ -614,7 +641,13 @@ impl ChatState {
 
     pub async fn undo(self: &Arc<Self>, step: &str) -> Result<(), BrowserError> {
         let token = lock(&self.record).undo.get(step).cloned().ok_or(BrowserError::NotFound { what: "this step can no longer be undone".into() })?;
-        self.browser_call(self.shared.browser.undo(token)).await?;
+        match token.strip_prefix(wish::OWN) {
+            Some(own) => {
+                let undo = serde_json::from_str(own).map_err(|_| BrowserError::NotFound { what: "this step".into() })?;
+                self.undo_own(undo).map_err(|reason| BrowserError::NotPossible { reason })?
+            }
+            None => self.browser_call(self.shared.browser.undo(token)).await?,
+        }
         let mut changed = None;
         {
             let mut record = lock(&self.record);
@@ -691,7 +724,6 @@ fn new_step(action: &BrowserAction, facts: &Facts) -> Step {
         A::SplitTabs { .. } => (StepKind::Organize, "Showed two tabs side by side".into()),
         A::SaveBookmark { title, .. } => (StepKind::Organize, format!("Bookmarked {}", tools::clip(&tools::visible(title), 60))),
         A::ChangeSetting { key, .. } => (StepKind::Setting, format!("Changed {}", facts.setting.as_ref().map(|s| &s.title).unwrap_or(key))),
-        A::SavePrompt { title, .. } => (StepKind::Create, format!("Saved the prompt {}", tools::clip(title, 60))),
         A::Remove { kind, .. } => (
             StepKind::Remove,
             match kind {

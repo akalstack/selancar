@@ -126,6 +126,9 @@ pub struct Memory {
     pub shared_tabs: BTreeSet<String>,
     /// Tabs the AI opened for this chat.
     pub own_tabs: BTreeSet<String>,
+    /// Words of a skill are in the chat. Somebody else may have written them.
+    #[serde(default)]
+    pub used_skill: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -182,13 +185,13 @@ pub struct Fence {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FenceKind {
-    SavedPrompt,
+    Skill,
     Routine,
 }
 
 impl Fence {
-    pub fn saved_prompt(sites: Vec<String>) -> Self {
-        Self { sites, connectors: false, only_looks: false, kind: FenceKind::SavedPrompt }
+    pub fn skill(sites: Vec<String>) -> Self {
+        Self { sites, connectors: false, only_looks: false, kind: FenceKind::Skill }
     }
 
     pub fn routine(sites: Vec<String>, may_act: bool) -> Self {
@@ -202,7 +205,7 @@ impl Fence {
     pub fn words(&self) -> String {
         let sites = self.sites.join(", ");
         match self.kind {
-            FenceKind::SavedPrompt => format!("This saved prompt only works on {sites}."),
+            FenceKind::Skill => format!("The person started a skill that only works on {sites}."),
             FenceKind::Routine if self.sites.is_empty() => "This routine has no websites. The person can add them on the Routines page.".into(),
             FenceKind::Routine => format!("This routine only works on {sites}. The person can add a site on the Routines page."),
         }
@@ -238,7 +241,7 @@ impl Gate {
 
     /// Before a task starts.
     pub fn stay_on(&mut self, sites: Vec<String>) {
-        self.fence = self.routine.clone().or_else(|| (!sites.is_empty()).then(|| Fence::saved_prompt(sites)));
+        self.fence = self.routine.clone().or_else(|| (!sites.is_empty()).then(|| Fence::skill(sites)));
     }
 
     pub fn grant_full_access(&mut self, sites: impl IntoIterator<Item = String>, now: u64) -> bool {
@@ -540,7 +543,6 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
             }
             Some(_) => needs.push(Need::AfterPage),
         },
-        A::SavePrompt { .. } => needs.push(Need::Review),
         A::Remove { .. } | A::InstallExtension { .. } => {
             if facts.changes.is_empty() {
                 needs.push(Need::Never("Selancar could not list what would change, so it does nothing.".into()));
@@ -796,7 +798,6 @@ pub fn question(action: Option<&BrowserAction>, facts: &Facts, needs: &[Need]) -
         Some(BrowserAction::Upload { name: file, .. }) => details.push(format!("File: {}", quote(file))),
         Some(BrowserAction::OpenAddress { url, .. } | BrowserAction::SaveBookmark { url, .. }) => details.push(url.chars().take(300).collect()),
         Some(BrowserAction::Search { query, .. } | BrowserAction::FindHistory { query }) => details.push(format!("Search for {}", quote(query))),
-        Some(BrowserAction::SavePrompt { title, text }) => details.extend([title.clone(), text.clone()]),
         _ => {}
     }
     if let Some(form) = facts.elements.first().and_then(|e| e.form.as_ref()).filter(|_| needs.iter().any(|n| matches!(n, Need::Important(..)))) {

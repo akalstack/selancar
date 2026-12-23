@@ -5,7 +5,7 @@
 
 use crate::broker::{ChatState, Stop, lock};
 use crate::httpd::{self, Outgoing, Received, Server};
-use crate::tools::{self, ToolSet};
+use crate::tools;
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -88,9 +88,7 @@ async fn respond(request: Received, secret: &str, link: &Link) -> Outgoing {
         }),
         Some("ping") => json!({}),
         Some("tools/list") => {
-            let browsing = link.chat.shared.common.browsing_on();
-            let (connectors, routines) = (!link.chat.connectors().is_empty(), link.chat.may_make_routines());
-            json!({"tools": tools::tools(ToolSet { browsing, connectors, routines, ..ToolSet::ALL }).iter().map(|t| json!({"name": t.name, "description": t.description, "inputSchema": t.schema})).collect::<Vec<_>>()})
+            json!({"tools": tools::tools(link.chat.tool_set()).iter().map(|t| json!({"name": t.name, "description": t.description, "inputSchema": t.schema})).collect::<Vec<_>>()})
         }
         Some("tools/call") => {
             let stop = lock(&link.stop).clone();

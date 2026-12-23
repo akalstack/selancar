@@ -229,7 +229,8 @@ fn nobody() -> Result<Arc<crate::broker::ChatState>, Problem> {
     let (news, _) = tokio::sync::mpsc::unbounded_channel();
     let clock = Arc::new(crate::routines::time::SystemClock::default());
     let routines = crate::routines::Routines::open(store.routines_file(), clock, Default::default(), news);
-    let shared = crate::broker::Shared { common, browser: Arc::new(NoBrowser), store, settings: Mutex::default(), events, connectors, routines };
+    let shared =
+        crate::broker::Shared { profile: String::new(), common, browser: Arc::new(NoBrowser), store, settings: Mutex::default(), events, connectors, routines };
     let record = crate::store::Record {
         id: "check".into(),
         title: String::new(),

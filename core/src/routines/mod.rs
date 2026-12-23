@@ -24,8 +24,12 @@ use tokio::sync::{Notify, mpsc};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
 pub struct RoutinePlan {
     pub title: String,
-    /// What AI should do, in the person's words.
+    /// What AI should do, in the person's words. May be empty with a skill.
     pub task: String,
+    /// The id of a skill it follows. The skill's text is read at each run, and its sites do not count here.
+    #[serde(default)]
+    #[uniffi(default)]
+    pub skill: Option<String>,
     pub when: When,
     /// The only sites it may open. Empty means none.
     pub sites: Vec<String>,
@@ -158,7 +162,7 @@ impl RoutinePlan {
     pub fn checked(mut self) -> Result<Self, String> {
         self.title = clip(visible(&self.title).split_whitespace().collect::<Vec<_>>().join(" ").trim(), 80);
         self.task = visible_lines(&self.task).trim().to_owned();
-        if self.task.is_empty() {
+        if self.task.is_empty() && self.skill.is_none() {
             return Err("Say what the routine should do.".into());
         }
         if self.task.chars().count() > 8000 {
@@ -464,6 +468,7 @@ mod tests {
         RoutinePlan {
             title: "Morning".into(),
             task: "Read the news.".into(),
+            skill: None,
             when,
             sites: vec!["news.test".into()],
             connectors: vec![],

@@ -113,10 +113,6 @@ pub enum BrowserAction {
         key: String,
         value: String,
     },
-    SavePrompt {
-        title: String,
-        text: String,
-    },
     Remove {
         kind: RemoveKind,
         ids: Vec<String>,
@@ -395,6 +391,7 @@ pub enum StepKind {
     Remove,
     /// A tool of a connector.
     Connector,
+    Skill,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Enum)]

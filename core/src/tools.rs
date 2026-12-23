@@ -1,8 +1,10 @@
 //! What an AI sees: a few tools with short descriptions, and pages as text with numbers to point at.
 
 use crate::actions::*;
+use crate::broker::SkillChange;
 use crate::routines::RoutinePlan;
 use crate::routines::time::When;
+use crate::skills::SkillText;
 use crate::words;
 use serde_json::{Value, json};
 
@@ -19,10 +21,12 @@ pub struct ToolSet {
     pub connectors: bool,
     /// Routines are on, and this chat is not one itself.
     pub routines: bool,
+    /// The person has skills that an AI may choose.
+    pub skills: bool,
 }
 
 impl ToolSet {
-    pub const ALL: Self = Self { browsing: true, acting: true, small: false, pictures: true, connectors: true, routines: true };
+    pub const ALL: Self = Self { browsing: true, acting: true, small: false, pictures: true, connectors: true, routines: true, skills: true };
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -146,9 +150,29 @@ pub fn tools(set: ToolSet) -> Vec<Tool> {
         ),
         (
             (false, true, false),
-            "save_prompt",
-            "Saves a prompt the person can use again. They review it first.",
-            object(json!({"title": text("A short name."), "text": text("The prompt.")}), &["title", "text"]),
+            "save_skill",
+            "Suggests a skill: instructions for an AI that the person can use again. They read it first. Only when they ask for one.",
+            object(
+                json!({"title": text("A short name."), "description": text("What it does and when to use it."), "text": text("The instructions."),
+                "sites": {"type": "array", "items": {"type": "string"}, "description": "The only sites it is for. Leave out for all."}}),
+                &["title", "description", "text"],
+            ),
+        ),
+        (
+            (false, true, false),
+            "change_skill",
+            "Suggests a better text for a skill of the person. They see old and new first. Use the skill before, to know its text.",
+            object(
+                json!({"skill": text("Its name."), "title": text("A new title."), "description": text("A new description."), "text": text("The whole new text."),
+                "sites": {"type": "array", "items": {"type": "string"}}}),
+                &["skill"],
+            ),
+        ),
+        (
+            (false, false, true),
+            "use_skill",
+            "Gives you the instructions of a skill the person has. Use one when it fits the task.",
+            object(json!({"skill": text("Its name."), "file": text("One of its further texts.")}), &["skill"]),
         ),
         (
             (false, true, false),
@@ -198,6 +222,7 @@ pub fn tools(set: ToolSet) -> Vec<Tool> {
     ];
     all.into_iter()
         .filter(|(_, name, ..)| set.routines || *name != "make_routine")
+        .filter(|(_, name, ..)| set.skills || *name != "use_skill")
         .filter(|(_, name, ..)| set.connectors || !matches!(*name, "connector_tools" | "use_connector"))
         .filter(|((browsing, acting, small), name, ..)| {
             (set.browsing || !browsing) && (set.acting || !acting) && (!set.small || *small) && (set.pictures || *name != "take_picture")
@@ -224,6 +249,7 @@ pub fn routine(args: &Value) -> Result<RoutinePlan, String> {
     Ok(RoutinePlan {
         title: words("title"),
         task: string(args, "task")?,
+        skill: None,
         when,
         sites,
         connectors: vec![],
@@ -289,6 +315,15 @@ pub enum Request {
         arguments: Value,
     },
     MakeRoutine(Box<RoutinePlan>),
+    UseSkill {
+        skill: String,
+        file: Option<String>,
+    },
+    SaveSkill(Box<SkillText>),
+    ChangeSkill {
+        skill: String,
+        change: SkillChange,
+    },
     Do {
         action: BrowserAction,
         part: usize,
@@ -333,10 +368,21 @@ pub fn parse(name: &str, args: &Value, numbers: &Numbers) -> Result<Request, Str
     }
     let list = |key: &str| args.get(key).and_then(Value::as_array).cloned().ok_or_else(|| format!("\"{key}\" must be a list."));
     let optional_tab = || if number(args, "tab")?.is_some() { numbers.tab(args).map(Some) } else { Ok(None) };
+    let optional = |key: &str| args.get(key).and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(str::to_owned);
+    let names = |key: &str| args.get(key).and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(str::to_owned).collect::<Vec<_>>());
     let mut part = 1;
     let action = match name {
         "list_tabs" => return Ok(Request::ListTabs),
         "make_routine" => return Ok(Request::MakeRoutine(Box::new(routine(args)?))),
+        "use_skill" => return Ok(Request::UseSkill { skill: string(args, "skill")?, file: optional("file") }),
+        "save_skill" => {
+            let (title, description, text) = (string(args, "title")?, optional("description").unwrap_or_default(), string(args, "text")?);
+            return Ok(Request::SaveSkill(Box::new(SkillText { title, description, text, sites: names("sites").unwrap_or_default(), ..Default::default() })));
+        }
+        "change_skill" => {
+            let change = SkillChange { title: optional("title"), description: optional("description"), text: optional("text"), sites: names("sites") };
+            return Ok(Request::ChangeSkill { skill: string(args, "skill")?, change });
+        }
         "connector_tools" => {
             let query = args.get("query").and_then(Value::as_str).unwrap_or_default().to_owned();
             return Ok(Request::ConnectorTools { connector: string(args, "connector")?, query });
@@ -442,7 +488,6 @@ pub fn parse(name: &str, args: &Value, numbers: &Numbers) -> Result<Request, Str
         }
         "save_bookmark" => BrowserAction::SaveBookmark { url: string(args, "url")?, title: string(args, "title")? },
         "change_setting" => BrowserAction::ChangeSetting { key: string(args, "setting")?, value: string(args, "value")? },
-        "save_prompt" => BrowserAction::SavePrompt { title: string(args, "title")?, text: string(args, "text")? },
         "remove" => {
             let kind = match string(args, "what")?.as_str() {
                 "bookmarks" => RemoveKind::Bookmarks,
@@ -649,8 +694,8 @@ mod tests {
     #[test]
     fn read_only_and_small_lists_are_shorter() {
         let names = |s| tools(s).iter().map(|t| t.name).collect::<Vec<_>>();
-        assert_eq!(names(ToolSet { acting: false, ..ToolSet::ALL }), ["list_tabs", "read_page", "take_picture", "find_in_page", "scroll"]);
-        assert!(names(ToolSet { small: true, connectors: false, ..ToolSet::ALL }).len() <= 8);
+        assert_eq!(names(ToolSet { acting: false, ..ToolSet::ALL }), ["list_tabs", "read_page", "take_picture", "find_in_page", "scroll", "use_skill"]);
+        assert!(names(ToolSet { small: true, connectors: false, ..ToolSet::ALL }).len() <= 9);
         assert!(!names(ToolSet { browsing: false, ..ToolSet::ALL }).contains(&"click"));
         // Nothing here can touch permissions, files or commands.
         for name in names(ToolSet::ALL) {
