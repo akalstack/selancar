@@ -30,12 +30,12 @@ impl Clock for Wall {
 }
 
 impl Wall {
-    fn at(text: &str) -> Arc<Self> {
+    pub fn at(text: &str) -> Arc<Self> {
         let wall = Self(Mutex::new((0, TimeZone::get("America/New_York").unwrap())));
         wall.show(text);
         Arc::new(wall)
     }
-    fn show(&self, text: &str) {
+    pub fn show(&self, text: &str) {
         let zone = self.zone();
         let time: jiff::civil::DateTime = text.parse().unwrap();
         self.0.lock().unwrap().0 = zone.to_ambiguous_zoned_datetime(time).compatible().unwrap().timestamp().as_second() as u64;
@@ -45,7 +45,7 @@ impl Wall {
 pub struct Days {
     pub world: World,
     pub wall: Arc<Wall>,
-    pace: Pace,
+    pub pace: Pace,
 }
 
 impl Days {
@@ -56,9 +56,9 @@ impl Days {
     async fn with(start: &str, pace: Pace) -> Self {
         let mut days = Self { world: World::new(ApiStyle::OpenAi).await, wall: Wall::at(start), pace };
         let ai = days.world.api(128_000).await;
-        let mut settings = days.world.engine.settings().await.unwrap();
+        let mut settings = days.world.engine.core().settings().await.unwrap();
         settings.default_ai = Some(ai);
-        days.world.engine.change_settings(settings).await.unwrap();
+        days.world.engine.core().change_settings(settings).await.unwrap();
         days.restart(true).await;
         days
     }
@@ -66,7 +66,7 @@ impl Days {
     /// Ends Selancar and starts it again. Without `gently` as a crash or a power cut would.
     async fn restart(&mut self, gently: bool) {
         if gently {
-            self.world.engine.shut_down().await;
+            self.world.engine.core().shut_down().await;
         }
         self.world.reopen(self.wall.clone(), self.pace).await;
     }
@@ -140,7 +140,7 @@ pub fn plan(when: When) -> RoutinePlan {
     }
 }
 
-fn daily(at: u16) -> When {
+pub fn daily(at: u16) -> When {
     When::Days { days: (1..=7).collect(), at }
 }
 
@@ -164,7 +164,7 @@ async fn it_runs_at_its_time_once_also_after_restarts() {
         assert_eq!(days.runs().await.len(), 1);
     }
     // Off for four days: one run makes up for them.
-    days.world.engine.shut_down().await;
+    days.world.engine.core().shut_down().await;
     days.wall.show("2026-12-27T13:00");
     days.restart(false).await;
     days.settle().await;
@@ -385,9 +385,9 @@ async fn two_work_at_once_and_the_others_wait_in_line() {
 async fn off_means_off_and_removing_leaves_nothing() {
     let days = Days::new("2026-12-23T08:00").await;
     let routine = days.add(daily(540)).await;
-    let mut settings = days.world.engine.settings().await.unwrap();
+    let mut settings = days.world.engine.core().settings().await.unwrap();
     settings.routines_on = false;
-    days.world.engine.change_settings(settings.clone()).await.unwrap();
+    days.world.engine.core().change_settings(settings.clone()).await.unwrap();
     days.at("2026-12-23T09:00").await;
     assert!(days.runs().await.is_empty());
     assert!(days.world.engine.run_routine(routine.id.clone()).await.is_err());
@@ -396,7 +396,7 @@ async fn off_means_off_and_removing_leaves_nothing() {
     settings.routines_on = true;
     says(&days.world, 1);
     days.wall.show("2026-12-23T12:00");
-    days.world.engine.change_settings(settings.clone()).await.unwrap();
+    days.world.engine.core().change_settings(settings.clone()).await.unwrap();
     days.settle().await;
     let chat = days.runs().await[0].chat.clone().unwrap();
     assert_eq!(days.world.engine.chats().await.unwrap().iter().filter(|c| c.routine.is_some()).count(), 1);
@@ -405,7 +405,7 @@ async fn off_means_off_and_removing_leaves_nothing() {
     days.world.engine.run_routine(routine.id.clone()).await.unwrap();
     days.until(|r| r.state == RunState::Running).await;
     settings.ai_on = false;
-    days.world.engine.change_settings(settings).await.unwrap();
+    days.world.engine.core().change_settings(settings).await.unwrap();
     days.settle().await;
     assert_eq!(days.runs().await[0].state, RunState::Stopped);
     days.world.engine.remove_routine(routine.id).await.unwrap();

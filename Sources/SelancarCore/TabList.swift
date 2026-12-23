@@ -562,7 +562,10 @@ public struct TabList: Equatable, Sendable {
     // MARK: From another window
 
     /// Tabs that were in another window, with the same identity. Pinned ones stay pinned, a split view stays together.
-    public mutating func take(_ moved: [BrowserTab], split: SplitLayout? = nil, at now: Date = .now) {
+    /// - Parameter activates: Shows the first one.
+    public mutating func take(
+        _ moved: [BrowserTab], split: SplitLayout? = nil, activates: Bool = true, at now: Date = .now
+    ) {
         let moved = moved.filter { self[$0.id] == nil }
         guard let first = moved.first else { return }
         for var tab in moved {
@@ -576,7 +579,7 @@ public struct TabList: Equatable, Sendable {
         }
         let ids = moved.map(\.id)
         if let split, Set(split.panes) == Set(ids) { join(ids, layout: split, at: first.id) }
-        show(split.map(\.lastActive).flatMap { $0 } ?? first.id, at: now)
+        if activates { show(split.map(\.lastActive).flatMap { $0 } ?? first.id, at: now) }
     }
 
     // MARK: Page updates

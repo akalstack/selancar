@@ -192,7 +192,7 @@ private struct ShortcutSettings: View {
     /// Without AI there are no commands for it.
     private func commands(_ section: BrowserCommand.Section) -> [BrowserCommand] {
         BrowserCommand.allCases.filter {
-            $0.section == section && $0.feature.map(shell.ai.isOn) ?? true && ($0 != .useAIHere || !shell.ai.features.isAllOff)
+            $0.section == section && $0.feature.map(shell.ai.isOn) ?? true
         }
     }
 

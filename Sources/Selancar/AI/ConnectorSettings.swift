@@ -142,7 +142,7 @@ struct AddConnector: View {
     private func warning(_ draft: Draft) -> String {
         switch draft.place {
         case .program: "This program runs on your Mac and can do what you can do. Only add one you trust."
-        case .web(let address, _): "What a chat asks this connector goes to: \(AICenter.place(of: address))."
+        case .web(let address, _): "What a chat asks this connector goes to: \(AICore.place(of: address))."
         }
     }
 

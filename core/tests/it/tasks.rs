@@ -364,7 +364,7 @@ async fn chats_survive_a_restart_and_deleting_really_deletes() {
     assert!(all_text(&world.service.seen()[0]).contains("kumquat file"));
     world.service.will([Say::Silent]);
     world.send(&chat, "Still there?").await;
-    world.engine.shut_down().await;
+    world.engine.core().shut_down().await;
 
     let again = open_engine(world.folder.path(), Default::default(), Default::default(), world.keys.clone()).await;
     assert_eq!(again.chats().await.unwrap().len(), 1);
@@ -428,7 +428,7 @@ async fn another_ai_goes_on_with_the_same_chat() {
 
     let other = Service::start(ApiStyle::Anthropic).await;
     other.will([Say::Text("It is blue."), Say::Text("Blue!")]);
-    let api = world.engine.add_api("Other".into(), ApiStyle::Anthropic, other.address.clone(), None, vec![]).await.unwrap();
+    let api = world.engine.core().add_api("Other".into(), ApiStyle::Anthropic, other.address.clone(), None, vec![]).await.unwrap();
     let ai = AiChoice { kind: AiKind::Api, connection: Some(api.id), model: Some("m".into()), effort: None, fast: false };
     assert!(!world.engine.sends_chat_online(chat.clone(), ai.clone()).await.unwrap());
     assert!(world.engine.sends_chat_online(chat.clone(), AiChoice::app(AiKind::ClaudeCode)).await.unwrap());
@@ -477,9 +477,9 @@ async fn read_only_and_browsing_off_leave_only_reading_tools() {
     world.ended(&chat).await;
     assert_eq!(tool_names(&world.service.seen()[0]), ["list_tabs", "read_page", "find_in_page", "scroll"]);
 
-    let mut settings = world.engine.settings().await.unwrap();
+    let mut settings = world.engine.core().settings().await.unwrap();
     settings.browsing_on = false;
-    world.engine.change_settings(settings).await.unwrap();
+    world.engine.core().change_settings(settings).await.unwrap();
     let chat = world.chat(Mode::Auto).await;
     world.service.will([Say::Call("open_page", json!({"url": "https://a.test"})), Say::Text("I may not.")]);
     world.send(&chat, "Open it").await;
@@ -525,15 +525,15 @@ async fn ai_off_starts_and_sends_nothing() {
     world.service.will([Say::Silent]);
     world.send(&chat, "Hi").await;
     world.until(&chat, |_| !world.service.seen().is_empty()).await;
-    let mut settings = world.engine.settings().await.unwrap();
+    let mut settings = world.engine.core().settings().await.unwrap();
     settings.ai_on = false;
-    world.engine.change_settings(settings).await.unwrap();
+    world.engine.core().change_settings(settings).await.unwrap();
     assert_eq!(world.ended(&chat).await, Ending::Stopped);
     let e = &world.engine;
     assert_eq!(e.send(chat.clone(), "Hi".into(), vec![], vec![], Delivery::WhenDone).await, Err(EngineError::AiIsOff));
     assert_eq!(e.new_chat(None, None).await, Err(EngineError::AiIsOff));
-    assert_eq!(e.app(AiKind::ClaudeCode, None).await, Err(EngineError::AiIsOff));
-    assert!(e.find_local_apps().await.is_err() && e.try_again(chat.clone(), None).await.is_err());
+    assert_eq!(e.core().app(AiKind::ClaudeCode, None).await, Err(EngineError::AiIsOff));
+    assert!(e.core().find_local_apps().await.is_err() && e.try_again(chat.clone(), None).await.is_err());
     // Old chats stay readable and can be deleted.
     assert_eq!(world.read(&chat).await.messages.len(), 2);
     e.delete_chat(chat).await.unwrap();
@@ -543,11 +543,8 @@ async fn ai_off_starts_and_sends_nothing() {
 #[tokio::test]
 async fn settings_cannot_add_an_always_allowed_site() {
     let world = World::new(ApiStyle::OpenAi).await;
-    let mut settings = world.engine.settings().await.unwrap();
-    settings.always_allowed_sites.push("evil.test".into());
-    settings.history_allowed = true;
-    world.engine.change_settings(settings).await.unwrap();
-    let after = world.engine.settings().await.unwrap();
+    world.engine.change_rules(ProfileRules { always_allowed_sites: vec!["evil.test".into()], history_allowed: true }).await.unwrap();
+    let after = world.engine.rules().await.unwrap();
     assert!(after.always_allowed_sites.is_empty() && !after.history_allowed);
 }
 
@@ -558,11 +555,11 @@ async fn the_test_step_finds_the_style_and_checks_tools() {
     let world = World::new(ApiStyle::OpenAi).await;
     let service = Service::start(ApiStyle::OpenAi).await;
     service.will(std::iter::repeat_n(Say::Text("ok"), 3));
-    let report = world.engine.test_api(Some(ApiStyle::OpenAi), service.address.clone(), Some("k".into()), Some("m".into())).await.unwrap();
+    let report = world.engine.core().test_api(Some(ApiStyle::OpenAi), service.address.clone(), Some("k".into()), Some("m".into())).await.unwrap();
     assert_eq!(report.style, Some(ApiStyle::OpenAi));
     assert!(report.problem.is_none(), "{report:?}");
     assert_eq!(report.model.and_then(|m| m.can_act), Some(false), "it answered in words instead of using the tool");
-    let refused = world.engine.test_api(Some(ApiStyle::OpenAi), "http://api.example.com/v1".into(), None, None).await;
+    let refused = world.engine.core().test_api(Some(ApiStyle::OpenAi), "http://api.example.com/v1".into(), None, None).await;
     assert!(matches!(refused, Err(EngineError::Problem { .. })), "http is only for the own network");
 }
 
@@ -589,7 +586,7 @@ async fn a_saved_prompt_stays_on_its_sites_also_after_a_restart() {
     assert!(world.service.seen().last().unwrap().to_string().contains("only works on shop.test"));
 
     // Another start of Selancar, and the same answer again.
-    world.engine.shut_down().await;
+    world.engine.core().shut_down().await;
     let browser = world.browser.clone();
     let again = open_engine(world.folder.path(), browser.clone(), Default::default(), world.keys.clone()).await;
     tries();

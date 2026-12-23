@@ -79,16 +79,17 @@ final class ShellModel {
     @ObservationIgnored var arrival: LayerSpring?
     @ObservationIgnored private var lastID: TabID?
     @ObservationIgnored private var usage = Preferences.load("usage", CommandUsage())
+    /// AI, which all windows of the profile share.
+    let profile: ProfileAI
+    /// Nobody else has it: a private window, or a test.
+    @ObservationIgnored private let ownsProfile: Bool
     /// Nil while AI chat is off: then nothing of it exists.
-    private(set) var chats: ChatController?
-    /// Chats outlive the switch, as plain values. Only the person deletes them.
-    @ObservationIgnored private var keptChats = ChatBook()
-    @ObservationIgnored private let makeAssistant: () -> any Assistant
+    var chats: ChatController? { profile.chats }
     /// Nil when the demo answers, in development and tests.
-    @ObservationIgnored private let aiHome: AICenter.Home?
-    /// The real AI. Like the chats, it only exists while AI chat is on.
-    private(set) var center: AICenter?
-    let prompts = Prompts()
+    var center: AICenter? { profile.center }
+    var prompts: Prompts { profile.prompts }
+    /// No window. Runs work here while the profile has none.
+    @ObservationIgnored let isBehind: Bool
 
     /// Set by the stage. Tabs on top share this width.
     var windowWidth: CGFloat = 0
@@ -111,17 +112,25 @@ final class ShellModel {
 
     let extensions: ExtensionsModel
 
+    /// - Parameter profile: Nil for an AI of its own, which ends with the window.
     init(
         store: BrowserStore, motion: MotionSettings, ai: AISettings = AISettings(), look: LookSettings = LookSettings(),
-        aiHome: AICenter.Home? = nil, makeAssistant: @escaping () -> any Assistant = { DemoAssistant() }
+        aiHome: AICenter.Home? = nil, profile: ProfileAI? = nil, isBehind: Bool = false,
+        makeAssistant: @escaping () -> any Assistant = { DemoAssistant() }
     ) {
-        self.aiHome = aiHome
+        let isPrivate = store.space.isPrivate
+        self.profile =
+            profile
+            ?? ProfileAI(
+                shared: aiHome.map { AICore(home: $0, ai: ai, first: "only", hasRoutines: !isPrivate) }, ai: ai, motion: motion,
+                isPrivate: isPrivate, makeAssistant: makeAssistant)
+        ownsProfile = profile == nil
+        self.isBehind = isBehind
         self.store = store
         extensions = ExtensionsModel(engine: store.space.engine.extensions)
         self.motion = motion
         self.ai = ai
         self.look = look
-        self.makeAssistant = makeAssistant
         if store.tabs.tabs.isEmpty { store.openNewTab(from: .keyboard) }
         lastID = store.tabs.activeID
         store.viewChanged = { [unowned self] in tabCameIntoView() }
@@ -130,6 +139,7 @@ final class ShellModel {
             chats?.detach($0)
             answerQuestions(of: $0, false)
         }
+        store.didGiveAway = { [unowned self] in answerQuestions(of: $0, false) }
         store.selectionMenu = { [unowned self] in selectionMenu() }
         store.keepsBehind = { [unowned self] tab in center?.hands.chat(using: tab) != nil }
         store.didOpen = { [unowned self] in center?.hands.pageOpened($0, from: $1) }
@@ -145,7 +155,6 @@ final class ShellModel {
             self.store.wakeActive()
             stage?.arrange(motion.layerSpring(.makeRoom, from: origin))
         }
-        ai.didChange.listen(self) { [unowned self] in applyAI() }
         extensions.didChange = { [unowned self] in stage?.arrange(nil) }
         look.didChangeTabs.listen(self) { [unowned self] in
             isPeeking = false
@@ -157,9 +166,10 @@ final class ShellModel {
             stage?.arrange(motion.layerSpring(.tabLayout))
         }
         look.didChangeEarlier.listen(self) { [unowned self] in tidyUp() }
+        guard !isBehind else { return }
         tidyUp()
         startSleeping()
-        applyAI()
+        self.profile.join(self)
     }
 
     /// The window closes. Nothing may keep a page or a question alive.
@@ -170,10 +180,8 @@ final class ShellModel {
         pressure?.cancel()
         for question in questions { question.answer(false) }
         questions = []
-        endingAI = Task {
-            await endAI()
-            chats = nil
-        }
+        if !isBehind { profile.leave(self) }
+        if ownsProfile { endingAI = Task { await profile.end() } }
         store.shutDown()
     }
 
@@ -260,7 +268,7 @@ final class ShellModel {
             store.models[id]?.isPanelOpen = store.models[lastID]?.isPanelOpen ?? false
         }
         lastID = store.tabs.activeID
-        chats?.viewChanged()
+        chats?.viewChanged(in: self)
         stage?.arrange(arrival)
         center?.hands.viewChanged()
         // The view went along with AI. The keyboard stays with the person.
@@ -307,73 +315,26 @@ final class ShellModel {
         if width == nil { stage?.finishResizing() } else { stage?.arrange(motion.layerSpring(.slide)) }
     }
 
-    /// The core of an AI that was turned off comes to its end.
-    @ObservationIgnored private(set) var closing: Task<Void, Never>?
-
-    /// The window is closing for good, and its AI with it.
+    /// The window is closing for good, and an AI that only it had with it.
     @ObservationIgnored private(set) var endingAI: Task<Void, Never>?
-
-    /// AI comes from another window. Only one core may have the chats at a time.
-    func waitForAI(of other: ShellModel) {
-        let before = closing, last = [other.closing, other.endingAI]
-        closing = Task {
-            await before?.value
-            for task in last { await task?.value }
-        }
-    }
-
-    /// Selancar quits. Chats are saved and AI programs end.
-    func endAI() async {
-        await closing?.value
-        chats?.stopAll()
-        await center?.close()
-        center = nil
-        if let aiHome, aiHome.isTemporary { try? FileManager.default.removeItem(at: aiHome.folder) }
-    }
 
     // MARK: AI switches
 
-    /// Follows the switches at once. Running tasks stop first, then everything of AI leaves the window.
-    private func applyAI() {
-        if ai.isOn(.chat), chats == nil {
-            let center = aiHome.map { AICenter(home: $0, shell: self) }
-            self.center = center
-            let chats = ChatController(
-                book: center == nil ? keptChats : ChatBook(), shell: self, center: center, makeAssistant: makeAssistant)
-            withAnimation(motion.morph(.slide)) { self.chats = chats }
-            // The window may close meanwhile, so whoever waits for the core keeps it.
-            if let core = chats.core {
-                Task {
-                    defer { keep(self, chats) }
-                    await core.load()
-                }
-            }
-        } else if !ai.isOn(.chat), let chats {
-            picker.close()
-            chats.stopAll()
-            for id in Array(store.models.keys) { chats.detach(id) }
-            keptChats = chats.core == nil ? chats.book : ChatBook()
-            if let center {
-                self.center = nil
-                closing = Task {
-                    defer { keep(self, chats) }
-                    await center.close()
-                }
-            }
-            withAnimation(motion.morph(.slide)) {
-                for model in store.models.values {
-                    let wasChat = model.place.view == .chat
-                    model.place.removeChat()
-                    model.isPanelOpen = false
-                    if wasChat { model.input.clear() }
-                }
-                self.chats = nil
-            }
-        }
-        center?.featuresChanged()
+    /// AI was turned on or off, or one of its parts.
+    func aiChanged() {
         stage?.arrange(motion.layerSpring(.slide))
         bar.rowsAtRest = []
         didChangeAI()
+    }
+
+    /// AI chat was turned off, so nothing of it stays in the window.
+    func removeChats() {
+        for model in store.models.values {
+            let wasChat = model.place.view == .chat
+            model.place.removeChat()
+            model.isPanelOpen = false
+            if wasChat { model.input.clear() }
+        }
     }
 
     // MARK: Side panel
@@ -453,9 +414,17 @@ final class ShellModel {
         if let other = store.tabs.tabs.first(where: { chats.owners[$0.id] == id }) {
             return store.select(other.id, from: origin)
         }
+        // Another window has it.
+        for shell in profile.visible where shell !== self {
+            guard let other = shell.store.tabs.tabs.first(where: { chats.owners[$0.id] == id }) else { continue }
+            shell.store.select(other.id, from: .pointer)
+            (shell.stage as? NSView)?.window?.makeKeyAndOrderFront(nil)
+            return
+        }
         chats.attach(tab.id, to: id)
         chats.core?.open(id)
         tab.input.clear()
+        chats.returnUnsent(of: id, to: tab.input)
         if view == .start { beginChat(in: tab) }
         stage?.focusInput(selectingAll: false)
     }
@@ -810,7 +779,6 @@ final class ShellModel {
         case .moveToNewWindow: windows?.canMove(chosenTabs, from: self) == true
         case .sleepTab: !sleepable.isEmpty
         case .sleepOtherTabs: !SleepPlan.others(in: store.tabs, loaded: store.loaded).isEmpty
-        case .useAIHere: windows?.canMoveAI(to: self) == true
         case .newWindow, .newPrivateWindow: windows != nil
         case .checkUpdates: windows?.updates.isAvailable == true
         case .switchSidebarSide: look.tabs == .vertical
@@ -900,7 +868,6 @@ final class ShellModel {
         case .checkUpdates:
             openSettings(.updates)
             windows?.updates.check()
-        case .useAIHere: windows?.moveAI(to: self)
         case .newWindow: windows?.open(space.isPrivate ? nil : space.profile)
         case .newPrivateWindow: windows?.openPrivate(from: space)
         case .closeWindow: closeWindow()

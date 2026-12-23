@@ -21,6 +21,12 @@ pub struct Person {
     engine: OnceLock<Weak<Engine>>,
 }
 
+impl Person {
+    pub fn belongs_to(&self, engine: &Arc<Engine>) {
+        let _ = self.engine.set(Arc::downgrade(engine));
+    }
+}
+
 impl ChatListener for Person {
     fn changed(&self, chat: String, events: Vec<ChatEvent>) {
         for event in &events {
@@ -83,6 +89,7 @@ impl World {
         self.browser = Arc::new(Pretend::with(&self.browser));
         let answers = *self.person.answers.lock().unwrap();
         self.person = Arc::new(Person { answers: Mutex::new(answers), ..Default::default() });
+        self.engine.core().let_go();
         let folder = self.folder.path().join("ai").to_str().unwrap().into();
         self.engine = Engine::open_at(folder, self.browser.clone(), self.person.clone(), self.keys.clone(), clock, pace).await.unwrap();
         let _ = self.browser.engine.set(Arc::downgrade(&self.engine));
@@ -95,7 +102,8 @@ impl World {
 
     pub async fn api(&self, context: u32) -> AiChoice {
         let model = ApiModel { id: "m".into(), can_act: Some(true), reads_pictures: Some(false), context: Some(context) };
-        let api = self.engine.add_api("Test".into(), self.service.style, self.service.address.clone(), Some("key-4711".into()), vec![model]).await.unwrap();
+        let api =
+            self.engine.core().add_api("Test".into(), self.service.style, self.service.address.clone(), Some("key-4711".into()), vec![model]).await.unwrap();
         AiChoice { kind: AiKind::Api, connection: Some(api.id), model: Some("m".into()), effort: None, fast: false }
     }
 

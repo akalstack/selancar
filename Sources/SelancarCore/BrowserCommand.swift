@@ -9,7 +9,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     case newWindow, newPrivateWindow, closeWindow, toggleFullScreen
     case toggleBookmark, showBookmarks, showHistory, showDownloads
     case find, findNext, findPrevious, zoomIn, zoomOut, actualSize, printPage
-    case moveToNewWindow, sleepTab, sleepOtherTabs, clearSiteData, clearData, importData, useAIHere, checkUpdates
+    case moveToNewWindow, sleepTab, sleepOtherTabs, clearSiteData, clearData, importData, checkUpdates
     case settings, setup
     case toggleAssistant, toggleFullChat, newChat, stopAnswer, explainSelection, rewriteSelection
     case showRoutines, newRoutine, routineFromChat
@@ -92,7 +92,6 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
                 "chrome safari firefox arc dia edge brave vivaldi opera zen bookmarks"
             )
         case .checkUpdates: ("Check for Updates…", "arrow.down.app", nil, "new version upgrade latest")
-        case .useAIHere: ("Use AI in This Window", "sparkles", nil, "chat allow turn on")
         case .settings: ("Settings", "gearshape", Shortcut(","), "preferences options")
         case .setup: ("Show Setup Again", "slider.horizontal.3", nil, "welcome import")
         case .toggleAssistant: ("Open or Close AI Panel", "sidebar.right", Shortcut("e"), "chat assistant")
@@ -150,7 +149,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
             .widenSidebar, .narrowSidebar,
             .toggleTabLayout, .toggleTabSize, .settings, .setup, .checkUpdates:
             .window
-        case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer, .explainSelection, .rewriteSelection, .useAIHere,
+        case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer, .explainSelection, .rewriteSelection,
             .showRoutines, .newRoutine, .routineFromChat:
             .chat
         }

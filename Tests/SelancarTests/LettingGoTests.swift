@@ -71,7 +71,8 @@ extension AppTests {
                 await use(open)
                 watch.add(kind + "shell", open.shell)
                 watch.add(kind + "store", open.shell.store)
-                watch.add(kind + "chats", open.shell.chats)
+                // Otherwise they belong to the profile, and stay for its other windows.
+                if isPrivate { watch.add(kind + "chats", open.shell.chats) }
                 watch.add(kind + "stage", open.window.stage)
                 for model in open.shell.store.models.values {
                     watch.add(kind + "tab", model)

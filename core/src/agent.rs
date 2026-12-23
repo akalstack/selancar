@@ -192,7 +192,7 @@ impl Backend for ApiAgent {
         let set = |work: &Work| {
             let gate = lock(&work.chat.gate).clone();
             let acting = gate.mode != crate::gate::Mode::ReadOnly || gate.full_access(crate::now()).is_some();
-            let browsing = lock(&work.chat.shared.settings).browsing_on;
+            let browsing = work.chat.shared.common.browsing_on();
             ToolSet {
                 browsing,
                 acting,

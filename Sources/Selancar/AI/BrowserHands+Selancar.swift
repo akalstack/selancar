@@ -5,6 +5,7 @@ import SelancarCore
 /// What a chat can do with Selancar itself: find, show, arrange, change settings.
 extension BrowserHands {
     func operate(_ chat: String, _ action: BrowserAction, _ expected: Facts) async throws -> Outcome {
+        let shell = try place(of: chat)
         switch action {
         case .findTabs(let query): return Outcome(tabs: findTabs(query))
         case .findHistory(let query):
@@ -50,15 +51,15 @@ extension BrowserHands {
                     }))
         case .installExtension: throw BrowserError.NotPossible(reason: "Selancar has no extensions yet.")
         case .remove: throw BrowserError.NotPossible(reason: "Selancar cannot remove this yet.")
-        case .show(let target): return try show(target)
+        case .show(let target): return try show(target, in: shell)
         case .showTab(let tab): return try showTab(tab)
         case .closeTabs, .groupTabs, .pinTabs, .moveTabs, .splitTabs: return try arrange(action)
-        case .changeSetting(let key, _): return try changeSetting(key, expected)
+        case .changeSetting(let key, _): return try changeSetting(key, expected, in: shell)
         case .savePrompt(let title, let text):
-            let prompt = shell.prompts.add(title: title, text: text)
+            let prompts = host.prompts, prompt = prompts.add(title: title, text: text)
             return Outcome(
-                undo: keepUndo { [shell] in
-                    shell.prompts.remove(prompt.id)
+                undo: keepUndo {
+                    prompts.remove(prompt.id)
                     return true
                 }, note: "Saved.")
         default: throw BrowserError.NotPossible(reason: "Selancar cannot do this yet.")
@@ -67,9 +68,9 @@ extension BrowserHands {
 
     // MARK: Finding
 
-    /// Every tab the person has. Which of them AI may read is decided by the gate, so all count as signed in here.
+    /// Every tab in the windows of this profile. Which of them AI may read is decided by the gate, so all count as signed in here.
     private func findTabs(_ query: String) -> [TabFacts] {
-        let tabs = shell.store.tabs.tabs.filter { $0.url != nil }
+        let tabs = host.visible.flatMap { $0.store.tabs.tabs }.filter { $0.url != nil }
         let words = query.lowercased().split(separator: " ")
         let fitting = tabs.filter { tab in
             let text = "\(tab.title) \(tab.url?.absoluteString ?? "")".lowercased()
@@ -91,7 +92,7 @@ extension BrowserHands {
 
     // MARK: Showing
 
-    private func show(_ target: ShowTarget) throws -> Outcome {
+    private func show(_ target: ShowTarget, in shell: ShellModel) throws -> Outcome {
         switch target {
         case .settings: shell.pointToSettings(nil)
         case .setting(let key):
@@ -103,7 +104,7 @@ extension BrowserHands {
     }
 
     private func showTab(_ tab: String) throws -> Outcome {
-        guard let id = TabID(text: tab), shell.store.tabs[id] != nil else { throw BrowserError.TabIsClosed }
+        guard let id = TabID(text: tab), let shell = host.shell(of: id) else { throw BrowserError.TabIsClosed }
         guard shell.allowsSwitch else { return Outcome(note: "The person is busy, so the view stayed. Say which tab it is.") }
         shell.store.select(id, from: .pointer)
         return Outcome(note: "It is in view now.")
@@ -111,40 +112,70 @@ extension BrowserHands {
 
     // MARK: Arranging
 
+    /// Each window has a list of its own. Closing and pinning work in all of them at once, the rest in one.
     private func arrange(_ action: BrowserAction) throws -> Outcome {
-        let store = shell.store
-        func ids(_ texts: [String]) throws -> [TabID] {
-            let ids = texts.compactMap(TabID.init(text:)).filter { store.tabs[$0] != nil }
-            guard !ids.isEmpty else { throw BrowserError.TabIsClosed }
-            return ids
+        func stores(_ texts: [String]) throws -> [(store: BrowserStore, ids: [TabID])] {
+            let ids = texts.compactMap(TabID.init(text:))
+            let found = host.shells.map { shell in (shell.store, ids.filter { shell.store.tabs[$0] != nil }) }.filter {
+                !$0.1.isEmpty
+            }
+            guard !found.isEmpty else { throw BrowserError.TabIsClosed }
+            return found
         }
-        let before = store.tabs
-        var goBack: () -> Bool = { [store] in
-            store.arrange { $0.goBack(to: before) }
-            return true
+        func together(_ texts: [String]) throws -> (store: BrowserStore, ids: [TabID]) {
+            let found = try stores(texts)
+            guard found.count == 1 else { throw BrowserError.NotPossible(reason: "These tabs are in different windows.") }
+            return found[0]
         }
+        /// The window may be gone by then.
+        func goesBack(_ changed: [BrowserStore]) -> () -> Bool {
+            let before = changed.map { ($0, $0.tabs) }.map { (Weak($0.0), $0.1) }
+            return {
+                let still = before.compactMap { weak, tabs in weak.object.map { ($0, tabs) } }
+                for (store, tabs) in still { store.arrange { $0.goBack(to: tabs) } }
+                return !still.isEmpty
+            }
+        }
+        let undo: () -> Bool
         switch action {
         case .closeTabs(let tabs):
-            let gone = try ids(tabs)
-            store.close(gone, from: .pointer)
-            goBack = { [store] in store.reopen(Set(gone)) }
+            let gone = try stores(tabs)
+            for (store, ids) in gone { store.close(ids, from: .pointer) }
+            let closed = gone.map { (Weak($0.store), Set($0.ids)) }
+            undo = {
+                var isBack = false
+                for (weak, ids) in closed { if weak.object?.reopen(ids) == true { isBack = true } }
+                return isBack
+            }
         case .groupTabs(let tabs, let name):
-            let tabs = try ids(tabs)
-            store.arrange { $0.group(tabs, name: name) }
-        case .pinTabs(let tabs, let pinned): store.setPinned(pinned, try ids(tabs), from: .pointer)
+            let (store, ids) = try together(tabs)
+            undo = goesBack([store])
+            store.arrange { $0.group(ids, name: name) }
+        case .pinTabs(let tabs, let pinned):
+            let found = try stores(tabs)
+            undo = goesBack(found.map(\.store))
+            for (store, ids) in found { store.setPinned(pinned, ids, from: .pointer) }
         case .moveTabs(let tabs, let position):
-            let tabs = try ids(tabs)
-            store.arrange { $0.move(tabs, to: TabSlot(.list, max(0, Int(position) - 1))) }
+            let (store, ids) = try together(tabs)
+            undo = goesBack([store])
+            store.arrange { $0.move(ids, to: TabSlot(.list, max(0, Int(position) - 1))) }
         case .splitTabs(let left, let right):
-            let pair = try ids([left, right])
+            let (store, pair) = try together([left, right])
             guard pair.count == 2 else { throw BrowserError.TabIsClosed }
+            undo = goesBack([store])
             store.arrange { _ = $0.openSideBySide(pair) }
-        default: break
+        default: throw BrowserError.NotPossible(reason: "Selancar cannot do this yet.")
         }
-        return Outcome(undo: keepUndo(goBack))
+        return Outcome(undo: keepUndo(undo))
     }
 
-    private func changeSetting(_ key: String, _ expected: Facts) throws -> Outcome {
+    /// An undo must not keep a closed window.
+    private struct Weak {
+        weak var object: BrowserStore?
+        init(_ object: BrowserStore) { self.object = object }
+    }
+
+    private func changeSetting(_ key: String, _ expected: Facts, in shell: ShellModel) throws -> Outcome {
         guard let item = SettingsCatalog(shell: shell)[key], !item.isProtected, let wanted = expected.setting else {
             throw BrowserError.NotPossible(reason: "Only the person can change this setting.")
         }

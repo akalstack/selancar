@@ -4,9 +4,10 @@ use crate::world::World;
 use selancar_ai::apps::mcp::ToolServer;
 use selancar_ai::broker::{ChatState, Shared, Stop};
 use selancar_ai::chat::{AiChoice, AiKind};
+use selancar_ai::common::Common;
 use selancar_ai::connectors::Hub;
 use selancar_ai::gate::Mode;
-use selancar_ai::store::{ApiStyle, Record, Store};
+use selancar_ai::store::{ApiStyle, Record};
 use serde_json::{Value, json};
 use std::process::Command;
 use std::sync::Arc;
@@ -16,12 +17,14 @@ use std::sync::atomic::Ordering;
 pub fn chat(folder: &std::path::Path, browser: Arc<crate::browser::Pretend>, mode: Mode) -> Arc<ChatState> {
     let (events, received) = tokio::sync::mpsc::unbounded_channel();
     std::mem::forget(received);
-    let store = Store::open(folder.join("ai")).unwrap();
-    let connectors = Hub::new(Arc::new(crate::world::Keys::default()), &store);
+    let keys = Arc::new(crate::world::Keys::default());
+    let common = Arc::new(Common::open(folder.join("below"), "first", &*keys).unwrap());
+    let store = common.store("first").unwrap();
+    let connectors = Hub::new(keys, &common);
     let (news, _) = tokio::sync::mpsc::unbounded_channel();
     let clock = Arc::new(selancar_ai::routines::time::SystemClock::default());
     let routines = selancar_ai::routines::Routines::open(store.routines_file(), clock, Default::default(), news);
-    let shared = Shared { browser, store, settings: Default::default(), events, connectors, routines };
+    let shared = Shared { common, browser, store, settings: Default::default(), events, connectors, routines };
     let record = Record {
         id: "chat".into(),
         title: String::new(),

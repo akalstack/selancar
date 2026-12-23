@@ -1,13 +1,15 @@
 import Foundation
 import SelancarCore
 
-/// What waits in the inputs, for the next start. Pictures and long texts are copied into a folder of their own, and the
-/// copies go away with the message.
+/// What waits in the inputs, for the next start. Pictures and long texts are copied into the folder of their profile, and
+/// the copies go away with the message.
 enum Unsent {
     private nonisolated static let queue = DispatchQueue(label: "selancar.unsent", qos: .utility)
-    private static var folder: URL { AppFolders.root.appending(path: "unsent") }
+    private static func folder(_ profile: Profile.ID) -> URL { AppFolders.profile(profile).appending(path: "unsent") }
+    /// Where they were for all profiles together, before each had AI of its own.
+    private static var oldFolder: URL { AppFolders.root.appending(path: "unsent") }
     /// Copies that are on the disk already.
-    private static var kept: Set<UUID> = []
+    private static var kept: [Profile.ID: Set<UUID>] = [:]
 
     static func saved(_ model: TabModel, chat: String?) -> SavedInput? {
         let input = model.input
@@ -21,16 +23,19 @@ enum Unsent {
     }
 
     /// Writes what is new, and removes what no input holds any more.
-    static func keep(_ drafts: [Draft]) {
+    static func keep(_ drafts: [Draft], of profile: Profile.ID) {
         let own = drafts.filter { if case .file = $0.content { false } else { true } }
         let ids = Set(own.map(\.id))
-        guard ids != kept else { return }
-        let new = own.filter { !kept.contains($0.id) }, folder = folder
-        kept = ids
+        guard ids != kept[profile] else { return }
+        let known = kept[profile] ?? []
+        let new = own.filter { !known.contains($0.id) }, folder = folder(profile)
+        kept[profile] = ids
         queue.async {
             let files = FileManager.default
-            try? files.createDirectory(
-                at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            if !new.isEmpty {
+                try? files.createDirectory(
+                    at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            }
             for draft in new {
                 let data: Data? =
                     switch draft.content {
@@ -47,23 +52,40 @@ enum Unsent {
         }
     }
 
+    /// The copies in the old place, once every one that is still wanted is in its new one.
+    static func leaveOldFolder(_ wanted: [Profile.ID: [Draft]]) {
+        let old = oldFolder
+        let places = wanted.flatMap { profile, drafts in
+            drafts.filter { if case .file = $0.content { false } else { true } }.map {
+                folder(profile).appending(path: $0.id.uuidString).path
+            }
+        }
+        queue.async {
+            guard FileManager.default.fileExists(atPath: old.path) else { return }
+            if places.allSatisfy(FileManager.default.fileExists(atPath:)) { try? FileManager.default.removeItem(at: old) }
+        }
+    }
+
     /// Everything is on the disk when this returns.
     static func flush() async { await withCheckedContinuation { done in queue.async { done.resume() } } }
 
-    static func drafts(of saved: SavedInput) async -> [Draft] {
-        let folder = folder
-        var drafts: [Draft] = []
+    static func drafts(of saved: SavedInput, in profile: Profile.ID) async -> [Draft] {
+        let folder = folder(profile), old = oldFolder
+        var drafts: [Draft] = [], known: Set<UUID> = []
         for file in saved.files {
             if let path = file.path {
                 // It may have been moved or changed since.
                 if let draft = await Attachments.draft(of: URL(filePath: path)) { drafts.append(draft) }
-            } else if let data = await read(folder.appending(path: file.id.uuidString)) {
+            } else {
+                var data = await read(folder.appending(path: file.id.uuidString))
+                if data != nil { known.insert(file.id) } else { data = await read(old.appending(path: file.id.uuidString)) }
+                guard let data else { continue }
                 let content: Draft.Content =
                     file.mime.hasPrefix("image/") ? .picture(data) : .text(String(decoding: data, as: UTF8.self))
                 drafts.append(Draft(id: file.id, name: file.name, content: content, size: file.size, mime: file.mime))
             }
         }
-        kept.formUnion(drafts.filter { draft in saved.files.contains { $0.id == draft.id } }.map(\.id))
+        kept[profile, default: []].formUnion(known)
         return drafts
     }
 

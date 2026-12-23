@@ -7,7 +7,6 @@
 use super::process::{self, Running};
 use super::{Launch, ModelInfo};
 use crate::backend::*;
-use crate::broker::lock;
 use crate::chat::*;
 use crate::tools::{self, ToolSet};
 use serde_json::{Value, json};
@@ -154,7 +153,7 @@ impl Backend for Codex {
         let mut text = input.text.clone();
         if self.run.is_none() {
             let mut connection = Connection::open(&self.launch.program, &[], self.launch.login.as_deref(), &self.launch.folder).await?;
-            let browsing = lock(&work.chat.shared.settings).browsing_on;
+            let browsing = work.chat.shared.common.browsing_on();
             let tools =
                 tools::tools(ToolSet { browsing, connectors: !work.chat.connectors().is_empty(), routines: work.chat.may_make_routines(), ..ToolSet::ALL });
             let id = connection.start_thread(thread(&self.launch.folder, &input.system, input.ai.model.as_deref(), input.ai.fast, &tools)).await?;

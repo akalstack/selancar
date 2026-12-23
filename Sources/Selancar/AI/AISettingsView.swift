@@ -8,19 +8,10 @@ struct AISettingsView: View {
 
     var body: some View {
         // The one place where AI is still named when it is off: here it can be turned on again.
-        if shell.ai.isHere {
-            Section {
-                AISwitches(ai: shell.ai)
-            } footer: {
-                Text("On means ready, not running. AI starts with the first question.").modifier(SettingsFooter())
-            }
-        } else {
-            Section {
-                LabeledContent("AI is in another window") {
-                    Button("Use It Here") { shell.windows?.moveAI(to: shell) }.disabled(
-                        shell.windows?.canMoveAI(to: shell) != true)
-                }
-            }
+        Section {
+            AISwitches(ai: shell.ai)
+        } footer: {
+            Text("On means ready, not running. AI starts with the first question.").modifier(SettingsFooter())
         }
         if let center = shell.center {
             WhoAnswers(center: center)
@@ -186,18 +177,18 @@ private struct Permissions: View {
     @State private var isDeleting = false
 
     var body: some View {
-        let sites = center.settings?.alwaysAllowedSites ?? []
+        let sites = center.rules?.alwaysAllowedSites ?? []
         Section {
             // Like a site, it is only ever allowed on a card.
-            if center.settings?.historyAllowed == true {
+            if center.rules?.historyAllowed == true {
                 LabeledContent("Search my history") {
-                    Button("Remove") { center.changeSettings { $0.historyAllowed = false } }
+                    Button("Remove") { center.changeRules { $0.historyAllowed = false } }
                         .accessibilityLabel("Stop AI from searching my history")
                 }
             }
             ForEach(sites, id: \.self) { site in
                 LabeledContent(site) {
-                    Button("Remove") { center.changeSettings { $0.alwaysAllowedSites.removeAll { $0 == site } } }
+                    Button("Remove") { center.changeRules { $0.alwaysAllowedSites.removeAll { $0 == site } } }
                         .accessibilityLabel("Remove \(site)")
                 }
             }
@@ -300,7 +291,7 @@ private struct AddModel: View {
     /// Said before anything is sent.
     private var destination: String {
         guard !address.isEmpty else { return "Your questions and what AI reads go to this address." }
-        return "Your questions and what AI reads go to: \(AICenter.place(of: address))."
+        return "Your questions and what AI reads go to: \(AICore.place(of: address))."
     }
 
     @ViewBuilder private var result: some View {

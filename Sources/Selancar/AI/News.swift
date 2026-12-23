@@ -49,8 +49,7 @@ enum News {
 
         private func open(_ chat: String?) {
             NSApp.activate(ignoringOtherApps: true)
-            guard let chat, let shell = center?.windows.first(where: { $0.shell.center != nil })?.shell else { return }
-            shell.openRun(chat)
+            if let chat { center?.openRun(chat) }
         }
     }
 }

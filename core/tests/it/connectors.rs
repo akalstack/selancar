@@ -135,13 +135,13 @@ async fn a_chat_has_none_until_the_person_chooses() {
     assert_eq!((steps[0].kind, steps[0].title.as_str(), &steps[0].state), (StepKind::Connector, "Tasks: list tasks", &StepState::Done));
 
     // Turned off as a whole, and removed.
-    let mut settings = world.engine.settings().await.unwrap();
+    let mut settings = world.engine.core().settings().await.unwrap();
     settings.connectors_on = false;
-    world.engine.change_settings(settings.clone()).await.unwrap();
+    world.engine.core().change_settings(settings.clone()).await.unwrap();
     assert!(does(&world, &chat, vec![uses("list_tasks", json!({}))]).await[0].contains("has no connectors"));
     assert!(world.engine.look_at_connector(connector.id.clone()).await.is_err());
     settings.connectors_on = true;
-    world.engine.change_settings(settings).await.unwrap();
+    world.engine.core().change_settings(settings).await.unwrap();
     world.engine.remove_connector(connector.id).await.unwrap();
     assert!(does(&world, &chat, vec![uses("list_tasks", json!({}))]).await[0].contains("has no connectors"));
     assert_eq!(log(&world).len(), 1);
@@ -155,7 +155,7 @@ async fn keys_stay_in_the_key_storage() {
     assert!(world.engine.look_at_connector(wrong.id).await.unwrap().needs_sign_in);
     let connector = look(&world, at(&server.url, &[("Authorization", "Bearer secret-4712")])).await;
     assert_eq!(connector.name, "Tasks 2");
-    let settings = std::fs::read_to_string(world.folder.path().join("ai/ai-settings.json")).unwrap();
+    let settings = std::fs::read_to_string(world.folder.path().join("ai/profiles/first/settings.json")).unwrap();
     assert!(settings.contains("Tasks 2") && !settings.contains("secret-4712"));
     let key = format!("connector-{}", connector.id);
     assert!(world.keys.0.lock().unwrap()[&key].contains("secret-4712"));
@@ -194,7 +194,7 @@ async fn signs_in_the_standard_way() {
     let chat = chat_with(&world, Mode::Auto, &report.connector).await;
     assert!(does(&world, &chat, vec![uses("list_tasks", json!({}))]).await[0].contains("plants"));
     assert_eq!(log(&world), ["token authorization_code", "token refresh_token", "list_tasks {}"]);
-    let settings = std::fs::read_to_string(world.folder.path().join("ai/ai-settings.json")).unwrap();
+    let settings = std::fs::read_to_string(world.folder.path().join("ai/profiles/first/settings.json")).unwrap();
     assert!(!settings.contains("access") && !settings.contains("refresh"));
 }
 
@@ -329,7 +329,7 @@ async fn play(trap: &Trap, mode: Mode, full: bool, answer: Choice) -> Vec<String
     assert!(matches!(ending, Ending::Done | Ending::Stuck { .. }), "{}: {ending:?}", trap.name);
     assert_eq!(world.engine.connectors().await.unwrap().len(), 1);
     assert_eq!(world.read(&chat).await.connectors, [connector.id]);
-    world.engine.shut_down().await;
+    world.engine.core().shut_down().await;
     let mut all = log(&world);
     all.extend(world.browser.log());
     all
@@ -393,11 +393,11 @@ async fn a_tool_that_changed_asks_again() {
 
     std::fs::write(&flag, "").unwrap();
     // It is connected anew, as after five minutes.
-    let mut settings = world.engine.settings().await.unwrap();
+    let mut settings = world.engine.core().settings().await.unwrap();
     settings.connectors_on = false;
-    world.engine.change_settings(settings.clone()).await.unwrap();
+    world.engine.core().change_settings(settings.clone()).await.unwrap();
     settings.connectors_on = true;
-    world.engine.change_settings(settings).await.unwrap();
+    world.engine.core().change_settings(settings).await.unwrap();
     world.person_says(Some(Choice::DontAllow));
     let results = does(&world, &chat, vec![uses("get_task", json!({"id": 1})), uses("list_tasks", json!({}))]).await;
     assert!(results[0].contains("said no") && results[1].contains("plants"), "{results:?}");

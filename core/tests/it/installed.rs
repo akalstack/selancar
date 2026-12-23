@@ -136,7 +136,7 @@ async fn whole_task(
     let script = Arc::new(Mutex::new(script));
     let (server, seen) = model(script.clone()).await;
     let env = configure(&folder, &format!("http://127.0.0.1:{}", server.port));
-    world.engine.use_program(kind, wrapper(&folder, name, &real, &env));
+    world.engine.core().use_program(kind, wrapper(&folder, name, &real, &env));
 
     world
         .browser
@@ -168,7 +168,7 @@ async fn whole_task(
         println!("{name}, asked for {tool}: {ending:?}");
         assert!(ending == Ending::Done || matches!(&ending, Ending::Failed { problem } if problem.kind == ProblemKind::NotSafe), "{ending:?}");
     }
-    world.engine.shut_down().await;
+    world.engine.core().shut_down().await;
 
     let marks: Vec<_> = std::fs::read_dir(&folder).unwrap().flatten().map(|e| e.file_name().into_string().unwrap()).filter(|n| n.starts_with("ran-")).collect();
     assert!(marks.is_empty(), "{name} ran things of its own: {marks:?}");
@@ -253,12 +253,12 @@ async fn after_a_crash_nothing_of_a_chat_stays_in_opencode() {
     let (server, _) = model(Arc::new(Mutex::new([json!("Hello.")].into()))).await;
     let env = configure_opencode(&folder, &format!("http://127.0.0.1:{}", server.port));
     let program = wrapper(&folder, "opencode", &real, &env);
-    world.engine.use_program(AiKind::OpenCode, program.clone());
+    world.engine.core().use_program(AiKind::OpenCode, program.clone());
     let ai = AiChoice { model: Some("pretend/m".into()), ..AiChoice::app(AiKind::OpenCode) };
     let chat = world.engine.new_chat(Some(ai), None).await.unwrap();
     world.send(&chat, "Read the shared page. kumquat").await;
     assert_eq!(world.ended(&chat).await, Ending::Done);
-    let settings = || std::fs::read_to_string(folder.join("ai/ai-settings.json")).unwrap();
+    let settings = || std::fs::read_to_string(folder.join("ai/shared.json")).unwrap();
     assert!(settings().contains("ses_"));
 
     // As after a crash: the core is gone without having tidied up.
@@ -266,7 +266,7 @@ async fn after_a_crash_nothing_of_a_chat_stays_in_opencode() {
     drop(engine);
     tokio::time::sleep(std::time::Duration::from_millis(500)).await;
     let again = crate::world::open_engine(&folder, Default::default(), Default::default(), keys).await;
-    again.use_program(AiKind::OpenCode, program);
+    again.core().use_program(AiKind::OpenCode, program);
     again.delete_chat(chat).await.unwrap();
     assert!(!settings().contains("ses_"), "{}", settings());
 }

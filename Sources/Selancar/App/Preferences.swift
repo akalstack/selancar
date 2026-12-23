@@ -47,10 +47,6 @@ extension Preferences {
 @Observable
 final class AISettings {
     private var own: AIFeatures
-    /// The person's choice, that every window follows.
-    @ObservationIgnored private let shared: AISettings?
-    /// AI is in one window at a time, because its chats and its programs belong together.
-    private(set) var isHere = true
     @ObservationIgnored let didChange = Signal()
     /// False in a private window: AI is off there until it is turned on, and that is not remembered.
     @ObservationIgnored private let saves: Bool
@@ -60,43 +56,24 @@ final class AISettings {
         // Before there was such a list, there were these four.
         let known = Preferences.store.stringArray(forKey: "aiKnown") ?? ["chat", "browsing", "writing", "tidy"]
         own = saved.map { AIFeatures(saved: $0, known: known) } ?? .all
-        shared = nil
         saves = true
     }
 
     init(forPrivateWindow features: AIFeatures) {
         own = features
-        shared = nil
         saves = false
     }
 
-    /// For one window.
-    init(following shared: AISettings, isHere: Bool) {
-        own = .none
-        self.shared = shared
-        self.isHere = isHere
-        saves = false
-        shared.didChange.listen(self) { [weak self] in self?.didChange() }
-    }
-
-    var features: AIFeatures { isHere ? shared?.features ?? own : .none }
-
-    func move(here: Bool) {
-        guard here != isHere else { return }
-        isHere = here
-        didChange()
-    }
-
+    var features: AIFeatures { own }
     func isOn(_ feature: AIFeature) -> Bool { features.isOn(feature) }
 
     func set(_ feature: AIFeature, _ isOn: Bool) {
-        var next = shared?.features ?? own
+        var next = own
         next.set(feature, isOn)
         set(next)
     }
 
     func set(_ next: AIFeatures) {
-        if let shared { return shared.set(next) }
         guard next != own else { return }
         own = next
         if saves {

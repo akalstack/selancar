@@ -56,7 +56,7 @@ extension ShellModel {
     private func showChat() {
         guard view == .page, tab?.isPanelOpen == false else { return }
         toggleAssistant(from: .pointer)
-        chats?.sawResult()
+        chats?.sawResult(in: self)
     }
 }
 

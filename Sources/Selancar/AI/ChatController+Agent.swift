@@ -15,7 +15,7 @@ extension ChatController {
 
     func home(of chat: String) -> TabID? {
         guard let id = core?.app(chat) else { return nil }
-        return shell.store.tabs.tabs.first { owners[$0.id] == id }?.id
+        return host.allTabs.first { owners[$0.id] == id }?.id
     }
 
     func attach(_ tab: TabID, toCore chat: String) { if let id = core?.app(chat) { attach(tab, to: id) } }
@@ -41,11 +41,13 @@ extension ChatController {
     /// AI goes on in this tab. The view follows only while someone watches and does nothing else.
     func follow(_ chat: String, to tab: TabID) {
         guard hands?.works[chat]?.isWatched == true else { return }
+        guard let shell = host.shell(of: tab) else { return }
         if tab == shell.store.tabs.activeID { return shell.showPageForAI(in: tab) }
         if shell.allowsSwitch { go(to: tab) } else { shell.store.models[tab]?.isPageWaiting = true }
     }
 
     private func go(to tab: TabID) {
+        guard let shell = host.shell(of: tab) else { return }
         isFollowing = true
         defer { isFollowing = false }
         shell.store.models[tab]?.isPanelOpen = true
@@ -54,16 +56,16 @@ extension ChatController {
     }
 
     /// Another tab came into view.
-    func viewChanged() {
-        if shell.view == .chat || shell.isAssistantOpen { sawResult() }
-        guard !isFollowing else { return }
+    func viewChanged(in shell: ShellModel) {
+        if shell.view == .chat || shell.isAssistantOpen { sawResult(in: shell) }
+        guard !isFollowing, let watchedID, let chat = core?.core(watchedID), hands?.shell(for: chat) === shell else { return }
         stopWatching()
     }
 
     /// The person clicked or typed on a page. AI stops there at once and waits.
     func personUsed(_ tab: TabID) {
         guard let core, let hands, let chat = hands.chat(using: tab) else { return }
-        hands.signIns.personUsed(shell.store.models[tab]?.page?.url)
+        hands.signIns.personUsed(host.model(tab)?.page?.url)
         core.pause(chat)
     }
 
@@ -83,34 +85,34 @@ extension ChatController {
         } else if let current {
             next[current] = core.isPaused(chat) ? .paused : .working
         }
-        if next != marks { withAnimation(shell.motion.fade) { marks = next } }
+        if next != marks { withAnimation(host.motion.fade) { marks = next } }
     }
 
     /// Where AI is in this chat, when that is a page of its own.
     func place(of id: ChatID) -> TabID? {
-        marks.first { owners[$0.key] == id && $0.value != .done && shell.store.models[$0.key]?.page != nil }?.key
+        marks.first { owners[$0.key] == id && $0.value != .done && host.model($0.key)?.page != nil }?.key
     }
 
     /// Tabs the person used, pinned or looks at are not among them.
     func closableTabs(of chat: ChatModel) -> [TabID] {
-        chat.openedTabs.filter { shell.store.tabs[$0]?.isPinned == false && $0 != shell.store.tabs.activeID }
+        chat.openedTabs.filter { host.tab($0)?.isPinned == false && !host.isActive($0) }
     }
 
     /// The most important mark in a folded group.
     func mark(in group: TabGroup.ID) -> AgentMark? {
         guard !marks.isEmpty else { return nil }
-        return shell.store.tabs.tabs(in: group).compactMap { marks[$0] }.max { $0.weight < $1.weight }
+        return host.shells.flatMap { $0.store.tabs.tabs(in: group) }.compactMap { marks[$0] }.max { $0.weight < $1.weight }
     }
 
     /// The person looks at the chat now, so there is no news in it.
-    func sawResult() {
+    func sawResult(in shell: ShellModel) {
         guard let tab = shell.store.tabs.activeID, let id = owners[tab] else { return }
         let next = marks.filter { $0.value != .done || owners[$0.key] != id }
-        if next != marks { withAnimation(shell.motion.fade) { marks = next } }
+        if next != marks { withAnimation(host.motion.fade) { marks = next } }
     }
 
     func aim(at box: CGRect, in tab: TabID, presses: Bool) async {
-        let presence = presence(of: tab), motion = shell.motion
+        let presence = presence(of: tab), motion = host.motion
         withAnimation(presence.pointer == nil ? motion.fade : motion.move(.agentPointer)) {
             presence.pointer = CGPoint(x: box.midX, y: box.midY)
         }
@@ -126,7 +128,7 @@ extension ChatController {
     /// What was found lights up, and the pointer rests beside it.
     func point(at box: CGRect, in tab: TabID) {
         let presence = presence(of: tab)
-        withAnimation(presence.pointer == nil ? shell.motion.fade : shell.motion.move(.agentPointer)) {
+        withAnimation(presence.pointer == nil ? host.motion.fade : host.motion.move(.agentPointer)) {
             presence.pointer = CGPoint(x: box.minX + min(box.width, 220) + 14, y: box.midY)
             presence.target = nil
         }
@@ -134,7 +136,7 @@ extension ChatController {
 
     func didPress(in tab: TabID) {
         guard let presence = presences[tab], presence.target != nil else { return }
-        withAnimation(shell.motion.fade) { presence.target = nil }
+        withAnimation(host.motion.fade) { presence.target = nil }
     }
 
     // MARK: News
@@ -149,9 +151,9 @@ extension ChatController {
         hidePointers(of: id)
         if case .stopped = ending { return }
         if !isLookedAt(id), let chat = core?.core(id), let work = hands?.works[chat], let home = work.asked ?? work.home,
-            shell.store.models[home] != nil
+            host.model(home) != nil
         {
-            withAnimation(shell.motion.fade) { marks[home] = .done }
+            withAnimation(host.motion.fade) { marks[home] = .done }
         }
         guard !isOfRoutine(id) else { return }
         News.tell(
@@ -169,7 +171,9 @@ extension ChatController {
 
     /// Messages that waited for a task that was stopped. They go back to where they were typed.
     func giveBack(_ texts: [String], to id: ChatID) {
-        guard let tab = owners.first(where: { $0.value == id })?.key, let input = shell.store.models[tab]?.input else { return }
+        guard let tab = owners.first(where: { $0.value == id })?.key, let input = host.model(tab)?.input else {
+            return leave(texts.joined(separator: "\n\n"), for: id)
+        }
         input.text = ([input.text] + texts).filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 }

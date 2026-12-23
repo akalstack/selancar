@@ -55,7 +55,8 @@ On the Mac where this was built, Rust sits in `/Volumes/Drive/DeveloperData/sela
 
 | File | Job |
 | --- | --- |
-| `engine.rs` | What the app talks to |
+| `engine/core.rs`, `common.rs` | `Core`, once in the app: the folder and its lock, the AI apps, keys, logins and settings that all profiles share, and the move of older data |
+| `engine.rs` | `Engine`, one for each profile: its chats, connectors, routines and what it may always do |
 | `broker.rs` | The one way every action takes: facts, gate, question, action, record |
 | `gate.rs`, `words.rs`, `site.rs` | The permission gate, the words on important buttons, and what counts as one site |
 | `actions.rs` | The `Browser` interface that the app implements |
@@ -81,13 +82,14 @@ An action always goes the same way, whichever AI asked for it:
 Add the package `core/SelancarAI` and import `SelancarAI`. The whole example is in `core/examples/swift/Sources/Example/main.swift`.
 
 ```swift
-let engine = try await Engine.open(folder: path, browser: browser, listener: listener, keys: keychain)
+let core = try await Core.open(folder: path, first: profile, keys: keychain)   // `first` gets what is older than profiles
+let engine = try await core.profile(id: profile, browser: browser, listener: listener)
 let chat = try await engine.newChat(ai: nil, mode: nil)      // from Settings
 try await engine.shareTabs(chat: chat, tabs: [tab])          // the page in view, and tabs added with @
 try await engine.send(chat: chat, text: "…", attachments: [], delivery: .whenDone)
 ```
 
-The app does this in `Sources/Selancar/AI`: `AICenter` holds the engine, `CoreChats` turns its events into what the chat shows, and `BrowserHands` is the `Browser`. What it needs from a page is in the [Stage 2 findings](stage-2-findings.md#what-an-engine-must-support).
+The app does this in `Sources/Selancar/AI`: `AICore` holds the core for all profiles, `ProfileAI` everything of one profile for all its windows, `AICenter` its engine, `CoreChats` turns its events into what the chat shows, and `BrowserHands` is the `Browser`. What it needs from a page is in the [Stage 2 findings](stage-2-findings.md#what-an-engine-must-support).
 
 Everything that can take time is `async` and runs on the core's own threads, so all of it may be called from the main thread. The few calls without `async` (`stop`, `answer`, `pause`, `unpause`, `attachmentPath`) only touch memory.
 
@@ -120,7 +122,8 @@ Everything that can take time is `async` and runs on the core's own threads, so 
 | Stop | `stop`. Waiting messages come back as `notSent`, for the input |
 | Change of AI | First `sendsChatOnline`. If true, say that earlier messages go online. Then `setAi` |
 | Full access | Only after the person confirmed the list of sites: `giveFullAccess` |
-| AI off in Settings | `changeSettings` with `aiOn: false`. Everything stops and nothing is started or looked for |
+| A profile is deleted | `Core.removeProfile`. It stops the work first, then removes the files and the Keychain items |
+| AI off in Settings | `Core.changeSettings` with `aiOn: false`. Everything stops and nothing is started or looked for |
 | Add, test, remove a connector | `readConnector`, `addConnector`, `lookAtConnector`, `removeConnector` |
 | Choose connectors for a chat | `setConnectors` |
 | Sign in to a connector | `beginConnectorSignIn` gives the address for a tab, `finishConnectorSignIn` waits for the end |
@@ -130,7 +133,8 @@ Everything that can take time is `async` and runs on the core's own threads, so 
 | A plan from a sentence or a chat | `routineQuestion` and `readRoutine` with an AI, `guessRoutine` without, `routineFromChat` |
 | The Mac woke up, or its clock or time zone changed | `lookAtClock` |
 | A routine watches a page | The core calls `checkPage` of `Browser`. The app loads the page without showing it and gives back its text |
-| Quit | `shutDown`, and wait for it |
+| Pause all routines | `Core.changeSettings` with `routinesPaused: true`. A click still runs one |
+| Quit | `Core.shutDown`, and wait for it. It gives the folder back |
 
 - **Never load pictures or links from an answer by themselves.** An AI that was tricked could put private text into the address of a picture. Show links as text with their real address, and load nothing before a click.
 - **Private windows:** do not offer the chat there. Only a tab that the person shares is visible to an AI.
@@ -228,6 +232,16 @@ The loop in `agent.rs` works with small models:
 - A model that cannot use tools gets the shared pages as text and is told that it can only read.
 
 ## Chats on disk
+
+```
+AI/shared.json              switches, default AI, APIs, logins: the same in every profile
+AI/layout.json              which way of keeping things this is
+AI/in-use                   locked by the one Selancar that uses the folder
+AI/profiles/<id>/           settings.json, routines.json and chats/ of one profile
+AI/before-profiles/         a copy of what was there before profiles had AI of their own
+```
+
+One engine only ever gets the folder, the connectors and the browser of its own profile, so there is no name an AI could say to reach another one. The browser side is made for one profile too, and never asked for another. Older data moves at the first start: it is copied, checked, and only then `layout.json` says that it is done. A crash in the middle begins again from the old files. The copy goes after three days.
 
 Each chat has its own folder with one JSON file and copies of its attachments. Only the person's account can read it. Deleting stops the task, removes the folder, and deletes the session in OpenCode. The record keeps every message. For long chats, only what the AI gets is shortened: our loop writes a summary of at most 200 words once and keeps it with the chat. Claude Code, Codex and OpenCode shorten by themselves.
 

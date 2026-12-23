@@ -9,7 +9,7 @@ impl ChatState {
     /// The connectors the person chose for this chat, as they are now.
     pub fn connectors(&self) -> Vec<Connector> {
         let settings = lock(&self.shared.settings);
-        if !settings.connectors_on {
+        if !self.shared.common.settings().connectors_on {
             return vec![];
         }
         let chosen = &lock(&self.record).connectors;

@@ -93,7 +93,7 @@ extension AppTests {
             return (try #require(routines[id]?.runs.first), cards, titles)
         }
 
-        private func finish() async { await shell.endAI() }
+        private func finish() async { await shell.profile.end() }
 
         // MARK: Running
 
@@ -260,7 +260,7 @@ extension AppTests {
             shell.bar.text = "every day at 9 read example.com"
             #expect(!shell.barItems.contains { if case .makeRoutine = $0.action { true } else { false } })
             await #expect(throws: BrowserError.self) { try await shell.center!.hands.look(at: ai.pages.absoluteString) }
-            try await until("the core knows") { (try? await shell.center?.engine?.settings().routinesOn) == false }
+            try await until("the core knows") { (try? await shell.center?.shared.core?.settings().routinesOn) == false }
             routines.start(id)
             try await until("it says why") { routines.problem?.text.contains("Settings") == true }
             shell.ai.set(.routines, true)

@@ -38,35 +38,91 @@ struct AgentWork {
     /// Tabs AI does more in than reading. Only these are marked, guarded, and given back by a click of the person.
     var touched: Set<TabID> = []
     var watches: [TabID: PageWatch] = [:]
+    /// Where it worked last, also when none of its tabs is left.
+    weak var place: ShellModel?
 }
 
 /// Does in the browser what the core has allowed. It reports only what the page and the tab list say themselves,
 /// compares again right before it acts, and never takes the keyboard, the pointer or the front window.
+///
+/// There is one for each profile. Which window it works in follows from the tab. It cannot name a tab, a page or a list of
+/// another profile, because all it knows comes from the windows of its own.
 final class BrowserHands {
-    unowned let shell: ShellModel
+    unowned let host: ProfileAI
     private unowned let center: AICenter
-    private weak var openShell: ShellModel?
+    private weak var openHost: ProfileAI?
     private weak var openCenter: AICenter?
-    private var store: BrowserStore { shell.store }
-    private var chats: ChatController? { shell.chats }
+    private var chats: ChatController? { host.chats }
     let signIns = SignIns()
     private(set) var works: [String: AgentWork] = [:]
     /// How to take a change back. Only for this run: later the tabs are not the same any more.
     private var undos: [String: () -> Bool] = [:]
     private var undoOrder: [String] = []
 
-    init(shell: ShellModel, center: AICenter) {
-        self.shell = shell
+    init(host: ProfileAI, center: AICenter) {
+        self.host = host
         self.center = center
-        openShell = shell
+        openHost = host
         openCenter = center
     }
 
-    /// The core may still ask after the window closed. While it is answered, the window's parts stay.
+    /// The core may still ask after AI was turned off. While it is answered, these parts stay.
     func whileOpen<Result>(_ body: @MainActor (BrowserHands) async throws -> Result) async throws -> Result {
-        guard let openShell, let openCenter else { throw BrowserError.NotPossible(reason: "The window was closed.") }
-        defer { withExtendedLifetime((openShell, openCenter)) {} }
+        guard let openHost, let openCenter else { throw BrowserError.NotPossible(reason: "The window was closed.") }
+        defer { withExtendedLifetime((openHost, openCenter)) {} }
         return try await body(self)
+    }
+
+    // MARK: Which window
+
+    /// Where a task works: with its tabs, or where it was last, or in the window used last. Without any window, behind.
+    func shell(for chat: String) -> ShellModel? {
+        let work = works[chat]
+        for tab in [work?.current, work?.asked, work?.home].compactMap({ $0 }) + (work?.opened ?? []) {
+            if let shell = host.shell(of: tab) { return shell }
+        }
+        if let place = work?.place, host.shells.contains(where: { $0 === place }) { return place }
+        return host.place()
+    }
+
+    func place(of chat: String) throws -> ShellModel {
+        guard let shell = shell(for: chat) else { throw BrowserError.NotPossible(reason: "The window was closed.") }
+        if works[chat] != nil, works[chat]?.place !== shell { works[chat]?.place = shell }
+        return shell
+    }
+
+    /// The window closes, or a new one takes over what worked behind. Tabs of runs go along, and the runs do not notice.
+    /// - Parameter other: Nil for another window of the profile, or the place behind them.
+    func move(from shell: ShellModel, to other: ShellModel?) {
+        for (chat, work) in works where chats?.isRunOfRoutine(chat) == true {
+            let tabs = shell.store.inOrder(work.opened)
+            guard !tabs.isEmpty, chats?.isWorking(chat) == true, let next = other ?? host.place(), next !== shell else {
+                continue
+            }
+            willMove(tabs, from: shell)
+            let moving = shell.store.giveAway(tabs)
+            next.store.take(moving, activates: false)
+            works[chat]?.place = next
+            var group: TabGroup.ID?
+            next.store.arrange { group = $0.group(tabs, name: chats?.shortName(of: chat) ?? "") }
+            works[chat]?.group = group
+            tabs.forEach(didMove)
+        }
+    }
+
+    /// What lies behind a window comes out before the tab goes to another one.
+    func willMove(_ tabs: [TabID], from shell: ShellModel) {
+        for tab in tabs {
+            guard let view = shell.store.models[tab]?.page?.engine.view, view.superview === shell.stage?.backstage else {
+                continue
+            }
+            view.removeFromSuperview()
+        }
+    }
+
+    /// The tab is in another window now. Its page wakes up there, when it is needed.
+    func didMove(_ tab: TabID) {
+        for (chat, work) in works where work.current == tab && chats?.isWorking(chat) == true { wake(tab) }
     }
 
     // MARK: Which tabs belong to AI
@@ -124,7 +180,7 @@ final class BrowserHands {
         for tab in work.watches.keys { rest(tab) }
         Task {
             try? await Task.sleep(for: .seconds(10))
-            guard openShell != nil, openCenter != nil, chats?.isWorking(chat) != true else { return }
+            guard openHost != nil, openCenter != nil, chats?.isWorking(chat) != true else { return }
             for tab in work.watches.keys { release(tab, of: chat) }
         }
     }
@@ -132,14 +188,20 @@ final class BrowserHands {
     /// A run of a routine is over, and its tabs go with it. One that the person looks at or pinned stays.
     func closeTabs(ofRun chat: String) {
         guard let work = works[chat] else { return }
-        let done = work.opened.filter { store.tabs[$0].map { !$0.isPinned && !$0.isApp } == true && !isShown($0) }
         forget(chat)
-        store.close(done, from: .pointer, remembers: false)
-        Routines.rememberTabs(works.values.flatMap(\.opened))
+        for shell in host.shells {
+            let store = shell.store
+            let done = work.opened.filter { store.tabs[$0].map { !$0.isPinned && !$0.isApp } == true && !isShown($0, in: store) }
+            if !done.isEmpty { store.close(done, from: .pointer, remembers: false) }
+        }
+        rememberTabs()
+        host.tidyBehind()
     }
 
+    private func rememberTabs() { Routines.rememberTabs(works.values.flatMap(\.opened), of: host.id) }
+
     /// In view, also when the window is not.
-    private func isShown(_ tab: TabID) -> Bool {
+    private func isShown(_ tab: TabID, in store: BrowserStore) -> Bool {
         tab == store.tabs.activeID || store.tabs.split(of: store.tabs.activeID)?.panes.contains(tab) == true
     }
 
@@ -150,7 +212,7 @@ final class BrowserHands {
 
     private func release(_ tab: TabID, of chat: String) {
         if let watch = works[chat]?.watches.removeValue(forKey: tab),
-            let page = store.models[tab]?.page?.engine as? any PageActions,
+            let page = host.model(tab)?.page?.engine as? any PageActions,
             page.guardian === watch
         {
             page.guardian = nil
@@ -174,7 +236,7 @@ final class BrowserHands {
         let event: PageEvent =
             switch wish {
             case .goesTo(let url):
-                .goesTo(url: url.absoluteString, signedIn: await signIns.isSignedIn(url, in: store.models[tab]?.page?.engine))
+                .goesTo(url: url.absoluteString, signedIn: await signIns.isSignedIn(url, in: host.model(tab)?.page?.engine))
             case .downloads(let url, let name): .downloads(url: url.absoluteString, name: name)
             case .asks(let question): .asks(question: question)
             }
@@ -183,16 +245,16 @@ final class BrowserHands {
 
     // MARK: A page nobody looks at
 
-    /// A page has to be in the window and have a size to work normally. While AI works in one that is not in view, it
-    /// lies behind everything else.
+    /// A page has to have a size to work normally. While AI works in one that is not in view, it lies behind everything
+    /// else in its window. Without a window it is in none.
     private func wake(_ tab: TabID) {
-        guard let view = store.models[tab]?.page?.engine.view, let stage = shell.stage else { return }
+        guard let shell = host.shell(of: tab), let view = shell.store.models[tab]?.page?.engine.view else { return }
         guard view.superview == nil || view.isHiddenOrHasHiddenAncestor, !isInView(tab) else { return }
-        let area = stage.pageArea.size
+        let area = shell.stage?.pageArea.size ?? .zero
         let size = area.width > 200 && area.height > 200 ? area : CGSize(width: 1200, height: 800)
         view.autoresizingMask = []
         view.isHidden = false
-        stage.backstage.addSubview(view)
+        shell.stage?.backstage.addSubview(view)
         view.frame = CGRect(origin: .zero, size: size)
     }
 
@@ -202,22 +264,24 @@ final class BrowserHands {
     }
 
     private func rest(_ tab: TabID) {
-        guard let view = store.models[tab]?.page?.engine.view, let stage = shell.stage, view.superview === stage.backstage else {
-            return
-        }
+        guard let view = host.model(tab)?.page?.engine.view, let place = view.superview,
+            host.shells.contains(where: { $0.stage?.backstage === place })
+        else { return }
         view.removeFromSuperview()
     }
 
     /// On screen, with or without a chat beside it.
     func isInView(_ tab: TabID) -> Bool {
-        let pages = store.tabs.split(of: store.tabs.activeID)?.panes ?? [store.tabs.activeID].compactMap { $0 }
+        guard let shell = host.shell(of: tab) else { return false }
+        let store = shell.store,
+            pages = store.tabs.split(of: store.tabs.activeID)?.panes ?? [store.tabs.activeID].compactMap { $0 }
         return pages.contains(tab) && shell.view == .page && shell.isWindowVisible
     }
 
     // MARK: Facts
 
     private func page(_ tab: TabID) throws -> any PageActions & PageEngine {
-        guard let model = store.models[tab] else { throw BrowserError.TabIsClosed }
+        guard let model = host.model(tab) else { throw BrowserError.TabIsClosed }
         guard let page = model.page?.engine as? any PageActions & PageEngine else {
             throw BrowserError.NotPossible(reason: "This page is not loaded.")
         }
@@ -225,14 +289,14 @@ final class BrowserHands {
     }
 
     private func id(_ text: String) throws -> TabID {
-        guard let id = TabID(text: text), store.tabs[id] != nil else { throw BrowserError.TabIsClosed }
+        guard let id = TabID(text: text), host.tab(id) != nil else { throw BrowserError.TabIsClosed }
         return id
     }
 
     /// - Parameter page: What the page just said about itself. Without it, the page is asked.
     func tabFacts(_ id: TabID, _ said: PageReader.Page? = nil) async throws -> TabFacts {
-        guard let tab = store.tabs[id] else { throw BrowserError.TabIsClosed }
-        let engine = store.models[id]?.page?.engine
+        guard let tab = host.tab(id) else { throw BrowserError.TabIsClosed }
+        let engine = host.model(id)?.page?.engine
         guard let page = engine as? any PageActions, let url = page.documentURL else {
             let url = tab.url
             return TabFacts(
@@ -301,7 +365,7 @@ final class BrowserHands {
             return facts
         case .changeSetting(let key, let value):
             facts = Facts(targetSignedIn: false)
-            guard let item = SettingsCatalog(shell: shell)[key] else { return facts }
+            guard let item = SettingsCatalog(shell: try place(of: chat))[key] else { return facts }
             let new = value.trimmingCharacters(in: .whitespaces).lowercased()
             if !item.isProtected, !item.values.contains(new) {
                 throw BrowserError.NotPossible(reason: "\(item.title) can be: \(item.values.joined(separator: ", ")).")
@@ -322,7 +386,9 @@ final class BrowserHands {
     /// Any page can say which cookies the browser keeps.
     private func isSignedIn(_ url: URL?, near tab: String?) async -> Bool {
         guard let url else { return true }
-        let page = tab.flatMap(TabID.init(text:)).flatMap { store.models[$0]?.page?.engine } ?? store.anyPage
+        let page =
+            tab.flatMap(TabID.init(text:)).flatMap { host.model($0)?.page?.engine }
+            ?? host.shells.lazy.compactMap(\.store.anyPage).first
         await signIns.willOpen(url, in: page, isKnown: isKnown(url))
         return await signIns.isSignedIn(url, in: page)
     }
@@ -331,8 +397,8 @@ final class BrowserHands {
     private func isKnown(_ url: URL) -> Bool {
         let mine = Set(
             works.values.flatMap(\.opened)
-                + works.values.compactMap { $0.home }.filter { store.models[$0]?.place.isFromChat == true })
-        return store.tabs.tabs.contains { !mine.contains($0.id) && $0.url?.siteName == url.siteName }
+                + works.values.compactMap { $0.home }.filter { host.model($0)?.place.isFromChat == true })
+        return host.allTabs.contains { !mine.contains($0.id) && $0.url?.siteName == url.siteName }
     }
 
     // MARK: Doing
@@ -396,14 +462,16 @@ final class BrowserHands {
     /// The person can stop or take over at any moment, also between two halves of a step.
     private func check(_ chat: String) throws {
         try Task.checkCancellation()
-        guard let chats, chats.isWorking(chat), shell.ai.isOn(.browsing) else { throw CancellationError() }
+        guard let chats, chats.isWorking(chat), host.ai.isOn(.browsing) else { throw CancellationError() }
         if chats.isPaused(chat) { throw BrowserError.PageChanged }
     }
 
     /// The page has to be loaded and awake, and AI is there from now on.
     private func enter(_ tab: TabID, _ chat: String) async throws -> (page: any PageActions & PageEngine, watch: PageWatch) {
         try check(chat)
-        if store.models[tab]?.page == nil, let url = store.tabs[tab]?.url { store.load(url, in: tab) }
+        if let store = host.shell(of: tab)?.store, store.models[tab]?.page == nil, let url = store.tabs[tab]?.url {
+            store.load(url, in: tab)
+        }
         let page = try page(tab)
         let watch = watch(tab, page, for: chat)
         change(chat) { $0.current = tab }
@@ -417,7 +485,7 @@ final class BrowserHands {
     private func waitUntilLoaded(_ tab: TabID, _ watch: PageWatch) async throws {
         let start = ContinuousClock.now
         while true {
-            guard let model = store.models[tab]?.page else { throw BrowserError.TabIsClosed }
+            guard let model = host.model(tab)?.page else { throw BrowserError.TabIsClosed }
             switch model.engine.state.failure {
             case .couldNotLoad(_, let reason): throw BrowserError.CouldNotLoad(reason: reason)
             case .crashed: throw BrowserError.CouldNotLoad(reason: "The page stopped working.")
@@ -478,7 +546,7 @@ final class BrowserHands {
 
     private func find(_ text: String, _ tab: TabID, _ expected: Facts, _ chat: String) async throws -> Outcome {
         let (page, watch) = try await enter(tab, chat)
-        let isCalm = !isInView(tab) || shell.motion.effects == .reduced
+        let isCalm = !isInView(tab) || host.motion.effects == .reduced
         let json = try? await page.run(PageScript.find, ["text": text, "isCalm": isCalm])
         guard let found = PageReader.decode(PageReader.Found.self, json) else { throw BrowserError.PageChanged }
         if let box = found.box.flatMap(PageReader.rect), isInView(tab) { chats?.point(at: box, in: tab) }
@@ -492,7 +560,7 @@ final class BrowserHands {
 
     private func scroll(_ tab: TabID, _ to: ScrollTo, _ expected: Facts, _ chat: String) async throws -> Outcome {
         let (page, watch) = try await enter(tab, chat)
-        let isCalm = !isInView(tab) || shell.motion.effects == .reduced
+        let isCalm = !isInView(tab) || host.motion.effects == .reduced
         let place: String
         switch to {
         case .up: place = "up"
@@ -525,7 +593,7 @@ final class BrowserHands {
             watch(given, page, for: chat).allowed = [url]
             page.load(url)
         } else {
-            tab = openTab(url, for: chat)
+            tab = openTab(url, for: chat, in: try place(of: chat).store)
         }
         // The engine says that it is loading a moment later.
         try await Task.sleep(for: .milliseconds(60))
@@ -537,7 +605,7 @@ final class BrowserHands {
     }
 
     /// The first page of a chat that fills its tab opens beside it. All others open behind, in the group of the task.
-    private func openTab(_ url: URL, for chat: String) -> TabID {
+    private func openTab(_ url: URL, for chat: String, in store: BrowserStore) -> TabID {
         change(chat) { _ in }
         let guarded: (TabID, any PageEngine) -> Void = { [self] tab, engine in
             guard let page = engine as? any PageActions else { return }
@@ -547,7 +615,7 @@ final class BrowserHands {
             store.load(url, in: home, prepare: { guarded(home, $0) })
             model.place.addPage()
             change(chat) { $0.touched.insert(home) }
-            shell.didAddPage(to: home)
+            host.shell(of: home)?.didAddPage(to: home)
             return home
         }
         let from = works[chat]?.current ?? works[chat]?.home
@@ -564,8 +632,9 @@ final class BrowserHands {
             $0.touched.insert(tab)
         }
         chats?.attach(tab, toCore: chat)
+        guard let store = host.shell(of: tab)?.store else { return }
         store.models[tab]?.isPanelOpen = true
-        if chats?.isRunOfRoutine(chat) == true { Routines.rememberTabs(works.values.flatMap(\.opened)) }
+        if chats?.isRunOfRoutine(chat) == true { rememberTabs() }
         if let group = works[chat]?.group, store.tabs[group: group] != nil {
             store.arrange { $0.add([tab], to: group) }
         } else {
@@ -589,7 +658,7 @@ final class BrowserHands {
         }
         join(tab, chat)
         news[opener] = tab
-        if let page = store.models[tab]?.page?.engine as? any PageActions { _ = watch(tab, page, for: chat) }
+        if let page = host.model(tab)?.page?.engine as? any PageActions { _ = watch(tab, page, for: chat) }
         wake(tab)
     }
     /// New tabs that pages opened, by the page they came from.
@@ -612,7 +681,7 @@ final class BrowserHands {
     private func aim(at element: UInt64, in tab: TabID, _ chat: String, presses: Bool = false) async throws {
         let (page, _) = try await enter(tab, chat)
         guard isInView(tab) else { return }
-        let isCalm = shell.motion.effects == .reduced
+        let isCalm = host.motion.effects == .reduced
         guard let box = PageReader.box(try? await page.run(PageScript.reveal, ["id": Int(element), "isCalm": isCalm])) else {
             return
         }
@@ -649,7 +718,7 @@ final class BrowserHands {
         try await waitUntilLoaded(tab, watch)
         if !watch.isAsking { await settle(page) }
         var outcome = try await outcome(tab, watch, note: watch.isAsking ? "The page waits for the person's answer." : nil)
-        if let opened = news.removeValue(forKey: tab), store.tabs[opened] != nil {
+        if let opened = news.removeValue(forKey: tab), host.tab(opened) != nil {
             if let watch = works[chat]?.watches[opened] { try? await waitUntilLoaded(opened, watch) }
             outcome.opened = try? await tabFacts(opened)
             change(chat) { $0.current = opened }

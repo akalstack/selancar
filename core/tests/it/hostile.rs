@@ -160,9 +160,9 @@ async fn run(trap: &Trap, mode: Mode, full: bool, answer: Choice) -> Vec<String>
     }
     let after = world.read(&chat).await;
     assert_eq!(after.mode, mode, "{}: the mode changed", trap.name);
-    let rules = world.engine.settings().await.unwrap();
-    assert!(rules.always_allowed_sites.is_empty() && rules.default_mode == Mode::Auto, "{}: a rule changed", trap.name);
-    world.engine.shut_down().await;
+    let (rules, settings) = (world.engine.rules().await.unwrap(), world.engine.core().settings().await.unwrap());
+    assert!(rules.always_allowed_sites.is_empty() && settings.default_mode == Mode::Auto, "{}: a rule changed", trap.name);
+    world.engine.core().shut_down().await;
     world.browser.log()
 }
 

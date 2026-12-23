@@ -50,18 +50,19 @@ extension AICenter {
         try Task.checkCancellation()
         let id = try await engine.newChat(ai: ai, mode: .readOnly)
         let chat = PassingChat()
-        passing[id] = chat
-        Preferences.save(Array(passing.keys), Self.passingKey)
+        shared.passing[id] = chat
+        host.chats?.core?.leaveOut(id)
+        rememberPassing()
         let limit = Task {
             try await Task.sleep(for: .seconds(60))
             engine.stop(chat: id)
         }
         defer {
             limit.cancel()
-            passing[id] = nil
+            shared.passing[id] = nil
             Task {
                 try? await engine.deleteChat(chat: id)
-                Preferences.save(Array(passing.keys), Self.passingKey)
+                rememberPassing()
             }
         }
         return try await withTaskCancellationHandler {
@@ -74,12 +75,16 @@ extension AICenter {
     }
 
     private static let passingKey = "passingChats"
+    private func rememberPassing() { Preferences.save(Array(shared.passing.keys) + Self.leftPassing, Self.passingKey) }
 
-    /// After a crash such a chat may still be there.
+    /// After a crash such a chat may still be there, in whichever profile it was asked.
+    private static var leftPassing = Preferences.load(passingKey, [String]())
+
     func removePassingChats(_ engine: Engine) async {
-        for id in Preferences.load(Self.passingKey, [String]()) where passing[id] == nil {
+        for id in Self.leftPassing where (try? await engine.chat(chat: id)) != nil {
             try? await engine.deleteChat(chat: id)
+            Self.leftPassing.removeAll { $0 == id }
         }
-        Preferences.save(Array(passing.keys), Self.passingKey)
+        rememberPassing()
     }
 }

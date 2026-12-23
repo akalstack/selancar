@@ -80,7 +80,7 @@ extension AppTests {
             (try? await (page(tab)!.engine as! any PageActions).run("return document.title", [:])) ?? ""
         }
 
-        private func finish() async { await shell.endAI() }
+        private func finish() async { await shell.profile.end() }
 
         // MARK: Read
 
@@ -262,7 +262,7 @@ extension AppTests {
                 #expect(cards.count == (round == 0 ? 1 : 0), "\(cards)")
             }
             #expect(try await run("return String(document.getElementById('cart').hidden)", in: tab) == "false")
-            try await until("the list in Settings") { shell.center?.settings?.alwaysAllowedSites.count == 1 }
+            try await until("the list in Settings") { shell.center?.rules?.alwaysAllowedSites.count == 1 }
             await finish()
         }
 
@@ -347,7 +347,7 @@ extension AppTests {
             try await until("words") { !answers.isEmpty }
             let engine = try #require(shell.center?.engine)
             shell.ai.set(.none)
-            await shell.closing?.value
+            await shell.profile.closing?.value
             #expect(shell.chats == nil && shell.center == nil)
             await #expect(throws: (any Error).self) { _ = try await engine.newChat(ai: nil, mode: nil) }
             await finish()
@@ -441,7 +441,7 @@ extension AppTests {
             let seen = try await ai.seen()
             #expect(seen.contains("Reef map (example.com)") && !seen.contains("secret-path") && !seen.contains("Mine"))
             #expect(shell.chats?.recentIDs.isEmpty == true, "Nobody sees a chat")
-            #expect(try await shell.center?.engine?.chats().isEmpty == true)
+            try await until("the passing chat to be gone") { (try? await shell.center?.engine?.chats().isEmpty) == true }
 
             try await ai.will(.say(#"{"groups": [{"name": "Surfing", "tabs": [1, 2, 3, 4]}]}"#))
             shell.notice?.choices.first?.run()
@@ -466,7 +466,7 @@ extension AppTests {
             shell.perform(.tidyTabs, from: .pointer)
             shell.notice?.action?.run()
             #expect(!shell.tidy.isWorking && names().isEmpty)
-            try await until("the hidden chat to go") { shell.center?.passing.isEmpty == true }
+            try await until("the hidden chat to go") { shell.center?.shared.passing.isEmpty == true }
             await finish()
         }
 

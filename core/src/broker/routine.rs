@@ -6,12 +6,11 @@ use crate::routines::RoutinePlan;
 
 impl ChatState {
     pub fn may_make_routines(&self) -> bool {
-        let settings = lock(&self.shared.settings);
-        settings.routines_on && !lock(&self.gate).is_routine()
+        self.shared.common.settings().routines_on && !lock(&self.gate).is_routine()
     }
 
     pub(super) async fn make_routine(self: &Arc<Self>, plan: RoutinePlan) -> Reply {
-        if !lock(&self.shared.settings).routines_on {
+        if !self.shared.common.settings().routines_on {
             return Reply::error("Routines are turned off in Settings. Only the person can turn them on.");
         }
         let plan = match plan.checked() {
@@ -62,7 +61,7 @@ impl ChatState {
             // It never comes to that, since a review always asks.
             Verdict::Allow => return Reply::error(SAID_NO),
         }
-        if !lock(&self.shared.settings).routines_on {
+        if !self.shared.common.settings().routines_on {
             refused(&mut step);
             return Reply::error("Routines were turned off meanwhile.");
         }

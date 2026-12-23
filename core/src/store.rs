@@ -1,4 +1,4 @@
-//! Chats and settings on disk. One folder for each chat, so deleting a chat is deleting its folder.
+//! Chats and settings of a profile on disk. One folder for each chat, so deleting a chat is deleting its folder.
 
 use crate::chat::*;
 use crate::connectors::Connector;
@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Record {
@@ -48,37 +49,47 @@ pub struct Summary {
     pub covers: usize,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// What belongs to one profile.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    pub rules: Rules,
+    pub connectors: Vec<Connector>,
+}
+
+/// What all profiles share.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CommonSettings {
     pub ai_on: bool,
     pub browsing_on: bool,
+    pub connectors_on: bool,
+    pub routines_on: bool,
+    /// The person holds all routines back for a while. One they start by hand still runs.
+    pub routines_paused: bool,
     pub default_ai: Option<AiChoice>,
     pub default_mode: Mode,
-    pub rules: Rules,
+    pub search_site: Option<String>,
     pub apis: Vec<ApiConnection>,
     pub logins: Vec<Login>,
     /// Chats of OpenCode that could not be removed yet, by login.
     pub leftovers: Vec<Leftover>,
-    pub connectors_on: bool,
-    pub connectors: Vec<Connector>,
-    pub routines_on: bool,
 }
 
-impl Default for Settings {
+impl Default for CommonSettings {
     fn default() -> Self {
         Self {
             ai_on: true,
             browsing_on: true,
             default_ai: None,
+            connectors_on: true,
+            routines_on: true,
+            routines_paused: false,
             default_mode: Mode::Auto,
-            rules: Rules::default(),
+            search_site: None,
             apis: vec![],
             logins: vec![],
             leftovers: vec![],
-            connectors_on: true,
-            connectors: vec![],
-            routines_on: true,
         }
     }
 }
@@ -130,9 +141,13 @@ pub struct ApiModel {
 
 pub struct Store {
     root: PathBuf,
+    /// Where a copy from before profiles may still be.
+    copy: Option<PathBuf>,
+    /// Its profile was removed, so nothing may be written any more.
+    closed: AtomicBool,
 }
 
-fn valid_id(id: &str) -> bool {
+pub fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
 }
 
@@ -141,24 +156,24 @@ fn bad_id() -> io::Error {
 }
 
 impl Store {
-    pub fn open(root: PathBuf) -> io::Result<Self> {
-        for dir in [root.clone(), root.join("chats"), root.join("empty")] {
+    pub fn open(root: PathBuf, copy: Option<PathBuf>) -> io::Result<Self> {
+        for dir in [root.clone(), root.join("chats")] {
             private_dir(&dir)?;
         }
-        Ok(Self { root })
+        Ok(Self { root, copy, closed: AtomicBool::new(false) })
     }
 
-    /// An empty folder the AI apps start in, so there is nothing around them.
-    pub fn empty_dir(&self) -> PathBuf {
-        self.root.join("empty")
+    /// From now on nothing is written, whoever still holds a chat.
+    pub fn close(&self) {
+        self.closed.store(true, Ordering::SeqCst);
+    }
+
+    fn must_be_open(&self) -> io::Result<()> {
+        if self.closed.load(Ordering::SeqCst) { Err(io::Error::new(io::ErrorKind::NotFound, "this profile was removed")) } else { Ok(()) }
     }
 
     pub fn routines_file(&self) -> PathBuf {
         self.root.join("routines.json")
-    }
-
-    pub fn cache_file(&self) -> PathBuf {
-        self.root.join("checked-apps.json")
     }
 
     fn chat_dir(&self, id: &str) -> io::Result<PathBuf> {
@@ -166,6 +181,7 @@ impl Store {
     }
 
     pub fn save(&self, record: &Record) -> io::Result<()> {
+        self.must_be_open()?;
         let dir = self.chat_dir(&record.id)?;
         private_dir(&dir)?;
         write_json(&dir.join("chat.json"), record)?;
@@ -195,15 +211,19 @@ impl Store {
     /// Removes the messages, the summary and the copies of attached files. Nothing goes to the Trash.
     pub fn delete(&self, id: &str) -> io::Result<()> {
         let dir = self.chat_dir(id)?;
-        match fs::remove_dir_all(&dir) {
-            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
-            _ => {}
+        // The copy first, or a chat that was deleted could come back from it.
+        for dir in self.copy.iter().map(|c| c.join("chats").join(id)).chain([dir]) {
+            match fs::remove_dir_all(&dir) {
+                Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+                _ => {}
+            }
         }
         // So that it stays deleted after a power cut.
         fs::File::open(self.root.join("chats"))?.sync_all()
     }
 
     pub fn attach(&self, chat: &str, attachment: &str, from: &Path) -> io::Result<()> {
+        self.must_be_open()?;
         let to = self.attachment(chat, attachment)?;
         private_dir(to.parent().unwrap())?;
         fs::copy(from, &to)?;
@@ -211,6 +231,7 @@ impl Store {
     }
 
     pub fn attach_data(&self, chat: &str, attachment: &str, data: &[u8]) -> io::Result<()> {
+        self.must_be_open()?;
         let to = self.attachment(chat, attachment)?;
         private_dir(to.parent().unwrap())?;
         write_file(&to, data)
@@ -224,11 +245,11 @@ impl Store {
     }
 
     pub fn settings(&self) -> Settings {
-        read_json(&self.root.join("ai-settings.json")).unwrap_or_default()
+        read_json(&self.root.join("settings.json")).unwrap_or_default()
     }
 
     pub fn save_settings(&self, settings: &Settings) -> io::Result<()> {
-        write_json(&self.root.join("ai-settings.json"), settings)
+        write_json(&self.root.join("settings.json"), settings)
     }
 }
 
@@ -259,7 +280,7 @@ fn write_file(path: &Path, data: &[u8]) -> io::Result<()> {
     result
 }
 
-fn private_dir(dir: &Path) -> io::Result<()> {
+pub fn private_dir(dir: &Path) -> io::Result<()> {
     fs::create_dir_all(dir)?;
     #[cfg(unix)]
     fs::set_permissions(dir, std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
@@ -296,7 +317,7 @@ mod tests {
     #[test]
     fn deleting_leaves_nothing_behind() {
         let dir = tempfile::tempdir().unwrap();
-        let store = Store::open(dir.path().join("ai")).unwrap();
+        let store = Store::open(dir.path().join("ai"), None).unwrap();
         store.save(&record("a", 1)).unwrap();
         store.save(&record("b", 2)).unwrap();
         store.attach_data("a", "file1", b"Secret plans").unwrap();
@@ -318,7 +339,7 @@ mod tests {
     #[test]
     fn ids_cannot_leave_the_folder() {
         let dir = tempfile::tempdir().unwrap();
-        let store = Store::open(dir.path().join("ai")).unwrap();
+        let store = Store::open(dir.path().join("ai"), None).unwrap();
         for id in ["..", "../x", "", "a/b", "."] {
             assert!(store.delete(id).is_err() && store.load(id).is_err() && store.attachment("a", id).is_err(), "{id}");
         }
@@ -330,7 +351,7 @@ mod tests {
     fn only_the_person_can_read_chats() {
         use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
-        let store = Store::open(dir.path().join("ai")).unwrap();
+        let store = Store::open(dir.path().join("ai"), None).unwrap();
         store.save(&record("a", 1)).unwrap();
         let mode = |p: PathBuf| fs::metadata(p).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode(dir.path().join("ai/chats/a")), 0o700);
@@ -340,7 +361,7 @@ mod tests {
     #[test]
     fn a_damaged_chat_does_not_hide_others() {
         let dir = tempfile::tempdir().unwrap();
-        let store = Store::open(dir.path().to_owned()).unwrap();
+        let store = Store::open(dir.path().to_owned(), None).unwrap();
         store.save(&record("a", 1)).unwrap();
         store.save(&record("b", 1)).unwrap();
         fs::write(dir.path().join("chats/b/summary.json"), "{").unwrap();

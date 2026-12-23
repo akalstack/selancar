@@ -154,38 +154,22 @@ extension AppTests {
             #expect(ai.isOn(.chat))
         }
 
-        @Test func `AI is in one window at a time, and moves when it is asked for or its window closes`() async throws {
+        @Test func `all windows of a profile share its AI, and a private one has none of it`() async throws {
             let center = WindowCenter()
             center.motion.override(.reduced)
             await center.start()
             let first = try #require(center.windows.first)
-            let second = center.open(nil)
-            #expect(first.shell.ai.isOn(.chat) && first.shell.chats != nil)
-            #expect(!second.shell.ai.isOn(.chat) && second.shell.chats == nil)
-            #expect(second.shell.isAvailable(.useAIHere) && !first.shell.isAvailable(.useAIHere))
-            second.shell.perform(.useAIHere, from: .keyboard)
-            #expect(first.shell.chats == nil && second.shell.chats != nil)
+            let second = center.open(nil), hidden = center.openPrivate(from: first.shell.space)
+            #expect(first.shell.chats != nil && first.shell.chats === second.shell.chats)
+            #expect(hidden.shell.chats == nil && hidden.shell.profile !== first.shell.profile)
             second.window.close()
             try await Task.sleep(for: .milliseconds(200))
-            #expect(center.windows.count == 1 && first.shell.chats != nil, "it goes back when its window closes")
+            #expect(center.windows.count == 2 && first.shell.chats != nil)
             await center.prepareToQuit()
-            first.window.orderOut(nil)
-            first.shell.shutDown()
-        }
-
-        @Test func `turning AI off in one window turns it off in all of them`() {
-            // Not the saved choice: other tests use that one at the same time.
-            let shared = AISettings(forPrivateWindow: .all)
-            let one = AISettings(following: shared, isHere: true), two = AISettings(following: shared, isHere: false)
-            var changes = 0
-            two.didChange.listen(two) { changes += 1 }
-            #expect(one.isOn(.chat) && !two.isOn(.chat))
-            one.set(.chat, false)
-            #expect(!shared.isOn(.chat) && !one.isOn(.chat) && changes == 1)
-            one.set(.all)
-            one.move(here: false)
-            two.move(here: true)
-            #expect(!one.isOn(.chat) && two.features == .all)
+            for open in center.windows {
+                open.window.orderOut(nil)
+                open.shell.shutDown()
+            }
         }
 
         // MARK: Apps
@@ -221,9 +205,6 @@ extension AppTests {
             #expect(one.shell.store.models[id]?.page === page && page.engine.view.window === one.window)
             await settle()
             #expect(center.windows.count == 1, "an empty window closes")
-            one.shell.store.needsPage = { $0 == id }
-            one.shell.perform(.moveToNewWindow, from: .keyboard)
-            #expect(center.windows.count == 1, "not while AI works in it")
             let hidden = center.openPrivate(from: one.shell.space)
             #expect(!center.canMove([id], from: one.shell, to: hidden) && center.windows(beside: one.shell).isEmpty)
             // Or its session is written while the next test reads one.

@@ -17,7 +17,7 @@ final class Connectors {
     enum Work: Equatable { case looking, signingIn }
 
     @ObservationIgnored private unowned let center: AICenter
-    @ObservationIgnored private unowned let shell: ShellModel
+    @ObservationIgnored private unowned let host: ProfileAI
     private(set) var all: [Connector] = []
     private(set) var work: [String: Work] = [:]
     private(set) var problems: [String: String] = [:]
@@ -25,9 +25,9 @@ final class Connectors {
     /// Services that only let in apps they know. The person can enter what the service gave them.
     private(set) var needApp: Set<String> = []
 
-    init(center: AICenter, shell: ShellModel) {
+    init(center: AICenter, host: ProfileAI) {
         self.center = center
-        self.shell = shell
+        self.host = host
     }
 
     /// "add_task" and "addTask" are for programs.
@@ -56,8 +56,8 @@ final class Connectors {
     func look(at id: String) {
         guard work[id] == nil else { return }
         work[id] = .looking
-        Task { [shell, center] in
-            defer { keep(shell, center) }
+        Task { [host, center] in
+            defer { keep(host, center) }
             defer { work[id] = nil }
             do {
                 let engine = try await center.open()
@@ -70,8 +70,8 @@ final class Connectors {
     }
 
     func remove(_ id: String) {
-        Task { [shell, center] in
-            defer { keep(shell, center) }
+        Task { [host, center] in
+            defer { keep(host, center) }
             guard let engine = try? await center.open() else { return }
             try? await engine.removeConnector(id: id)
             (problems[id], work[id]) = (nil, nil)
@@ -86,23 +86,21 @@ final class Connectors {
         guard work[id] == nil else { return }
         work[id] = .signingIn
         problems[id] = nil
-        Task { [shell, center] in
-            defer { keep(shell, center) }
+        Task { [host, center] in
+            defer { keep(host, center) }
             var tab: TabID?
             do {
                 let engine = try await center.open()
                 let address = try await engine.beginConnectorSignIn(id: id)
-                if let url = URL(string: address), ["https", "http"].contains(url.scheme) {
-                    shell.store.open(url, from: .pointer)
-                    tab = shell.store.tabs.activeID
-                    (shell.stage as? NSView)?.window?.makeKeyAndOrderFront(nil)
+                if let url = URL(string: address), ["https", "http"].contains(url.scheme), let shell = host.window() {
+                    tab = shell.store.open(url, from: .pointer)
                 }
                 try await engine.finishConnectorSignIn(id: id)
                 needSignIn.remove(id)
                 needApp.remove(id)
                 work[id] = nil
                 look(at: id)
-                shell.notify(Notice(text: "Signed in to \(self[id]?.name ?? "the connector")"))
+                host.notify(Notice(text: "Signed in to \(self[id]?.name ?? "the connector")"))
             } catch {
                 work[id] = nil
                 problems[id] = AICenter.words(error)
@@ -115,8 +113,8 @@ final class Connectors {
     /// The last page only says that it can be closed. It may arrive a moment after the answer did.
     private func closeReturn(_ tab: TabID) async {
         for _ in 0..<30 {
-            guard let url = shell.store.tabs[tab]?.url else { return }
-            if url.host() == "127.0.0.1", url.path() == "/callback" { return shell.store.close(tab, from: .pointer) }
+            guard let store = host.shell(of: tab)?.store, let url = store.tabs[tab]?.url else { return }
+            if url.host() == "127.0.0.1", url.path() == "/callback" { return store.close(tab, from: .pointer) }
             try? await Task.sleep(for: .milliseconds(100))
         }
     }
@@ -126,8 +124,8 @@ final class Connectors {
     var returnAddress: String { center.engine?.connectorReturnAddress() ?? "" }
 
     func setApp(_ id: String, clientID: String, secret: String) {
-        Task { [shell, center] in
-            defer { keep(shell, center) }
+        Task { [host, center] in
+            defer { keep(host, center) }
             do {
                 try await center.open().setConnectorApp(id: id, clientId: clientID, secret: secret.isEmpty ? nil : secret)
                 signIn(id)

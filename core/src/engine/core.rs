@@ -1,0 +1,356 @@
+//! The one core of the app: what all profiles share, and the way to the engine of each of them.
+
+use super::*;
+use crate::common::Common;
+
+/// The choices in Settings that hold for every profile.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct AiSettings {
+    pub ai_on: bool,
+    pub browsing_on: bool,
+    pub connectors_on: bool,
+    #[uniffi(default = true)]
+    pub routines_on: bool,
+    /// Holds back every routine that would start by itself.
+    #[uniffi(default = false)]
+    pub routines_paused: bool,
+    pub default_ai: Option<AiChoice>,
+    /// Full access is not here, because it can only be given to one task.
+    pub default_mode: Mode,
+    /// The site of the person's search engine, such as "google.com".
+    pub search_site: Option<String>,
+}
+
+/// What the person allowed for good in one profile.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct ProfileRules {
+    pub always_allowed_sites: Vec<String>,
+    pub history_allowed: bool,
+}
+
+/// The core's threads. Dropping them never waits, because the app may do that on any thread.
+struct Runtime(Option<tokio::runtime::Runtime>);
+
+impl Drop for Runtime {
+    fn drop(&mut self) {
+        if let Some(runtime) = self.0.take() {
+            runtime.shutdown_background();
+        }
+    }
+}
+
+/// What the profiles have in common while they run.
+pub(super) struct House {
+    pub common: Arc<Common>,
+    pub keys: Arc<dyn KeyStorage>,
+    /// Programs the person or a test chose instead of the found ones.
+    pub programs: Mutex<HashMap<AiKind, PathBuf>>,
+    /// Sessions in OpenCode from before this start.
+    pub stale: tokio::sync::Mutex<Vec<Leftover>>,
+    /// Held by whoever looks for routines that are due.
+    pub turn: Mutex<()>,
+    profiles: Mutex<HashMap<String, Weak<Inner>>>,
+}
+
+impl House {
+    pub fn profiles(&self) -> Vec<Arc<Inner>> {
+        lock(&self.profiles).values().filter_map(Weak::upgrade).collect()
+    }
+
+    /// A place for a run became free, or a choice changed.
+    pub fn wake_all(&self) {
+        for profile in self.profiles() {
+            profile.shared.routines.wake.notify_one();
+        }
+    }
+
+    fn must_be_on(&self) -> Result<()> {
+        if self.common.settings().ai_on { Ok(()) } else { Err(EngineError::AiIsOff) }
+    }
+}
+
+#[derive(uniffi::Object)]
+pub struct Core {
+    house: Arc<House>,
+    clock: Arc<dyn Clock>,
+    pace: Pace,
+    handle: tokio::runtime::Handle,
+    _runtime: Runtime,
+}
+
+impl Core {
+    async fn on_core<T: Send + 'static>(&self, work: impl Future<Output = Result<T>> + Send + 'static) -> Result<T> {
+        self.handle.spawn(work).await.unwrap_or_else(|_| Err(other("Something went wrong inside Selancar's AI part.")))
+    }
+
+    async fn on_disk<T: Send + 'static>(&self, work: impl FnOnce(&House) -> Result<T> + Send + 'static) -> Result<T> {
+        let house = self.house.clone();
+        self.handle.spawn_blocking(move || work(&house)).await.unwrap_or_else(|_| Err(other("Something went wrong inside Selancar's AI part.")))
+    }
+
+    /// With a clock of its own, for tests.
+    pub async fn open_at(folder: String, first: String, keys: Arc<dyn KeyStorage>, clock: Arc<dyn Clock>, pace: Pace) -> Result<Arc<Self>> {
+        let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).max_blocking_threads(8).thread_name("selancar-ai").enable_all().build()?;
+        let handle = runtime.handle().clone();
+        let runtime = Runtime(Some(runtime));
+        let opened = handle
+            .spawn_blocking({
+                let keys = keys.clone();
+                move || Common::open(folder.into(), &first, &*keys)
+            })
+            .await;
+        let common = opened.map_err(|_| EngineError::CouldNotSave { reason: "the folder could not be opened".into() })??;
+        let stale = tokio::sync::Mutex::new(common.settings().leftovers);
+        let house = House { common: Arc::new(common), keys, programs: Mutex::default(), stale, turn: Mutex::default(), profiles: Mutex::default() };
+        Ok(Arc::new(Self { house: Arc::new(house), clock, pace, handle, _runtime: runtime }))
+    }
+
+    /// Lets another core have the folder while this one is still there, for tests that play a crash.
+    pub fn let_go(&self) {
+        self.house.common.let_go();
+    }
+
+    /// Uses this program instead of looking for one.
+    pub fn use_program(&self, kind: AiKind, program: PathBuf) {
+        lock(&self.house.programs).insert(kind, program);
+    }
+}
+
+#[uniffi::export]
+impl Core {
+    /// Opens the folder of all AI data. Starts no AI and looks for none. Only one Selancar can have it open.
+    ///
+    /// What was made before there were profiles goes to the profile `first`.
+    #[uniffi::constructor]
+    pub async fn open(folder: String, first: String, keys: Arc<dyn KeyStorage>) -> Result<Arc<Self>> {
+        Self::open_at(folder, first, keys, Arc::new(SystemClock::default()), Pace::default()).await
+    }
+
+    // Profiles
+
+    /// The AI of one profile. `browser` must know nothing but the windows of that profile, because all that keeps
+    /// profiles apart is that each has its own.
+    pub async fn profile(self: Arc<Self>, id: String, browser: Arc<dyn Browser>, listener: Arc<dyn ChatListener>) -> Result<Arc<Engine>> {
+        let core = self.clone();
+        self.on_core(async move {
+            let house = core.house.clone();
+            let opened = tokio::task::spawn_blocking({
+                let (common, id) = (house.common.clone(), id.clone());
+                move || common.store(&id).map(|s| (s.settings(), s))
+            });
+            let (settings, store) = opened.await.map_err(|_| EngineError::CouldNotSave { reason: "the folder could not be opened".into() })??;
+            let (events, received) = mpsc::unbounded_channel();
+            let (news, heard) = mpsc::unbounded_channel();
+            let routines = Routines::open(store.routines_file(), core.clock.clone(), core.pace, news);
+            let connectors = Hub::new(house.keys.clone(), &house.common);
+            let shared = Arc::new(Shared { common: house.common.clone(), browser, store, settings: Mutex::new(settings), events, connectors, routines });
+            let inner = Arc::new_cyclic(|me| Inner {
+                shared,
+                house: house.clone(),
+                sessions: Mutex::default(),
+                handle: core.handle.clone(),
+                me: me.clone(),
+                sign_ins: Mutex::default(),
+            });
+            {
+                let mut all = lock(&house.profiles);
+                if all.get(&id).and_then(Weak::upgrade).is_some_and(|p| !p.shared.routines.quitting.load(Ordering::SeqCst)) {
+                    return Err(other("This profile is open already."));
+                }
+                all.insert(id, Arc::downgrade(&inner));
+            }
+            core.handle.spawn(deliver(received, listener.clone()));
+            core.handle.spawn(deliver_news(heard, listener));
+            let start = inner.clone();
+            let _ = core.handle.spawn_blocking(move || start.recover_runs()).await;
+            core.handle.spawn(Inner::keep_time(Arc::downgrade(&inner), inner.shared.clone()));
+            Ok(Arc::new(Engine { inner, core }))
+        })
+        .await
+    }
+
+    /// Stops everything of this profile first, and then removes its chats, connectors with their keys, routines and
+    /// allowed sites. Whatever happens in between, nothing of it comes back.
+    pub async fn remove_profile(&self, id: String) -> Result<()> {
+        let house = self.house.clone();
+        self.on_core(async move {
+            let open = lock(&house.profiles).remove(&id).and_then(|p| p.upgrade());
+            if let Some(profile) = open {
+                profile.end().await;
+                // A word that was still on its way to the disk would make the folder anew.
+                profile.shared.store.close();
+            }
+            tokio::task::spawn_blocking(move || house.common.remove(&id, &*house.keys)).await.map_err(|_| other("The profile could not be removed."))??;
+            Ok(())
+        })
+        .await
+    }
+
+    /// Before Selancar quits: stops every task, ends every AI app, saves and gives the folder back.
+    pub async fn shut_down(&self) {
+        let house = self.house.clone();
+        let _ = self
+            .on_core(async move {
+                let all: Vec<_> = house.profiles().into_iter().map(|p| tokio::spawn(async move { p.end().await })).collect();
+                for one in all {
+                    let _ = one.await;
+                }
+                house.common.let_go();
+                Ok(())
+            })
+            .await;
+    }
+
+    // The list of AIs
+
+    /// Looks at one installed app: version, login, models, plan, and whether its own tools are off. Takes a
+    /// few seconds the first time and costs nothing of the plan.
+    pub async fn app(&self, kind: AiKind, login: Option<String>) -> Result<AppInfo> {
+        let house = self.house.clone();
+        self.on_core(async move {
+            house.must_be_on()?;
+            let login = match login {
+                Some(id) => Some(
+                    house
+                        .common
+                        .settings()
+                        .logins
+                        .into_iter()
+                        .find(|l| l.id == id)
+                        .ok_or_else(|| Problem::new(ProblemKind::NotSignedIn, "This login was removed."))?,
+                )
+                .map(|l| (l.id, l.folder)),
+                None => None,
+            };
+            let program = lock(&house.programs).get(&kind).cloned();
+            Ok(apps::look_at(kind, program, login, &house.common.empty_dir(), &house.common.cache_file()).await)
+        })
+        .await
+    }
+
+    /// Apps such as Ollama and LM Studio that run right now.
+    pub async fn find_local_apps(&self) -> Result<Vec<LocalApp>> {
+        let house = self.house.clone();
+        self.on_core(async move {
+            house.must_be_on()?;
+            Ok(discover::find_local_apps().await)
+        })
+        .await
+    }
+
+    /// The Test button. `style` is nil when the person does not know it.
+    pub async fn test_api(&self, style: Option<ApiStyle>, address: String, key: Option<String>, model: Option<String>) -> Result<TestReport> {
+        let house = self.house.clone();
+        self.on_core(async move {
+            house.must_be_on()?;
+            let mut last = None;
+            for style in style.map_or(vec![ApiStyle::Ollama, ApiStyle::OpenAi, ApiStyle::Anthropic], |s| vec![s]) {
+                let endpoint = Endpoint::new(style, &address, key.clone())?;
+                let report = discover::test(&endpoint, model.as_deref()).await;
+                if report.problem.is_none() {
+                    return Ok(TestReport { style: Some(style), ..report });
+                }
+                last = Some(TestReport { style: Some(style), ..report });
+            }
+            Ok(last.expect("at least one style was tried"))
+        })
+        .await
+    }
+
+    /// Saves a connection. The key goes to the key storage and nowhere else.
+    pub async fn add_api(&self, name: String, style: ApiStyle, address: String, key: Option<String>, models: Vec<ApiModel>) -> Result<ApiConnection> {
+        self.on_disk(move |house| {
+            let address = api_address(&address)?.to_string();
+            let key = key.map(|k| k.trim().to_owned()).filter(|k| !k.is_empty());
+            let api = ApiConnection { id: random_id(12), name, style, address, has_key: key.is_some(), models };
+            if let Some(key) = key
+                && !house.keys.write(api.id.clone(), key)
+            {
+                return Err(EngineError::CouldNotSave { reason: "the key could not be kept safely".into() });
+            }
+            house.common.change(|s| s.apis.push(api.clone()));
+            Ok(api)
+        })
+        .await
+    }
+
+    pub async fn remove_api(&self, id: String) -> Result<()> {
+        self.on_disk(move |house| {
+            house.keys.remove(id.clone());
+            house.common.change(|s| s.apis.retain(|a| a.id != id));
+            Ok(())
+        })
+        .await
+    }
+
+    pub async fn apis(&self) -> Result<Vec<ApiConnection>> {
+        self.on_disk(|house| Ok(house.common.settings().apis.clone())).await
+    }
+
+    /// Adds another login of an app. `folder` is where that app keeps it, and the person signs in there
+    /// with the app itself.
+    pub async fn add_login(&self, kind: AiKind, name: String, folder: String) -> Result<Login> {
+        self.on_disk(move |house| {
+            let login = Login { id: random_id(12), kind, name, folder };
+            house.common.change(|s| s.logins.push(login.clone()));
+            Ok(login)
+        })
+        .await
+    }
+
+    pub async fn remove_login(&self, id: String) -> Result<()> {
+        self.on_disk(move |house| {
+            house.common.change(|s| s.logins.retain(|l| l.id != id));
+            Ok(())
+        })
+        .await
+    }
+
+    pub async fn logins(&self) -> Result<Vec<Login>> {
+        self.on_disk(|house| Ok(house.common.settings().logins.clone())).await
+    }
+
+    // Settings
+
+    pub async fn settings(&self) -> Result<AiSettings> {
+        let s = self.house.common.settings();
+        Ok(AiSettings {
+            ai_on: s.ai_on,
+            browsing_on: s.browsing_on,
+            connectors_on: s.connectors_on,
+            routines_on: s.routines_on,
+            routines_paused: s.routines_paused,
+            default_ai: s.default_ai,
+            default_mode: s.default_mode,
+            search_site: s.search_site,
+        })
+    }
+
+    /// Turning AI off stops every task and ends every AI app, in all profiles.
+    pub async fn change_settings(&self, new: AiSettings) -> Result<()> {
+        let house = self.house.clone();
+        self.on_core(async move {
+            let (on, connectors_on, routines_on) = (new.ai_on, new.connectors_on, new.routines_on);
+            house.common.change(|s| {
+                (s.ai_on, s.browsing_on, s.connectors_on) = (new.ai_on, new.browsing_on, new.connectors_on);
+                (s.routines_on, s.routines_paused) = (new.routines_on, new.routines_paused);
+                (s.default_ai, s.default_mode, s.search_site) = (new.default_ai, new.default_mode, new.search_site);
+            });
+            for profile in house.profiles() {
+                if !on {
+                    profile.close_all().await;
+                    continue;
+                }
+                if !connectors_on {
+                    profile.shared.connectors.close(None).await;
+                }
+                if !routines_on {
+                    profile.stop_routines().await;
+                }
+            }
+            house.wake_all();
+            Ok(())
+        })
+        .await
+    }
+}

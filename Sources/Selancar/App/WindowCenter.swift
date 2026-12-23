@@ -23,6 +23,14 @@ final class WindowCenter {
     private(set) var profiles = ProfileList()
     @ObservationIgnored private(set) var windows: [Open] = []
     @ObservationIgnored private var spaces: [Profile.ID: Space] = [:]
+    /// AI of each profile, also of one without a window.
+    @ObservationIgnored private(set) var profileAIs: [Profile.ID: ProfileAI] = [:]
+    /// What the AI of all of them shares: the core, the AI apps and the keys.
+    @ObservationIgnored var aiHome = LaunchOptions.aiHome
+    @ObservationIgnored private lazy var aiCore = aiHome.map {
+        AICore(home: $0, ai: ai, first: profiles.first.id.value.uuidString)
+    }
+    private let prompts = Prompts()
     /// The window used last. Menus, Settings and the library are about it.
     private(set) var front: ShellModel?
     @ObservationIgnored private let profileFile = SavedFile<ProfileList>(AppFolders.root.appending(path: "profiles.json"))
@@ -65,10 +73,12 @@ final class WindowCenter {
             let states = await space.archive.states(of: window.tabs.tabs.map(\.id))
             // Read before anything is saved again, or their copies would look like nobody's.
             var files: [TabID: [Draft]] = [:]
-            for (id, input) in window.inputs ?? [:] { files[id] = await Unsent.drafts(of: input) }
+            for (id, input) in window.inputs ?? [:] { files[id] = await Unsent.drafts(of: input, in: profile.id) }
             open(profile, window, states: states, files: files, opensNewTab: next.opensNewTab)
         }
         if windows.isEmpty { open(profiles.first) }
+        // The others have routines too.
+        for profile in profiles.all { _ = aiOf(profile) }
         InputModel.anyChanged = { [weak self] in self?.saveSession() }
         // What belongs to tabs that are gone.
         for (id, space) in spaces {
@@ -96,6 +106,30 @@ final class WindowCenter {
         return space
     }
 
+    private func aiOf(_ profile: Profile) -> ProfileAI {
+        if let known = profileAIs[profile.id] { return known }
+        let new = ProfileAI(
+            id: profile.id.value.uuidString, shared: aiCore, ai: ai, motion: motion, prompts: prompts,
+            makeAssistant: { LaunchOptions.makeAssistant() })
+        new.windows = self
+        new.look = look
+        new.space = { [unowned self] in space(of: profiles[profile.id] ?? profile) }
+        profileAIs[profile.id] = new
+        return new
+    }
+
+    private func profile(of ai: ProfileAI) -> Profile? { profileAIs.first { $0.value === ai }.flatMap { profiles[$0.key] } }
+    func profileName(of ai: ProfileAI) -> String? { profile(of: ai)?.name }
+
+    /// Opens one for a profile that has none.
+    func window(for ai: ProfileAI) -> ShellModel? { profile(of: ai).map { open($0).shell } }
+
+    /// Someone clicked on news about a run.
+    func openRun(_ chat: String) {
+        guard let ai = profileAIs.values.first(where: { $0.chats?.core?.app(chat) != nil }) else { return }
+        ai.window()?.openRun(chat)
+    }
+
     // MARK: Windows
 
     /// - Parameter profile: Nil for the first one.
@@ -110,7 +144,7 @@ final class WindowCenter {
             for (id, files) in files { store.models[id]?.input.drafts = files }
         }
         if opensNewTab || store.tabs.tabs.isEmpty { store.openNewTab(from: .keyboard) }
-        return open(store, ai: AISettings(following: ai, isHere: !hasAI), aiHome: LaunchOptions.aiHome, frame: saved?.frame)
+        return open(store, ai: ai, profile: aiOf(profile ?? profiles.first), frame: saved?.frame)
     }
 
     /// Nothing of it is written anywhere, and it is gone with the window. AI is off until it is turned on there.
@@ -118,13 +152,16 @@ final class WindowCenter {
     func openPrivate(from space: Space) -> Open {
         let store = BrowserStore(space: .makePrivate(from: space), motion: motion)
         return open(
-            store, ai: AISettings(forPrivateWindow: .none), aiHome: LaunchOptions.aiHome.map { _ in .ofPrivateWindow() },
+            store, ai: AISettings(forPrivateWindow: .none), aiHome: aiHome.map { _ in .ofPrivateWindow() },
             frame: nil)
     }
 
-    private func open(_ store: BrowserStore, ai: AISettings, aiHome: AICenter.Home?, frame: CGRect?) -> Open {
+    private func open(
+        _ store: BrowserStore, ai: AISettings, aiHome: AICenter.Home? = nil, profile: ProfileAI? = nil, frame: CGRect?
+    ) -> Open {
         let shell = ShellModel(
-            store: store, motion: motion, ai: ai, look: look, aiHome: aiHome, makeAssistant: { LaunchOptions.makeAssistant() })
+            store: store, motion: motion, ai: ai, look: look, aiHome: aiHome, profile: profile,
+            makeAssistant: { LaunchOptions.makeAssistant() })
         shell.windows = self
         let window = BrowserWindow(shell: shell)
         let open = Open(shell: shell, window: window)
@@ -156,6 +193,7 @@ final class WindowCenter {
     }
 
     private func setFront(_ shell: ShellModel) {
+        shell.profile.used(shell)
         guard front !== shell else { return }
         front = shell
         frontChanged(shell)
@@ -168,11 +206,6 @@ final class WindowCenter {
         closing(open.shell)
         windows.removeAll { $0 === open }
         open.shell.shutDown()
-        if !open.shell.space.isPrivate, open.shell.ai.isHere, let next = windows.last(where: { !$0.shell.space.isPrivate })?.shell
-        {
-            next.waitForAI(of: open.shell)
-            next.ai.move(here: true)
-        }
         if front === open.shell, let next = windows.last?.shell { setFront(next) }
         if isLast { lastClosed() } else { saveSession() }
     }
@@ -196,7 +229,9 @@ final class WindowCenter {
 
     /// - Parameter target: Nil for a new window. All tabs of a window already have one.
     func canMove(_ ids: [TabID], from shell: ShellModel, to target: Open? = nil) -> Bool {
-        guard !shell.space.isPrivate, !ids.isEmpty, ids.allSatisfy({ shell.store.tabs[$0]?.url != nil }) else { return false }
+        guard !shell.space.isPrivate, !ids.isEmpty,
+            ids.allSatisfy({ shell.store.tabs[$0]?.url != nil || shell.store.models[$0]?.place.view == .chat })
+        else { return false }
         if let target { return target.shell !== shell && target.shell.space === shell.space }
         return ids.count < shell.store.tabs.tabs.count
     }
@@ -223,10 +258,8 @@ final class WindowCenter {
     /// - Parameter point: Where on the screen the tabs were let go.
     func move(_ ids: [TabID], from shell: ShellModel, to target: Open? = nil, at point: CGPoint? = nil) {
         guard canMove(ids, from: shell, to: target) else { return }
-        guard !ids.contains(where: shell.store.needsPage) else {
-            return shell.notify(Notice(text: "AI is still working in this tab"))
-        }
         let isLast = ids.count == shell.store.tabs.tabs.count
+        shell.center?.hands.willMove(ids, from: shell)
         let moving = shell.store.giveAway(ids)
         if let target {
             target.shell.store.take(moving)
@@ -239,36 +272,10 @@ final class WindowCenter {
             if let point, let size = frame?.size {
                 frame = CGRect(x: point.x - 120, y: point.y - size.height + 60, width: size.width, height: size.height)
             }
-            _ = open(
-                store, ai: AISettings(following: ai, isHere: !hasAI), aiHome: LaunchOptions.aiHome,
-                frame: point == nil ? nil : frame)
+            _ = open(store, ai: ai, profile: shell.profile, frame: point == nil ? nil : frame)
         }
+        ids.forEach { shell.center?.hands.didMove($0) }
         if isLast { windows.first { $0.shell === shell }?.window.close() }
-    }
-
-    // MARK: AI
-
-    /// Two cores would write over each other's chats and settings, so AI is in one window at a time. A private window
-    /// has one of its own, that keeps nothing.
-    private var hasAI: Bool { windows.contains { !$0.shell.space.isPrivate && $0.shell.ai.isHere } }
-
-    func canMoveAI(to shell: ShellModel) -> Bool {
-        ai.isOn(.chat) && (shell.space.isPrivate ? !shell.ai.isOn(.chat) : !shell.ai.isHere)
-    }
-
-    func moveAI(to shell: ShellModel) {
-        guard canMoveAI(to: shell) else { return }
-        if shell.space.isPrivate { return shell.ai.set(ai.features) }
-        guard let old = windows.first(where: { !$0.shell.space.isPrivate && $0.shell.ai.isHere })?.shell else {
-            return shell.ai.move(here: true)
-        }
-        // Never stops an answer without a word.
-        if old.chats?.models.values.contains(where: \.isRunning) == true {
-            return shell.notify(Notice(text: "AI is still answering in the other window"))
-        }
-        old.ai.move(here: false)
-        shell.waitForAI(of: old)
-        shell.ai.move(here: true)
     }
 
     // MARK: Profiles
@@ -295,9 +302,31 @@ final class WindowCenter {
         spaces[profile.id]?.profile = profile
     }
 
-    /// With everything in it: history, bookmarks, data of sites and open tabs. Downloaded files stay.
+    /// What to say before one is deleted.
+    func whatGoes(with id: Profile.ID) -> String {
+        let ai = profileAIs[id]?.center
+        let own = [
+            ai.map { _ in "chats" }, ai?.connectors.all.isEmpty == false ? "connectors" : nil,
+            ai?.routines.all.isEmpty == false ? "routines" : nil,
+        ].compactMap { $0 }
+        let parts = ["tabs", "history", "bookmarks", "sign-ins"] + own
+        return "Its \(parts.dropLast().joined(separator: ", ")) and \(parts.last!) are gone for good."
+            + (ai?.routines.all.contains { $0.isRunning } == true ? " A routine that works now stops." : "")
+            + " Downloaded files stay."
+    }
+
+    /// With everything in it: history, bookmarks, data of sites, open tabs, chats, connectors and routines. Downloaded
+    /// files stay.
     func remove(_ id: Profile.ID) async {
-        guard let profile = profiles[id], profiles.remove(id) else { return }
+        guard let profile = profiles[id], profiles.all.count > 1 else { return }
+        // First what works by itself. Should Selancar end in the middle, the profile is still there, only without its AI.
+        let ai = aiOf(profile)
+        profileAIs[id] = nil
+        guard await ai.remove() else {
+            front?.notify(Notice(text: "The profile could not be deleted. Try again"))
+            return
+        }
+        guard profiles.remove(id) else { return }
         profileFile.save(profiles)
         let space = space(of: profile)
         let mine = windows.filter { $0.shell.space.profile.id == id }
@@ -330,7 +359,7 @@ final class WindowCenter {
     }
 
     private func keepSession() {
-        var waiting: [Draft] = []
+        var waiting: [Profile.ID: [Draft]] = [:]
         session.windows = windows.filter { !$0.shell.space.isPrivate }.compactMap { open in
             let store = open.shell.store
             let drafts = store.models.mapValues(\.input.text).filter { !$0.value.isEmpty }
@@ -338,23 +367,25 @@ final class WindowCenter {
             var inputs: [TabID: SavedInput] = [:]
             for (id, model) in store.models {
                 inputs[id] = Unsent.saved(model, chat: chats?.owners[id].flatMap { chats?.core?.core($0) })
-                waiting += model.input.drafts
+                waiting[open.shell.space.profile.id, default: []] += model.input.drafts
             }
             let tabs = store.tabs.saved(drafts: drafts, inputs: inputs)
             guard !tabs.tabs.isEmpty else { return nil }
             let frame = open.window.styleMask.contains(.fullScreen) ? nil : open.window.frame
             return SavedWindow(profile: open.shell.space.profile.id, tabs: tabs, drafts: drafts, inputs: inputs, frame: frame)
         }
-        Unsent.keep(waiting)
+        for profile in profiles.all { Unsent.keep(waiting[profile.id] ?? [], of: profile.id) }
+        Unsent.leaveOldFolder(waiting)
         sessionFile.save(session)
     }
 
     /// AI programs end before the app does, but quitting never hangs on one of them.
     private func endAI() async {
-        let shells = windows.map(\.shell)
+        let all =
+            Array(profileAIs.values) + windows.map(\.shell.profile).filter { ai in !profileAIs.values.contains { $0 === ai } }
         let (ended, end) = AsyncStream.makeStream(of: Void.self)
         Task {
-            for shell in shells { await shell.endAI() }
+            await withTaskGroup { group in for ai in all { group.addTask { await ai.end() } } }
             end.finish()
         }
         Task {

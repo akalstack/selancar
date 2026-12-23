@@ -49,29 +49,42 @@ impl Inner {
 
     pub(super) fn routines_must_be_on(&self) -> Result<()> {
         self.must_be_on()?;
-        if lock(&self.shared.settings).routines_on { Ok(()) } else { Err(other("Routines are turned off in Settings.")) }
+        if self.shared.common.settings().routines_on { Ok(()) } else { Err(other("Routines are turned off in Settings.")) }
+    }
+
+    fn with_own_connectors(&self, mut plan: RoutinePlan) -> RoutinePlan {
+        let settings = lock(&self.shared.settings);
+        plan.connectors.retain(|id| settings.connectors.iter().any(|c| c.id == *id));
+        plan
     }
 
     /// Starts everything that is due and has room, and says when to look again.
     fn start_what_is_due(self: &Arc<Self>) -> Option<u64> {
+        // One profile after the other, because they share the room.
+        let _turn = lock(&self.house.turn);
         let routines = &self.shared.routines;
         if self.routines_must_be_on().is_err() || routines.quitting.load(Ordering::SeqCst) {
             return None;
         }
         let (now, zone) = (routines.now(), routines.clock.zone());
-        let mut room = AT_ONCE.saturating_sub(self.busy_runs());
+        let mut room = AT_ONCE.saturating_sub(self.house.profiles().iter().map(|p| p.busy_runs()).sum());
+        let is_paused = self.shared.common.settings().routines_paused;
         let mut next: Option<u64> = None;
         let mut soon = |at: u64| next = Some(next.map_or(at, |n: u64| n.min(at)));
 
         // First what already stands in line, then what is due now.
-        let ids: Vec<(String, Option<String>)> = routines
-            .read(|b| b.all.iter().map(|k| (k.routine.id.clone(), k.runs.iter().find(|r| r.state == RunState::Waiting).map(|r| r.id.clone()))).collect());
+        let may_start = |r: &&Run| r.state == RunState::Waiting && (!is_paused || r.why == RunWhy::Click);
+        let ids: Vec<(String, Option<String>)> =
+            routines.read(|b| b.all.iter().map(|k| (k.routine.id.clone(), k.runs.iter().find(may_start).map(|r| r.id.clone()))).collect());
         for (routine, run) in &ids {
             if let Some(run) = run.as_ref().filter(|_| room > 0)
                 && self.start_run(routine, run)
             {
                 room -= 1;
             }
+        }
+        if is_paused {
+            return None;
         }
         for (id, _) in ids {
             let Some(mut kept) = routines.read(|b| b.all.iter().find(|k| k.routine.id == id).cloned()) else { continue };
@@ -159,7 +172,7 @@ impl Inner {
         let extra = lock(&routines.extras).remove(run);
         let chat = random_id(20);
         let Some(plan) = routines.plan_of(routine) else { return false };
-        let settings = lock(&self.shared.settings).clone();
+        let settings = self.shared.common.settings();
         let now = now();
         let mut record = Record {
             id: chat.clone(),
@@ -248,7 +261,7 @@ impl Inner {
             {
                 told = Some(q.id);
                 // Another one may work while this one waits.
-                self.shared.routines.wake.notify_one();
+                self.house.wake_all();
                 self.shared.routines.tell(RoutineNews::NeedsYou {
                     routine: routine.clone(),
                     chat: state.id.clone(),
@@ -320,7 +333,7 @@ impl Inner {
                 None => RoutineNews::Ended { routine: routine.to_owned(), chat, title, state, result },
             });
         }
-        routines.wake.notify_one();
+        self.house.wake_all();
     }
 
     // Pages
@@ -506,6 +519,7 @@ impl Engine {
     pub async fn add_routine(&self, plan: RoutinePlan) -> Result<Routine> {
         self.on_disk(move |inner| {
             inner.routines_must_be_on()?;
+            let plan = inner.with_own_connectors(plan);
             inner.shared.routines.add(plan).map_err(other)
         })
         .await
@@ -515,7 +529,7 @@ impl Engine {
     pub async fn change_routine(&self, id: String, plan: RoutinePlan) -> Result<()> {
         self.on_disk(move |inner| {
             let routines = &inner.shared.routines;
-            let plan = plan.checked().map_err(other)?;
+            let plan = inner.with_own_connectors(plan.checked().map_err(other)?);
             let fresh = time::begin(routines.now(), &routines.clock.zone());
             let done = routines.change_one(&id, |k| {
                 if k.routine.plan.when != plan.when {

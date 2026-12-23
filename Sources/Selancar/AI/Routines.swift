@@ -17,7 +17,7 @@ struct RoutineDraft: Identifiable {
 @Observable
 final class Routines {
     @ObservationIgnored private unowned let center: AICenter
-    @ObservationIgnored private unowned let shell: ShellModel
+    @ObservationIgnored private unowned let host: ProfileAI
     /// Newest first.
     private(set) var all: [RoutineInfo] = []
     private(set) var hasRead = false
@@ -30,9 +30,9 @@ final class Routines {
     @ObservationIgnored private var activity: (any NSObjectProtocol)?
     @ObservationIgnored private var clocks: [(NotificationCenter, any NSObjectProtocol)] = []
 
-    init(center: AICenter, shell: ShellModel) {
+    init(center: AICenter, host: ProfileAI) {
         self.center = center
-        self.shell = shell
+        self.host = host
         let mac = NSWorkspace.shared.notificationCenter, app = NotificationCenter.default
         // After waking up, the network needs a moment.
         listen(mac, NSWorkspace.didWakeNotification, after: 10)
@@ -72,7 +72,6 @@ final class Routines {
         let sorted = Array(next.reversed())
         if all != sorted { all = sorted }
         hasRead = true
-        closeLeftovers()
         let isBusy = all.contains { $0.isRunning }
         if isBusy, activity == nil {
             activity = ProcessInfo.processInfo.beginActivity(
@@ -86,8 +85,8 @@ final class Routines {
     /// Read again, once for everything that came meanwhile.
     private func readAgain() {
         guard reading == nil else { return }
-        reading = Task { [shell, center] in
-            defer { keep(shell, center) }
+        reading = Task { [host, center] in
+            defer { keep(host, center) }
             try? await Task.sleep(for: .milliseconds(30))
             reading = nil
             if let engine = center.engine { await read(engine) }
@@ -116,14 +115,17 @@ final class Routines {
     private func tell(_ title: String, _ text: String, _ chat: String?, _ button: String) {
         News.tell(title, text, chat: chat)
         guard NSApp.isActive || LaunchOptions.usesScratch else { return }
-        if let chat, let id = shell.chats?.core?.app(chat), shell.chats?.isLookedAt(id) == true { return }
+        if let chat, let id = host.chats?.core?.app(chat), host.chats?.isLookedAt(id) == true { return }
         let name = title.count > 40 ? title.prefix(39) + "…" : title
-        shell.notify(
+        host.notify(
             Notice(
                 text: "\(name): \(text.prefix(1).lowercased() + text.dropFirst())", kind: Self.noticeKind,
                 action: (
                     button,
-                    { [weak shell] in if let chat { shell?.openRun(chat) } else { shell?.showRoutines() } }
+                    { [weak host] in
+                        guard let shell = host?.window() else { return }
+                        if let chat { shell.openRun(chat) } else { shell.showRoutines() }
+                    }
                 )))
     }
 
@@ -132,26 +134,33 @@ final class Routines {
     // MARK: Tabs of a run
 
     private static let tabsKey = "routineTabs"
-    static func rememberTabs(_ ids: [TabID]) { Preferences.save(ids.map(\.text), tabsKey) }
+    /// From the last time, when it ended in the middle of a run. Read before anything new is written.
+    private static var leftovers = Set(Preferences.load(tabsKey, [String]()).compactMap(TabID.init(text:)))
+    private static var tabs: [String: [TabID]] = [:]
+
+    static func rememberTabs(_ ids: [TabID], of profile: String) {
+        tabs[profile] = ids
+        Preferences.save((tabs.values.flatMap { $0 } + leftovers).map(\.text), tabsKey)
+    }
 
     /// After a crash in the middle of a run its tabs are still there.
-    private func closeLeftovers() {
-        guard !hasClosedLeftovers, !shell.space.isPrivate else { return }
-        hasClosedLeftovers = true
-        let left = Preferences.load(Self.tabsKey, [String]()).compactMap(TabID.init(text:)).filter {
-            shell.store.tabs[$0]?.isPinned == false && shell.store.tabs.activeID != $0
-        }
-        if !left.isEmpty { shell.store.close(left, from: .pointer, remembers: false) }
-        Self.rememberTabs([])
+    static func closeLeftovers(in shell: ShellModel) {
+        guard !leftovers.isEmpty, !shell.space.isPrivate else { return }
+        let left = leftovers.filter { shell.store.tabs[$0] != nil }
+        guard !left.isEmpty else { return }
+        leftovers.subtract(left)
+        shell.store.close(
+            left.filter { shell.store.tabs[$0]?.isPinned == false && shell.store.tabs.activeID != $0 }, from: .pointer,
+            remembers: false)
+        Preferences.save((tabs.values.flatMap { $0 } + leftovers).map(\.text), tabsKey)
     }
-    @ObservationIgnored private var hasClosedLeftovers = false
 
     // MARK: What the person does
 
     private func run(_ id: String, _ body: @escaping (Engine) async throws -> Void) {
         problem = nil
-        Task { [shell, center] in
-            defer { keep(shell, center) }
+        Task { [host, center] in
+            defer { keep(host, center) }
             do {
                 let engine = try await center.open()
                 try await body(engine)
@@ -289,7 +298,7 @@ extension Run {
 
 extension ShellModel {
     /// A private window forgets everything, so there is nothing to do again.
-    var hasRoutines: Bool { ai.isOn(.routines) && !space.isPrivate && center != nil }
+    var hasRoutines: Bool { profile.hasRoutines }
 
     var canMakeRoutineOfChat: Bool {
         guard let chat, view != .start, chats?.isOfRoutine(chat.id) == false else { return false }

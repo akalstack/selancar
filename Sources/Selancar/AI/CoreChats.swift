@@ -58,7 +58,7 @@ struct Question {
 /// The chats of the AI core, as the interface sees them. The core owns them; here is only how they look.
 final class CoreChats {
     private unowned let controller: ChatController
-    private unowned let shell: ShellModel
+    private unowned let host: ProfileAI
     let center: AICenter
     private var hands: BrowserHands { center.hands }
     private var transcripts: [ChatID: Transcript] = [:]
@@ -68,9 +68,9 @@ final class CoreChats {
     private var appIDs: [String: ChatID] = [:]
     private var sending: [ChatID: Task<Void, Never>] = [:]
 
-    init(controller: ChatController, shell: ShellModel, center: AICenter) {
+    init(controller: ChatController, host: ProfileAI, center: AICenter) {
         self.controller = controller
-        self.shell = shell
+        self.host = host
         self.center = center
         center.heard = { [weak self] in self?.heard($0, $1) }
     }
@@ -95,7 +95,7 @@ final class CoreChats {
         guard let engine = try? await center.open() else { return }
         await center.removePassingChats(engine)
         guard let all = try? await engine.chats() else { return }
-        for summary in all where appIDs[summary.id] == nil {
+        for summary in all where appIDs[summary.id] == nil && !gone.contains(summary.id) {
             let id = ChatID(summary.id)
             connect(id, summary.id)
             if summary.routine != nil { controller.keepApart(id) }
@@ -105,7 +105,14 @@ final class CoreChats {
                     updatedAt: Self.date(summary.updatedAt)))
             controller.models[id]?.ai = summary.ai
         }
-        // A message that was not sent goes back to its chat.
+        hasLoaded = true
+        for shell in host.visible { returnUnsent(in: shell) }
+    }
+    private var hasLoaded = false
+
+    /// After a restart, a message that was not sent goes back to its chat.
+    func returnUnsent(in shell: ShellModel) {
+        guard hasLoaded else { return }
         for tab in shell.store.tabs.tabs {
             guard let model = shell.store.models[tab.id], let core = model.input.returnsTo else { continue }
             model.input.returnsTo = nil
@@ -125,8 +132,8 @@ final class CoreChats {
         transcripts[id] = Transcript()
         controller.put(
             SelancarCore.Chat(id: id, title: "Routine", startedAt: .now, updatedAt: .now))
-        Task { [shell, controller] in
-            defer { keep(shell, controller) }
+        Task { [host, controller] in
+            defer { keep(host, controller) }
             await refresh(id)
         }
         return id
@@ -153,8 +160,8 @@ final class CoreChats {
     /// Reads a chat when it comes into view for the first time.
     func open(_ id: ChatID) {
         guard transcripts[id] == nil, let core = coreIDs[id] else { return }
-        Task { [shell, controller] in
-            defer { keep(shell, controller) }
+        Task { [host, controller] in
+            defer { keep(host, controller) }
             guard let engine = try? await center.open(), let chat = try? await engine.chat(chat: core) else { return }
             let transcript = await Self.read(chat)
             // Something may have been asked meanwhile.
@@ -181,14 +188,14 @@ final class CoreChats {
             // Words instead of a yes: not like this, but in another way.
             answer(.dontAllow, for: id)
         }
-        let names = question.tabs.compactMap { shell.store.tabs[$0]?.displayTitle }
+        let names = question.tabs.compactMap { host.tab($0)?.displayTitle }
         if !isRunning {
             transcripts[id, default: Transcript()].expect(question.text, tabs: names, files: question.drafts.map(\.name))
             show(id)
         }
         let before = sending[id]
-        sending[id] = Task { [shell, controller] in
-            defer { keep(shell, controller) }
+        sending[id] = Task { [host, controller] in
+            defer { keep(host, controller) }
             await before?.value
             do {
                 try await send(question, to: id, from: tab, isRunning: isRunning)
@@ -226,7 +233,7 @@ final class CoreChats {
             if !question.connectors.isEmpty { try await engine.setConnectors(chat: core, ids: question.connectors) }
             if !question.fullAccess.isEmpty { giveFullAccess(question.fullAccess, for: id) }
         }
-        hands.begin(core, in: tab, watches: shell.store.models[tab]?.place.view != .page)
+        hands.begin(core, in: tab, watches: host.model(tab)?.place.view != .page)
 
         var shared: [TabFacts] = []
         for tab in question.tabs { if let facts = try? await hands.tabFacts(tab) { shared.append(facts) } }
@@ -320,8 +327,8 @@ final class CoreChats {
 
     /// Something that can fail, with the reason in the chat.
     private func run(_ id: ChatID, _ body: @escaping (Engine) async throws -> Void) {
-        Task { [shell, controller] in
-            defer { keep(shell, controller) }
+        Task { [host, controller] in
+            defer { keep(host, controller) }
             do {
                 try await body(try await center.open())
             } catch {
@@ -336,8 +343,8 @@ final class CoreChats {
     func setAI(_ ai: AiChoice, for id: ChatID) {
         controller.models[id]?.ai = ai
         guard let core = coreIDs[id] else { return }
-        Task { [shell, controller] in
-            defer { keep(shell, controller) }
+        Task { [host, controller] in
+            defer { keep(host, controller) }
             try? await center.engine?.setAi(chat: core, ai: ai)
         }
     }
@@ -352,8 +359,8 @@ final class CoreChats {
         controller.models[id]?.mode = mode
         controller.models[id]?.fullAccess = nil
         guard let core = coreIDs[id] else { return }
-        Task { [shell, controller] in
-            defer { keep(shell, controller) }
+        Task { [host, controller] in
+            defer { keep(host, controller) }
             try? await center.engine?.setMode(chat: core, mode: mode)
         }
     }
@@ -361,8 +368,8 @@ final class CoreChats {
     func setConnectors(_ ids: [String], for id: ChatID) {
         controller.models[id]?.connectors = ids
         guard let core = coreIDs[id] else { return }
-        Task { [shell, controller] in
-            defer { keep(shell, controller) }
+        Task { [host, controller] in
+            defer { keep(host, controller) }
             try? await center.engine?.setConnectors(chat: core, ids: ids)
         }
     }
@@ -374,10 +381,18 @@ final class CoreChats {
 
     func rename(_ id: ChatID, _ title: String) {
         guard let core = coreIDs[id] else { return }
-        Task { [shell, controller] in
-            defer { keep(shell, controller) }
+        Task { [host, controller] in
+            defer { keep(host, controller) }
             try? await center.engine?.renameChat(chat: core, title: title)
         }
+    }
+
+    /// A question without a chat. The list of chats may have been read just when it began.
+    func leaveOut(_ core: String) {
+        gone.insert(core)
+        guard let id = appIDs.removeValue(forKey: core) else { return }
+        coreIDs[id] = nil
+        controller.forget(id)
     }
 
     func delete(_ id: ChatID) {
@@ -389,8 +404,8 @@ final class CoreChats {
         appIDs[core] = nil
         gone.insert(core)
         hands.forget(core)
-        Task { [shell, controller] in
-            defer { keep(shell, controller) }
+        Task { [host, controller] in
+            defer { keep(host, controller) }
             try? await center.engine?.deleteChat(chat: core)
         }
     }
@@ -402,10 +417,10 @@ final class CoreChats {
 
     func undo(_ step: String, in id: ChatID) {
         guard let core = coreIDs[id] else { return }
-        Task { [shell, controller] in
-            defer { keep(shell, controller) }
+        Task { [host, controller] in
+            defer { keep(host, controller) }
             do { try await center.engine?.undo(chat: core, step: step) } catch {
-                shell.notify(Notice(text: "This can no longer be undone"))
+                host.notify(Notice(text: "This can no longer be undone"))
             }
         }
     }
@@ -419,8 +434,8 @@ final class CoreChats {
         hands.didClose(tab)
         for (id, info) in infos where info.sharedTabs.contains(tab.text) || info.aiTabs.contains(tab.text) {
             guard let core = coreIDs[id] else { continue }
-            Task { [shell, controller] in
-                defer { keep(shell, controller) }
+            Task { [host, controller] in
+                defer { keep(host, controller) }
                 try? await center.engine?.unshareTab(chat: core, tab: tab.text)
             }
         }
@@ -447,15 +462,15 @@ final class CoreChats {
                 if controller.isOfRoutine(id) { hands.closeTabs(ofRun: core) }
             case .question(let question): controller.didAsk(id, question)
             // The answer may be one that Settings lists.
-            case .questionClosed: center.readSettings()
+            case .questionClosed: center.readRules()
             default: break
             }
         }
         show(id)
         controller.showPlace(of: core)
         if needsReading || isOver {
-            Task { [shell, controller] in
-                defer { keep(shell, controller) }
+            Task { [host, controller] in
+                defer { keep(host, controller) }
                 await refresh(id)
             }
         }

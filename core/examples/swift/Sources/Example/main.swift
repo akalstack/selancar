@@ -79,8 +79,10 @@ func run() async throws {
 
     let listener = Listener()
     let page = OnePage()
-    let engine = try await Engine.open(folder: folder.path, browser: page, listener: listener, keys: KeysInMemory())
-    let api = try await engine.addApi(
+    // One core for the app, and one engine for each profile, which knows nothing of the others.
+    let core = try await Core.open(folder: folder.path, first: "home", keys: KeysInMemory())
+    let engine = try await core.profile(id: "home", browser: page, listener: listener)
+    let api = try await core.addApi(
         name: "Pretend", style: .openAi, address: address, key: "secret",
         models: [ApiModel(id: "pretend", canAct: true, readsPictures: false, context: 32_000)])
     let ai = AiChoice(kind: .api, connection: api.id, model: "pretend", effort: nil, fast: false)
@@ -108,13 +110,13 @@ func run() async throws {
 
     if CommandLine.arguments.contains("--apps") {
         for kind in [AiKind.claudeCode, .codex, .openCode] {
-            let app = try await engine.app(kind: kind, login: nil)
+            let app = try await core.app(kind: kind, login: nil)
             let state = app.ready ? "ready, \(app.models.count) models" : app.problem?.text ?? "not ready"
             print("\(kind): \(state)")
         }
     }
     try await engine.deleteChat(chat: chat)
-    await engine.shutDown()
+    await core.shutDown()
 }
 
 try await run()

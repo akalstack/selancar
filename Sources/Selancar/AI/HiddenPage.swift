@@ -6,10 +6,14 @@ import SelancarEngine
 extension BrowserHands {
     /// Loads a page that nobody sees, takes its text and throws it away. No AI is asked, and nothing is pressed.
     func look(at address: String) async throws -> PageLook {
-        guard shell.hasRoutines, let url = URL(string: address), ["https", "http"].contains(url.scheme) else {
+        guard host.hasRoutines, let url = URL(string: address), ["https", "http"].contains(url.scheme) else {
             throw BrowserError.NotPossible(reason: "This page cannot be looked at.")
         }
-        let page = HiddenPage(shell.store.makeHiddenPage(), in: shell.stage?.backstage)
+        let front = host.front
+        guard let engine = front?.space.engine ?? host.space?().engine else {
+            throw BrowserError.NotPossible(reason: "This page cannot be looked at.")
+        }
+        let page = HiddenPage(engine.makePage(), in: front?.stage?.backstage)
         defer { page.close() }
         return try await page.text(of: url)
     }
@@ -24,7 +28,7 @@ private final class HiddenPage: PageEngineDelegate, PageGuardian {
         self.engine = engine
         engine.delegate = self
         (engine as? any PageActions)?.guardian = self
-        // A page needs a window and a size to work normally.
+        // A page needs a size to work normally. It lies behind a window, when there is one.
         engine.view.autoresizingMask = []
         engine.view.isHidden = false
         place?.addSubview(engine.view)

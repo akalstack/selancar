@@ -121,7 +121,7 @@ final class AgentPresence {
     var isPressing = false
 }
 
-/// All chats while AI chat is on. The window has none of these while it is off.
+/// All chats of a profile while AI chat is on, for every window of it. There are none of these while it is off.
 @Observable
 final class ChatController {
     private(set) var models: [ChatID: ChatModel] = [:]
@@ -134,7 +134,7 @@ final class ChatController {
     var marks: [TabID: AgentMark] = [:]
 
     @ObservationIgnored private(set) var book: ChatBook
-    @ObservationIgnored unowned let shell: ShellModel
+    @ObservationIgnored unowned let host: ProfileAI
     /// The real AI. Without it the demo answers, in development and tests.
     @ObservationIgnored private(set) var core: CoreChats?
     /// The chat whose work the view follows.
@@ -154,11 +154,11 @@ final class ChatController {
     private(set) var pictures: [StepID: NSImage] = [:]
     @ObservationIgnored private var pictureOrder: [StepID] = []
 
-    init(book: ChatBook, shell: ShellModel, center: AICenter? = nil, makeAssistant: @escaping () -> any Assistant) {
+    init(book: ChatBook, host: ProfileAI, center: AICenter? = nil, makeAssistant: @escaping () -> any Assistant) {
         self.book = book
-        self.shell = shell
+        self.host = host
         self.makeAssistant = makeAssistant
-        core = center.map { CoreChats(controller: self, shell: shell, center: $0) }
+        core = center.map { CoreChats(controller: self, host: host, center: $0) }
         for chat in book.chats { models[chat.id] = ChatModel(chat) }
         recentIDs = book.recent.map(\.id)
     }
@@ -205,11 +205,41 @@ final class ChatController {
 
     private func takeOverOwners() {
         let next = Dictionary(
-            uniqueKeysWithValues: shell.store.tabs.tabs.compactMap { tab in
+            uniqueKeysWithValues: host.allTabs.compactMap { tab in
                 book.chatID(of: tab.id).map { (tab.id, $0) }
             })
         if owners != next { owners = next }
         takeOverRecent()
+    }
+
+    /// Tabs came or went in one of the windows.
+    func tabsChanged() { takeOverOwners() }
+
+    // MARK: What was typed and not sent
+
+    private struct Left {
+        var text: String
+        var drafts: [Draft]
+    }
+    @ObservationIgnored private var unsent: [ChatID: Left] = [:]
+
+    /// Its window closes. What waits in the input comes back with the chat.
+    func keepUnsent(_ model: TabModel) {
+        guard let id = owners[model.id], !model.input.text.isEmpty || !model.input.drafts.isEmpty else { return }
+        unsent[id] = Left(text: model.input.text, drafts: model.input.drafts)
+    }
+
+    func returnUnsent(of id: ChatID, to input: InputModel) {
+        guard let left = unsent.removeValue(forKey: id) else { return }
+        input.text = [left.text, input.text].filter { !$0.isEmpty }.joined(separator: "\n\n")
+        input.drafts = left.drafts + input.drafts
+    }
+
+    /// Nobody has a place for it open.
+    func leave(_ text: String, for id: ChatID) {
+        let known = unsent[id]
+        unsent[id] = Left(
+            text: [known?.text ?? "", text].filter { !$0.isEmpty }.joined(separator: "\n\n"), drafts: known?.drafts ?? [])
     }
 
     // MARK: Asking and stopping
@@ -218,7 +248,7 @@ final class ChatController {
         if let core {
             core.ask(question, in: tab)
         } else {
-            ask(question.text, sharing: question.tabs.compactMap { shell.store.tabs[$0] }, in: tab)
+            ask(question.text, sharing: question.tabs.compactMap(host.tab), in: tab)
         }
     }
 
@@ -236,9 +266,9 @@ final class ChatController {
         self.assistant = assistant
         let tools = TabTools(
             chat: id, tab: tab, sharedTabs: shared.map { SharedTab(title: $0.displayTitle, site: $0.url?.siteName ?? "") },
-            controller: self, shell: shell)
-        runs[id] = Task { [shell] in
-            defer { keep(shell) }
+            controller: self, host: host)
+        runs[id] = Task { [host] in
+            defer { keep(host) }
             var failure: String?
             do {
                 try await assistant.answer(question, tools: tools) { event in self.receive(event, for: id) }
@@ -282,8 +312,14 @@ final class ChatController {
     func delete(_ id: ChatID) {
         stop(id)
         core?.delete(id)
+        forget(id)
+    }
+
+    /// Nothing here knows it any more.
+    func forget(_ id: ChatID) {
         book.remove(id)
         models[id] = nil
+        unsent[id] = nil
         ofRoutines.remove(id)
         takeOverOwners()
     }
@@ -315,8 +351,8 @@ final class ChatController {
         let isFirst = waiting[id, default: []].isEmpty
         waiting[id, default: []].append(event)
         guard isFirst else { return }
-        Task { [shell] in
-            defer { keep(shell) }
+        Task { [host] in
+            defer { keep(host) }
             try? await Task.sleep(for: .milliseconds(8), tolerance: .zero)
             flush(id)
         }
@@ -329,19 +365,21 @@ final class ChatController {
     }
 
     /// The transcript is on screen, in a window that is on screen.
-    private func isSeen(_ id: ChatID) -> Bool { isLookedAt(id) && shell.motion.effects != .reduced }
+    private func isSeen(_ id: ChatID) -> Bool { isLookedAt(id) && host.motion.effects != .reduced }
 
     func isLookedAt(_ id: ChatID) -> Bool {
-        guard let tab = shell.store.tabs.activeID, owners[tab] == id else { return false }
-        return (shell.view == .chat || shell.isAssistantOpen) && shell.isWindowVisible
+        host.visible.contains { shell in
+            guard let tab = shell.store.tabs.activeID, owners[tab] == id else { return false }
+            return (shell.view == .chat || shell.isAssistantOpen) && shell.isWindowVisible
+        }
     }
 
     private func refresh(_ id: ChatID) {
         guard let chat = book[id], let model = models[id] else { return }
         model.refresh(chat, isSeen: isSeen(id))
         guard clock == nil, model.isBehind(chat) else { return }
-        clock = Task { [shell] in
-            defer { keep(shell) }
+        clock = Task { [host] in
+            defer { keep(host) }
             await catchUp()
         }
     }
@@ -419,26 +457,28 @@ private final class TabTools: AssistantTools {
     /// Where the page it works on is.
     private var tab: TabID
     private unowned let controller: ChatController
-    private unowned let shell: ShellModel
-    private var store: BrowserStore { shell.store }
+    private unowned let host: ProfileAI
+    private var motion: MotionSettings { host.motion }
+    /// The tab may be in another window by now.
+    private var shell: ShellModel? { host.shell(of: tab) }
 
     let sharedTabs: [SharedTab]
 
-    init(chat: ChatID, tab: TabID, sharedTabs: [SharedTab], controller: ChatController, shell: ShellModel) {
+    init(chat: ChatID, tab: TabID, sharedTabs: [SharedTab], controller: ChatController, host: ProfileAI) {
         self.chat = chat
         self.sharedTabs = sharedTabs
         self.tab = tab
         self.controller = controller
-        self.shell = shell
+        self.host = host
     }
 
-    var canBrowse: Bool { shell.ai.isOn(.browsing) }
+    var canBrowse: Bool { host.ai.isOn(.browsing) }
 
     func ask(_ request: ChatRequest) async throws -> String { try await controller.request(request, for: chat) }
 
     /// So a person can see later what the page looked like.
     private func keepPicture() async {
-        guard let page = await store.models[tab]?.page?.engine.snapshot(), let small = await Picture.shrink(page, width: 480)
+        guard let page = await host.model(tab)?.page?.engine.snapshot(), let small = await Picture.shrink(page, width: 480)
         else { return }
         controller.keepPicture(NSImage(cgImage: small, size: .zero), for: chat)
     }
@@ -446,12 +486,13 @@ private final class TabTools: AssistantTools {
     private func check() throws {
         try Task.checkCancellation()
         guard canBrowse else { throw AssistantToolError.browsingIsOff }
-        guard store.models[tab] != nil else { throw AssistantToolError.tabIsClosed }
+        guard host.model(tab) != nil else { throw AssistantToolError.tabIsClosed }
     }
 
     func show(_ url: URL) async throws {
         try check()
-        guard let model = store.models[tab] else { return }
+        guard let shell, let model = host.model(tab) else { return }
+        let store = shell.store
         if model.place.isFromChat {
             // The page gets ready behind the transcript, so what slides in is not empty.
             store.load(url, in: tab)
@@ -468,11 +509,12 @@ private final class TabTools: AssistantTools {
         }
         try await waitUntilLoaded()
         await keepPicture()
-        if store.models[tab]?.place.view == .chat { shell.showPageForAI(in: tab) }
+        if host.model(tab)?.place.view == .chat { self.shell?.showPageForAI(in: tab) }
     }
 
     func openInBackground(_ url: URL) async throws {
         try check()
+        guard let store = shell?.store else { return }
         let next = store.open(url, activate: false, opener: tab, from: .pointer)
         store.models[next]?.isPanelOpen = true
         controller.attach(next, to: chat)
@@ -482,8 +524,8 @@ private final class TabTools: AssistantTools {
     func point(atHeading text: String) async throws {
         try await waitUntilLoaded()
         // An engine without page actions still opened the page. That is all it can show.
-        guard let actions = store.models[tab]?.page?.engine as? any PageActions else { return }
-        let values: [String: any Sendable] = ["text": text, "isLink": false, "isCalm": shell.motion.effects == .reduced]
+        guard let actions = host.model(tab)?.page?.engine as? any PageActions else { return }
+        let values: [String: any Sendable] = ["text": text, "isLink": false, "isCalm": motion.effects == .reduced]
         guard let box = PageReader.box(try? await actions.run(PageScript.revealText, values)) else {
             throw AssistantToolError.notFound(text)
         }
@@ -494,8 +536,8 @@ private final class TabTools: AssistantTools {
 
     func click(link text: String) async throws {
         try await waitUntilLoaded()
-        guard let actions = store.models[tab]?.page?.engine as? any PageActions else { return }
-        let values: [String: any Sendable] = ["text": text, "isLink": true, "isCalm": shell.motion.effects == .reduced]
+        guard let actions = host.model(tab)?.page?.engine as? any PageActions else { return }
+        let values: [String: any Sendable] = ["text": text, "isLink": true, "isCalm": motion.effects == .reduced]
         guard let box = PageReader.box(try? await actions.run(PageScript.revealText, values)) else {
             throw AssistantToolError.notFound(text)
         }
@@ -503,7 +545,7 @@ private final class TabTools: AssistantTools {
         let presence = controller.presence(of: tab)
         glide(to: CGPoint(x: box.midX, y: box.midY))
         try await Task.sleep(for: .milliseconds(450))
-        withAnimation(shell.motion.fade) { presence.target = box }
+        withAnimation(motion.fade) { presence.target = box }
         try await Task.sleep(for: .milliseconds(550))
         presence.isPressing = true
         try await Task.sleep(for: .milliseconds(140))
@@ -512,7 +554,7 @@ private final class TabTools: AssistantTools {
         guard (try? await actions.run(PageScript.clickText, ["text": text])) == "yes" else {
             throw AssistantToolError.notFound(text)
         }
-        withAnimation(shell.motion.fade) { presence.target = nil }
+        withAnimation(motion.fade) { presence.target = nil }
         try await Task.sleep(for: .milliseconds(250))
         try await waitUntilLoaded()
         await keepPicture()
@@ -520,7 +562,7 @@ private final class TabTools: AssistantTools {
 
     private func glide(to point: CGPoint) {
         let presence = controller.presence(of: tab)
-        withAnimation(presence.pointer == nil ? shell.motion.fade : shell.motion.move(.agentPointer)) { presence.pointer = point }
+        withAnimation(presence.pointer == nil ? motion.fade : motion.move(.agentPointer)) { presence.pointer = point }
     }
 
     private func waitUntilLoaded() async throws {
@@ -528,7 +570,7 @@ private final class TabTools: AssistantTools {
         repeat {
             try check()
             try await Task.sleep(for: .milliseconds(60))
-            guard let page = store.models[tab]?.page else { throw AssistantToolError.tabIsClosed }
+            guard let page = host.model(tab)?.page else { throw AssistantToolError.tabIsClosed }
             if page.failure != nil { throw AssistantToolError.couldNotLoad }
             if !page.engine.state.isLoading { return }
         } while ContinuousClock.now - start < .seconds(8)

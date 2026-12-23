@@ -106,7 +106,7 @@ extension AppTests {
             let away = PretendDrag(board, at: inWindow(CGPoint(x: 500, y: 400)), in: window)
             #expect(stage.draggingEntered(away) == [] && stage.input.aimedAt == nil)
             #expect(!stage.performDragOperation(away))
-            await shell.endAI()
+            await shell.profile.end()
         }
 
         @Test func `without AI only words can be dropped, into the input of a new tab`() {
@@ -153,9 +153,9 @@ extension AppTests {
             input.drafts = [
                 Attachments.draft(ofText: "Half a thought"), Attachments.draft(ofPicture: Data([1, 2, 3]), name: "Sea.png"),
             ]
-            let model = store.models[ids[1]]!
+            let model = store.models[ids[1]]!, profile = shell.space.profile.id
             let saved = try #require(Unsent.saved(model, chat: "abc"))
-            Unsent.keep(input.drafts)
+            Unsent.keep(input.drafts, of: profile)
             await Unsent.flush()
             let window = SavedWindow(
                 profile: shell.space.profile.id, tabs: store.tabs.saved(drafts: [:]), drafts: [ids[1]: input.text],
@@ -166,11 +166,11 @@ extension AppTests {
             let back = try #require(next.models[ids[1]])
             #expect(back.input.text == "What about" && back.input.sharedTabs == [ids[0]] && back.isPanelOpen)
             #expect(back.input.returnsTo == "abc")
-            #expect(await Unsent.drafts(of: read.inputs![ids[1]]!) == input.drafts)
+            #expect(await Unsent.drafts(of: read.inputs![ids[1]]!, in: profile) == input.drafts)
             // Sent or taken away, the copies go too.
-            Unsent.keep([])
+            Unsent.keep([], of: profile)
             await Unsent.flush()
-            #expect(await Unsent.drafts(of: saved).isEmpty)
+            #expect(await Unsent.drafts(of: saved, in: profile).isEmpty)
         }
 
         // MARK: Tidy

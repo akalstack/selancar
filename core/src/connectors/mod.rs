@@ -8,9 +8,9 @@ pub mod client;
 pub mod oauth;
 
 use crate::broker::lock;
+use crate::common::Common;
 use crate::engine::KeyStorage;
 use crate::site::{self, Place};
-use crate::store::Store;
 use crate::tools::{clip, visible};
 use crate::words;
 use client::{Challenge, Client, Fault, Said};
@@ -372,8 +372,8 @@ pub struct Hub {
 }
 
 impl Hub {
-    pub fn new(keys: Arc<dyn KeyStorage>, store: &Store) -> Self {
-        Self { keys, folder: store.empty_dir(), slots: Mutex::default(), challenges: Mutex::default() }
+    pub fn new(keys: Arc<dyn KeyStorage>, common: &Common) -> Self {
+        Self { keys, folder: common.empty_dir(), slots: Mutex::default(), challenges: Mutex::default() }
     }
 
     fn slot(&self, id: &str) -> Arc<tokio::sync::Mutex<Slot>> {

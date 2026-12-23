@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Stage 4C: AI in every window and for each profile.
+
+- AI works in several windows at the same time. A tab that moves to another window keeps its chat and its running work, and **Move AI Here** is gone
+- A run of a routine goes on when its window closes, also when it was the last one of its profile
+- Each profile has its own chats, allowed sites, connectors and routines. AI of one never sees another. AI apps, keys, models, favorites, App actions and the switches stay shared
+- What was there goes to the first profile. A copy of the old files stays for three days
+- Deleting a profile says what goes with it, and stops its work first
+
 Stage 4: smoother, easier to use without a mouse or perfect sight, and quiet when idle.
 
 - The sidebar, the command bar, the chat, loading pages and the line between pages move with much less work behind them

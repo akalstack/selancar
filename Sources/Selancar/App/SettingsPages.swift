@@ -267,7 +267,9 @@ struct ProfileSettings: View {
             }
         } footer: {
             Text(
-                "Each profile has its own tabs, history, bookmarks and sign-ins, so work and personal stay apart. "
+                (center.ai.isOn(.chat)
+                    ? "Each profile has its own tabs, history, bookmarks, sign-ins and chats, so work and personal stay apart. "
+                    : "Each profile has its own tabs, history, bookmarks and sign-ins, so work and personal stay apart. ")
                     + "Open a private window when nothing should be kept."
             )
             .modifier(SettingsFooter())
@@ -278,8 +280,8 @@ struct ProfileSettings: View {
             presenting: removed
         ) { profile in
             Button("Delete", role: .destructive) { Task { await center.remove(profile.id) } }
-        } message: { _ in
-            Text("Its tabs, history, bookmarks and sign-ins are gone for good. Downloaded files stay.")
+        } message: { profile in
+            Text(center.whatGoes(with: profile.id))
         }
     }
 

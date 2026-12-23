@@ -4,6 +4,7 @@
 
 use crate::actions::*;
 use crate::chat::*;
+use crate::common::Common;
 use crate::connectors::Hub;
 use crate::gate::{self, Check, Choice, Gate, Level, Need, PageEvent, Rules, Verdict};
 use crate::routines::{RoutineNews, Routines};
@@ -47,8 +48,9 @@ impl Stop {
     }
 }
 
-/// Shared by all chats.
+/// Shared by all chats of a profile.
 pub struct Shared {
+    pub common: Arc<Common>,
     pub browser: Arc<dyn Browser>,
     pub store: Store,
     pub settings: Mutex<Settings>,
@@ -67,7 +69,7 @@ impl Shared {
     }
 
     pub fn rules(&self) -> Rules {
-        lock(&self.settings).rules.clone()
+        Rules { search_site: self.common.settings().search_site, ..lock(&self.settings).rules.clone() }
     }
 }
 
@@ -408,7 +410,7 @@ impl ChatState {
 
     fn needs(&self, action: &BrowserAction, facts: &Facts) -> Check {
         let mut check = gate::needs(action, facts, &lock(&self.gate));
-        if !lock(&self.shared.settings).browsing_on && matches!(check.level, Level::Navigate | Level::Act) {
+        if !self.shared.common.browsing_on() && matches!(check.level, Level::Navigate | Level::Act) {
             check.needs.push(Need::Never("AI browsing is turned off in Settings. You can still read the shared tabs.".into()));
         }
         check

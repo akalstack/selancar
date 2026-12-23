@@ -221,14 +221,15 @@ fn nobody() -> Result<Arc<crate::broker::ChatState>, Problem> {
         fn remove(&self, _: String) {}
     }
     let folder = std::env::temp_dir().join(format!("selancar-check-{}", crate::random_id(8)));
-    let store = crate::store::Store::open(folder.clone()).map_err(|_| Problem::new(ProblemKind::Other, "The check of the app could not be started."))?;
+    let common = Arc::new(crate::common::Common::nowhere());
+    let store = crate::store::Store::open(folder.clone(), None).map_err(|_| Problem::new(ProblemKind::Other, "The check of the app could not be started."))?;
     let _ = std::fs::remove_dir_all(folder);
     let (events, _) = tokio::sync::mpsc::unbounded_channel();
-    let connectors = crate::connectors::Hub::new(Arc::new(NoKeys), &store);
+    let connectors = crate::connectors::Hub::new(Arc::new(NoKeys), &common);
     let (news, _) = tokio::sync::mpsc::unbounded_channel();
     let clock = Arc::new(crate::routines::time::SystemClock::default());
     let routines = crate::routines::Routines::open(store.routines_file(), clock, Default::default(), news);
-    let shared = crate::broker::Shared { browser: Arc::new(NoBrowser), store, settings: Mutex::default(), events, connectors, routines };
+    let shared = crate::broker::Shared { common, browser: Arc::new(NoBrowser), store, settings: Mutex::default(), events, connectors, routines };
     let record = crate::store::Record {
         id: "check".into(),
         title: String::new(),

@@ -1,0 +1,336 @@
+import Foundation
+import SelancarAI
+import SelancarCore
+
+/// What the AI of all profiles shares: the core itself, who can answer, and the choices that hold everywhere. It knows
+/// nothing of what was done with it.
+///
+/// The core exists only while somebody uses AI. No AI program is started and nothing is looked for before the person asks
+/// something or opens the list.
+@Observable
+final class AICore {
+    let home: AICenter.Home
+    @ObservationIgnored private let ai: AISettings
+    /// What was made before profiles had AI of their own goes to this one.
+    @ObservationIgnored private let first: String
+    /// Nil in a private window, which has nothing to do again.
+    @ObservationIgnored private let hasRoutines: Bool
+    @ObservationIgnored private(set) var core: Core?
+    @ObservationIgnored private var opening: Task<Core, any Error>?
+    @ObservationIgnored private var closing: Task<Void, Never>?
+    /// The profiles that use it now. With the last one it closes.
+    @ObservationIgnored private var users: Set<ObjectIdentifier> = []
+    /// Questions without a chat, by the name the core gave them.
+    @ObservationIgnored var passing: [String: PassingChat] = [:]
+
+    /// Who can answer, in the order of the list. Remembered from the last time, so the list is there at once.
+    private(set) var sources: [AISource]
+    /// The program of each is looked at right now.
+    private(set) var looking: Set<String> = []
+    private(set) var hasLooked = false
+    @ObservationIgnored private var lookWork: Task<Void, Never>?
+    private(set) var apis: [ApiConnection] = []
+    private(set) var logins: [Login] = []
+    private(set) var settings: AiSettings?
+    @ObservationIgnored private var settingsWork: Task<Void, Never>?
+
+    init(home: AICenter.Home, ai: AISettings, first: String, hasRoutines: Bool = true) {
+        self.home = home
+        self.ai = ai
+        self.first = first
+        self.hasRoutines = hasRoutines
+        sources = home.isTemporary ? [] : Preferences.load("aiSources", [AISource]())
+    }
+
+    // MARK: On and off
+
+    func open(for user: AnyObject) async throws -> Core {
+        users.insert(ObjectIdentifier(user))
+        if let core { return core }
+        if let opening { return try await opening.value }
+        let task = Task { [home, first, before = closing] in
+            // Turned off and on again at once: the one before has to let go of the folder first.
+            await before?.value
+            let core = try await Core.open(folder: home.folder.path(percentEncoded: false), first: first, keys: home.keys)
+            try await prepare(core)
+            return core
+        }
+        opening = task
+        defer { opening = nil }
+        let core = try await task.value
+        self.core = core
+        return core
+    }
+
+    /// The last one to leave closes it.
+    func leave(_ user: AnyObject) async {
+        users.remove(ObjectIdentifier(user))
+        guard users.isEmpty else { return }
+        _ = try? await opening?.value
+        // Somebody may have come back meanwhile.
+        guard users.isEmpty, let last = core else { return await closing?.value ?? () }
+        core = nil
+        settings = nil
+        looking = []
+        let task = Task { await last.shutDown() }
+        closing = task
+        await task.value
+    }
+
+    private func opened() throws -> Core {
+        guard let core else { throw EngineError.AiIsOff }
+        return core
+    }
+
+    /// AI was turned off. Everything ends as if the person had stopped it.
+    func turnOff() async {
+        guard let core else { return }
+        // In line with the other changes, or one that began before could turn it on again.
+        let task = Task { [last = settingsWork] in
+            await last?.value
+            guard var fresh = try? await core.settings(), fresh.aiOn else { return }
+            fresh.aiOn = false
+            try? await core.changeSettings(new: fresh)
+        }
+        settingsWork = task
+        await task.value
+    }
+
+    private func take(_ ai: AIFeatures, _ settings: inout AiSettings) {
+        settings.browsingOn = ai.isOn(.browsing)
+        settings.connectorsOn = ai.isOn(.connectors)
+        settings.routinesOn = ai.isOn(.routines) && hasRoutines
+    }
+
+    private func prepare(_ core: Core) async throws {
+        var settings = try await core.settings()
+        settings.aiOn = true
+        take(ai.features, &settings)
+        settings.searchSite = AddressInput.searchURL(for: "").host()
+        try await core.changeSettings(new: settings)
+        if let api = home.api, try await core.apis().isEmpty {
+            let report = try await core.testApi(style: nil, address: api, key: nil, model: nil)
+            let models =
+                report.models.isEmpty ? [ApiModel(id: "test", canAct: true, readsPictures: true, context: 64000)] : report.models
+            let added = try await core.addApi(
+                name: "Test model", style: report.style ?? .openAi, address: api, key: nil, models: models)
+            settings.defaultAi = AiChoice(kind: .api, connection: added.id, model: models.first?.id, effort: nil, fast: false)
+            try await core.changeSettings(new: settings)
+        }
+        self.settings = settings
+        logins = try await core.logins()
+        await refreshAPIs(core)
+    }
+
+    func featuresChanged() { changeSettings { [self] in take(ai.features, &$0) } }
+
+    /// Also while AI is off: then the core opens for this alone.
+    func removeProfile(_ id: String) async throws {
+        let visit = NSObject()
+        let core = try await open(for: visit)
+        do { try await core.removeProfile(id: id) } catch {
+            await leave(visit)
+            throw error
+        }
+        await leave(visit)
+    }
+
+    // MARK: Settings
+
+    /// Each change starts from what the core has now, one after the other.
+    func changeSettings(_ body: @escaping (inout AiSettings) -> Void) {
+        guard var next = settings else { return }
+        body(&next)
+        guard next != settings else { return }
+        settings = next
+        settingsWork = Task { [last = settingsWork] in
+            await last?.value
+            guard let core, var fresh = try? await core.settings() else { return }
+            body(&fresh)
+            try? await core.changeSettings(new: fresh)
+            if self.core != nil { settings = fresh }
+        }
+    }
+
+    /// Returns once all changes so far are with the core.
+    func settle() async { await settingsWork?.value }
+
+    /// Models the person wants first in the list, by `AIList.key`.
+    var favorites: [String] = Preferences.load("favoriteModels", []) { didSet { Preferences.save(favorites, "favoriteModels") } }
+
+    /// Who answers in a new chat.
+    var defaultChoice: AiChoice? {
+        if let choice = settings?.defaultAi, let source = source(of: choice), source.isReady || !hasLooked { return choice }
+        return sources.first { $0.isReady }.map { choice(for: $0) }
+    }
+
+    func choice(for source: AISource, model: AISource.Model? = nil) -> AiChoice {
+        // An AI app has a default model of its own. An API has none.
+        let model = model ?? (source.provider == .other ? source.models.first : nil)
+        return AiChoice(kind: source.kind, connection: source.connection, model: model?.id, effort: nil, fast: false)
+    }
+
+    func source(of choice: AiChoice) -> AISource? {
+        sources.first { $0.kind == choice.kind && $0.connection == choice.connection }
+    }
+
+    func model(of choice: AiChoice) -> AISource.Model? {
+        source(of: choice)?.models.first { $0.id == choice.model }
+    }
+
+    /// "Claude · Haiku"
+    func name(of choice: AiChoice) -> String {
+        guard let source = source(of: choice) else { return AIModels.name(of: choice) }
+        let model = choice.model.map { id in source.models.first { $0.id == id }.map(source.title(of:)) ?? id }
+        if source.provider == .other { return model ?? source.name }
+        return [source.name, model].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    // MARK: Looking who is there
+
+    private static let apps: [AIProvider] = [.claude, .codex, .openCode]
+
+    /// Asks the installed AI apps. This starts each of them for a moment, so it only happens when someone needs it.
+    /// Whoever asks while it is under way waits for the same answer.
+    func look() async {
+        let task = lookWork ?? Task { await lookNow() }
+        lookWork = task
+        await task.value
+        if lookWork == task { lookWork = nil }
+    }
+
+    private func lookNow() async {
+        guard home.api == nil, let core else { return hasLooked = true }
+        let wanted = Self.apps.map { ($0, nil as Login?) } + logins.map { (AIModels.provider(of: $0.kind), $0) }
+        await withTaskGroup(of: (AIProvider, Login?, AppInfo?).self) { group in
+            for (provider, login) in wanted {
+                let id = provider.rawValue + (login.map { ":\($0.id)" } ?? "")
+                guard looking.insert(id).inserted else { continue }
+                group.addTask { (provider, login, try? await core.app(kind: AIModels.kind(of: provider), login: login?.id)) }
+            }
+            for await (provider, login, info) in group { take(info, provider, login) }
+        }
+        await refreshAPIs(core)
+        hasLooked = true
+    }
+
+    private func take(_ info: AppInfo?, _ provider: AIProvider, _ login: Login?) {
+        looking.remove(provider.rawValue + (login.map { ":\($0.id)" } ?? ""))
+        var source = AISource(provider: provider, connection: login?.id, name: login?.name ?? provider.title)
+        if let info {
+            source.version = info.version
+            source.isReady = info.ready
+            source.problem = info.ready ? nil : info.problem?.text ?? "Not ready"
+            source.models = info.models.map {
+                AISource.Model(
+                    id: $0.id, name: $0.name, efforts: $0.efforts, fast: $0.fast, readsPictures: $0.readsPictures,
+                    canAct: $0.canAct)
+            }
+            source.take(info.usage)
+        } else {
+            source.problem = "Could not be checked"
+        }
+        put(source)
+    }
+
+    /// How much of a plan is used, as the last answer said.
+    func take(_ usage: PlanUsage, for choice: AiChoice) {
+        guard var source = source(of: choice) else { return }
+        source.take(usage)
+        put(source)
+    }
+
+    private func put(_ source: AISource) {
+        if let index = sources.firstIndex(where: { $0.id == source.id }) {
+            if sources[index] != source { sources[index] = source }
+        } else {
+            sources.append(source)
+        }
+        sort()
+    }
+
+    private func sort() {
+        let order = Self.apps + [.other, .demo]
+        let sorted = sources.enumerated().sorted {
+            let (a, b) = (order.firstIndex(of: $0.element.provider)!, order.firstIndex(of: $1.element.provider)!)
+            return a != b ? a < b : $0.offset < $1.offset
+        }.map(\.element)
+        if sorted != sources { sources = sorted }
+        if !home.isTemporary { Preferences.save(sources, "aiSources") }
+    }
+
+    // MARK: Models that were added
+
+    private func refreshAPIs(_ core: Core) async {
+        apis = (try? await core.apis()) ?? []
+        sources.removeAll { source in source.provider == .other && !apis.contains { $0.id == source.connection } }
+        for api in apis {
+            var source = AISource(provider: .other, connection: api.id, name: api.name, isReady: !api.models.isEmpty)
+            source.place = Self.place(of: api.address)
+            source.problem = api.models.isEmpty ? "It has no model yet" : nil
+            source.models = api.models.map {
+                AISource.Model(id: $0.id, name: $0.id, readsPictures: $0.readsPictures ?? false, canAct: $0.canAct ?? true)
+            }
+            put(source)
+        }
+        sort()
+    }
+
+    static func place(of address: String) -> String {
+        guard let host = URL(string: address)?.host()?.lowercased() else { return address }
+        if host == "localhost" || host.hasPrefix("127.") || host == "::1" { return "On this Mac" }
+        let isNear =
+            !host.contains(".") || host.hasSuffix(".local") || host.hasPrefix("192.168.") || host.hasPrefix("10.")
+            || host.range(of: #"^172\.(1[6-9]|2\d|3[01])\."#, options: .regularExpression) != nil
+        return isNear ? "On your network" : host
+    }
+
+    func localApps() async -> [LocalApp] {
+        guard let core else { return [] }
+        return (try? await core.findLocalApps()) ?? []
+    }
+
+    func testAPI(address: String, key: String?) async throws -> TestReport {
+        try await opened().testApi(style: nil, address: address, key: key, model: nil)
+    }
+
+    func addAPI(name: String, report: TestReport, address: String, key: String?) async throws {
+        let core = try opened()
+        _ = try await core.addApi(name: name, style: report.style ?? .openAi, address: address, key: key, models: report.models)
+        await refreshAPIs(core)
+    }
+
+    func removeAPI(_ id: String) async {
+        guard let core else { return }
+        try? await core.removeApi(id: id)
+        await refreshAPIs(core)
+        if settings?.defaultAi?.connection == id { changeSettings { $0.defaultAi = nil } }
+    }
+
+    func addLogin(_ provider: AIProvider, name: String, folder: URL) async throws {
+        let core = try opened()
+        _ = try await core.addLogin(kind: AIModels.kind(of: provider), name: name, folder: folder.path(percentEncoded: false))
+        logins = try await core.logins()
+        await look()
+    }
+
+    func removeLogin(_ id: String) async {
+        guard let core else { return }
+        try? await core.removeLogin(id: id)
+        logins = (try? await core.logins()) ?? []
+        sources.removeAll { $0.connection == id }
+        sort()
+    }
+}
+
+extension AISource {
+    fileprivate mutating func take(_ usage: PlanUsage?) {
+        self.usage =
+            usage?.windows.map {
+                Usage(
+                    name: $0.name, percent: $0.usedPercent,
+                    resetsAt: $0.resetsAt.map { Date(timeIntervalSince1970: TimeInterval($0)) })
+            } ?? []
+        isUsedUp = usage?.limitReached ?? false
+    }
+}

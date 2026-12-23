@@ -25,7 +25,11 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 use tokio::sync::{Notify, mpsc};
 
+mod core;
 mod routines;
+
+use core::House;
+pub use core::{AiSettings, Core, ProfileRules};
 
 /// Where API keys live. On the Mac the app answers from the Keychain.
 #[uniffi::export(with_foreign)]
@@ -79,23 +83,6 @@ impl From<Problem> for EngineError {
 
 type Result<T, E = EngineError> = std::result::Result<T, E>;
 
-/// The choices in Settings that the core keeps.
-#[derive(Debug, Clone, PartialEq, uniffi::Record)]
-pub struct AiSettings {
-    pub ai_on: bool,
-    pub browsing_on: bool,
-    pub connectors_on: bool,
-    #[uniffi(default = true)]
-    pub routines_on: bool,
-    pub default_ai: Option<AiChoice>,
-    /// Full access is not here, because it can only be given to one task.
-    pub default_mode: Mode,
-    pub always_allowed_sites: Vec<String>,
-    pub history_allowed: bool,
-    /// The site of the person's search engine, such as "google.com".
-    pub search_site: Option<String>,
-}
-
 /// A file or some text to add to a message.
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
 pub enum NewAttachment {
@@ -129,33 +116,19 @@ struct Session {
     ended: Notify,
 }
 
+/// The AI of one profile. It knows no other one.
 #[derive(uniffi::Object)]
 pub struct Engine {
     inner: Arc<Inner>,
-    _runtime: Runtime,
-}
-
-/// The core's threads. Dropping them never waits, because the app may do that on any thread.
-struct Runtime(Option<tokio::runtime::Runtime>);
-
-impl Drop for Runtime {
-    fn drop(&mut self) {
-        if let Some(runtime) = self.0.take() {
-            runtime.shutdown_background();
-        }
-    }
+    core: Arc<Core>,
 }
 
 struct Inner {
     shared: Arc<Shared>,
-    keys: Arc<dyn KeyStorage>,
+    house: Arc<House>,
     sessions: Mutex<HashMap<String, Arc<Session>>>,
     handle: tokio::runtime::Handle,
     me: Weak<Inner>,
-    /// Programs the person or a test chose instead of the found ones.
-    programs: Mutex<HashMap<AiKind, PathBuf>>,
-    /// Sessions in OpenCode from before this start.
-    stale: tokio::sync::Mutex<Vec<Leftover>>,
     /// Sign-ins of connectors that wait for the person.
     sign_ins: Mutex<HashMap<String, (Stop, Option<oauth::Waiting>)>>,
 }
@@ -190,7 +163,15 @@ impl Engine {
         lock(&self.inner.sessions).get(chat).cloned()
     }
 
-    /// With a clock of its own, for tests.
+    pub fn core(&self) -> &Arc<Core> {
+        &self.core
+    }
+
+    /// The first profile of a folder, for tests.
+    pub async fn open(folder: String, browser: Arc<dyn Browser>, listener: Arc<dyn ChatListener>, keys: Arc<dyn KeyStorage>) -> Result<Arc<Self>> {
+        Self::open_at(folder, browser, listener, keys, Arc::new(SystemClock::default()), Pace::default()).await
+    }
+
     pub async fn open_at(
         folder: String,
         browser: Arc<dyn Browser>,
@@ -199,58 +180,19 @@ impl Engine {
         clock: Arc<dyn Clock>,
         pace: Pace,
     ) -> Result<Arc<Self>> {
-        let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).max_blocking_threads(8).thread_name("selancar-ai").enable_all().build()?;
-        let handle = runtime.handle().clone();
-        let runtime = Runtime(Some(runtime));
-        let opened = handle.spawn_blocking(move || Store::open(folder.into()).map(|s| (s.settings(), s))).await;
-        let (settings, store) = opened.map_err(|_| EngineError::CouldNotSave { reason: "the folder could not be opened".into() })??;
-        let (events, received) = mpsc::unbounded_channel();
-        handle.spawn(deliver(received, listener.clone()));
-        let (news, heard) = mpsc::unbounded_channel();
-        handle.spawn(deliver_news(heard, listener));
-        let routines = Routines::open(store.routines_file(), clock, pace, news);
-        let stale = tokio::sync::Mutex::new(settings.leftovers.clone());
-        let connectors = Hub::new(keys.clone(), &store);
-        let shared = Arc::new(Shared { browser, store, settings: Mutex::new(settings), events, connectors, routines });
-        let inner = Arc::new_cyclic(|me| Inner {
-            shared,
-            keys,
-            sessions: Mutex::default(),
-            handle,
-            me: me.clone(),
-            programs: Mutex::default(),
-            stale,
-            sign_ins: Mutex::default(),
-        });
-        let start = inner.clone();
-        let _ = inner.handle.spawn_blocking(move || start.recover_runs()).await;
-        inner.handle.spawn(Inner::keep_time(Arc::downgrade(&inner), inner.shared.clone()));
-        Ok(Arc::new(Self { inner, _runtime: runtime }))
-    }
-
-    /// Uses this program instead of looking for one.
-    pub fn use_program(&self, kind: AiKind, program: PathBuf) {
-        lock(&self.inner.programs).insert(kind, program);
+        Core::open_at(folder, "first".into(), keys, clock, pace).await?.profile("first".into(), browser, listener).await
     }
 }
 
 #[uniffi::export]
 impl Engine {
-    /// Opens the chats and settings in `folder`. Starts no AI and looks for none.
-    #[uniffi::constructor]
-    pub async fn open(folder: String, browser: Arc<dyn Browser>, listener: Arc<dyn ChatListener>, keys: Arc<dyn KeyStorage>) -> Result<Arc<Self>> {
-        Self::open_at(folder, browser, listener, keys, Arc::new(SystemClock::default()), Pace::default()).await
-    }
-
     // Chats
 
     /// Nil for the AI and mode from Settings.
     pub async fn new_chat(&self, ai: Option<AiChoice>, mode: Option<Mode>) -> Result<String> {
         self.on_disk(move |inner| {
-            let settings = lock(&inner.shared.settings).clone();
-            if !settings.ai_on {
-                return Err(EngineError::AiIsOff);
-            }
+            inner.must_be_on()?;
+            let settings = inner.shared.common.settings();
             let record = Record {
                 id: random_id(20),
                 title: String::new(),
@@ -474,7 +416,7 @@ impl Engine {
         self.on_disk(move |inner| {
             let session = inner.session(&chat)?;
             let record = lock(&session.state.record);
-            let settings = lock(&inner.shared.settings);
+            let settings = inner.shared.common.settings();
             let local = |ai: &AiChoice| {
                 ai.kind == AiKind::Api
                     && settings
@@ -580,107 +522,6 @@ impl Engine {
         .await
     }
 
-    // The list of AIs
-
-    /// Looks at one installed app: version, login, models, plan, and whether its own tools are off. Takes a
-    /// few seconds the first time and costs nothing of the plan.
-    pub async fn app(&self, kind: AiKind, login: Option<String>) -> Result<AppInfo> {
-        let inner = self.inner.clone();
-        self.on_core(async move {
-            inner.must_be_on()?;
-            let login = match login {
-                Some(id) => Some(inner.login(&id).ok_or_else(|| Problem::new(ProblemKind::NotSignedIn, "This login was removed."))?).map(|l| (l.id, l.folder)),
-                None => None,
-            };
-            let program = lock(&inner.programs).get(&kind).cloned();
-            let store = &inner.shared.store;
-            Ok(apps::look_at(kind, program, login, &store.empty_dir(), &store.cache_file()).await)
-        })
-        .await
-    }
-
-    /// Apps such as Ollama and LM Studio that run right now.
-    pub async fn find_local_apps(&self) -> Result<Vec<LocalApp>> {
-        let inner = self.inner.clone();
-        self.on_core(async move {
-            inner.must_be_on()?;
-            Ok(discover::find_local_apps().await)
-        })
-        .await
-    }
-
-    /// The Test button. `style` is nil when the person does not know it.
-    pub async fn test_api(&self, style: Option<ApiStyle>, address: String, key: Option<String>, model: Option<String>) -> Result<TestReport> {
-        let inner = self.inner.clone();
-        self.on_core(async move {
-            inner.must_be_on()?;
-            let mut last = None;
-            for style in style.map_or(vec![ApiStyle::Ollama, ApiStyle::OpenAi, ApiStyle::Anthropic], |s| vec![s]) {
-                let endpoint = Endpoint::new(style, &address, key.clone())?;
-                let report = discover::test(&endpoint, model.as_deref()).await;
-                if report.problem.is_none() {
-                    return Ok(report.with(style));
-                }
-                last = Some(report.with(style));
-            }
-            Ok(last.expect("at least one style was tried"))
-        })
-        .await
-    }
-
-    /// Saves a connection. The key goes to the key storage and nowhere else.
-    pub async fn add_api(&self, name: String, style: ApiStyle, address: String, key: Option<String>, models: Vec<ApiModel>) -> Result<ApiConnection> {
-        self.on_disk(move |inner| {
-            let address = api_address(&address)?.to_string();
-            let key = key.map(|k| k.trim().to_owned()).filter(|k| !k.is_empty());
-            let api = ApiConnection { id: random_id(12), name, style, address, has_key: key.is_some(), models };
-            if let Some(key) = key
-                && !inner.keys.write(api.id.clone(), key)
-            {
-                return Err(EngineError::CouldNotSave { reason: "the key could not be kept safely".into() });
-            }
-            inner.shared.change_settings(|s| s.apis.push(api.clone()));
-            Ok(api)
-        })
-        .await
-    }
-
-    pub async fn remove_api(&self, id: String) -> Result<()> {
-        self.on_disk(move |inner| {
-            inner.keys.remove(id.clone());
-            inner.shared.change_settings(|s| s.apis.retain(|a| a.id != id));
-            Ok(())
-        })
-        .await
-    }
-
-    pub async fn apis(&self) -> Result<Vec<ApiConnection>> {
-        self.on_disk(|inner| Ok(lock(&inner.shared.settings).apis.clone())).await
-    }
-
-    /// Adds another login of an app. `folder` is where that app keeps it, and the person signs in there
-    /// with the app itself.
-    pub async fn add_login(&self, kind: AiKind, name: String, folder: String) -> Result<Login> {
-        self.on_disk(move |inner| {
-            let login = Login { id: random_id(12), kind, name, folder };
-            inner.shared.change_settings(|s| s.logins.push(login.clone()));
-            Ok(login)
-        })
-        .await
-    }
-
-    pub async fn remove_login(&self, id: String) -> Result<()> {
-        self.on_disk(move |inner| {
-            inner.shared.change_settings(|s| s.logins.retain(|l| l.id != id));
-            Ok(())
-        })
-        .await
-    }
-
-    pub async fn logins(&self) -> Result<Vec<Login>> {
-        self.on_disk(|inner| Ok(lock(&inner.shared.settings).logins.clone())).await
-    }
-
     // Connectors
 
     /// Understands what the person typed or pasted: an address, a command, or the text guides give for other
@@ -694,7 +535,9 @@ impl Engine {
         self.on_disk(move |inner| {
             let taken: Vec<String> = lock(&inner.shared.settings).connectors.iter().map(|c| c.name.clone()).collect();
             let (connector, secrets) = connectors::split(new, random_id(12), &taken).map_err(other)?;
-            if secrets != Default::default() && !inner.keys.write(connectors::key_name(&connector.id), serde_json::to_string(&secrets).unwrap_or_default()) {
+            if secrets != Default::default()
+                && !inner.house.keys.write(connectors::key_name(&connector.id), serde_json::to_string(&secrets).unwrap_or_default())
+            {
                 return Err(EngineError::CouldNotSave { reason: "the key could not be kept safely".into() });
             }
             inner.shared.change_settings(|s| s.connectors.push(connector.clone()));
@@ -826,74 +669,34 @@ impl Engine {
         format!("http://127.0.0.1:{}/callback", oauth::FIXED_PORT)
     }
 
-    // Settings
-
-    pub async fn settings(&self) -> Result<AiSettings> {
-        self.on_disk(|inner| {
-            let s = lock(&inner.shared.settings).clone();
-            Ok(AiSettings {
-                ai_on: s.ai_on,
-                browsing_on: s.browsing_on,
-                connectors_on: s.connectors_on,
-                routines_on: s.routines_on,
-                default_ai: s.default_ai,
-                default_mode: s.default_mode,
-                always_allowed_sites: s.rules.always_sites.into_iter().collect(),
-                history_allowed: s.rules.history_allowed,
-                search_site: s.rules.search_site,
-            })
-        })
-        .await
-    }
-
-    /// Turning AI off stops every task and ends every AI app.
-    pub async fn change_settings(&self, new: AiSettings) -> Result<()> {
-        let inner = self.inner.clone();
-        self.on_core(async move {
-            let on = new.ai_on;
-            let (connectors_on, routines_on) = (new.connectors_on, new.routines_on);
-            inner.shared.change_settings(|s| {
-                (s.ai_on, s.browsing_on, s.default_ai, s.default_mode) = (new.ai_on, new.browsing_on, new.default_ai, new.default_mode);
-                s.connectors_on = new.connectors_on;
-                s.routines_on = new.routines_on;
-                // Sites can be taken away here. Adding one only happens on a card.
-                s.rules.always_sites.retain(|site| new.always_allowed_sites.contains(site));
-                s.rules.history_allowed &= new.history_allowed;
-                s.rules.search_site = new.search_site;
-            });
-            if !on {
-                inner.close_all().await;
-            } else {
-                if !connectors_on {
-                    inner.shared.connectors.close(None).await;
-                }
-                if !routines_on {
-                    inner.stop_routines().await;
-                }
-            }
-            inner.shared.routines.wake.notify_one();
-            Ok(())
-        })
-        .await
-    }
-
-    /// Before Selancar quits: stops every task, ends every AI app and saves.
+    /// Ends this profile alone: stops every task, ends every AI app and saves. `Core::shut_down` ends all.
     pub async fn shut_down(&self) {
         let inner = self.inner.clone();
         let _ = self
             .on_core(async move {
-                inner.shared.routines.quitting.store(true, Ordering::SeqCst);
-                inner.close_all().await;
+                inner.end().await;
                 Ok(())
             })
             .await;
     }
-}
 
-impl TestReport {
-    fn with(mut self, style: ApiStyle) -> Self {
-        self.style = Some(style);
-        self
+    // What the person allowed for good
+
+    pub async fn rules(&self) -> Result<ProfileRules> {
+        let rules = lock(&self.inner.shared.settings).rules.clone();
+        Ok(ProfileRules { always_allowed_sites: rules.always_sites.into_iter().collect(), history_allowed: rules.history_allowed })
+    }
+
+    /// Something can only be taken away here. Adding it happens on a card.
+    pub async fn change_rules(&self, new: ProfileRules) -> Result<()> {
+        self.on_disk(move |inner| {
+            inner.shared.change_settings(|s| {
+                s.rules.always_sites.retain(|site| new.always_allowed_sites.contains(site));
+                s.rules.history_allowed &= new.history_allowed;
+            });
+            Ok(())
+        })
+        .await
     }
 }
 
@@ -943,13 +746,15 @@ fn message(author: Author, text: Option<String>, attachments: Vec<Attachment>, a
 }
 
 impl Inner {
+    /// An engine that has ended starts nothing either.
     fn must_be_on(&self) -> Result<()> {
-        if lock(&self.shared.settings).ai_on { Ok(()) } else { Err(EngineError::AiIsOff) }
+        let has_ended = self.shared.routines.quitting.load(Ordering::SeqCst);
+        if self.shared.common.settings().ai_on && !has_ended { Ok(()) } else { Err(EngineError::AiIsOff) }
     }
 
     fn connectors_must_be_on(&self) -> Result<()> {
         self.must_be_on()?;
-        if lock(&self.shared.settings).connectors_on { Ok(()) } else { Err(other("Connectors are turned off in Settings.")) }
+        if self.shared.common.settings().connectors_on { Ok(()) } else { Err(other("Connectors are turned off in Settings.")) }
     }
 
     fn connector(&self, id: &str) -> Result<Connector> {
@@ -957,7 +762,7 @@ impl Inner {
     }
 
     fn login(&self, id: &str) -> Option<Login> {
-        lock(&self.shared.settings).logins.iter().find(|l| l.id == id).cloned()
+        self.shared.common.settings().logins.iter().find(|l| l.id == id).cloned()
     }
 
     fn add(&self, record: Record) -> Arc<Session> {
@@ -1155,10 +960,10 @@ impl Inner {
     /// Makes the connection to an AI. An app is only used after the check of its tools.
     async fn backend(&self, ai: &AiChoice) -> std::result::Result<Box<dyn Backend>, Problem> {
         if ai.kind == AiKind::Api {
-            let api = lock(&self.shared.settings).apis.iter().find(|a| Some(&a.id) == ai.connection.as_ref()).cloned();
+            let api = self.shared.common.settings().apis.iter().find(|a| Some(&a.id) == ai.connection.as_ref()).cloned();
             let api = api.ok_or_else(|| Problem::new(ProblemKind::ModelMissing, "This connection was removed. Choose another AI."))?;
             let key = if api.has_key {
-                let (keys, id) = (self.keys.clone(), api.id.clone());
+                let (keys, id) = (self.house.keys.clone(), api.id.clone());
                 let key = tokio::task::spawn_blocking(move || keys.read(id)).await.ok().flatten();
                 Some(key.ok_or_else(|| {
                     Problem::new(ProblemKind::KeyRefused, format!("The key for {} is not in the Keychain. Enter it again in Settings.", api.name))
@@ -1175,12 +980,12 @@ impl Inner {
             Some(id) => Some(self.login(id).ok_or_else(|| Problem::new(ProblemKind::NotSignedIn, "This login was removed. Choose another one."))?.folder),
             None => None,
         };
-        let chosen = lock(&self.programs).get(&ai.kind).cloned();
+        let chosen = lock(&self.house.programs).get(&ai.kind).cloned();
         let program = chosen
             .or_else(|| process::find_program(apps::program_name(ai.kind)?))
             .ok_or_else(|| Problem::new(ProblemKind::NotInstalled, format!("{name} is not installed.")))?;
-        let launch = Launch { program, login, folder: self.shared.store.empty_dir() };
-        probe::prove(ai.kind, &launch, &self.shared.store.cache_file()).await?;
+        let launch = Launch { program, login, folder: self.shared.common.empty_dir() };
+        probe::prove(ai.kind, &launch, &self.shared.common.cache_file()).await?;
         Ok(match ai.kind {
             AiKind::ClaudeCode => Box::new(Claude::new(launch)),
             AiKind::Codex => Box::new(Codex::new(launch)),
@@ -1193,28 +998,28 @@ impl Inner {
 
     /// Chats that stayed inside OpenCode because Selancar ended suddenly.
     async fn remove_leftovers(&self, launch: &Launch) {
-        let mut stale = self.stale.lock().await;
+        let mut stale = self.house.stale.lock().await;
         if stale.is_empty() {
             return;
         }
         let left = apps::opencode::clean_up(&launch.program, &launch.folder, &stale).await;
         let gone: Vec<_> = stale.drain(..).filter(|l| !left.contains(l)).collect();
-        self.shared.change_settings(|s| s.leftovers.retain(|l| !gone.contains(l)));
+        self.shared.common.change(|s| s.leftovers.retain(|l| !gone.contains(l)));
         *stale = left;
     }
 
     /// The same when a chat is deleted, since it may be one of them. OpenCode is only started if there are any.
     async fn remove_leftovers_now(&self) {
-        if self.must_be_on().is_err() || self.stale.lock().await.is_empty() {
+        if self.must_be_on().is_err() || self.house.stale.lock().await.is_empty() {
             return;
         }
         if let Some(program) = self.program(AiKind::OpenCode) {
-            self.remove_leftovers(&Launch { program, login: None, folder: self.shared.store.empty_dir() }).await;
+            self.remove_leftovers(&Launch { program, login: None, folder: self.shared.common.empty_dir() }).await;
         }
     }
 
     fn program(&self, kind: AiKind) -> Option<PathBuf> {
-        let chosen = lock(&self.programs).get(&kind).cloned();
+        let chosen = lock(&self.house.programs).get(&kind).cloned();
         chosen.or_else(|| process::find_program(apps::program_name(kind)?))
     }
 
@@ -1279,7 +1084,7 @@ impl Inner {
         let mut waiting: Vec<Outgoing> = unsent.into_iter().map(|text| Outgoing { text, attachments: vec![], only_sites: vec![] }).collect();
         waiting.extend(lock(&state.waiting).drain(..));
         if !waiting.is_empty() {
-            if ending == Ending::Done && lock(&self.shared.settings).ai_on {
+            if ending == Ending::Done && self.shared.common.settings().ai_on {
                 let next = waiting.remove(0);
                 lock(&state.waiting).extend(waiting);
                 let _ = self.start(session, next, None);
@@ -1327,6 +1132,13 @@ impl Inner {
         if let Some((_, mut backend)) = session.backend.lock().await.take() {
             backend.close().await;
         }
+    }
+
+    /// Nothing starts any more, and what runs ends. The next start finds out what became of it.
+    async fn end(&self) {
+        self.shared.routines.quitting.store(true, Ordering::SeqCst);
+        self.close_all().await;
+        self.shared.routines.wake.notify_one();
     }
 
     async fn close_all(&self) {

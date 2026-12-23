@@ -51,7 +51,7 @@ final class TabModel {
     /// AI opened the page while the person was busy in the chat, so it stayed behind it.
     var isPageWaiting = false
     var isPanelOpen = false
-    let input = InputModel()
+    let input: InputModel
     /// The page gave its memory back. How much that was, when the engine knows.
     fileprivate(set) var saved: Int?
     /// A picture of the page is waiting for it to come back.
@@ -59,8 +59,9 @@ final class TabModel {
     /// Its place is in the list, but its page is not in memory.
     var isAsleep: Bool { page?.isAsleep ?? true && place.view == .page }
 
-    init(id: TabID, place: TabPlace, page: PageModel? = nil) {
+    init(id: TabID, place: TabPlace, page: PageModel? = nil, input: InputModel = InputModel()) {
         self.id = id
+        self.input = input
         self.place = place
         self.page = page
     }
@@ -122,6 +123,8 @@ final class BrowserStore {
     /// Another tab came into view, or the one in view has a different page.
     @ObservationIgnored var viewChanged: () -> Void = {}
     @ObservationIgnored var didClose: (TabID) -> Void = { _ in }
+    /// It went to another window, and is not closed.
+    @ObservationIgnored var didGiveAway: (TabID) -> Void = { _ in }
     /// Anything that the next start should know.
     @ObservationIgnored var didChange: () -> Void = {}
     /// A site wants something. The window asks the person.
@@ -265,9 +268,6 @@ final class BrowserStore {
         didLoad(url, in: id)
     }
 
-    /// A page that belongs to no tab and that nobody sees.
-    func makeHiddenPage() -> any PageEngine { engine.makePage() }
-
     /// Some page that is open.
     var anyPage: (any PageEngine)? { (activePage ?? models.values.lazy.compactMap(\.page).first)?.engine }
 
@@ -351,7 +351,8 @@ final class BrowserStore {
 
     // MARK: Other windows
 
-    /// Tabs on their way to another window. Their pages stay alive, so a video plays on and typed text stays.
+    /// Tabs on their way to another window. Their pages stay alive, so a video plays on and typed text stays. So does their
+    /// chat, with what waits in its input.
     struct Moving {
         fileprivate var tabs: [BrowserTab] = []
         fileprivate var split: SplitLayout?
@@ -378,7 +379,7 @@ final class BrowserStore {
                 models[next] = TabModel(id: next, place: .newTab)
             }
         }
-        ids.forEach(didClose)
+        ids.forEach(didGiveAway)
         selection.keep(Set(tabs.tabs.map(\.id)), in: outline)
         if tabs.activeID != before { didChangeView() }
         refreshSuggestion()
@@ -386,12 +387,16 @@ final class BrowserStore {
     }
 
     /// The first one comes into view.
-    func take(_ moving: Moving) {
+    /// - Parameter activates: Otherwise they come in behind, at the end of the list.
+    func take(_ moving: Moving, activates: Bool = true) {
+        let before = tabs.activeID
         change(.neighbors, from: .keyboard, glides: false) {
-            tabs.take(moving.tabs, split: moving.split)
+            tabs.take(moving.tabs, split: moving.split, activates: activates)
             for (id, old) in moving.models {
-                // Its chat stays behind.
-                let model = TabModel(id: id, place: .page, page: old.page)
+                // A new one, so that nothing of the old window holds on to the page.
+                let model = TabModel(id: id, place: old.place, page: old.page, input: old.input)
+                model.input.sharedTabs.removeAll { tabs[$0] == nil }
+                model.isPanelOpen = old.isPanelOpen
                 model.saved = old.saved
                 model.hasPicture = old.hasPicture
                 old.page = nil
@@ -403,7 +408,7 @@ final class BrowserStore {
         }
         states.merge(moving.states) { $1 }
         downloads.merge(moving.downloads) { $1 }
-        didChangeView()
+        if tabs.activeID != before { didChangeView() }
         refreshSuggestion()
     }
 

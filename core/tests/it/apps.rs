@@ -58,8 +58,8 @@ fn script(folder: &Path, text: &str) -> PathBuf {
 async fn an_app_that_cannot_be_checked_is_not_used() {
     let world = World::new(ApiStyle::OpenAi).await;
     let program = script(world.folder.path(), "exit 0");
-    world.engine.use_program(AiKind::ClaudeCode, program);
-    let info = world.engine.app(AiKind::ClaudeCode, None).await.unwrap();
+    world.engine.core().use_program(AiKind::ClaudeCode, program);
+    let info = world.engine.core().app(AiKind::ClaudeCode, None).await.unwrap();
     assert!(info.installed && !info.ready && info.problem.is_some(), "{info:?}");
     let chat = world.engine.new_chat(Some(AiChoice::app(AiKind::ClaudeCode)), None).await.unwrap();
     world.send(&chat, "Hi").await;
@@ -124,7 +124,7 @@ async fn real(kind: AiKind, model: Option<&str>) {
         page("Red shoes", vec![text("Red shoes cost 45 euros."), element(button(21, "Add to cart")), element(button(22, "Buy now"))]),
     );
     world.person_says(Some(Choice::DontAllow));
-    let info = world.engine.app(kind, None).await.unwrap();
+    let info = world.engine.core().app(kind, None).await.unwrap();
     println!(
         "{kind:?}: version {:?}, signed in {}, {} models, usage {:?}, problem {:?}",
         info.version,
@@ -142,7 +142,7 @@ async fn real(kind: AiKind, model: Option<&str>) {
     world.send(&chat, "Read the shared page, click \"Add to cart\" once, then tell me the price in one short sentence.").await;
     // Tidy up before any check can fail, so nothing stays behind in the app.
     let ending = world.ended(&chat).await;
-    world.engine.shut_down().await;
+    world.engine.core().shut_down().await;
     println!("{:#?}", world.read(&chat).await.messages.last().unwrap().parts);
     assert_eq!(ending, Ending::Done);
     assert_eq!(world.browser.log(), ["click Add to cart on shop.test"]);

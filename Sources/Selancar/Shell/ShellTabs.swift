@@ -5,7 +5,7 @@ import SwiftUI
 /// A short message at the bottom of the window. It goes away by itself.
 struct Notice: Identifiable {
     let id = UUID()
-    let text: String
+    var text: String
     /// One of the same kind changes its words in place instead of coming again.
     var kind: String?
     /// In seconds. Usually a little longer when there is something to press.

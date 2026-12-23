@@ -8,7 +8,6 @@ use super::mcp::ToolServer;
 use super::process::{self, Running};
 use super::{Launch, ModelInfo, SERVER};
 use crate::backend::*;
-use crate::broker::lock;
 use crate::chat::*;
 use crate::store::Leftover;
 use crate::tools;
@@ -227,7 +226,7 @@ impl OpenCode {
         if run.connection.delete(&run.session).await
             && let Some(chat) = &self.chat
         {
-            chat.shared.change_settings(|s| s.leftovers.retain(|l| l.session != run.session));
+            chat.shared.common.change(|s| s.leftovers.retain(|l| l.session != run.session));
         }
         run.connection.end().await;
     }
@@ -290,7 +289,7 @@ impl Backend for OpenCode {
             connection.tools_ready().await?;
             let events = connection.events().await?;
             let session = connection.session(model, input.ai.effort.as_deref()).await?;
-            work.chat.shared.change_settings(|s| s.leftovers.push(Leftover { login: self.launch.login.clone(), session: session.clone() }));
+            work.chat.shared.common.change(|s| s.leftovers.push(Leftover { login: self.launch.login.clone(), session: session.clone() }));
             text = with_history(work, &text, 60_000);
             self.run = Some(Run { connection, server, session, events });
         }
@@ -407,5 +406,5 @@ fn model(value: &Value) -> Option<ModelInfo> {
 
 /// Leftovers of a login, for tests and the settings page.
 pub fn leftovers(shared: &crate::broker::Shared) -> usize {
-    lock(&shared.settings).leftovers.len()
+    shared.common.settings().leftovers.len()
 }
