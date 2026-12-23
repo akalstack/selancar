@@ -385,6 +385,17 @@ enum Rehearsal {
         case "shot", "shotSettings":
             let window = name == "shot" ? window : front(of: window) ?? window
             await shoot(window.windowNumber, value)
+        // One picture for each browser window: "/tmp/two" becomes /tmp/two-1.png and so on.
+        case "shotWindows":
+            for (index, open) in (shell.windows?.windows ?? []).enumerated() {
+                await shoot(open.window.windowNumber, "\(value)-\(index + 1).png")
+            }
+        // The handles of all edges at once, as if a pointer were on each.
+        case "handles":
+            let stage = window.stage
+            for handle in [stage.sidebarEdge.line, stage.panelEdge?.line].compactMap({ $0 }) + stage.pages.dividers.map(\.line) {
+                handle.alphaValue = 1
+            }
         case "models":
             for row in shell.picker.models { print(row.id, row.source?.models.count ?? 0, row.kind) }
         case "print":
