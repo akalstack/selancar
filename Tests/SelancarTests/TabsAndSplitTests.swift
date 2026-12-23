@@ -50,6 +50,39 @@ extension AppTests {
             #expect(store.tabs.activeID == ids[2] && stage.pages.split?.panes.count == 2)
         }
 
+        /// Also in the pages beside the active one, several at once, and when the theme changes meanwhile.
+        @Test func `a page that could not load lies on its own background, and comes back when it loads`() async throws {
+            let ids = open(3)
+            shell.openSideBySide(ids, from: .keyboard)
+            let area = stage.layout.page
+            let frames = try #require(stage.pages.split?.frames(in: area))
+            let pages = try ids.map { try #require(store.models[$0]?.page?.engine as? BlankPage) }
+            // As a web page that has drawn nothing yet: white in every theme.
+            for page in pages {
+                page.view.wantsLayer = true
+                page.view.layer?.backgroundColor = .white
+            }
+            for page in pages { page.fail(.couldNotLoad(page.state.url, reason: "No connection.")) }
+            try await until("all pages to say so") { ids.allSatisfy { store.models[$0]?.page?.failure != nil } }
+            for look in [Appearance.dark, .light, .dark] {
+                window.appearance = NSAppearance(named: look == .dark ? .darkAqua : .aqua)
+                await window.rest()
+                let picture = try #require(stage.bitmapImageRepForCachingDisplay(in: stage.bounds))
+                stage.cacheDisplay(in: stage.bounds, to: picture)
+                let scale = CGFloat(picture.pixelsWide) / stage.bounds.width
+                for (id, page) in zip(ids, pages) {
+                    let frame = try #require(frames[id])
+                    let color = try #require(
+                        picture.colorAt(x: Int((frame.minX + 20) * scale), y: Int((frame.maxY - 30) * scale))?.usingColorSpace(
+                            .sRGB))
+                    #expect(look == .dark ? color.brightnessComponent < 0.3 : color.brightnessComponent > 0.8, "\(look) \(color)")
+                    #expect(page.view.isHiddenOrHasHiddenAncestor, "nothing below it can be clicked or read")
+                }
+            }
+            for page in pages { page.fail(nil) }
+            try await until("the pages") { pages.allSatisfy { !$0.view.isHiddenOrHasHiddenAncestor } }
+        }
+
         /// Straight to the handle below the first press: a window that is not in front keeps the first click for itself.
         private func drag(from start: CGPoint, through points: [CGPoint], meanwhile check: () -> Void = {}) throws {
             let view = try #require(stage.hitTest(stage.superview!.convert(inWindow(start), from: nil)) as? PaneHandle)

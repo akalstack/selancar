@@ -252,6 +252,11 @@ final class BlankPage: PageEngine {
         state.title = "Blank"
         delegate?.pageDidChange(self)
     }
+    /// Nil when it loads again.
+    func fail(_ failure: PageState.Failure?) {
+        state.failure = failure
+        delegate?.pageDidChange(self)
+    }
     func rename(_ title: String) {
         state.title = title
         delegate?.pageDidChange(self)

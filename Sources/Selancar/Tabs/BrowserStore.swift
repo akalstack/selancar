@@ -205,6 +205,12 @@ final class BrowserStore {
         if let last, last !== window { engine.detach(from: last) }
     }
 
+    /// The active tab, and the ones beside it in a split view.
+    private func isInView(_ id: TabID) -> Bool {
+        guard let active = tabs.activeID else { return false }
+        return id == active || tabs.split(of: active)?.panes.contains(id) == true
+    }
+
     private func didChangeView() {
         if let last = recentIDs.first, last != tabs.activeID { rememberState(of: last) }
         if !selection.isEmpty { selection.clear() }
@@ -763,7 +769,7 @@ final class BrowserStore {
                 remember(page, isNew: tabs[id]?.url != page.url)
                 tabs.update(id, url: page.url, title: page.title)
             }
-            if hadFailed != (page.failure != nil), id == tabs.activeID { didChangeView() }
+            if hadFailed != (page.failure != nil), isInView(id) { didChangeView() }
         }
     }
 }

@@ -378,6 +378,9 @@ private struct FailureView: View {
             .padding(.top, 8)
         }
         .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // A page that drew nothing is white in every theme.
+        .background(Theme.surface)
     }
 
     private var title: String {
