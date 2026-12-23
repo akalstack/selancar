@@ -78,7 +78,7 @@ final class ChatSurface: SurfaceView {
 
         move(to: target, with: spring)
         setCornerRadius(layout.view == .page ? Theme.sidebarRadius : Theme.pageRadius, with: spring)
-        fade(to: layout.view == .start || (!slides && !isShown) ? 0 : 1, over: chatFade(layout, spring))
+        fade(to: layout.view == .start || (!slides && !isShown) ? 0 : 1, over: chatFade(layout, spring, fades))
         paper.move(to: CGRect(origin: .zero, size: CGSize(width: 4000, height: 4000)), with: nil)
         paper.fade(to: layout.view == .page ? 0 : 1, over: spring == nil ? nil : 0.25)
         if fades, isShown { fadeIn(over: MotionToken.fade) }
@@ -111,9 +111,9 @@ final class ChatSurface: SurfaceView {
 
     /// Between the input and its chat the surface looks like the paper below it, so it appears at once and
     /// only its words fade. On the way back it fades away over the paper.
-    private func chatFade(_ layout: ShellLayout, _ spring: LayerSpring?) -> Double? {
+    private func chatFade(_ layout: ShellLayout, _ spring: LayerSpring?, _ fades: Bool) -> Double? {
         if layout.view == .start { return spring == nil ? nil : 0.18 }
-        return layout.view == .page && spring == nil ? MotionToken.fade : nil
+        return fades && layout.view == .page ? MotionToken.fade : nil
     }
 
     /// Where a point of the transcript is on the stage.

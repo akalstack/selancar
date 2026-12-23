@@ -270,6 +270,7 @@ private final class FlyingBubble: NSView {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             let color = NSColor(Theme.input).cgColor
             let hold = CABasicAnimation(keyPath: "backgroundColor")
+            hold.fillMode = .backwards
             (hold.fromValue, hold.toValue, hold.duration) = (color, color, 10)
             layer?.add(hold, forKey: "look")
             layer?.borderColor = hasBorder ? NSColor(Theme.hairline).cgColor : nil
@@ -293,11 +294,13 @@ private final class FlyingBubble: NSView {
         setCornerRadius(BubbleText.radius, with: spring)
         effectiveAppearance.performAsCurrentDrawingAppearance {
             let change = CABasicAnimation(keyPath: "backgroundColor")
+            change.fillMode = .backwards
             change.fromValue = NSColor(Theme.input).cgColor
             change.toValue = NSColor(Theme.bubble).cgColor
             change.duration = spring.duration * 0.4
             layer?.add(change, forKey: "look")
             let border = CABasicAnimation(keyPath: "borderColor")
+            border.fillMode = .backwards
             border.fromValue = layer?.borderColor
             border.toValue = NSColor.clear.cgColor
             border.duration = spring.duration * 0.4

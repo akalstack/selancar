@@ -68,9 +68,18 @@ final class GlowView: NSView {
 
     private var isResting = true { didSet { if isResting != oldValue { breathe() } } }
 
+    /// Another tab is in view, and its light is there at once, also when the keyboard only now goes to its input.
+    func jump() {
+        jumps = true
+        gradient.removeAllAnimations()
+        DispatchQueue.main.async { [weak self] in self?.jumps = false }
+    }
+    private var jumps = false
+
     private func grow() {
         CATransaction.begin()
-        CATransaction.setAnimationDuration(isReduced ? 0 : 0.5)
+        CATransaction.setDisableActions(isReduced || jumps)
+        CATransaction.setAnimationDuration(0.5)
         CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.25, 1))
         gradient.opacity = energy == nil ? 0.62 : Float(0.86 + 0.14 * (energy ?? 0))
         let width = energy.map { 1 + 0.06 * $0 } ?? 0.94
@@ -99,6 +108,7 @@ final class GlowView: NSView {
         guard !isResting, !isReduced, IdleMotion.isAllowed(in: window) else { return layer.removeAnimation(forKey: "breath") }
         guard layer.animation(forKey: "breath") == nil else { return }
         let breath = CAKeyframeAnimation(keyPath: "transform.scale.y")
+        breath.fillMode = .backwards
         breath.values = [1, 1.09, 1]
         breath.timingFunctions = [CAMediaTimingFunction(name: .easeInEaseOut), CAMediaTimingFunction(name: .easeInEaseOut)]
         breath.duration = 7

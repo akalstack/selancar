@@ -278,13 +278,19 @@ final class StageView: NSView, ShellStage {
 
     func arrange(_ spring: LayerSpring?) { arrange(spring, isLive: false) }
 
+    private var tabBefore: TabID?
+    private lazy var tabsBefore = shell.look.tabs
+
     private func arrange(_ spring: LayerSpring?, isLive: Bool) {
         // It is arranged once, when it comes back.
         guard !isAway else { return }
         let old = layout
         layout = shell.layout(in: bounds.size)
         generation += 1
-        let fades = motion.effects == .reduced && layout != old && layout.window == old.window
+        // What is open already is there at once when somebody goes to it. Only what opens and closes may fade.
+        let isOtherTab = tabBefore != shell.store.activeID
+        tabBefore = shell.store.activeID
+        let fades = motion.effects == .reduced && layout != old && layout.window == old.window && !isOtherTab
         dragArea.fill(bounds)
         background.fill(bounds)
         backstage.fill(bounds)
@@ -303,7 +309,11 @@ final class StageView: NSView, ShellStage {
         sidebarEdge.isHidden = !layout.isSidebarShown
         sidebarEdge.move(to: layout.sidebarEdge, with: spring)
         sidebar.move(to: layout.sidebar, with: spring)
-        tabs.move(to: layout.tabArea(contentWidth: tabContentWidth), with: spring)
+        let trades = tabsBefore != shell.look.tabs
+        tabsBefore = shell.look.tabs
+        tabs.move(to: layout.tabArea(contentWidth: tabContentWidth), with: trades ? nil : spring)
+        // From the side to the top, or back. The address is still where the tabs go.
+        if trades, spring != nil { tabs.fadeIn(over: MotionToken.fade, after: 0.16) }
         sidebarButton.move(to: Self.reach(layout.sidebarButton), with: spring)
         // Beside the window buttons it stays in view, also in front of a sidebar that slid out.
         sidebarButton.isHidden = !layout.hasSidebarButton
@@ -334,7 +344,7 @@ final class StageView: NSView, ShellStage {
         if grows, let spring, let picture {
             pages.arrange(layout, growing: picture.frameOnScreen, with: spring)
         } else {
-            arrangePages(isLive ? .live : spring.map { .spring($0) } ?? .none)
+            arrangePages(isLive ? .live : spring.map { .spring($0) } ?? (fades ? .fade : .none))
         }
         chat?.arrange(layout, from: old, with: spring, fades: fades, motion: motion)
         list?.arrange(layout, from: old, trades: tradesPanel(old), with: spring, motion: motion)
@@ -343,6 +353,7 @@ final class StageView: NSView, ShellStage {
         arrangeShadow(from: old, with: spring)
         input.arrange(layout, with: spring, fades: fades)
         glow.isReduced = motion.effects == .reduced
+        if isOtherTab, spring == nil { glow.jump() }
         glow.arrange(layout, input: layout.input(height: shell.inputHeight), with: spring)
 
         let current = generation
@@ -475,7 +486,7 @@ final class StageView: NSView, ShellStage {
     /// The row on top is only as wide as its tabs, so the space beside them still moves the window.
     func fitTabs() {
         guard layout.tabs == .horizontal else { return }
-        tabs.move(to: layout.tabArea(contentWidth: tabContentWidth), with: nil)
+        tabs.fill(layout.tabArea(contentWidth: tabContentWidth))
     }
 
     // MARK: AI comes and goes

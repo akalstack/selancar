@@ -93,6 +93,7 @@ final class AddressBarView: SurfaceView {
         fill = isHovering ? Theme.barHover : Theme.bar
         guard let layer else { return }
         let change = CABasicAnimation(keyPath: "backgroundColor")
+        change.fillMode = .backwards
         change.fromValue = layer.presentation()?.backgroundColor ?? layer.backgroundColor
         change.duration = MotionToken.fade
         layer.add(change, forKey: "hover")
@@ -160,6 +161,7 @@ final class AddressHead: NSView {
         guard way + now != 0, model.mode == .address, layout.view != .start, shell.motion.effects != .reduced else { return }
         field = opens ? bar.first(NSTextField.self) : nil
         let glide = CABasicAnimation(keyPath: "transform.translation.x")
+        glide.fillMode = .backwards
         glide.fromValue = way + now
         glide.toValue = 0
         glide.duration = MotionToken.glide

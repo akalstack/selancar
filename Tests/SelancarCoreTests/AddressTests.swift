@@ -404,31 +404,17 @@ struct PageSizingTests {
         for width in stride(from: 800.0, through: 300, by: -3) {
             #expect(sizing.follow(CGSize(width: width, height: 700)) == .keep)
         }
-        #expect(sizing.end() == .settle(CGSize(width: 302, height: 700)))
+        #expect(sizing.end() == .blend(CGSize(width: 302, height: 700)))
     }
 
     private let wide = CGSize(width: 1000, height: 700), narrow = CGSize(width: 650, height: 700)
 
-    @Test func `shrinking lays out once, at the end`() {
+    @Test func `growing and shrinking lay out once, with the movement`() {
         var sizing = PageSizing()
-        #expect(sizing.begin(target: wide, isMoving: true) == .resize(wide))
-        #expect(sizing.begin(target: narrow, isMoving: true) == .keep)
-        #expect(sizing.end() == .settle(narrow))
+        #expect(sizing.begin(target: wide, isMoving: true) == .resize(wide), "nothing was there before")
+        #expect(sizing.begin(target: narrow, isMoving: true) == .blend(narrow))
         #expect(sizing.end() == .keep)
-    }
-
-    @Test func `growing lays out once, at the start`() {
-        var sizing = PageSizing()
-        _ = sizing.begin(target: narrow, isMoving: false)
-        #expect(sizing.begin(target: wide, isMoving: true) == .resize(wide))
-        #expect(sizing.end() == .keep)
-    }
-
-    @Test func `turning around halfway does not lay out again`() {
-        var sizing = PageSizing()
-        _ = sizing.begin(target: wide, isMoving: false)
-        #expect(sizing.begin(target: narrow, isMoving: true) == .keep)
-        #expect(sizing.begin(target: wide, isMoving: true) == .keep)
+        #expect(sizing.begin(target: wide, isMoving: true) == .blend(wide))
         #expect(sizing.end() == .keep)
     }
 

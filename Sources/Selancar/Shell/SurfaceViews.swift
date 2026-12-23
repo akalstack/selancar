@@ -110,10 +110,11 @@ extension HostView {
     func dissolve(over duration: Double = MotionToken.dissolve) {
         guard !isHiddenOrHasHiddenAncestor, let layer else { return }
         let change = CATransition()
+        change.fillMode = .backwards
         change.type = .fade
         change.duration = duration
         change.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        layer.add(change, forKey: "dissolve")
+        layer.add(change, forKey: "selancar.dissolve")
     }
 }
 

@@ -424,20 +424,16 @@ public struct PageSizing: Equatable, Sendable {
     public enum Step: Equatable, Sendable {
         case keep
         case resize(CGSize)
-        /// The area stopped moving and is smaller than the page.
-        case settle(CGSize)
+        /// Laid out once at this size, while the page as it was gives way to it.
+        case blend(CGSize)
     }
 
     /// The area sets off for a new size. Without a movement it is already there.
     public mutating func begin(target: CGSize, isMoving: Bool) -> Step {
         self.target = target
-        let next =
-            isMoving && size != .zero
-            ? CGSize(width: max(size.width, target.width), height: max(size.height, target.height))
-            : target
-        guard next != size else { return .keep }
-        size = next
-        return .resize(next)
+        guard target != size else { return .keep }
+        defer { size = target }
+        return isMoving && size != .zero ? .blend(target) : .resize(target)
     }
 
     /// A hand moves the edge. The page may be larger than its area for a while, and grows in steps: a page that
@@ -452,10 +448,10 @@ public struct PageSizing: Equatable, Sendable {
         return .resize(size)
     }
 
-    /// The movement ended and no other one began.
+    /// The hand let go, or the movement ended and no other one began.
     public mutating func end() -> Step {
         guard size != target else { return .keep }
         size = target
-        return .settle(target)
+        return .blend(target)
     }
 }

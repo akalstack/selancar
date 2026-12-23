@@ -30,6 +30,8 @@ struct AssistantButton: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle())
+            // Another tab is another place, and not a panel that opens.
+            .transaction(value: shell.store.activeID) { $0.animation = nil }
             .animation(motion.move(.slide), value: isOpen)
             .animation(motion.fade, value: sign)
             .onHover { isHovering = $0 }

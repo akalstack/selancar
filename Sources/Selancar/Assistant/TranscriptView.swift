@@ -11,15 +11,19 @@ struct TranscriptView: View {
 
     var body: some View {
         let _ = WorkCount.built("TranscriptView")
-        if let chat = shell.shownChat {
-            VStack(spacing: 0) {
-                TaskTabs(shell: shell, chats: chats, chat: chat)
-                ChatScroll(shell: shell, chats: chats, chat: chat).id(chat.id)
+        Group {
+            if let chat = shell.shownChat {
+                VStack(spacing: 0) {
+                    TaskTabs(shell: shell, chats: chats, chat: chat)
+                    ChatScroll(shell: shell, chats: chats, chat: chat).id(chat.id)
+                }
+                .coordinateSpace(.named("chat"))
+            } else {
+                EmptyChat(shell: shell, chats: chats)
             }
-            .coordinateSpace(.named("chat"))
-        } else {
-            EmptyChat(shell: shell, chats: chats)
         }
+        // Another chat is there at once. The spring of the tab list would fade its words in.
+        .transaction(value: shell.shownChat?.id) { $0.animation = nil }
     }
 }
 

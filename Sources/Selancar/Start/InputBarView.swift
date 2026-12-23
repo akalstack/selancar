@@ -293,9 +293,11 @@ final class InputBarView: SurfaceView {
         let isShown = layout.view != .page || layout.isAssistantOpen
         self.layout = layout
         takeOver()
+        // Not only when somebody noticed that something changed: that is one picture later.
+        describe()
         if isShown { isHidden = false }
         let slides = shell.motion.effects != .reduced
-        if !slides { fade(to: isShown ? 1 : 0, over: MotionToken.fade) } else { alphaValue = 1 }
+        if !slides { fade(to: isShown ? 1 : 0, over: fades ? MotionToken.fade : nil) } else { alphaValue = 1 }
         place(with: spring, moves: true)
         if fades, isShown { fadeIn(over: MotionToken.fade) }
     }

@@ -60,6 +60,7 @@ final class LightTextView: NSView {
         if words != self.words, !self.words.isEmpty, window != nil {
             // The words change where they stand.
             let fade = CATransition()
+            fade.fillMode = .backwards
             fade.type = .fade
             fade.duration = MotionToken.fade
             quiet.add(fade, forKey: "words")
@@ -146,6 +147,7 @@ final class LightTextView: NSView {
         guard isLit, window != nil, !isHiddenOrHasHiddenAncestor, bounds.width > 0 else { return }
         let start = -Self.lightWidth / 2, end = bounds.width + Self.lightWidth / 2
         let pass = CAKeyframeAnimation(keyPath: "position.x")
+        pass.fillMode = .backwards
         // Over the words, and then a moment of rest.
         pass.values = [start, end, end]
         pass.keyTimes = [0, 0.7, 1]

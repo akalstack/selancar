@@ -195,6 +195,8 @@ final class WebKitPage: NSObject, PageEngine {
         return image?.cgImage(forProposedRect: nil, context: nil, hints: nil)
     }
 
+    var ground: NSColor? { webView.underPageBackgroundColor }
+
     func didRenderCurrentSize() async {
         // With afterScreenUpdates the snapshot arrives once the new layout is drawn.
         let configuration = WKSnapshotConfiguration()

@@ -13,6 +13,7 @@ final class PagesView: NSView {
     /// The pages as they are shown now, also while something is held over them.
     private(set) var split: SplitLayout?
     private(set) var area: CGRect = .zero
+    private var isPreviewed = false
 
     init(shell: ShellModel) {
         self.shell = shell
@@ -73,6 +74,8 @@ final class PagesView: NSView {
         let store = shell.store
         if movement.spring == nil { layer?.zPosition = 0 }
         area = layout.page
+        let wasHeld = isPreviewed
+        isPreviewed = preview != nil
         split = layout.view == .page ? preview?.layout ?? shell.splitInView(in: area.size) : nil
 
         guard let split else {
@@ -84,7 +87,7 @@ final class PagesView: NSView {
                 offset: layout.view == .chat ? -layout.pageRest.width : 0, isHidden: layout.view == .start, movement)
             host.setPart(ofSplit: false, isActive: false, isMoving: movement.spring != nil)
             host.isHeld = false
-            for other in hosts where other !== host && (other !== below || movement.spring == nil) { other.leave() }
+            for other in hosts where other !== host && (other !== below || movement.spring == nil) { leave(other, movement) }
             return arrangeDividers(nil, movement)
         }
 
@@ -95,7 +98,7 @@ final class PagesView: NSView {
         let held = hosts.filter { host in !host.isHidden && host.pane.tab.map { preview?.held.contains($0) == true } == true }
         let used = shown.map { host(for: $0, keeping: shown + held.compactMap(\.pane.tab)) }
         for host in held { host.isHeld = true }
-        for host in hosts where !(used + held).contains(where: { $0 === host }) { host.leave() }
+        for host in hosts where !(used + held).contains(where: { $0 === host }) { leave(host, movement) }
         for (id, host) in zip(shown, used) {
             guard let frame = frames[id] else { continue }
             let wasHere = host.pane.tab == id && !host.isHidden && !host.isHeld
@@ -105,9 +108,25 @@ final class PagesView: NSView {
             host.arrange(tab: id, page: store.models[id]?.page, frame: frame, rest: frame.size, isHidden: false, movement)
             host.setPart(
                 ofSplit: true, isActive: id == store.activeID, isHeld: preview != nil, isMoving: movement.spring != nil)
-            if !wasHere, self.isShown { host.fadeIn(over: MotionToken.fade) }
+            guard !wasHere, self.isShown else { continue }
+            if wasHeld {
+                // It was let go over the empty place that was made for it.
+                host.fadeIn(over: MotionToken.fade)
+            } else if let first = subviews.first(where: { $0 is PageHostView && $0 !== host }) {
+                // The page that makes room uncovers it. Fading in, it would show the ground between two pages.
+                addSubview(host, positioned: .below, relativeTo: first)
+            }
         }
         arrangeDividers(preview == nil ? split : nil, movement)
+    }
+
+    /// The page beside it grows over it. Gone at once, it would leave a hole until then.
+    private func leave(_ host: PageHostView, _ movement: PageHostView.Movement) {
+        guard case .spring = movement, !host.isHidden, !host.isHeld, host.pane.tab != nil else { return host.leave() }
+        host.isLeaving = true
+        if let first = subviews.first(where: { $0 is PageHostView }), first !== host {
+            addSubview(host, positioned: .below, relativeTo: first)
+        }
     }
 
     private var isShown: Bool { window != nil }
@@ -131,6 +150,7 @@ final class PagesView: NSView {
         layer?.zPosition = 0
         if let below, below.pane.tab != shell.store.activeID { below.leave() }
         below = nil
+        for host in hosts where host.isLeaving { host.leave() }
         for host in hosts where !host.isHidden { host.rest() }
         // Out of sight, unless AI is working on it.
         if shell.view == .chat, shell.chat?.isRunning != true { for host in hosts { host.isHidden = true } }

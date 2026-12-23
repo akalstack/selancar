@@ -125,6 +125,7 @@ final class LogoLayerView: NSView {
 
     private func appear() {
         let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fillMode = .backwards
         fade.fromValue = 0
         fade.duration = 0.3
         turn.add(fade, forKey: "appear")
@@ -135,6 +136,7 @@ final class LogoLayerView: NSView {
         appear()
         let glide = CAMediaTimingFunction(controlPoints: 0.77, 0, 0.175, 1)
         let rotation = CAKeyframeAnimation(keyPath: "transform.rotation.z")
+        rotation.fillMode = .backwards
         rotation.values = [-42, -42, 4, 0].map { $0 * Double.pi / 180 }
         rotation.keyTimes = [0, 0.12, 0.72, 1]
         rotation.timingFunctions = [glide, glide, glide]
@@ -142,8 +144,10 @@ final class LogoLayerView: NSView {
         turn.add(rotation, forKey: "settle")
         for (drop, distance) in [(lower, CGPoint(x: -5, y: 5)), (upper, CGPoint(x: 5, y: -5))] {
             let position = CABasicAnimation(keyPath: "position")
+            position.fillMode = .backwards
             position.fromValue = NSValue(point: CGPoint(x: 48 + distance.x, y: 48 + distance.y))
             let scale = CABasicAnimation(keyPath: "transform.scale")
+            scale.fillMode = .backwards
             scale.fromValue = 0.86
             for animation in [position, scale] {
                 animation.duration = 1.1
@@ -156,8 +160,10 @@ final class LogoLayerView: NSView {
     /// Both drops move as one, so the S between them keeps its shape.
     private func sway() {
         let rotation = CAKeyframeAnimation(keyPath: "transform.rotation.z")
+        rotation.fillMode = .backwards
         rotation.values = [0, -6, 0, 5, 0].map { $0 * Double.pi / 180 }
         let rise = CAKeyframeAnimation(keyPath: "transform.translation.y")
+        rise.fillMode = .backwards
         rise.values = [0, -2.5, 0, 2, 0]
         for animation in [rotation, rise] {
             animation.isAdditive = true
@@ -172,6 +178,7 @@ final class LogoLayerView: NSView {
 
     private func work() {
         let rotation = CABasicAnimation(keyPath: "transform.rotation.z")
+        rotation.fillMode = .backwards
         rotation.fromValue = 0
         rotation.toValue = 2 * Double.pi
         rotation.isAdditive = true
@@ -185,6 +192,7 @@ final class LogoLayerView: NSView {
     /// The work is done: the drops go on to where they form the S.
     private func finishTurn(from angle: Double) {
         let rotation = CABasicAnimation(keyPath: "transform.rotation.z")
+        rotation.fillMode = .backwards
         rotation.fromValue = angle > 0 ? angle - 2 * .pi : angle
         rotation.toValue = 0
         rotation.isAdditive = true
@@ -195,6 +203,7 @@ final class LogoLayerView: NSView {
 
     private func pulse() {
         let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fillMode = .backwards
         fade.fromValue = 1
         fade.toValue = 0.4
         fade.duration = 0.9

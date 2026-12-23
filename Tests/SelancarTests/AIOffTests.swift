@@ -240,8 +240,9 @@ final class BlankEngine: BrowserEngine {
     func reach(ofSite site: String) async -> String? { site.split(separator: ".").suffix(2).joined(separator: ".") }
 }
 
-final class BlankPage: PageEngine {
-    let view = NSView()
+class BlankPage: PageEngine {
+    let view: NSView
+    init(view: NSView = NSView()) { self.view = view }
     private(set) var state = PageState()
     weak var delegate: (any PageEngineDelegate)?
     weak var linkCatcher: (any PageLinkCatcher)?
@@ -268,6 +269,7 @@ final class BlankPage: PageEngine {
     func stopLoading() {}
     func snapshot() async -> CGImage? { nil }
     func didRenderCurrentSize() async {}
+    var ground: NSColor? { nil }
     func close() {}
 
     var isMuted = false

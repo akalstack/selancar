@@ -103,12 +103,19 @@ extension NSView {
         add(fade: -alphaValue, over: duration, on: layer)
     }
 
-    private func add(fade distance: CGFloat, over duration: Double, on layer: CALayer) {
+    /// The same a little later, where something else has to make room first.
+    func fadeIn(over duration: Double, after delay: Double) {
+        guard let layer, alphaValue > 0 else { return }
+        add(fade: -alphaValue, over: duration, after: delay, on: layer)
+    }
+
+    private func add(fade distance: CGFloat, over duration: Double, after delay: Double = 0, on layer: CALayer) {
         let animation = CABasicAnimation(keyPath: "opacity")
         animation.fromValue = distance
         animation.toValue = 0
         animation.duration = duration
         animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        if delay > 0 { animation.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) + delay }
         add(animation, on: layer)
     }
 
@@ -121,6 +128,9 @@ extension NSView {
 
     private func add(_ animation: CABasicAnimation, on layer: CALayer) {
         animation.isAdditive = true
+        // The window server may draw a picture of a moment just before it begins. Without this it shows the end for one frame
+        // then, about once in twenty times. Every animation in the app has it.
+        animation.fillMode = .backwards
         // Without this a 120 Hz display may show it at 60.
         animation.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
         Self.count += 1

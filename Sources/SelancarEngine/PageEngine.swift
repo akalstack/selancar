@@ -87,6 +87,8 @@ public protocol PageEngine: AnyObject {
     /// Returns once the page has drawn itself at the size its view has now.
     func didRenderCurrentSize() async
     func activity() async -> PageActivity
+    /// The color behind everything on the page. Shown where the page has not grown to yet. Nil when the engine cannot tell.
+    var ground: NSColor? { get }
 
     /// It plays on without a sound. Holds for every address the page goes to.
     var isMuted: Bool { get set }
@@ -111,6 +113,7 @@ public protocol PageEngine: AnyObject {
 }
 
 extension PageEngine {
+    public var ground: NSColor? { nil }
     public func focus() { view.window?.makeFirstResponder(view) }
     public func sleep() async -> String? { "This engine cannot unload a page." }
 }

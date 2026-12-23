@@ -62,6 +62,8 @@ final class PageHostView: SurfaceView {
         case spring(LayerSpring)
         /// Something is held, and the pages only show how it would be. They are not laid out for that.
         case preview(LayerSpring?)
+        /// Reduce Motion: everything has its place at once, and the page gives way to how it is there.
+        case fade
         /// A hand moves an edge.
         case live
         case none
@@ -70,7 +72,13 @@ final class PageHostView: SurfaceView {
             switch self {
             case .spring(let spring): spring
             case .preview(let spring): spring
-            case .live, .none: nil
+            case .fade, .live, .none: nil
+            }
+        }
+        var isSeen: Bool {
+            switch self {
+            case .spring, .fade: true
+            case .preview, .live, .none: false
             }
         }
     }
@@ -83,18 +91,23 @@ final class PageHostView: SurfaceView {
         _ movement: Movement
     ) {
         let isNew = model?.engine !== page
+        isLeaving = false
         if pane.tab != tab { pane.tab = tab }
         show(model)
         isHidden = model == nil || hides
         move(to: frame, with: movement.spring)
 
         if isNew { sizing = PageSizing() }
+        // Its edge is ahead of the page for a moment. What shows there looks like the page and not like a gap.
+        fill = isNew ? Theme.surface : page?.ground.map { Color(nsColor: $0) } ?? Theme.surface
         switch movement {
         case .preview where !isNew: break
         case .live where !isNew: apply(sizing.follow(rest))
         default:
-            let isMoving = if case .spring = movement { !isNew } else { false }
-            apply(sizing.begin(target: rest, isMoving: isMoving))
+            // Nobody waits for a picture where only the keyboard moved something.
+            let isQuick = movement.spring.map { $0.duration < 0.3 } ?? false
+            apply(
+                sizing.begin(target: rest, isMoving: !isNew && movement.isSeen), over: isQuick ? 0.12 : MotionToken.pageCrossfade)
         }
         content.move(to: CGRect(origin: CGPoint(x: offset, y: 0), size: sizing.size), with: movement.spring)
         overlay.fill(CGRect(origin: .zero, size: rest))
@@ -154,16 +167,26 @@ final class PageHostView: SurfaceView {
     var markOnScreen: CGRect { mark.frameOnScreen }
 
     /// The movement is over.
-    func rest() { apply(sizing.end()) }
+    func rest() {
+        apply(sizing.end())
+        content.fill(CGRect(origin: content.frame.origin, size: sizing.size))
+    }
 
     /// Its page is in the hand. It is still here, but not seen.
     var isHeld = false {
         didSet { if isHeld != oldValue { alphaValue = isHeld ? 0 : 1 } }
     }
 
+    /// Its page is not in view any more, but another one still has to grow over it. Nobody can use it.
+    var isLeaving = false {
+        didSet { if isLeaving, isLeaving != oldValue { setPart(ofSplit: false, isActive: false, isMoving: false) } }
+    }
+    override func hitTest(_ point: NSPoint) -> NSView? { isLeaving ? nil : super.hitTest(point) }
+
     /// Another tab takes this place, or none.
     func leave() {
         isHeld = false
+        isLeaving = false
         isHidden = true
         pane.tab = nil
         show(nil)
@@ -180,6 +203,7 @@ final class PageHostView: SurfaceView {
         page = model?.engine
         generation += 1
         cover.isHidden = true
+        blend.stop()
         if let view = page?.view {
             view.autoresizingMask = []
             view.setFrameOrigin(.zero)
@@ -223,24 +247,31 @@ final class PageHostView: SurfaceView {
 
     // MARK: Laying out the page
 
-    private func apply(_ step: PageSizing.Step) {
+    private func apply(_ step: PageSizing.Step, over duration: Double = MotionToken.pageCrossfade) {
         switch step {
         case .keep:
             break
         case .resize(let size):
             generation += 1
             cover.isHidden = true
+            blend.stop()
             setPageSize(size)
-        case .settle(let size):
+        case .blend(let size):
             generation += 1
-            content.frame.size = size
-            if shell.motion.effects == .full, let page {
-                settle(page, at: size, generation: generation)
-            } else {
-                setPageSize(size)
+            cover.isHidden = true
+            guard let page, !page.view.isHidden, !isHiddenOrHasHiddenAncestor, window != nil else {
+                blend.stop()
+                return setPageSize(size)
             }
+            blend.change(page, to: size, over: duration)
         }
     }
+    private lazy var blend = PageBlend(in: content) { [weak self] page, size in
+        if self?.page === page { self?.setPageSize(size) }
+    }
+
+    /// For tests: the page is still on its way to its size.
+    var isBlending: Bool { blend.isBusy }
 
     /// A tab that wakes up shows how it was, until its page has something to show.
     private func showPicture(of tab: TabID, until model: PageModel) {
@@ -267,78 +298,6 @@ final class PageHostView: SurfaceView {
         view.setFrameSize(size)
         Self.layoutCount += 1
     }
-
-    /// Covers the page with a picture of itself, changes the size underneath, then fades the picture.
-    private func settle(_ page: any PageEngine, at size: CGSize, generation: Int) {
-        var isDone = false
-        func resize(covering image: CGImage?) {
-            guard !isDone, generation == self.generation else { return }
-            isDone = true
-            if let image {
-                cover.frame = CGRect(origin: .zero, size: page.view.frame.size)
-                cover.show(image)
-            }
-            setPageSize(size)
-        }
-        Task {
-            let image = await page.snapshot()
-            resize(covering: image)
-            guard image != nil else { return }
-            await page.didRenderCurrentSize()
-            if generation == self.generation { cover.fadeOut() }
-        }
-        // A busy page must not keep the old size, or its picture, for long.
-        Task {
-            try? await Task.sleep(for: .milliseconds(250))
-            resize(covering: nil)
-            try? await Task.sleep(for: .milliseconds(350))
-            if generation == self.generation { cover.fadeOut() }
-        }
-    }
-}
-
-private final class SnapshotView: NSView {
-    private var isFading = false
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        wantsLayer = true
-        layer?.contentsGravity = .resize
-    }
-
-    required init?(coder: NSCoder) { fatalError("Not used") }
-
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    func show(_ image: CGImage) {
-        isFading = false
-        layer?.removeAllAnimations()
-        layer?.contents = image
-        isHidden = false
-    }
-
-    func fadeOut() {
-        guard !isHidden, !isFading else { return }
-        isFading = true
-        CATransaction.begin()
-        CATransaction.setCompletionBlock { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, self.isFading else { return }
-                self.isHidden = true
-                self.layer?.contents = nil
-                self.layer?.removeAllAnimations()
-            }
-        }
-        let fade = CABasicAnimation(keyPath: "opacity")
-        fade.fromValue = 1
-        fade.toValue = 0
-        fade.duration = MotionToken.pageCrossfade
-        fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
-        fade.fillMode = .forwards
-        fade.isRemovedOnCompletion = false
-        layer?.add(fade, forKey: "fade")
-        CATransaction.commit()
-    }
 }
 
 /// The one mark at the top of a page in a split view. Clicks go through it.
@@ -355,6 +314,7 @@ final class PaneMark: SurfaceView {
         let growth = width - frame.width
         func animation(_ keyPath: String, _ most: CGFloat) -> CAKeyframeAnimation {
             let run = CAKeyframeAnimation(keyPath: keyPath)
+            run.fillMode = .backwards
             run.values = [0, most, most, 0]
             run.keyTimes = [0, 0.4, 0.5, 1]
             run.timingFunctions = [

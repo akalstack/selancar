@@ -106,6 +106,7 @@ private final class RingView: NSView {
         if spring != nil { set("transform.scale", to: isLoading ? 1 : 1.3, with: spring) }
         if isLoading, spring != nil, ring.animation(forKey: "turn") == nil {
             let turn = CABasicAnimation(keyPath: "transform.rotation.z")
+            turn.fillMode = .backwards
             turn.byValue = 2 * Double.pi
             turn.duration = Self.turn
             turn.repeatCount = .infinity
@@ -127,6 +128,7 @@ private final class RingView: NSView {
             change = spring.animation(keyPath)
         } else {
             change = CABasicAnimation(keyPath: keyPath)
+            change.fillMode = .backwards
             change.duration = MotionToken.fade
         }
         change.fromValue = shown

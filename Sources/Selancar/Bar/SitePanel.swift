@@ -386,6 +386,7 @@ final class SiteButton: SurfaceView {
         fill = isHovering || isChosen ? Theme.hover : .clear
         guard let layer else { return }
         let change = CABasicAnimation(keyPath: "backgroundColor")
+        change.fillMode = .backwards
         change.fromValue = layer.presentation()?.backgroundColor ?? layer.backgroundColor
         change.duration = MotionToken.fade
         layer.add(change, forKey: "hover")
