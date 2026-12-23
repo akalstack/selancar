@@ -52,6 +52,26 @@ struct StepGroupTests {
         #expect(StepGroup.duration(125) == "2 min 5 s")
     }
 
+    @Test func `a step of its own kind is named, and what did not happen is not said as done`() {
+        func own(_ title: String, _ state: WorkStep.State) -> WorkStep {
+            var step = WorkStep(id: title.count, action: .look, subject: title, startedAt: start, title: title)
+            step.state = state
+            return step
+        }
+        var read = WorkStep(id: 0, action: .read, subject: "Kuta", startedAt: start)
+        read.state = .done
+        let connector = own("Set up the connector Maps", .running)
+        #expect(StepGroup([connector], isSettled: false).summary == "Setting up the connector Maps")
+        #expect(StepGroup([read, connector], isSettled: false).summary == "Read 1 page, setting up the connector Maps")
+        #expect(own("Remembered: Surfs goofy", .running).words == "Remembering: Surfs goofy")
+        #expect(own("Remembered: Surfs goofy", .failed).words == "Could not remember: Surfs goofy")
+        #expect(own("Set a reminder: Wax", .failed).words == "Could not set a reminder: Wax")
+        #expect(own("Made the routine News", .running).words == "Making the routine News")
+        let looks = [own("Looked through open tabs", .done), own("Searched history", .done)]
+        #expect(StepGroup(looks, isSettled: true).summary == "Looked through the browser twice")
+        #expect(StepGroup(looks + [own("Set a reminder: Wax", .done)], isSettled: true).summary == "Did 3 things in Selancar")
+    }
+
     @Test func repeatedStepsMergeAndSmallOnesCountUnderTheirPage() {
         let lines = group([
             .step(.read, "A", on: nil), .step(.scroll, "", on: nil), .step(.scroll, "", on: nil),
