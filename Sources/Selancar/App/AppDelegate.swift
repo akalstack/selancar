@@ -48,6 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Called by hand when the engine brings its own app delegate.
     func start() {
+        if LaunchOptions.isMeasured { HandsOff.begin(staysBehind: LaunchOptions.staysBehind) }
         Usage.launching()
         center.look.appearance.apply()
         center.look.didChangeShortcuts.listen(self) { [unowned self] in showMenu() }
@@ -83,7 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let behind =
             Background.returns() || LaunchOptions.has("--background")
             || LoginItem.isLogin(NSAppleEventManager.shared().currentAppleEvent)
-        NSApp.setActivationPolicy(behind ? .accessory : .regular)
+        NSApp.setActivationPolicy(behind || HandsOff.isOn ? .accessory : .regular)
         if !behind { NSApp.activate(ignoringOtherApps: true) }
         Task {
             await center.start(behind: behind)

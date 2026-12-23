@@ -39,6 +39,10 @@ enum LaunchOptions {
         ["--bench", "--type-bench", "--steps", "--check-engine", "--watch-memory-saver", "--time-start"].contains(where: has)
     }
 
+    /// Runs that go on beside a person, who must not notice their windows.
+    static var isMeasured: Bool { isMeasuring }
+    static var staysBehind: Bool { has("--steps") || has("--check-engine") }
+
     static var skipsSetup: Bool { isMeasuring && !has("--setup") }
 
     /// Where the local test pages are. The pretend AI then works on them and needs no internet.

@@ -11,9 +11,6 @@ import Testing
 /// Counts the alert sound macOS makes for a key nobody wanted, without making it.
 @MainActor private enum KeySound {
     static var count = 0
-    /// The one window that counts as the key window, which macOS only gives to the app in front. WebKit hands a key back
-    /// through the app, and it would be lost on its way.
-    static weak var keyWindow: NSWindow?
 
     static let listen: Void = {
         let selector = #selector(NSResponder.noResponder(for:))
@@ -22,18 +19,6 @@ import Testing
             if wanted == #selector(NSResponder.keyDown(with:)) { MainActor.assumeIsolated { count += 1 } }
         }
         class_replaceMethod(NSWindow.self, selector, imp_implementationWithBlock(counts), method_getTypeEncoding(method))
-
-        let send = #selector(NSApplication.sendEvent(_:))
-        guard let method = class_getInstanceMethod(NSApplication.self, send) else { return }
-        typealias Send = @convention(c) (NSApplication, Selector, NSEvent) -> Void
-        let usual = unsafeBitCast(method_getImplementation(method), to: Send.self)
-        let delivers: @convention(block) (NSApplication, NSEvent) -> Void = { app, event in
-            let isKey = event.type == .keyDown, number = event.windowNumber
-            let window = MainActor.assumeIsolated { isKey && keyWindow?.windowNumber == number ? keyWindow : nil }
-            guard let window else { return usual(app, send, event) }
-            _ = window.perform(#selector(NSWindow.sendEvent(_:)), with: event)
-        }
-        method_setImplementation(method, imp_implementationWithBlock(delivers))
     }()
 }
 
@@ -46,7 +31,6 @@ extension AppTests {
         init() {
             KeySound.listen
             (shell, window) = testWindow(engine: WebKitEngine())
-            KeySound.keyWindow = window
         }
 
         private func press(_ key: String, _ code: UInt16, _ modifiers: NSEvent.ModifierFlags = [], in window: NSWindow) throws {

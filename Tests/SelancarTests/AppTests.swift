@@ -8,7 +8,7 @@ import Testing
 /// Tests with a real window. They share the screen, the settings and the pretend AI, so only one runs at a time.
 ///
 /// A test that hangs ends after two minutes. One that fails leaves a picture of the window as it was at that moment.
-@Suite(.serialized, .timeLimit(.minutes(2)), .picturesOfFailures)
+@Suite(.serialized, .timeLimit(.minutes(2)), .picturesOfFailures, .handsOff)
 enum AppTests {}
 
 /// A window with nothing chosen, nothing saved and nothing open, which moves without animation.
@@ -86,6 +86,27 @@ extension NSWindow {
         layer.animationKeys()?.contains { $0.hasPrefix("selancar.") } == true
             || layer.sublayers?.contains(where: isMoving) == true
     }
+}
+
+/// The windows of a test are in nobody's way, and none stays when it is over.
+struct HandsOffTrait: SuiteTrait, TestTrait, TestScoping {
+    var isRecursive: Bool { true }
+
+    func provideScope(for test: Test, testCase: Test.Case?, performing run: @concurrent @Sendable () async throws -> Void)
+        async throws
+    {
+        await MainActor.run { HandsOff.begin() }
+        func end() async { await MainActor.run { NSApp.windows.filter(\.isVisible).forEach { $0.orderOut(nil) } } }
+        do { try await run() } catch {
+            await end()
+            throw error
+        }
+        await end()
+    }
+}
+
+extension Trait where Self == HandsOffTrait {
+    static var handsOff: Self { Self() }
 }
 
 extension Trait where Self == IssueHandlingTrait {
