@@ -86,6 +86,26 @@ extension AppTests {
             await end()
         }
 
+        @Test func `a window can close while its address bar still moves`() async throws {
+            let first = center.open(nil)
+            weak var stage: StageView?
+            let (bar, panel) = await {
+                let open = center.open(nil), shell = open.shell
+                stage = open.window.stage
+                shell.openBar(.address, from: .keyboard)
+                await pause()
+                shell.closeBar(from: .keyboard)
+                open.window.close()
+                return (shell.bar, shell.sitePanel)
+            }()
+            try await until("the window to be gone") { stage == nil }
+            // What was still on its way arrives now.
+            bar.handOver()
+            panel.didChange()
+            #expect(first.window.isVisible)
+            await end()
+        }
+
         @Test func `closed tabs are let go, also with a chat`() async {
             let first = center.open(nil), store = first.shell.store
             first.window.orderFrontRegardless()
