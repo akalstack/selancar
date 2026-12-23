@@ -353,12 +353,15 @@ struct RequestCard: View {
         )
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.hairline))
         .accessibilityElement(children: .contain)
+        .accessibilityLabel(request.text)
     }
 
     private var options: some View {
         ForEach(Array(request.options.enumerated()), id: \.offset) { index, option in
             // For a question every option is as good. An approval has one that goes ahead.
             ChoiceButton(title: option, isMain: request.kind == .approval && index == 0) { answer(option) }
+                // For somebody who gets here with Tab and has not heard what it is about.
+                .accessibilityHint(request.detail.isEmpty ? request.text : "\(request.text) \(request.detail)")
         }
     }
 }

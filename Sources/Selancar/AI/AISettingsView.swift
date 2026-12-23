@@ -41,7 +41,7 @@ private struct WhoAnswers: View {
         Section {
             ForEach(center.sources.filter { $0.provider != .other }) { row($0) }
             if center.sources.allSatisfy({ $0.provider == .other }) {
-                Text(center.failure ?? "Looking for AI apps on this Mac…").foregroundStyle(.secondary)
+                Text(center.failure ?? "Looking for AI apps on this Mac…").foregroundStyle(Theme.quiet)
             }
         } header: {
             HStack {
@@ -64,14 +64,14 @@ private struct WhoAnswers: View {
                     Button("Remove") { if let id = source.connection { Task { await center.removeAPI(id) } } }
                 } label: {
                     Text(source.name)
-                    Text(details(source)).font(.caption).foregroundStyle(.secondary)
+                    Text(details(source)).font(.caption).foregroundStyle(Theme.quiet)
                 }
             }
             LabeledContent {
                 Button("Add a Model…") { isAdding = true }
             } label: {
                 Text("Local model or API")
-                Text("Ollama, LM Studio, OpenAI, Anthropic and others").font(.caption).foregroundStyle(.secondary)
+                Text("Ollama, LM Studio, OpenAI, Anthropic and others").font(.caption).foregroundStyle(Theme.quiet)
             }
         } header: {
             Text("Added models")
@@ -91,7 +91,7 @@ private struct WhoAnswers: View {
         LabeledContent {
             HStack(spacing: 8) {
                 if source.isReady {
-                    Text("Ready").foregroundStyle(.secondary)
+                    Text("Ready").foregroundStyle(Theme.quiet)
                 } else if center.looking.contains(source.id) {
                     ProgressView().controlSize(.small)
                 }
@@ -113,7 +113,7 @@ private struct WhoAnswers: View {
                     let detail =
                         source.isReady ? AIList.usage(of: source) ?? source.version.map { "Version \($0)" } : source.problem
                     if let detail {
-                        Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text(detail).font(.caption).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
@@ -201,7 +201,7 @@ private struct Permissions: View {
                         .accessibilityLabel("Remove \(site)")
                 }
             }
-            if sites.isEmpty { Text("No site is always allowed").foregroundStyle(.secondary) }
+            if sites.isEmpty { Text("No site is always allowed").foregroundStyle(Theme.quiet) }
         } header: {
             Text("What AI may do without asking")
         } footer: {
@@ -251,7 +251,7 @@ private struct AddModel: View {
                             Button("Use") { fill(app.name, app.address, tests: true) }
                         } label: {
                             Text(app.name)
-                            Text("Running on this Mac").font(.caption).foregroundStyle(.secondary)
+                            Text("Running on this Mac").font(.caption).foregroundStyle(Theme.quiet)
                         }
                     }
                     LabeledContent("Online service") {
@@ -305,7 +305,7 @@ private struct AddModel: View {
         if isBusy {
             HStack(spacing: 10) {
                 ProgressView().controlSize(.small)
-                Text("Trying it…").foregroundStyle(.secondary)
+                Text("Trying it…").foregroundStyle(Theme.quiet)
             }
         } else if let problem {
             Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warning)
@@ -320,7 +320,7 @@ private struct AddModel: View {
                     model.readsPictures == true ? "It reads pictures" : "It does not read pictures", model.readsPictures == true)
             }
         } else {
-            Text("Test checks the connection, finds the models and tries a small action.").foregroundStyle(.secondary)
+            Text("Test checks the connection, finds the models and tries a small action.").foregroundStyle(Theme.quiet)
         }
     }
 
@@ -369,7 +369,7 @@ private struct AddModel: View {
 /// Below a group, on the same left edge as its titles.
 struct SettingsFooter: ViewModifier {
     func body(content: Content) -> some View {
-        content.font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+        content.font(.caption).foregroundStyle(Theme.quiet).multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

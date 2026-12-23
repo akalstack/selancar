@@ -123,7 +123,7 @@ struct PromptSettings: View {
             } label: {
                 Text("From a file")
                 Text(prompts.problem ?? (isOver ? "Let go to read it" : "Someone shared an App action? Read it here first."))
-                    .foregroundStyle(prompts.problem != nil && !isOver ? Theme.warning : isOver ? Theme.accent : .secondary)
+                    .foregroundStyle(prompts.problem != nil && !isOver ? Theme.warning : isOver ? Theme.accent : Theme.quiet)
             }
             .contentShape(.rect)
             .dropDestination(for: URL.self) { files, _ in
@@ -187,9 +187,9 @@ private struct PromptWords: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(prompt.app.map { "\($0): \(prompt.title)" } ?? prompt.title)
-            Text(prompt.text).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(prompt.text).font(.caption).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
             if !prompt.sites.isEmpty {
-                Text("Only on \(prompt.sites.formatted(.list(type: .and)))").font(.caption).foregroundStyle(.tertiary)
+                Text("Only on \(prompt.sites.formatted(.list(type: .and)))").font(.caption).foregroundStyle(Theme.quiet)
             }
         }
         .accessibilityElement(children: .combine)

@@ -1,5 +1,6 @@
 import AppKit
 import SelancarCore
+import SelancarEngine
 
 /// Plays the same movements every time and writes down when each frame came.
 ///
@@ -185,6 +186,7 @@ final class MotionBench {
         if only == nil || only == "chat" { await chatScenes() }
         if only == nil || only == "answers" { await answerScenes() }
         if only == nil || only == "setup" { await setupScenes() }
+        if only == nil || only == "windows" { await windowScenes() }
         if only == nil || only == "picker" { await pickerScenes() }
         await idle()
 
@@ -602,6 +604,50 @@ final class MotionBench {
         }
     }
 
+    /// Settings and the library, and the buttons that appear by themselves.
+    private func windowScenes() async {
+        func close(_ title: String) { NSApp.windows.first { $0.title == title && $0.isVisible }?.close() }
+        await scene("Settings, page by page") { _ in
+            shell.openSettings()
+            moved()
+            await pause(0.8)
+            for page in SettingsPage.allCases.dropFirst() where page != .ai {
+                shell.settingsPage = page
+                moved()
+                await pause(0.6)
+            }
+            check("settings are open", NSApp.windows.contains { $0.title == "Settings" && $0.isVisible })
+            close("Settings")
+        }
+        await scene("Library") { _ in
+            for page in LibraryPage.tabs {
+                shell.showLibrary(page)
+                moved()
+                await pause(0.6)
+            }
+            check("the library is open", NSApp.windows.contains { $0.title == "Library" && $0.isVisible })
+            close("Library")
+        }
+        await scene("The update button appears") { _ in
+            shell.windows?.updates.pretend(.ready("9.9"))
+            shell.makeRoomForButtons()
+            moved()
+            await pause(0.8)
+        }
+        await scene("A download begins and ends") { _ in
+            let download = PretendDownload(), downloads = shell.space.downloads
+            downloads.begin(download)
+            moved()
+            for part in 1...60 {
+                downloads.download(download, didReceive: Int64(part) * 1_000_000, of: 60_000_000)
+                await pause(0.02)
+            }
+            downloads.downloadDidEnd(download, problem: nil)
+            moved()
+            await pause(0.8)
+        }
+    }
+
     /// Last, because the 300 tabs stay.
     private func pickerScenes() async {
         for index in 0..<300 {
@@ -896,4 +942,11 @@ private enum MainThreadWatch {
         }
         CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
     }
+}
+
+/// Nothing is written anywhere.
+private final class PretendDownload: PageDownload {
+    let source = URL(string: "https://tides.example/table.pdf")
+    weak var delegate: (any PageDownloadDelegate)?
+    func cancel() {}
 }

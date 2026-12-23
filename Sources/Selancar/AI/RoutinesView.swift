@@ -331,7 +331,7 @@ struct RoutineSettings: View {
                 Text(
                     routines.all.isEmpty
                         ? "No routine yet" : routines.all.count == 1 ? "1 routine" : "\(routines.all.count) routines")
-                if !routines.all.isEmpty { Text(on == 1 ? "1 is on" : "\(on) are on").font(.caption).foregroundStyle(.secondary) }
+                if !routines.all.isEmpty { Text(on == 1 ? "1 is on" : "\(on) are on").font(.caption).foregroundStyle(Theme.quiet) }
             }
         } header: {
             Text("Routines")

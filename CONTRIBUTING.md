@@ -100,8 +100,11 @@ Keep a pull request to one thing. Say what changed in plain words, and add a pic
 - **Colors live in `Theme.swift`, corners in `Corner.swift`.**
 - **Springs live in `Motion.swift`.** Do not write durations or curves anywhere else.
 - **Every animation can be interrupted.** It continues from where it is, at the speed it has. Nobody waits for an animation, and keyboard actions are close to instant.
-- **Reduce Motion, Reduce Transparency and Increase Contrast** must keep working.
+- **Reduce Motion, Reduce Transparency, Increase Contrast and Differentiate Without Color** must keep working. Ask `DisplayNeeds.shared`, never the system, so tests and pictures can choose them.
 - **Selection, group and split rules live in `SelancarCore`.** Views only show the result, and every way to change something (pointer, keyboard, menu, VoiceOver) uses the same rule.
 - **Something held never loses its view.** AppKit stops sending the mouse to a hidden view, so a page in the hand turns invisible instead.
 - **Glass only for the sidebar**, because it also slides over the page. The tabs lie in front of it, never inside it. The command bar is blurred, everything else is solid.
 - **Measure motion changes** with `make bench`, before and after, on the same Mac.
+- **Count work, not only time.** Time depends on how busy the Mac is. `MovementTests` count which views are built and which surfaces are laid out during a movement, and fail when a change adds more. `python3 scripts/bench-report.py <run> --work` says which ones.
+- **`withAnimation` reaches every surface that reads what changed**, and has it laid out on every frame. A surface with nothing to animate is made with `isCalm: true`. A list that does not change while its surroundings move goes into `Steady`.
+- **An idle window does nothing.** No timer faster than a minute, and nothing that repeats for ever while nobody waits for it. `make idle` measures it.

@@ -64,6 +64,13 @@ struct AccessibilityTree {
         }
         // The parts of a scroll bar are Apple's.
         if object is NSScroller { return }
+        // A list has stand-ins for its rows until somebody asks for one.
+        if let table = object as? NSTableView {
+            for row in 0..<table.numberOfRows {
+                if let view = table.view(atColumn: 0, row: row, makeIfNecessary: true) { visit(view, depth + 1, &seen) }
+            }
+            return
+        }
         for child in ask("accessibilityChildren") as? [Any] ?? [] { visit(child, depth + (isItem ? 1 : 0), &seen) }
     }
 
@@ -181,7 +188,36 @@ extension AppTests {
             }
         }
 
-        private func checkWindow(_ place: String, _ view: some View) async {
+        /// What decides something must make sense to somebody who hears only the button.
+        @Test func `cards, downloads and what find found can be heard`() async throws {
+            let request = ChatRequest(
+                .approval, "Buy the wax for 12 €?", detail: "At tides.example", options: ["Allow once", "Don’t allow"])
+            let card = await checkWindow("approval", RequestCard(request: request) { _ in }.stageEnvironment(shell.motion))
+            #expect(card.names("Group").contains(request.text), "\(card)")
+            #expect(card.has("Button", "Allow once") && card.has("Button", "Don’t allow"))
+
+            let running = SilentDownload("tides.pdf"), broken = SilentDownload("map.zip"), downloads = shell.space.downloads
+            for download in [running, broken] { downloads.begin(download) }
+            downloads.download(running, didReceive: 40, of: 100)
+            downloads.downloadDidEnd(broken, problem: "The connection was lost")
+            let list = await checkWindow(
+                "downloads", LibraryView(shell: shell, start: .downloads).environment(shell.motion))
+            #expect(list.description.contains("tides.pdf") && list.has("Button", "Stop Download"), "\(list)")
+            #expect(list.description.contains("The connection was lost"), "\(list)")
+            _ = open(1)
+            try? await Task.sleep(for: .milliseconds(500))
+            #expect(await tree("toolbar with a download").has("Button", "Downloads"))
+
+            shell.openFind()
+            shell.find.text = "wave"
+            shell.findNext(forward: true)
+            try? await Task.sleep(for: .milliseconds(500))
+            let find = await tree("find with results")
+            #expect(find.description.contains("1 of 3"), "\(find)")
+        }
+
+        @discardableResult
+        private func checkWindow(_ place: String, _ view: some View) async -> AccessibilityTree {
             let host = NSHostingView(rootView: view)
             let panel = NSWindow(
                 contentRect: CGRect(x: 100, y: 100, width: 720, height: 600), styleMask: .titled, backing: .buffered, defer: false
@@ -189,8 +225,10 @@ extension AppTests {
             panel.isReleasedWhenClosed = false
             panel.contentView = host
             panel.orderFront(nil)
-            check(await tree(place, of: host), place)
+            let tree = await tree(place, of: host)
+            check(tree, place)
             panel.close()
+            return tree
         }
 
         /// The smallest window, names without an end, and writing that goes from right to left.
@@ -312,4 +350,11 @@ extension AppTests {
             shell.look.setSidebarWidth(ShellLayout.sidebarWidth)
         }
     }
+}
+
+private final class SilentDownload: PageDownload {
+    let source: URL?
+    weak var delegate: (any PageDownloadDelegate)?
+    init(_ name: String) { source = URL(string: "https://tides.example/\(name)") }
+    func cancel() {}
 }

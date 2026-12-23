@@ -21,7 +21,7 @@ struct ConnectorSettings: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(connector.name).lineLimit(1)
                             Text(connectors.words(for: connector)).font(.caption)
-                                .foregroundStyle(connectors.problems[connector.id] == nil ? .secondary : Theme.warning)
+                                .foregroundStyle(connectors.problems[connector.id] == nil ? Theme.quiet : Theme.warning)
                                 .lineLimit(2).contentTransition(.opacity)
                         }
                     }
@@ -31,7 +31,7 @@ struct ConnectorSettings: View {
                 Button("Add…") { isAdding = true }
             } label: {
                 Text(connectors.all.isEmpty ? "No connector yet" : "Another connector")
-                Text("A program on this Mac or a web address that speaks MCP").font(.caption).foregroundStyle(.secondary)
+                Text("A program on this Mac or a web address that speaks MCP").font(.caption).foregroundStyle(Theme.quiet)
             }
         } header: {
             Text("Connectors")
@@ -96,7 +96,7 @@ private struct AddConnector: View {
                 } footer: {
                     Text(problem ?? "You can also paste the text that a connector's guide gives for other AI apps.")
                         .modifier(SettingsFooter())
-                        .foregroundStyle(problem == nil ? .secondary : Theme.warning)
+                        .foregroundStyle(problem == nil ? Theme.quiet : Theme.warning)
                 }
                 ForEach($found) { $draft in fields($draft) }
             }
@@ -262,13 +262,13 @@ private struct ConnectorPage: View {
                         Text(connector.name).lineLimit(2)
                         // One line for everything it does, that changes in place.
                         Text(connectors.words(for: connector)).font(.caption)
-                            .foregroundStyle(connectors.problems[id] == nil ? .secondary : Theme.warning)
+                            .foregroundStyle(connectors.problems[id] == nil ? Theme.quiet : Theme.warning)
                             .fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
                             .accessibilityIdentifier("connector.status")
                     }
                 }
             }
-            Text(Connectors.place(of: connector)).font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
+            Text(Connectors.place(of: connector)).font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.quiet)
                 .textSelection(.enabled).lineLimit(4)
         }
     }
@@ -294,7 +294,7 @@ private struct ConnectorPage: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(Connectors.title(of: tool)).lineLimit(2)
                         if !tool.description.isEmpty {
-                            Text(tool.description).font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                            Text(tool.description).font(.caption).foregroundStyle(Theme.quiet).lineLimit(3)
                         }
                     }
                     .help(tool.name)

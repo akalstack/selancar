@@ -41,7 +41,7 @@ struct RoutineEditor: View {
             // It stays where it is and only pales, so nothing jumps when the fields are filled in.
             .disabled(isSaving).opacity(isReading ? 0.55 : 1).animation(.easeOut(duration: 0.15), value: isReading)
             HStack(spacing: 10) {
-                Text(problem ?? often ?? "").font(.callout).foregroundStyle(problem == nil ? .secondary : Theme.warning)
+                Text(problem ?? often ?? "").font(.callout).foregroundStyle(problem == nil ? Theme.quiet : Theme.warning)
                     .fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
                     .accessibilityIdentifier("routine.note")
                 Spacer(minLength: 8)
@@ -202,7 +202,7 @@ struct RoutineEditor: View {
                     Button {
                         draft.plan.sites.removeAll { $0 == site }
                     } label: {
-                        Image(systemName: "minus.circle").foregroundStyle(.secondary)
+                        Image(systemName: "minus.circle").foregroundStyle(Theme.quiet)
                     }
                     .buttonStyle(.borderless).help("Remove").accessibilityLabel("Remove \(site)")
                 } label: {

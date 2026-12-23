@@ -177,7 +177,7 @@ private struct ShortcutSettings: View {
                 }
                 .disabled(!look.shortcuts.hasChanges)
             } label: {
-                Text(message ?? "Click the keys of a command to change them.").font(.callout).foregroundStyle(.secondary)
+                Text(message ?? "Click the keys of a command to change them.").font(.callout).foregroundStyle(Theme.quiet)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

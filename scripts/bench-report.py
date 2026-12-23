@@ -17,8 +17,8 @@ def percentile(values, p):
 
 
 print(f"Display {hz} Hz, {bench['architecture']}, {bench['content']} pages, effects {bench['effects']}, {bench['material']} surfaces, load {bench['loadAverage']:.1f} on {os.cpu_count()} cores\n")
-print("| Movement | Frames | Missed by app | Late callback p99 | Longest block | Frames on screen while moving | Missed on screen | Page layouts | Views built | Surfaces laid out | Commits |")
-print("|---|---|---|---|---|---|---|---|---|---|---|")
+print("| Movement | Frames | Missed by app | Late callback p99 | Longest block | Blocks over 4 ms while moving | Frames on screen while moving | Missed on screen | Page layouts | Views built | Surfaces laid out | Commits |")
+print("|---|---|---|---|---|---|---|---|---|---|---|---|")
 totals = [0, 0, 0, 0]
 for scene in bench["scenes"]:
     inside = [f for f in bench["frames"] if scene["start"] <= f["time"] <= scene["end"]]
@@ -30,12 +30,14 @@ for scene in bench["scenes"]:
     def moving(t):
         return any(a <= t <= b for a, b in scene["moves"])
     longest = max([b["seconds"] * 1000 for b in bench["blocks"] if scene["start"] <= b["start"] <= scene["end"]], default=0)
+    blocks = [b["seconds"] * 1000 for b in bench["blocks"] if scene["start"] <= b["start"] <= scene["end"] and moving(b["start"])]
+    over = f"{sum(b > 4 for b in blocks)} of {len(blocks)}"
     lost = sum(max(0, round((b - a) / step) - 1) for a, b in zip(shown, shown[1:]) if moving(a) and moving(b))
     shown = [t for t in shown if moving(t)]
     work = scene["work"]
     totals = [totals[0] + len(inside), totals[1] + missed, totals[2] + len(shown), totals[3] + lost]
-    print(f"| {scene['name']} | {len(inside)} | {missed} | {late:.1f} ms | {longest:.1f} ms | {len(shown)} | {lost} | {scene['pageLayouts']} | {sum(work['views'].values())} | {sum(work['layouts'].values())} | {work['commits']} |")
-print(f"| **All** | {totals[0]} | {totals[1]} | | | {totals[2]} | {totals[3]} | | | | |")
+    print(f"| {scene['name']} | {len(inside)} | {missed} | {late:.1f} ms | {longest:.1f} ms | {over} | {len(shown)} | {lost} | {scene['pageLayouts']} | {sum(work['views'].values())} | {sum(work['layouts'].values())} | {work['commits']} |")
+print(f"| **All** | {totals[0]} | {totals[1]} | | | | {totals[2]} | {totals[3]} | | | | |")
 
 if "--work" in sys.argv:
     print("\nWhat was built and laid out, most first")

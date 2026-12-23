@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help core core-check dev build test check lint format bench memory try-update release demo clean
+.PHONY: help core core-check dev build test check lint format bench memory idle try-update release demo clean
 
 help: ## Show this list
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/^([a-z-]+):.*## (.*)/  make \1|\2/' | column -t -s '|'
@@ -33,6 +33,9 @@ bench: build ## Play every movement and measure the frame timing
 
 memory: ## Measure how much memory 100 sleeping tabs give back. Needs build/Selancar.app
 	@sh scripts/memory.sh
+
+idle: ## Measure what the app uses while nobody touches it, for six minutes. Needs build/Selancar.app
+	@sh scripts/idle.sh 60 $(ARGS)
 
 try-update: ## Update a test app from a server on this Mac, also with a wrong signature and a broken download
 	scripts/try-update.sh

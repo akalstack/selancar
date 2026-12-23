@@ -204,7 +204,7 @@ private struct SitePermissionRows: View {
         }
         Section {
             if rows.isEmpty {
-                Text("No site has asked yet.").foregroundStyle(.secondary)
+                Text("No site has asked yet.").foregroundStyle(Theme.quiet)
             }
             ForEach(rows) { row in
                 Picker(
@@ -218,7 +218,7 @@ private struct SitePermissionRows: View {
                     Text("Ask again").tag(Bool?.none)
                 } label: {
                     Label {
-                        Text(row.name) + Text("  \(row.kind.title)").foregroundStyle(.secondary)
+                        Text(row.name) + Text("  \(row.kind.title)").foregroundStyle(Theme.quiet)
                     } icon: {
                         Image(systemName: row.kind.symbol).foregroundStyle(Theme.quiet).frame(width: 20)
                     }
