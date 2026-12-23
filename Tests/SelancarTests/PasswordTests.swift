@@ -11,6 +11,8 @@ private final class PretendPasswords: PasswordEngine {
     var place: PasswordPlace?
     var saved: [String: NewLogin] = [:]
     var reads = 0
+    /// Long ago for all others.
+    var changedAt: [String: Date] = [:]
 
     func setPasswordPlace(_ place: PasswordPlace) { self.place = place }
     func savedLogins() async throws(PageControlError) -> SavedLogins {
@@ -35,9 +37,12 @@ private final class PretendPasswords: PasswordEngine {
             let id = login.url + login.username
             if let old = saved[id], old.password != login.password {
                 result.changed.append(index)
+                result.changedAt = (result.changedAt ?? []) + [changedAt[id]?.timeIntervalSince1970 ?? 1]
                 if replaces { saved[id] = login }
             } else if saved[id] != nil {
                 result.same += 1
+            } else if !login.addsWhenMissing {
+                result.missing = (result.missing ?? []) + [index]
             } else {
                 saved[id] = login
                 result.added += 1
@@ -130,6 +135,72 @@ extension AppTests {
             #expect(passwords.leftover == file, "the file is offered for the Trash")
             await passwords.settle(conflict, takesNew: false)
             #expect(engine.saved[site + "ann"]?.password == Secret("mine") && passwords.conflicts.isEmpty)
+        }
+
+        /// From Chrome, with the time each was changed there.
+        private func bring(_ logins: [(name: String, password: String, changed: Int64)]) async {
+            await passwords.take(
+                logins.map { FoundLogin(url: site, username: $0.name, password: $0.password, changed: $0.changed) }, failed: 0,
+                from: "Default")
+        }
+        private func saved(_ name: String) -> String? { engine.saved[site + name]?.password.value }
+
+        @Test func `Import Again brings only what is new or changed there`() async {
+            engine.saved = [:]
+            await bring([("ann", "a1", 1), ("ben", "b1", 1), ("cleo", "c1", 1)])
+            #expect(passwords.importing == .done("3 passwords added") && passwords.choices.imports?["Default"]?.last != nil)
+            engine.saved[site + "cleo"] = nil
+            await bring([("ann", "a2", 2), ("ben", "b1", 1), ("cleo", "c1", 1), ("dora", "d1", 2)])
+            #expect(saved("ann") == "a2" && saved("dora") == "d1" && saved("cleo") == nil, "deleted ones stay deleted")
+            #expect(
+                passwords.conflicts.isEmpty
+                    && passwords.importing
+                        == .done("1 password added, 1 updated, 1 already here, 1 left as you changed it here")
+            )
+        }
+
+        @Test func `Import Again keeps a change made here, and asks when both sides changed`() async throws {
+            engine.saved = [:]
+            await bring([("ann", "a1", 1), ("ben", "b1", 1)])
+            for name in ["ann", "ben"] {
+                engine.saved[site + name]?.password = Secret("mine")
+                engine.changedAt[site + name] = .now.addingTimeInterval(60)
+            }
+            await bring([("ann", "a1", 1), ("ben", "b2", 2)])
+            #expect(saved("ann") == "mine" && saved("ben") == "mine" && passwords.conflicts.map(\.username) == ["ben"])
+
+            // Leaving without an answer settles nothing.
+            passwords.lockAgain()
+            await bring([("ann", "a1", 1), ("ben", "b2", 2)])
+            let conflict = try #require(passwords.conflicts.first)
+            await passwords.settle(conflict, takesNew: false)
+            await bring([("ann", "a1", 1), ("ben", "b2", 2)])
+            #expect(passwords.conflicts.isEmpty && saved("ben") == "mine", "answered once")
+            await bring([("ben", "b3", 3)])
+            #expect(passwords.conflicts.map(\.username) == ["ben"] && saved("ben") == "mine")
+        }
+
+        @Test func `another profile of Chrome and a file know nothing of the last time`() async throws {
+            engine.saved = [:]
+            await bring([("ann", "a1", 1)])
+            let other = FoundLogin(url: site, username: "ann", password: "a2", changed: 2)
+            await passwords.take([other], failed: 0, from: "Profile 1")
+            #expect(passwords.conflicts.count == 1 && saved("ann") == "a1")
+            let before = passwords.choices.imports
+            await passwords.take([other], failed: 0, from: nil)
+            #expect(passwords.conflicts.count == 1 && passwords.choices.imports == before)
+        }
+
+        @Test func `choices from before Import Again are still read`() throws {
+            let old = Data(#"{"place": "off", "chromeProfile": "Default", "lastImport": 1, "askedAbout": ["x"]}"#.utf8)
+            let choices = try JSONDecoder().decode(Passwords.Choices.self, from: old)
+            #expect(choices.place == .off && choices.askedAbout == ["x"] && choices.imports == nil)
+        }
+
+        @Test func `Settings names the extension that turned them off`() async {
+            #expect(passwords.note.hasPrefix("Only this place"))
+            await passwords.refresh()
+            #expect(passwords.note == "Vault keeps your passwords and has turned this off.")
         }
 
         @Test func `when macOS refuses the key of Chrome nothing is brought`() async throws {

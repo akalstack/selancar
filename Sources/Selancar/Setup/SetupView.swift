@@ -301,7 +301,9 @@ private struct PasswordStep: View {
                 Toggle("Import them from Chrome", isOn: Bindable(model).bringsPasswords)
                     .toggleStyle(.checkbox).font(.system(size: 12.5)).foregroundStyle(Theme.ink)
                 if model.bringsPasswords {
-                    note("macOS asks whether Selancar may use Chrome’s key. Nothing is changed in Chrome.")
+                    note(
+                        "macOS asks for the password of your Mac, because a key called “Chrome Safe Storage” locks them. "
+                            + "Selancar does not see what you type there. Nothing is changed in Chrome.")
                 }
             }
             switch passwords.importing {
@@ -326,7 +328,7 @@ private struct PasswordStep: View {
         switch place {
         case .selancar: "On this Mac, locked with your Keychain"
         case .apple: model.passwords.canChoose(.apple) ? "The ones on your iPhone and Mac" : "Not available yet"
-        case .off: "For a password extension"
+        case .off: "For an extension such as Bitwarden, or none"
         }
     }
 

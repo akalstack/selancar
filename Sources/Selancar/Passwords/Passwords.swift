@@ -14,7 +14,8 @@ final class Passwords {
         var place = PasswordPlace.selancar
         /// The profile of Chrome they came from, for Import Again.
         var chromeProfile: String?
-        var lastImport: Date?
+        /// What Import Again knows of each of them. Optional, because older files do not have it.
+        var imports: [String: ImportMemory]?
         /// Extensions the person was asked about.
         var askedAbout: [String] = []
     }
@@ -39,6 +40,8 @@ final class Passwords {
     }
     private(set) var conflicts: [Conflict] = []
     @ObservationIgnored private var differing: [FoundLogin] = []
+    /// The profile of Chrome they came from. Nil for a file.
+    @ObservationIgnored private var differingFrom: String?
     /// The exported file, readable by everyone who finds it.
     private(set) var leftover: URL?
 
@@ -111,6 +114,27 @@ final class Passwords {
     private func tellEngines() {
         engine?.setPasswordPlace(place)
         for item in privateEngines { item.engine?.setPasswordPlace(place) }
+    }
+
+    /// What the choice means now. An extension that stopped the saving is always named.
+    var note: String {
+        var parts: [String] = []
+        if place == .apple, apple.state == .notAvailable {
+            parts.append(
+                "Selancar neither saves nor fills in until Apple allows it. It then works by itself. Until then you can use "
+                    + "Selancar’s own passwords, or Apple’s iCloud Passwords extension from the Chrome Web Store.")
+        } else if place == .off {
+            parts.append(
+                "Selancar neither offers nor saves passwords. The ones it saved before stay, can be looked up here, and work "
+                    + "again when you turn it back on.")
+        } else if takenBy == nil {
+            parts.append(
+                "Only this place asks to save and fills in. Passwords that were saved before stay, and can be looked up here.")
+        }
+        if let takenBy {
+            parts.append("\(takenBy.isEmpty ? "An extension" : takenBy) keeps your passwords and has turned this off.")
+        }
+        return parts.joined(separator: " ")
     }
 
     // MARK: Looking them up
@@ -200,7 +224,7 @@ final class Passwords {
         guard let found = try? await Self.read(url) else {
             return importing = .problem("There are no passwords in this file.")
         }
-        await take(found, failed: 0)
+        await take(found, failed: 0, from: nil)
         if case .done = importing { leftover = url }
     }
 
@@ -215,24 +239,53 @@ final class Passwords {
         guard let (found, failed) = try? await Self.read(folder, key) else {
             return importing = .problem("Chrome's passwords could not be read.")
         }
-        await take(found, failed: failed)
+        await take(found, failed: failed, from: profile.id)
         if case .done = importing { change { $0.chromeProfile = profile.id } }
     }
 
-    private func take(_ found: [FoundLogin], failed: Int) async {
+    /// - Parameter profile: Of Chrome, to know the next time what changed on which side. Nil for a file, which says nothing
+    ///   about that, so whatever differs is asked.
+    func take(_ found: [FoundLogin], failed: Int, from profile: String?) async {
         guard let engine else { return importing = .idle }
         guard !found.isEmpty else {
             return importing = .problem(
                 failed == 0 ? "There are no passwords there." : "Chrome's passwords could not be opened.")
         }
         do {
-            let result = try await engine.importLogins(found.map(NewLogin.init), replaces: false)
-            differing = result.changed.compactMap { found.indices.contains($0) ? found[$0] : nil }
+            var memory = profile.flatMap { choices.imports?[$0] } ?? ImportMemory()
+            let new = found.map { login in
+                var new = NewLogin(login)
+                new.addsWhenMissing = memory.bringsBack(login)
+                return new
+            }
+            let result = try await engine.importLogins(new, replaces: false)
+            var asked: [FoundLogin] = [], theirs: [FoundLogin] = [], kept = 0
+            for (place, index) in result.changed.enumerated() where found.indices.contains(index) {
+                let seconds = result.changedAt.flatMap { $0.indices.contains(place) ? $0[place] : nil } ?? 0
+                let changedHere = seconds > 0 ? Date(timeIntervalSince1970: seconds) : nil
+                switch memory.choice(for: found[index], changedHere: changedHere) {
+                case .takeTheirs: theirs.append(found[index])
+                case .keepMine: kept += 1
+                case .ask: asked.append(found[index])
+                }
+            }
+            if !theirs.isEmpty { _ = try await engine.importLogins(theirs.map(NewLogin.init), replaces: true) }
+            if let profile {
+                let open = Set(result.changed + (result.missing ?? []))
+                memory.match(found.indices.filter { !open.contains($0) }.map { found[$0] } + theirs, at: .now)
+                for login in asked { memory.forget(login) }
+                memory.finish(at: .now)
+                remember(memory, of: profile)
+            }
+            differing = asked
+            differingFrom = profile
             conflicts = differing.enumerated().map {
                 Conflict(id: $0.offset, site: URL(string: $0.element.url)?.siteName ?? "", username: $0.element.username)
             }
-            change { $0.lastImport = .now }
-            importing = .done(Self.summary(result, failed: failed))
+            importing = .done(
+                Self.summary(
+                    result, failed: failed, asked: asked.count, updated: theirs.count,
+                    kept: kept + (result.missing?.count ?? 0)))
             await refresh()
         } catch { importing = .problem(error.reason) }
     }
@@ -241,24 +294,42 @@ final class Passwords {
     func settle(_ conflict: Conflict, takesNew: Bool) async {
         guard let index = conflicts.firstIndex(of: conflict) else { return }
         conflicts.remove(at: index)
-        if takesNew { _ = try? await engine?.importLogins([NewLogin(differing[conflict.id])], replaces: true) }
+        let login = differing[conflict.id]
         if conflicts.isEmpty { differing = [] }
+        await settle([login], takesNew: takesNew)
     }
 
     func settleAll(takesNew: Bool) async {
-        let rest = conflicts.map { NewLogin(differing[$0.id]) }
+        let rest = conflicts.map { differing[$0.id] }
         conflicts = []
         differing = []
-        if takesNew { _ = try? await engine?.importLogins(rest, replaces: true) }
+        await settle(rest, takesNew: takesNew)
     }
 
-    static func summary(_ result: ImportedLogins, failed: Int) -> String {
+    private func settle(_ logins: [FoundLogin], takesNew: Bool) async {
+        let profile = differingFrom
+        if takesNew {
+            // Not remembered when it fails, so the next time asks again.
+            guard let engine, (try? await engine.importLogins(logins.map(NewLogin.init), replaces: true)) != nil else { return }
+        }
+        guard let profile, var memory = choices.imports?[profile] else { return }
+        if takesNew { memory.match(logins, at: .now) } else { for login in logins { memory.keepApart(login) } }
+        remember(memory, of: profile)
+    }
+
+    private func remember(_ memory: ImportMemory, of profile: String) {
+        change { $0.imports = ($0.imports ?? [:]).merging([profile: memory]) { $1 } }
+    }
+
+    static func summary(_ result: ImportedLogins, failed: Int, asked: Int, updated: Int = 0, kept: Int = 0) -> String {
         func count(_ number: Int, _ one: String, _ more: String) -> String? {
             number == 0 ? nil : "\(number) \(number == 1 ? one : more)"
         }
         let parts = [
-            count(result.added, "password added", "passwords added"), count(result.same, "already here", "already here"),
-            count(result.changed.count, "is different here", "are different here"),
+            count(result.added, "password added", "passwords added"), count(updated, "updated", "updated"),
+            count(result.same, "already here", "already here"),
+            count(kept, "left as you changed it here", "left as you changed them here"),
+            count(asked, "is different here", "are different here"),
             count(result.unusable + failed, "could not be used", "could not be used"),
         ].compactMap { $0 }
         return parts.isEmpty ? "Nothing new" : parts.joined(separator: ", ")

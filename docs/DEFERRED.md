@@ -27,7 +27,8 @@ Things that could not be finished without the owner, another device or a paid ac
 - [ ] **Apple Passwords with Apple's real program.** Built and tested against a pretend one, because macOS ends the real one until Apple has added Selancar. Until then the choice says "Not available yet", and it starts to work by itself. Then try: the six digits, filling in, a one-time code, saving (Apple's own window should ask), and whether `www.` in front of a site matters to it. How codes and saving look was read from open projects and never seen answered
 - [ ] **Bitwarden with a real vault**, by hand: install it from the Chrome Web Store, sign in, save, fill in, a passkey, and unlock with Touch ID through its desktop app. In Selancar only loading it was tested, see [the findings](stage-4l-findings.md#bitwarden). Touch ID needs the desktop app with an account, and that app is the owner's. The way it uses, a helper program with the name `com.8bit.bitwarden`, passed with a made-up helper
 - [ ] The full run of tests for this stage, and the open points in [the findings](stage-4l-findings.md#not-tested-on-2026-12-23). No owner needed
-- [ ] Import passwords from your real Chrome once. It was only tested with made-up ones
+- [ ] **Import passwords from your real Chrome once.** It was only tested with made-up ones. Look at these: the question of macOS after our own explanation, whether both the passwords of this Mac and of your Google account arrive, and then change one in Chrome and press **Import Again**
+- [ ] Import a file exported from the real Google Password Manager, and let Selancar move it to the Trash. Only made-up files were used
 
 ## Stage 1
 - [ ] Use Selancar as the main browser for one week

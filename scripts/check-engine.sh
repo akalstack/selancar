@@ -14,6 +14,9 @@ profile="$(mktemp -d)"
 home="$(mktemp -d)"
 trap 'kill $server ${vault:-} 2>/dev/null || true; rm -rf "$profile" "$home"' EXIT INT TERM
 Tools/demo/helper.py --install "$home"
+# A made-up Chrome to import from. The real one is never opened.
+python3 Tools/demo/browsers.py "$home/library" > /dev/null
+set -- --browsers "$home/library" "$@"
 # Stands in for the program of Apple Passwords. The real one is never started here.
 cp Tools/demo/apple_helper.py "$home/"
 cat > "$home/apple.json" <<'END'

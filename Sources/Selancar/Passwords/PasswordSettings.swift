@@ -47,7 +47,7 @@ extension PasswordPlace {
         switch self {
         case .selancar: "Saved on this Mac, locked with your Keychain"
         case .apple: "The ones on your iPhone and Mac"
-        case .off: "Selancar neither saves nor fills in. For a password extension"
+        case .off: "For an extension such as Bitwarden, or no saved passwords at all"
         }
     }
 }
@@ -73,19 +73,8 @@ private struct PlaceSection: View {
         } header: {
             Text(title)
         } footer: {
-            Text(footer).modifier(SettingsFooter())
+            Text(passwords.note).modifier(SettingsFooter())
         }
-    }
-
-    private var footer: String {
-        if passwords.place == .apple, passwords.apple.state == .notAvailable {
-            return "Selancar neither saves nor fills in until Apple allows it. It then works by itself. Until then you can use "
-                + "Selancar’s own passwords, or Apple’s iCloud Passwords extension from the Chrome Web Store."
-        }
-        if let name = passwords.takenBy, passwords.place != .off {
-            return "\(name.isEmpty ? "An extension" : name) keeps your passwords and has turned this off."
-        }
-        return "Only this place asks to save and fills in. Passwords that were saved before stay, and can be looked up here."
     }
 }
 
@@ -311,6 +300,7 @@ private struct ImportSection: View {
     let passwords: Passwords
     @State private var sources: [OtherBrowser.Profile] = []
     @State private var source: String?
+    @State private var isExplaining = false
 
     var body: some View {
         Section {
@@ -320,12 +310,10 @@ private struct ImportSection: View {
                         ForEach(sources) { Text($0.name).tag(String?.some($0.id)) }
                     }
                 }
-                LabeledContent(passwords.choices.chromeProfile == nil ? "From Chrome on this Mac" : lastTime) {
-                    Button(passwords.choices.chromeProfile == nil ? "Import…" : "Import Again") {
-                        guard let profile = sources.first(where: { $0.id == source }) else { return }
-                        Task { await passwords.importChrome(profile) }
-                    }
-                    .accessibilityLabel("Import passwords from Chrome")
+                LabeledContent(last.map(Self.text) ?? "From Chrome on this Mac") {
+                    // Who did it before knows the question of macOS.
+                    Button(last == nil ? "Import…" : "Import Again") { if last == nil { isExplaining = true } else { bring() } }
+                        .accessibilityLabel(last == nil ? "Import passwords from Chrome" : "Import passwords from Chrome again")
                 }
             }
             LabeledContent("From a file of Chrome, Google or another app") {
@@ -336,21 +324,38 @@ private struct ImportSection: View {
             Text("Import passwords")
         } footer: {
             Text(
-                "macOS asks before Selancar may open Chrome's passwords. They are copied into Selancar, also while another place is "
-                    + "chosen. Nothing goes back to Chrome or Google."
+                "Passwords are copied into Selancar, also while another place is chosen. Import Again brings what is new or "
+                    + "changed, and asks when both sides changed. It only runs when you click, and nothing goes back to Chrome "
+                    + "or Google."
             )
             .modifier(SettingsFooter())
         }
         .disabled(passwords.importing == .working)
+        .alert("macOS will ask you about Chrome", isPresented: $isExplaining) {
+            Button("Continue") { bring() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(
+                "Chrome locks its passwords with a key in your Keychain, called “Chrome Safe Storage”. macOS asks for the "
+                    + "password of your Mac before Selancar may use that key. Selancar does not see what you type there, and "
+                    + "changes nothing in Chrome.")
+        }
         .task {
             sources = await Importer.profiles(of: .chrome)
             source = sources.first { $0.id == passwords.choices.chromeProfile }?.id ?? sources.first?.id
         }
     }
 
-    private var lastTime: String {
-        guard let last = passwords.choices.lastImport else { return "From Chrome on this Mac" }
-        return "From Chrome, last on \(last.formatted(date: .abbreviated, time: .shortened))"
+    /// Each profile of Chrome counts for itself.
+    private var last: Date? { source.flatMap { passwords.choices.imports?[$0]?.last } }
+
+    private static func text(_ last: Date) -> String {
+        "From Chrome, last on \(last.formatted(date: .abbreviated, time: .shortened))"
+    }
+
+    private func bring() {
+        guard let profile = sources.first(where: { $0.id == source }) else { return }
+        Task { await passwords.importChrome(profile) }
     }
 
     private func chooseFile() {

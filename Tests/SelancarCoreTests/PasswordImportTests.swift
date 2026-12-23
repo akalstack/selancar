@@ -59,6 +59,95 @@ struct PasswordImportTests {
     private static let locked = Data(hex: "7631304237f573bf97867acd7351fae33708e1")
     private static let lockedNote = Data(hex: "763130dfb21205001fa526a7e731d7e4fdd4c4")
 
+    private static let lockedNewer = Data(hex: "76313085db2668d816ea96f92a699b688e068a")
+
+    /// Chrome with the passwords of this Mac in one file, and those of a Google account in another.
+    private func madeUpChromeWithAccount(mac: [(String, Data, Int64)], account: [(String, Data, Int64)]) throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "selancar-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for (file, rows) in [("Login Data", mac), ("Login Data For Account", account)] where !rows.isEmpty {
+            let data = try Database(path: folder.appending(path: file).path)
+            try data.run(
+                """
+                CREATE TABLE logins (id INTEGER PRIMARY KEY, origin_url, username_value, password_value, blacklisted_by_user,
+                date_created, date_password_modified)
+                """)
+            for (name, password, changed) in rows {
+                try data.run(
+                    "INSERT INTO logins VALUES (NULL, 'https://tides.example/login', ?, ?, 0, 1, ?)",
+                    [.text(name), .blob(password), .number(changed)])
+            }
+        }
+        return folder
+    }
+
+    @Test(arguments: [(10, 20, "newer horse"), (20, 10, "correct horse")] as [(Int64, Int64, String)])
+    func `passwords of this Mac and of the Google account come together, and the newest counts`(
+        mac: Int64, account: Int64, newest: String
+    ) throws {
+        let folder = try madeUpChromeWithAccount(
+            mac: [("ann", Self.locked, mac), ("ben", Self.locked, 5)],
+            account: [("ann", Self.lockedNewer, account), ("cleo", Self.locked, 6)])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (logins, failed) = try ChromePasswords(secret: Data("made-up".utf8)).read(folder)
+        #expect(logins.map(\.username) == ["ann", "ben", "cleo"] && logins.map(\.changed) == [20, 5, 6] && failed == 0)
+        #expect(logins.first?.password == newest)
+    }
+
+    @Test func `the ones of the Google account come alone too`() throws {
+        let folder = try madeUpChromeWithAccount(mac: [], account: [("cleo", Self.locked, 6)])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(try ChromePasswords(secret: Data("made-up".utf8)).read(folder).logins.map(\.username) == ["cleo"])
+    }
+
+    // MARK: Import Again
+
+    private static func login(_ password: String, changed: Int64?) -> FoundLogin {
+        FoundLogin(url: "https://tides.example/login", username: "ann", password: password, changed: changed)
+    }
+    private static let start = Date(timeIntervalSince1970: 1_000)
+
+    /// Both had the same at `start`, when Chrome's was from 1.
+    @Test(
+        arguments: [
+            (2, -10, .takeTheirs), (1, 10, .keepMine), (2, 10, .ask), (2, nil, .ask),
+        ] as [(Int64, Double?, ImportMemory.Choice)])
+    func `who changed a password alone wins, and both together are asked`(
+        there: Int64, here: Double?, choice: ImportMemory.Choice
+    ) {
+        var memory = ImportMemory()
+        memory.match([Self.login("old", changed: 1)], at: Self.start)
+        let mine = here.map { Self.start.addingTimeInterval($0) }
+        #expect(memory.choice(for: Self.login("new", changed: there), changedHere: mine) == choice)
+    }
+
+    @Test func `what the person kept is not asked again until it changes there, and never replaced silently`() {
+        var memory = ImportMemory()
+        let old = Self.start.addingTimeInterval(-10)
+        #expect(memory.choice(for: Self.login("theirs", changed: 1), changedHere: old) == .ask, "never seen before")
+        memory.keepApart(Self.login("theirs", changed: 1))
+        #expect(memory.choice(for: Self.login("theirs", changed: 1), changedHere: old) == .keepMine)
+        #expect(memory.choice(for: Self.login("later", changed: 2), changedHere: old) == .ask)
+    }
+
+    @Test func `what was deleted here only comes back when it changes there`() {
+        var memory = ImportMemory()
+        #expect(memory.bringsBack(Self.login("a", changed: 1)) && memory.bringsBack(Self.login("a", changed: nil)))
+        memory.match([Self.login("a", changed: 1)], at: Self.start)
+        #expect(!memory.bringsBack(Self.login("a", changed: 1)) && memory.bringsBack(Self.login("b", changed: 2)))
+    }
+
+    @Test func `the memory on the disk has no password, site or name`() throws {
+        var memory = ImportMemory()
+        memory.match([Self.login("made-up", changed: 1)], at: Self.start)
+        let data = try JSONEncoder().encode(memory), text = String(decoding: data, as: UTF8.self)
+        #expect(try JSONDecoder().decode(ImportMemory.self, from: data) == memory)
+        for word in ["made-up", "tides", "ann"] { #expect(!text.contains(word)) }
+        var other = ImportMemory()
+        other.match([Self.login("another", changed: 1)], at: Self.start)
+        #expect(other == memory, "nothing in it depends on the password")
+    }
+
     private func madeUpChrome() throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appending(path: "selancar-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

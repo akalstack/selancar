@@ -28,7 +28,20 @@ Chromium's store and its way to find fields stay. What people see is ours: the l
 - Switched off in Chromium: signing in by itself, asking Google about leaked passwords, sending hints about forms to Google, the password chooser for scripts, and passwords of other sites in the right-click menu.
 - An extension that sets `chrome.privacy.services.passwordSavingEnabled` to false turns ours off, and Settings says who did it.
 - **Looking them up** needs Touch ID or the password of the Mac, locks again after five minutes or when the page closes, and the window stays out of recordings. A copied password leaves the clipboard after a minute, and clipboard managers are told to skip it.
-- **Import** reads files of Chrome, Google, Firefox, Apple and Bitwarden, and Chrome's own store on this Mac. macOS asks the person for the key of Chrome's store. When a password differs, Selancar always asks. It does not keep a copy to know which side changed.
+- **Import** reads files of Chrome, Google, Firefox, Apple and Bitwarden, and Chrome's own store on this Mac. Selancar explains the question of macOS for Chrome's key before it comes. After a file it offers to move it to the Trash.
+- **Chrome has two files:** `Login Data` for the passwords of this Mac, and `Login Data For Account` for the ones of a Google account it is signed in to. Both are read, and for the same site and name the newest counts.
+- **Import Again** runs only on a click, for each profile of Chrome by itself, and never writes to Chrome:
+
+| Since the last time | What happens |
+|---|---|
+| New in Chrome | Added |
+| Changed only in Chrome | Updated |
+| Changed only here | Stays |
+| Changed on both sides, or not known | The person is asked. Without an answer the next time asks again |
+| Deleted here, unchanged in Chrome | Stays deleted |
+
+- To know this, Selancar keeps a hash of the site and name, the date Chrome has for the password, and when both sides last had the same. Nothing is made from the password itself, because a short one could be guessed from that. A file has no dates, so whatever differs in it is asked.
+- **Google Password Manager is not built in.** Google keeps Chrome Sync for its own browser ([API Keys](https://www.chromium.org/developers/how-tos/api-keys/)). Selancar does not use Chrome's keys and does not read passwords.google.com.
 
 ## Extensions
 Chromium's own extension system does the work. The buttons, the card before installing, the list, the keys and the side panel are ours.
@@ -59,7 +72,7 @@ macOS has a small program for browsers, `PasswordManagerBrowserExtensionHelper`.
 - The checks never start Apple's real program.
 
 ## One place for passwords
-Setup and Settings > Passwords offer Selancar, Apple Passwords or Off, for each profile. When a password extension is installed, Selancar offers once to turn its own passwords off. Off deletes nothing.
+Setup and Settings > Passwords offer Selancar, Apple Passwords or Off, for each profile. When a password extension is installed, Selancar offers once to turn its own passwords off. An extension is not a choice of its own: with Off, Selancar offers and saves nothing, and the extension does the work. Off deletes nothing: the saved ones can still be looked up, and work again when it is turned on.
 
 ## What AI gets
 - Pages of extensions and of the browser itself are not there for AI: not in its list of tabs, not readable, and the one gate in the core refuses them. Skills, macros, routines and other AI apps go through the same gate.
@@ -72,7 +85,8 @@ The owner stopped the tests to bring everything to main first. The full run come
 
 - The last run of the real engine passed 109 of 111 checks for passwords, Apple Passwords, extensions and Bitwarden. It was before the merge with main. **Failed:** Bitwarden's sign-in, see above, and "the person hears that it is installed" for the test extension when it runs after the other parts. The reason for the second one is not known. The same notice did appear for Bitwarden.
 - After the merge only this was done: everything compiles, also the tests, the style is right, and the app opened a page with the new engine.
-- **Never run:** the merged way of hiding what was filled in (`PageScript.remember`), the refusal of password exports, the new height of the card for extensions, the names of extensions in the address bar, and the signed app with the Keychain check since the first part.
-- **Never looked at:** Settings > Passwords and Extensions, and the passwords step of setup. The picture tool takes the wrong window for Settings in the version with Chromium.
+- **Later that day,** with the new import, the part `passwords` of the engine check passed on the merged code, also that AI reads a page without what was filled in. Import and Import Again were clicked through in the built app with a made-up Chrome.
+- **Never run:** the refusal of password exports by the core, the new height of the card for extensions, the names of extensions in the address bar, and the signed app with the Keychain check since the first part.
+- **Never looked at:** Settings > Extensions, the passwords step of setup, and in Settings > Passwords the list of saved ones and the question about one that differs.
 - An extension without an icon of its own shows a broken letter in the toolbar.
 - Nothing was installed from the real Chrome Web Store.
