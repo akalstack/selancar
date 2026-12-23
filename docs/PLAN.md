@@ -217,7 +217,13 @@ Decided on 2026-12-23. A call, a film, a form or a PDF has to work on the first 
 - Spelling in web pages with the Mac's own dictionaries. Text size for each site, and a smallest text size for all.
 
 **Signing in and devices**
-- Security keys, and passkeys of this Mac where Apple allows it. Sites can ask for USB, Bluetooth and other devices, always with a choice of one device and never by AI.
+- **Passkeys,** decided on 2026-12-23, with Chromium's own parts. What works without a special permission from Apple comes first:
+  - Passkeys kept by Selancar on this Mac, unlocked with Touch ID or the Mac's password. They say clearly that they stay on this Mac.
+  - A passkey on a phone, by scanning a code, and security keys.
+  - Passkeys in Bitwarden through its extension.
+  - Passkeys from Apple Passwords, once Apple has given its permission for browsers.
+  - One question for all of them that shows only what really works here. Until any works, sites are told that there are none, so they offer the password instead of an error.
+- Sites can ask for USB, Bluetooth and other devices, always with a choice of one device and never by AI.
 - The Mac's own proxy, VPN and company certificates are used. Secure DNS can be chosen.
 
 **For people who build sites:** Chromium's developer tools, in the tab or in their own window, and the page's source.
