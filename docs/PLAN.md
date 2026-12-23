@@ -29,7 +29,7 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 - Private windows, and separate profiles for work and personal use
 - Session restore after a quit or crash
 - Site permissions for camera, microphone, location and notifications
-- Password saving
+- Passwords from Selancar itself, Apple Passwords or an extension such as Bitwarden (details below)
 - Peek, small windows for links from other apps, page translation and floating video (details below)
 - Import from other browsers during setup, and optional updates from Chrome afterwards
 - Split view for two to four pages (details below)
@@ -438,6 +438,27 @@ Selancar does not have its own plugin format. It uses what already exists.
 - **Gmail:** the person signs in on the website as usual, and AI uses the open page. No direct Gmail connection at first, because Google requires a security review for apps that read email.
 - **Connectors:** the person adds existing MCP servers and chooses which ones each chat may use.
 - **Safety:** App actions are on by default and run only when chosen. A connector works only after the person adds it. When a task mixes private data, such as email, with other websites, AI asks before using that data, because a bad page could try to get it sent out.
+
+### Passwords
+Decided on 2026-12-23. The person chooses where their passwords live, and only that place offers to fill in and save. Two lists or two save questions never appear for the same form.
+
+| Place | How it works |
+|---|---|
+| Selancar | Chromium's own saved passwords, protected by the Mac's Keychain |
+| Apple Passwords | Built in, without an extension. Suggestions appear under the field, like Selancar's own |
+| Bitwarden or another extension | The normal extension from the Chrome Web Store |
+
+- **Where to choose:** in setup and in Settings. When a password extension is installed, Selancar offers once to hand over to it.
+- **Apple Passwords:**
+  - It fills in names, passwords and one-time codes, and saves new ones through Apple's own window.
+  - **Connecting:** the Mac shows a six-digit code and the person types it into Selancar, about once each time Selancar starts. After that Touch ID is enough when the Mac asks.
+  - **Nothing is copied.** The passwords stay in Apple Passwords, and Selancar only asks for the site that is open.
+  - **It needs Apple's yes.** macOS has a list of browsers that may use it, and a new one is added with a macOS update. Until then the choice says that it is not available yet.
+  - **The way to talk to it is not documented by Apple,** so an update of macOS can break it. Then Apple's own extension is the backup.
+- **Bitwarden:** all of it has to work: filling in, saving, its shortcuts, passkeys, and unlocking with Touch ID through the Bitwarden app.
+- **Passkeys from Apple** need a separate permission that Apple gives only to an organization's developer account. This waits for the owner.
+- **AI never gets any of it.** It cannot read the suggestions, open the extension or press its buttons. **Sign in for AI** starts with Selancar's own passwords. For the other two, the person signs in through **Your turn**.
+- **Private windows** can fill in when the person asks, and never save.
 
 ### Routines
 A routine is an AI task that runs by itself. Same name and idea as in Ramu.
@@ -973,6 +994,16 @@ Comes before Stage 4J, which waits for Chromium.
 - The buy card, then the ready result cards, then A2UI with Selancar's own parts
 
 **Pass when:** hostile shops cannot get a yes for another total, shop, address or item than the card showed, no result card can approve anything or be mistaken for an approval card in tests, broken or huge A2UI messages fall back to text without slowing the chat, and every AI, also a small local model, can show at least the ready cards.
+
+### Stage 4L: Passwords and extensions
+Needs the Chromium version. Comes before Stage 4J.
+
+- A real signature for the app with Chromium, and the Mac's real Keychain instead of the pretend one
+- Selancar's own passwords: saving, filling in, looking them up and importing
+- Extensions from the Chrome Web Store with their own screen, shortcuts and side panels, tested with Bitwarden
+- Apple Passwords, built in, and the choice of one place
+
+**Pass when:** Bitwarden saves, fills in and unlocks with Touch ID as in Chrome, only the chosen place ever asks to save, lookalike addresses and hidden frames get nothing, no password is found in logs, crash reports or anything AI can read, and Apple Passwords passes against a pretend helper, then against the real one once Apple has added Selancar.
 
 ### Stage 4J: Sign in for AI
 Starts when Selancar uses its own Chromium with saved passwords and a real signature, see Stage 0B and Stage 3.
