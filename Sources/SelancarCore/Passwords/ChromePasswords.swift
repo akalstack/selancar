@@ -53,11 +53,19 @@ public struct ChromePasswords {
     /// Nil when it was locked with another key.
     func open(_ locked: Data) -> String? {
         guard locked.starts(with: Array("v10".utf8)) else { return nil }
-        let data = Array(locked.dropFirst(3)), start = [UInt8](repeating: 0x20, count: kCCBlockSizeAES128)
-        var result = [UInt8](repeating: 0, count: data.count + kCCBlockSizeAES128), count = 0
+        let data = Array(locked.dropFirst(3)), block = kCCBlockSizeAES128
+        // For half a block macOS reports success, and gives what happened to be in memory.
+        guard !data.isEmpty, data.count.isMultiple(of: block) else { return nil }
+        let start = [UInt8](repeating: 0x20, count: block)
+        var result = [UInt8](repeating: 0, count: data.count), count = 0
         let status = CCCrypt(
-            CCOperation(kCCDecrypt), CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionPKCS7Padding), key, key.count, start, data,
-            data.count, &result, result.count, &count)
-        return status == kCCSuccess ? String(bytes: result.prefix(count), encoding: .utf8) : nil
+            CCOperation(kCCDecrypt), CCAlgorithm(kCCAlgorithmAES), CCOptions(0), key, key.count, start, data, data.count,
+            &result, result.count, &count)
+        // The end is filled up with bytes that say how many they are. macOS does not mind when they are wrong, which
+        // is how another key shows.
+        guard status == kCCSuccess, count == data.count, let filled = result.last.map(Int.init), 1...block ~= filled,
+            result.suffix(filled).allSatisfy({ $0 == filled })
+        else { return nil }
+        return String(bytes: result.dropLast(filled), encoding: .utf8)
     }
 }

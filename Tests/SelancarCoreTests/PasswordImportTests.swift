@@ -86,6 +86,14 @@ struct PasswordImportTests {
         let (logins, failed) = try ChromePasswords(secret: Data("wrong".utf8)).read(folder)
         #expect(logins.isEmpty && failed == 2)
     }
+
+    /// Checked many times, because what macOS gives for these is sometimes text by chance.
+    @Test(arguments: ["v10", "v10nonsense", "v11nonsensenonsense", "v10nonsensenonsense"])
+    func `what is not a whole password never opens`(locked: String) {
+        for number in 0..<300 {
+            #expect(ChromePasswords(secret: Data("key \(number)".utf8)).open(Data(locked.utf8)) == nil)
+        }
+    }
 }
 
 extension Data {

@@ -403,16 +403,20 @@ def read_events(path):
 
 
 def swift_failure(test_id, events, log):
-    lines, place = [], ""
-    for event in events[:6]:
+    found, place = [], ""
+    for event in events:
         at = event.get("issue", {}).get("sourceLocation") or {}
         where = f"{at.get('filePath', '').replace(ROOT + '/', '')}:{at.get('line', '')}" if at else ""
         place = place or where
         texts = [message["text"] for message in event.get("messages", [])]
-        lines.append(f"{where}  {texts[0] if texts else 'failed'}")
-        lines += [f"    {text}"[:600] for text in texts[1:7]]
-    if len(events) > 6:
-        lines.append(f"and {len(events) - 6} more")
+        found.append((f"{where}  {texts[0] if texts else 'failed'}", *[f"    {text}"[:600] for text in texts[1:7]]))
+    # In a loop the same thing often fails many times. Once is enough to read.
+    lines, different = [], list(dict.fromkeys(found))
+    for first, *rest in different[:6]:
+        times = found.count((first, *rest))
+        lines += [first + (f"  ({times} times)" if times > 1 else ""), *rest]
+    if len(different) > 6:
+        lines.append(f"and {len(different) - 6} more")
     name = re.sub(r"^\w+\.(AppTests/)?|/[\w+]+\.swift:.*$", "", test_id).replace("`", "")
     return Failure(name, place, lines, swift_again(test_id), f"log: {os.path.relpath(log, ROOT)}")
 

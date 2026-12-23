@@ -21,6 +21,15 @@ def event(kind, test=None, at=1.0, **more):
     return json.dumps({"kind": "event", "payload": {"kind": kind, "testID": test, "instant": {"absolute": at}, "messages": [], **more}})
 
 
+class Failures(unittest.TestCase):
+    def test_the_same_failure_is_shown_once(self):
+        def failure(text):
+            return {"issue": {"sourceLocation": {"filePath": "A.swift", "line": 7}}, "messages": [{"text": text}]}
+
+        lines = run.swift_failure(NAME, [failure("no")] * 300 + [failure("never")], "app.log").lines
+        self.assertEqual(lines, ["A.swift:7  no  (300 times)", "A.swift:7  never"])
+
+
 class Choosing(unittest.TestCase):
     map = run.Map()
 
