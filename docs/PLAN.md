@@ -1444,7 +1444,9 @@ Starts after Stage 4Q, because it uses the same input.
 **Pass when:** in the release build, the window is there and takes letters in the next frame after the shortcut, and no letter typed right after it is lost; its input does not move by a point while the list changes; films of every row in "Where the command goes" show one movement without a jump or a doubled text, over light and dark pages, with tabs in the sidebar and on top, and at 760 by 480 points; loading and sending start as early as without the movement; and ten quick commands leave nothing on screen.
 
 ### Stage 4S: Everything through Chromium's own parts
-Starts after Stage 4L and comes before other work on the bridge. Closes the [known gaps](stage-0b-findings.md#known-gaps), so that Chromium can become the usual engine.
+Starts after Stage 4L and comes before other work on the bridge. The owner moved it forward on 2026-12-23: right after the small fixes, and before the new Settings, tabs on top, themes and the rest of the design work. Closes the [known gaps](stage-0b-findings.md#known-gaps), so that Chromium becomes the usual engine.
+
+**Chromium becomes the usual engine only when nothing is lost by it:** sites that play today still play, which needs H.264, AAC and [protected playback](#stage-4x-ready-for-everyday-sites) from Stage 4X. Tabs, history, bookmarks, spaces and settings stay. Sign-ins cannot come along, because the engines share no cookies: Selancar says so once, before the change. `make dev` then starts the app with Chromium inside, using a finished build of it, and stays as quick as today. Without such a build it uses WebKit and says so.
 
 - Find in page, zoom, printing, the history of a tab after a restart, and downloads with pause and the warning for dangerous files
 - Sleeping: the sites that stay awake, and Settings showing Chromium's real times (6, 4 and 2 hours) instead of ours
@@ -1466,8 +1468,8 @@ Starts after Stage 4S, together with the floating video of Stage 4I, because bot
 ### Stage 4X: Ready for everyday sites
 Comes in two halves. What needs a new build of Chromium goes into the same build as Stage 4S. The rest follows after Stage 4V.
 
-- **With Stage 4S:** H.264 and AAC, HEVC through the Mac, the choice of devices, sharing the screen, the PDF viewer, developer tools, spelling and security keys
-- **After Stage 4V:** Selancar's own look for all of them, reader view, protected playback with the system's engine, dangerous sites and connections, addresses and cards in forms, devices, crashed pages, and what uses the most memory
+- **With Stage 4S:** H.264 and AAC, HEVC through the Mac, the choice of devices, sharing the screen, the PDF viewer, developer tools, spelling, security keys and passkeys, and protected playback with the system's engine
+- **After Stage 4V:** Selancar's own look for all of them, reader view, dangerous sites and connections, addresses and cards in forms, devices, crashed pages, and what uses the most memory
 
 **Pass when:** on local test pages a call changes its camera, microphone and speaker while it runs and survives unplugging them; a site gets no picture, sound or screen before the yes; H.264, AAC and HEVC play with the Mac's decoder; protected test video plays in a tab with the system's engine, between normal tabs in the same window, without a flash; the site opens there again after a restart without loading twice, Open normally goes back, and clearing its data clears both engines; a PDF of 500 pages scrolls smoothly and AI's answer goes to the right page; the reader view keeps all text and pictures of 20 saved articles of different kinds, stays away from shops, lists and mail, runs nothing of the page, and going back leaves the page as it was; Google's test pages for dangerous sites are stopped; a crashed page leaves the rest alone; AI cannot answer any of these questions in any mode; and a list says for each everyday service whether it was really tried.
 
