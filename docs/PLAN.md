@@ -320,17 +320,22 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
   - **The gate knows important buttons in both languages,** whichever one the app uses: "Bayar" asks just like "Pay".
   - **Another language is one file,** without a change to the code. A check fails when a text is missing or its blanks do not match.
 - Settings stay few and clear. A new option is added only when a good default is not enough.
-- **The Settings window**, decided on 2026-12-23: a sidebar with small icons instead of one bar with all names.
+- **Settings open in a tab,** the owner's wish of 2026-12-24, instead of a window of their own as decided the day before. So there is as much room as the browser has.
+  - Command-comma, the menu and the command bar open it. When it is open already, that tab comes into view, also in another window. A link to one setting opens the right page.
+  - Still native and in Selancar's look, not a web page. The pages stand on the left with small icons, instead of one bar with all names, and the settings on the right.
   - General, Appearance and Tabs; Privacy, Passwords and Extensions; AI; Profiles and Shortcuts. **Appearance** has light or dark, themes, toolbar buttons and motion.
+  - A large window gives more air, not longer lines: the settings stay in a column of at most about 760 points. Models, passwords and shortcuts may use more. In a narrow pane the list of pages becomes a menu.
   - **Search** finds every setting, and it can be changed right in the results. It uses the same list as the command bar.
-  - The window can be resized and opens on the page used last. Changing the page is instant.
-
-### AI
-- **Chromium's own settings, for the rare things** (looked at on 2026-12-24, Dia does it in a similar way): Selancar's Settings has everything people need often. The last row of Privacy, **More engine settings**, opens Chromium's own page in a tab, for things such as certificates, languages, fonts, text size and permissions that are seldom changed.
+  - It opens on the page used last, and changing the page is instant. Back and forward go through the pages that were open.
+  - It is a tab like the others: it can stand beside a page, so a change of the look is seen at once. It is not in the history, asks no AI by itself, and a private window shows the settings of its profile.
+  - AI does not read this tab and cannot click in it. It can still offer changes through the cards it has today.
+- **Chromium's own settings, for the rare things** (looked at on 2026-12-24, Dia does it in a similar way): Selancar's Settings has everything people need often. The last row of Privacy, **More engine settings**, opens Chromium's own page in the same tab, and Back returns, for things such as certificates, languages, fonts, text size and permissions that are seldom changed.
   - Every value exists once. Where both show the same setting, both change Chromium's own, so they never disagree.
   - What Selancar does itself or does not use is hidden there, or leads to Selancar's Settings: Google sign-in and sync, passwords, search engine, new tab, look, start, extensions, and Google's AI.
   - The search in Settings also finds these rare settings by name and opens the right place.
   - AI cannot open or change that page, just as it cannot change settings of safety. A tab with the system's engine does not have it.
+
+### AI
 - Ask about the current page
 - Ask across tabs you select with `@`
 - Summarize a page, and explain or rewrite selected text
@@ -1427,7 +1432,7 @@ Starts after Stage 4N, which makes switching calm.
 ### Stage 4W: Settings, models and memory
 Four small parts, right after the model names.
 
-- The Settings window with its sidebar, search and the page Appearance
+- Settings in a tab, with the list of pages, search and the page Appearance
 - The soft glow for a profile, with the selected tab in its color
 - One model for everything, or one each for chats, routines and quick jobs
 - Memory that tidies itself, with undo
