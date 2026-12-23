@@ -367,9 +367,39 @@ A routine is an AI task that runs by itself. Same name and idea as in Ramu.
 - **Create one** by describing it in the command bar, or by saving a finished AI task as a routine
 - **Runs quietly** in its own tab group, never taking over the current tab. Results appear as a notification and in a Routines page with past runs.
 - **Permissions:** each routine has its own list of sites and connectors. It may read and navigate those, and act only where the person allowed it. Buying, sending, posting and deleting always wait for approval, on the computer or later on the phone.
-- **The computer must be on and awake** with Selancar running, in the background is fine. A missed run starts once when the computer is back.
+- **The computer must be on and awake.** A missed run starts once when the computer is back. Selancar never wakes a sleeping Mac.
 - **Limits:** every routine has a time limit and a maximum number of runs per day, and stops after repeated failures. Claude Code and Codex runs count toward the person's own plan, and Selancar shows how often each routine runs.
 - **Page checks without AI:** simple change checks run without AI, and AI starts only when something changed.
+
+**Running in the background**, decided on 2026-12-23 for version 1. Two switches in Settings:
+
+| Switch | Default | What it does |
+|---|---|---|
+| Keep routines running after I quit | Off | Command-Q closes the windows, and Selancar stays as a small icon in the menu bar |
+| Open at login | Off | Starts only that icon after the Mac starts, without a window |
+
+- **Offered at the right moment:** the first routine that runs by itself asks once, in its own editor, whether to turn both on. Nothing is asked during setup.
+- **The icon** shows when a routine works or needs an answer. Its menu has the next run, **Open Selancar**, **Pause Routines** and **Quit Completely**.
+- **Always honest about quitting:** the first Command-Q with this on says once that routines keep running, with **Quit Completely** beside it.
+- **Light:** no window, no Dock icon, tabs unloaded, and close to no processor time between runs.
+- **Only when needed:** without a routine that runs by itself, or with AI off, Command-Q ends Selancar as usual.
+- **An answer is needed:** the notification or the icon opens the card.
+
+### Profiles and AI
+Decided on 2026-12-23 for version 1. Work and personal use stay apart for AI as well.
+
+| Each profile has its own | Shared by all profiles |
+|---|---|
+| Chats and unsent messages | AI apps, API keys, local models and favorites |
+| Sites where AI may act | App actions and saved prompts |
+| Connectors and their sign-ins | The switches that turn AI on or off |
+| Routines and their past runs | |
+
+- AI sees only the tabs, history and chats of its own profile, also through the tools for organizing.
+- What exists already goes to the first profile.
+- **Deleting a profile** deletes its chats, connectors and routines too, and says so first.
+- **Several windows at once:** AI can work in every window at the same time. Each chat belongs to one window, and a tab moved to another window keeps its chat and its running work. **Move AI Here** is no longer needed.
+- **Private windows** keep nothing, as today.
 
 ### First-run setup and import
 **Steps**
@@ -662,6 +692,8 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 ### Stage 4B: Connectors and Routines
 - Connectors through MCP, and sharing App actions
 - Routines: one click and set times first, then page changes
+- Routines after quitting and from login on, with the menu bar icon
+- AI in several windows at once, with chats, allowed sites, connectors and routines for each profile
 
 **Pass when:** routines run for two weeks without a missed or repeated run, and hostile test pages cannot get private data sent out or skip an approval.
 

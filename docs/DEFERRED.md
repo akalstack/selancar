@@ -39,7 +39,6 @@ Waits for Chromium, see [the findings](stage-1-findings.md#what-changes-with-chr
 
 Can go on without the owner, in a later part of Stage 1:
 - [ ] Measure the new movements on a calm Mac with the screen unlocked
-- [ ] AI in several windows at once, and chats of their own for each profile. For now AI is in one window at a time, and all profiles share its chats. Stage 4B looked at it and left it for a stage of its own, see [why](stage-4b-findings.md#not-built-ai-in-several-windows)
 - [ ] Unread counts that a site only draws into its icon. Selancar only shows a dot, and only when the address of the icon says that something is new
 
 ## Stage 2
@@ -80,7 +79,6 @@ What was built and tried is in [the findings](stage-4b-findings.md).
 - [ ] A public page that describes Selancar to sign-in services (a "client ID metadata document"). It needs the website. Until then, a service that does not let new apps sign up by themselves asks for a client ID, which can be entered in Settings
 - [ ] Two weeks of routines running, with the Mac asleep at night
 - [ ] Say yes to notifications when Selancar asks, and see one arrive from a routine
-- [ ] Decide whether routines should also run while Selancar is closed. For now one run catches up at the next start
 
 ## Stage 5
 - [ ] The phone app's license
