@@ -110,7 +110,7 @@ Decided on 2026-12-23. Everyday help that works without AI and stays out of the 
 
 **Small window**
 - When Selancar is the default browser, a link from another app opens in a compact window with the page, its address and **Open as Tab**. That moves the page into the last used window without loading it again.
-- It uses the last used profile, which can be changed in the window. One setting opens such links as normal tabs instead.
+- It uses the profile chosen for that site, or else the last used one, which can be changed in the window. One setting opens such links as normal tabs instead.
 - Small windows are not brought back after a restart.
 
 **Translate a page**
@@ -122,6 +122,21 @@ Decided on 2026-12-23. Everyday help that works without AI and stays out of the 
 **Floating video**
 - A video that plays with sound moves into a small floating window when its tab is left, and back into the page when the tab is opened again. It uses the Mac's own picture in picture.
 - Never for silent videos, ads next to a text or tabs AI opened. One switch turns it off, and closing the floating video keeps it closed for that tab.
+
+### Switching profiles
+Decided on 2026-12-23. Work and personal use stay apart, and going from one to the other takes one move. This replaces the earlier choice of one window for each profile.
+
+- **In the same window:** the tabs, the page and the AI panel change to the other profile, just as they were left, also typed text and the reading position. A window shows one profile at a time, so sign-ins never mix.
+- **Ways to switch:** the colored letter in the toolbar, the command bar, the menu, a sideways swipe with two fingers on the sidebar, or **Control-1** to **Control-9**. The shortcuts can be changed, because macOS can use the same ones for its desktops. With tabs on top there is no swipe.
+- **Two side by side:** **Open in New Window** in the letter's menu. When a profile is already in view in another window, switching to it brings that window forward, so no tab is there twice.
+- **Clear which one it is:** the sidebar has a light tint in the profile's color, in both themes. It can be turned off.
+- **Work goes on:** AI tasks, downloads and sound continue in the profile that was left. When a task there needs an answer, the letter gets a small dot, and its menu shows which profile it is.
+- **Open Link in Work:** in the menu of a link and of a tab, with the names of the other profiles. The address opens there with that profile's sign-ins. The original stays, and nothing else is carried over.
+- **Always open this site in Work:** chosen for each site, also for links from other apps. A short note says where the page went, with **Open Here** to undo it.
+  - Only for an address the person opens: a click, the address bar or another app. Never for a form, a page that forwards by itself, or a sign-in on the way to another site, because those would break.
+  - AI, macros, routines and other AI apps cannot use it to reach another profile.
+- **Private windows** stay windows of their own, without a switch or these site rules.
+- With one profile none of this is shown.
 
 ### Layout and appearance
 | Option | Choices |
@@ -727,6 +742,7 @@ This is the main thing that should make Selancar feel special.
 | Press a button | It compresses slightly, then springs back |
 | Switch tab | The highlight glides from the old tab to the new one |
 | Open or close a tab | Neighbours make room, then settle |
+| Switch profile | The sidebar's tabs follow the fingers and settle on the other profile, and can go back halfway. The page changes with a short fade once it is decided. Shortcuts change at once |
 | First start | The logo's drops settle into the S, then setup opens into the window |
 | Send from a new tab | The input glides from the center to the bottom, and the transcript appears above it |
 | Send a message | The text leaves the input and becomes the person's bubble in the chat. The input is empty and ready at once |
@@ -980,8 +996,9 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 - Sent messages and chosen answers that move into the chat
 - A task's chat with a live picture that grows into the page, its tabs, dragging a tab to AI and back, and AI's tabs muted from the start
 - The sidebar edge and the address bar in the light theme
+- Switching profiles in the same window, by swipe, shortcut or letter, with the tint, the dot, and opening links and sites in another profile
 
-**Pass when:** the button and the list are right with no task, one and ten tasks, also with several windows and profiles, with tabs on top and with a hidden sidebar, the tab list never changes because of a task, every drag can be canceled and also done by keyboard, no tab AI opened is missing from its task, an answer moves into the chat as one thing, the live picture adds no measurable load while hidden and opens the right page, no tab opened by AI makes a sound by itself, and pictures before and after show a softer light theme with text still at 4.5:1 and Increase Contrast still clear.
+**Pass when:** the button and the list are right with no task, one and ten tasks, also with several windows and profiles, with tabs on top and with a hidden sidebar, the tab list never changes because of a task, every drag can be canceled and also done by keyboard, no tab AI opened is missing from its task, an answer moves into the chat as one thing, the live picture adds no measurable load while hidden and opens the right page, no tab opened by AI makes a sound by itself, and pictures before and after show a softer light theme with text still at 4.5:1 and Increase Contrast still clear. Switching profiles keeps every tab, typed text and running task as it was, a shortcut shows the other profile within 100 ms, a swipe can turn back at any point, no cookie, chat or history crosses over, and no page or AI can open something in another profile by itself.
 
 ### Stage 4I: Peek, small windows, translation, video and draft preview
 - The five features as in section 2, each with its motion from section 4
