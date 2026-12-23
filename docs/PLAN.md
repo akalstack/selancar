@@ -108,10 +108,18 @@ Several tabs side by side in one window, such as a document beside a video, or s
 | Toolbar | Choose which buttons show |
 | Shortcuts | Change any shortcut |
 | Motion | Full, lighter or reduced |
+| Language | The same as macOS (default), English or Bahasa Indonesia. More come later |
 
 - Switching layouts keeps every tab, group and pin, and takes effect at once: tabs glide from the sidebar to the top and back.
 - Both tab layouts have the same features, including groups, pins, dragging and the Continue card.
 - **Address bar:** a faint background without a border at rest, a little brighter under the mouse. Open, it is a floating panel set apart by its shadow and a lighter surface, without a border (on dark pages only a faint white edge). The caret and the selected address are in the accent color. Only the bottom grows; size, position and text stay where they are. Return goes to the address, and no row looks chosen before an arrow key. The list shows open tabs and recent pages; commands appear when typed. "Not secure" and problems always show.
+- **Language**, decided on 2026-12-23: English and Indonesian first, as in Ramu.
+  - Everything Selancar says is in both: windows, menus, setup, notifications, the names VoiceOver reads, approval cards, ready skills and macros, and errors of the AI core. The website follows when it goes online.
+  - Dates, numbers and sorting follow the region set in macOS.
+  - Changing it works at once where possible. Otherwise Selancar offers to restart, and all tabs come back.
+  - **AI answers in the language of the question.** A question without a clear language gets the one of the app.
+  - **The gate knows important buttons in both languages,** whichever one the app uses: "Bayar" asks just like "Pay".
+  - **Another language is one file,** without a change to the code. A check fails when a text is missing or its blanks do not match.
 - Settings stay few and clear. A new option is added only when a good default is not enough.
 
 ### AI
@@ -803,6 +811,12 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 - Ready macros in the Gallery, starting with YouTube's Skip button and cookie questions
 
 **Pass when:** a macro keeps working on test pages that change their layout, one that runs by itself cannot do an important action, waiting macros add no measurable load, a repair or a suggested macro never changes anything without a yes, and a repeated task is quicker and sends less to AI once it is a macro.
+
+### Stage 4F: English and Indonesian
+- All texts moved into language files, the Indonesian translation, and the setting
+- The check for missing texts, and a short guide for adding a language
+
+**Pass when:** every screen was looked at in Indonesian without cut-off or English text, the gate passes its tests in both languages, and a made-up third language works by adding one file.
 
 ### Stage 5: Phone app
 Starts after version 1.0 for Mac.
