@@ -69,13 +69,24 @@ Decided on 2026-12-23. The person chooses it during setup, and nothing is chosen
 - People who used Selancar before keep DuckDuckGo, which was built in until now.
 
 ### New tab
-- The logo, a short greeting, one large centered input with **Add tabs** and the choice of AI, up to three suggestions, and pinned Apps. No news, ads or lists of recent items; recent chats are in the chat history and the command bar.
+- The logo, one large centered input with **Add tabs** and the choice of AI, up to three suggestions, and pinned Apps. No news, ads or lists of recent items; recent chats are in the chat history and the command bar.
 - **Quiet glow:** a soft blue light under the input. It grows a little with focus and typing, and moves down with the input when a message is sent. Chosen by the owner on 2026-12-22.
-- **Greeting:** the logo font (Plus Jakarta Sans, medium) in two tones: a quiet grey-blue "Good evening." and a brighter "Where to?", white to light blue in the dark theme and navy to blue in the light theme. Setup titles use the same font. Buttons, tabs, menus and chat text stay in the Mac's system font. The font ships inside the app with its license. Chosen by the owner on 2026-12-22.
+- **No greeting.** "Good evening. Where to?" was removed by the owner on 2026-12-23. The page starts with the logo, a little larger than before and close above the input, and the two sit as one group slightly above the middle. The text inside the input says what can be typed.
+- **Below the input:** the row of sites first, then the suggestions, with clear space between them. With neither, nothing takes their place.
+- **Font:** titles in setup use the logo's font (Plus Jakarta Sans, medium). Buttons, tabs, menus and chat text stay in the Mac's system font. The font ships inside the app with its license.
 - Ready to type at once. The animation never delays typing.
 - **Suggestions** are made on the Mac with simple rules, from open tabs and recent chats. Nothing is sent to AI until one is chosen. With AI chat off, there are no AI suggestions.
 - The light is still when the window is not in front, on battery saving and with Reduce Motion.
 - Clickable sketch: version C in `design/home/preview.html`. The other two were not chosen.
+
+**Make it your own**, decided on 2026-12-23
+- A quiet **Customize** button in the corner opens a panel on the right. Every change shows at once on the real new tab behind it, with **Undo** and **Back to the Original**.
+- **Background:** the quiet glow (default), plain, one of a small set of calm backgrounds made for Selancar, or the person's own picture.
+- **An own picture** is copied into the profile and stays on this Mac. It can be moved and made larger to fit. Selancar darkens or lightens it just enough, so text always keeps its contrast, and offers a theme in its colors.
+- **Parts:** logo, suggestions and the row of sites can each be shown or hidden. The input always stays.
+- **Sites:** the pinned Apps, sites chosen by hand, or the ones visited most. Add, rename, sort by dragging and remove.
+- Each profile has its own. A private window always has its own plain look.
+- Still no news and no ads, and nothing is loaded from the internet for it. Ready within 100 ms with every background.
 
 ### Selecting several tabs
 Works the same as selecting files in Finder, in both tab layouts.
@@ -156,7 +167,7 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 | Tabs | Vertical in the sidebar (default) or horizontal on top |
 | Sidebar | Left or right, resizable, or hidden until the pointer reaches the edge |
 | Tab size | Comfortable or compact |
-| Theme | Light, dark or automatic, with a color for each profile |
+| Theme | Light, dark or automatic, a ready theme or one from your own color, for each profile (section 4, "Themes") |
 | Toolbar | Choose which buttons show |
 | Shortcuts | Change any shortcut |
 | Motion | Full, lighter or reduced |
@@ -675,7 +686,7 @@ Decided on 2026-12-23 for version 1. Work and personal use stay apart for AI as 
 2. **Import:** choose a browser and what to bring (below).
 3. **AI:** **All AI features**, **Choose what I want** or **No AI**. A small picture of the window changes with the choice, so the AI button visibly comes and goes.
 4. **Search:** choose the search engine. None is selected at first, and this is the one step that needs an answer.
-5. **Look:** vertical or horizontal tabs, and light, dark or automatic.
+5. **Look:** vertical or horizontal tabs, light, dark or automatic, and a theme.
 6. **Ready:** the setup screen opens into the real window, ending on the new tab input.
 
 - One choice per screen, under a minute in total. Every step except Search can be skipped, and clicking ahead never waits for an animation. Leaving setup early goes to Search first, then opens the window.
@@ -810,6 +821,18 @@ Going to something that is already open is not opening it. It shows at once, fin
 - **Fast switching** through many tabs shows only the last one. Nothing queues up.
 - What was typed, selected or scrolled stays with its tab and chat.
 
+**The page changes its width**, decided on 2026-12-23
+
+When the sidebar or the AI panel opens or closes, a split view changes, or the tabs move to the top, the page changes its size with that movement and not before or after it.
+
+- **One movement:** the page's edge and the panel's edge travel together, without a gap. During the same time the page as it was blends into the page as it will be. Nothing jumps at the start or at the end.
+- **The page is laid out once,** in the background, at its new size. The blend begins when that is ready. A slow page keeps its old look and blends a little later, but never jumps.
+- **What is being read stays in view:** the same paragraph is at the same height afterwards, also when the lines wrap differently.
+- **The same both ways,** opening and closing, and it can turn around halfway.
+- **From the keyboard** it is the same movement, only quicker.
+- **Dragging an edge or the window** follows the hand directly, without a blend. Video and games keep playing.
+- Choosing another tab is switching and has no such movement. Reduce Motion only fades.
+
 **Small windows and menus**
 - They open at the size of their content, up to most of the window, and then scroll. Text is never cut through the middle, and a soft edge shows that there is more.
 - Nothing shines through or shows below the input, and no button covers words that are being read.
@@ -830,6 +853,21 @@ A short recording of the Duet animations you like will guide the final feel.
 - **Light:** almost white, with a clear blue accent.
 - Text has at least 4.5:1 contrast on every background, also over the moving one.
 - **Logo:** it has depth. Each drop goes from deep to bright. Chosen by the owner on 2026-12-22.
+
+### Themes
+Decided on 2026-12-23. A theme always has a light and a dark side that belong together, so changing between them never needs another choice.
+
+- **Light, dark or automatic** is one choice, the theme is another.
+- **Ready themes:** Selancar (navy, the default), Graphite, Teal, Forest, Sand, Copper, Rose and Violet. Few, and each one made and looked at by hand in both sides.
+- **Your color:** pick any color, and Selancar makes a whole theme from it, light and dark. A color that would be hard to read is moved to the nearest one that works, and the panel says so.
+- **The same rules for all of them:** the dark side stays near black, with the color only as light, selection and highlight. The light side stays almost white. No large colored areas. A slider **Color** goes from hardly any to clear, within those rules.
+- **What changes:** window, sidebar, tabs, bars, chat, the light on the new tab, and Settings. **What never does:** the meaning of warnings, the look of approval cards that says they come from Selancar, group colors, the app icon and websites. Websites only learn whether it is light or dark.
+- **For each profile.** A profile with a theme of its own needs no extra tint. The others keep the light tint in their color.
+- **Where:** the look step in setup, **Customize** on the new tab, Settings, the command bar, or by asking AI, which can be undone.
+- **Changing it** is a short fade of the whole window at once. Nothing is laid out again.
+- Text keeps 4.5:1 in every theme, and Increase Contrast, Reduce Transparency and Differentiate Without Color work in all of them. A private window has one dark look of its own.
+
+**Later:** sharing a theme as a file, themes from the Chrome Web Store, and different themes for light and dark.
 
 ### Look: macOS glass
 - **App icon:** a layered macOS icon that uses the system's glass, and stays recognisable in default, dark, clear and tinted looks. Older macOS versions get a normal icon.
@@ -1051,9 +1089,24 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 Starts after Stage 4H, and before new surfaces are added in Stage 4I where possible.
 
 - Every switch in the table of section 4, looked at in films and fixed
+- A page that changes its width together with the panel, the sidebar and a split view
 - Every small window, menu and list looked at with short, long and very long content
 
-**Pass when:** each switch is right from the first frame in recorded films, by click, keyboard and AI, with tabs in the sidebar and on top, in one and two windows, also when done ten times quickly; the same chat does not move by a point between two tabs that share it; and no text is cut or covered at 760 by 480 points, at a large size, and with long names in English and Indonesian.
+**Pass when:** each switch is right from the first frame in recorded films, by click, keyboard and AI, with tabs in the sidebar and on top, in one and two windows, also when done ten times quickly; the same chat does not move by a point between two tabs that share it; no frame shows a jump, a gap or an empty strip while a page changes its width, on light and heavy pages and also on a busy Mac; and no text is cut or covered at 760 by 480 points, at a large size, and with long names in English and Indonesian.
+
+### Stage 4P: Themes and your own new tab
+Starts after Stage 4H, which makes the light theme softer.
+
+- The new tab without its greeting, arranged again around the logo and the input. This comes first
+- Ready themes and the theme from an own color, for each profile
+- **Customize** on the new tab, with backgrounds, an own picture, parts and sites
+
+**Pass when:** every ready theme and 200 colors chosen by chance keep the contrast on every surface in tests, light and dark, also with Increase Contrast; pictures of all main screens in every theme were looked at; a very bright, dark or colorful picture leaves all text readable; changing a theme drops no frames and leaves no old color behind; and a new tab with a large picture is ready within 100 ms and uses no processor time at rest.
+
+### Stage 4O: Typing without lag
+- Every input measured from the key to the screen, and everything that holds it back moved away from the main thread
+
+**Pass when:** in the release build, 99 of 100 letters show within two frames and none takes longer than 50 ms, in every input, with the amounts named under "Typing" in section 7, and a test fails when work for suggestions returns to the main thread.
 
 ### Stage 4I: Peek, small windows, translation, video and draft preview
 - The five features as in section 2, each with its motion from section 4
@@ -1183,6 +1236,12 @@ Every Mac app draws its windows and handles clicks on one main thread. That is n
 - During an animation, no single piece of our work takes longer than 4 ms, which is half a frame at 120 fps.
 - Calls to Chromium never wait for an answer on the main thread.
 - Updates that arrive quickly, such as loading progress or AI text, are combined to at most one per frame.
+
+**Typing**, decided on 2026-12-23 after the owner felt it lag
+- A typed letter shows in the next frame, in every input: address bar, new tab, chat, lists with search, find and Settings. Nothing else may come before it.
+- Suggestions are searched and sorted in the background and follow when they are ready. A newer letter drops the older search.
+- Until then the old rows stay, so the list does not flash. Return always uses what is in the input at that moment.
+- It holds with 300 tabs, 100,000 pages in history, a loading page and AI at work, and also when the Mac is busy.
 
 **Animation**
 - Large movements (sidebar, AI panel, page, setup) move and fade finished layers. They do not lay out text or web pages again on each frame.
