@@ -23,6 +23,13 @@
 	<key>NSMicrophoneUsageDescription</key><string>Sites you allow can use the microphone, for example for a call.</string>
 	<key>NSLocationUsageDescription</key><string>Sites you allow can use your location, for example for a map.</string>
 	<key>NSLocationWhenInUseUsageDescription</key><string>Sites you allow can use your location, for example for a map.</string>
+	<!-- What makes it a browser for macOS: links of other apps, and the choice of the default browser. -->
+	<key>CFBundleURLTypes</key>
+	<array><dict>
+		<key>CFBundleURLName</key><string>Web address</string>
+		<key>CFBundleTypeRole</key><string>Viewer</string>
+		<key>CFBundleURLSchemes</key><array><string>http</string><string>https</string></array>
+	</dict></array>
 	<!-- An App action of before Stage 4D. It is read as a skill. -->
 	<key>UTExportedTypeDeclarations</key>
 	<array><dict>

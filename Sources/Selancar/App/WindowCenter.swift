@@ -69,14 +69,17 @@ final class WindowCenter {
     // MARK: Start
 
     /// Chromium starts with a profile, before anything else is read. The first start makes the list.
-    static func firstProfile() -> Profile {
+    /// - Returns: The folder of the first profile in there.
+    static func firstEngineFolder() -> String {
         let file = AppFolders.root.appending(path: "profiles.json")
-        if let saved = try? JSONDecoder().decode(ProfileList.self, from: Data(contentsOf: file)) { return saved.first }
+        if let saved = try? JSONDecoder().decode(ProfileList.self, from: Data(contentsOf: file)) {
+            return saved.engineFolder(of: saved.first.id)
+        }
         let new = ProfileList()
         try? FileManager.default.createDirectory(at: AppFolders.root, withIntermediateDirectories: true)
         // A broken one is put aside later, by who reads all of it.
         if !FileManager.default.fileExists(atPath: file.path) { try? JSONEncoder().encode(new).write(to: file, options: .atomic) }
-        return new.first
+        return new.engineFolder(of: new.first.id)
     }
 
     /// Reads everything first, then opens what was open.
@@ -137,7 +140,8 @@ final class WindowCenter {
     func space(of profile: Profile) -> Space {
         if let space = spaces[profile.id] { return space }
         let space = Space.make(
-            profile, engine: profile.id == engineProfile ? engine : engine?.sibling(folder: Space.engineFolder(of: profile.id)))
+            profile, engine: profile.id == engineProfile ? engine : engine?.sibling(folder: profiles.engineFolder(of: profile.id))
+        )
         spaces[profile.id] = space
         return space
     }
