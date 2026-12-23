@@ -16,14 +16,16 @@ final class Space {
     let sites: SiteSettings
     let downloads: DownloadCenter
     let icons: IconShelf
+    let passwords: Passwords
     @ObservationIgnored let archive: PageArchive
 
     /// - Parameters:
     ///   - folder: Nil keeps nothing on the disk.
     ///   - bookmarks: A private window shows the ones of its profile. It keeps no list of its own.
+    ///   - passwords: The same.
     init(
         profile: Profile, isPrivate: Bool, engine: any BrowserEngine, folder: URL?, bookmarks: BookmarkShelf? = nil,
-        downloads: DownloadCenter? = nil
+        passwords: Passwords? = nil, downloads: DownloadCenter? = nil
     ) {
         self.profile = profile
         self.isPrivate = isPrivate
@@ -32,6 +34,7 @@ final class Space {
         sites = SiteSettings(file: folder?.appending(path: "sites.json"))
         self.downloads = downloads ?? DownloadCenter(file: folder?.appending(path: "downloads.json"))
         icons = IconShelf(folder: folder?.appending(path: "Icons", directoryHint: .isDirectory))
+        self.passwords = passwords ?? Passwords(engine: engine.passwords, file: folder?.appending(path: "passwords.json"))
         archive = PageArchive(folder: folder?.appending(path: "Pages", directoryHint: .isDirectory))
     }
 
@@ -46,10 +49,17 @@ final class Space {
             folder: AppFolders.profile(profile.id))
     }
 
+    /// The name of the folder where Chromium keeps the data of sites. Tests have one profile, and find it again when they
+    /// start twice.
+    static func engineFolder(of id: Profile.ID) -> String { "Profile \(id.value.uuidString)" }
+
     /// Nothing of it is written anywhere. Bookmarks are the ones of the profile, because saving one is on purpose.
     static func makePrivate(from space: Space) -> Space {
-        Space(
-            profile: space.profile, isPrivate: true, engine: WebKitEngine(.memory), folder: nil, bookmarks: space.library.shelf)
+        let engine = space.engine.privateSibling() ?? WebKitEngine(.memory)
+        space.passwords.add(engine.passwords)
+        return Space(
+            profile: space.profile, isPrivate: true, engine: engine, folder: nil, bookmarks: space.library.shelf,
+            passwords: space.passwords)
     }
 
     /// For tests: in memory, with any engine.
@@ -62,6 +72,7 @@ final class Space {
         await library.shelf.file.flush()
         await sites.file.flush()
         await downloads.file.flush()
+        await passwords.file.flush()
     }
 
     // MARK: Clearing

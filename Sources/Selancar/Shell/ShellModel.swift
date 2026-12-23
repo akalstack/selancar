@@ -146,6 +146,7 @@ final class ShellModel {
         store.keepsBehind = { [unowned self] tab in center?.hands.chat(using: tab) != nil }
         store.didOpen = { [unowned self] in center?.hands.pageOpened($0, from: $1) }
         store.askPermission = { [unowned self] in await ask($0, $1, $2) }
+        store.passwordEvent = { [unowned self] in take($1, of: $0) }
         store.needsPage = { [unowned self] id in
             chats?.model(of: id)?.isRunning == true || chats?.presences[id] != nil || center?.hands.chat(using: id) != nil
         }

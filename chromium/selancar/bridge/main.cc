@@ -8,7 +8,9 @@
 #include "selancar/bridge/browser_window.h"
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/guard.h"
+#include "selancar/bridge/passwords.h"
 #include "selancar/bridge/permission_prompt.h"
+#include "selancar/bridge/suggestion_list.h"
 #include "selancar/hooks.h"
 #include "selancar/permission_hook.h"
 #include "selancar/public/selancar_bridge.h"
@@ -30,7 +32,11 @@ int SelancarMain(int argc, const char** argv, const SelancarClient* client) {
                           .may_quit = &selancar::Engine::MayQuit,
                           .add_throttles = &selancar::Guard::AddThrottles,
                           .check_download = &selancar::Guard::CheckDownload,
-                          .dialog_manager = &selancar::Guard::DialogManager};
+                          .dialog_manager = &selancar::Guard::DialogManager,
+                          .password_place = &selancar::Passwords::PlaceFor,
+                          .ask_to_save_password = &selancar::Passwords::AskToSave,
+                          .show_other_passwords = &selancar::Passwords::ShowOther,
+                          .create_suggestions = &selancar::SuggestionList::Create};
 
   selancar::create_permission_prompt = &selancar::CreatePermissionPrompt;
 

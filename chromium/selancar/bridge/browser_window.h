@@ -14,6 +14,7 @@
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_context.h"
 #include "components/web_modal/web_contents_modal_dialog_host.h"
+#include "selancar/public/selancar_bridge.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/views/widget/widget.h"
 
@@ -57,17 +58,18 @@ class SelancarWindow : public BrowserWindow,
                        public ui::AcceleratorProvider,
                        public web_modal::WebContentsModalDialogHost {
  public:
-  explicit SelancarWindow(BrowserWindowInterface* browser);
+  // - native_window: The interface's window. Borrowed until Leave.
+  SelancarWindow(BrowserWindowInterface* browser, SelancarWindowID id, void* native_window, bool is_active);
   ~SelancarWindow() override;
 
   BrowserWindowInterface* browser() { return browser_; }
   ExtensionButtons* extensions() { return extensions_.get(); }
   views::Widget* anchor() { return anchor_.get(); }
-  void ActiveChanged();
+  void SetActive(bool active);
   content::WebContents* ActiveContents() const;
   void set_page_fullscreen(bool fullscreen) { is_page_fullscreen_ = fullscreen; }
-  // Chromium's dialogs appear above the window of the interface that was used last.
-  void AttachAnchor();
+  // The interface's window closes. Nothing may touch it from now on.
+  void Leave();
 
   // ui::BaseWindow:
   bool IsActive() const override;
@@ -205,6 +207,9 @@ class SelancarWindow : public BrowserWindow,
   void FinishClose(bool because_empty);
 
   const raw_ptr<BrowserWindowInterface> browser_;
+  const SelancarWindowID id_;
+  raw_ptr<void> native_window_;
+  bool is_active_;
   std::unique_ptr<views::Widget> anchor_;
   std::unique_ptr<StubLocationBar> location_bar_;
   std::unique_ptr<StubSidePanel> side_panel_;
