@@ -61,17 +61,12 @@ extension AppTests {
         private func run(_ id: String, answer: String = "Allow once") async throws -> (
             run: Run, cards: [String], titles: Set<String>
         ) {
-            var cards: [String] = [], titles: Set<String> = []
-            // A card stays for a moment after its answer. The next one is another entry.
-            var answered: Set<ChatEntry.ID> = []
+            var cards: [String] = [], titles: Set<String> = [], new = NewCards()
             let last = routines[id]?.runs.first?.id
             routines.start(id)
             try await until("it ends") {
                 titles.formUnion(shell.store.models.values.compactMap { $0.page?.engine.state.title })
-                if let chat = shell.chats?.models.values.first(where: \.needsAnswer),
-                    let entry = chat.entries.last, case .request(let request) = entry.content, request.answer == nil,
-                    answered.insert(entry.id).inserted
-                {
+                if let chat = shell.chats?.models.values.first(where: \.needsAnswer), let request = new.next(in: chat) {
                     cards.append(request.text)
                     #expect(!request.options.contains { $0.contains("Always") || $0.contains("task") }, "\(request.options)")
                     shell.chats?.answer(request.options.contains(answer) ? answer : "Don’t allow", for: chat.id)

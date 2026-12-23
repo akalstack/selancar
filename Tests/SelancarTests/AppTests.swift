@@ -1,4 +1,5 @@
 import AppKit
+import SelancarCore
 import SelancarEngine
 import Testing
 
@@ -44,6 +45,18 @@ func until(
             throw CancellationError()
         }
         try await Task.sleep(for: .milliseconds(20))
+    }
+}
+
+/// The questions AI asks the person, each once. A card stays in view for a moment after its answer.
+struct NewCards {
+    private var seen: Set<ChatEntry.ID> = []
+
+    mutating func next(in chat: ChatModel) -> ChatRequest? {
+        guard chat.needsAnswer, let entry = chat.entries.last, case .request(let request) = entry.content,
+            request.answer == nil, seen.insert(entry.id).inserted
+        else { return nil }
+        return request
     }
 }
 

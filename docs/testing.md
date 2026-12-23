@@ -136,6 +136,7 @@ days.at("2026-12-01T09:00").await;
 - One reason to fail. The name says what is true, not what is called.
 - Wait for a condition. `seconds:` of `until` is only how long a broken test takes, so be generous. A fixed time is right in one case: to show that something does **not** happen. Say so beside it.
 - `try #require` for what may be missing. A crash ends the process, and all tests after it do not run.
+- `NewCards` gives every question AI asks the person once, also when its card stays in view for a moment.
 - Close what you open: `finish()` in the AI tests, `prepareToQuit()` for a `WindowCenter`.
 - Count work instead of time. Times depend on what else the Mac does.
 

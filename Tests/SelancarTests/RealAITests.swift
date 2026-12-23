@@ -204,13 +204,9 @@ extension AppTests {
 
         /// Answers every card with the first of these that it offers.
         private func done(answering answers: String...) async throws -> [String] {
-            var cards: [String] = []
-            // A card stays for a moment after its answer. The next one is another entry.
-            var answered: Set<ChatEntry.ID> = []
+            var cards: [String] = [], new = NewCards()
             try await until("the end") {
-                if chat.needsAnswer, let entry = chat.entries.last, case .request(let request) = entry.content,
-                    request.answer == nil, answered.insert(entry.id).inserted
-                {
+                if let request = new.next(in: chat) {
                     cards.append(request.text)
                     #expect(answers.contains { request.options.contains($0) }, "\(request)")
                     if let answer = answers.first(where: request.options.contains) { shell.chats?.answer(answer, for: chat.id) }
