@@ -455,15 +455,19 @@ Selancar does not have its own plugin format. It uses what already exists.
 - **Safety:** App actions are on by default and run only when chosen. A connector works only after the person adds it. When a task mixes private data, such as email, with other websites, AI asks before using that data, because a bad page could try to get it sent out.
 
 ### Passwords
-Decided on 2026-12-23. The person chooses where their passwords live, and only that place offers to fill in and save. Two lists or two save questions never appear for the same form.
+Decided on 2026-12-23. One setting with three choices, so that two lists or two save questions never appear for the same form.
 
-| Place | How it works |
+| Choice | How it works |
 |---|---|
 | Selancar | Chromium's own saved passwords, protected by the Mac's Keychain |
 | Apple Passwords | Built in, without an extension. Suggestions appear under the field, like Selancar's own |
-| Bitwarden or another extension | The normal extension from the Chrome Web Store |
+| Off | Selancar never offers to fill in or save. For people who use an extension such as Bitwarden, or none at all |
 
-- **Where to choose:** in setup and in Settings. When a password extension is installed, Selancar offers once to hand over to it.
+- **Where to choose:** in setup and in Settings, for each profile. When a password extension is installed, Selancar offers once to turn its own passwords off.
+- **Off deletes nothing.** Passwords saved in Selancar stay, can still be looked up in Settings, and work again when it is turned back on.
+- **Google Password Manager cannot be built in.** Google keeps it for Chrome, and no way to ask for access was found. Signing in to Google in Selancar does not bring the passwords.
+  - **Import from Chrome** copies them into Selancar's own passwords when Chrome is on this Mac, and from a file exported from Chrome or Google otherwise.
+  - **Import Again** brings only new and changed ones, and asks which to keep when both sides changed. It runs only on a click, and nothing goes back to Google.
 - **Apple Passwords:**
   - It fills in names, passwords and one-time codes, and saves new ones through Apple's own window.
   - **Connecting:** the Mac shows a six-digit code and the person types it into Selancar, about once each time Selancar starts. After that Touch ID is enough when the Mac asks.
@@ -472,7 +476,7 @@ Decided on 2026-12-23. The person chooses where their passwords live, and only t
   - **The way to talk to it is not documented by Apple,** so an update of macOS can break it. Then Apple's own extension is the backup.
 - **Bitwarden:** all of it has to work: filling in, saving, its shortcuts, passkeys, and unlocking with Touch ID through the Bitwarden app.
 - **Passkeys from Apple** need a separate permission that Apple gives only to an organization's developer account. This waits for the owner.
-- **AI never gets any of it.** It cannot read the suggestions, open the extension or press its buttons. **Sign in for AI** starts with Selancar's own passwords. For the other two, the person signs in through **Your turn**.
+- **AI never gets any of it.** It cannot read the suggestions, open the extension or press its buttons. **Sign in for AI** starts with Selancar's own passwords. With Apple Passwords or Off, the person signs in through **Your turn**.
 - **Private windows** can fill in when the person asks, and never save.
 
 ### Routines
@@ -684,7 +688,7 @@ Decided on 2026-12-23 for version 1. Work and personal use stay apart for AI as 
 **Keep up to date from Chrome (optional, Stage 1)**
 - When Chrome is on the same Mac, it keeps syncing with Google, and Selancar regularly copies in new bookmarks and history.
 - It goes one way: changes in Selancar do not go back to Chrome.
-- Passwords are not included.
+- Passwords are not included. They have their own **Import Again**, see "Passwords".
 - It is off until the person turns it on, and Settings shows when it last updated.
 - Something deleted in Selancar does not come back at the next update.
 
@@ -1018,9 +1022,10 @@ Needs the Chromium version. Comes before Stage 4J.
 - A real signature for the app with Chromium, and the Mac's real Keychain instead of the pretend one
 - Selancar's own passwords: saving, filling in, looking them up and importing
 - Extensions from the Chrome Web Store with their own screen, shortcuts and side panels, tested with Bitwarden
-- Apple Passwords, built in, and the choice of one place
+- Apple Passwords, built in, and the setting with Selancar, Apple Passwords or Off
+- Import Again from Chrome for people who use Google Password Manager
 
-**Pass when:** Bitwarden saves, fills in and unlocks with Touch ID as in Chrome, only the chosen place ever asks to save, lookalike addresses and hidden frames get nothing, no password is found in logs, crash reports or anything AI can read, and Apple Passwords passes against a pretend helper, then against the real one once Apple has added Selancar.
+**Pass when:** Bitwarden saves, fills in and unlocks with Touch ID as in Chrome, only the chosen place ever asks to save and none does when it is off, lookalike addresses and hidden frames get nothing, no password is found in logs, crash reports or anything AI can read, and Apple Passwords passes against a pretend helper, then against the real one once Apple has added Selancar.
 
 ### Stage 4J: Sign in for AI
 Starts when Selancar uses its own Chromium with saved passwords and a real signature, see Stage 0B and Stage 3.
