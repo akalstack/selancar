@@ -10,10 +10,6 @@ enum Theme {
     static let ink = dynamic(light: 0x0E1729, dark: 0xEDF2FB)
     static let quiet = dynamic(light: 0x4E5A70, dark: 0x96A3BA, strong: (0x36425A, 0xC5CFE0))
     static let accent = dynamic(light: 0x1F57B8, dark: 0x6DB3FF, strong: (0x103C86, 0xA9D2FF))
-    /// The greeting: a quiet first part, then a second part that goes from one color to the other.
-    static let hello = dynamic(light: 0x56647D, dark: 0x93A3BF, strong: (0x0E1729, 0xEDF2FB))
-    static let questionStart = dynamic(light: 0x0E1F45, dark: 0xFFFFFF, strong: (0x0E1729, 0xEDF2FB))
-    static let questionEnd = dynamic(light: 0x1F57B8, dark: 0x9CCBFF, strong: (0x0E1729, 0xEDF2FB))
     /// Text and symbols on the accent color.
     static let onAccent = dynamic(light: 0xFFFFFF, dark: 0x05101F)
     /// Switches keep these colors also while the window is not in front.
@@ -100,7 +96,7 @@ enum Theme {
     static let tabRadius: CGFloat = 9
     static let inputRadius: CGFloat = 18
 
-    /// The font of the logo, for the greeting and the titles of setup. All other text is in the system's font.
+    /// The font of the logo, for the titles of setup. All other text is in the system's font.
     private static func titleFont(_ size: CGFloat) -> Font {
         hasTitleFont ? .custom(titleFontName, fixedSize: size) : .system(size: size, weight: .medium)
     }

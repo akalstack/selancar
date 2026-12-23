@@ -224,6 +224,16 @@ struct ShellLayoutTests {
         }
     }
 
+    @Test(arguments: [CGSize(width: 760, height: 480), CGSize(width: 1280, height: 820), CGSize(width: 2560, height: 1400)])
+    func `the logo and the input of a new tab are one group, a little above the middle`(size: CGSize) {
+        let layout = ShellLayout(window: size, isSidebarOpen: true, isAssistantOpen: false, view: .start, hasPage: false)
+        let input = layout.input(), top = input.minY - ShellLayout.startGap - ShellLayout.startLogo
+        #expect(top >= layout.card.minY + 24, "the logo has room")
+        let above = top - layout.card.minY, below = layout.card.maxY - input.maxY
+        #expect(above < below && above > below * 0.35)
+        #expect(layout.input(height: 200).minY == input.minY, "more lines do not push the logo")
+    }
+
     @Test func `where the page would get too narrow the panel lies over it, and nothing moves`() {
         func layout(_ view: TabPlace.View, panel: Bool = false, list: Bool = false) -> ShellLayout {
             ShellLayout(

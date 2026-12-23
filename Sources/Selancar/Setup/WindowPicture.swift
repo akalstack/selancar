@@ -99,11 +99,9 @@ struct WindowPicture: View {
             RadialGradient(colors: [Theme.glow, .clear], center: .center, startRadius: 0, endRadius: light / 2)
                 .scaleEffect(y: 0.3).frame(width: light, height: light)
                 .offset(x: input.midX - light / 2, y: input.midY + 40 - light / 2)
-            VStack(spacing: 15) {
-                LogoView().frame(width: 46, height: 46)
-                RoundedRectangle(cornerRadius: 6).fill(Theme.ink.opacity(0.8)).frame(width: 260, height: 20)
-            }
-            .frame(width: 260).offset(x: input.midX - 130, y: input.minY - 130)
+            LogoView().frame(width: ShellLayout.startLogo, height: ShellLayout.startLogo)
+                .offset(
+                    x: input.midX - ShellLayout.startLogo / 2, y: input.minY - ShellLayout.startGap - ShellLayout.startLogo)
             HStack(alignment: .bottom) {
                 line(180).frame(maxHeight: .infinity, alignment: .top)
                 Spacer()

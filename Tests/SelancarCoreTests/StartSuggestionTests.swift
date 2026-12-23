@@ -24,10 +24,4 @@ struct StartSuggestionTests {
         #expect(made[1].action == .ask("Compare my 2 tabs from shop.com", sharing: [tabs[0].id, tabs[1].id]))
         #expect(made[2].action == .openChat(chat))
     }
-
-    @Test func `the greeting follows the clock`() {
-        #expect(Greeting(hour: 7).text == "Good morning. Where to?")
-        #expect(Greeting(hour: 15).hello.contains("afternoon"))
-        #expect(Greeting(hour: 22).hello.contains("evening") && Greeting(hour: 2).hello.contains("evening"))
-    }
 }

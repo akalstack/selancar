@@ -51,15 +51,3 @@ public struct StartSuggestion: Equatable, Sendable, Identifiable {
         return Array(result.prefix(limit))
     }
 }
-
-public struct Greeting: Equatable, Sendable {
-    public let hello: String
-    public let question = "Where to?"
-    /// Both parts as one sentence, for VoiceOver.
-    public var text: String { "\(hello) \(question)" }
-
-    public init(hour: Int) {
-        let part = (4..<11).contains(hour) ? "morning" : (11..<18).contains(hour) ? "afternoon" : "evening"
-        hello = "Good \(part)."
-    }
-}

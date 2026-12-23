@@ -32,6 +32,11 @@ public struct ShellLayout: Equatable, Sendable {
     /// The one input with a single line in it: the text, and a row with its buttons. The same in the center, below a chat
     /// and in the panel.
     public static let inputHeight: CGFloat = 92
+    /// The logo of a new tab, and how close it is above the input.
+    public static let startLogo: CGFloat = 64
+    public static let startGap: CGFloat = 24
+    /// Where the middle of the two is in the page.
+    static let startMiddle: CGFloat = 0.4
     /// Without AI there is only one button, beside the text.
     public static let plainInputHeight: CGFloat = 56
     /// A chat's title and buttons, as high as a button with its gaps.
@@ -370,8 +375,11 @@ public struct ShellLayout: Equatable, Sendable {
         switch view {
         case .start:
             let width = min(680, max(0, card.width - 40))
-            // Room for the logo and the greeting above, also in a small window.
-            return CGRect(x: card.midX - width / 2, y: card.minY + max(card.height * 0.36, 172), width: width, height: height)
+            // The logo and the input are one group, a little above the middle. More lines make it grow down, so the logo stays.
+            let group = Self.startLogo + Self.startGap + Self.inputHeight
+            let top = max(card.height * Self.startMiddle - group / 2, 24).rounded()
+            return CGRect(
+                x: card.midX - width / 2, y: card.minY + top + Self.startLogo + Self.startGap, width: width, height: height)
         case .chat:
             let width = min(680, max(0, card.width - 32))
             return CGRect(x: card.midX - width / 2, y: card.maxY - 16 - height, width: width, height: height)

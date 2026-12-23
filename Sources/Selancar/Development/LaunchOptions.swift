@@ -44,9 +44,6 @@ enum LaunchOptions {
     /// Where the local test pages are. The pretend AI then works on them and needs no internet.
     static var localPages: URL? { value(after: "--pages").flatMap(URL.init) }
 
-    /// To see the greetings of other times of the day.
-    static let hour = value(after: "--hour").flatMap { Int($0) }
-
     /// The real AI, unless a run asks for the demo. Measuring always uses the demo, so every run is the same.
     static var aiHome: AICenter.Home? {
         if let api = value(after: "--ai-api") {

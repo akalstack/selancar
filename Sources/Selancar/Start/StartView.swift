@@ -2,7 +2,7 @@ import SelancarAssistant
 import SelancarCore
 import SwiftUI
 
-/// Around the input of a new tab: the logo and a greeting above it, suggestions and Apps below. The input itself
+/// Around the input of a new tab: the logo above it, pinned sites and suggestions below. The input itself
 /// belongs to the stage, because it travels.
 struct StartView: View {
     let shell: ShellModel
@@ -18,17 +18,12 @@ struct StartView: View {
             let input = layout.input(height: shell.inputHeight).offsetBy(dx: -ShellLayout.margin, dy: -ShellLayout.toolbarHeight)
             let isTyping = !(shell.tab?.input.isEmpty ?? true)
             ZStack(alignment: .top) {
-                VStack(spacing: 15) {
-                    LogoView(motion: shell.view == .start ? .sway : .still).frame(width: 46, height: 46).accessibilityHidden(true)
-                    // The hour, not the minute, so it is written once an hour at most.
-                    TimelineView(.everyMinute) { time in
-                        GreetingText(
-                            greeting: Greeting(hour: LaunchOptions.hour ?? Calendar.current.component(.hour, from: time.date)))
-                    }
-                }
-                .frame(height: 100)
-                .padding(.horizontal, 20)
-                .offset(y: input.minY - 100 - min(48, input.minY * 0.18))
+                LogoView(motion: shell.view == .start ? .sway : .still)
+                    .frame(width: ShellLayout.startLogo, height: ShellLayout.startLogo)
+                    .accessibilityElement()
+                    .accessibilityLabel("New Tab")
+                    .accessibilityAddTraits(.isHeader)
+                    .offset(y: input.minY - ShellLayout.startGap - ShellLayout.startLogo)
 
                 VStack(spacing: 28) {
                     if shell.space.isPrivate {
@@ -38,8 +33,8 @@ struct StartView: View {
                         .font(.system(size: 13)).foregroundStyle(Theme.quiet).multilineTextAlignment(.center)
                         .frame(width: min(input.width, 440))
                     }
-                    if let chats = shell.chats { Suggestions(shell: shell, chats: chats).frame(width: min(input.width, 640)) }
                     if !shell.store.tabs.pinned.isEmpty, card.size.height > 480 { Apps(shell: shell) }
+                    if let chats = shell.chats { Suggestions(shell: shell, chats: chats).frame(width: min(input.width, 640)) }
                 }
                 .offset(y: input.maxY + 28)
                 // Matches appear here while typing.
@@ -181,30 +176,5 @@ private struct Apps: View {
         } else {
             SiteTile(name: name(tab), size: 26)
         }
-    }
-}
-
-private struct GreetingText: View {
-    let greeting: Greeting
-    private static let size: CGFloat = 33
-
-    var body: some View {
-        let isStrong = DisplayNeeds.shared.increasesContrast
-        HStack(alignment: .firstTextBaseline, spacing: Self.size * 0.27) {
-            Theme.title(greeting.hello, size: Self.size).foregroundStyle(isStrong ? Theme.ink : Theme.hello)
-            Theme.title(greeting.question, size: Self.size).foregroundStyle(
-                isStrong
-                    ? AnyShapeStyle(Theme.ink)
-                    : AnyShapeStyle(
-                        LinearGradient(
-                            stops: [
-                                .init(color: Theme.questionStart, location: 0.25), .init(color: Theme.questionEnd, location: 1),
-                            ],
-                            startPoint: .leading, endPoint: .trailing)))
-        }
-        .lineLimit(1).fixedSize()
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(greeting.text)
-        .accessibilityAddTraits(.isHeader)
     }
 }

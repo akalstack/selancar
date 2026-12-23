@@ -97,10 +97,6 @@ import Testing
             let ground = grounds(on).first { $0.0 == name }!.1
             #expect(ground.contrast(to: ground.under(on(Theme.logoLowerFlat))) >= 3, "the mark of the app on \(name)")
         }
-        let greeting = grounds(on)[0].1
-        for color in [Theme.hello, Theme.questionStart, Theme.questionEnd] {
-            #expect(greeting.contrast(to: greeting.under(on(color))) >= 4.5, "the greeting")
-        }
     }
 
     /// AppKit and SwiftUI work colors out on other threads while they draw.
