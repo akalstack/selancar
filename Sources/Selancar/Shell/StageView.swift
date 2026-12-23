@@ -104,7 +104,7 @@ final class StageView: NSView, ShellStage {
                 : shell.bar.isAtRest || shell.view == .start ? .zero : layout.addressBar
         }
         picker.clickArea = { [unowned self] in PickerView.frame(in: layout, shell: shell) }
-        shell.bar.restChanged = { [unowned self] in address.isHidden = !$0 }
+        shell.bar.handOver = { [unowned self] in handOverAddress() }
         registerForDraggedTypes(Self.chatTypes)
         input.energyChanged = { [glow] in glow.energy = $0 }
         panelShadow.isHidden = true
@@ -236,6 +236,23 @@ final class StageView: NSView, ShellStage {
             if let self, let picture, shell.pictured == nil, picture.tab == tab { picture.hide() }
         }
     }
+
+    // MARK: The address
+
+    /// The resting address and the open bar change places in one frame: what takes over is drawn before the other goes.
+    private func handOverAddress() {
+        bar.isLate = false
+        bar.needsLayout = true
+        bar.layoutSubtreeIfNeeded()
+        // The list of commands only grows out of the address and covers it.
+        address.isHidden = !shell.bar.isAtRest && shell.bar.mode == .address
+        lookForPointer()
+        if !address.isHidden { address.layoutSubtreeIfNeeded() }
+    }
+
+    func isInBar(_ view: NSView) -> Bool { view.isDescendant(of: bar) }
+
+    func lookForPointer() { address.lookForPointer() }
 
     // MARK: Arranging
 

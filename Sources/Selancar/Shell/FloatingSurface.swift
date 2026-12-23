@@ -93,21 +93,33 @@ struct FloatingPanel: View {
     }
 }
 
-/// The surface of the bar at the top. While nobody uses it, it is only a faint place to click.
+/// The surface of the bar at the top. While nobody uses it, it is only a faint place to click. Its color goes from
+/// there to the one of a panel, and what lies below never shines through more than before.
 struct BarSurface: View {
     let shape: RoundedRectangle
     /// 0 at rest, 1 in use.
     let progress: CGFloat
     let isHovering: Bool
+    /// False for the list of commands. It grows out of the address, which stays below it.
+    let isAddress: Bool
     @Environment(MotionSettings.self) private var motion
 
     var body: some View {
         ZStack {
-            shape.fill(isHovering ? Theme.barHover : Theme.bar)
-                .animation(motion.fade, value: isHovering)
-                .opacity(1 - progress)
-            if progress > 0 { FloatingPanel(shape: shape).opacity(progress) }
-            if DisplayNeeds.shared.increasesContrast { shape.strokeBorder(Theme.strongEdge, lineWidth: 1).opacity(1 - progress) }
+            if isAddress {
+                // The page below the toolbar never shines through the part that grows over it.
+                Theme.chrome.padding(.top, AddressBarView.height).clipShape(shape).transition(.identity)
+                shape.fill(isHovering ? Theme.barHover : Theme.bar).animation(motion.fade, value: isHovering)
+                    .transition(.identity)
+            }
+            if progress > 0 {
+                // As one picture. Else its own shadow darkens it while it is not solid yet.
+                FloatingPanel(shape: shape).compositingGroup()
+                    .opacity(isAddress ? progress : progress.eased(from: 0, to: 0.5))
+            }
+            if isAddress, DisplayNeeds.shared.increasesContrast {
+                shape.strokeBorder(Theme.strongEdge, lineWidth: 1).opacity(1 - progress)
+            }
         }
     }
 }

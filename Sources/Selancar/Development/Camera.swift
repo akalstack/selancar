@@ -3,7 +3,7 @@ import AppKit
 /// Pictures of our own windows without any permission, also while the screen is locked. macOS leaves out the layers that
 /// another process draws, so a page can be missing. Swift no longer offers the call, so it is looked up by name.
 enum Camera {
-    static func picture(of window: Int) -> CGImage? {
+    nonisolated static func picture(of window: Int) -> CGImage? {
         typealias Call = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
         guard window > 0, window <= Int(UInt32.max) else { return nil }
         guard let call = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return nil }
@@ -12,7 +12,7 @@ enum Camera {
         return unsafeBitCast(call, to: Call.self)(.null, options, UInt32(window), details)?.takeRetainedValue()
     }
 
-    static func save(_ image: CGImage?, to path: String) {
+    nonisolated static func save(_ image: CGImage?, to path: String) {
         guard let image else { return print("no picture for \(path)") }
         try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?
             .write(to: URL(filePath: path))
@@ -21,6 +21,22 @@ enum Camera {
     // MARK: Film
 
     private static var film: Timer?
+
+    /// As many pictures of one window as can be taken in 1.2 seconds, beside the main thread. The names say when, in
+    /// milliseconds. For what is gone too soon to be looked at.
+    static func takeFrames(of window: Int, in folder: String) {
+        try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        Task.detached {
+            let start = ContinuousClock.now
+            var frames: [(Int, CGImage)] = []
+            while ContinuousClock.now < start + .milliseconds(1200) {
+                let time = Int((ContinuousClock.now - start) / .milliseconds(1))
+                if let picture = picture(of: window) { frames.append((time, picture)) }
+                try? await Task.sleep(for: .milliseconds(4))
+            }
+            for (time, picture) in frames { save(picture, to: String(format: "%@/%04d.png", folder, time)) }
+        }
+    }
 
     /// Ten pictures a second of everything this app shows, until the app ends. Menus and questions do not stop it.
     static func start(in folder: String, frame: CGRect) {

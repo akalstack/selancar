@@ -6,10 +6,17 @@ import SwiftUI
 /// is laid out on the way. The moment it is used, `CommandBarView` takes over in the same place with the same look.
 final class AddressBarView: SurfaceView {
     static let radius: CGFloat = 10
+    static let height: CGFloat = 34
     private let shell: ShellModel
     private let site: HostView<AnyView>
     private let warning: HostView<AnyView>
-    private var isHovering = false { didSet { if isHovering != oldValue { hoverChanged() } } }
+    private var isHovering = false {
+        didSet {
+            guard isHovering != oldValue else { return }
+            shell.bar.isPointedAt = isHovering
+            hoverChanged()
+        }
+    }
     private var isPressed = false
 
     init(shell: ShellModel) {
@@ -49,7 +56,14 @@ final class AddressBarView: SurfaceView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { false }
     override var mouseDownCanMoveWindow: Bool { false }
     override func mouseEntered(with event: NSEvent) { isHovering = true }
-    override func mouseExited(with event: NSEvent) { isHovering = false }
+    // Hidden, it does not know. The bar in its place looks as it did.
+    override func mouseExited(with event: NSEvent) { if !isHidden { isHovering = false } }
+
+    func lookForPointer() {
+        guard let window, !shell.bar.isOpen else { return }
+        let isInside = bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
+        isHovering = isInside && window.isVisible && NSApp.isActive
+    }
     override func mouseDown(with event: NSEvent) { isPressed = true }
     override func mouseUp(with event: NSEvent) {
         defer { isPressed = false }
@@ -75,16 +89,21 @@ final class AddressBarView: SurfaceView {
 /// The icon of the site and its name.
 struct AddressSite: View {
     let shell: ShellModel
+    /// Off while the whole address stands there.
+    var showsName = true
+    /// The ring of a page that loads turns only where it can be seen.
+    var isSeen = true
 
     var body: some View {
         let _ = WorkCount.built("AddressSite")
         let page = shell.view == .page ? shell.store.activePage : nil
         HStack(spacing: 8) {
             LoadingGlyph(
-                icon: page?.favicon, fallback: page == nil ? "magnifyingglass" : "globe", isLoading: page?.isLoading ?? false,
-                progress: page?.progress ?? 0, hasFailed: page?.failure != nil)
+                icon: page?.favicon, fallback: page == nil ? "magnifyingglass" : "globe",
+                isLoading: isSeen && page?.isLoading == true, progress: page?.progress ?? 0, hasFailed: page?.failure != nil)
             Text(page.map(name(of:)) ?? "Search or enter address")
                 .font(.system(size: 13, weight: .medium)).foregroundStyle(page == nil ? Theme.quiet : Theme.ink).lineLimit(1)
+                .opacity(showsName ? 1 : 0)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 10)

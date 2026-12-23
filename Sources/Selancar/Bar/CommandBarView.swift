@@ -10,7 +10,6 @@ struct CommandBarView: View {
 
     private static let rowHeight: CGFloat = 36
     private static let padding: CGFloat = 6
-    @State private var isHovering = false
 
     private var bar: CommandBarModel { shell.bar }
     /// An address is typed where it was shown: same place, same size, same text.
@@ -20,7 +19,7 @@ struct CommandBarView: View {
     private var button: CGFloat { isAddress ? 26 : 34 }
     private var buttonGap: CGFloat { Corner.gap(of: button, in: inputHeight) }
 
-    private static func inputHeight(_ mode: CommandBarMode) -> CGFloat { mode == .address ? 34 : 50 }
+    private static func inputHeight(_ mode: CommandBarMode) -> CGFloat { mode == .address ? AddressBarView.height : 50 }
 
     static func openFrame(in layout: ShellLayout, shell: ShellModel) -> CGRect {
         openFrame(in: layout, mode: shell.bar.mode, rows: shell.barItems.count)
@@ -53,65 +52,75 @@ struct CommandBarView: View {
             effects: motion.effects, isOpen: bar.isOpen
         ) { progress in
             ZStack(alignment: .topLeading) {
-                closedContent(layout, progress: progress)
-                openContent(items, width: open.width, progress: progress)
+                Group {
+                    if isAddress {
+                        closedContent(layout).transition(.identity)
+                    } else {
+                        commandSymbol.opacity(progress.eased(from: 0.15, to: 0.75)).transition(.identity)
+                    }
+                    openContent(items, width: open.width, progress: progress)
+                }
+                // What is written there is for one or the other, never a mix of both.
+                .transaction(value: bar.mode) { $0.animation = nil }
+                if showsWarning {
+                    let width = layout.addressBar.width + (open.width - layout.addressBar.width) * progress
+                    warning(width).offset(x: width - AddressWarning.width(in: width))
+                }
             }
         } surface: { progress, shape in
             BarSurface(
-                shape: shape, progress: progress, isHovering: isHovering)
+                shape: shape, progress: progress, isHovering: bar.isPointedAt, isAddress: isAddress)
         }
         .animation(motion.move(.commandBarResults), value: items.count)
         // Another tab is there at once, also when it puts the bar elsewhere.
         .transaction(value: shell.store.activeID) { $0.animation = nil }
         // On closing, the keyboard goes where the shell sends it. Letting go of it here would take it away again.
         .onChange(of: bar.isOpen) { if bar.isOpen { isFocused = true } }
+        // Opened before it was ever shown: the field takes the keyboard as soon as there is one.
+        .onAppear { if bar.isOpen { Task { isFocused = true } } }
         // The same bar opened for something else: select its text again.
         .onChange(of: bar.mode) { if bar.isOpen { isFocused = true } }
     }
 
-    private func closedContent(_ layout: ShellLayout, progress: CGFloat) -> some View {
-        let page = shell.view == .page ? shell.store.activePage : nil
-        let top = (layout.addressBar.height - 20) / 2
-        return Button {
+    /// The site, as `AddressBarView` shows it. Only its name gives way to the whole address, in one step.
+    private func closedContent(_ layout: ShellLayout) -> some View {
+        Button {
             shell.openBar(.address, from: .pointer)
         } label: {
-            HStack(spacing: 8) {
-                LoadingGlyph(
-                    icon: page?.favicon, fallback: page == nil ? "magnifyingglass" : "globe",
-                    isLoading: !bar.isAtRest && page?.isLoading == true, progress: page?.progress ?? 0,
-                    hasFailed: page?.failure != nil
-                )
-                .offset(y: progress * ((inputHeight - 20) / 2 - top))
-                Text(page?.url?.siteName ?? "Search or enter address")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(page == nil ? Theme.quiet : Theme.ink)
-                    .lineLimit(1)
-                    .opacity(1 - progress.eased(from: 0, to: 0.35))
-                Spacer(minLength: 0)
-                // Said also while nobody uses the bar.
-                if page?.url?.isInsecure == true, page?.failure == nil {
-                    NotSecure(hasRoom: layout.addressBar.width > 260)
-                        .opacity(1 - progress.eased(from: 0, to: 0.35))
-                }
-            }
-            .padding(.horizontal, 10)
-            .frame(width: layout.addressBar.width, height: layout.addressBar.height)
-            .contentShape(Rectangle())
+            AddressSite(shell: shell, showsName: !bar.isOpen, isSeen: !bar.isAtRest)
+                .padding(.trailing, bar.isOpen || !isInsecure ? 0 : AddressWarning.width(in: layout.addressBar.width))
+                .frame(width: layout.addressBar.width, height: layout.addressBar.height)
+                .contentShape(Rectangle())
         }
         // It does not shrink when it is pressed: the text stays where it is while the bar opens.
         .buttonStyle(StillStyle())
-        .onHover { isHovering = $0 }
+        .onHover { if !bar.isOpen, !bar.isAtRest { bar.isPointedAt = $0 } }
         .allowsHitTesting(!bar.isOpen)
         .accessibilityLabel("Address and commands")
         .accessibilityValue(page?.url?.absoluteString ?? "")
         .accessibilityHidden(bar.isOpen)
     }
 
+    private var page: PageModel? { shell.view == .page ? shell.store.activePage : nil }
+    private var isInsecure: Bool { page?.url?.isInsecure == true && page?.failure == nil }
+    /// About the page in view. It leaves when something else is typed.
+    private var showsWarning: Bool { isAddress && isInsecure && !(bar.isOpen && bar.isEdited) }
+
+    private func warning(_ width: CGFloat) -> some View {
+        AddressWarning(shell: shell).frame(width: AddressWarning.width(in: width), height: inputHeight)
+    }
+
+    private var commandSymbol: some View {
+        Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
+            .frame(width: 20, height: inputHeight).padding(.leading, 10).accessibilityHidden(true)
+    }
+
     private func openContent(_ items: [CommandBarItem], width: CGFloat, progress: CGFloat) -> some View {
         // Only the surface changes on every frame. What lies on it is built once.
         Steady(OpenState(items: items, width: width, mode: bar.mode)) { fieldAndRows(items, width: width) }
             .equatable()
-            .opacity(progress.eased(from: 0.15, to: 0.75))
+            // The rows below an address are uncovered by the growing surface. The list of commands comes as a whole.
+            .opacity(isAddress ? 1 : progress.eased(from: 0.15, to: 0.75))
             .allowsHitTesting(bar.isOpen)
             .accessibilityHidden(!bar.isOpen)
             .disabled(!bar.isOpen)
@@ -149,7 +158,9 @@ struct CommandBarView: View {
                 }
             }
             .padding(.leading, 38)
-            .padding(.trailing, buttonGap)
+            .padding(.trailing, showsWarning ? AddressWarning.width(in: width) : buttonGap)
+            // There or not, never in between: the name of the site changes places with it.
+            .opacity(isAddress && !bar.isOpen ? 0 : 1)
             .frame(height: inputHeight)
             rows(items) { index, item in
                 CommandBarRow(

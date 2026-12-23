@@ -249,6 +249,7 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
         if let view = editor as? NSTextView {
             view.selectedTextAttributes = [.backgroundColor: NSColor(Theme.selection)]
             view.insertionPointColor = NSColor(Theme.accent)
+            if object.map({ !($0 is NSSecureTextField) }) == true { AddressCopy.teach(view) }
         }
         return editor
     }

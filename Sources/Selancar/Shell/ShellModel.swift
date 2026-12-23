@@ -11,6 +11,8 @@ protocol ShellStage: AnyObject {
     func focusInput(selectingAll: Bool)
     func focusPage()
     func releaseFocus()
+    /// The address bar is under the pointer or not, whatever covered it until now.
+    func lookForPointer()
     /// The list beside the input just opened.
     func showPicker()
     /// Takes "@" and what follows it out of the input: the tab it found is a card now.
@@ -662,12 +664,14 @@ final class ShellModel {
         if bar.isOpen, bar.mode == mode { return closeBar(from: origin) }
         if mode == .address, view == .start { stage?.focusInput(selectingAll: true); return }
         if !bar.isOpen { stage?.releaseFocus() }
-        let address = view == .page ? store.activePage?.url?.absoluteString ?? "" : ""
-        withAnimation(origin == .keyboard ? nil : motion.move(.commandBar)) {
-            bar.prepare(mode, text: mode == .address ? address : "")
+        let address = ShownAddress(view == .page && mode == .address ? store.activePage?.url : nil)
+        // From rest it changes places with `AddressBarView` in one step, before anything moves.
+        withAnimation(origin == .keyboard || bar.isAtRest || bar.mode == mode ? nil : motion.move(.commandBar)) {
+            bar.prepare(mode, address: address)
             bar.search.show(bar.rowsAtRest[mode] ?? [])
-            bar.isOpen = true
         }
+        bar.isOpen = true
+        bar.handOver()
         bar.edited = { [unowned self] in barEdited() }
         rowsKnown = nil
         lookForBar()
@@ -683,9 +687,11 @@ final class ShellModel {
 
     private func shutBar(from origin: ActionOrigin) {
         bar.search.stop()
-        withAnimation(origin == .keyboard ? nil : motion.move(.commandBar)) { bar.isOpen = false }
+        // The name of the site is back in one step. Only the surface moves.
+        bar.isOpen = false
         withAnimation(origin == .keyboard ? nil : motion.morph(.commandBar)) { bar.progress = 0 }
         bar.rest()
+        stage?.lookForPointer()
     }
 
     /// The text of the bar is another one.
@@ -696,18 +702,18 @@ final class ShellModel {
 
     /// Arrow keys are about the rows for what is typed now. Tab is not, but it keeps its place among them.
     func pressInBar(_ key: KeyEquivalent) {
-        if key == .tab, !bar.search.hasKeysWaiting { return bar.cycle(destinations(for: bar.text)) }
+        if key == .tab, !bar.search.hasKeysWaiting { return bar.cycle(destinations(for: bar.whole)) }
         bar.search.whenReady { [weak self] in
             guard let self else { return }
             switch key {
-            case .tab: bar.cycle(destinations(for: bar.text))
+            case .tab: bar.cycle(destinations(for: bar.whole))
             case .upArrow: bar.moveSelection(by: -1, count: barItems.count)
             default: bar.moveSelection(by: 1, count: barItems.count)
             }
         }
     }
 
-    var barDestination: Destination? { InputModel.current(in: destinations(for: bar.text), choice: bar.choice) }
+    var barDestination: Destination? { InputModel.current(in: destinations(for: bar.whole), choice: bar.choice) }
 
     func submitBar(from origin: ActionOrigin) {
         // Without a chosen row, Return is about the text alone and waits for nothing.
@@ -1025,9 +1031,19 @@ final class CommandBarModel {
     fileprivate(set) var progress: CGFloat = 0
     fileprivate(set) var mode = CommandBarMode.address
     /// Closed for a moment already: nothing of the last time is kept.
-    fileprivate(set) var isAtRest = true { didSet { if isAtRest != oldValue { restChanged(isAtRest) } } }
-    /// While it rests, the stage shows the address itself.
-    @ObservationIgnored var restChanged: (Bool) -> Void = { _ in }
+    fileprivate(set) var isAtRest = true
+    /// While it rests, the stage shows the address itself. Called when one of them takes over from the other.
+    @ObservationIgnored var handOver: () -> Void = {}
+    /// The pointer is over the address bar, whichever of the two shows it.
+    var isPointedAt = false
+    /// What the text was when it opened.
+    @ObservationIgnored private(set) var address = ShownAddress(nil)
+    /// The person typed something else over it. What was hidden does not come back.
+    @ObservationIgnored private var isReplaced = false
+    /// What is typed, with what is not shown of the address.
+    var whole: String { whole(of: text) }
+    /// - Parameter part: From the start of the text.
+    func whole(of part: String) -> String { isReplaced ? part : address.whole(of: part) }
     /// Built and out of sight while it rests, so opening only has to change what is different.
     @ObservationIgnored var rowsAtRest: [CommandBarMode: [CommandBarItem]] = [:]
     let search = ShellModel.RowSearch([])
@@ -1049,6 +1065,7 @@ final class CommandBarModel {
         didSet {
             guard text != oldValue, !isPreparing else { return }
             if !isEdited { isEdited = true }
+            if !address.isKept(in: text) { isReplaced = true }
             let first = mode == .commands ? 0 : nil
             if selection != first { selection = first }
             if text.isEmpty, choice != nil { choice = nil }
@@ -1065,19 +1082,22 @@ final class CommandBarModel {
         Task { [closings] in
             try? await Task.sleep(for: .milliseconds(700))
             guard !isOpen, closings == self.closings else { return }
-            prepare(.address, text: "")
+            prepare(.address, address: ShownAddress(nil))
             search.show(rowsAtRest[.address] ?? [])
             isAtRest = true
+            handOver()
             becameReady()
         }
     }
 
-    fileprivate func prepare(_ mode: CommandBarMode, text: String) {
+    fileprivate func prepare(_ mode: CommandBarMode, address: ShownAddress) {
         isAtRest = false
         pointerAtOpening = NSEvent.mouseLocation
         self.mode = mode
         isPreparing = true
-        self.text = text
+        self.address = address
+        isReplaced = false
+        text = address.text
         isPreparing = false
         isEdited = false
         selection = mode == .commands ? 0 : nil

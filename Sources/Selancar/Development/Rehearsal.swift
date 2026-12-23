@@ -69,6 +69,7 @@ enum Rehearsal {
     private static func play(_ name: String, _ value: String, _ shell: ShellModel, _ window: BrowserWindow) async {
         let numbers = value.split(separator: ",").compactMap { Double($0) }
         switch name {
+        case "frames": Camera.takeFrames(of: window.windowNumber, in: value)
         case "wait": await pause(Double(value) ?? 1)
         case "type":
             for character in value {
