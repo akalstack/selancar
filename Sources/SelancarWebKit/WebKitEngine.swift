@@ -58,6 +58,8 @@ final class WebKitPage: NSObject, PageEngine {
     weak var linkCatcher: (any PageLinkCatcher)?
     weak var guardian: (any PageGuardian)?
     private(set) var documentURL: URL?
+    /// What the site answered. WebKit does not tell the page.
+    private var status = 200
 
     var view: NSView { webView }
 
@@ -291,6 +293,11 @@ private enum TroubleWatch {
         controller.addUserScript(
             WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .selancar))
     }
+
+    static func note(_ status: Int, on webView: WKWebView) {
+        let script = "globalThis.selancarTrouble?.unshift({ kind: 'page', what: location.href, detail: '\(status)' })"
+        webView.evaluateJavaScript(script, in: nil, in: .selancar)
+    }
 }
 
 /// Tells a page when the site changed its icon. Some show unread messages that way.
@@ -377,6 +384,9 @@ extension WebKitPage: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         loadFavicon()
         IconWatch.start(on: webView)
+        if status >= 400 { TroubleWatch.note(status, on: webView) }
+        // A page that comes back without asking the site has no new answer.
+        status = 200
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {
@@ -399,7 +409,10 @@ extension WebKitPage: WKNavigationDelegate {
         let isFile =
             (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition")?
             .trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("attachment") ?? false
-        guard isFile || !response.canShowMIMEType else { return .allow }
+        guard isFile || !response.canShowMIMEType else {
+            if response.isForMainFrame { status = (response.response as? HTTPURLResponse)?.statusCode ?? 200 }
+            return .allow
+        }
         // Where AI works, a download is asked for like anything else that leaves the page.
         if let guardian, let url = response.response.url {
             let name = response.response.suggestedFilename ?? url.lastPathComponent

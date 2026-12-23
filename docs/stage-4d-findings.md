@@ -116,6 +116,7 @@ A release build of the core on this Mac (Apple silicon, 16 GB). It works on the 
 | Typing an answer in the chat input answers an open question | It is the natural thing to do |
 
 ## Not tested
+- **What Is Wrong with This Page** with a request that failed in the background, such as a shop that cannot load its prices. WebKit does not say so, and changing the page's own functions to find out would be a risk. Chromium says it, and the code for it is there. Pictures, scripts, styles, mistakes in code and the site's own answer are found with both.
 - The engine with Chromium. It has no error watcher yet, so **What Is Wrong with This Page** would see less there. What is needed is in [DEFERRED.md](DEFERRED.md#stage-4d).
 - A real connector with its real sign-in.
 - Skills with a small local model that is really installed. The short list was only tested with a pretend one.

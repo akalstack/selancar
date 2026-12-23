@@ -266,13 +266,15 @@ extension AppTests {
         @Test func `a broken page is explained in plain words`() async throws {
             try await open("broken")
             let page = try page
-            // Each one once, with the words that say the most about it.
+            // Each one once, with the words that say the most about it. A request that failed in the background is only
+            // known to Chromium.
             let expected = [
-                "A part that makes the page work did not load", "A picture did not load",
-                "Something the page asked for did not come",
-                "The page has a mistake in its code",
+                "A part that makes the page work did not load", "A picture did not load", "The page has a mistake in its code",
             ]
-            try await until("all of it, each once") { await PageProblem.all(of: page).map(\.title).sorted() == expected }
+            try await until("all of it") {
+                await PageProblem.all(of: page).map(\.title).filter { $0 != "Something the page asked for did not come" }.sorted()
+                    == expected
+            }
             try await ask(
                 "What is wrong?", .call("use_tool", ["tool": "page_problems", "arguments": [String: Any]()]),
                 .say("A script fails."))
@@ -280,6 +282,11 @@ extension AppTests {
             #expect(try await ai.seen().contains("undefinedShop"))
             try await open("page/1")
             #expect(await PageProblem.all(of: try self.page).isEmpty)
+            try await open("nothing-here")
+            let missing = try self.page
+            try await until("the answer of the site") {
+                await PageProblem.all(of: missing).map(\.title) == ["This page does not exist any more"]
+            }
             await finish()
         }
 
