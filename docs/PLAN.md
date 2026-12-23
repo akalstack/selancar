@@ -29,7 +29,7 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 - Private windows, and separate profiles for work and personal use
 - Session restore after a quit or crash
 - Site permissions for camera, microphone, location and notifications
-- Calls with a choice of camera, microphone and speaker, sharing the screen, PDF, protected video where the service allows it, warnings for dangerous sites, and developer tools (details below)
+- Calls with a choice of camera, microphone and speaker, sharing the screen, PDF, protected video where the service allows it, a reader view, warnings for dangerous sites, and developer tools (details below)
 - Passwords from Selancar itself, Apple Passwords or an extension such as Bitwarden (details below)
 - Peek, small windows for links from other apps, page translation and floating video (details below)
 - Media controls for music, video and calls in other tabs (details below)
@@ -198,6 +198,13 @@ Decided on 2026-12-23. A call, a film, a form or a PDF has to work on the first 
 - Opens in the tab with Chromium's own viewer, in Selancar's look: pages, contents, search, zoom, turn, fill in forms, print, save, and present over the whole screen.
 - **Ask AI** works on it as on a page. An answer names the page of the PDF, and a click goes there. Marked text can be asked about. A scan without text says so, and is read as a picture if the chosen AI can do that.
 - It stays a page for reading. Changing the text of a PDF is not part of it.
+
+**Reader view**, added by the owner on 2026-12-23
+- Shows an article alone: title, author, text, pictures, tables and code, without ads, menus and boxes. A quiet button in the address bar appears only when the page is an article, and a shortcut does the same.
+- It opens in the same tab and at the same place in the text. Back or the button returns to the page as it was, with nothing loaded again.
+- Text size, width of the lines, a font with or without serifs, and the colors of the theme or warm paper. The choice is kept for all articles. **Always use it here** is a choice for one site.
+- **Ask AI**, translation, search, marking text and printing work in it. AI gets the clean text of an article also while the normal page is shown, which costs less and is less distracted by ads.
+- It shows only what the page has already loaded. It does not get around a paywall or a sign-in. When a page has no clear article, the button is missing instead of showing half of it.
 
 **Safety**
 - A warning over the whole page before a known dangerous site or download. The list is compared on this Mac, and full addresses are not sent. AI cannot go past the warning.
@@ -1440,9 +1447,9 @@ Starts after Stage 4S, together with the floating video of Stage 4I, because bot
 Comes in two halves. What needs a new build of Chromium goes into the same build as Stage 4S. The rest follows after Stage 4V.
 
 - **With Stage 4S:** H.264 and AAC, HEVC through the Mac, the choice of devices, sharing the screen, the PDF viewer, developer tools, spelling and security keys
-- **After Stage 4V:** Selancar's own look for all of them, protected video with Apple's engine, dangerous sites and connections, addresses and cards in forms, devices, crashed pages, and what uses the most memory
+- **After Stage 4V:** Selancar's own look for all of them, reader view, protected video with Apple's engine, dangerous sites and connections, addresses and cards in forms, devices, crashed pages, and what uses the most memory
 
-**Pass when:** on local test pages a call changes its camera, microphone and speaker while it runs and survives unplugging them; a site gets no picture, sound or screen before the yes; H.264, AAC and HEVC play with the Mac's decoder; protected test video plays in an Apple tab and going back works; a PDF of 500 pages scrolls smoothly and AI's answer goes to the right page; Google's test pages for dangerous sites are stopped; a crashed page leaves the rest alone; AI cannot answer any of these questions in any mode; and a list says for each everyday service whether it was really tried.
+**Pass when:** on local test pages a call changes its camera, microphone and speaker while it runs and survives unplugging them; a site gets no picture, sound or screen before the yes; H.264, AAC and HEVC play with the Mac's decoder; protected test video plays in an Apple tab and going back works; a PDF of 500 pages scrolls smoothly and AI's answer goes to the right page; the reader view keeps all text and pictures of 20 saved articles of different kinds, stays away from shops, lists and mail, runs nothing of the page, and going back leaves the page as it was; Google's test pages for dangerous sites are stopped; a crashed page leaves the rest alone; AI cannot answer any of these questions in any mode; and a list says for each everyday service whether it was really tried.
 
 ### Stage 4R: Real clicks, and sites that check for bots
 Needs the Chromium version from Stage 4L and **Your turn** from Stage 4D.
