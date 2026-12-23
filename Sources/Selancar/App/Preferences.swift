@@ -119,6 +119,8 @@ final class LookSettings {
     @ObservationIgnored let didChangeTabs = Signal()
     /// The sidebar, the tab size or the toolbar.
     @ObservationIgnored let didChangeFrame = Signal()
+    /// One window has another width for its sidebar or panel, or hid the sidebar. The others follow, without movement.
+    @ObservationIgnored let didChangeSides = Signal()
     /// Moves the rows of the tab list to another size, in the window that is in front.
     @ObservationIgnored var glide: (() -> Void) -> Void = { $0() }
     @ObservationIgnored let didChangeShortcuts = Signal()
@@ -180,18 +182,23 @@ final class LookSettings {
     /// While the edge is dragged it is not saved with every step.
     func setPanelWidth(_ width: CGFloat, saves: Bool = true) {
         panelWidth = width
-        if saves { Preferences.store.set(Double(width), forKey: "panelWidth") }
+        guard saves else { return }
+        Preferences.store.set(Double(width), forKey: "panelWidth")
+        didChangeSides()
     }
 
     func setSidebarWidth(_ width: CGFloat, saves: Bool = true) {
         sidebarWidth = width
-        if saves { Preferences.store.set(Double(width), forKey: "sidebarWidth") }
+        guard saves else { return }
+        Preferences.store.set(Double(width), forKey: "sidebarWidth")
+        didChangeSides()
     }
 
     /// The shell calls this. It also moves the sidebar.
     func setHidesSidebar(_ hides: Bool) {
         hidesSidebar = hides
         Preferences.store.set(hides, forKey: "hidesSidebar")
+        didChangeSides()
     }
 
     /// From Settings. The shell follows.

@@ -76,13 +76,21 @@ struct TabArea: View {
         }
     }
 
+    /// Whatever else goes wrong, no tab is wider than the list it is in.
+    private func arrangement(in area: CGSize) -> any TabArrangement {
+        let wanted = Self.arrangement(for: shell)
+        guard var vertical = wanted as? VerticalTabArrangement, area.width > 0, vertical.width > area.width else { return wanted }
+        vertical.width = area.width
+        return vertical
+    }
+
     var body: some View {
         let _ = WorkCount.built("TabArea")
         let isVertical = shell.look.tabs == .vertical
         GeometryReader { area in
             ScrollView(isVertical ? .vertical : .horizontal) {
                 TabStrip(
-                    shell: shell, arrangement: Self.arrangement(for: shell), visible: visible(in: area.size), place: place,
+                    shell: shell, arrangement: arrangement(in: area.size), visible: visible(in: area.size), place: place,
                     scroller: scroller
                 )
                 .modifier(LiveOffset(offset: CGPoint(x: 0, y: scroller.slide), live: nil, name: "list"))

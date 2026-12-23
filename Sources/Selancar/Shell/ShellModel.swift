@@ -82,7 +82,26 @@ final class ShellModel {
     let tidy = Tidy()
 
     /// The sidebar has its own place beside the page.
-    var isSidebarOpen: Bool { !look.hidesSidebar }
+    var isSidebarOpen: Bool { !sides.hidesSidebar }
+
+    /// How wide the parts of this window are. Everything in it reads this and never the setting, which another window may
+    /// just have changed: tabs of one width must not stand in a sidebar of another.
+    private(set) var sides: Sides
+
+    struct Sides: Equatable {
+        var sidebar: CGFloat, panel: CGFloat, hidesSidebar: Bool
+
+        init(_ look: LookSettings) {
+            (sidebar, panel, hidesSidebar) = (look.sidebarWidth, look.panelWidth, look.hidesSidebar)
+        }
+    }
+
+    /// Of this window, before the others hear of it.
+    func change(sides change: (inout Sides) -> Void) {
+        var next = sides
+        change(&next)
+        if next != sides { sides = next }
+    }
     /// The hidden sidebar lies over the page right now.
     private(set) var isPeeking = false
     var notice: Notice?
@@ -135,6 +154,7 @@ final class ShellModel {
         makeAssistant: @escaping () -> any Assistant = { DemoAssistant() }
     ) {
         let isPrivate = store.space.isPrivate
+        sides = Sides(look)
         self.profile =
             profile
             ?? ProfileAI(
@@ -194,6 +214,13 @@ final class ShellModel {
             stage?.arrange(motion.layerSpring(.tabLayout))
         }
         look.glide = { [weak self] change in if let self { list.glide(self, change) } else { change() } }
+        look.didChangeSides.listen(self) { [unowned self] in
+            let next = Sides(look)
+            guard next != sides else { return }
+            sides = next
+            if isSidebarOpen { isPeeking = false }
+            stage?.arrange(nil)
+        }
         look.didChangeFrame.listen(self) { [unowned self] in
             if isSidebarOpen { isPeeking = false }
             stage?.arrange(motion.layerSpring(.tabLayout))
@@ -251,9 +278,9 @@ final class ShellModel {
     func layout(in window: CGSize) -> ShellLayout {
         ShellLayout(
             window: window, tabs: look.tabs, isSidebarOpen: isSidebarOpen, isSidebarPeeking: isPeeking, side: look.side,
-            sidebarWidth: look.sidebarWidth, tabSize: look.tabSize, toolbarButtons: toolbarButtons.count + extraButtons,
+            sidebarWidth: sides.sidebar, tabSize: look.tabSize, toolbarButtons: toolbarButtons.count + extraButtons,
             hasSidebarButton: look.toolbar.contains(.sidebar), isAssistantOpen: isAssistantOpen, isListOpen: isListOpen,
-            assistantWidth: look.panelWidth,
+            assistantWidth: sides.panel,
             signWidth: sign.width, hasAssistant: ai.isOn(.chat), view: view, hasPage: tab?.page != nil,
             isFullScreen: isFullScreen,
             extensionCount: extensions.places, hasSidePanel: extensions.panel != nil)
@@ -354,7 +381,9 @@ final class ShellModel {
     func toggleSidebar(from origin: ActionOrigin) {
         guard look.tabs == .vertical else { return }
         isPeeking = false
-        look.setHidesSidebar(isSidebarOpen)
+        let hides = isSidebarOpen
+        change(sides: { $0.hidesSidebar = hides })
+        look.setHidesSidebar(hides)
         stage?.arrange(motion.layerSpring(.slide, from: origin))
     }
 
@@ -366,6 +395,8 @@ final class ShellModel {
     }
 
     func resizeSidebar(to width: CGFloat) {
+        // The other windows follow once the hand lets go.
+        change(sides: { $0.sidebar = width })
         look.setSidebarWidth(width, saves: false)
         stage?.followHand()
     }
@@ -373,12 +404,14 @@ final class ShellModel {
     /// Without a mouse: a step at a time.
     func stepSidebar(by distance: CGFloat) {
         let range = ShellLayout.sidebarWidths
-        finishSidebar(at: min(max(look.sidebarWidth + distance, range.lowerBound), range.upperBound))
-        announce("Sidebar \(Int(look.sidebarWidth)) points wide")
+        finishSidebar(at: min(max(sides.sidebar + distance, range.lowerBound), range.upperBound))
+        announce("Sidebar \(Int(sides.sidebar)) points wide")
     }
 
     func finishSidebar(at width: CGFloat? = nil) {
-        look.setSidebarWidth(width ?? look.sidebarWidth)
+        let next = width ?? sides.sidebar
+        change(sides: { $0.sidebar = next })
+        look.setSidebarWidth(next)
         if width == nil { stage?.finishResizing() } else { stage?.arrange(motion.layerSpring(.slide)) }
     }
 
@@ -863,14 +896,14 @@ final class ShellModel {
         case .profile1, .profile2, .profile3, .profile4, .profile5, .profile6, .profile7, .profile8, .profile9:
             windows.map { $0.hasSeveralProfiles && $0.profiles.all.indices.contains(command.profileNumber!) } ?? false
         case .switchSidebarSide: look.tabs == .vertical
-        case .widenSidebar: look.tabs == .vertical && isSidebarOpen && look.sidebarWidth < ShellLayout.sidebarWidths.upperBound
-        case .narrowSidebar: look.tabs == .vertical && isSidebarOpen && look.sidebarWidth > ShellLayout.sidebarWidths.lowerBound
+        case .widenSidebar: look.tabs == .vertical && isSidebarOpen && sides.sidebar < ShellLayout.sidebarWidths.upperBound
+        case .narrowSidebar: look.tabs == .vertical && isSidebarOpen && sides.sidebar > ShellLayout.sidebarWidths.lowerBound
         case .closeWindow, .toggleFullScreen, .showBookmarks, .showHistory, .showDownloads, .clearData, .importData, .newTab,
             .openAddress, .openCommands, .focusTabs, .toggleTabLayout, .toggleTabSize, .settings, .setup,
             .toggleAssistant, .showTasks, .newChat:
             true
-        case .widenPanel: hasPanel && look.panelWidth < ShellLayout.assistantWidths.upperBound
-        case .narrowPanel: hasPanel && look.panelWidth > ShellLayout.assistantWidths.lowerBound
+        case .widenPanel: hasPanel && sides.panel < ShellLayout.assistantWidths.upperBound
+        case .narrowPanel: hasPanel && sides.panel > ShellLayout.assistantWidths.lowerBound
         }
     }
 

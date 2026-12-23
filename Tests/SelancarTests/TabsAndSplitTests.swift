@@ -197,6 +197,26 @@ extension AppTests {
             }
         }
 
+        @Test func `the ring shows only for who moves in the list with the keyboard`() async {
+            let ids = open(3)
+            #expect(!store.showsCursor)
+            // As a new window does it.
+            window.makeFirstResponder(stage.tabs)
+            #expect(!store.showsCursor)
+            key("\u{F700}")
+            #expect(store.showsCursor)
+            window.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification))
+            #expect(!store.showsCursor, "not in a window behind")
+            window.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification))
+            #expect(store.showsCursor)
+            key("\u{1B}")
+            #expect(!store.showsCursor)
+            store.select(ids[0], from: .pointer)
+            #expect(!store.showsCursor)
+            shell.perform(.focusTabs, from: .keyboard)
+            #expect(store.showsCursor)
+        }
+
         @Test func `the tab list works with the keyboard alone`() {
             let ids = open(4)
             shell.perform(.focusTabs, from: .keyboard)

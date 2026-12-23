@@ -132,7 +132,7 @@ final class SurfaceEdge: NSView {
     }
 
     override func accessibilityValue() -> Any? {
-        "\(Int(surface == .sidebar ? shell.look.sidebarWidth : shell.look.panelWidth)) points"
+        "\(Int(surface == .sidebar ? shell.sides.sidebar : shell.sides.panel)) points"
     }
     override func accessibilityPerformIncrement() -> Bool { step(20); return true }
     override func accessibilityPerformDecrement() -> Bool { step(-20); return true }

@@ -357,6 +357,7 @@ extension ShellModel {
     // MARK: Its width
 
     func resizePanel(to width: CGFloat) {
+        change(sides: { $0.panel = width })
         look.setPanelWidth(width, saves: false)
         stage?.followHand()
     }
@@ -364,12 +365,14 @@ extension ShellModel {
     /// Without a mouse: a step at a time.
     func stepPanel(by distance: CGFloat) {
         let range = ShellLayout.assistantWidths
-        finishPanel(at: min(max(look.panelWidth + distance, range.lowerBound), range.upperBound))
-        announce("AI panel \(Int(look.panelWidth)) points wide")
+        finishPanel(at: min(max(sides.panel + distance, range.lowerBound), range.upperBound))
+        announce("AI panel \(Int(sides.panel)) points wide")
     }
 
     func finishPanel(at width: CGFloat? = nil) {
-        look.setPanelWidth(width ?? look.panelWidth)
+        let next = width ?? sides.panel
+        change(sides: { $0.panel = next })
+        look.setPanelWidth(next)
         if width == nil { stage?.finishResizing() } else { stage?.arrange(motion.layerSpring(.slide)) }
     }
 }

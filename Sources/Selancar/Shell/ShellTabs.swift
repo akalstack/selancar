@@ -111,6 +111,7 @@ extension ShellModel {
     func focusTabs() {
         showSidebarForKeyboard()
         stage?.focusTabs()
+        store.showsCursor = true
     }
 
     func showSidebarForKeyboard() {

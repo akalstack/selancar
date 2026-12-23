@@ -340,6 +340,50 @@ extension AppTests {
 
         // MARK: Windows, profiles and private windows
 
+        @Test func `a width that changes in one window is the width of all of them, with the tabs in it`() async throws {
+            let center = WindowCenter()
+            center.motion.override(.reduced)
+            await center.start()
+            let one = try #require(center.windows.first).shell, two = center.open(nil).shell
+            let hidden = center.openPrivate(from: one.space).shell
+            one.ai.set(.all)
+            for shell in [one, two] { shell.toggleAssistant(from: .keyboard) }
+            defer {
+                one.look.setSidebarWidth(ShellLayout.sidebarWidth)
+                one.look.setPanelWidth(ShellLayout.assistantWidth)
+                one.look.setHidesSidebar(false)
+            }
+            func check(_ place: String) {
+                for shell in [one, two, hidden] {
+                    guard let stage = shell.stage as? StageView else { return _ = Issue.record("no stage") }
+                    let tabs = TabArea.arrangement(for: shell).frames(shell.store.outline).size.width
+                    #expect(stage.layout == shell.layout(in: stage.bounds.size), "\(place): the window follows")
+                    #expect(tabs <= stage.tabs.frame.width, "\(place): no tab is wider than the list")
+                    #expect(stage.tabs.frame.maxX <= stage.layout.sidebar.maxX, "\(place): the list is in the sidebar")
+                    #expect(stage.layout.sidebarWidth == one.sides.sidebar, "\(place)")
+                }
+            }
+            for width in [180.0, 240, 400, 180] {
+                one.finishSidebar(at: width)
+                check("\(width)")
+            }
+            two.finishSidebar(at: ShellLayout.sidebarWidth)
+            check("the other window")
+            one.resizeSidebar(to: 300)
+            #expect(two.sides.sidebar == 240, "while the hand moves only its own window follows")
+            let stage = try #require(two.stage as? StageView)
+            #expect(TabArea.arrangement(for: two).frames(two.store.outline).size.width <= stage.tabs.frame.width)
+            one.finishSidebar()
+            check("after dragging")
+            two.finishPanel(at: 420)
+            #expect(one.sides.panel == 420)
+            check("the panel")
+            one.toggleSidebar(from: .keyboard)
+            #expect(!two.isSidebarOpen)
+            check("hidden")
+            await center.prepareToQuit()
+        }
+
         @Test func `all windows of a profile show the same tasks, other profiles and private windows none of them`() async throws
         {
             let center = WindowCenter()

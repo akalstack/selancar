@@ -98,7 +98,12 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
         toolbarStyle = .unified
     }
 
-    func windowDidBecomeKey(_ notification: Notification) { becameKey() }
+    func windowDidBecomeKey(_ notification: Notification) {
+        becameKey()
+        stage.tabs.windowChanged(isKey: true)
+    }
+
+    func windowDidResignKey(_ notification: Notification) { stage.tabs.windowChanged(isKey: false) }
 
     func windowWillClose(_ notification: Notification) {
         if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }

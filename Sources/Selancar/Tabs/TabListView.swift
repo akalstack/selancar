@@ -41,20 +41,36 @@ final class TabListView: NSView {
 
     override func becomeFirstResponder() -> Bool {
         store.selection.beginKeyboard(in: store.outline, active: store.tabs.activeID)
-        store.showsCursor = true
+        // A new window gives its list the keyboard too, and nobody asked where it is then. Tab does.
+        let event = NSApp.currentEvent
+        store.showsCursor = event?.type == .keyDown && [.tab, .backTab].contains(event?.specialKey) && event?.window === window
         return true
     }
 
     override func resignFirstResponder() -> Bool {
         store.selection.endKeyboard()
+        store.showsCursor = false
         shell.stage?.settlePeek()
         return true
     }
 
+    /// The ring is only in the window that has the keyboard.
+    func windowChanged(isKey: Bool) {
+        guard window?.firstResponder === self else { return hadCursor = false }
+        if isKey {
+            if hadCursor { store.showsCursor = true }
+            hadCursor = false
+        } else {
+            hadCursor = store.showsCursor
+            store.showsCursor = false
+        }
+    }
+    private var hadCursor = false
+
     override func selectAll(_ sender: Any?) { store.selection.selectAll(in: store.outline) }
 
     override func keyDown(with event: NSEvent) {
-        store.showsCursor = true
+        store.showsCursor = event.characters != "\u{1B}"
         let flags = event.modifierFlags
         let isVertical = shell.look.tabs == .vertical
         switch event.specialKey {
@@ -112,6 +128,7 @@ final class TabListView: NSView {
         // The keyboard stays in the list, on what took the place.
         let next = store.outline.rowIDs
         window?.makeFirstResponder(self)
+        store.showsCursor = true
         if let index, !next.isEmpty { store.selection.point(at: next[min(index, next.count - 1)]) }
     }
 
