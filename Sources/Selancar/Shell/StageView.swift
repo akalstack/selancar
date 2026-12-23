@@ -114,7 +114,7 @@ final class StageView: NSView, ShellStage {
         }
         picker.clickArea = { [unowned self] in PickerView.frame(in: layout, shell: shell) }
         sitePanel.clickArea = { [unowned self] in SitePanelView.frame(in: layout, shell: shell) }
-        shell.sitePanel.didChange = { [unowned self] in address.button.isChosen = shell.sitePanel.isOpen }
+        shell.sitePanel.didChange = { [unowned self] in address.button.isChosen = self.shell.sitePanel.isOpen }
         shell.bar.handOver = { [unowned self] in handOverAddress() }
         registerForDraggedTypes(Self.chatTypes)
         input.energyChanged = { [glow] in glow.energy = $0 }
