@@ -285,6 +285,32 @@ The chat reads as an answer first. The steps behind it stay out of the way until
 - Text can be selected and copied while it is still being written.
 - With Reduce Motion, text appears without fading. A chat that is out of view does no animation and is up to date when opened.
 
+### Cards in the chat
+Decided on 2026-12-23. Some things are easier to see than to read. There are two kinds of cards, and they never mix.
+
+| | Who decides what it says | Who draws it | For |
+|---|---|---|---|
+| **Approval cards** | Selancar, from the page itself | Selancar | Buying, sending, posting, deleting, signing in |
+| **Result cards** | AI, with a link to where each fact came from | Selancar, or AI from Selancar's own parts (A2UI) | Products, comparisons, places, choices, small forms |
+
+**Buy card**
+- Shows the shop and its address, the items with amounts, delivery, the total with its currency, and how it is paid, such as "Visa ending in 1234".
+- It is read from the page at that moment, like the draft preview. When the shop, an item, the address or the total changes after the yes, it asks again. What could not be read is named, and a total that could not be read is never guessed.
+- A subscription or a payment that repeats says so clearly.
+- The person fills in card details and codes from the bank. AI never does.
+
+**Ready result cards:** product, comparison side by side, list to choose from, place, and trip or time. Selancar draws them, so they always look the same and work with every AI, also small local models. Prices show when they were read.
+
+**A2UI,** the open standard for cards that AI puts together, is for results the ready cards do not cover, and for connectors and other AI apps that send such cards.
+- **Only Selancar's own parts:** text, picture, row, list, table, small chart, choice, field, date and button, in Selancar's style. The set belongs to Selancar and has a version. Unknown parts are left out, and the plain text shows instead.
+- **A ready card first.** AI puts one together only when none fits.
+- **A button in such a card is only an answer to AI,** as if the person had typed it. It allows nothing, and the gate still asks. Links open as a normal tab or a Peek and show their address first.
+- **It cannot look like an approval card.** Approval cards have a place, a frame and a mark that no other card can use. Words such as "Pay" on a result card do nothing by themselves.
+- **No code, no web page inside, and no private fields.** Passwords, cards and codes are only asked for with Private entry. Pictures load through Selancar, without cookies, and not from addresses AI made up.
+- **Limits** for size, depth and number of parts, so a card cannot slow the app down. It shows who made it when that was a connector or another AI app.
+
+**Look and motion:** a card has its full size before it appears, so the text around it does not jump. It fades in softly, and values change in place. A choice folds the card into one line with the answer. Every card works by keyboard and with VoiceOver, and can be copied as text.
+
 ### Watch the AI, or keep browsing
 AI works in its own tabs without getting in the way. The person can watch at any time.
 
@@ -680,6 +706,8 @@ This is the main thing that should make Selancar feel special.
 | Translate a page | The words in view fade to the new language in place. Nothing scrolls or jumps |
 | Floating video | The video glides from its place in the page to the corner, and back into its place |
 | Draft preview | The card grows from the chat's line, and folds into "Sent" when it is done |
+| Result card | It fades in at its full size, values change in place, and a choice folds it into one line |
+| Buy card | It grows from the chat's line, and folds into what was bought and the total |
 | Sign in for AI | The filled field gets a short soft highlight |
 | AI is browsing | Its own pointer glides to each target, and the target highlights before the click |
 
@@ -915,6 +943,13 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 - The five features as in section 2, each with its motion from section 4
 
 **Pass when:** a Peek and a small window become a tab without loading the page again, translating keeps the reading position and sends nothing out unless the person chose AI, the draft card shows exactly what the page would send and asks again after a change, hostile pages cannot fake or hide it, and every new movement can be interrupted, keeps its frame rate and respects Reduce Motion.
+
+### Stage 4K: Cards in the chat
+Comes before Stage 4J, which waits for Chromium.
+
+- The buy card, then the ready result cards, then A2UI with Selancar's own parts
+
+**Pass when:** hostile shops cannot get a yes for another total, shop, address or item than the card showed, no result card can approve anything or be mistaken for an approval card in tests, broken or huge A2UI messages fall back to text without slowing the chat, and every AI, also a small local model, can show at least the ready cards.
 
 ### Stage 4J: Sign in for AI
 Starts when Selancar uses its own Chromium with saved passwords and a real signature, see Stage 0B and Stage 3.
