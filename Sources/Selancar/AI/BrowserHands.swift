@@ -375,7 +375,7 @@ final class BrowserHands {
             return facts
         case .remove(let kind, let ids): return Facts(targetSignedIn: false, changes: removals(kind, ids))
         case .findTabs, .findHistory, .findBookmarks, .findDownloads, .findSettings, .show, .showTab, .closeTabs, .groupTabs,
-            .pinTabs, .moveTabs, .splitTabs, .saveBookmark, .savePrompt, .installExtension:
+            .pinTabs, .moveTabs, .splitTabs, .saveBookmark, .installExtension:
             return Facts(targetSignedIn: false)
         }
         facts.targetUrl = target?.absoluteString

@@ -52,6 +52,20 @@ final class Connectors {
         return added.id
     }
 
+    func has(address: String) -> Bool {
+        all.contains { if case .web(let known, _) = $0.place { known == address } else { false } }
+    }
+
+    /// Signing in, or what is still missing, is said beside it in Settings.
+    /// - Returns: Why it could not be added.
+    func addFromGallery(name: String, address: String, key: String) async -> String? {
+        do {
+            let headers = key.isEmpty ? [:] : ["Authorization": "Bearer \(key)"]
+            _ = try await add(NewConnector(name: name, place: .web(address: address, headers: headers)))
+            return nil
+        } catch { return AICenter.words(error) }
+    }
+
     /// Connects anew and reads what it can do.
     func look(at id: String) {
         guard work[id] == nil else { return }

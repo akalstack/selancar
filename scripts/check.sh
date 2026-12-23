@@ -14,6 +14,7 @@ if [ "${1:-}" = "--scripts" ]; then
     python3 -c 'import sys; compile(open(sys.argv[1]).read(), sys.argv[1], "exec")' "$script"
   done
   python3 -B scripts/testing/run.py --check-map
+  python3 -B scripts/gallery.py --check
   exec python3 -B scripts/testing/test_run.py
 fi
 if grep -rln "import WebKit" Sources | grep -v "^Sources/SelancarWebKit/"; then

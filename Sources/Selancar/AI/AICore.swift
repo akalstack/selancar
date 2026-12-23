@@ -32,6 +32,7 @@ final class AICore {
     private(set) var apis: [ApiConnection] = []
     private(set) var logins: [Login] = []
     private(set) var settings: AiSettings?
+    @ObservationIgnored private(set) var skills: Skills!
     @ObservationIgnored private var settingsWork: Task<Void, Never>?
 
     init(home: AICenter.Home, ai: AISettings, first: String, hasRoutines: Bool = true) {
@@ -40,6 +41,7 @@ final class AICore {
         self.first = first
         self.hasRoutines = hasRoutines
         sources = home.isTemporary ? [] : Preferences.load("aiSources", [AISource]())
+        skills = Skills(shared: self)
     }
 
     // MARK: On and off
@@ -51,6 +53,7 @@ final class AICore {
         let task = Task { [home, first, before = closing] in
             // Turned off and on again at once: the one before has to let go of the folder first.
             await before?.value
+            home.bringSkills()
             let core = try await Core.open(folder: home.folder.path(percentEncoded: false), first: first, keys: home.keys)
             try await prepare(core)
             return core
@@ -71,6 +74,7 @@ final class AICore {
         guard users.isEmpty, let last = core else { return await closing?.value ?? () }
         core = nil
         settings = nil
+        skills.forget()
         looking = []
         let task = Task { await last.shutDown() }
         closing = task
@@ -120,6 +124,7 @@ final class AICore {
         self.settings = settings
         logins = try await core.logins()
         await refreshAPIs(core)
+        await skills.begin(core)
     }
 
     func featuresChanged() { changeSettings { [self] in take(ai.features, &$0) } }

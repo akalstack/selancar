@@ -68,6 +68,13 @@ final class Routines {
     /// What goes on without a window. Nil in a private window and in tests of one alone.
     var background: Background? { host.windows?.background }
 
+    /// Those of this profile, by name.
+    var skills: [Skill] {
+        center.shared.skills.all.filter { !$0.offIn.contains(host.id) }
+            .sorted { $0.skill.title.localizedStandardCompare($1.skill.title) == .orderedAscending }
+    }
+    func skill(of plan: RoutinePlan) -> Skill? { center.shared.skills[plan.skill] }
+
     subscript(id: String) -> RoutineInfo? { all.first { $0.routine.id == id } }
     var chosen: RoutineInfo? { chosenID.flatMap { self[$0] } ?? all.first }
 

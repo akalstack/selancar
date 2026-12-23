@@ -336,6 +336,14 @@ struct RequestCard: View {
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
+            if case .skill(let old, let new) = request.kind {
+                if old == nil {
+                    Text("\(new.title)\(new.about.isEmpty ? "" : "\n")\(Text(new.about).foregroundStyle(Theme.quiet))")
+                        .font(.system(size: 13)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+                }
+                SkillCompare(old: old, new: new)
+                SkillPowers()
+            }
             if let answer = request.answer {
                 Label(answer, systemImage: "checkmark").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accent)
                     .accessibilityLabel("You answered: \(answer)")
@@ -359,7 +367,7 @@ struct RequestCard: View {
     private var options: some View {
         ForEach(Array(request.options.enumerated()), id: \.offset) { index, option in
             // For a question every option is as good. An approval has one that goes ahead.
-            ChoiceButton(title: option, isMain: request.kind == .approval && index == 0) { answer(option) }
+            ChoiceButton(title: option, isMain: request.kind != .question && index == 0) { answer(option) }
                 // For somebody who gets here with Tab and has not heard what it is about.
                 .accessibilityHint(request.detail.isEmpty ? request.text : "\(request.text) \(request.detail)")
         }

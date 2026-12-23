@@ -178,8 +178,17 @@ private struct RoutineDetails: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 head
-                Text(plan.task).font(.system(size: 13)).foregroundStyle(Theme.ink).textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true).padding(.top, 14)
+                if plan.skill != nil {
+                    Label(
+                        routines.skill(of: plan)?.skill.title ?? "A skill that was removed",
+                        systemImage: BrowserCommand.showSkills.symbol
+                    )
+                    .font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accent).padding(.top, 14)
+                }
+                if !plan.task.isEmpty {
+                    Text(plan.task).font(.system(size: 13)).foregroundStyle(Theme.ink).textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true).padding(.top, 14)
+                }
                 facts.padding(.top, 18)
                 runs.padding(.top, 26)
             }

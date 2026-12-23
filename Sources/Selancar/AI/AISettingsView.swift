@@ -19,7 +19,7 @@ struct AISettingsView: View {
             if shell.hasRoutines { RoutineSettings(shell: shell, routines: center.routines) }
             NewChats(center: center)
             Permissions(center: center, shell: shell)
-            PromptSettings(prompts: shell.prompts)
+            SkillSettings(shell: shell, skills: center.shared.skills)
         }
     }
 }

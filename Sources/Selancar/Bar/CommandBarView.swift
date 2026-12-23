@@ -244,7 +244,7 @@ struct CommandBarRow: View {
         switch item.action {
         case .go(let destination): destination.kind == .ask
         case .run(let command): command.feature != nil
-        case .openChat, .runPrompt, .makeRoutine: true
+        case .openChat, .useSkill, .makeRoutine: true
         case .openSettings(let place): place == .ai
         case .switchTo, .openPage, .moveToGroup, .switchProfile: false
         }
@@ -257,7 +257,8 @@ struct CommandBarRow: View {
         case .openPage(let url): SiteIcon(site: url.siteName, size: 16, store: shell.store)
         case .run(let command): symbol(command.symbol)
         case .makeRoutine: symbol(BrowserCommand.newRoutine.symbol)
-        case .openChat, .runPrompt: symbol(Destination.Kind.ask.symbol)
+        case .openChat: symbol(Destination.Kind.ask.symbol)
+        case .useSkill: symbol(BrowserCommand.showSkills.symbol)
         case .openSettings: symbol("gearshape")
         case .switchProfile(let id):
             if let profile = shell.windows?.profiles[id] { ProfileMark(profile: profile, size: 16) }

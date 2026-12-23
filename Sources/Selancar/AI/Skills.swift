@@ -1,0 +1,369 @@
+import AppKit
+import SelancarAI
+import SelancarCore
+import SwiftUI
+
+/// The skills of all profiles, and the Gallery they can come from. The core keeps them; this is how the windows see them.
+@Observable
+final class Skills {
+    @ObservationIgnored private unowned let shared: AICore
+    private(set) var all: [Skill] = []
+    private(set) var gallery: [GalleryItem] = []
+    private(set) var hasRead = false
+    var chosenID: String?
+    /// One that is open to be changed.
+    var draft: Draft?
+    /// Something from elsewhere, for the person to read. It is only added after that.
+    var review: Review?
+    /// Why something did not work, said once in the window.
+    var problem: String?
+    /// The list was not signed, or could not be reached.
+    private(set) var galleryProblem: String?
+    private(set) var isBusy = false
+
+    init(shared: AICore) { self.shared = shared }
+
+    /// What the editor holds.
+    struct Draft: Identifiable {
+        let id = UUID()
+        /// Nil for a new one.
+        var skill: Skill?
+        var text: SkillText
+        var source: SkillSource = .own
+        /// The chat an AI may write it from.
+        var chat: String?
+    }
+
+    /// One or more skills that were found, or a new version of one that is here.
+    struct Review: Identifiable {
+        let id = UUID()
+        var draft: SkillDraft?
+        var found: [FoundSkill] = []
+        var isOnline = false
+        /// From the Gallery: what is added, and the one it would take the place of.
+        var item: GalleryItem?
+        var old: Skill?
+    }
+
+    /// Each window shows its own, also when both are open.
+    func review(inGallery: Bool) -> Binding<Review?> {
+        Binding(
+            get: { [self] in review.flatMap { ($0.item != nil) == inGallery ? $0 : nil } },
+            set: { [self] in review = $0 })
+    }
+
+    // MARK: Beginning
+
+    /// The list that comes with the app.
+    private static var brought: URL {
+        Bundle.main.url(forResource: "gallery", withExtension: "json")
+            // In tests there is no app around the code.
+            ?? URL(filePath: #filePath).appending(path: "../../../../gallery/gallery.json").standardized
+    }
+
+    /// Nil until there is a public place for it. Then nothing is ever fetched.
+    static var place: GalleryPlace? {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let address = LaunchOptions.value(after: "--gallery") ?? info["SelancarGalleryAddress"] as? String ?? ""
+        let key = LaunchOptions.value(after: "--gallery-key") ?? info["SelancarGalleryKey"] as? String ?? ""
+        return address.isEmpty || key.isEmpty ? nil : GalleryPlace(address: address, key: key)
+    }
+
+    func begin(_ core: Core) async {
+        await openGallery(core)
+        await moveOldPrompts(core)
+        if shared.home.isTemporary || !Preferences.load(Self.startedKey, false) {
+            // App actions could be turned off before. Then they do not come back as skills.
+            let added = try? await core.addStarters(wanted: Preferences.load("readyPrompts", true))
+            if added != nil, !shared.home.isTemporary { Preferences.save(true, Self.startedKey) }
+        }
+        await read(core)
+    }
+
+    private func openGallery(_ core: Core) async {
+        let list = Self.brought.path(percentEncoded: false)
+        if let opened = try? await core.openGallery(brought: list, place: Self.place) { gallery = opened.items }
+        Preferences.save(gallery.contains(where: \.worksWithoutAI), "galleryWithoutAI")
+    }
+
+    private static let startedKey = "startedSkills", beforeKey = "promptsBefore"
+    private struct Before: Codable { var prompts: [SavedPrompt], movedAt: Date }
+
+    /// Saved prompts of before become skills. The core knows which ones it has already, so a crash in between makes
+    /// nothing twice, and the old ones only go when all of them are there. A copy stays for a month.
+    private func moveOldPrompts(_ core: Core) async {
+        guard !shared.home.isPrivate else { return }
+        if let before = Preferences.load(Self.beforeKey, nil as Before?), before.movedAt.timeIntervalSinceNow < -30 * 86_400 {
+            Preferences.remove(Self.beforeKey)
+        }
+        let old = Preferences.load("prompts", [SavedPrompt]())
+        guard !old.isEmpty else { return }
+        let prompts = old.map { OldPrompt(id: $0.id, title: $0.title, text: $0.text, sites: $0.sites) }
+        guard (try? await core.movePrompts(prompts: prompts)) != nil else { return }
+        Preferences.save(Before(prompts: old, movedAt: .now), Self.beforeKey)
+        Preferences.remove("prompts")
+    }
+
+    private func read(_ core: Core) async {
+        guard let next = try? await core.skills() else { return }
+        if all != next { all = next }
+        hasRead = true
+    }
+
+    /// An AI may have made or changed one.
+    func readAgain() { if let core = shared.core { Task { await read(core) } } }
+
+    /// The core closed, because AI is off.
+    func forget() { (all, hasRead, draft, review) = ([], false, nil, nil) }
+
+    // MARK: Asking
+
+    subscript(id: String?) -> Skill? { id.flatMap { id in all.first { $0.id == id } } }
+    var chosen: Skill? { self[chosenID] ?? all.first }
+
+    func items(in profile: String) -> [SkillItem] { all.filter { !$0.offIn.contains(profile) }.map(\.item) }
+
+    func title(of id: String?) -> String? { self[id]?.skill.title }
+
+    /// The one that was added from the Gallery, if it is still here.
+    func added(_ item: GalleryItem) -> Skill? {
+        all.first { if case .gallery(let id, _) = $0.source { id == item.id } else { false } }
+    }
+
+    func hasUpdate(_ item: GalleryItem) -> Bool {
+        if case .gallery(_, let version)? = added(item)?.source { version < item.version } else { false }
+    }
+
+    // MARK: Changing
+
+    /// Says what went wrong in the window, and reads the list again.
+    @discardableResult
+    private func change<T>(_ body: (Core) async throws -> T) async -> T? {
+        guard let core = shared.core else { return nil }
+        problem = nil
+        do {
+            let result = try await body(core)
+            await read(core)
+            return result
+        } catch {
+            problem = AICenter.words(error)
+            return nil
+        }
+    }
+
+    func save(_ draft: Draft) async -> Bool {
+        let saved = await change { core in
+            if let old = draft.skill { return try await core.changeSkill(id: old.id, text: draft.text) }
+            return try await core.addSkill(draft: SkillDraft(skill: draft.text, source: draft.source, leftOut: [], warnings: []))
+        }
+        if let saved { chosenID = saved.id }
+        return saved != nil
+    }
+
+    func remove(_ id: String) { Task { await change { try await $0.removeSkill(id: id) } } }
+    func setAIPicks(_ id: String, _ picks: Bool) { Task { await change { try await $0.setSkillAiPicks(id: id, picks: picks) } } }
+    func set(_ id: String, isOn: Bool, in profile: String) {
+        Task { await change { try await $0.setSkillOn(id: id, profile: profile, on: isOn) } }
+    }
+    func versions(of id: String) async -> [SkillVersion] { (try? await shared.core?.skillVersions(id: id)) ?? [] }
+    func bringBack(_ id: String, _ version: SkillVersion) async {
+        await change { try await $0.bringBackSkill(id: id, version: version.number) }
+    }
+    func like(_ title: String, except: String?) -> String? { shared.core?.skillLike(title: title, except: except) }
+
+    // MARK: From elsewhere
+
+    /// A file or folder the person chose. Skills of other AI apps are only found this way.
+    func choose() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.prompt = "Read"
+        panel.message = "Choose a skill, or a folder with skills. You can read each one before it is added."
+        panel.begin { [self] in if $0 == .OK, let place = panel.url { open(place) } }
+    }
+
+    func open(_ place: URL) {
+        if place.pathExtension.lowercased() == SavedPrompt.fileType { return readAction(place) }
+        let path = place.path(percentEncoded: false)
+        find {
+            try await $0.findSkills(path: path)
+        } read: {
+            try await $0.readSkill(path: $1)
+        }
+    }
+
+    func open(address: String) async {
+        await search(isOnline: true) {
+            try await $0.findSkillsOnline(address: address)
+        } read: {
+            try await $0.readSkillOnline(address: $1)
+        }
+    }
+
+    private func find(
+        _ find: @escaping (Core) async throws -> [FoundSkill], read: @escaping (Core, String) async throws -> SkillDraft
+    ) {
+        Task { await search(isOnline: false, find, read: read) }
+    }
+
+    private func search(
+        isOnline: Bool, _ find: (Core) async throws -> [FoundSkill], read: (Core, String) async throws -> SkillDraft
+    ) async {
+        isBusy = true
+        defer { isBusy = false }
+        let next = await change { core in
+            let found = try await find(core)
+            guard found.count == 1 else { return Review(found: found, isOnline: isOnline) }
+            return Review(draft: try await read(core, found[0].place), isOnline: isOnline)
+        }
+        if let next { review = next }
+    }
+
+    /// One of several.
+    func read(_ found: FoundSkill, isOnline: Bool) async {
+        isBusy = true
+        defer { isBusy = false }
+        let draft = await change {
+            isOnline ? try await $0.readSkillOnline(address: found.place) : try await $0.readSkill(path: found.place)
+        }
+        if let draft { review?.draft = draft }
+    }
+
+    private func readAction(_ file: URL) {
+        problem = nil
+        do {
+            // Not more than one that is allowed, however large the file is.
+            let handle = try FileHandle(forReadingFrom: file)
+            defer { try? handle.close() }
+            let data = try handle.read(upToCount: SavedPrompt.longestFile + 1) ?? Data()
+            guard let text = String(data: data, encoding: .utf8) else {
+                throw data.count > SavedPrompt.longestFile ? SavedPrompt.FileProblem.tooLong : .noAction
+            }
+            let old = try SavedPrompt(file: text)
+            review = Review(
+                draft: SkillDraft(
+                    skill: SkillText(old.title, text: old.text, sites: old.sites),
+                    source: .file(name: file.lastPathComponent), leftOut: [], warnings: []))
+        } catch { problem = (error as? SavedPrompt.FileProblem)?.words ?? "This file could not be opened." }
+    }
+
+    /// The person read it.
+    func add(_ review: Review) async -> Bool {
+        let added = await change { core in
+            if let item = review.item { return try await core.addFromGallery(item: item.id, version: item.version) }
+            guard let draft = review.draft else { throw CancellationError() }
+            return try await core.addSkill(draft: draft)
+        }
+        if let added { chosenID = added.id }
+        return added != nil
+    }
+
+    /// One file, or a folder when it has more texts.
+    func share(_ skill: Skill) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = skill.skill.files.isEmpty ? "\(skill.name).md" : skill.name
+        panel.isExtensionHidden = false
+        panel.begin { [self] in
+            guard $0 == .OK, let place = panel.url else { return }
+            Task { await change { try await $0.saveSkillAs(id: skill.id, place: place.path(percentEncoded: false)) } }
+        }
+    }
+
+    // MARK: The Gallery
+
+    /// Also while AI is off: then the core opens for this alone.
+    func visitGallery() async {
+        let visit = NSObject()
+        guard let core = try? await shared.open(for: visit) else { return }
+        await openGallery(core)
+        if let place = Self.place {
+            do {
+                gallery = try await core.refreshGallery(place: place).items
+                galleryProblem = nil
+            } catch { galleryProblem = AICenter.words(error) }
+        }
+        await shared.leave(visit)
+    }
+
+    static var galleryWorksWithoutAI: Bool { Preferences.load("galleryWithoutAI", false) }
+}
+
+extension Skill {
+    var item: SkillItem { SkillItem(id: id, name: name, title: skill.title, about: skill.description, sites: skill.sites) }
+
+    /// Where it came from, in a few words.
+    var origin: String {
+        switch source {
+        case .own: "Made by you"
+        case .ai: "Suggested by AI"
+        case .gallery: "From the Gallery"
+        case .file(let name): "Not reviewed, from \(name)"
+        case .address(let url): "Not reviewed, from \(URL(string: url)?.host() ?? url)"
+        }
+    }
+}
+
+extension SkillText {
+    init(_ title: String = "", about: String = "", text: String = "", sites: [String] = []) {
+        self.init(title: title, description: about, text: text, sites: sites, maker: "", license: "", files: [])
+    }
+
+    nonisolated var words: SkillWords {
+        SkillWords(title: title, about: description, text: text, sites: sites, maker: maker, files: files.map(\.path))
+    }
+}
+
+extension GalleryItem: @retroactive Identifiable {
+    /// With AI off, only these are shown.
+    var worksWithoutAI: Bool { if case .macro(_, let needsAI) = what { !needsAI } else { false } }
+}
+
+extension ShellModel {
+    var skills: Skills? { center?.shared.skills }
+
+    /// With AI off, the Gallery is there only while it has something that works without AI.
+    var gallerySkills: Skills? {
+        guard let skills = profile.shared?.skills else { return nil }
+        return ai.isOn(.chat) || Skills.galleryWorksWithoutAI ? skills : nil
+    }
+
+    /// Those that fit the page in view. Empty while AI chat is off.
+    var offeredSkills: [SkillItem] {
+        guard chats?.core != nil, let skills else { return [] }
+        return SkillItem.list(skills.items(in: profile.id), on: view == .page ? store.activePage?.url : nil)
+    }
+
+    /// With one click, and without a word.
+    func use(_ skill: SkillItem, from origin: ActionOrigin) {
+        guard offeredSkills.contains(skill) else { return }
+        // Another task goes on in its own chat.
+        if chat?.isRunning == true { newChat() }
+        if view == .page, !isAssistantOpen { toggleAssistant(from: origin) }
+        ask("", following: skill)
+    }
+
+    /// A file from the Finder. It is only shown.
+    func read(action file: URL) {
+        guard let skills else { return notify(Notice(text: "Skills need AI, which is off")) }
+        showSkills()
+        skills.open(file)
+    }
+
+    func makeSkill() {
+        skills?.draft = Skills.Draft(text: SkillText())
+        showSkills()
+    }
+
+    var canMakeSkillOfChat: Bool {
+        chats?.core != nil && chat.map { !$0.isRunning && $0.entries.contains(where: \.isAnswer) } == true
+    }
+
+    func makeSkillOfChat() {
+        guard let skills, let chat, let core = chats?.core?.core(chat.id) else { return }
+        Task {
+            guard let engine = try? await center?.open(), let made = try? await engine.skillFromChat(chat: core) else { return }
+            skills.draft = Skills.Draft(text: made.skill, chat: core)
+            showSkills()
+        }
+    }
+}

@@ -31,9 +31,20 @@ struct RoutineEditor: View {
                 Section {
                     PromptField("Name", text: $draft.plan.title, prompt: "Morning news", at: .trailing)
                     PromptField(
-                        "Task", text: $draft.plan.task, prompt: "What AI should do each time", axis: .vertical, at: .topTrailing
+                        "Task", text: $draft.plan.task,
+                        prompt: plan.skill == nil ? "What AI should do each time" : "Anything else, if you like",
+                        axis: .vertical, at: .topTrailing
                     )
                     .lineLimit(2...8)
+                    if !routines.skills.isEmpty || plan.skill != nil {
+                        Picker("Skill", selection: skill) {
+                            Text("None").tag(nil as String?)
+                            ForEach(routines.skills, id: \.id) { Text($0.skill.title).tag($0.id as String?) }
+                            if let id = plan.skill, !routines.skills.contains(where: { $0.id == id }) {
+                                Text(routines.skill(of: plan)?.skill.title ?? "A skill that was removed").tag(id as String?)
+                            }
+                        }
+                    }
                 }
                 when
                 if asksToGoOn { question }
@@ -53,7 +64,7 @@ struct RoutineEditor: View {
                 Button(draft.routine == nil ? "Add Routine" : "Save", action: save).buttonStyle(.main).keyboardShortcut(
                     .defaultAction
                 )
-                .disabled(isSaving || isReading || plan.task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(isSaving || isReading || plan.skill == nil && plan.task.trimmed.isEmpty)
             }
             .padding(16)
         }
@@ -94,8 +105,22 @@ struct RoutineEditor: View {
         let old = draft.plan
         draft.plan = found
         // What a sentence does not decide stays as it was chosen.
-        (draft.plan.connectors, draft.plan.ai, draft.plan.mayAct) = (old.connectors, old.ai, old.mayAct)
+        (draft.plan.connectors, draft.plan.ai, draft.plan.mayAct, draft.plan.skill) = (
+            old.connectors, old.ai, old.mayAct, old.skill
+        )
         note = isByAI ? "Check what was filled in below." : "Filled in without AI. Check what is below."
+    }
+
+    /// Its sites are added, since it cannot work without them. The person sees them below, and may take them out.
+    private var skill: Binding<String?> {
+        Binding {
+            plan.skill
+        } set: { id in
+            draft.plan.skill = id
+            guard let skill = routines.skill(of: draft.plan)?.skill else { return }
+            for site in skill.sites where !plan.sites.contains(site) { draft.plan.sites.append(site) }
+            if plan.title.trimmed.isEmpty { draft.plan.title = skill.title }
+        }
     }
 
     // MARK: When
@@ -249,7 +274,7 @@ struct RoutineEditor: View {
     }
 
     private func addSite() {
-        guard let name = SavedPrompt.site(newSite) else { return problem = "“\(newSite)” is not the name of a site." }
+        guard let name = SiteName.of(newSite) else { return problem = "“\(newSite)” is not the name of a site." }
         problem = nil
         if !plan.sites.contains(name) { draft.plan.sites.append(name) }
         newSite = ""

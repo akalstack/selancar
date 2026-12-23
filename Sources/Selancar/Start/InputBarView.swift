@@ -81,7 +81,9 @@ final class InputBarView: SurfaceView {
             describe()
             _ = shell.inputRows.count
             _ = shell.ai.isOn(.chat)
-            hasCards = shell.ai.isOn(.chat) && (!shell.sharedTabs.isEmpty || shell.tab?.input.drafts.isEmpty == false)
+            let input = shell.tab?.input
+            hasCards =
+                shell.ai.isOn(.chat) && (!shell.sharedTabs.isEmpty || input?.drafts.isEmpty == false || input?.skill != nil)
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.observe()
@@ -433,6 +435,15 @@ private struct SharedTabs: View {
         let tabs = shell.sharedTabs
         ScrollView(.horizontal) {
             HStack(spacing: 6) {
+                if let skill = shell.tab?.input.skill {
+                    card(title: skill.title, remove: "Remove the skill \(skill.title)") {
+                        withAnimation(motion.morph(.entry)) { shell.tab?.input.skill = nil }
+                    } icon: {
+                        Image(systemName: BrowserCommand.showSkills.symbol).font(.system(size: 11)).foregroundStyle(Theme.accent)
+                    }
+                    .help(skill.about)
+                    .transition(.opacity)
+                }
                 if tabs.count > 3 {
                     card(title: "\(tabs.count) tabs", remove: "Remove all tabs", action: shell.removeShared) {
                         Image(systemName: "square.on.square").font(.system(size: 11)).foregroundStyle(Theme.quiet)
@@ -467,6 +478,7 @@ private struct SharedTabs: View {
             }
         }
         .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
+        .animation(motion.fade, value: shell.tab?.input.skill)
         .animation(motion.fade, value: tabs.map(\.id))
         .animation(motion.fade, value: shell.tab?.input.drafts.map(\.id))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

@@ -84,17 +84,5 @@ extension AppTests {
             shell.togglePicker(.add)
             #expect(shell.picker.isOpen && !shell.picker.additions.contains(.connectors))
         }
-
-        @Test func `an App action from a file is only shown until the person adds it`() throws {
-            let file = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).selancaraction")
-            defer { try? FileManager.default.removeItem(at: file) }
-            try Data("Selancar App action\nName: Tip\nSites: everywhere\nAllow: all\n\nFind a tip.\n".utf8).write(to: file)
-            let before = (shell.prompts.all, shell.offeredPrompts)
-            shell.read(action: file)
-            #expect(shell.prompts.incoming?.title == "Tip" && shell.prompts.problem == nil)
-            #expect(shell.prompts.all == before.0 && shell.offeredPrompts == before.1)
-            shell.prompts.open(URL(filePath: "/etc/hosts"))
-            #expect(shell.prompts.incoming == nil && shell.prompts.problem != nil)
-        }
     }
 }

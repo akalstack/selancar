@@ -49,8 +49,8 @@ struct Question {
     var fullAccess: [String] = []
     /// Connectors for a new chat.
     var connectors: [String] = []
-    /// AI stays on these until it is done. Empty means anywhere.
-    var sites: [String] = []
+    /// What AI follows. It stays on the skill's sites until it is done.
+    var skill: SkillItem?
     /// Waits until AI is done. Otherwise it joins at the next step.
     var waits = false
 }
@@ -190,7 +190,8 @@ final class CoreChats {
         }
         let names = question.tabs.compactMap { host.tab($0)?.displayTitle }
         if !isRunning {
-            transcripts[id, default: Transcript()].expect(question.text, tabs: names, files: question.drafts.map(\.name))
+            transcripts[id, default: Transcript()].expect(
+                question.text, tabs: names, files: question.drafts.map(\.name), skill: question.skill?.title)
             show(id)
         }
         let before = sending[id]
@@ -244,14 +245,15 @@ final class CoreChats {
         }
         try Task.checkCancellation()
         try await engine.send(
-            chat: core, text: question.text, attachments: attachments, onlySites: question.sites,
+            chat: core, text: question.text, attachments: attachments, skill: question.skill?.id,
             delivery: question.waits ? .whenDone : .nextStep)
         if infos[id] == nil { await refresh(id) }
     }
 
     private static func title(_ question: Question) -> String {
         let line =
-            question.text.split(whereSeparator: \.isNewline).first.map(String.init) ?? question.drafts.first?.name ?? "Chat"
+            question.text.split(whereSeparator: \.isNewline).first.map(String.init) ?? question.skill?.title ?? question.drafts
+            .first?.name ?? "Chat"
         let title = line.prefix(1).uppercased() + line.dropFirst()
         return title.count > 60 ? title.prefix(59) + "…" : title
     }
@@ -293,7 +295,9 @@ final class CoreChats {
 
     /// - Parameter title: As it stands on the button.
     func answer(_ title: String, for id: ChatID) {
-        guard let choice = transcripts[id]?.question?.choices.first(where: { Transcript.title($0) == title }) else { return }
+        guard let question = transcripts[id]?.question,
+            let choice = question.choices.first(where: { Transcript.title($0, of: question.kind) == title })
+        else { return }
         answer(choice, for: id)
     }
 
@@ -303,11 +307,11 @@ final class CoreChats {
         guard let core = coreIDs[id], let question = transcripts[id]?.lastQuestion else {
             // It never got to the core, so it is asked anew.
             guard let tab = controller.owners.first(where: { $0.value == id })?.key,
-                case .question(let text) = controller.book[id]?.entries.last(where: {
-                    if case .question = $0.content { true } else { false }
-                })?.content
+                let entry = controller.book[id]?.entries.last(where: { if case .question = $0.content { true } else { false } }),
+                case .question(let text) = entry.content
             else { return }
-            return ask(Question(text: text, ai: ai), in: tab)
+            let skill = center.shared.skills.items(in: host.id).first { $0.title == entry.skill }
+            return ask(Question(text: text, ai: ai, skill: skill), in: tab)
         }
         restart(id, question)
         run(id) { try await $0.tryAgain(chat: core, ai: ai) }
@@ -320,8 +324,9 @@ final class CoreChats {
     }
 
     private func restart(_ id: ChatID, _ question: String) {
+        let skill = transcripts[id]?.lastSkill
         transcripts[id]?.rewind()
-        transcripts[id]?.expect(question, tabs: [], files: [])
+        transcripts[id]?.expect(question, tabs: [], files: [], skill: skill)
         show(id)
     }
 
@@ -463,6 +468,7 @@ final class CoreChats {
             case .question(let question): controller.didAsk(id, question)
             // The answer may be one that Settings lists.
             case .questionClosed: center.readRules()
+            case .stepChanged(_, let step) where step.kind == .create && step.state != .running: center.shared.skills.readAgain()
             default: break
             }
         }

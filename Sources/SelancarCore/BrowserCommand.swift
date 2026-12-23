@@ -13,6 +13,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     case settings, setup
     case toggleAssistant, toggleFullChat, newChat, stopAnswer, explainSelection, rewriteSelection
     case showRoutines, newRoutine, routineFromChat
+    case showSkills, newSkill, skillFromChat, showGallery
 
     private var facts: (title: String, symbol: String, shortcut: Shortcut?, words: String) {
         switch self {
@@ -103,6 +104,10 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .showRoutines: ("Show Routines", "clock.arrow.circlepath", nil, "ai schedule automation repeat past runs")
         case .newRoutine: ("New Routine…", "clock.badge.checkmark", nil, "ai schedule automation repeat every day watch page")
         case .routineFromChat: ("Make a Routine of This Chat…", "repeat", nil, "ai schedule automation repeat task")
+        case .showSkills: ("Show Skills", "text.book.closed", nil, "ai prompts instructions saved actions")
+        case .newSkill: ("New Skill…", "text.badge.plus", nil, "ai prompt instructions add")
+        case .skillFromChat: ("Make a Skill of This Chat…", "text.append", nil, "ai prompt instructions save")
+        case .showGallery: ("Show Gallery", "square.grid.2x2", nil, "skills macros connectors add find store")
         }
     }
 
@@ -116,7 +121,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     /// The AI it belongs to. With that turned off, the command does not exist.
     public var feature: AIFeature? {
         switch self {
-        case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer: .chat
+        case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer, .showSkills, .newSkill, .skillFromChat: .chat
         case .explainSelection, .rewriteSelection: .writing
         case .tidyTabs: .tidy
         case .showRoutines, .newRoutine, .routineFromChat: .routines
@@ -150,7 +155,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
             .toggleTabLayout, .toggleTabSize, .settings, .setup, .checkUpdates:
             .window
         case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer, .explainSelection, .rewriteSelection,
-            .showRoutines, .newRoutine, .routineFromChat:
+            .showRoutines, .newRoutine, .routineFromChat, .showSkills, .newSkill, .skillFromChat, .showGallery:
             .chat
         }
     }

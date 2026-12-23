@@ -55,13 +55,6 @@ extension BrowserHands {
         case .showTab(let tab): return try showTab(tab)
         case .closeTabs, .groupTabs, .pinTabs, .moveTabs, .splitTabs: return try arrange(action)
         case .changeSetting(let key, _): return try changeSetting(key, expected, in: shell)
-        case .savePrompt(let title, let text):
-            let prompts = host.prompts, prompt = prompts.add(title: title, text: text)
-            return Outcome(
-                undo: keepUndo {
-                    prompts.remove(prompt.id)
-                    return true
-                }, note: "Saved.")
         default: throw BrowserError.NotPossible(reason: "Selancar cannot do this yet.")
         }
     }

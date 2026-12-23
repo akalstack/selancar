@@ -28,6 +28,8 @@ enum Preferences {
 
     static func save(_ value: some Encodable, _ key: String) { store.set(try? JSONEncoder().encode(value), forKey: key) }
 
+    static func remove(_ key: String) { store.removeObject(forKey: key) }
+
     static var hasSeenSetup: Bool {
         get { store.bool(forKey: "hasSeenSetup") }
         set { store.set(newValue, forKey: "hasSeenSetup") }

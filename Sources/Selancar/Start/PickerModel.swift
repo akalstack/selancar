@@ -9,6 +9,8 @@ final class PickerModel {
         case tabs
         /// "@" in the input. The keyboard stays there, and what follows it is the search.
         case mention
+        /// "/" in the input: the skills that fit the page.
+        case skills
         /// Who answers.
         case providers
         /// What AI may do.
@@ -25,6 +27,7 @@ final class PickerModel {
     fileprivate(set) var rows: [TabPicker.Row] = []
     fileprivate(set) var models: [AIList.Row] = []
     fileprivate(set) var additions: [Addition] = []
+    fileprivate(set) var skills: [SkillItem] = []
     fileprivate(set) var connectors: [ConnectorChoice] = []
     /// The sites for Full access, while the person confirms them.
     var fullAccess: FullAccessDraft?
@@ -46,6 +49,8 @@ final class PickerModel {
         case .add: additions.count
         // The last row adds one.
         case .connectors: connectors.count + 1
+        // The last row leads to all of them and the Gallery.
+        case .skills: skills.count + 1
         case .tabs, .mention, nil: rows.count
         }
     }
@@ -61,6 +66,7 @@ final class PickerModel {
         kind = nil
         rows = []
         models = []
+        skills = []
         fullAccess = nil
         triesAgain = false
         query = ""
@@ -101,10 +107,17 @@ extension ShellModel {
     }
 
     private func openPicker(_ kind: PickerModel.Kind, from origin: ActionOrigin) {
-        picker.search = { [weak self] in kind == .providers ? self?.listModels() : self?.searchTabs() }
+        picker.search = { [weak self] in
+            switch kind {
+            case .providers: self?.listModels()
+            case .skills: self?.searchSkills()
+            default: self?.searchTabs()
+            }
+        }
         picker.fullAccess = nil
         switch kind {
         case .tabs, .mention: searchTabs()
+        case .skills: searchSkills()
         case .providers:
             picker.searchesModels = needsModelSearch
             listModels()
@@ -132,6 +145,13 @@ extension ShellModel {
         picker.point(at: 0)
     }
 
+    private func searchSkills() {
+        picker.skills = SkillItem.list(allSkills, on: view == .page ? store.activePage?.url : nil, query: picker.query)
+        picker.point(at: 0)
+    }
+
+    private var allSkills: [SkillItem] { chats?.core == nil ? [] : skills?.items(in: profile.id) ?? [] }
+
     func listModels(keepsPlace: Bool = false) {
         picker.models = AIList.rows(
             center?.sources ?? [], isLooking: center?.looking ?? [], favorites: center?.favorites ?? [], query: picker.query)
@@ -154,17 +174,19 @@ extension ShellModel {
         if returnsKeyboard, kind == .tabs || kind == .providers || hadForm { stage?.focusInput(selectingAll: false) }
     }
 
-    /// Follows an "@" while it is typed.
+    /// Follows an "@" or a "/" while it is typed.
     func mention(_ mention: Mention?) {
-        guard let mention, ai.isOn(.chat), hasPages, mention.range.lowerBound != picker.refused else {
+        let canList = mention?.kind == .skill ? skills != nil && chats?.core != nil : hasPages
+        guard let mention, ai.isOn(.chat), canList, mention.range.lowerBound != picker.refused else {
             if mention == nil { picker.refused = nil }
-            if picker.kind == .mention { picker.close() }
+            if picker.kind == .mention || picker.kind == .skills { picker.close() }
             return
         }
-        if picker.kind != .mention { openPicker(.mention, from: .keyboard) }
+        let kind: PickerModel.Kind = mention.kind == .skill ? .skills : .mention
+        if picker.kind != kind { openPicker(kind, from: .keyboard) }
         picker.query = mention.query
-        // "@" is also just a character. Without a match it is one.
-        if picker.rows.isEmpty { picker.close() }
+        // Both are also just characters. Without a match they are.
+        if kind == .mention ? picker.rows.isEmpty : picker.skills.isEmpty && !mention.query.isEmpty { picker.close() }
     }
 
     /// Escape.
@@ -198,6 +220,12 @@ extension ShellModel {
             if !isShared(id) { toggleShared(id) }
             picker.close()
             stage?.removeMention()
+        case .skills:
+            let skill = picker.skills.indices.contains(index) ? picker.skills[index] : nil
+            picker.close()
+            stage?.removeMention()
+            guard let skill else { return showSkills() }
+            withAnimation(motion.morph(.entry)) { tab?.input.skill = skill }
         case .providers where picker.models.indices.contains(index): pick(picker.models[index])
         case .permission: pick(Permission.allCases[index])
         case .add where picker.additions.indices.contains(index): add(picker.additions[index])

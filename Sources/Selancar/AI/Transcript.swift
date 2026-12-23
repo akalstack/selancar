@@ -101,11 +101,11 @@ nonisolated struct Transcript: Sendable {
     }
 
     /// The question shows at once. The core has it a moment later.
-    mutating func expect(_ question: String, tabs: [String], files: [String]) {
+    mutating func expect(_ question: String, tabs: [String], files: [String], skill: String? = nil) {
         dropQuestion()
         dropTail()
         defer { nextID += 1 }
-        tail = [ChatEntry(id: nextID, content: .question(question), sharedTabs: tabs, files: files)]
+        tail = [ChatEntry(id: nextID, content: .question(question), sharedTabs: tabs, files: files, skill: skill)]
         entries += tail
         isWorking = true
         status = .thinking
@@ -152,6 +152,7 @@ nonisolated struct Transcript: Sendable {
         return next
     }
 
+    var lastSkill: String? { messages.last { $0.author == .person }?.skill?.title }
     var lastQuestion: String? { messages.last { $0.author == .person }?.text }
 
     var isPaused: Bool { status == .paused }
@@ -173,9 +174,14 @@ nonisolated struct Transcript: Sendable {
 
     private mutating func showQuestion() {
         guard let question else { return }
+        let kind: ChatRequest.Kind =
+            switch question.kind {
+            case .approval: .approval
+            case .skill(let before, let after): .skill(old: before?.words, new: after.words)
+            }
         let request = ChatRequest(
-            .approval, question.title, detail: question.details.joined(separator: "\n"),
-            options: question.choices.map(Self.title), tab: question.tab)
+            kind, question.title, detail: question.details.joined(separator: "\n"),
+            options: question.choices.map { Self.title($0, of: question.kind) }, tab: question.tab)
         entries.append(ChatEntry(id: id("question " + question.id), content: .request(request)))
     }
 
@@ -217,7 +223,7 @@ nonisolated struct Transcript: Sendable {
             return [
                 ChatEntry(
                     id: id(message.id), content: .question(message.text), sharedTabs: tabs[message.id] ?? [],
-                    files: message.attachments.map(\.name))
+                    files: message.attachments.map(\.name), skill: message.skill?.title)
             ]
         }
         var result: [ChatEntry] = []
@@ -278,6 +284,7 @@ nonisolated struct Transcript: Sendable {
         case .running, .waitingForPerson, .failed, .notAllowed: return nil
         }
         switch step.kind {
+        case .skill: return .usedSkill(step.title)
         case .organize, .setting, .create, .remove:
             return .change(
                 BrowserChange(
@@ -312,7 +319,7 @@ nonisolated struct Transcript: Sendable {
             case .scroll: .scroll
             case .find: step.url == nil ? .look : .find
             case .look: .look
-            case .show, .organize, .setting, .create, .remove, .connector: .look
+            case .show, .organize, .setting, .create, .remove, .connector, .skill: .look
             }
         var result = WorkStep(
             id: id, action: action, subject: step.title, page: step.url.flatMap(URL.init(string:)),
@@ -354,8 +361,12 @@ nonisolated struct Transcript: Sendable {
         }
     }
 
-    static func title(_ choice: Choice) -> String {
-        switch choice {
+    static func title(_ choice: Choice, of kind: QuestionKind) -> String {
+        // Such a card has a yes and a no.
+        if case .skill(let before, _) = kind {
+            return choice == .dontAllow ? before == nil ? "Don’t add" : "Don’t change" : before == nil ? "Add" : "Change"
+        }
+        return switch choice {
         case .allowOnce: "Allow once"
         case .alwaysOnThisSite: "Always on this site"
         case .allowForThisTask: "Allow for this task"

@@ -18,7 +18,7 @@ public struct CommandBarItem: Identifiable, Equatable, Sendable {
         case moveToGroup(TabGroup.ID)
         case openSettings(SettingsPlace)
         case openChat(ChatID)
-        case runPrompt(SavedPrompt)
+        case useSkill(SkillItem)
         /// What was typed sounds like something to do again and again.
         case makeRoutine(String)
         case switchProfile(Profile.ID)
@@ -80,8 +80,8 @@ public enum CommandBar {
         public var settings: [SettingsPlace] = []
         /// Recent chats, newest first. Empty while AI chat is off.
         public var chats: [(id: ChatID, title: String)] = []
-        /// Saved prompts for the page in view. Empty while AI chat is off.
-        public var prompts: [SavedPrompt] = []
+        /// Skills for the page in view. Empty while AI chat is off.
+        public var skills: [SkillItem] = []
         public var offersRoutines = false
         public var shortcuts = ShortcutMap()
         public var usage = CommandUsage()
@@ -130,13 +130,13 @@ public enum CommandBar {
                     action: .switchProfile($0.value.id), title: "Switch to \($0.value.displayName)", detail: "Profile")
             )
         }
-        let prompts = ranked(sources.prompts, query: query) { [$0.title, "\($0.app ?? "") ai prompt"] }.map {
-            (
-                score: $0.score,
-                item: CommandBarItem(action: .runPrompt($0.value), title: $0.value.title, detail: $0.value.app ?? "Prompt")
-            )
+        // "/" and a name finds skills alone, as in the input.
+        let named = query.hasPrefix("/") ? String(query.dropFirst()) : nil
+        let skills = ranked(sources.skills, query: named ?? query) { [$0.title, "\($0.name) ai skill"] }.map {
+            (score: $0.score, item: CommandBarItem(action: .useSkill($0.value), title: $0.value.title, detail: "Skill"))
         }
-        let actions = stableSorted(prompts + commands + groups + (query.isEmpty ? [] : settings + profiles)) {
+        if named != nil { return Array(skills.map(\.item).prefix(limit)) }
+        let actions = stableSorted(skills + commands + groups + (query.isEmpty ? [] : settings + profiles)) {
             $0.score > $1.score
         }.map(
             \.item)

@@ -26,6 +26,8 @@ public struct ChatEntry: Equatable, Sendable, Identifiable {
         case change(BrowserChange)
         /// One quiet line, such as "Earlier messages were shortened".
         case notice(String)
+        /// AI followed a skill that it chose by itself.
+        case usedSkill(String)
     }
 
     /// A way on, below something that ended early.
@@ -36,13 +38,18 @@ public struct ChatEntry: Equatable, Sendable, Identifiable {
     /// The names of the tabs a question came with.
     public var sharedTabs: [String] = []
     public var files: [String] = []
+    /// The skill it was started with.
+    public var skill: String?
     public var offers: [Offer] = []
 
-    public init(id: Int, content: Content, sharedTabs: [String] = [], files: [String] = [], offers: [Offer] = []) {
+    public init(
+        id: Int, content: Content, sharedTabs: [String] = [], files: [String] = [], skill: String? = nil, offers: [Offer] = []
+    ) {
         self.id = id
         self.content = content
         self.sharedTabs = sharedTabs
         self.files = files
+        self.skill = skill
         self.offers = offers
     }
 }
@@ -69,7 +76,11 @@ public struct BrowserChange: Equatable, Sendable {
 
 /// A question or an approval. The task waits for the answer.
 public struct ChatRequest: Equatable, Sendable {
-    public enum Kind: Equatable, Sendable { case question, approval }
+    public enum Kind: Equatable, Sendable {
+        case question, approval
+        /// An approval for a new skill, or for another text of one.
+        case skill(old: SkillWords?, new: SkillWords)
+    }
 
     public var kind: Kind
     public var text: String

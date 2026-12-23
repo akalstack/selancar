@@ -34,7 +34,7 @@ struct SwitchRow: View {
                             .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Theme.field))
                     }
                 }
-                Text(detail).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1)
+                if !detail.isEmpty { Text(detail).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1) }
             }
             .opacity(isAvailable ? 1 : 0.55)
             Spacer(minLength: 0)

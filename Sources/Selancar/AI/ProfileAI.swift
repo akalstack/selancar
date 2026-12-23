@@ -13,7 +13,6 @@ final class ProfileAI {
     let id: String
     let ai: AISettings
     let motion: MotionSettings
-    let prompts: Prompts
     @ObservationIgnored let shared: AICore?
     /// Nil while AI chat is off: then nothing of it exists.
     private(set) var chats: ChatController?
@@ -38,14 +37,13 @@ final class ProfileAI {
     @ObservationIgnored private var members: [Member] = []
 
     init(
-        id: String = "only", shared: AICore?, ai: AISettings, motion: MotionSettings, prompts: Prompts = Prompts(),
-        isPrivate: Bool = false, makeAssistant: @escaping () -> any Assistant
+        id: String = "only", shared: AICore?, ai: AISettings, motion: MotionSettings, isPrivate: Bool = false,
+        makeAssistant: @escaping () -> any Assistant
     ) {
         self.id = id
         self.shared = shared
         self.ai = ai
         self.motion = motion
-        self.prompts = prompts
         self.isPrivate = isPrivate
         self.makeAssistant = makeAssistant
         ai.didChange.listen(self) { [weak self] in self?.apply() }

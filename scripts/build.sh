@@ -46,6 +46,8 @@ cp design/logo/final/Assets.car design/logo/final/Selancar.icns "$app/Contents/R
 cp -R Resources/Fonts "$app/Contents/Resources/"
 # The marks of the AI services, with their note.
 cp -R Resources/Providers "$app/Contents/Resources/"
+# What the Gallery begins with.
+cp gallery/gallery.json "$app/Contents/Resources/"
 # Updates. The parts for sandboxed apps and for building against it are not needed in the app.
 sparkle="$app/Contents/Frameworks/Sparkle.framework"
 cp -R "$built/Sparkle.framework" "$sparkle"
