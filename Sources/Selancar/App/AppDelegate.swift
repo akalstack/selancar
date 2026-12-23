@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var menu = MainMenu(center: center)
     private lazy var settings = PanelWindow(title: "Settings")
     private lazy var library = PanelWindow(title: "Library", isResizable: true)
+    private lazy var routines = PanelWindow(title: "Routines", isResizable: true)
     /// Links other apps gave us before there was a window.
     private var waiting: [URL] = []
     private var isReady = false
@@ -48,8 +49,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 shell.extensions.attach()
             }
         }
-        center.closing = { [unowned self] shell in [settings, library].forEach { $0.close(about: shell) } }
+        center.closing = { [unowned self] shell in [settings, library, routines].forEach { $0.close(about: shell) } }
         center.prepare = { [unowned self] in prepare($0) }
+        News.listen(center)
         NSApp.activate(ignoringOtherApps: true)
         Task {
             await center.start()
@@ -74,6 +76,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         shell.showLibrary = { [unowned self, unowned shell] page in
             library.show(LibraryView(shell: shell, start: page).environment(shell.motion), about: shell)
+        }
+        shell.showRoutines = { [unowned self, unowned shell] in
+            routines.show(RoutinesView(shell: shell).environment(shell.motion), about: shell)
         }
         shell.closeWindow = { [weak window] in window?.performClose(nil) }
         shell.toggleFullScreen = { [weak window] in window?.toggleFullScreen(nil) }

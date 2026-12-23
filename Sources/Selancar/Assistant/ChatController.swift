@@ -187,8 +187,20 @@ final class ChatController {
         guard let chat = book.chatID(of: tab) else { return }
         book.detach(tab)
         presences[tab] = nil
-        if book.tabs(of: chat).isEmpty { stop(chat) }
+        // A routine goes on, as nobody has to look at it.
+        if book.tabs(of: chat).isEmpty, !ofRoutines.contains(chat) { stop(chat) }
         takeOverOwners()
+    }
+
+    /// Chats of routines. Their runs stand on the Routines page, not among the person's own chats.
+    @ObservationIgnored private var ofRoutines: Set<ChatID> = []
+
+    func keepApart(_ id: ChatID) { ofRoutines.insert(id) }
+    func isOfRoutine(_ id: ChatID) -> Bool { ofRoutines.contains(id) }
+
+    private func takeOverRecent() {
+        let recent = book.recent.map(\.id).filter { !ofRoutines.contains($0) }
+        if recentIDs != recent { recentIDs = recent }
     }
 
     private func takeOverOwners() {
@@ -197,8 +209,7 @@ final class ChatController {
                 book.chatID(of: tab.id).map { (tab.id, $0) }
             })
         if owners != next { owners = next }
-        let recent = book.recent.map(\.id)
-        if recentIDs != recent { recentIDs = recent }
+        takeOverRecent()
     }
 
     // MARK: Asking and stopping
@@ -226,7 +237,8 @@ final class ChatController {
         let tools = TabTools(
             chat: id, tab: tab, sharedTabs: shared.map { SharedTab(title: $0.displayTitle, site: $0.url?.siteName ?? "") },
             controller: self, shell: shell)
-        runs[id] = Task {
+        runs[id] = Task { [shell] in
+            defer { keep(shell) }
             var failure: String?
             do {
                 try await assistant.answer(question, tools: tools) { event in self.receive(event, for: id) }
@@ -264,8 +276,7 @@ final class ChatController {
         let isNew = models[chat.id] == nil
         book.put(chat)
         if isNew { models[chat.id] = ChatModel(chat) } else { refresh(chat.id) }
-        let recent = book.recent.map(\.id)
-        if recentIDs != recent { recentIDs = recent }
+        takeOverRecent()
     }
 
     func delete(_ id: ChatID) {
@@ -273,6 +284,7 @@ final class ChatController {
         core?.delete(id)
         book.remove(id)
         models[id] = nil
+        ofRoutines.remove(id)
         takeOverOwners()
     }
 
@@ -303,7 +315,8 @@ final class ChatController {
         let isFirst = waiting[id, default: []].isEmpty
         waiting[id, default: []].append(event)
         guard isFirst else { return }
-        Task {
+        Task { [shell] in
+            defer { keep(shell) }
             try? await Task.sleep(for: .milliseconds(8), tolerance: .zero)
             flush(id)
         }
@@ -326,7 +339,11 @@ final class ChatController {
     private func refresh(_ id: ChatID) {
         guard let chat = book[id], let model = models[id] else { return }
         model.refresh(chat, isSeen: isSeen(id))
-        if clock == nil, model.isBehind(chat) { clock = Task { await self.catchUp() } }
+        guard clock == nil, model.isBehind(chat) else { return }
+        clock = Task { [shell] in
+            defer { keep(shell) }
+            await catchUp()
+        }
     }
 
     /// Runs only while words wait to appear.

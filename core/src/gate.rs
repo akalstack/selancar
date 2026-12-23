@@ -175,15 +175,37 @@ pub struct Fence {
     pub sites: Vec<String>,
     /// Whether the chat's connectors may be used as well.
     pub connectors: bool,
+    /// Pages are only opened and read there.
+    pub only_looks: bool,
+    pub kind: FenceKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FenceKind {
+    SavedPrompt,
+    Routine,
 }
 
 impl Fence {
+    pub fn saved_prompt(sites: Vec<String>) -> Self {
+        Self { sites, connectors: false, only_looks: false, kind: FenceKind::SavedPrompt }
+    }
+
+    pub fn routine(sites: Vec<String>, may_act: bool) -> Self {
+        Self { sites, connectors: true, only_looks: !may_act, kind: FenceKind::Routine }
+    }
+
     fn holds(&self, url: &str) -> bool {
         site::is_on(url, &self.sites)
     }
 
     pub fn words(&self) -> String {
-        format!("This saved prompt only works on {}.", self.sites.join(", "))
+        let sites = self.sites.join(", ");
+        match self.kind {
+            FenceKind::SavedPrompt => format!("This saved prompt only works on {sites}."),
+            FenceKind::Routine if self.sites.is_empty() => "This routine has no websites. The person can add them on the Routines page.".into(),
+            FenceKind::Routine => format!("This routine only works on {sites}. The person can add a site on the Routines page."),
+        }
     }
 }
 
@@ -195,6 +217,9 @@ pub struct Gate {
     full: Option<FullAccess>,
     /// Set when a task starts, and gone when it ends.
     pub fence: Option<Fence>,
+    /// Of a chat that a routine started. It holds for as long as the chat exists. Nobody may be looking, so
+    /// nothing important is ever allowed for more than the one step a card showed.
+    routine: Option<Fence>,
 }
 
 impl Gate {
@@ -202,9 +227,23 @@ impl Gate {
         Self { mode, memory, ..Default::default() }
     }
 
+    pub fn of_routine(memory: Memory, sites: Vec<String>, may_act: bool) -> Self {
+        let fence = Some(Fence::routine(sites, may_act));
+        Self { mode: Mode::Auto, memory, fence: fence.clone(), routine: fence, ..Default::default() }
+    }
+
+    pub fn is_routine(&self) -> bool {
+        self.routine.is_some()
+    }
+
+    /// Before a task starts.
+    pub fn stay_on(&mut self, sites: Vec<String>) {
+        self.fence = self.routine.clone().or_else(|| (!sites.is_empty()).then(|| Fence::saved_prompt(sites)));
+    }
+
     pub fn grant_full_access(&mut self, sites: impl IntoIterator<Item = String>, now: u64) -> bool {
         let sites: BTreeSet<_> = sites.into_iter().collect();
-        if sites.is_empty() {
+        if sites.is_empty() || self.is_routine() {
             return false;
         }
         self.memory.person_sites.extend(sites.iter().cloned());
@@ -224,7 +263,7 @@ impl Gate {
     pub fn end_task(&mut self) {
         self.full = None;
         self.grants = Grants::default();
-        self.fence = None;
+        self.fence = self.routine.clone();
     }
 
     pub fn can_see(&self, tab: &TabFacts) -> bool {
@@ -282,7 +321,7 @@ impl Gate {
         if open.is_empty() {
             return Verdict::Allow;
         }
-        let choices = options(&open);
+        let choices = self.options(&open);
         Verdict::Ask { needs: open, choices }
     }
 
@@ -301,6 +340,7 @@ impl Gate {
                 self.grants.leave.contains(to) || rules.search_site.as_ref() == Some(to) || self.memory.private_sources.iter().all(fine)
             }
             Need::OwnNetwork(s) => self.memory.person_sites.contains(s) || self.grants.network.contains(s),
+            Need::Important(..) | Need::Tool(_) if self.is_routine() => false,
             Need::Important(kind, s) => self.grants.steps.contains(&(*kind, s.clone())) || full(s) && !kind.always_asks() && *kind != Important::Unsure,
             Need::AfterPage => !self.memory.read_a_page,
             Need::History => rules.history_allowed,
@@ -310,9 +350,13 @@ impl Gate {
         }
     }
 
+    fn options(&self, needs: &[Need]) -> Vec<Choice> {
+        options(needs, self.is_routine())
+    }
+
     /// Keeps an answer. Returns false for a choice that was not offered, which then counts as no.
     pub fn answer(&mut self, needs: &[Need], choice: Choice, rules: &mut Rules) -> bool {
-        if choice == Choice::DontAllow || !options(needs).contains(&choice) {
+        if choice == Choice::DontAllow || !self.options(needs).contains(&choice) {
             return false;
         }
         for need in needs {
@@ -334,10 +378,11 @@ impl Gate {
     }
 }
 
-fn options(needs: &[Need]) -> Vec<Choice> {
+fn options(needs: &[Need], is_routine: bool) -> Vec<Choice> {
     let mut choices = vec![Choice::AllowOnce];
     let only_everyday = needs.iter().all(|n| matches!(n, Need::Act(_) | Need::SignedIn(_)));
     let for_task = needs.iter().all(|n| match n {
+        Need::Important(..) | Need::Tool(_) if is_routine => false,
         Need::Important(kind, _) => !kind.always_asks(),
         Need::Tool(tool) => !tool.always_asks(),
         Need::Act(_) | Need::SignedIn(_) | Need::Leave(_) | Need::OwnNetwork(_) | Need::Connector(_) => true,
@@ -511,6 +556,8 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
             .any(|u| !u.starts_with("about:") && !fence.holds(u));
         if leaves || matches!(level, Level::Find | Level::Selancar) && !matches!(action, A::ShowTab { .. }) {
             needs.push(Need::Never(fence.words()));
+        } else if fence.only_looks && needs.iter().any(|n| matches!(n, Need::Act(_) | Need::Important(..))) {
+            needs.push(Need::Never("This routine only opens and reads pages. The person can let it do more on the Routines page.".into()));
         }
     }
     let mut seen = Vec::with_capacity(needs.len());

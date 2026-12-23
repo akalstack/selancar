@@ -32,6 +32,8 @@ struct TabStrip: View {
         /// The pages of the item under the pointer.
         var unit: [TabID]
         var start: CGPoint
+        /// The tab in view before this one was pressed.
+        var cameFrom: TabID?
         var isDragging = false
         /// Out over the pages, where the stage shows it. Its place in the list waits.
         var isAway = false
@@ -316,7 +318,7 @@ struct TabStrip: View {
         } else if store.selection.ids.count > 1, store.selection.ids.contains(id) {
             held = Held(row: row, tabs: store.targets(for: id), unit: unit, start: start, selectsOnRelease: id)
         } else {
-            held = Held(row: row, tabs: unit, unit: unit, start: start)
+            held = Held(row: row, tabs: unit, unit: unit, start: start, cameFrom: store.activeID)
             store.selection.clear()
             // Clicking pages side by side goes to the one that is clicked.
             store.select(id, from: .pointer)
@@ -500,6 +502,8 @@ struct TabStrip: View {
         withAnimation(motion.move(.drop)) { self.held = nil }
         if let before { store.arrange { $0.arrange(like: before) } }
         before = nil
+        // Pressing the tab went to it.
+        if let id = held.cameFrom, id != store.activeID { store.select(id, from: .keyboard) }
         shell.stage?.settlePeek()
     }
 }

@@ -29,6 +29,16 @@ pub struct Record {
     /// Ids of the connectors the person chose for this chat.
     #[serde(default)]
     pub connectors: Vec<String>,
+    #[serde(default)]
+    pub routine: Option<OfRoutine>,
+}
+
+/// The routine that started a chat, and what it had to keep to at that time.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct OfRoutine {
+    pub id: String,
+    pub sites: Vec<String>,
+    pub may_act: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -52,6 +62,7 @@ pub struct Settings {
     pub leftovers: Vec<Leftover>,
     pub connectors_on: bool,
     pub connectors: Vec<Connector>,
+    pub routines_on: bool,
 }
 
 impl Default for Settings {
@@ -67,6 +78,7 @@ impl Default for Settings {
             leftovers: vec![],
             connectors_on: true,
             connectors: vec![],
+            routines_on: true,
         }
     }
 }
@@ -141,6 +153,10 @@ impl Store {
         self.root.join("empty")
     }
 
+    pub fn routines_file(&self) -> PathBuf {
+        self.root.join("routines.json")
+    }
+
     pub fn cache_file(&self) -> PathBuf {
         self.root.join("checked-apps.json")
     }
@@ -159,6 +175,7 @@ impl Store {
             created_at: record.created_at,
             updated_at: record.updated_at,
             ai: record.ai.clone(),
+            routine: record.routine.as_ref().map(|r| r.id.clone()),
         };
         write_json(&dir.join("summary.json"), &summary)
     }
@@ -272,6 +289,7 @@ mod tests {
             summary: None,
             undo: BTreeMap::new(),
             connectors: vec![],
+            routine: None,
         }
     }
 

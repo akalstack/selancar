@@ -12,7 +12,9 @@ use crate::backend::{Backend, File, Input, Work, system};
 use crate::broker::*;
 use crate::chat::*;
 use crate::connectors::{self, Connector, ConnectorReport, Hub, NewConnector, oauth};
-use crate::gate::{Choice, FULL_ACCESS_SECONDS, Fence, Mode, PageEvent};
+use crate::gate::{Choice, FULL_ACCESS_SECONDS, Mode, PageEvent};
+use crate::routines::time::{Clock, SystemClock};
+use crate::routines::{Pace, Routines};
 use crate::site;
 use crate::store::*;
 use crate::{now, random_id};
@@ -21,7 +23,9 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
-use tokio::sync::mpsc;
+use tokio::sync::{Notify, mpsc};
+
+mod routines;
 
 /// Where API keys live. On the Mac the app answers from the Keychain.
 #[uniffi::export(with_foreign)]
@@ -81,6 +85,8 @@ pub struct AiSettings {
     pub ai_on: bool,
     pub browsing_on: bool,
     pub connectors_on: bool,
+    #[uniffi(default = true)]
+    pub routines_on: bool,
     pub default_ai: Option<AiChoice>,
     /// Full access is not here, because it can only be given to one task.
     pub default_mode: Mode,
@@ -119,6 +125,8 @@ struct Session {
     backend: tokio::sync::Mutex<Option<Ready>>,
     /// Counts answers, so an old timer does not close an app that is used again.
     answers: AtomicU64,
+    /// Rings at the end of every answer.
+    ended: Notify,
 }
 
 #[derive(uniffi::Object)]
@@ -182,6 +190,44 @@ impl Engine {
         lock(&self.inner.sessions).get(chat).cloned()
     }
 
+    /// With a clock of its own, for tests.
+    pub async fn open_at(
+        folder: String,
+        browser: Arc<dyn Browser>,
+        listener: Arc<dyn ChatListener>,
+        keys: Arc<dyn KeyStorage>,
+        clock: Arc<dyn Clock>,
+        pace: Pace,
+    ) -> Result<Arc<Self>> {
+        let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).max_blocking_threads(8).thread_name("selancar-ai").enable_all().build()?;
+        let handle = runtime.handle().clone();
+        let runtime = Runtime(Some(runtime));
+        let opened = handle.spawn_blocking(move || Store::open(folder.into()).map(|s| (s.settings(), s))).await;
+        let (settings, store) = opened.map_err(|_| EngineError::CouldNotSave { reason: "the folder could not be opened".into() })??;
+        let (events, received) = mpsc::unbounded_channel();
+        handle.spawn(deliver(received, listener.clone()));
+        let (news, heard) = mpsc::unbounded_channel();
+        handle.spawn(deliver_news(heard, listener));
+        let routines = Routines::open(store.routines_file(), clock, pace, news);
+        let stale = tokio::sync::Mutex::new(settings.leftovers.clone());
+        let connectors = Hub::new(keys.clone(), &store);
+        let shared = Arc::new(Shared { browser, store, settings: Mutex::new(settings), events, connectors, routines });
+        let inner = Arc::new_cyclic(|me| Inner {
+            shared,
+            keys,
+            sessions: Mutex::default(),
+            handle,
+            me: me.clone(),
+            programs: Mutex::default(),
+            stale,
+            sign_ins: Mutex::default(),
+        });
+        let start = inner.clone();
+        let _ = inner.handle.spawn_blocking(move || start.recover_runs()).await;
+        inner.handle.spawn(Inner::keep_time(Arc::downgrade(&inner), inner.shared.clone()));
+        Ok(Arc::new(Self { inner, _runtime: runtime }))
+    }
+
     /// Uses this program instead of looking for one.
     pub fn use_program(&self, kind: AiKind, program: PathBuf) {
         lock(&self.inner.programs).insert(kind, program);
@@ -193,27 +239,7 @@ impl Engine {
     /// Opens the chats and settings in `folder`. Starts no AI and looks for none.
     #[uniffi::constructor]
     pub async fn open(folder: String, browser: Arc<dyn Browser>, listener: Arc<dyn ChatListener>, keys: Arc<dyn KeyStorage>) -> Result<Arc<Self>> {
-        let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).max_blocking_threads(8).thread_name("selancar-ai").enable_all().build()?;
-        let handle = runtime.handle().clone();
-        let runtime = Runtime(Some(runtime));
-        let opened = handle.spawn_blocking(move || Store::open(folder.into()).map(|s| (s.settings(), s))).await;
-        let (settings, store) = opened.map_err(|_| EngineError::CouldNotSave { reason: "the folder could not be opened".into() })??;
-        let (events, received) = mpsc::unbounded_channel();
-        handle.spawn(deliver(received, listener));
-        let stale = tokio::sync::Mutex::new(settings.leftovers.clone());
-        let connectors = Hub::new(keys.clone(), &store);
-        let shared = Arc::new(Shared { browser, store, settings: Mutex::new(settings), events, connectors });
-        let inner = Arc::new_cyclic(|me| Inner {
-            shared,
-            keys,
-            sessions: Mutex::default(),
-            handle,
-            me: me.clone(),
-            programs: Mutex::default(),
-            stale,
-            sign_ins: Mutex::default(),
-        });
-        Ok(Arc::new(Self { inner, _runtime: runtime }))
+        Self::open_at(folder, browser, listener, keys, Arc::new(SystemClock::default()), Pace::default()).await
     }
 
     // Chats
@@ -237,6 +263,7 @@ impl Engine {
                 summary: None,
                 undo: BTreeMap::new(),
                 connectors: vec![],
+                routine: None,
             };
             let id = record.id.clone();
             inner.shared.store.save(&record)?;
@@ -403,12 +430,7 @@ impl Engine {
     /// Stops the task. It always works, because an AI app is ended when it does not listen.
     pub fn stop(&self, chat: String) {
         if let Some(session) = self.opened(&chat) {
-            if let Some(running) = lock(&session.state.running).as_ref() {
-                running.stop.stop();
-            }
-            // Whatever waited for the person or for the page goes on, and sees the stop.
-            session.state.close_question();
-            session.state.paused.send_replace(false);
+            self.inner.stop(&session);
         }
     }
 
@@ -491,6 +513,9 @@ impl Engine {
             let session = inner.session(&chat)?;
             let sites: Vec<String> = sites.iter().filter_map(|s| site::web_address(s).ok().map(|u| site::site_of(&u))).collect();
             let until = now() + FULL_ACCESS_SECONDS;
+            if lock(&session.state.gate).is_routine() {
+                return Err(other("A routine never gets Full access."));
+            }
             if !lock(&session.state.gate).grant_full_access(sites.clone(), now()) {
                 return Err(Problem::new(ProblemKind::Other, "Choose at least one website for Full access.").into());
             }
@@ -810,6 +835,7 @@ impl Engine {
                 ai_on: s.ai_on,
                 browsing_on: s.browsing_on,
                 connectors_on: s.connectors_on,
+                routines_on: s.routines_on,
                 default_ai: s.default_ai,
                 default_mode: s.default_mode,
                 always_allowed_sites: s.rules.always_sites.into_iter().collect(),
@@ -825,10 +851,11 @@ impl Engine {
         let inner = self.inner.clone();
         self.on_core(async move {
             let on = new.ai_on;
-            let connectors_on = new.connectors_on;
+            let (connectors_on, routines_on) = (new.connectors_on, new.routines_on);
             inner.shared.change_settings(|s| {
                 (s.ai_on, s.browsing_on, s.default_ai, s.default_mode) = (new.ai_on, new.browsing_on, new.default_ai, new.default_mode);
                 s.connectors_on = new.connectors_on;
+                s.routines_on = new.routines_on;
                 // Sites can be taken away here. Adding one only happens on a card.
                 s.rules.always_sites.retain(|site| new.always_allowed_sites.contains(site));
                 s.rules.history_allowed &= new.history_allowed;
@@ -836,9 +863,15 @@ impl Engine {
             });
             if !on {
                 inner.close_all().await;
-            } else if !connectors_on {
-                inner.shared.connectors.close(None).await;
+            } else {
+                if !connectors_on {
+                    inner.shared.connectors.close(None).await;
+                }
+                if !routines_on {
+                    inner.stop_routines().await;
+                }
             }
+            inner.shared.routines.wake.notify_one();
             Ok(())
         })
         .await
@@ -849,6 +882,7 @@ impl Engine {
         let inner = self.inner.clone();
         let _ = self
             .on_core(async move {
+                inner.shared.routines.quitting.store(true, Ordering::SeqCst);
                 inner.close_all().await;
                 Ok(())
             })
@@ -899,6 +933,7 @@ fn describe(session: &Session) -> Chat {
         paused: *state.paused.borrow(),
         waiting,
         connectors: record.connectors,
+        routine: record.routine.map(|r| r.id),
     }
 }
 
@@ -930,7 +965,12 @@ impl Inner {
         sessions
             .entry(record.id.clone())
             .or_insert_with(|| {
-                Arc::new(Session { state: ChatState::new(self.shared.clone(), record), backend: Default::default(), answers: AtomicU64::new(0) })
+                Arc::new(Session {
+                    state: ChatState::new(self.shared.clone(), record),
+                    backend: Default::default(),
+                    answers: AtomicU64::new(0),
+                    ended: Notify::new(),
+                })
             })
             .clone()
     }
@@ -991,7 +1031,7 @@ impl Inner {
         match running.as_mut() {
             None => {
                 drop(running);
-                self.start(&session, Outgoing { text, attachments, only_sites })
+                self.start(&session, Outgoing { text, attachments, only_sites }, None)
             }
             // One with its own sites is a task of its own.
             Some(now_running) if delivery == Delivery::NextStep && attachments.is_empty() && only_sites.is_empty() => {
@@ -1021,8 +1061,8 @@ impl Inner {
         }
     }
 
-    /// Adds the two messages and lets the AI answer.
-    fn start(&self, session: &Arc<Session>, new: Outgoing) -> Result<()> {
+    /// Adds the two messages and lets the AI answer. `extra` is for the AI alone, such as what changed on a page.
+    fn start(&self, session: &Arc<Session>, new: Outgoing, extra: Option<String>) -> Result<()> {
         let state = &session.state;
         let Outgoing { text, attachments, only_sites } = new;
         let (steer, steered) = mpsc::unbounded_channel();
@@ -1043,7 +1083,7 @@ impl Inner {
             }
             record.updated_at = now();
             record.messages.extend([question.clone(), answer.clone()]);
-            lock(&state.gate).fence = (!only_sites.is_empty()).then_some(Fence { sites: only_sites, connectors: false });
+            lock(&state.gate).stay_on(only_sites);
             *running = Some(Running { stop: stop.clone(), message: answer.id.clone(), steer });
         }
         state.calls.store(0, Ordering::Relaxed);
@@ -1055,6 +1095,7 @@ impl Inner {
 
         let (inner, session) = (self.me.upgrade().ok_or(EngineError::AiIsOff)?, session.clone());
         let work = Work { chat: state.clone(), stop, steer: steered };
+        let text = extra.map(|extra| format!("{text}\n\n{extra}")).unwrap_or(text);
         self.handle.spawn(async move {
             let kept = session.clone();
             let task = tokio::spawn({
@@ -1106,7 +1147,8 @@ impl Inner {
             };
             *slot = Some((with.clone(), made));
         }
-        let input = Input { text, files, system: system(&with.1), ai };
+        let system = routines::system_of(&with.1, &lock(&session.state.record));
+        let input = Input { text, files, system, ai };
         slot.as_mut().expect("just made").1.answer(&input, work).await
     }
 
@@ -1232,6 +1274,7 @@ impl Inner {
         }
         state.emit(ChatEvent::Ended { message: id, ending: ending.clone() });
         state.save();
+        session.ended.notify_waiters();
 
         let mut waiting: Vec<Outgoing> = unsent.into_iter().map(|text| Outgoing { text, attachments: vec![], only_sites: vec![] }).collect();
         waiting.extend(lock(&state.waiting).drain(..));
@@ -1239,7 +1282,7 @@ impl Inner {
             if ending == Ending::Done && lock(&self.shared.settings).ai_on {
                 let next = waiting.remove(0);
                 lock(&state.waiting).extend(waiting);
-                let _ = self.start(session, next);
+                let _ = self.start(session, next, None);
                 return;
             }
             // After a stop or an error nothing is sent by itself. The app puts the text back into the input.
@@ -1259,13 +1302,18 @@ impl Inner {
         });
     }
 
-    /// Stops the answer and waits until it has ended.
-    async fn halt(&self, session: &Session) {
+    fn stop(&self, session: &Session) {
         if let Some(running) = lock(&session.state.running).as_ref() {
             running.stop.stop();
         }
+        // Whatever waited for the person or for the page goes on, and sees the stop.
         session.state.close_question();
         session.state.paused.send_replace(false);
+    }
+
+    /// Stops the answer and waits until it has ended.
+    async fn halt(&self, session: &Session) {
+        self.stop(session);
         for _ in 0..500 {
             if lock(&session.state.running).is_none() {
                 return;
@@ -1299,6 +1347,7 @@ impl Inner {
     }
 
     async fn delete(&self, chat: &str) -> Result<()> {
+        self.shared.routines.forget_chat(chat);
         let session = lock(&self.sessions).get(chat).cloned();
         let Some(session) = session else { return Ok(self.shared.store.delete(chat)?) };
         lock(&session.state.waiting).clear();
@@ -1328,6 +1377,6 @@ impl Inner {
         session.state.emit(ChatEvent::Changed);
         let text = text.unwrap_or(old_text);
         lock(&session.state.gate).memory.person_sites.extend(site::sites_in(&text));
-        self.start(&session, Outgoing { text, attachments, only_sites })
+        self.start(&session, Outgoing { text, attachments, only_sites }, None)
     }
 }

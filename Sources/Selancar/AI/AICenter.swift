@@ -70,6 +70,7 @@ final class AICenter {
     private(set) var logins: [Login] = []
     private(set) var settings: AiSettings?
     @ObservationIgnored private(set) var connectors: Connectors!
+    @ObservationIgnored private(set) var routines: Routines!
     @ObservationIgnored private var settingsWork: Task<Void, Never>?
     /// Why the core could not be opened.
     private(set) var failure: String?
@@ -80,6 +81,7 @@ final class AICenter {
         sources = home.isTemporary ? [] : Preferences.load("aiSources", [AISource]())
         hands = BrowserHands(shell: shell, center: self)
         connectors = Connectors(center: self, shell: shell)
+        routines = Routines(center: self, shell: shell)
     }
 
     // MARK: On and off
@@ -96,6 +98,8 @@ final class AICenter {
             await closing?.value
             let ears = CoreEars { chat, events in
                 if let passing = self?.passing[chat] { passing.hear(events) } else { self?.heard(chat, events) }
+            } news: { news in
+                self?.routines.hear(news)
             }
             let engine = try await Engine.open(
                 folder: home.folder.path(percentEncoded: false), browser: CoreBrowser(hands!), listener: ears, keys: home.keys)
@@ -126,6 +130,7 @@ final class AICenter {
         settings.aiOn = true
         settings.browsingOn = shell.ai.isOn(.browsing)
         settings.connectorsOn = shell.ai.isOn(.connectors)
+        settings.routinesOn = shell.hasRoutines
         settings.searchSite = AddressInput.searchURL(for: "").host()
         try await engine.changeSettings(new: settings)
         if let api = home.api, try await engine.apis().isEmpty {
@@ -140,6 +145,7 @@ final class AICenter {
         self.settings = settings
         logins = try await engine.logins()
         await connectors.read(engine)
+        await routines.read(engine)
         await refreshAPIs(engine)
     }
 
@@ -151,6 +157,7 @@ final class AICenter {
         guard let engine = last else { return }
         self.engine = nil
         hands.stop()
+        routines.close()
         if var settings = try? await engine.settings() {
             settings.aiOn = false
             try? await engine.changeSettings(new: settings)
@@ -162,9 +169,10 @@ final class AICenter {
 
     func featuresChanged() {
         let ai = shell.ai.features
-        changeSettings {
+        changeSettings { [shell] in
             $0.browsingOn = ai.isOn(.browsing)
             $0.connectorsOn = ai.isOn(.connectors)
+            $0.routinesOn = shell.hasRoutines
         }
     }
 
@@ -181,7 +189,8 @@ final class AICenter {
     }
 
     func readSettings(after body: ((inout AiSettings) -> Void)? = nil) {
-        settingsWork = Task { [last = settingsWork] in
+        settingsWork = Task { [shell, last = settingsWork] in
+            defer { keep(shell) }
             await last?.value
             guard let engine, var fresh = try? await engine.settings() else { return }
             if let body {
@@ -230,7 +239,12 @@ final class AICenter {
     /// Asks the installed AI apps. This starts each of them for a moment, so it only happens when someone needs it.
     /// Whoever asks while it is under way waits for the same answer.
     func look() async {
-        let task = lookWork ?? Task { await lookNow() }
+        let task =
+            lookWork
+            ?? Task { [shell] in
+                defer { keep(shell) }
+                await lookNow()
+            }
         lookWork = task
         await task.value
         if lookWork == task { lookWork = nil }
@@ -389,8 +403,19 @@ extension AISource {
 /// Hears from the core on one of its threads and tells the main thread, in the same order.
 nonisolated private final class CoreEars: ChatListener {
     private let tell: @MainActor @Sendable (String, [ChatEvent]) -> Void
+    private let news: @MainActor @Sendable ([RoutineNews]) -> Void
 
-    init(_ tell: @escaping @MainActor @Sendable (String, [ChatEvent]) -> Void) { self.tell = tell }
+    init(
+        _ tell: @escaping @MainActor @Sendable (String, [ChatEvent]) -> Void,
+        news: @escaping @MainActor @Sendable ([RoutineNews]) -> Void
+    ) {
+        self.tell = tell
+        self.news = news
+    }
+
+    func routines(news: [RoutineNews]) {
+        DispatchQueue.main.async { [tell = self.news] in MainActor.assumeIsolated { tell(news) } }
+    }
 
     func changed(chat: String, events: [ChatEvent]) {
         DispatchQueue.main.async { [tell] in MainActor.assumeIsolated { tell(chat, events) } }

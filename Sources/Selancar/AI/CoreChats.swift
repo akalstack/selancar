@@ -98,6 +98,7 @@ final class CoreChats {
         for summary in all where appIDs[summary.id] == nil {
             let id = ChatID(summary.id)
             connect(id, summary.id)
+            if summary.routine != nil { controller.keepApart(id) }
             controller.put(
                 SelancarCore.Chat(
                     id: id, title: summary.title.isEmpty ? "Chat" : summary.title, startedAt: Self.date(summary.createdAt),
@@ -115,10 +116,45 @@ final class CoreChats {
         }
     }
 
+    /// A run of a routine began a chat of its own.
+    private func adopt(_ core: String) -> ChatID? {
+        guard !gone.contains(core) else { return nil }
+        let id = ChatID(core)
+        connect(id, core)
+        controller.keepApart(id)
+        transcripts[id] = Transcript()
+        controller.put(
+            SelancarCore.Chat(id: id, title: "Routine", startedAt: .now, updatedAt: .now))
+        Task { [shell, controller] in
+            defer { keep(shell, controller) }
+            await refresh(id)
+        }
+        return id
+    }
+    /// Only a chat that works does something in the browser.
+    func meet(_ core: String) async {
+        if appIDs[core] == nil, let id = adopt(core) { transcripts[id]?.begin() }
+        // Its group of tabs needs the name.
+        if let id = appIDs[core], infos[id] == nil, controller.isOfRoutine(id) { await refresh(id) }
+    }
+
+    /// Chats that were deleted. A late word from one does not bring it back.
+    private var gone: Set<String> = []
+
+    /// The chat of a run, also when it is not on screen yet.
+    func chatOfRun(_ core: String) -> ChatID? {
+        if let id = appIDs[core] { return id }
+        guard let id = adopt(core) else { return nil }
+        // What it said so far is on the disk.
+        transcripts[id] = nil
+        return id
+    }
+
     /// Reads a chat when it comes into view for the first time.
     func open(_ id: ChatID) {
         guard transcripts[id] == nil, let core = coreIDs[id] else { return }
-        Task {
+        Task { [shell, controller] in
+            defer { keep(shell, controller) }
             guard let engine = try? await center.open(), let chat = try? await engine.chat(chat: core) else { return }
             let transcript = await Self.read(chat)
             // Something may have been asked meanwhile.
@@ -151,7 +187,8 @@ final class CoreChats {
             show(id)
         }
         let before = sending[id]
-        sending[id] = Task {
+        sending[id] = Task { [shell, controller] in
+            defer { keep(shell, controller) }
             await before?.value
             do {
                 try await send(question, to: id, from: tab, isRunning: isRunning)
@@ -227,7 +264,8 @@ final class CoreChats {
         if let core = coreIDs[id] { center.engine?.stop(chat: core) }
     }
 
-    func stopAll() { for (id, transcript) in transcripts where transcript.isWorking { stop(id) } }
+    /// Runs of routines are not stopped by hand here. The core ends them, and knows which of them to begin again.
+    func stopAll() { for (id, transcript) in transcripts where transcript.isWorking && !controller.isOfRoutine(id) { stop(id) } }
 
     /// The person clicked or typed where AI works.
     func pause(_ core: String) {
@@ -282,7 +320,8 @@ final class CoreChats {
 
     /// Something that can fail, with the reason in the chat.
     private func run(_ id: ChatID, _ body: @escaping (Engine) async throws -> Void) {
-        Task {
+        Task { [shell, controller] in
+            defer { keep(shell, controller) }
             do {
                 try await body(try await center.open())
             } catch {
@@ -297,7 +336,10 @@ final class CoreChats {
     func setAI(_ ai: AiChoice, for id: ChatID) {
         controller.models[id]?.ai = ai
         guard let core = coreIDs[id] else { return }
-        Task { try? await center.engine?.setAi(chat: core, ai: ai) }
+        Task { [shell, controller] in
+            defer { keep(shell, controller) }
+            try? await center.engine?.setAi(chat: core, ai: ai)
+        }
     }
 
     /// Earlier messages stayed on this Mac so far, and would now go online.
@@ -310,13 +352,19 @@ final class CoreChats {
         controller.models[id]?.mode = mode
         controller.models[id]?.fullAccess = nil
         guard let core = coreIDs[id] else { return }
-        Task { try? await center.engine?.setMode(chat: core, mode: mode) }
+        Task { [shell, controller] in
+            defer { keep(shell, controller) }
+            try? await center.engine?.setMode(chat: core, mode: mode)
+        }
     }
 
     func setConnectors(_ ids: [String], for id: ChatID) {
         controller.models[id]?.connectors = ids
         guard let core = coreIDs[id] else { return }
-        Task { try? await center.engine?.setConnectors(chat: core, ids: ids) }
+        Task { [shell, controller] in
+            defer { keep(shell, controller) }
+            try? await center.engine?.setConnectors(chat: core, ids: ids)
+        }
     }
 
     func giveFullAccess(_ sites: [String], for id: ChatID) {
@@ -326,7 +374,10 @@ final class CoreChats {
 
     func rename(_ id: ChatID, _ title: String) {
         guard let core = coreIDs[id] else { return }
-        Task { try? await center.engine?.renameChat(chat: core, title: title) }
+        Task { [shell, controller] in
+            defer { keep(shell, controller) }
+            try? await center.engine?.renameChat(chat: core, title: title)
+        }
     }
 
     func delete(_ id: ChatID) {
@@ -336,8 +387,12 @@ final class CoreChats {
         infos[id] = nil
         guard let core = coreIDs.removeValue(forKey: id) else { return }
         appIDs[core] = nil
+        gone.insert(core)
         hands.forget(core)
-        Task { try? await center.engine?.deleteChat(chat: core) }
+        Task { [shell, controller] in
+            defer { keep(shell, controller) }
+            try? await center.engine?.deleteChat(chat: core)
+        }
     }
 
     func activity(_ id: ChatID) async -> [CoreStep] {
@@ -347,7 +402,8 @@ final class CoreChats {
 
     func undo(_ step: String, in id: ChatID) {
         guard let core = coreIDs[id] else { return }
-        Task {
+        Task { [shell, controller] in
+            defer { keep(shell, controller) }
             do { try await center.engine?.undo(chat: core, step: step) } catch {
                 shell.notify(Notice(text: "This can no longer be undone"))
             }
@@ -363,7 +419,10 @@ final class CoreChats {
         hands.didClose(tab)
         for (id, info) in infos where info.sharedTabs.contains(tab.text) || info.aiTabs.contains(tab.text) {
             guard let core = coreIDs[id] else { continue }
-            Task { try? await center.engine?.unshareTab(chat: core, tab: tab.text) }
+            Task { [shell, controller] in
+                defer { keep(shell, controller) }
+                try? await center.engine?.unshareTab(chat: core, tab: tab.text)
+            }
         }
     }
 
@@ -373,7 +432,7 @@ final class CoreChats {
     // MARK: Hearing
 
     private func heard(_ core: String, _ events: [ChatEvent]) {
-        guard let id = appIDs[core], transcripts[id] != nil else { return }
+        guard let id = appIDs[core] ?? adopt(core), transcripts[id] != nil else { return }
         var needsReading = false, isOver = false
         for event in events {
             if transcripts[id]?.apply(event) == false { needsReading = true }
@@ -385,6 +444,7 @@ final class CoreChats {
                 isOver = true
                 hands.didEnd(core)
                 controller.didEnd(id, ending)
+                if controller.isOfRoutine(id) { hands.closeTabs(ofRun: core) }
             case .question(let question): controller.didAsk(id, question)
             // The answer may be one that Settings lists.
             case .questionClosed: center.readSettings()
@@ -393,7 +453,12 @@ final class CoreChats {
         }
         show(id)
         controller.showPlace(of: core)
-        if needsReading || isOver { Task { await refresh(id) } }
+        if needsReading || isOver {
+            Task { [shell, controller] in
+                defer { keep(shell, controller) }
+                await refresh(id)
+            }
+        }
     }
 
     /// The title, the AI and the permissions. After an answer also the words, in case one was missed.

@@ -6,6 +6,7 @@ use crate::actions::*;
 use crate::chat::*;
 use crate::connectors::Hub;
 use crate::gate::{self, Check, Choice, Gate, Level, Need, PageEvent, Rules, Verdict};
+use crate::routines::{RoutineNews, Routines};
 use crate::store::{Record, Settings, Store};
 use crate::tools::{self, Numbers, Request};
 use crate::{now, random_id, site};
@@ -17,6 +18,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::{mpsc, oneshot, watch};
 
 mod connect;
+mod routine;
 
 /// A lock that goes on after a panic elsewhere, because one broken chat must not stop the others.
 pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -52,6 +54,7 @@ pub struct Shared {
     pub settings: Mutex<Settings>,
     pub events: mpsc::UnboundedSender<(String, ChatEvent)>,
     pub connectors: Hub,
+    pub routines: Routines,
 }
 
 impl Shared {
@@ -151,7 +154,10 @@ impl ChatState {
     pub fn new(shared: Arc<Shared>, record: Record) -> Arc<Self> {
         Arc::new(Self {
             id: record.id.clone(),
-            gate: Mutex::new(Gate::new(record.mode, record.memory.clone())),
+            gate: Mutex::new(match &record.routine {
+                Some(of) => Gate::of_routine(record.memory.clone(), of.sites.clone(), of.may_act),
+                None => Gate::new(record.mode, record.memory.clone()),
+            }),
             shared,
             record: Mutex::new(record),
             numbers: Mutex::default(),
@@ -323,6 +329,7 @@ impl ChatState {
             Ok(Request::ListTabs) => return self.list_tabs().await,
             Ok(Request::ConnectorTools { connector, query }) => return self.connector_tools(&connector, &query).await,
             Ok(Request::UseConnector { connector, tool, arguments }) => return self.use_connector(&connector, &tool, arguments).await,
+            Ok(Request::MakeRoutine(plan)) => return self.make_routine(*plan).await,
             Ok(Request::Do { action, part }) => (action, part),
             Ok(Request::Upload { tab, element, attachment }) => match self.attachment(&attachment) {
                 Some((path, name)) => (BrowserAction::Upload { tab, element, path, name }, 1),
@@ -708,6 +715,20 @@ fn new_step(action: &BrowserAction, facts: &Facts) -> Step {
         can_undo: false,
         started_at: now(),
         ended_at: None,
+    }
+}
+
+/// Sends news about routines to the app.
+pub async fn deliver_news(mut news: mpsc::UnboundedReceiver<RoutineNews>, listener: Arc<dyn ChatListener>) {
+    while let Some(first) = news.recv().await {
+        tokio::time::sleep(Duration::from_millis(16)).await;
+        let mut batch = vec![first];
+        while let Ok(more) = news.try_recv() {
+            if more != RoutineNews::Changed || batch.last() != Some(&more) {
+                batch.push(more);
+            }
+        }
+        listener.routines(batch);
     }
 }
 

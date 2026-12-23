@@ -2,7 +2,6 @@ import AppKit
 import SelancarCore
 import SelancarEngine
 import SwiftUI
-import UserNotifications
 
 /// How the work of AI shows in the window: which tab it is in, its pointer, and whether the view goes along.
 extension ChatController {
@@ -11,6 +10,8 @@ extension ChatController {
     func isWorking(_ chat: String) -> Bool { core?.isWorking(chat) ?? false }
     func isPaused(_ chat: String) -> Bool { core?.isPaused(chat) ?? false }
     func shortName(of chat: String) -> String { core?.shortName(of: chat) ?? "" }
+
+    func isRunOfRoutine(_ chat: String) -> Bool { core?.app(chat).map(isOfRoutine) ?? false }
 
     func home(of chat: String) -> TabID? {
         guard let id = core?.app(chat) else { return nil }
@@ -138,8 +139,10 @@ extension ChatController {
 
     // MARK: News
 
+    // Routines tell their own news.
     func didAsk(_ id: ChatID, _ question: CoreQuestion) {
-        tell(models[id]?.title ?? "AI", "AI needs an answer: \(question.title)")
+        guard !isOfRoutine(id) else { return }
+        News.tell(models[id]?.title ?? "AI", "AI needs an answer: \(question.title)")
     }
 
     func didEnd(_ id: ChatID, _ ending: CoreEnding) {
@@ -150,7 +153,8 @@ extension ChatController {
         {
             withAnimation(shell.motion.fade) { marks[home] = .done }
         }
-        tell(
+        guard !isOfRoutine(id) else { return }
+        News.tell(
             models[id]?.title ?? "AI", ending == .done ? "AI is done" : "AI stopped before it was done",
             aloud: ending == .done && isLookedAt(id) ? spokenAnswer(of: id) : nil)
     }
@@ -161,20 +165,6 @@ extension ChatController {
         guard let text = book[id]?.lastAnswer else { return nil }
         let plain = (try? AttributedString(markdown: text)).map { String($0.characters) } ?? text
         return "Answer: \(plain.prefix(400))\(plain.count > 400 ? "… The rest is in the chat." : "")"
-    }
-
-    /// Only when Selancar is not in front, and never with words of a page.
-    private func tell(_ title: String, _ text: String, aloud: String? = nil) {
-        AccessibilityNotification.Announcement(aloud ?? text).post()
-        guard !NSApp.isActive, !LaunchOptions.usesScratch, Bundle.main.bundleIdentifier != nil else { return }
-        Task {
-            let center = UNUserNotificationCenter.current()
-            guard (try? await center.requestAuthorization(options: [.alert])) == true else { return }
-            let content = UNMutableNotificationContent()
-            content.title = title
-            content.body = text
-            try? await center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
-        }
     }
 
     /// Messages that waited for a task that was stopped. They go back to where they were typed.

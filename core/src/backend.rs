@@ -190,6 +190,7 @@ mod tests {
             summary: None,
             undo: Default::default(),
             connectors: vec![],
+            routine: None,
         }
     }
 

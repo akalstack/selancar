@@ -2,6 +2,7 @@
 
 use crate::actions::Step;
 use crate::gate::{Choice, Mode};
+use crate::routines::RoutineNews;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, uniffi::Enum)]
@@ -183,6 +184,10 @@ pub struct ChatSummary {
     pub created_at: u64,
     pub updated_at: u64,
     pub ai: AiChoice,
+    /// The id of the routine that started it.
+    #[serde(default)]
+    #[uniffi(default)]
+    pub routine: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -206,6 +211,9 @@ pub struct Chat {
     /// Ids of the connectors it may use.
     #[uniffi(default)]
     pub connectors: Vec<String>,
+    /// The id of the routine that started it.
+    #[uniffi(default)]
+    pub routine: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -284,6 +292,8 @@ pub enum ChatEvent {
 #[uniffi::export(with_foreign)]
 pub trait ChatListener: Send + Sync {
     fn changed(&self, chat: String, events: Vec<ChatEvent>);
+    /// News about routines, in the order it happened.
+    fn routines(&self, news: Vec<RoutineNews>);
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, uniffi::Record)]

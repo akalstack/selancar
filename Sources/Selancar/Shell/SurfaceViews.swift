@@ -21,6 +21,7 @@ final class HostView<Content: View>: NSHostingView<Content> {
         if isHiddenOrHasHiddenAncestor, hasDrawn, !isCatchingUp { return fallBehind() }
         hasDrawn = true
         isBehind = false
+        isCatchingUp = false
         WorkCount.laidOut(name)
         super.layout()
     }
@@ -42,7 +43,6 @@ final class HostView<Content: View>: NSHostingView<Content> {
             isCatchingUp = true
             needsLayout = true
             layoutSubtreeIfNeeded()
-            isCatchingUp = false
         }
     }
 

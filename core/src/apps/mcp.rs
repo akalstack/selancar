@@ -89,8 +89,8 @@ async fn respond(request: Received, secret: &str, link: &Link) -> Outgoing {
         Some("ping") => json!({}),
         Some("tools/list") => {
             let browsing = lock(&link.chat.shared.settings).browsing_on;
-            let connectors = !link.chat.connectors().is_empty();
-            json!({"tools": tools::tools(ToolSet { browsing, connectors, ..ToolSet::ALL }).iter().map(|t| json!({"name": t.name, "description": t.description, "inputSchema": t.schema})).collect::<Vec<_>>()})
+            let (connectors, routines) = (!link.chat.connectors().is_empty(), link.chat.may_make_routines());
+            json!({"tools": tools::tools(ToolSet { browsing, connectors, routines, ..ToolSet::ALL }).iter().map(|t| json!({"name": t.name, "description": t.description, "inputSchema": t.schema})).collect::<Vec<_>>()})
         }
         Some("tools/call") => {
             let stop = lock(&link.stop).clone();

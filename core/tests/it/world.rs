@@ -6,6 +6,7 @@ use selancar_ai::actions::*;
 use selancar_ai::chat::*;
 use selancar_ai::engine::*;
 use selancar_ai::gate::{Choice, Mode};
+use selancar_ai::routines::RoutineNews;
 use selancar_ai::store::*;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
@@ -16,6 +17,7 @@ pub struct Person {
     /// What the person presses on every card. Nil leaves it open.
     pub answers: Mutex<Option<Choice>>,
     pub events: Mutex<Vec<ChatEvent>>,
+    pub news: Mutex<Vec<RoutineNews>>,
     engine: OnceLock<Weak<Engine>>,
 }
 
@@ -30,6 +32,9 @@ impl ChatListener for Person {
             }
         }
         self.events.lock().unwrap().extend(events);
+    }
+    fn routines(&self, news: Vec<RoutineNews>) {
+        self.news.lock().unwrap().extend(news);
     }
 }
 
@@ -71,6 +76,17 @@ impl World {
         let (browser, person, keys) = (Arc::new(Pretend::default()), Arc::new(Person::default()), Arc::new(Keys::default()));
         let engine = open_engine(folder.path(), browser.clone(), person.clone(), keys.clone()).await;
         Self { engine, browser, person, keys, service: Service::start(style).await, folder }
+    }
+
+    /// The same folder in a new Selancar.
+    pub async fn reopen(&mut self, clock: Arc<dyn selancar_ai::routines::time::Clock>, pace: selancar_ai::routines::Pace) {
+        self.browser = Arc::new(Pretend::with(&self.browser));
+        let answers = *self.person.answers.lock().unwrap();
+        self.person = Arc::new(Person { answers: Mutex::new(answers), ..Default::default() });
+        let folder = self.folder.path().join("ai").to_str().unwrap().into();
+        self.engine = Engine::open_at(folder, self.browser.clone(), self.person.clone(), self.keys.clone(), clock, pace).await.unwrap();
+        let _ = self.browser.engine.set(Arc::downgrade(&self.engine));
+        let _ = self.person.engine.set(Arc::downgrade(&self.engine));
     }
 
     pub fn person_says(&self, choice: Option<Choice>) {

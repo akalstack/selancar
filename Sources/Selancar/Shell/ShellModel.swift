@@ -105,6 +105,7 @@ final class ShellModel {
     @ObservationIgnored var closeWindow: () -> Void = {}
     @ObservationIgnored var toggleFullScreen: () -> Void = {}
     @ObservationIgnored var showLibrary: (LibraryPage) -> Void = { _ in }
+    @ObservationIgnored var showRoutines: () -> Void = {}
     /// The menu bar and the window title follow these.
     @ObservationIgnored var didChangeAI: () -> Void = {}
 
@@ -339,7 +340,13 @@ final class ShellModel {
             let chats = ChatController(
                 book: center == nil ? keptChats : ChatBook(), shell: self, center: center, makeAssistant: makeAssistant)
             withAnimation(motion.morph(.slide)) { self.chats = chats }
-            if let core = chats.core { Task { await core.load() } }
+            // The window may close meanwhile, so whoever waits for the core keeps it.
+            if let core = chats.core {
+                Task {
+                    defer { keep(self, chats) }
+                    await core.load()
+                }
+            }
         } else if !ai.isOn(.chat), let chats {
             picker.close()
             chats.stopAll()
@@ -347,7 +354,10 @@ final class ShellModel {
             keptChats = chats.core == nil ? chats.book : ChatBook()
             if let center {
                 self.center = nil
-                closing = Task { await center.close() }
+                closing = Task {
+                    defer { keep(self, chats) }
+                    await center.close()
+                }
             }
             withAnimation(motion.morph(.slide)) {
                 for model in store.models.values {
@@ -625,6 +635,7 @@ final class ShellModel {
         sources.settings = SettingsPlace.allCases.filter { $0 != .ai || !ai.features.isAllOff }
         sources.chats = chats?.recentChats.filter { $0.id != chat?.id }.map { ($0.id, $0.title) } ?? []
         sources.prompts = offeredPrompts
+        sources.offersRoutines = hasRoutines
         sources.shortcuts = look.shortcuts
         sources.usage = usage
         return CommandBar.items(query: query, mode: mode, destinations: destinations, from: sources)
@@ -656,6 +667,10 @@ final class ShellModel {
         case .runPrompt(let prompt):
             closeBar(from: origin)
             run(prompt, from: origin)
+        case .makeRoutine(let text):
+            closeBar(from: origin)
+            if view == .start { tab?.input.clear() }
+            makeRoutine(from: text)
         case .openChat(let id):
             closeBar(from: origin)
             openChat(id, from: origin)
@@ -771,6 +786,8 @@ final class ShellModel {
         case .toggleSidebar: look.tabs == .vertical
         case .toggleFullChat: view == .chat ? tab?.page != nil : view == .page && chat != nil && !isInSplit
         case .stopAnswer: chat?.isRunning == true
+        case .showRoutines, .newRoutine: hasRoutines
+        case .routineFromChat: hasRoutines && canMakeRoutineOfChat
         case .explainSelection, .rewriteSelection: canUseSelection
         case .closeOtherTabs: !otherTabs.isEmpty
         case .nextTab, .previousTab: store.tabs.tabs.count > 1
@@ -891,6 +908,9 @@ final class ShellModel {
         case .stopAnswer: stopAnswer()
         case .explainSelection: explainSelection()
         case .rewriteSelection: rewriteSelection(.clearer)
+        case .showRoutines: showRoutines()
+        case .newRoutine: makeRoutine(from: "")
+        case .routineFromChat: makeRoutineOfChat()
         }
     }
 
@@ -970,3 +990,7 @@ final class CommandBarModel {
         self.selection = (selection + offset + count) % count
     }
 }
+
+/// For `defer` in a task that waits: these stay until it ends, also when the window closes or AI is turned off
+/// meanwhile. A capture alone does not do that, because Swift leaves out what a closure does not use.
+func keep(_ parts: AnyObject...) { withExtendedLifetime(parts) {} }

@@ -1,6 +1,8 @@
 //! What an AI sees: a few tools with short descriptions, and pages as text with numbers to point at.
 
 use crate::actions::*;
+use crate::routines::RoutinePlan;
+use crate::routines::time::When;
 use crate::words;
 use serde_json::{Value, json};
 
@@ -15,10 +17,12 @@ pub struct ToolSet {
     pub pictures: bool,
     /// The person chose connectors for this chat.
     pub connectors: bool,
+    /// Routines are on, and this chat is not one itself.
+    pub routines: bool,
 }
 
 impl ToolSet {
-    pub const ALL: Self = Self { browsing: true, acting: true, small: false, pictures: true, connectors: true };
+    pub const ALL: Self = Self { browsing: true, acting: true, small: false, pictures: true, connectors: true, routines: true };
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -162,6 +166,20 @@ pub fn tools(set: ToolSet) -> Vec<Tool> {
             object(json!({"id": text("The id.")}), &["id"]),
         ),
         (
+            (false, true, false),
+            "make_routine",
+            "Suggests a task that runs again by itself. The person reads it first. Only when they ask for one.",
+            object(
+                json!({"title": text("A short name."), "task": text("What to do each time, complete, since nothing else of this chat is known then."),
+                "when": {"type": "string", "enum": ["click", "days", "every", "page_change"]},
+                "days": {"type": "array", "items": {"type": "integer"}, "description": "For days: 1 is Monday, 7 is Sunday."},
+                "time": text("For days: such as 09:00."), "minutes": {"type": "integer", "description": "For every and page_change: minutes between, at least 15."},
+                "url": text("For page_change: the page to watch."), "words": text("For page_change: only changes with one of these words count, with commas."),
+                "sites": {"type": "array", "items": {"type": "string"}, "description": "The only sites it needs, such as example.com."}}),
+                &["title", "task", "when", "sites"],
+            ),
+        ),
+        (
             (false, true, true),
             "connector_tools",
             "Lists what a connector of this chat can do, with the arguments each tool takes.",
@@ -179,12 +197,48 @@ pub fn tools(set: ToolSet) -> Vec<Tool> {
         ),
     ];
     all.into_iter()
+        .filter(|(_, name, ..)| set.routines || *name != "make_routine")
         .filter(|(_, name, ..)| set.connectors || !matches!(*name, "connector_tools" | "use_connector"))
         .filter(|((browsing, acting, small), name, ..)| {
             (set.browsing || !browsing) && (set.acting || !acting) && (!set.small || *small) && (set.pictures || *name != "take_picture")
         })
         .map(|(_, name, description, schema)| Tool { name, description, schema })
         .collect()
+}
+
+/// Reads a plan as an AI writes it. `RoutinePlan::checked` looks at what it says.
+pub fn routine(args: &Value) -> Result<RoutinePlan, String> {
+    let words = |key: &str| args.get(key).and_then(Value::as_str).unwrap_or_default().trim().to_owned();
+    let minutes = || number(args, "minutes").map(|n| n.unwrap_or(60).min(u64::from(u32::MAX)) as u32);
+    let when = match words("when").as_str() {
+        "click" | "" => When::Click,
+        "days" => {
+            let days = args.get("days").and_then(Value::as_array).map(|d| d.iter().filter_map(|n| n.as_u64().and_then(|n| u8::try_from(n).ok())).collect());
+            When::Days { days: days.unwrap_or_else(|| (1..=7).collect()), at: time_of_day(&words("time")).ok_or("\"time\" has to be like 09:00.")? }
+        }
+        "every" => When::Every { minutes: minutes()? },
+        "page_change" => When::PageChange { url: string(args, "url")?, minutes: minutes()?, words: words("words") },
+        _ => return Err("\"when\" is click, days, every or page_change.".into()),
+    };
+    let sites = args.get("sites").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect();
+    Ok(RoutinePlan {
+        title: words("title"),
+        task: string(args, "task")?,
+        when,
+        sites,
+        connectors: vec![],
+        may_act: false,
+        ai: None,
+        minutes: 10,
+        runs_a_day: 4,
+    })
+}
+
+/// "9:05" and "21.30", in minutes from midnight.
+fn time_of_day(text: &str) -> Option<u16> {
+    let (hours, minutes) = text.split_once([':', '.'])?;
+    let (hours, minutes): (u16, u16) = (hours.parse().ok()?, minutes.parse().ok()?);
+    (hours < 24 && minutes < 60).then_some(hours * 60 + minutes)
 }
 
 /// The numbers an AI uses, and what they stand for.
@@ -234,6 +288,7 @@ pub enum Request {
         tool: String,
         arguments: Value,
     },
+    MakeRoutine(Box<RoutinePlan>),
     Do {
         action: BrowserAction,
         part: usize,
@@ -281,6 +336,7 @@ pub fn parse(name: &str, args: &Value, numbers: &Numbers) -> Result<Request, Str
     let mut part = 1;
     let action = match name {
         "list_tabs" => return Ok(Request::ListTabs),
+        "make_routine" => return Ok(Request::MakeRoutine(Box::new(routine(args)?))),
         "connector_tools" => {
             let query = args.get("query").and_then(Value::as_str).unwrap_or_default().to_owned();
             return Ok(Request::ConnectorTools { connector: string(args, "connector")?, query });
@@ -419,6 +475,11 @@ pub fn visible(text: &str) -> String {
         })
         .collect();
     clean.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The same, with its lines.
+pub fn visible_lines(text: &str) -> String {
+    text.lines().map(visible).collect::<Vec<_>>().join("\n")
 }
 
 /// Marks text from outside. The random name keeps a page from closing the mark itself.

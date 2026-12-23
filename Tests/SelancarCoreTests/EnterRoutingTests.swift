@@ -86,9 +86,20 @@ struct AIFeaturesTests {
         #expect(AIFeatures.none.isAllOff)
         // A part that came with an update joins the others, and never somebody who wants no AI.
         let known = ["chat", "browsing", "writing", "tidy"]
-        #expect(AIFeatures(saved: ["chat", "tidy"], known: known).chosen == [.chat, .tidy, .connectors])
+        #expect(AIFeatures(saved: ["chat", "tidy"], known: known).chosen == [.chat, .tidy, .connectors, .routines])
         #expect(AIFeatures(saved: [], known: known).isAllOff)
         #expect(AIFeatures(saved: ["chat"], known: AIFeature.allCases.map(\.rawValue)).chosen == [.chat])
         #expect(AIFeatures([.browsing]).isAllOff)
     }
+}
+
+struct RoutineHintTests {
+    @Test(arguments: [
+        "every day at 9 tell me the news", "Every weekday check my mail", "tell me when example.com changes",
+        "make a daily list of prices", "every 30 minutes look at the queue",
+    ])
+    func `sounds like a routine`(_ text: String) { #expect(CommandBar.soundsLikeRoutine(text)) }
+
+    @Test(arguments: ["every day", "why does every wave break", "when did rome fall apart", "github.com", "", "daily mail"])
+    func `does not`(_ text: String) { #expect(!CommandBar.soundsLikeRoutine(text)) }
 }

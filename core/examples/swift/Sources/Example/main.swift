@@ -26,6 +26,7 @@ final class OnePage: Browser {
     }
 
     func undo(token: String) async throws {}
+    func checkPage(routine: String, url: String) async throws -> PageLook { PageLook(url: url, text: "") }
 }
 
 /// In the app this is the Keychain.
@@ -50,6 +51,7 @@ final class Listener: ChatListener {
         note("events")
         send.yield(events)
     }
+    func routines(news: [RoutineNews]) { note("news") }
 }
 
 /// The core must never call the app on the main thread, because these calls may take time.

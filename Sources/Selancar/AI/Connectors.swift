@@ -56,7 +56,8 @@ final class Connectors {
     func look(at id: String) {
         guard work[id] == nil else { return }
         work[id] = .looking
-        Task {
+        Task { [shell, center] in
+            defer { keep(shell, center) }
             defer { work[id] = nil }
             do {
                 let engine = try await center.open()
@@ -69,7 +70,8 @@ final class Connectors {
     }
 
     func remove(_ id: String) {
-        Task {
+        Task { [shell, center] in
+            defer { keep(shell, center) }
             guard let engine = try? await center.open() else { return }
             try? await engine.removeConnector(id: id)
             (problems[id], work[id]) = (nil, nil)
@@ -84,7 +86,8 @@ final class Connectors {
         guard work[id] == nil else { return }
         work[id] = .signingIn
         problems[id] = nil
-        Task {
+        Task { [shell, center] in
+            defer { keep(shell, center) }
             var tab: TabID?
             do {
                 let engine = try await center.open()
@@ -123,7 +126,8 @@ final class Connectors {
     var returnAddress: String { center.engine?.connectorReturnAddress() ?? "" }
 
     func setApp(_ id: String, clientID: String, secret: String) {
-        Task {
+        Task { [shell, center] in
+            defer { keep(shell, center) }
             do {
                 try await center.open().setConnectorApp(id: id, clientId: clientID, secret: secret.isEmpty ? nil : secret)
                 signIn(id)

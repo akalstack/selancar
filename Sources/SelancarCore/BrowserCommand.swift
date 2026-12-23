@@ -12,6 +12,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     case moveToNewWindow, sleepTab, sleepOtherTabs, clearSiteData, clearData, importData, useAIHere, checkUpdates
     case settings, setup
     case toggleAssistant, toggleFullChat, newChat, stopAnswer, explainSelection, rewriteSelection
+    case showRoutines, newRoutine, routineFromChat
 
     private var facts: (title: String, symbol: String, shortcut: Shortcut?, words: String) {
         switch self {
@@ -58,9 +59,9 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .toggleSidebar: ("Show or Hide Sidebar", "sidebar.left", Shortcut("s"), "")
         case .switchSidebarSide: ("Move Sidebar to Other Side", "arrow.left.arrow.right.square", nil, "left right")
         case .toggleTabLayout: ("Tabs on Top or in Sidebar", "menubar.rectangle", nil, "horizontal vertical layout")
-        case .widenSidebar: ("Make Sidebar Wider", "arrow.left.and.right.square", nil, "resize bigger width")
+        case .widenSidebar: ("Make Sidebar Wider", "rectangle.righthalf.inset.filled.arrow.right", nil, "resize bigger width")
         case .narrowSidebar:
-            ("Make Sidebar Narrower", "arrow.right.and.line.vertical.and.arrow.left", nil, "resize smaller width")
+            ("Make Sidebar Narrower", "rectangle.lefthalf.inset.filled.arrow.left", nil, "resize smaller width")
         case .toggleTabSize: ("Compact or Comfortable Tabs", "arrow.up.and.down.text.horizontal", nil, "size small dense")
         case .newWindow: ("New Window", "macwindow.badge.plus", Shortcut("n"), "open")
         case .newPrivateWindow: ("New Private Window", "eyeglasses", Shortcut("n", [.shift, .command]), "incognito secret open")
@@ -100,6 +101,9 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .stopAnswer: ("Stop AI", "stop.circle", Shortcut("."), "")
         case .explainSelection: ("Explain Selection with AI", "text.magnifyingglass", nil, "ai selection meaning")
         case .rewriteSelection: ("Rewrite Selection with AI", "pencil.line", nil, "ai selection improve writing")
+        case .showRoutines: ("Show Routines", "clock.arrow.circlepath", nil, "ai schedule automation repeat past runs")
+        case .newRoutine: ("New Routine…", "clock.badge.checkmark", nil, "ai schedule automation repeat every day watch page")
+        case .routineFromChat: ("Make a Routine of This Chat…", "repeat", nil, "ai schedule automation repeat task")
         }
     }
 
@@ -116,6 +120,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer: .chat
         case .explainSelection, .rewriteSelection: .writing
         case .tidyTabs: .tidy
+        case .showRoutines, .newRoutine, .routineFromChat: .routines
         default: nil
         }
     }
@@ -145,7 +150,9 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
             .widenSidebar, .narrowSidebar,
             .toggleTabLayout, .toggleTabSize, .settings, .setup, .checkUpdates:
             .window
-        case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer, .explainSelection, .rewriteSelection, .useAIHere: .chat
+        case .toggleAssistant, .toggleFullChat, .newChat, .stopAnswer, .explainSelection, .rewriteSelection, .useAIHere,
+            .showRoutines, .newRoutine, .routineFromChat:
+            .chat
         }
     }
 }

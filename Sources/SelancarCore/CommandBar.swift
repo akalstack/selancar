@@ -19,6 +19,8 @@ public struct CommandBarItem: Identifiable, Equatable, Sendable {
         case openSettings(SettingsPlace)
         case openChat(ChatID)
         case runPrompt(SavedPrompt)
+        /// What was typed sounds like something to do again and again.
+        case makeRoutine(String)
         case switchProfile(Profile.ID)
     }
 
@@ -80,6 +82,7 @@ public enum CommandBar {
         public var chats: [(id: ChatID, title: String)] = []
         /// Saved prompts for the page in view. Empty while AI chat is off.
         public var prompts: [SavedPrompt] = []
+        public var offersRoutines = false
         public var shortcuts = ShortcutMap()
         public var usage = CommandUsage()
         public init() {}
@@ -166,19 +169,40 @@ public enum CommandBar {
                 detail: $0.value.url.siteName)
         }
 
+        let routine =
+            sources.offersRoutines && soundsLikeRoutine(query)
+            ? [CommandBarItem(action: .makeRoutine(query), title: "Make a routine of this", detail: "Routine")] : []
+
         switch mode {
         case .commands:
             let typed = destinations.map { CommandBarItem(action: .go($0), title: query, detail: $0.kind.title) }
             let rest =
                 query.isEmpty ? [] : Array(tabs.prefix(5)) + bookmarks.prefix(3) + pages.prefix(3) + chats.prefix(3) + typed
-            return Array((actions + rest).prefix(limit))
+            return Array((routine + actions + rest).prefix(limit))
         case .address:
             // Places to go. A command is there once its name is typed.
             let items =
-                Array(tabs.prefix(4)) + bookmarks.prefix(2) + pages.prefix(3) + chats.prefix(2)
+                routine + Array(tabs.prefix(4)) + bookmarks.prefix(2) + pages.prefix(3) + chats.prefix(2)
                 + actions.prefix(query.isEmpty ? 0 : 2)
             return Array(items.prefix(visible))
         }
+    }
+
+    /// "Every weekday at 9 …", "Tell me when … changes". Only a hint, so a few plain words are enough.
+    static func soundsLikeRoutine(_ text: String) -> Bool {
+        let words = MatchText.of(text).words.map { word in String(String.UnicodeScalarView(word)) }
+        guard words.count > 3 else { return false }
+        let times: Set = [
+            "minute", "minutes", "hour", "hours", "day", "days", "week", "weeks", "weekday", "weekdays", "morning", "evening",
+            "night", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "month",
+        ]
+        if !Set(words).isDisjoint(with: ["daily", "hourly", "weekly"]) { return true }
+        if let every = words.firstIndex(where: { $0 == "every" || $0 == "each" }) {
+            return words[every...].dropFirst().prefix(3).contains(where: times.contains)
+        }
+        return !Set(words).isDisjoint(with: ["when", "whenever", "once"])
+            && !Set(words).isDisjoint(with: ["changes", "changed", "appears"])
+            && !Set(words).isDisjoint(with: ["tell", "check", "watch", "notify", "alert", "me"])
     }
 
     /// The bookmarks that fit, the best first. There can be thousands, so this runs beside the main thread.

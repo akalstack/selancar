@@ -196,6 +196,8 @@ extension AppTests {
                 let frame = TabArea.arrangement(for: shell).frames(store.outline).tabs[id]
                 return frame.map { $0.midY + shell.list.slide - scroll.contentView.bounds.minY }
             }
+            // On a busy Mac the list takes longer to be drawn.
+            for _ in 0..<30 where scroll.contentView.bounds.minY <= 0 { await settle() }
             let height = scroll.contentView.bounds.height
             #expect(scroll.contentView.bounds.minY > 0, "the last tab was opened below")
             store.select(ids[0], from: .keyboard)

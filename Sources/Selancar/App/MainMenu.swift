@@ -106,6 +106,10 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
                     menu.addItem(.separator())
                     for name in [BrowserCommand.explainSelection, .rewriteSelection] { command(name, in: menu) }
                 }
+                if shell.hasRoutines {
+                    menu.addItem(.separator())
+                    for name in [BrowserCommand.showRoutines, .newRoutine, .routineFromChat] { command(name, in: menu) }
+                }
                 menu.addItem(.separator())
                 let recent = NSMenu(title: "Recent Chats")
                 recent.delegate = self

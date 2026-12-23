@@ -1,0 +1,324 @@
+import AppKit
+import SelancarAI
+import SelancarCore
+import SwiftUI
+
+/// A plan that is open to be changed. Nothing of it counts before the person saves it.
+struct RoutineDraft: Identifiable {
+    let id = UUID()
+    /// Nil for a new one.
+    var routine: String?
+    var plan: RoutinePlan
+    /// The sentence it begins with, which an AI may still have to read.
+    var sentence = ""
+}
+
+/// The routines the person made. The core keeps the time, runs them and holds them to their limits.
+@Observable
+final class Routines {
+    @ObservationIgnored private unowned let center: AICenter
+    @ObservationIgnored private unowned let shell: ShellModel
+    /// Newest first.
+    private(set) var all: [RoutineInfo] = []
+    private(set) var hasRead = false
+    var chosenID: String?
+    var draft: RoutineDraft?
+    /// Why the last click did not work, below the routine it was about.
+    var problem: (id: String, text: String)?
+    @ObservationIgnored private var reading: Task<Void, Never>?
+    /// While a run works, macOS must not slow Selancar down.
+    @ObservationIgnored private var activity: (any NSObjectProtocol)?
+    @ObservationIgnored private var clocks: [(NotificationCenter, any NSObjectProtocol)] = []
+
+    init(center: AICenter, shell: ShellModel) {
+        self.center = center
+        self.shell = shell
+        let mac = NSWorkspace.shared.notificationCenter, app = NotificationCenter.default
+        // After waking up, the network needs a moment.
+        listen(mac, NSWorkspace.didWakeNotification, after: 10)
+        listen(app, .NSSystemClockDidChange)
+        listen(app, .NSSystemTimeZoneDidChange)
+    }
+
+    private func listen(_ center: NotificationCenter, _ name: Notification.Name, after delay: Double = 0) {
+        let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+                self?.lookAtClock()
+            }
+        }
+        clocks.append((center, token))
+    }
+
+    private func lookAtClock() {
+        TimeZone.ReferenceType.resetSystemTimeZone()
+        center.engine?.lookAtClock(zone: TimeZone.current.identifier)
+    }
+
+    func close() {
+        for (center, token) in clocks { center.removeObserver(token) }
+        clocks = []
+        if let activity { ProcessInfo.processInfo.endActivity(activity) }
+        activity = nil
+    }
+
+    subscript(id: String) -> RoutineInfo? { all.first { $0.routine.id == id } }
+    var chosen: RoutineInfo? { chosenID.flatMap { self[$0] } ?? all.first }
+
+    // MARK: Hearing
+
+    func read(_ engine: Engine) async {
+        guard let next = try? await engine.routines() else { return }
+        let sorted = Array(next.reversed())
+        if all != sorted { all = sorted }
+        hasRead = true
+        closeLeftovers()
+        let isBusy = all.contains { $0.isRunning }
+        if isBusy, activity == nil {
+            activity = ProcessInfo.processInfo.beginActivity(
+                options: .userInitiatedAllowingIdleSystemSleep, reason: "A routine is running")
+        } else if !isBusy, let activity {
+            ProcessInfo.processInfo.endActivity(activity)
+            self.activity = nil
+        }
+    }
+
+    /// Read again, once for everything that came meanwhile.
+    private func readAgain() {
+        guard reading == nil else { return }
+        reading = Task { [shell, center] in
+            defer { keep(shell, center) }
+            try? await Task.sleep(for: .milliseconds(30))
+            reading = nil
+            if let engine = center.engine { await read(engine) }
+        }
+    }
+
+    func hear(_ news: [RoutineNews]) {
+        readAgain()
+        for one in news {
+            switch one {
+            case .changed: break
+            case .needsYou(_, let chat, let title, _): tell(title, "It waits for your answer", chat, "Answer")
+            case .ended(_, let chat, let title, let state, _):
+                switch state {
+                case .done: tell(title, "It is done", chat, "Show")
+                case .failed: tell(title, "It could not finish", chat, "Show")
+                case .interrupted: tell(title, "It was cut off", chat, "Show")
+                case .stopped, .waiting, .running: break
+                }
+            case .paused(_, let title, _): tell(title, "It was turned off because it failed again and again", nil, "Show")
+            }
+        }
+    }
+
+    /// In front, a short line in the window. Elsewhere, a notification of macOS.
+    private func tell(_ title: String, _ text: String, _ chat: String?, _ button: String) {
+        News.tell(title, text, chat: chat)
+        guard NSApp.isActive || LaunchOptions.usesScratch else { return }
+        if let chat, let id = shell.chats?.core?.app(chat), shell.chats?.isLookedAt(id) == true { return }
+        let name = title.count > 40 ? title.prefix(39) + "…" : title
+        shell.notify(
+            Notice(
+                text: "\(name): \(text.prefix(1).lowercased() + text.dropFirst())", kind: Self.noticeKind,
+                action: (
+                    button,
+                    { [weak shell] in if let chat { shell?.openRun(chat) } else { shell?.showRoutines() } }
+                )))
+    }
+
+    static let noticeKind = "routine"
+
+    // MARK: Tabs of a run
+
+    private static let tabsKey = "routineTabs"
+    static func rememberTabs(_ ids: [TabID]) { Preferences.save(ids.map(\.text), tabsKey) }
+
+    /// After a crash in the middle of a run its tabs are still there.
+    private func closeLeftovers() {
+        guard !hasClosedLeftovers, !shell.space.isPrivate else { return }
+        hasClosedLeftovers = true
+        let left = Preferences.load(Self.tabsKey, [String]()).compactMap(TabID.init(text:)).filter {
+            shell.store.tabs[$0]?.isPinned == false && shell.store.tabs.activeID != $0
+        }
+        if !left.isEmpty { shell.store.close(left, from: .pointer, remembers: false) }
+        Self.rememberTabs([])
+    }
+    @ObservationIgnored private var hasClosedLeftovers = false
+
+    // MARK: What the person does
+
+    private func run(_ id: String, _ body: @escaping (Engine) async throws -> Void) {
+        problem = nil
+        Task { [shell, center] in
+            defer { keep(shell, center) }
+            do {
+                let engine = try await center.open()
+                try await body(engine)
+                await read(engine)
+            } catch { problem = (id, AICenter.words(error)) }
+        }
+    }
+
+    func start(_ id: String) { run(id) { try await $0.runRoutine(id: id) } }
+    func stop(_ id: String) { run(id) { try await $0.stopRoutine(id: id) } }
+    func set(_ id: String, isOn: Bool) { run(id) { try await $0.setRoutineOn(id: id, on: isOn) } }
+    func remove(_ id: String) {
+        if chosenID == id { chosenID = nil }
+        run(id) { try await $0.removeRoutine(id: id) }
+    }
+
+    /// Saves what is in the editor.
+    /// - Returns: What is wrong with it, or nil.
+    func save(_ draft: RoutineDraft) async -> String? {
+        do {
+            let engine = try await center.open()
+            if let id = draft.routine {
+                try await engine.changeRoutine(id: id, plan: draft.plan)
+                chosenID = id
+            } else {
+                chosenID = try await engine.addRoutine(plan: draft.plan).id
+                Task { await News.ask() }
+            }
+            await read(engine)
+            return nil
+        } catch { return AICenter.words(error) }
+    }
+
+    static let empty = RoutinePlan(
+        title: "", task: "", when: .days(days: Data(1...7), at: 9 * 60), sites: [], connectors: [], mayAct: false, ai: nil,
+        minutes: 10, runsADay: 4)
+
+    /// Fills in what a sentence says. An AI reads it best. Without one, plain rules do.
+    func understand(_ sentence: String) async -> (plan: RoutinePlan, isByAI: Bool)? {
+        guard let engine = try? await center.open() else { return nil }
+        let guess = engine.guessRoutine(text: sentence)
+        guard center.mayAnswer, let answer = try? await center.answerOnce(engine.routineQuestion(text: sentence)),
+            var plan = try? engine.readRoutine(answer: answer)
+        else { return (guess, false) }
+        // An AI may forget a site that stands there plainly.
+        plan.sites += guess.sites.filter { !plan.sites.contains($0) }
+        return (plan, true)
+    }
+
+    func name(ofConnector id: String) -> String? { center.connectors[id]?.name }
+    func name(of ai: AiChoice?) -> String { (ai ?? center.defaultChoice).map(center.name(of:)) ?? "Your AI" }
+    /// The name of the AI whose plan the runs use up. A model by the person's own key or on this Mac has none.
+    func countsForPlan(_ plan: RoutinePlan) -> String? {
+        guard let ai = plan.ai ?? center.defaultChoice, ai.kind != .api else { return nil }
+        return AIModels.provider(of: ai.kind).title
+    }
+    func whenWords(_ plan: RoutinePlan) -> String {
+        let words = center.engine?.routineWords(plan: plan) ?? ""
+        // The time as this Mac writes it.
+        guard case .days(_, let at) = plan.when, let end = words.range(of: " at ", options: .backwards),
+            let time = Calendar.current.date(from: DateComponents(year: 2026, hour: Int(at) / 60, minute: Int(at) % 60))
+        else { return words }
+        return words[..<end.upperBound] + time.formatted(date: .omitted, time: .shortened)
+    }
+    func runsAWeek(_ plan: RoutinePlan) -> Int { Int(center.engine?.routineRunsAWeek(plan: plan) ?? 0) }
+    var connectors: [Connector] { center.connectors.all }
+    var sources: [AISource] { center.sources }
+    func choice(for source: AISource) -> AiChoice { center.choice(for: source) }
+    func look() async { if !center.hasLooked { await center.look() } }
+}
+
+extension RoutineInfo {
+    var isRunning: Bool { runs.contains { $0.state == .running } }
+    var isWaiting: Bool { runs.contains { $0.state == .waiting } }
+
+    /// One short line that says how it is, and changes in place.
+    func status(needsAnswer: Bool) -> String {
+        if isRunning { return needsAnswer ? "Waits for your answer" : "Running…" }
+        if isWaiting { return "Waits for another run to end" }
+        if let reason = routine.pausedBecause { return "Turned off: \(reason)" }
+        if !routine.on { return "Off" }
+        if let note { return note }
+        guard let nextAt else { return "Runs when you start it" }
+        let next = Date(timeIntervalSince1970: TimeInterval(nextAt))
+        if case .pageChange = routine.plan.when { return "Next look \(Self.words(next))" }
+        return "Next \(Self.words(next))"
+    }
+
+    static func words(_ date: Date, now: Date = .now) -> String {
+        let calendar = Calendar.current, time = date.formatted(date: .omitted, time: .shortened)
+        if date <= now.addingTimeInterval(30), date > now.addingTimeInterval(-60) { return "now" }
+        if calendar.isDate(date, inSameDayAs: now) { return "today at \(time)" }
+        if let day = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(date, inSameDayAs: day) {
+            return "tomorrow at \(time)"
+        }
+        if let day = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: day) {
+            return "yesterday at \(time)"
+        }
+        if date > now, date < now.addingTimeInterval(6 * 86400) {
+            return "\(date.formatted(.dateTime.weekday(.wide))) at \(time)"
+        }
+        return "\(date.formatted(date: .abbreviated, time: .omitted)) at \(time)"
+    }
+}
+
+extension Run {
+    var words: String {
+        switch state {
+        case .waiting: "Waits for another run to end"
+        case .running: "Running…"
+        case .done: result.isEmpty ? "Done" : Self.plain(result)
+        case .stopped: "Stopped by you"
+        case .failed(let reason): reason
+        case .interrupted: "Cut off when Selancar closed, after it had already done something. It was not run again by itself."
+        }
+    }
+
+    /// Without the signs of Markdown.
+    private static func plain(_ text: String) -> String {
+        (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+            .map { String($0.characters) } ?? text
+    }
+
+    var whyWords: String? {
+        switch why {
+        case .click: "Started by you"
+        case .time: nil
+        case .late: "Caught up"
+        case .pageChanged: "The page changed"
+        }
+    }
+
+    var start: Date { Date(timeIntervalSince1970: TimeInterval(startedAt)) }
+}
+
+extension ShellModel {
+    /// A private window forgets everything, so there is nothing to do again.
+    var hasRoutines: Bool { ai.isOn(.routines) && !space.isPrivate && center != nil }
+
+    var canMakeRoutineOfChat: Bool {
+        guard let chat, view != .start, chats?.isOfRoutine(chat.id) == false else { return false }
+        return !chat.isRunning && chats?.core?.core(chat.id) != nil
+    }
+
+    func makeRoutine(from sentence: String) {
+        guard hasRoutines, let center else { return }
+        showRoutines()
+        center.routines.draft = RoutineDraft(plan: Routines.empty, sentence: sentence)
+    }
+
+    func makeRoutineOfChat() {
+        guard hasRoutines, let center, let chat, let core = chats?.core?.core(chat.id) else { return }
+        Task {
+            guard let plan = try? await center.engine?.routineFromChat(chat: core) else { return }
+            showRoutines()
+            center.routines.draft = RoutineDraft(plan: plan)
+        }
+    }
+
+    /// What a run did, in a tab of its own. The tab in view stays as it is.
+    func openRun(_ chat: String) {
+        guard let chats, let id = chats.core?.chatOfRun(chat) else { return }
+        if notice?.kind == Routines.noticeKind { withAnimation(motion.fade) { notice = nil } }
+        (stage as? NSView)?.window?.makeKeyAndOrderFront(nil)
+        if !store.tabs.tabs.contains(where: { chats.owners[$0.id] == id }), view != .start || tab?.input.text.isEmpty == false {
+            store.openNewTab(from: .pointer)
+        }
+        openChat(id, from: .pointer)
+    }
+}

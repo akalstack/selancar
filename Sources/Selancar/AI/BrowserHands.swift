@@ -9,11 +9,16 @@ nonisolated final class CoreBrowser: Browser {
 
     init(_ hands: BrowserHands) { self.hands = hands }
 
-    func facts(chat: String, action: BrowserAction) async throws -> Facts { try await hands.facts(chat, action) }
-    func perform(chat: String, action: BrowserAction, expected: Facts) async throws -> Outcome {
-        try await hands.perform(chat, action, expected)
+    func facts(chat: String, action: BrowserAction) async throws -> Facts {
+        try await hands.whileOpen { try await $0.facts(chat, action) }
     }
-    func undo(token: String) async throws { try await hands.undo(token) }
+    func perform(chat: String, action: BrowserAction, expected: Facts) async throws -> Outcome {
+        try await hands.whileOpen { try await $0.perform(chat, action, expected) }
+    }
+    func undo(token: String) async throws { try await hands.whileOpen { try $0.undo(token) } }
+    func checkPage(routine: String, url: String) async throws -> PageLook {
+        try await hands.whileOpen { try await $0.look(at: url) }
+    }
 }
 
 /// Where one task works.
@@ -40,6 +45,8 @@ struct AgentWork {
 final class BrowserHands {
     unowned let shell: ShellModel
     private unowned let center: AICenter
+    private weak var openShell: ShellModel?
+    private weak var openCenter: AICenter?
     private var store: BrowserStore { shell.store }
     private var chats: ChatController? { shell.chats }
     let signIns = SignIns()
@@ -51,6 +58,15 @@ final class BrowserHands {
     init(shell: ShellModel, center: AICenter) {
         self.shell = shell
         self.center = center
+        openShell = shell
+        openCenter = center
+    }
+
+    /// The core may still ask after the window closed. While it is answered, the window's parts stay.
+    func whileOpen<Result>(_ body: @MainActor (BrowserHands) async throws -> Result) async throws -> Result {
+        guard let openShell, let openCenter else { throw BrowserError.NotPossible(reason: "The window was closed.") }
+        defer { withExtendedLifetime((openShell, openCenter)) {} }
+        return try await body(self)
     }
 
     // MARK: Which tabs belong to AI
@@ -108,9 +124,23 @@ final class BrowserHands {
         for tab in work.watches.keys { rest(tab) }
         Task {
             try? await Task.sleep(for: .seconds(10))
-            guard chats?.isWorking(chat) != true else { return }
+            guard openShell != nil, openCenter != nil, chats?.isWorking(chat) != true else { return }
             for tab in work.watches.keys { release(tab, of: chat) }
         }
+    }
+
+    /// A run of a routine is over, and its tabs go with it. One that the person looks at or pinned stays.
+    func closeTabs(ofRun chat: String) {
+        guard let work = works[chat] else { return }
+        let done = work.opened.filter { store.tabs[$0].map { !$0.isPinned && !$0.isApp } == true && !isShown($0) }
+        forget(chat)
+        store.close(done, from: .pointer, remembers: false)
+        Routines.rememberTabs(works.values.flatMap(\.opened))
+    }
+
+    /// In view, also when the window is not.
+    private func isShown(_ tab: TabID) -> Bool {
+        tab == store.tabs.activeID || store.tabs.split(of: store.tabs.activeID)?.panes.contains(tab) == true
     }
 
     func forget(_ chat: String) {
@@ -308,6 +338,8 @@ final class BrowserHands {
     // MARK: Doing
 
     func perform(_ chat: String, _ action: BrowserAction, _ expected: Facts) async throws -> Outcome {
+        // The first step of a run may come before the first word about it.
+        await chats?.core?.meet(chat)
         defer { chats?.showPlace(of: chat) }
         switch action {
         case .scroll(let tab, _), .goBack(let tab), .click(let tab, _), .typeText(let tab, _, _, _), .fillIn(let tab, _),
@@ -533,6 +565,7 @@ final class BrowserHands {
         }
         chats?.attach(tab, toCore: chat)
         store.models[tab]?.isPanelOpen = true
+        if chats?.isRunOfRoutine(chat) == true { Routines.rememberTabs(works.values.flatMap(\.opened)) }
         if let group = works[chat]?.group, store.tabs[group: group] != nil {
             store.arrange { $0.add([tab], to: group) }
         } else {

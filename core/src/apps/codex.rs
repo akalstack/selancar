@@ -155,7 +155,8 @@ impl Backend for Codex {
         if self.run.is_none() {
             let mut connection = Connection::open(&self.launch.program, &[], self.launch.login.as_deref(), &self.launch.folder).await?;
             let browsing = lock(&work.chat.shared.settings).browsing_on;
-            let tools = tools::tools(ToolSet { browsing, connectors: !work.chat.connectors().is_empty(), ..ToolSet::ALL });
+            let tools =
+                tools::tools(ToolSet { browsing, connectors: !work.chat.connectors().is_empty(), routines: work.chat.may_make_routines(), ..ToolSet::ALL });
             let id = connection.start_thread(thread(&self.launch.folder, &input.system, input.ai.model.as_deref(), input.ai.fast, &tools)).await?;
             text = with_history(work, &text, 60_000);
             self.run = Some((connection, id));

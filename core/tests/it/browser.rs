@@ -14,6 +14,8 @@ pub struct Page {
     pub parts: Vec<PagePart>,
     /// A press on this element makes the page itself go to an address.
     pub leads: BTreeMap<u64, String>,
+    /// Where a look at it ends up, such as a sign-in.
+    pub moved_to: Option<String>,
 }
 
 pub fn page(title: &str, parts: Vec<PagePart>) -> Page {
@@ -56,6 +58,11 @@ pub struct Pretend {
 }
 
 impl Pretend {
+    /// The same pages, for a Selancar that was started again.
+    pub fn with(before: &Self) -> Self {
+        Self { state: before.state.clone(), engine: OnceLock::new() }
+    }
+
     pub fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap()
     }
@@ -224,6 +231,14 @@ impl Browser for Pretend {
             _ => {}
         }
         Ok(out)
+    }
+
+    async fn check_page(&self, _routine: String, url: String) -> Result<PageLook, BrowserError> {
+        let mut state = self.state();
+        state.log.push(format!("look {url}"));
+        let page = state.pages.get(&url).cloned().ok_or(BrowserError::CouldNotLoad { reason: "it is gone".into() })?;
+        let lines: Vec<String> = page.parts.iter().filter_map(|p| if let PagePart::Text { text } = p { Some(text.clone()) } else { None }).collect();
+        Ok(PageLook { url: page.moved_to.unwrap_or(url), text: lines.join("\n") })
     }
 
     async fn undo(&self, token: String) -> Result<(), BrowserError> {

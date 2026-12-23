@@ -206,6 +206,9 @@ fn nobody() -> Result<Arc<crate::broker::ChatState>, Problem> {
         async fn undo(&self, _: String) -> Result<(), crate::actions::BrowserError> {
             Err(crate::actions::BrowserError::TabIsClosed)
         }
+        async fn check_page(&self, _: String, _: String) -> Result<crate::actions::PageLook, crate::actions::BrowserError> {
+            Err(crate::actions::BrowserError::TabIsClosed)
+        }
     }
     struct NoKeys;
     impl crate::engine::KeyStorage for NoKeys {
@@ -222,7 +225,10 @@ fn nobody() -> Result<Arc<crate::broker::ChatState>, Problem> {
     let _ = std::fs::remove_dir_all(folder);
     let (events, _) = tokio::sync::mpsc::unbounded_channel();
     let connectors = crate::connectors::Hub::new(Arc::new(NoKeys), &store);
-    let shared = crate::broker::Shared { browser: Arc::new(NoBrowser), store, settings: Mutex::default(), events, connectors };
+    let (news, _) = tokio::sync::mpsc::unbounded_channel();
+    let clock = Arc::new(crate::routines::time::SystemClock::default());
+    let routines = crate::routines::Routines::open(store.routines_file(), clock, Default::default(), news);
+    let shared = crate::broker::Shared { browser: Arc::new(NoBrowser), store, settings: Mutex::default(), events, connectors, routines };
     let record = crate::store::Record {
         id: "check".into(),
         title: String::new(),
@@ -235,6 +241,7 @@ fn nobody() -> Result<Arc<crate::broker::ChatState>, Problem> {
         summary: None,
         undo: Default::default(),
         connectors: vec![],
+        routine: None,
     };
     let chat = crate::broker::ChatState::new(Arc::new(shared), record);
     chat.deleted.store(true, std::sync::atomic::Ordering::SeqCst);

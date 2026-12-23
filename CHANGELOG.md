@@ -5,12 +5,15 @@
 Stage 4B: a better chat input, connectors and routines.
 
 - Drag tabs, links, text and files anywhere into the chat. The input says what letting go does, and Escape cancels
+- Escape while a tab is dragged also goes back to the page and chat that were in view
+- Closing a window or turning AI off right after a question no longer ends the app
 - Favorite models stand first in the list of AIs, and a click on a card shows what is in it
 - A message that was not sent comes back after a restart, with its cards and its chat
 - A saved prompt stays on its sites also when it is tried again after a restart
 - The Tidy button is there with tabs on top, too
 - Connectors: add an MCP server, by command or web address, and choose which chat may use it. Every AI gets the same tools through the same cards. Looking things up may run by itself, everything else asks
 - App actions and saved prompts can be saved as a small text file and shared. You read the words and sites of one before it is added, and it never brings a permission
+- Routines: AI does a task again when you click it, at set times, or when a page changes. Each has its own sites, connectors and limits, works in its own group of tabs behind your back, and keeps its past runs on a page of its own. Buying, sending, posting and deleting always wait for you
 
 Stage 3A: toward the public beta.
 
