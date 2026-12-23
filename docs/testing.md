@@ -21,7 +21,7 @@
 | `ai` | Chats, approvals, routines, connectors, several windows and profiles, pages that give orders | The real window, WebKit, the core, and a pretend AI |
 | `core` | The AI core: the gate, hostile pages, AI apps, connectors, routines. Its style and lint too | Rust, with a pretend browser and a pretend model |
 | `engine` | Loading, typing, tabs, crashes | A built app, only by name |
-| `updates` | A test app that updates itself, also with a wrong signature | A built app, only by name |
+| `updates` | A test app that updates itself, also with a wrong signature and with routines that go on after quitting. Only from the login session, such as Terminal | A built app, only by name |
 
 `make test-all` runs all but the last two, with the style, the layers and the scripts. Tests of the installed AI apps are in `core`, and are skipped where an app is not installed.
 

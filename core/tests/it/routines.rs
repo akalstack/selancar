@@ -368,7 +368,14 @@ async fn two_work_at_once_and_the_others_wait_in_line() {
     days.world.service.will([Say::Silent, Say::Silent]);
     days.wall.show("2026-12-23T09:00");
     days.world.engine.look_at_clock(None);
-    tokio::time::sleep(Duration::from_millis(400)).await;
+    for _ in 0..200 {
+        if days.world.service.seen().len() >= 2 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    // Time for a third to begin, if it did not wait.
+    tokio::time::sleep(Duration::from_millis(200)).await;
     let all = days.world.engine.routines().await.unwrap();
     let open: Vec<_> = all.iter().filter(|r| r.runs.iter().any(|r| r.state.is_open())).map(|r| r.routine.id.clone()).collect();
     assert_eq!(open.len(), 2);
@@ -376,9 +383,13 @@ async fn two_work_at_once_and_the_others_wait_in_line() {
     for id in open {
         days.world.engine.stop_routine(id).await.unwrap();
     }
-    days.settle().await;
-    tokio::time::sleep(Duration::from_millis(200)).await;
-    days.settle().await;
+    for _ in 0..200 {
+        let all = days.world.engine.routines().await.unwrap();
+        if all.iter().filter(|r| r.runs.iter().any(|r| r.state == RunState::Done)).count() == 2 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
     let all = days.world.engine.routines().await.unwrap();
     assert!(all.iter().all(|r| r.runs.len() == 1));
     assert_eq!(all.iter().filter(|r| r.runs[0].state == RunState::Done).count(), 2);
