@@ -69,9 +69,11 @@ Decided on 2026-12-23. The person chooses it during setup, and nothing is chosen
 - People who used Selancar before keep DuckDuckGo, which was built in until now.
 
 ### New tab
-- The logo, a short greeting, one large centered input with **Add tabs** and the choice of AI, up to three suggestions, and pinned Apps. No news, ads or lists of recent items; recent chats are in the chat history and the command bar.
+- The logo, one large centered input with **Add tabs** and the choice of AI, up to three suggestions, and pinned Apps. No news, ads or lists of recent items; recent chats are in the chat history and the command bar.
 - **Quiet glow:** a soft blue light under the input. It grows a little with focus and typing, and moves down with the input when a message is sent. Chosen by the owner on 2026-12-22.
-- **Greeting:** the logo font (Plus Jakarta Sans, medium) in two tones: a quiet grey-blue "Good evening." and a brighter "Where to?", white to light blue in the dark theme and navy to blue in the light theme. Setup titles use the same font. Buttons, tabs, menus and chat text stay in the Mac's system font. The font ships inside the app with its license. Chosen by the owner on 2026-12-22.
+- **No greeting.** "Good evening. Where to?" was removed by the owner on 2026-12-23. The page starts with the logo, a little larger than before and close above the input, and the two sit as one group slightly above the middle. The text inside the input says what can be typed.
+- **Below the input:** the row of sites first, then the suggestions, with clear space between them. With neither, nothing takes their place.
+- **Font:** titles in setup use the logo's font (Plus Jakarta Sans, medium). Buttons, tabs, menus and chat text stay in the Mac's system font. The font ships inside the app with its license.
 - Ready to type at once. The animation never delays typing.
 - **Suggestions** are made on the Mac with simple rules, from open tabs and recent chats. Nothing is sent to AI until one is chosen. With AI chat off, there are no AI suggestions.
 - The light is still when the window is not in front, on battery saving and with Reduce Motion.
@@ -81,7 +83,7 @@ Decided on 2026-12-23. The person chooses it during setup, and nothing is chosen
 - A quiet **Customize** button in the corner opens a panel on the right. Every change shows at once on the real new tab behind it, with **Undo** and **Back to the Original**.
 - **Background:** the quiet glow (default), plain, one of a small set of calm backgrounds made for Selancar, or the person's own picture.
 - **An own picture** is copied into the profile and stays on this Mac. It can be moved and made larger to fit. Selancar darkens or lightens it just enough, so text always keeps its contrast, and offers a theme in its colors.
-- **Parts:** logo, greeting, suggestions and the row of sites can each be shown or hidden. The greeting can use the person's name or their own words. The input always stays.
+- **Parts:** logo, suggestions and the row of sites can each be shown or hidden. The input always stays.
 - **Sites:** the pinned Apps, sites chosen by hand, or the ones visited most. Add, rename, sort by dragging and remove.
 - Each profile has its own. A private window always has its own plain look.
 - Still no news and no ads, and nothing is loaded from the internet for it. Ready within 100 ms with every background.
@@ -1095,6 +1097,7 @@ Starts after Stage 4H, and before new surfaces are added in Stage 4I where possi
 ### Stage 4P: Themes and your own new tab
 Starts after Stage 4H, which makes the light theme softer.
 
+- The new tab without its greeting, arranged again around the logo and the input. This comes first
 - Ready themes and the theme from an own color, for each profile
 - **Customize** on the new tab, with backgrounds, an own picture, parts and sites
 
