@@ -999,6 +999,23 @@ Selancar gives the AI a small set of browser actions through a private local con
 - **Limits of this protection:** a hostile page may still mislead the AI, and Selancar may not recognise every important button. When it is unsure, it asks.
 - **Model quality:** Claude Code and Codex should handle browsing best. Small local models may only be reliable for reading and simple navigation, so we test and label them.
 
+### Sites that check for bots
+Approved by the owner on 2026-12-23. AI uses the person's own browser, and Selancar neither hides that nor fights a site's checks. No promise is made that sites never notice.
+
+- **Real clicks and typing:** with Chromium, AI's clicks, keys and scrolling go through the browser's normal input. Sites that ignore a script's clicks then work. The checks before a step stay the same: the gate, the blocked password and card fields, and nothing lying over the target.
+- **A sensible pace:** AI loads only a few pages of one site at a time, and leaves a short moment between steps on it. When a site says "too many requests", AI waits as long as it asks, tells the person, and does not keep trying. Several tasks on one site share this limit.
+- **A CAPTCHA belongs to the person.** AI stops on that page, and the chat shows **Your turn**: "This site wants to know that you are a person." The page with the CAPTCHA is one click away.
+  - AI goes on by itself once it is solved. **Skip this site** and **Stop** are there too.
+  - Selancar's own code recognises the usual CAPTCHAs and blocks AI from clicking or typing in them, also a single checkbox, in every mode, in macros, in routines and for other AI apps. No solving service is built in.
+  - Checks that pass by themselves, without a question, need nothing.
+  - In the background the view does not jump: the AI button says **Needs you**. A routine waits, and says in its result what it could not do.
+  - Only this page waits. AI may go on with other parts of the task.
+- **A page only claiming to be a CAPTCHA** gets no special trust. Downloads still ask, and AI never follows steps such as pasting a command.
+- **When a site says no to AI,** such as a page that turns AI agents away, AI stops there, says so and offers to open it for the person. It does not look for a way around.
+- **No disguise:** no made-up browser name, no false details about the Mac, no borrowed internet addresses, and no pretended human mouse shakes.
+
+**Others, checked on 2026-12-23:** Claude in Chrome stops and asks the person, in its own documentation. Browser Use solves CAPTCHAs by itself, on by default. BrowserOS neo has a solver in its code. For Dia, Opera Neon, Comet, Gemini in Chrome and Aside no clear statement by their makers was found.
+
 ### Chat can operate Selancar
 
 As in Ramu, the chat has tools for the browser itself, not only for web pages. The person can say "close the tabs I haven't used this week" or "move my tabs to the top".
@@ -1176,6 +1193,15 @@ Starts after Stage 4H, which makes the light theme softer.
 - The rest of "The input" and all of "Send now, or when done"
 
 **Pass when:** 500 lines typed or pasted stay inside the box in every size of window and panel, Return never sends while an input method composes, everything works with the keyboard alone and with VoiceOver, and with each AI a message sent now is read during the same task while waiting ones go out once each, in order, also after a restart, and never after Stop.
+
+### Stage 4R: Real clicks, and sites that check for bots
+Needs the Chromium version from Stage 4L and **Your turn** from Stage 4D.
+
+- AI's clicks, keys and scrolling through Chromium's own input, which the bridge already has but AI does not use yet
+- The pace for each site, and what happens at "too many requests"
+- CAPTCHAs handed to the person and back, and sites that turn AI away
+
+**Pass when:** on test pages that ignore a script's clicks, AI clicks, types, chooses and scrolls, also in a hidden tab and in frames from other sites, no important step slips past the gate, the usual CAPTCHAs are recognised on their makers' test pages, AI cannot press or type in one in any mode, solving it lets the task go on without another click, and two tasks on one site stay within its pace.
 
 ### Stage 4I: Peek, small windows, translation, video and draft preview
 - The five features as in section 2, each with its motion from section 4
