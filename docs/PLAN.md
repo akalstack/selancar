@@ -29,6 +29,7 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 - Private windows, and separate profiles for work and personal use
 - Session restore after a quit or crash
 - Site permissions for camera, microphone, location and notifications
+- Calls with a choice of camera, microphone and speaker, sharing the screen, PDF, protected video where the service allows it, warnings for dangerous sites, and developer tools (details below)
 - Passwords from Selancar itself, Apple Passwords or an extension such as Bitwarden (details below)
 - Peek, small windows for links from other apps, page translation and floating video (details below)
 - Media controls for music, video and calls in other tabs (details below)
@@ -171,6 +172,52 @@ Decided on 2026-12-23. Music, a video or a call in another tab can be controlled
 - **The Mac's own controls:** the media keys, headphones and Control Center control the same thing.
 - **Private windows** show it only in their own window, and keep the name out of the Mac's own controls. Tabs AI opened are muted and never appear in it.
 - **Look:** the position is one slim plain bar in the text color, without a knob or a wave. It grows a little when the pointer is on it. A soft glow takes its color from the cover, kept weak enough that text stays easy to read. Everything else follows the sidebar.
+
+### Ready for everyday sites
+Decided on 2026-12-23. A call, a film, a form or a PDF has to work on the first try, as in Chrome. Chromium has most of this already, so the work is to turn it on, connect it and give it Selancar's look.
+
+**Camera, microphone and speaker**
+- The question of a site shows the camera's picture and the microphone's level before **Allow**, with a choice of device. Nothing goes to the site until then.
+- While a site uses one, its tab and the address bar show a small mark. A click shows which camera, microphone and speaker it uses, changes them during the call, and turns them off for this site.
+- The choice is kept for each site. When headphones are unplugged, it goes back to the Mac's own choice and says so. Settings has the usual choice for all sites.
+- When macOS itself blocks one, Selancar says so and opens the right page of System Settings.
+
+**Sharing the screen**
+- A site can only ask. The person chooses a tab, a window or a whole screen from small live pictures, with or without the sound. Nothing is chosen beforehand.
+- While sharing, a quiet mark with **Stop** stays in sight, also in other tabs. Private windows, passwords and approval cards are never offered as a tab to share by themselves.
+- AI can never start sharing or answer this question.
+
+**Video and sound**
+- H.264 and AAC, which most sites and calls need, and HEVC where the Mac can play it. The Mac's own decoder comes first, because it saves battery.
+- **Protected video**, such as Netflix: Google decides who may use Widevine, and has refused small open source browsers before. So the first way is Apple's own protection, which is part of macOS. When a site needs it, Selancar offers **Play with Apple's engine**, and that tab goes on there, in the same place. The choice is kept for the site.
+  - It says beforehand that the site may ask to sign in once more, and that extensions do not work in that tab.
+  - Services decide themselves which browsers they accept. A service is only named as working after it has really played. Selancar never works around protection.
+  - Asking Google for Widevine runs beside it, once the owner agrees.
+
+**PDF**
+- Opens in the tab with Chromium's own viewer, in Selancar's look: pages, contents, search, zoom, turn, fill in forms, print, save, and present over the whole screen.
+- **Ask AI** works on it as on a page. An answer names the page of the PDF, and a click goes there. Marked text can be asked about. A scan without text says so, and is read as a picture if the chosen AI can do that.
+- It stays a page for reading. Changing the text of a PDF is not part of it.
+
+**Safety**
+- A warning over the whole page before a known dangerous site or download. The list is compared on this Mac, and full addresses are not sent. AI cannot go past the warning.
+- A secure connection is tried first everywhere. A page without one, or with a broken certificate, says in plain words what that means.
+
+**Forms and text**
+- Addresses, phone and email are offered in forms, after a choice, and saved only after a yes. Payment cards come after that: with Touch ID each time, never the code on the back, and never for AI.
+- Spelling in web pages with the Mac's own dictionaries. Text size for each site, and a smallest text size for all.
+
+**Signing in and devices**
+- Security keys, and passkeys of this Mac where Apple allows it. Sites can ask for USB, Bluetooth and other devices, always with a choice of one device and never by AI.
+- The Mac's own proxy, VPN and company certificates are used. Secure DNS can be chosen.
+
+**For people who build sites:** Chromium's developer tools, in the tab or in their own window, and the page's source.
+
+**When something goes wrong**
+- A page that crashed or hangs offers **Reload** or **Close** and never takes the window with it. A list shows which tabs use the most memory and power, inside Settings and the command bar.
+- **Share** in the Mac's own share menu, a picture of a page or a part of it, and **Make Selancar the default browser**.
+
+**Later:** sites as their own apps in the Dock, and playing on a TV.
 
 ### Switching profiles
 Decided on 2026-12-23. Work and personal use stay apart, and going from one to the other takes one move. This replaces the earlier choice of one window for each profile.
@@ -456,6 +503,31 @@ Changed by the owner on 2026-12-23: it was fixed above the input for a short tim
 
 - A page that loads keeps its own sign at the site's icon. The two never show at the same symbol.
 - Work shorter than half a second shows no sign. With Reduce Motion the arc and the light stand still, and the words say it.
+
+### Code, charts and diagrams in answers
+Decided on 2026-12-23. All of it is drawn by Selancar itself, without a web page inside the chat and without loading anything.
+
+**Code**
+- Colors for the usual languages, made from the theme and calm rather than a rainbow. Each keeps a contrast of at least 4.5:1, light and dark.
+- The name of the language and a copy button on top. Long lines scroll inside the box or can be wrapped. Past about 25 lines the box is folded, with **Show all**.
+- Changes to code show added and removed lines with a sign as well as a color.
+- Colors come with each finished line while AI writes. A line never changes its height or place because of them. An unknown language stays plain.
+
+**Diagrams**
+- AI draws one when it explains better than text, or when asked: steps, who talks to whom, a timeline, a structure, states, or how data hangs together. It writes the common Mermaid text, which every AI knows, also small local ones, and Selancar draws it.
+- **In Selancar's look:** the font and colors of the theme, round soft boxes, thin lines, one accent for what matters, and enough room. Never the usual look of Mermaid.
+- While AI writes, its place shows one quiet line, **Drawing a diagram**. The finished one fades in at its full size. Nothing is drawn half.
+- **Click to open it large:** move and zoom, copy or save as a picture, SVG or PDF, and see its text. "Make the second step red" or "add the payment" changes the same diagram, and Undo goes back.
+- Too wide for the side panel means it is made to fit as long as its text is readable, and otherwise moves sideways inside its place.
+- If it cannot be drawn, AI tries once more by itself. After that its text is shown as code.
+
+**Charts**
+- Lines, bars, parts of a whole and points, for numbers AI has read or worked out. Pointing at one shows its value, **Show as table** has all of them, and the source is linked. One chart has one scale, and never a third dimension.
+
+**Formulas** are set as in a book, and copy as text.
+
+- **Safe:** a diagram or chart is a picture of text. It runs nothing, loads nothing, and its links work like every link in an answer. Limits for size and number keep the chat fast.
+- **For everyone:** VoiceOver reads a short description and the parts in their order. Color is never the only difference.
 
 ### Cards in the chat
 Decided on 2026-12-23. Some things are easier to see than to read. There are two kinds of cards, and they never mix.
@@ -891,7 +963,8 @@ Decided on 2026-12-23 for version 1. Work and personal use stay apart for AI as 
 - Intel Macs
 - Routines that run while the computer is off
 - Selancar Sync, our own encrypted sync between devices
-- Netflix-style protected video (Widevine)
+- Widevine, Google's protection for video, if Google agrees. Until then Apple's own is used, see **Ready for everyday sites**
+- Sites as their own apps in the Dock, and playing on a TV
 - Phone app that connects to the desktop browser (Stage 5)
 
 ## 3. Architecture
@@ -1360,6 +1433,14 @@ Starts after Stage 4S, together with the floating video of Stage 4I, because bot
 
 **Pass when:** music, a video, a live stream, a call and two at once work on test pages, also with a site that supports only some buttons, going back to the tab always removes the player, nothing under the pointer moves when it opens, the media keys and Control Center agree with the player, a private window's name never appears outside it, it works by keyboard and VoiceOver and with Reduce Motion, and a closed player costs no measurable work.
 
+### Stage 4X: Ready for everyday sites
+Comes in two halves. What needs a new build of Chromium goes into the same build as Stage 4S. The rest follows after Stage 4V.
+
+- **With Stage 4S:** H.264 and AAC, HEVC through the Mac, the choice of devices, sharing the screen, the PDF viewer, developer tools, spelling and security keys
+- **After Stage 4V:** Selancar's own look for all of them, protected video with Apple's engine, dangerous sites and connections, addresses and cards in forms, devices, crashed pages, and what uses the most memory
+
+**Pass when:** on local test pages a call changes its camera, microphone and speaker while it runs and survives unplugging them; a site gets no picture, sound or screen before the yes; H.264, AAC and HEVC play with the Mac's decoder; protected test video plays in an Apple tab and going back works; a PDF of 500 pages scrolls smoothly and AI's answer goes to the right page; Google's test pages for dangerous sites are stopped; a crashed page leaves the rest alone; AI cannot answer any of these questions in any mode; and a list says for each everyday service whether it was really tried.
+
 ### Stage 4R: Real clicks, and sites that check for bots
 Needs the Chromium version from Stage 4L and **Your turn** from Stage 4D.
 
@@ -1380,6 +1461,13 @@ Comes before Stage 4J, which waits for Chromium.
 - The buy card, then the ready result cards, then A2UI with Selancar's own parts
 
 **Pass when:** hostile shops cannot get a yes for another total, shop, address or item than the card showed, no result card can approve anything or be mistaken for an approval card in tests, broken or huge A2UI messages fall back to text without slowing the chat, and every AI, also a small local model, can show at least the ready cards.
+
+### Stage 4Y: Code, charts and diagrams in answers
+Needs nothing from Chromium. Comes right after the command window (Stage 4T).
+
+- Colors, name and folding for code, then diagrams, then charts and formulas
+
+**Pass when:** the usual diagrams of five different AIs, also a small local one, are drawn or fall back to their text; labels never overlap or get cut in English, Indonesian, Arabic and Japanese, light and dark, narrow and wide; text keeps a contrast of 4.5:1; a finished line of code never moves while the answer is written; hostile or huge input neither runs, loads nor slows anything; and each can be used by keyboard and VoiceOver.
 
 ### Stage 4L: Passwords and extensions
 Needs the Chromium version. Comes before Stage 4J.
@@ -1554,11 +1642,11 @@ A change that makes a target worse is fixed or removed before release.
 | Extensions expect Chrome's own window | Some buttons or popups may fail | Keep Chromium's tab and extension systems; test in Stage 0B |
 | Web pages can try to trick the AI | It could take a wrong action | Permission levels, approvals and hostile-page tests before each release |
 | Security updates never end | An old browser is unsafe | Keep patches small; automate updates before the public beta |
-| H.264 and AAC are patented | Extra licensing questions for public downloads | Check before the beta |
+| H.264 and AAC are patented | Extra licensing questions for public downloads | Built in for development now. For H.264 the first 100,000 copies are listed as free; AAC and HEVC have their own rules. The licenses are settled before the first public download |
 | Limited disk space here | Both Chromium builds may not fit at once | About 107 GB is free on the external drive, so Stage 0B builds one architecture at a time |
 | This Mac has 16 GB of memory | Full builds take hours and slow the Mac down | Build overnight; consider a separate build machine before the beta |
 | Intel Macs are being phased out | Fewer users and harder testing | Deferred. Shared code stays free of parts that only work on Apple silicon |
-| Protected video needs Google's approval | Some streaming services will not work | Leave out of version 1 and say so clearly |
+| Protected video needs Google's approval | Some streaming services will not work | Use Apple's own protection in a tab with Apple's engine, ask Google beside it, and say clearly which services were really tried |
 
 ## 9. What we need
 

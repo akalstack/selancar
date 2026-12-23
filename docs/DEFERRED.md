@@ -142,6 +142,15 @@ What was built, decided and measured is in [the findings](stage-4h-findings.md).
 - [ ] Waits for Chromium's bridge: muting a page, **Open Link in Work** in the menu of a link, and "Always open this site in" for a clicked link. All three work with WebKit. In the version with Chromium, typed addresses, tabs and links from other apps already follow the rule
 - [ ] Look at the live picture of a task's page in the version with Chromium
 
+## Stage 4X
+Checked on the web on 2026-12-23, without legal advice.
+
+- [ ] **Decide whether to ask Google for Widevine.** It needs a contract with Google, and Google refused an open source browser in 2019. Until then protected video uses Apple's own protection
+- [ ] **Try your own streaming services in an Apple tab**, such as Netflix. On 2026-12-23 Apple's protection could be started outside Safari on this Mac, but no service was tried. That needs your subscription
+- [ ] **Patent licenses before the first public download.** Via LA lists H.264 as free for the first 100,000 copies and 0.20 dollars for each one after that. AAC and HEVC have their own rules, still to be read. Have the lawyer look at it
+- [ ] **A key and terms for Google's list of dangerous sites.** The key belongs to whoever publishes the app. Check whether its free terms fit an app with a paid plan. Development goes on with Google's test pages
+- [ ] A real call with your own camera, microphone and headphones, such as Google Meet, and sharing the screen once. macOS asks for permission first
+
 ## Tests
 How they work is in [testing.md](testing.md).
 
