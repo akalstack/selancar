@@ -306,6 +306,9 @@ The website's icon always stays, so tabs are easy to recognise. A small mark sit
 | AI is done with it | None. It is a normal tab again |
 
 - **Group:** tabs opened by AI sit together under the task's short name, such as "Compare laptops". A folded group shows the most important mark of its tabs: needs an answer, then working, then paused.
+- **Folded in the background,** decided on 2026-12-23. A background task takes one line, such as "Compare laptops · 6 tabs", with its mark. It opens with a click or when the person watches the AI, and folds again when they stop watching. A group the person opened or folded by hand stays that way. With tabs on top it is one folded group there too.
+- **Preview on hover:** resting the pointer on that line shows a small live picture of the page AI is using, with its pointer and the current step. A click on the picture starts watching. It takes no keyboard focus, never wakes a sleeping tab, and does no work while hidden. Keyboard and VoiceOver users get the current step as text.
+- **Muted:** tabs opened by AI start without sound, with the usual muted mark. The sound comes on when the person turns it on, or takes over the tab. Tabs the person opened keep their sound when AI uses them.
 - **In the page:** while AI controls the page in view, a thin blue line surrounds it, next to the "Watching AI" text. Both are drawn by Selancar outside the page, so a website cannot fake or hide them.
 - **The person's own tab** gets the same mark while AI uses it, so it is always clear which tabs AI is touching.
 - **Reading only:** tabs shared with a chat are listed in the chat, not marked in the sidebar.
@@ -854,11 +857,12 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 
 **Pass when:** Claude Code in a terminal finishes a task in Selancar with the same cards, a program that was not connected gets nothing, hostile pages cannot use this way in, and no covered field can be read in a replay.
 
-### Stage 4H: Tasks on the new tab, and a softer light theme
+### Stage 4H: Tasks on the new tab, calmer AI tabs, and a softer light theme
 - The row of tasks that need an answer, are working or have just finished
+- AI's tabs: folded in the background, a live preview on hover, and muted from the start
 - The sidebar edge and the address bar in the light theme
 
-**Pass when:** the row is right with no task, one and ten tasks, also with several windows and profiles, the input never moves because of it, and pictures before and after show a softer light theme with text still at 4.5:1 and Increase Contrast still clear.
+**Pass when:** the row is right with no task, one and ten tasks, also with several windows and profiles, the input never moves because of it, a background task with ten tabs takes one line, its preview adds no measurable load while hidden, no tab opened by AI makes a sound by itself, and pictures before and after show a softer light theme with text still at 4.5:1 and Increase Contrast still clear.
 
 ### Stage 5: Phone app
 Starts after version 1.0 for Mac.
