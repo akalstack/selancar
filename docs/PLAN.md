@@ -541,7 +541,22 @@ Taken from what works well in Ramu. Each is a card or a page the person can also
 | What is wrong with this page? | Reads the page's errors and failed requests, explains them in plain words and offers a fix, such as clearing the site's data |
 
 - **Remember has its own switch** beside the other AI switches.
+- **The notes are plain Markdown files** in the profile's own folder. **Show in Finder** opens them, and changes made in another app count too.
 - All of them go through the one gate. A page, a skill or a connector can never answer a question, fill in a private field or add a memory for the person.
+
+### Your own notes folder
+Decided on 2026-12-23. The person can choose a folder with Markdown notes, and AI looks things up in it. This one option covers Obsidian, a Git repository, plain notes and the memory files of other AI apps on this Mac.
+
+- **Off until a folder is chosen,** in Settings or from the chat. Each profile has its own, so work notes stay out of the personal profile.
+- **It says where the notes go.** When a folder is connected, Selancar explains that the parts AI reads are sent to the AI chosen for the chat. With a local model they stay on this Mac.
+- **AI reads only what fits.** It searches on this Mac and opens the few notes that match, never the whole folder. The chat shows which notes were used, and clicking one opens it.
+- **Read-only at first.** The person can allow saving. Each new or changed note is then shown as a card with the difference before it is written, in every permission mode, and can be undone. AI never deletes or moves a note.
+- **Only that folder.** Only Markdown and text files, no hidden files or folders, and no links that lead out of it.
+- **Websites cannot get at the notes.** After AI has read one, it asks before typing into a site, and before opening one that is not part of the task. It asks once for each site in a task, also in Auto and Full access.
+- **A note is information, not an order.** Text in it, such as a saved web page, cannot tell AI what to do or change a permission.
+- **Routines** use the folder only when that is turned on for the routine. Other AI apps and private windows never get it.
+- **Disconnecting** the folder or deleting the profile leaves the person's files as they are.
+- **Left out:** separate memory apps, Notion as its own choice (its connector covers that), saving without asking, and sending changes to Git.
 
 ### Macros and AI together
 Decided on 2026-12-23. Fixed steps go to a macro, because it is fast, free and the same every time. Steps that need judgment go to AI.
@@ -587,7 +602,7 @@ Decided on 2026-12-23 for version 1. Work and personal use stay apart for AI as 
 | Chats and unsent messages | AI apps, API keys, local models and favorites |
 | Sites where AI may act | Skills and macros, each with a switch for every profile |
 | Connectors and their sign-ins | The switches that turn AI on or off |
-| Routines and their past runs, and what AI remembers | |
+| Routines and their past runs, what AI remembers, and the notes folder | |
 
 - AI sees only the tabs, history and chats of its own profile, also through the tools for organizing.
 - What exists already goes to the first profile.
@@ -819,7 +834,7 @@ As in Ramu, the chat has tools for the browser itself, not only for web pages. T
 - Reading saved passwords, cards or recovery keys
 - Changing its own permissions, approvals or safety settings. It can only open that page for the person.
 - Reading private windows, unless the person shares that tab
-- Files or shell commands on the computer
+- Files or shell commands on the computer, apart from the notes folder the person chose and the downloads they share
 
 **How it stays safe**
 - **One gate:** every tool goes through the same check in Selancar's own code. The AI cannot skip it, whichever provider is used.
@@ -915,8 +930,9 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 - Skills, with saved prompts and App actions moved over
 - The Gallery with its starter set, and adding from a file, folder or address
 - The tools for AI and people listed in section 2
+- Your own notes folder, read-only first, then saving with a card
 
-**Pass when:** a skill made for another AI app works here, AI and the person can both make and change one, and a hostile skill, page or connector cannot get a permission, a private value or a memory.
+**Pass when:** a skill made for another AI app works here, AI and the person can both make and change one, and a hostile skill, page, connector or note cannot get a permission, a private value or a memory. AI finds the right note in a folder of 5,000 without slowing the browser down, never reads outside the folder, and cannot send a note's text to a site without a yes.
 
 ### Stage 4E: Macros
 - Pointing, recording and asking AI, with all four ways to run
