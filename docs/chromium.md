@@ -28,6 +28,8 @@ Check the result with `APP=build/chromium-arm64/Selancar.app scripts/check-engin
 
 **While you work, run only the parts your change touches:** add `--parts input,crash`. The parts are `loading` (always runs), `history`, `data`, `failures`, `input`, `resizing`, `windows`, `control`, `actions`, `crash`, `hidden`, `sleeping`, `tabs`, `extensions` and `blocker`. The Swift tests have the same with `make test ONLY=RoutineTests`. Run everything once at the end, and after a move to a newer Chromium.
 
+**`SKIPPED` means a check could not look.** Four checks look at the real window. macOS shows the layers that Chromium's GPU process draws only to programs with permission to record the screen, and a terminal or a background service may not have it. Give it that permission, or run `--parts loading,crash,hidden,tabs --in-process-gpu` as well: the layers are then in our own process, and all four can look.
+
 **Keep a Mac with 16 GB free for a full build.** On 2026-12-23 one ran with six compilers beside tests and other builds. macOS ran out of memory, its window system stopped twice for lack of an answer, and that ended the login with all open apps. The build was probably a large part of it.
 
 The scripts run at low priority and watch both disks and the memory. They look at swap, not at how busy the Mac is. When space runs low they pause, and they stop before a disk is full. `logs/machine.log` in `CHROMIUM_ROOT` has one line a minute.

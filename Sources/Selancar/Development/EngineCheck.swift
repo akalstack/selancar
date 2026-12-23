@@ -27,6 +27,7 @@ final class EngineCheck {
     private let output: URL
     let pages: URL
     private var report: Report
+    private var skipped = 0
 
     static func start(shell: ShellModel, window: BrowserWindow, output: URL, pages: URL) {
         let check = EngineCheck(shell: shell, window: window, output: output, pages: pages)
@@ -606,6 +607,14 @@ final class EngineCheck {
         fflush(stdout)
     }
 
+    /// A check that cannot be made here. It counts neither as passed nor as failed.
+    func skip(_ name: String, _ reason: String) {
+        report.notes["not checked: \(name)"] = reason
+        skipped += 1
+        print("SKIPPED ", name, "(\(reason))")
+        fflush(stdout)
+    }
+
     private func measure(_ name: String, since start: Double) {
         report.milliseconds[name] = (CACurrentMediaTime() - start) * 1000
     }
@@ -659,7 +668,8 @@ final class EngineCheck {
 
     private func save() {
         let failed = report.checks.count { !$0.isFine }
-        print("\(report.checks.count - failed) of \(report.checks.count) checks passed")
+        let rest = skipped > 0 ? ", \(skipped) not checked" : ""
+        print("\(report.checks.count - failed) of \(report.checks.count) checks passed\(rest)")
         fflush(stdout)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

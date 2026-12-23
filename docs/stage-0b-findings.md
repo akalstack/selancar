@@ -47,7 +47,7 @@ This Mac has 16 GB, less than the 20 GB for one link alone. An official build he
 
 **Measured:** movements of the window are as smooth with Chromium as with WebKit, also while six real sites load.
 
-**Measured:** the same with Chromium 160 after the update below: all 89 checks pass.
+**Measured:** the same with Chromium 160 after the update below: all 89 checks pass. That was with permission to record the screen. In a run after a restart of the Mac, without it, 85 passed. The other four look at the real window, where macOS then leaves out what Chromium's GPU process draws. A small program without Chromium shows the same. With the GPU inside our own process these four pass too, and the check now says when it could not look.
 
 **Intel is not done.** The build ran for about an hour without an error and got through about a third of its steps, then the owner put it off. So nothing is known yet about how the Intel app runs under Rosetta.
 
