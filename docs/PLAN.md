@@ -190,10 +190,11 @@ Decided on 2026-12-23. A call, a film, a form or a PDF has to work on the first 
 
 **Video and sound**
 - H.264 and AAC, which most sites and calls need, and HEVC where the Mac can play it. The Mac's own decoder comes first, because it saves battery.
-- **Protected video**, such as Netflix: Google decides who may use Widevine, and has refused small open source browsers before. So the first way is Apple's own protection, which is part of macOS. When a site needs it, Selancar offers **Play with Apple's engine**, and that tab goes on there, in the same place. The choice is kept for the site.
-  - It says beforehand that the site may ask to sign in once more, and that extensions do not work in that tab.
-  - Services decide themselves which browsers they accept. A service is only named as working after it has really played. Selancar never works around protection.
-  - Asking Google for Widevine runs beside it, once the owner agrees.
+- **Protected video**, such as Netflix, looked at again on 2026-12-23:
+  - **The real solution is Widevine with a signature.** Google sends browser makers to its partner labs. One of them, castLabs, checks a browser built on Chromium and then lets it sign its own builds. The open source browser Helium did this and has had Netflix, Spotify and others on the Mac since 2026-12-10. Selancar goes the same way once the owner agrees to the contract and its price, which is not public.
+  - **Off until it is wanted.** Widevine is not part of the download, because it is not open source. When a site needs it, Selancar asks once to install it, and then asks for each site. Settings can remove it completely.
+  - **Until then, Apple's own protection,** which is part of macOS and needs no contract. Selancar offers **Play with Apple's engine**, and that tab goes on there, in the same place. The choice is kept for the site. It says beforehand that the site may ask to sign in once more, and that extensions do not work in that tab. It will not work everywhere: users of Orion, which is built on the same engine, report that Disney+ plays and Netflix often does not.
+  - A service is only named as working after it has really played. Selancar never copies Widevine out of Chrome and never works around protection.
 
 **PDF**
 - Opens in the tab with Chromium's own viewer, in Selancar's look: pages, contents, search, zoom, turn, fill in forms, print, save, and present over the whole screen.
@@ -974,7 +975,7 @@ Decided on 2026-12-23 for version 1. Work and personal use stay apart for AI as 
 - Intel Macs
 - Routines that run while the computer is off
 - Selancar Sync, our own encrypted sync between devices
-- Widevine, Google's protection for video, if Google agrees. Until then Apple's own is used, see **Ready for everyday sites**
+- Widevine, Google's protection for video, unless the check by castLabs is done in time. Until then Apple's own is used, see **Ready for everyday sites**
 - Sites as their own apps in the Dock, and playing on a TV
 - Phone app that connects to the desktop browser (Stage 5)
 
@@ -1657,7 +1658,7 @@ A change that makes a target worse is fixed or removed before release.
 | Limited disk space here | Both Chromium builds may not fit at once | About 107 GB is free on the external drive, so Stage 0B builds one architecture at a time |
 | This Mac has 16 GB of memory | Full builds take hours and slow the Mac down | Build overnight; consider a separate build machine before the beta |
 | Intel Macs are being phased out | Fewer users and harder testing | Deferred. Shared code stays free of parts that only work on Apple silicon |
-| Protected video needs Google's approval | Some streaming services will not work | Use Apple's own protection in a tab with Apple's engine, ask Google beside it, and say clearly which services were really tried |
+| Protected video needs Google's approval | Some streaming services will not work | Get Selancar checked by castLabs, a partner of Google, as Helium did. Until then use Apple's own protection in a tab with Apple's engine, and say clearly which services were really tried |
 
 ## 9. What we need
 
