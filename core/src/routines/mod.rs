@@ -334,6 +334,8 @@ pub struct Routines {
     /// What changed on a page, for a run that is about to start.
     pub extras: Mutex<HashMap<String, String>>,
     pub quitting: std::sync::atomic::AtomicBool,
+    /// How often what is due was looked for: begun and finished. Only so that a test knows when it was done.
+    pub looks: (std::sync::atomic::AtomicUsize, std::sync::atomic::AtomicUsize),
 }
 
 impl Routines {
@@ -358,6 +360,7 @@ impl Routines {
             looking: Mutex::default(),
             extras: Mutex::default(),
             quitting: Default::default(),
+            looks: Default::default(),
         }
     }
 

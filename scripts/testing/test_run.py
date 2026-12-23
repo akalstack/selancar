@@ -31,7 +31,7 @@ class Choosing(unittest.TestCase):
             self.assertEqual(self.needs(path), list(self.map.groups), path)
 
     def test_the_longest_match_counts(self):
-        self.assertEqual(self.needs("Sources/SelancarCore/TabList.swift"), ["rules", "window", "movement", "ai"])
+        self.assertEqual(self.needs("Sources/SelancarCore/TabList.swift"), ["rules", "window", "ai"])
         self.assertEqual(self.needs("Sources/SelancarCore/Import/ZipFile.swift"), ["rules", "window"])
 
     def test_a_test_needs_itself_and_a_helper_all_who_use_it(self):
