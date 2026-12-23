@@ -49,7 +49,7 @@ extension BrowserHands {
                     shell.space.downloads.list.all.map {
                         Found(title: $0.name, key: $0.source?.absoluteString ?? $0.name, detail: $0.detail)
                     }))
-        case .installExtension: throw BrowserError.NotPossible(reason: "Selancar has no extensions yet.")
+        case .installExtension: throw BrowserError.NotPossible(reason: "Only the person can add extensions.")
         case .remove: throw BrowserError.NotPossible(reason: "Selancar cannot remove this yet.")
         case .show(let target): return try show(target, in: shell)
         case .showTab(let tab): return try showTab(tab)
@@ -70,7 +70,7 @@ extension BrowserHands {
 
     /// Every tab in the windows of this profile. Which of them AI may read is decided by the gate, so all count as signed in here.
     private func findTabs(_ query: String) -> [TabFacts] {
-        let tabs = host.visible.flatMap { $0.store.tabs.all }.filter { $0.url != nil }
+        let tabs = host.visible.flatMap { $0.store.tabs.all }.filter { $0.url != nil && Self.isForAI($0.url) }
         let words = query.lowercased().split(separator: " ")
         let fitting = tabs.filter { tab in
             let text = "\(tab.title) \(tab.url?.absoluteString ?? "")".lowercased()

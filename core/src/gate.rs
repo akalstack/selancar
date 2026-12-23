@@ -443,6 +443,9 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
             if !gate.can_see(tab) {
                 needs.push(Need::Never("This tab is not part of the chat. The person can add it with @.".into()));
             }
+            if !site::is_for_ai(&tab.url) {
+                needs.push(Need::Never("Pages of extensions and of the browser are only for the person.".into()));
+            }
             let site = site::site_of_text(&tab.url).unwrap_or_default();
             if tab.signed_in && !site.is_empty() && !gate.memory.shared_tabs.contains(&tab.id) && level != Level::Navigate {
                 needs.push(Need::SignedIn(site.clone()));
@@ -541,7 +544,11 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
             Some(_) => needs.push(Need::AfterPage),
         },
         A::SavePrompt { .. } => needs.push(Need::Review),
-        A::Remove { .. } | A::InstallExtension { .. } => {
+        // They can read passwords and every page, so an AI that was tricked must not even ask.
+        A::InstallExtension { .. } | A::Remove { kind: RemoveKind::Extensions, .. } => {
+            needs.push(Need::Never("Only the person can add, change or remove extensions. You can show them the page with the show tool.".into()));
+        }
+        A::Remove { .. } => {
             if facts.changes.is_empty() {
                 needs.push(Need::Never("Selancar could not list what would change, so it does nothing.".into()));
             }

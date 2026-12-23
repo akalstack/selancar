@@ -454,8 +454,8 @@ fn safety_settings_are_never_available() {
 }
 
 #[test]
-fn removing_and_installing_always_ask_and_show_what_changes() {
-    let actions = [A::Remove { kind: RemoveKind::History, ids: vec!["1".into()] }, A::InstallExtension { id: "x".into() }];
+fn removing_always_asks_and_shows_what_changes() {
+    let actions = [A::Remove { kind: RemoveKind::History, ids: vec!["1".into()] }, A::Remove { kind: RemoveKind::Bookmarks, ids: vec!["1".into()] }];
     for g in [gate(Mode::AskBeforeActing), gate(Mode::Auto), full(&["shop.com"])] {
         for action in &actions {
             assert!(denied(&verdict(&g, action, &Facts::default())), "nothing listed");
@@ -495,6 +495,32 @@ fn some_things_are_never_available() {
         }
         let file = ElementFacts { role: ElementRole::FileField, input_type: "file".into(), ..field("File") };
         assert!(denied(&verdict(&g, &typing("/etc/passwd", false), &on("https://shop.com", file))));
+    }
+}
+
+#[test]
+fn extensions_and_their_pages_are_only_for_the_person() {
+    let vault = "chrome-extension://nngceckbapebfimnlniiiahkandclblb/popup/index.html";
+    for g in [gate(Mode::AskBeforeActing), gate(Mode::Auto), full(&["shop.com", vault, "nngceckbapebfimnlniiiahkandclblb"])] {
+        for url in [
+            vault,
+            "CHROME-EXTENSION://x/",
+            "webkit-extension://x/",
+            "blob:chrome-extension://x/1",
+            "view-source:chrome-extension://x/",
+            "chrome://password-manager/passwords",
+            "devtools://x/",
+        ] {
+            assert!(denied(&verdict(&g, &open(url), &Facts::default())), "{url}");
+            let facts = Facts { tab: Some(tab(url)), elements: vec![button("Fill")], ..Default::default() };
+            for action in [A::ReadPage { tab: "t".into() }, A::TakePicture { tab: "t".into() }, click(), typing("x", false)] {
+                assert!(denied(&verdict(&g, &action, &facts)), "{action:?} on {url}");
+            }
+        }
+        let facts = Facts { changes: vec!["Vault".into()], ..Default::default() };
+        for action in [A::InstallExtension { id: "x".into() }, A::Remove { kind: RemoveKind::Extensions, ids: vec!["x".into()] }] {
+            assert!(denied(&verdict(&g, &action, &facts)), "{action:?}");
+        }
     }
 }
 

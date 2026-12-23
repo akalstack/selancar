@@ -292,7 +292,22 @@ final class BrowserHands {
         guard let page = model.page?.engine as? any PageActions & PageEngine else {
             throw BrowserError.NotPossible(reason: "This page is not loaded.")
         }
+        // The gate says no before. This holds when a tab goes there in between.
+        guard Self.isForAI(page.documentURL ?? page.state.url) else {
+            throw BrowserError.NotPossible(reason: "Pages of extensions and of the browser are only for the person.")
+        }
         return page
+    }
+
+    /// Extensions, among them the ones that keep passwords, and the browser's own pages are not.
+    static func isForAI(_ url: URL?) -> Bool {
+        guard var text = url?.absoluteString.lowercased() else { return true }
+        // These carry the address of the page they came from.
+        while let wrapped = ["blob:", "filesystem:", "view-source:"].first(where: text.hasPrefix) {
+            text.removeFirst(wrapped.count)
+        }
+        guard let scheme = text.split(separator: ":").first else { return true }
+        return !scheme.hasSuffix("extension") && !scheme.hasPrefix("chrome") && scheme != "devtools"
     }
 
     private func id(_ text: String) throws -> TabID {

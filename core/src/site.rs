@@ -50,6 +50,17 @@ pub fn site_of(url: &Url) -> String {
     if url.scheme() == "https" { format!("{host}{port}") } else { format!("{}://{host}{port}", url.scheme()) }
 }
 
+/// Extensions, among them the ones that keep passwords, and the browser's own pages are only for the person.
+pub fn is_for_ai(url: &str) -> bool {
+    let mut url = url.trim().to_ascii_lowercase();
+    // These carry the address of the page they came from.
+    while let Some(inner) = ["blob:", "filesystem:", "view-source:"].iter().find_map(|w| url.strip_prefix(w)).map(str::to_owned) {
+        url = inner;
+    }
+    let scheme = url.split(':').next().unwrap_or_default();
+    !(scheme.ends_with("extension") || scheme.starts_with("chrome") || scheme == "devtools")
+}
+
 pub fn site_of_text(url: &str) -> Option<String> {
     Url::parse(url).ok().filter(|u| u.host().is_some()).map(|u| site_of(&u))
 }

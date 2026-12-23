@@ -137,11 +137,29 @@ enum PageScript {
 
           const isSecret = e => {
             const type = (e.type || '').toLowerCase(), hint = (e.getAttribute('autocomplete') || '').toLowerCase();
+            // The person had it filled in, also a name. It stays theirs when the page changes it.
+            if (e.matches(':autofill')) fromVault.add(e);
+            if (fromVault.has(e)) return true;
             return type === 'password' || known.get(e) && passwords.has(e) || /password|cc-|one-time-code/.test(hint) ||
               /passw|pwd|passcode|card.?num|cvc|cvv|\bpin\b|\botp\b|security.?code/i.test([e.name, e.id].join(' '));
           };
           // A field that was once a password stays one, also when "show password" changed its kind.
           const passwords = new WeakSet();
+          const fromVault = new WeakSet();
+
+          /// Every field, also in the parts a page builds itself and in frames of the same site.
+          const allFields = (root = document) => [...root.querySelectorAll('*')].flatMap(e => {
+            if (e.matches('input, textarea')) return [e];
+            let inside = e.shadowRoot;
+            try { inside = inside || e.contentDocument; } catch {}
+            return inside ? allFields(inside) : [];
+          });
+
+          /// Takes out what was filled in, for text the page wrote itself.
+          const withoutSecrets = () => {
+            const secrets = allFields().filter(isSecret).map(e => e.value.trim()).filter(v => v.length > 5);
+            return text => typeof text !== 'string' ? text : secrets.reduce((all, v) => all.split(v).join('•••'), text);
+          };
 
           const valueOf = e => {
             if (e.type === 'password') passwords.add(e);
@@ -270,13 +288,25 @@ enum PageScript {
               try { inside = node.contentDocument; } catch {}
               if (inside && inside.body) { walk(inside.body); flush(); return; }
               let host = '';
-              try { host = new URL(node.src).host; } catch {}
+              try {
+                const place = new URL(node.src);
+                // What an extension shows here is between it and the person.
+                if (!/^https?:$/.test(place.protocol)) return;
+                host = place.host;
+              } catch {}
               if (host) parts.push({ text: `(Here is a part from ${host} that cannot be read.)` });
             };
             if (document.body) walk(document.body);
             flush();
             if (isFull) parts.push({ text: '(The page is longer. The rest was left out.)' });
-            return { url: location.href, title: document.title, parts, signsIn: signsIn() };
+            // A page may write out what was filled in.
+            const hidden = withoutSecrets();
+            for (const part of parts) {
+              if (part.text) part.text = hidden(part.text);
+              if (part.value) part.value = hidden(part.value);
+              if (part.facts) part.facts.context = hidden(part.facts.context);
+            }
+            return { url: location.href, title: hidden(document.title), parts, signsIn: signsIn() };
           };
 
           /// Whether the page's own store looks like someone signed in. Only names are looked at.
@@ -295,7 +325,11 @@ enum PageScript {
             if (typeof a !== 'object' || typeof b !== 'object') return a === b;
             return [...new Set([...Object.keys(a), ...Object.keys(b)])].every(key => same(a[key], b[key]));
           };
-          const report = ids => ({ url: location.href, title: document.title, signsIn: signsIn(), elements: ids.map(id => factsOf(element(id))) });
+          const report = ids => {
+            const hidden = withoutSecrets();
+            const elements = ids.map(id => factsOf(element(id))).map(e => ({ ...e, context: hidden(e.context) }));
+            return { url: location.href, title: hidden(document.title), signsIn: signsIn(), elements };
+          };
 
           /// Compares and acts in one go, so nothing can change in between.
           const act = async (ids, expected, action) => {
@@ -446,14 +480,14 @@ enum PageScript {
               const node = walker.currentNode, parent = node.parentElement;
               const at = node.data.toLowerCase().indexOf(wanted);
               if (at < 0 || !parent || skipped.has(parent.tagName) || !isShown(parent) || !hasBox(parent)) continue;
-              found.push(clean((parent.closest('p, li, td, h1, h2, h3, h4, div') || parent).innerText, 160));
+              found.push((parent.closest('p, li, td, h1, h2, h3, h4, div') || parent).innerText);
               if (!first) { first = document.createRange(); first.setStart(node, at); first.setEnd(node, at + wanted.length); }
             }
             if (!first) return { count: 0, near: [], box: null };
             first.startContainer.parentElement.scrollIntoView({ block: 'center', behavior: isCalm ? 'instant' : 'smooth' });
             await rest(() => first.getBoundingClientRect().top);
             const box = first.getBoundingClientRect();
-            return { count: found.length, near: found.slice(0, 5), box: [box.left, box.top, box.width, box.height] };
+            return { count: found.length, near: found.slice(0, 5).map(withoutSecrets()).map(t => clean(t, 160)), box: [box.left, box.top, box.width, box.height] };
           };
 
           const settle = (quiet, limit) => new Promise(done => {
@@ -469,7 +503,7 @@ enum PageScript {
           let covers = [];
           const cover = () => {
             uncover();
-            for (const e of document.querySelectorAll('input, textarea')) {
+            for (const e of allFields()) {
               if (e.type === 'password') passwords.add(e);
               if (!isSecret(e) || !e.value) continue;
               covers.push([e, e.getAttribute('style')]);

@@ -153,17 +153,11 @@ pub fn tools(set: ToolSet) -> Vec<Tool> {
         (
             (false, true, false),
             "remove",
-            "Removes bookmarks, history, a site's data or extensions. The person is always asked.",
+            "Removes bookmarks, history or a site's data. The person is always asked.",
             object(
-                json!({"what": {"type": "string", "enum": ["bookmarks", "history", "site_data", "extensions"]}, "keys": {"type": "array", "items": {"type": "string"}}}),
+                json!({"what": {"type": "string", "enum": ["bookmarks", "history", "site_data"]}, "keys": {"type": "array", "items": {"type": "string"}}}),
                 &["what", "keys"],
             ),
-        ),
-        (
-            (false, true, false),
-            "install_extension",
-            "Installs an extension by its store id. The person is always asked.",
-            object(json!({"id": text("The id.")}), &["id"]),
         ),
         (
             (false, true, false),
@@ -449,7 +443,7 @@ pub fn parse(name: &str, args: &Value, numbers: &Numbers) -> Result<Request, Str
                 "history" => RemoveKind::History,
                 "site_data" => RemoveKind::SiteData,
                 "extensions" => RemoveKind::Extensions,
-                _ => return Err("\"what\" must be bookmarks, history, site_data or extensions.".into()),
+                _ => return Err("\"what\" must be bookmarks, history or site_data.".into()),
             };
             let ids = list("keys")?.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect();
             BrowserAction::Remove { kind, ids }

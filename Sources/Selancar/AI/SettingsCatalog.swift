@@ -70,6 +70,10 @@ struct SettingsCatalog {
                 isProtected: true, get: { "only the person" }))
         items.append(
             Item(
+                key: "extensions", title: "Extensions", words: "add-ons plugins chrome web store install", place: .extensions,
+                values: [], isProtected: true, get: { "only the person" }))
+        items.append(
+            Item(
                 key: "ai", title: "AI, its permissions and allowed sites",
                 words: "assistant model permission mode approval sites",
                 place: .ai, values: [], isProtected: true, get: { "only the person" }))
