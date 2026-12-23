@@ -296,6 +296,25 @@ struct SidebarLayoutTests {
         }
     }
 
+    @Test(arguments: SidebarSide.allCases, [true, false])
+    func `the edges that change a width are in the middle of the gaps`(side: SidebarSide, panel: Bool) {
+        for (tabs, view) in [(TabLayout.vertical, TabPlace.View.page), (.vertical, .chat), (.horizontal, .page)] {
+            let layout = ShellLayout(
+                window: window, tabs: tabs, isSidebarOpen: tabs == .vertical, side: side, isAssistantOpen: panel, view: view)
+            if tabs == .vertical {
+                let ends = side == .left ? (layout.sidebar.maxX, layout.card.minX) : (layout.card.maxX, layout.sidebar.minX)
+                // A page beside the panel ends before it, so the panel is the neighbor on that side.
+                let isPanelBetween = side == .right && panel && view == .page
+                #expect(layout.sidebarEdge.midX == (isPanelBetween ? layout.sidebar.minX - 4 : (ends.0 + ends.1) / 2))
+                #expect(layout.sidebarEdge.midY == layout.card.midY)
+            }
+            if panel, view == .page {
+                #expect(layout.panelEdge.midX == (layout.page.maxX + layout.assistantPanel.minX) / 2)
+                #expect(layout.panelEdge.midY == layout.page.midY)
+            }
+        }
+    }
+
     @Test(arguments: SidebarSide.allCases) func `sliding out over the page moves nothing else`(side: SidebarSide) {
         let hidden = ShellLayout(window: window, isSidebarOpen: false, side: side, isAssistantOpen: true)
         var out = hidden

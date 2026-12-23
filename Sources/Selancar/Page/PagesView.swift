@@ -8,7 +8,7 @@ final class PagesView: NSView {
     private let shell: ShellModel
     /// Made when they are needed, and used again for other tabs.
     private var hosts: [PageHostView]
-    private var dividers: [DividerView] = []
+    private(set) var dividers: [DividerView] = []
     private let landing = SurfaceView(fill: Theme.accent.opacity(0.16), radius: Theme.pageRadius)
     /// The pages as they are shown now, also while something is held over them.
     private(set) var split: SplitLayout?
@@ -189,18 +189,17 @@ struct SplitPreview: Equatable {
 // MARK: - Line
 
 /// Drags the line between two pages. A double click makes them equal.
-private final class DividerView: NSView {
+final class DividerView: NSView {
     private let shell: ShellModel
     var divider: SplitLayout.Divider = .column(0) {
         didSet { if divider.isVertical != oldValue.isVertical { window?.invalidateCursorRects(for: self) } }
     }
-    private let line = SurfaceView(fill: Theme.accent.opacity(0.8), radius: 1.5)
+    let line = ResizeHandle()
     private var grip: CGFloat = 0
 
     init(shell: ShellModel) {
         self.shell = shell
         super.init(frame: .zero)
-        line.alphaValue = 0
         addSubview(line)
         addTrackingArea(
             NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
@@ -221,11 +220,7 @@ private final class DividerView: NSView {
 
     override func layout() {
         super.layout()
-        let length: CGFloat = min(44, max(bounds.width, bounds.height) * 0.4)
-        line.frame =
-            divider.isVertical
-            ? CGRect(x: bounds.midX - 1.5, y: bounds.midY - length / 2, width: 3, height: length)
-            : CGRect(x: bounds.midX - length / 2, y: bounds.midY - 1.5, width: length, height: 3)
+        line.center(in: bounds, isVertical: divider.isVertical)
     }
 
     override func setFrameSize(_ newSize: NSSize) {

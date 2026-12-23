@@ -75,12 +75,34 @@ final class PeekWatch: NSResponder {
     }
 }
 
+/// The small line in the middle of a gap that can be dragged. The same one between all parts of the window.
+final class ResizeHandle: SurfaceView {
+    static let length: CGFloat = 44
+    /// An even width, so it is exactly in the middle of a gap of 8 points on every screen.
+    static let width: CGFloat = 4
+
+    init() {
+        super.init(fill: Theme.accent.opacity(0.8), radius: Self.width / 2)
+        alphaValue = 0
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    /// - Parameter gap: What can be seen between the two parts, and not the area that takes the mouse.
+    func center(in gap: CGRect, isVertical: Bool) {
+        let long = min(Self.length, (max(gap.width, gap.height) * 0.4 / 2).rounded() * 2)
+        let size = isVertical ? CGSize(width: Self.width, height: long) : CGSize(width: long, height: Self.width)
+        frame = CGRect(
+            origin: CGPoint(x: (gap.midX - size.width / 2).rounded(), y: (gap.midY - size.height / 2).rounded()), size: size)
+    }
+}
+
 /// Changes the width of the sidebar or of the AI panel. A double click brings back the usual one.
 final class SurfaceEdge: NSView {
     enum Surface { case sidebar, panel }
     private let surface: Surface
     private let shell: ShellModel
-    private let line = SurfaceView(fill: Theme.accent.opacity(0.8), radius: 1.5)
+    let line = ResizeHandle()
     private var grip: CGFloat = 0
     private var isDragging = false
 
@@ -88,7 +110,6 @@ final class SurfaceEdge: NSView {
         self.surface = surface
         self.shell = shell
         super.init(frame: .zero)
-        line.alphaValue = 0
         addSubview(line)
         addTrackingArea(
             NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
@@ -106,7 +127,8 @@ final class SurfaceEdge: NSView {
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
-        line.frame = CGRect(x: bounds.midX - 1.5, y: bounds.midY - 26, width: 3, height: 44)
+        // It takes the mouse on both sides of the gap alike, so their middle is the same.
+        line.center(in: bounds, isVertical: true)
     }
 
     override func accessibilityValue() -> Any? {

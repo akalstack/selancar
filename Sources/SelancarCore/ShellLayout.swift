@@ -147,12 +147,14 @@ public struct ShellLayout: Equatable, Sendable {
         return shown
     }
 
-    /// The edge of the sidebar that changes its width.
-    public var sidebarEdge: CGRect {
+    /// The empty space between the sidebar and what is beside it, as high as that is.
+    public var sidebarGap: CGRect {
         CGRect(
-            x: side == .left ? sidebar.maxX - 3 : sidebar.minX - Self.margin + 1, y: Self.toolbarHeight, width: Self.margin + 2,
-            height: max(0, window.height - Self.toolbarHeight))
+            x: side == .left ? sidebar.maxX : sidebar.minX - Self.margin, y: card.minY, width: Self.margin, height: card.height)
     }
+
+    /// The edge of the sidebar that changes its width: the gap, and a little of both sides so it is easy to hit.
+    public var sidebarEdge: CGRect { sidebarGap.insetBy(dx: -1, dy: 0) }
 
     /// How wide the sidebar is when its edge is dragged to `x`.
     public func sidebarWidth(draggedTo x: CGFloat) -> CGFloat {
@@ -326,12 +328,13 @@ public struct ShellLayout: Equatable, Sendable {
         )
     }
 
-    /// The edge of the panel that changes its width.
-    public var panelEdge: CGRect {
-        CGRect(
-            x: assistantPanel.minX - Self.margin + 1, y: top + Self.toolbarHeight, width: Self.margin - 2,
-            height: max(0, window.height - top - Self.toolbarHeight))
+    /// The empty space between the panel and the page, as high as the page.
+    public var panelGap: CGRect {
+        CGRect(x: assistantPanel.minX - Self.margin, y: card.minY, width: Self.margin, height: card.height)
     }
+
+    /// The edge of the panel that changes its width. Not wider than the gap, or it would lie over the page's scroll bar.
+    public var panelEdge: CGRect { panelGap }
 
     /// How wide the panel is when its edge is dragged to `x`.
     public func assistantWidth(draggedTo x: CGFloat) -> CGFloat {

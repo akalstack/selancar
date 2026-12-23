@@ -155,6 +155,48 @@ extension AppTests {
             #expect(ids.allSatisfy { store.tabs[$0] != nil } && store.tabs.groups.first?.name == "Work")
         }
 
+        @Test(arguments: [2, 3, 4]) func `the handle between pages is in the middle of the gap`(count: Int) async throws {
+            let ids = open(count)
+            window.setContentSize(CGSize(width: 1500, height: 900))
+            shell.openSideBySide(ids, from: .keyboard)
+            await window.rest()
+            let split = try #require(stage.pages.split), frames = Array(split.frames(in: stage.layout.page).values)
+            let shown = stage.pages.dividers.filter { !$0.isHidden }
+            #expect(shown.count == (count == 4 ? 3 : count - 1))
+            for divider in shown {
+                let handle = divider.line.convert(divider.line.bounds, to: stage.pages)
+                // From the handle to the nearest page on both sides.
+                func gaps(_ low: (CGRect) -> CGFloat, _ high: (CGRect) -> CGFloat) -> (CGFloat, CGFloat) {
+                    (
+                        low(handle) - (frames.map(high).filter { $0 <= low(handle) }.max() ?? 0),
+                        (frames.map(low).filter { $0 >= high(handle) }.min() ?? 0) - high(handle)
+                    )
+                }
+                let space = divider.divider.isVertical ? gaps(\.minX, \.maxX) : gaps(\.minY, \.maxY)
+                #expect(space.0 == space.1 && space.0 > 0, "\(space)")
+                let along = divider.divider.isVertical ? handle.midY - divider.frame.midY : handle.midX - divider.frame.midX
+                #expect(abs(along) <= 0.5)
+            }
+        }
+
+        @Test(arguments: SidebarSide.allCases) func `the handles of the sidebar and the panel are in the middle`(
+            side: SidebarSide
+        )
+            async throws
+        {
+            shell.ai.set(.all)
+            _ = open(1)
+            shell.look.set(side)
+            defer { shell.look.set(.left) }
+            shell.toggleAssistant(from: .keyboard)
+            await window.rest()
+            let layout = stage.layout
+            for (edge, gap) in [(stage.sidebarEdge, layout.sidebarGap), (try #require(stage.panelEdge), layout.panelGap)] {
+                let handle = edge.line.convert(edge.line.bounds, to: stage)
+                #expect(handle.midX == gap.midX && abs(handle.midY - layout.page.midY) <= 0.5)
+            }
+        }
+
         @Test func `the tab list works with the keyboard alone`() {
             let ids = open(4)
             shell.perform(.focusTabs, from: .keyboard)

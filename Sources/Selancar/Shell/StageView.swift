@@ -15,7 +15,7 @@ final class StageView: NSView, ShellStage {
     private let dragArea = WindowDragView()
     let backstage = NSView()
     let sidebar: NSView
-    private let sidebarEdge: SurfaceEdge
+    let sidebarEdge: SurfaceEdge
     let tabs: TabListView
     private let sidebarButton: NSView
     private let navigation: HostView<AnyView>
@@ -40,7 +40,7 @@ final class StageView: NSView, ShellStage {
     private(set) var assistantButton: NSView?
     private(set) var list: TaskListSurface?
     private(set) var picture: LivePicture?
-    private var panelEdge: SurfaceEdge?
+    private(set) var panelEdge: SurfaceEdge?
     /// Under a panel that lies over the page.
     private let panelShadow = PanelShadow(fill: Theme.panel, border: Theme.hairline, radius: Theme.sidebarRadius)
     /// The page that was in view before this one.
@@ -259,10 +259,10 @@ final class StageView: NSView, ShellStage {
         makeOrRemoveChat(spring)
 
         panelEdge?.isHidden = !layout.hasPanel
-        panelEdge?.fill(layout.panelEdge)
+        panelEdge?.move(to: layout.panelEdge, with: spring)
         sidebar.isHidden = false
         sidebarEdge.isHidden = !layout.isSidebarShown
-        sidebarEdge.fill(layout.sidebarEdge)
+        sidebarEdge.move(to: layout.sidebarEdge, with: spring)
         sidebar.move(to: layout.sidebar, with: spring)
         tabs.move(to: layout.tabArea(contentWidth: tabContentWidth), with: spring)
         sidebarButton.move(to: Self.reach(layout.sidebarButton), with: spring)

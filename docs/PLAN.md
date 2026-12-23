@@ -203,6 +203,7 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 | Language | The same as macOS (default), English or Bahasa Indonesia. More come later |
 
 - Switching layouts keeps every tab, group and pin, and takes effect at once: tabs glide from the sidebar to the top and back.
+- The handle between two parts is the same everywhere (sidebar, AI panel, pages side by side or above each other), and stands exactly in the middle of the gap that can be seen, in both directions.
 **Tabs on top**, designed again on 2026-12-23 with Safari as a reference, not as a copy
 
 - **Order:** the row with the window buttons, back, forward, the address bar and the AI button is on top. The tabs are below it, right above the page. So the toolbar is in the same place as with tabs in the sidebar, and changing the layout moves only the tabs.
