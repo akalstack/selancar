@@ -57,11 +57,16 @@ extension NSWindow {
         var known = WorkCount.sum, since = ContinuousClock.now
         while ContinuousClock.now - since < quiet {
             try? await Task.sleep(for: .milliseconds(20))
-            if WorkCount.sum != known || contentView?.layer.map(Self.isMoving) == true {
+            if WorkCount.sum != known || contentView?.layer.map(Self.isMoving) == true || contentView.map(Self.isBehind) == true {
                 (known, since) = (WorkCount.sum, .now)
             }
             if ContinuousClock.now > end { return _ = Issue.record("The window does not come to rest", sourceLocation: place) }
         }
+    }
+
+    /// Something out of sight is still to be caught up with.
+    private static func isBehind(_ view: NSView) -> Bool {
+        (view as? any CatchesUp)?.isBehind == true || view.subviews.contains(where: isBehind)
     }
 
     private static func isMoving(_ layer: CALayer) -> Bool {

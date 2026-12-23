@@ -334,7 +334,7 @@ extension AppTests {
 
         /// Whatever opens gives the keyboard back to where it was.
         @Test func `the keyboard comes back after a panel closes`() async {
-            func settle() async { try? await Task.sleep(for: .milliseconds(200)) }
+            func settle() async { await window.rest() }
             var focus: NSResponder? { window.firstResponder }
             window.makeKeyAndOrderFront(nil)
             shell.store.openNewTab(from: .keyboard)
