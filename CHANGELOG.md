@@ -11,6 +11,12 @@ Stage 4H: your pages on the left, AI on the right.
 - Drag a tab onto a task to let AI read it. Every drag also has a menu item and a way with the keyboard
 - The AI panel can be made wider and narrower, and in a narrow window it lies over the page
 
+Stage 4L: passwords and extensions, in the version with Chromium.
+
+- Selancar saves passwords, updates them, and offers them under the field. Only on the exact site they were saved for, over https, and never in a field nobody can see
+- Settings > Passwords: look them up with Touch ID, add, change and delete them, and import them from Chrome or a file. Importing again asks which one to keep when two differ
+- Profiles, private windows and several windows run on Chromium too. Before, only the first profile did
+
 Stage 4C: AI in every window and for each profile.
 
 - AI works in several windows at the same time. A tab that moves to another window keeps its chat and its running work, and **Move AI Here** is gone

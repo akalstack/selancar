@@ -139,6 +139,12 @@ public protocol PageEngineDelegate: AnyObject {
     func pageDidActivate(_ page: any PageEngine)
     /// An extension moved or pinned this page. The index counts all tabs, pinned ones first.
     func page(_ page: any PageEngine, didMoveTo index: Int, isPinned: Bool)
+    func page(_ page: any PageEngine, _ event: PasswordEvent)
+}
+
+extension PageEngineDelegate {
+    /// A page without a tab has nobody to ask.
+    public func page(_ page: any PageEngine, _ event: PasswordEvent) {}
 }
 
 /// A file on its way.
@@ -174,6 +180,8 @@ public protocol BrowserEngine: AnyObject {
     var delegate: (any BrowserEngineDelegate)? { get set }
     /// Nil when the engine has no extensions.
     var extensions: (any ExtensionEngine)? { get }
+    /// Nil when the engine cannot keep any.
+    var passwords: (any PasswordEngine)? { get }
 
     func makePage() -> any PageEngine
     /// Deletes what sites keep: cookies, storage and files.
@@ -181,10 +189,19 @@ public protocol BrowserEngine: AnyObject {
     func clearData(since time: Date?) async
     /// - Parameter site: Such as "example.com", with all of its parts.
     func clearData(ofSite site: String) async
-    /// The shell's tabs in order, told after every change. Extensions see the same order.
-    func arrange(_ pages: [any PageEngine], pinnedCount: Int, active: (any PageEngine)?)
-    /// The window that shows the pages.
+    /// The tabs of a window in order, told after every change. Extensions see the same order.
+    func arrange(_ pages: [any PageEngine], pinnedCount: Int, active: (any PageEngine)?, in window: NSWindow)
+    /// This window shows pages, and is the one in front now.
     func attach(to window: NSWindow)
+    /// The window is closing. Its pages are closed already.
+    func detach(from window: NSWindow)
+    /// An engine for another profile, whose data lies in a folder with this name. Nil when the engine cannot tell profiles
+    /// apart.
+    func sibling(folder: String) -> (any BrowserEngine)?
+    /// For the private windows of this profile. What sites keep there is gone with the last of them.
+    func privateSibling() -> (any BrowserEngine)?
+    /// Deletes everything of the profile. It cannot be used any more.
+    func deleteProfile() async
     /// The engine unloads tabs that were not used for long by itself, and `sleep` keeps their page. Otherwise the shell
     /// decides, and ends the page.
     var hasMemorySaver: Bool { get }
@@ -202,8 +219,13 @@ extension BrowserEngine {
         set {}
     }
     public var extensions: (any ExtensionEngine)? { nil }
-    public func arrange(_ pages: [any PageEngine], pinnedCount: Int, active: (any PageEngine)?) {}
+    public var passwords: (any PasswordEngine)? { nil }
+    public func arrange(_ pages: [any PageEngine], pinnedCount: Int, active: (any PageEngine)?, in window: NSWindow) {}
     public func attach(to window: NSWindow) {}
+    public func detach(from window: NSWindow) {}
+    public func sibling(folder: String) -> (any BrowserEngine)? { nil }
+    public func privateSibling() -> (any BrowserEngine)? { nil }
+    public func deleteProfile() async { await clearData(since: nil) }
     public var hasMemorySaver: Bool { false }
     public func setMemorySaver(_ level: MemorySaver) {}
     public func recordWork(_ isOn: Bool) {}

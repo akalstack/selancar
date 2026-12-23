@@ -1,0 +1,12 @@
+diff --git a/chrome/browser/ui/views/autofill/popup/BUILD.gn b/chrome/browser/ui/views/autofill/popup/BUILD.gn
+index df490f0f27..775ca87c3e 100644
+--- a/chrome/browser/ui/views/autofill/popup/BUILD.gn
++++ b/chrome/browser/ui/views/autofill/popup/BUILD.gn
+@@ -195,6 +195,7 @@ source_set("popup_view_views_impl") {
+     "//components/sync/service",
+     "//components/user_education/common",
+     "//content/public/browser",
++    "//selancar:hooks",
+     "//ui/accessibility:ax_base",
+     "//ui/base",
+     "//ui/base/metadata",

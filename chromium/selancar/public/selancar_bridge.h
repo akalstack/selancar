@@ -21,10 +21,14 @@ extern "C" {
 #endif
 
 // Change it with every change to this file. The engine refuses an interface with another version.
-#define SELANCAR_BRIDGE_VERSION 7
+#define SELANCAR_BRIDGE_VERSION 8
 
 // The same number that extensions see as the tab's id. 0 is no page.
 typedef int32_t SelancarPageID;
+// Its own cookies, passwords and extensions. All private windows of a profile share one that is never written to the disk.
+typedef int32_t SelancarProfileID;
+// A window of the interface with its own row of tabs. 0 is none.
+typedef int32_t SelancarWindowID;
 
 typedef enum SelancarFailure {
   SELANCAR_FAILURE_NONE = 0,
@@ -57,6 +61,32 @@ typedef enum SelancarAnswer {
   // Go on as if nobody guarded the page. A question is shown to the person.
   SELANCAR_ANSWER_NONE = 2,
 } SelancarAnswer;
+
+// Who saves and fills in the passwords of a profile.
+typedef enum SelancarPasswordPlace {
+  SELANCAR_PASSWORDS_OFF = 0,
+  SELANCAR_PASSWORDS_OWN = 1,    // Chromium's store
+  SELANCAR_PASSWORDS_OTHER = 2,  // the interface gets them from another program
+} SelancarPasswordPlace;
+
+typedef enum SelancarPasswordAnswer {
+  SELANCAR_PASSWORD_SAVE = 0,
+  SELANCAR_PASSWORD_NEVER = 1,  // for this site
+  SELANCAR_PASSWORD_LATER = 2,
+} SelancarPasswordAnswer;
+
+// In the page's view, from its top left corner.
+typedef struct SelancarRect {
+  double x;
+  double y;
+  double width;
+  double height;
+} SelancarRect;
+
+typedef struct SelancarSuggestion {
+  const char* name;  // of the person at this site. It can be empty
+  bool is_passkey;
+} SelancarSuggestion;
 
 typedef struct SelancarPageState {
   const char* url;
@@ -103,8 +133,16 @@ typedef struct SelancarClient {
   // The Dock, macOS or the menu ends the app. The interface saves what it has and calls `quit`.
   void (*quit_asked)(void* context);
 
+  // Windows can be opened for it now. Not `ok`: its folder could not be read or made.
+  void (*profile_ready)(void* context, SelancarProfileID profile, bool ok);
+
   // A page, script or extension opened a page. `opener` is 0 when there is none.
-  void (*page_opened)(void* context, SelancarPageID page, SelancarPageID opener, int index, bool active);
+  void (*page_opened)(void* context,
+                      SelancarWindowID window,
+                      SelancarPageID page,
+                      SelancarPageID opener,
+                      int index,
+                      bool active);
   // The engine closed a page. Its view is gone after this call.
   void (*page_closed)(void* context, SelancarPageID page);
   // An extension or script chose, moved or pinned a page.
@@ -126,12 +164,51 @@ typedef struct SelancarClient {
                             const char* url,
                             const SelancarImage* icon);
 
+  // Passwords. None of these comes for a page that is guarded or controlled.
+  // A list belongs under `field`. Again for the same page: the list has changed.
+  void (*suggestions_shown)(void* context,
+                            SelancarPageID page,
+                            SelancarRect field,
+                            const SelancarSuggestion* suggestions,
+                            int count);
+  void (*suggestion_selected)(void* context, SelancarPageID page, int index);  // -1 for none
+  void (*suggestions_closed)(void* context, SelancarPageID page);
+  // The person signed in at `site` with a new or another password. Needs one password_answer.
+  void (*password_asks)(void* context,
+                        SelancarPageID page,
+                        uint64_t id,
+                        bool is_update,
+                        const char* site,
+                        const char* username);
+  // Nobody has to answer any more.
+  void (*password_question_ended)(void* context, uint64_t id);
+  // What is saved, or never saved, has changed.
+  void (*passwords_changed)(void* context, SelancarProfileID profile);
+  // With SELANCAR_PASSWORDS_OTHER only. The person is in a field for signing in to `site`. `request` is for
+  // password_fill, and valid until the next one of this page.
+  void (*password_field_focused)(void* context,
+                                 SelancarPageID page,
+                                 uint64_t request,
+                                 const char* site,
+                                 SelancarRect field);
+  // With SELANCAR_PASSWORDS_OTHER only. The person signed in with something that Chromium does not know.
+  void (*password_sent)(void* context,
+                        SelancarPageID page,
+                        const char* site,
+                        const char* username,
+                        const char* password);
+
   // The set of extension buttons, or how one looks, has changed.
-  void (*extensions_changed)(void* context);
+  void (*extensions_changed)(void* context, SelancarWindowID window);
   // An extension shows its popup. The interface places the view and sizes it as asked.
-  void (*popup_opened)(void* context, const char* extension, void* native_view, int width, int height);
-  void (*popup_resized)(void* context, int width, int height);
-  void (*popup_closed)(void* context);
+  void (*popup_opened)(void* context,
+                       SelancarWindowID window,
+                       const char* extension,
+                       void* native_view,
+                       int width,
+                       int height);
+  void (*popup_resized)(void* context, SelancarWindowID window, int width, int height);
+  void (*popup_closed)(void* context, SelancarWindowID window);
 } SelancarClient;
 
 // Development only: a piece of Chromium's work on the main thread.
@@ -151,15 +228,28 @@ typedef void (*SelancarExtensionVisitor)(void* context, const SelancarExtension*
 typedef struct SelancarEngine {
   int version;
 
-  // The native window that holds the pages. Chromium's own dialogs attach to it.
-  void (*set_window)(void* native_window);
-  void (*set_window_active)(bool active);
+  // `folder` is its name beside the other profiles. The same one gives the same id. profile_ready follows, also when it
+  // is loaded already.
+  SelancarProfileID (*profile_open)(const char* folder);
+  // Can be used at once when its profile is ready, and until profile_close.
+  SelancarProfileID (*profile_open_private)(SelancarProfileID profile);
+  // Closes its windows. What a private one knew is gone.
+  void (*profile_close)(SelancarProfileID profile);
+  // Also deletes everything it kept. The last files go at the next start.
+  void (*profile_delete)(SelancarProfileID profile);
+
+  // `native_window` holds the pages, and Chromium's own dialogs attach to it. It has to live until window_close.
+  SelancarWindowID (*window_open)(SelancarProfileID profile, void* native_window);
+  void (*window_set_active)(SelancarWindowID window, bool active);
+  // With all pages in it.
+  void (*window_close)(SelancarWindowID window);
 
   // Pages. A page opened here is not reported with page_opened.
-  SelancarPageID (*page_open)(const char* url, bool active);
+  SelancarPageID (*page_open)(SelancarWindowID window, const char* url, bool active);
   void (*page_close)(SelancarPageID page);
   void (*page_activate)(SelancarPageID page);
-  void (*page_move)(SelancarPageID page, int index, bool pinned);
+  // Also from one window to another of the same profile. The page goes on without loading again.
+  void (*page_move)(SelancarPageID page, SelancarWindowID window, int index, bool pinned);
   void* (*page_view)(SelancarPageID page);
   void (*page_focus)(SelancarPageID page);
   void (*page_load)(SelancarPageID page, const char* url);
@@ -174,10 +264,14 @@ typedef struct SelancarEngine {
   void (*set_memory_saver)(SelancarMemorySaver level);
   // Deletes what sites keep, and Chromium's own list of visited pages. since: seconds since 1970, or
   // 0 for everything. site: such as "example.com", or NULL for all of them.
-  void (*data_clear)(double since, const char* site, SelancarTextDone done, void* context);
+  void (*data_clear)(SelancarProfileID profile,
+                     double since,
+                     const char* site,
+                     SelancarTextDone done,
+                     void* context);
 
   // The cookies that a host would get, as JSON: [{"name": "...", "httpOnly": true}].
-  void (*cookies_list)(const char* host, SelancarTextDone done, void* context);
+  void (*cookies_list)(SelancarProfileID profile, const char* host, SelancarTextDone done, void* context);
 
   void (*page_snapshot)(SelancarPageID page, SelancarImageDone done, void* context);
   // Calls back once a frame with the view's present size has been handed to the screen, and after a
@@ -206,12 +300,42 @@ typedef struct SelancarEngine {
   void (*page_guard)(SelancarPageID page, bool on);
   void (*page_answer)(uint64_t id, SelancarAnswer answer);
 
-  void (*extensions_visit)(SelancarExtensionVisitor visitor, void* context);
+  // Passwords. Sites are such as "https://example.com".
+  void (*passwords_set_place)(SelancarProfileID profile, SelancarPasswordPlace place);
+  void (*suggestion_select)(SelancarPageID page, int index);  // -1 for none
+  void (*suggestion_accept)(SelancarPageID page, int index);
+  void (*suggestions_close)(SelancarPageID page);
+  void (*password_answer)(uint64_t id, SelancarPasswordAnswer answer, const char* username);
+  void (*password_fill)(uint64_t request, const char* username, const char* password);
+  // {"saved": [{"id", "site", "username"}], "never": [site], "takenBy": name of an extension}. No passwords.
+  void (*passwords_list)(SelancarProfileID profile, SelancarTextDone done, void* context);
+  // The interface asks for Touch ID first.
+  void (*password_reveal)(SelancarProfileID profile, const char* id, SelancarTextDone done, void* context);
+  // `id` is empty for a new one.
+  void (*password_save)(SelancarProfileID profile,
+                        const char* id,
+                        const char* url,
+                        const char* username,
+                        const char* password,
+                        SelancarTextDone done,
+                        void* context);
+  void (*password_delete)(SelancarProfileID profile, const char* id);
+  // Selancar may ask there again.
+  void (*password_forget_site)(SelancarProfileID profile, const char* site);
+  // `json`: [{"url", "username", "password", "note"}]. Adds what is new, and gives {"added": 1, "same": 1,
+  // "unusable": 1, "changed": [index in the list]}. The changed ones stay as they are unless `replaces`.
+  void (*passwords_import)(SelancarProfileID profile,
+                           const char* json,
+                           bool replaces,
+                           SelancarTextDone done,
+                           void* context);
+
+  void (*extensions_visit)(SelancarWindowID window, SelancarExtensionVisitor visitor, void* context);
   // As if the person pressed the extension's button.
-  void (*extension_press)(const char* extension);
+  void (*extension_press)(SelancarWindowID window, const char* extension);
   // Loads an unpacked extension from a folder.
-  void (*extension_load)(const char* path, SelancarTextDone done, void* context);
-  void (*popup_close)(void);
+  void (*extension_load)(SelancarProfileID profile, const char* path, SelancarTextDone done, void* context);
+  void (*popup_close)(SelancarWindowID window);
 
   // Measures how long Chromium keeps the main thread. Off unless asked. A visit empties the list.
   void (*tasks_record)(bool on);

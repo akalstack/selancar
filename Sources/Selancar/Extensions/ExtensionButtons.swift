@@ -21,19 +21,19 @@ final class ExtensionsModel: NSObject {
     init(engine: (any ExtensionEngine)?) {
         self.engine = engine
         super.init()
-        engine?.extensionDelegate = self
-        extensionButtonsDidChange()
     }
 
-    /// Its window came to the front. With several windows the engine knows the last one.
-    func attach() {
-        engine?.extensionDelegate = self
+    @ObservationIgnored private weak var window: NSWindow?
+
+    func attach(to window: NSWindow) {
+        self.window = window
+        engine?.setExtensionDelegate(self, in: window)
         extensionButtonsDidChange()
     }
 
     func press(_ id: String) {
         if popover != nil { return closePopup() }
-        engine?.pressExtension(id)
+        if let window { engine?.pressExtension(id, in: window) }
     }
 
     private func closePopup() { popover?.close() }
@@ -42,13 +42,13 @@ final class ExtensionsModel: NSObject {
 extension ExtensionsModel: ExtensionEngineDelegate {
     func extensionButtonsDidChange() {
         let count = buttons.count
-        buttons = Array((engine?.extensionButtons ?? []).prefix(Self.limit))
+        buttons = Array((window.flatMap { engine?.extensionButtons(in: $0) } ?? []).prefix(Self.limit))
         if buttons.count != count { didChange() }
     }
 
     func extensionDidOpenPopup(_ id: String, view: NSView, size: CGSize) {
         guard let index = buttons.firstIndex(where: { $0.id == id }), let (content, place) = anchor(index) else {
-            engine?.closeExtensionPopup()
+            if let window { engine?.closeExtensionPopup(in: window) }
             return
         }
         let popover = NSPopover()
@@ -73,7 +73,7 @@ extension ExtensionsModel: ExtensionEngineDelegate {
 extension ExtensionsModel: NSPopoverDelegate {
     func popoverDidClose(_ notification: Notification) {
         popover = nil
-        engine?.closeExtensionPopup()
+        if let window { engine?.closeExtensionPopup(in: window) }
     }
 }
 

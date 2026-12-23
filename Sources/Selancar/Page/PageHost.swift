@@ -32,9 +32,16 @@ final class PageHostView: SurfaceView {
 
     init(shell: ShellModel) {
         self.shell = shell
-        overlay = HostView.of(PageOverlay(shell: shell, pane: pane), shell.motion)
+        let lying = HostView.of(PageOverlay(shell: shell, pane: pane), shell.motion)
+        overlay = lying
         handle = PaneHandle(shell: shell, pane: pane)
         super.init(fill: Theme.surface, border: Theme.hairline, radius: Theme.pageRadius, clips: true)
+        // Beside a list under a field, clicks are for the page.
+        lying.clickArea = { [weak self, unowned shell, pane] in
+            let page = pane.tab.flatMap { shell.store.models[$0]?.page }, size = self?.overlay.bounds.size ?? .zero
+            if page?.failure != nil { return CGRect(origin: .zero, size: size) }
+            return page?.suggestions.map { SuggestionList.frame($0, in: size) } ?? .zero
+        }
         cover.isHidden = true
         content.addSubview(cover)
         content.addSubview(overlay)
@@ -303,6 +310,10 @@ private struct PageOverlay: View {
             if let page, let failure = page.failure {
                 FailureView(failure: failure) { page.engine.reload() }
             }
+            if let page, let suggestions = page.suggestions, page.failure == nil {
+                GeometryReader { SuggestionList(shell: shell, page: page, suggestions: suggestions, size: $0.size) }
+                    .transition(.opacity)
+            }
             AIItem(.browsing, "pointer", shell.ai) {
                 if let id = pane.tab, let presence = shell.chats?.presences[id] {
                     AgentPointer(presence: presence)
@@ -313,7 +324,7 @@ private struct PageOverlay: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .allowsHitTesting(page?.failure != nil)
+        .allowsHitTesting(page?.failure != nil || page?.suggestions != nil)
     }
 }
 

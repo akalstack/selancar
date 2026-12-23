@@ -6,7 +6,10 @@
 
 #include <map>
 #include <memory>
+#include <set>
+#include <string>
 
+#include "base/files/file_path.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
@@ -30,6 +33,7 @@ namespace selancar {
 
 class ExtensionButtons;
 class Page;
+class Passwords;
 class SelancarWindow;
 
 // Joins Selancar's interface to Chromium's own tabs, profiles and extensions. Chromium's tab strip
@@ -47,35 +51,46 @@ class Engine : public TabStripModelObserver {
   void SetClient(const SelancarClient* client) { client_ = client; }
   const SelancarClient& client() const { return *client_; }
 
-  void Start(Profile* profile);
+  // Null for a private one: it has those of its profile, and never saves. Also null while the profile is loaded.
+  Passwords* PasswordsOf(SelancarProfileID id);
+  // Also for a private one, with those it fills in.
+  Passwords* PasswordsOf(Profile* profile);
+  void SetPasswordPlace(SelancarProfileID id, SelancarPasswordPlace place);
+
+  void Start();
   void Stop();
 
   Page* Find(SelancarPageID id);
   Page* Find(content::WebContents* contents);
-  SelancarWindow* window() { return window_; }
-  void* native_window() { return native_window_; }
-  bool is_active() const { return is_active_; }
-  ExtensionButtons* extensions();
-  Profile* profile() { return profile_; }
+  // Null when there is no page in it.
+  SelancarWindow* WindowFor(SelancarWindowID id);
+  ExtensionButtons* ExtensionsOf(SelancarWindowID id);
+  // Null while it is loaded, and after it closed.
+  Profile* ProfileOf(SelancarProfileID id);
 
   TaskClock& task_clock() { return task_clock_; }
 
   // Something the interface shows has changed. All changes until the next frame are sent together.
   void PlanUpdate();
-  void ExtensionsChanged();
+  void ExtensionsChanged(SelancarWindowID window);
 
-  // The window object is going away, because its last tab closed or the app quits.
-  void WindowGone(SelancarWindow* window);
+  // Chromium's window is going away, because its last tab closed or the app quits. The interface may keep its own and
+  // open a page in it later. Then it gets another one.
+  void WindowGone(SelancarWindowID id);
 
   void Quit();
   // The hook for a quit that did not come from the interface.
   static bool MayQuit();
-  void SetWindow(void* native_window);
-  void SetActive(bool active);
-  SelancarPageID Open(const char* url, bool active);
+  SelancarProfileID OpenProfile(const std::string& folder);
+  SelancarProfileID OpenPrivate(SelancarProfileID parent);
+  void CloseProfile(SelancarProfileID id, bool deletes);
+  SelancarWindowID OpenWindow(SelancarProfileID profile, void* native_window);
+  void CloseWindow(SelancarWindowID id);
+  void SetActive(SelancarWindowID id, bool active);
+  SelancarPageID Open(SelancarWindowID window, const char* url, bool active);
   void Close(SelancarPageID id);
   void Activate(SelancarPageID id);
-  void Move(SelancarPageID id, int index, bool pinned);
+  void Move(SelancarPageID id, SelancarWindowID window, int index, bool pinned);
 
   // TabStripModelObserver:
   void OnTabStripModelChanged(TabStripModel* model,
@@ -89,24 +104,51 @@ class Engine : public TabStripModelObserver {
   Engine();
   ~Engine() override;
 
-  void MakeWindow();
+  // A profile of the interface.
+  struct Home {
+    Home();
+    ~Home();
+    base::FilePath folder;
+    // For a private one, the profile it was opened from.
+    SelancarProfileID parent = 0;
+    // Not of a private one: Chromium ends it by itself with its last window.
+    raw_ptr<Profile> profile = nullptr;
+    std::unique_ptr<ScopedProfileKeepAlive> keep_alive;
+    SelancarPasswordPlace password_place = SELANCAR_PASSWORDS_OFF;
+    std::unique_ptr<Passwords> passwords;
+  };
+  // A window of the interface. Chromium has one for it as long as there are pages in it.
+  struct Shell {
+    SelancarProfileID profile = 0;
+    raw_ptr<void> native_window = nullptr;
+    bool is_active = false;
+    raw_ptr<SelancarWindow> window = nullptr;
+  };
+
+  void ProfileLoaded(SelancarProfileID id, Profile* profile);
+  SelancarWindow* MakeWindow(SelancarWindowID id);
   void SendUpdate();
-  TabStripModel* tabs();
-  int IndexOf(SelancarPageID id);
+  SelancarWindowID WindowOf(TabStripModel* model);
+  TabStripModel* TabsOf(SelancarWindowID id);
+  // The row that a page is in, and its place there. Null when the page is gone.
+  TabStripModel* Find(SelancarPageID id, int* index);
 
   raw_ptr<const SelancarClient> client_ = nullptr;
-  raw_ptr<Profile> profile_ = nullptr;
-  std::unique_ptr<ScopedProfileKeepAlive> profile_keep_alive_;
-  raw_ptr<SelancarWindow> window_ = nullptr;
-  raw_ptr<void> native_window_ = nullptr;
+  std::map<SelancarProfileID, Home> homes_;
+  std::map<SelancarWindowID, Shell> shells_;
+  int32_t last_id_ = 0;
+  // Chromium makes a window for this one right now.
+  SelancarWindowID making_ = 0;
+  bool is_running_ = false;
   bool is_quitting_ = false;
-  bool is_active_ = false;
+  // A page changes its window. It stays the same page.
+  bool is_moving_ = false;
   // Set while the interface itself changes the tabs. It must not hear its own changes back.
   bool interface_acts_ = false;
   std::map<SelancarPageID, std::unique_ptr<Page>> pages_;
 
   bool is_update_planned_ = false;
-  bool have_extensions_changed_ = false;
+  std::set<SelancarWindowID> changed_extensions_;
   base::TimeTicks last_update_;
   TaskClock task_clock_;
   base::WeakPtrFactory<Engine> weak_factory_{this};

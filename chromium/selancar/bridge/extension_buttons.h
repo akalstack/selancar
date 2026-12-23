@@ -28,7 +28,7 @@ class ExtensionPopup;
 class ExtensionButtons : public ExtensionsToolbarViewModel::Delegate,
                          public ExtensionsToolbarViewModel::Observer {
  public:
-  explicit ExtensionButtons(BrowserWindowInterface* browser);
+  ExtensionButtons(BrowserWindowInterface* browser, SelancarWindowID window);
   ~ExtensionButtons() override;
 
   void Visit(SelancarExtensionVisitor visitor, void* context);
@@ -61,6 +61,7 @@ class ExtensionButtons : public ExtensionsToolbarViewModel::Delegate,
   void Changed();
 
   const raw_ptr<BrowserWindowInterface> browser_;
+  const SelancarWindowID window_;
   std::unique_ptr<ExtensionPopup> popup_;
   std::unique_ptr<ExtensionsToolbarViewModel> model_;
   // Lets the extension system find the buttons of this window.

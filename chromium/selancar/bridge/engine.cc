@@ -12,6 +12,7 @@
 #include "base/check.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/browser_process.h"
@@ -19,13 +20,17 @@
 #include "chrome/browser/lifetime/application_lifetime.h"
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
 #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
+#include "chrome/browser/profiles/delete_profile_helper.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_destroyer.h"
 #include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/profiles/profile_metrics.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/pref_names.h"
 #include "components/performance_manager/public/user_tuning/prefs.h"
@@ -39,7 +44,9 @@
 #include "selancar/bridge/extension_buttons.h"
 #include "selancar/bridge/page.h"
 #include "selancar/bridge/page_control.h"
+#include "selancar/bridge/passwords.h"
 #include "selancar/bridge/site_data.h"
+#include "selancar/bridge/suggestion_list.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 
@@ -54,7 +61,7 @@ SelancarPageID IdOf(content::WebContents* contents) {
 class MainParts : public ChromeBrowserMainExtraParts {
  public:
   void PostBrowserStart() override {
-    Engine::Get().Start(ProfileManager::GetLastUsedProfile());
+    Engine::Get().Start();
   }
   void PostMainMessageLoopRun() override { Engine::Get().Stop(); }
 };
@@ -64,6 +71,16 @@ template <typename Body>
 void WithPage(SelancarPageID id, Body body) {
   if (Page* page = Engine::Get().Find(id)) {
     body(*page);
+  }
+}
+
+// Answers with a failure when there are none.
+template <typename Body>
+void WithPasswords(SelancarProfileID id, SelancarTextDone done, void* context, Body body) {
+  if (Passwords* passwords = Engine::Get().PasswordsOf(id)) {
+    body(*passwords);
+  } else {
+    done(context, false, "The profile is not ready.");
   }
 }
 
@@ -77,10 +94,14 @@ page_control::Control* ControlOf(SelancarPageID id, SelancarTextDone done, void*
   return nullptr;
 }
 
-void LoadExtension(const char* path, SelancarTextDone done, void* context) {
+void LoadExtension(SelancarProfileID id, const char* path, SelancarTextDone done, void* context) {
+  Profile* profile = Engine::Get().ProfileOf(id);
+  if (!profile) {
+    return done(context, false, "The profile is not ready.");
+  }
   // Chromium turns extensions from a folder off without it.
-  Engine::Get().profile()->GetPrefs()->SetBoolean(prefs::kExtensionsUIDeveloperMode, true);
-  auto installer = extensions::UnpackedInstaller::Create(Engine::Get().profile());
+  profile->GetPrefs()->SetBoolean(prefs::kExtensionsUIDeveloperMode, true);
+  auto installer = extensions::UnpackedInstaller::Create(profile);
   installer->set_be_noisy_on_failure(false);
   installer->set_completion_callback(base::BindOnce(
       [](SelancarTextDone done, void* context, const extensions::Extension* extension,
@@ -108,13 +129,21 @@ void SetMemorySaver(SelancarMemorySaver level) {
 
 const SelancarEngine kTable = {
     .version = SELANCAR_BRIDGE_VERSION,
-    .set_window = [](void* window) { Engine::Get().SetWindow(window); },
-    .set_window_active = [](bool active) { Engine::Get().SetActive(active); },
-    .page_open = [](const char* url, bool active) { return Engine::Get().Open(url, active); },
+    .profile_open = [](const char* folder) { return Engine::Get().OpenProfile(folder); },
+    .profile_open_private = [](SelancarProfileID id) { return Engine::Get().OpenPrivate(id); },
+    .profile_close = [](SelancarProfileID id) { Engine::Get().CloseProfile(id, false); },
+    .profile_delete = [](SelancarProfileID id) { Engine::Get().CloseProfile(id, true); },
+    .window_open = [](SelancarProfileID profile,
+                      void* window) { return Engine::Get().OpenWindow(profile, window); },
+    .window_set_active = [](SelancarWindowID id,
+                            bool active) { Engine::Get().SetActive(id, active); },
+    .window_close = [](SelancarWindowID id) { Engine::Get().CloseWindow(id); },
+    .page_open = [](SelancarWindowID window, const char* url,
+                    bool active) { return Engine::Get().Open(window, url, active); },
     .page_close = [](SelancarPageID id) { Engine::Get().Close(id); },
     .page_activate = [](SelancarPageID id) { Engine::Get().Activate(id); },
-    .page_move = [](SelancarPageID id, int index,
-                    bool pinned) { Engine::Get().Move(id, index, pinned); },
+    .page_move = [](SelancarPageID id, SelancarWindowID window, int index,
+                    bool pinned) { Engine::Get().Move(id, window, index, pinned); },
     .page_view = [](SelancarPageID id) -> void* {
       Page* page = Engine::Get().Find(id);
       return page ? page->NativeView() : nullptr;
@@ -136,12 +165,21 @@ const SelancarEngine kTable = {
         },
     .set_memory_saver = &SetMemorySaver,
     .data_clear =
-        [](double since, const char* site, SelancarTextDone done, void* context) {
-          ClearData(Engine::Get().profile(), since, site, done, context);
+        [](SelancarProfileID id, double since, const char* site, SelancarTextDone done,
+           void* context) {
+          if (Profile* profile = Engine::Get().ProfileOf(id)) {
+            ClearData(profile, since, site, done, context);
+          } else {
+            done(context, false, "The profile is not ready.");
+          }
         },
     .cookies_list =
-        [](const char* host, SelancarTextDone done, void* context) {
-          ListCookies(Engine::Get().profile(), host, done, context);
+        [](SelancarProfileID id, const char* host, SelancarTextDone done, void* context) {
+          if (Profile* profile = Engine::Get().ProfileOf(id)) {
+            ListCookies(profile, host, done, context);
+          } else {
+            done(context, false, "The profile is not ready.");
+          }
         },
     .page_snapshot =
         [](SelancarPageID id, SelancarImageDone done, void* context) {
@@ -202,22 +240,64 @@ const SelancarEngine kTable = {
     .page_guard = [](SelancarPageID id,
                      bool on) { WithPage(id, [&](Page& page) { page.SetGuarded(on); }); },
     .page_answer = &Page::Answer,
+    .passwords_set_place = [](SelancarProfileID id, SelancarPasswordPlace place) {
+      Engine::Get().SetPasswordPlace(id, place);
+    },
+    .suggestion_select = &SuggestionList::Select,
+    .suggestion_accept = &SuggestionList::Accept,
+    .suggestions_close = &SuggestionList::Close,
+    .password_answer = &Passwords::Answer,
+    .password_fill = &Passwords::FillOther,
+    .passwords_list =
+        [](SelancarProfileID id, SelancarTextDone done, void* context) {
+          WithPasswords(id, done, context, [&](Passwords& all) { all.List(done, context); });
+        },
+    .password_reveal =
+        [](SelancarProfileID id, const char* entry, SelancarTextDone done, void* context) {
+          WithPasswords(id, done, context,
+                        [&](Passwords& all) { all.Reveal(entry, done, context); });
+        },
+    .password_save =
+        [](SelancarProfileID id, const char* entry, const char* url, const char* username,
+           const char* password, SelancarTextDone done, void* context) {
+          WithPasswords(id, done, context, [&](Passwords& all) {
+            all.Save(entry, url, username, password, done, context);
+          });
+        },
+    .password_delete =
+        [](SelancarProfileID id, const char* entry) {
+          if (Passwords* all = Engine::Get().PasswordsOf(id)) {
+            all->Delete(entry);
+          }
+        },
+    .password_forget_site =
+        [](SelancarProfileID id, const char* site) {
+          if (Passwords* all = Engine::Get().PasswordsOf(id)) {
+            all->ForgetSite(site);
+          }
+        },
+    .passwords_import =
+        [](SelancarProfileID id, const char* json, bool replaces, SelancarTextDone done,
+           void* context) {
+          WithPasswords(id, done, context,
+                        [&](Passwords& all) { all.Import(json, replaces, done, context); });
+        },
     .extensions_visit =
-        [](SelancarExtensionVisitor visitor, void* context) {
-          if (ExtensionButtons* buttons = Engine::Get().extensions()) {
+        [](SelancarWindowID window, SelancarExtensionVisitor visitor, void* context) {
+          if (ExtensionButtons* buttons = Engine::Get().ExtensionsOf(window)) {
             buttons->Visit(visitor, context);
           }
         },
     .extension_press =
-        [](const char* id) {
-          if (ExtensionButtons* buttons = Engine::Get().extensions()) {
+        [](SelancarWindowID window, const char* id) {
+          if (ExtensionButtons* buttons = Engine::Get().ExtensionsOf(window)) {
             buttons->Press(id);
           }
         },
     .extension_load = &LoadExtension,
     .popup_close =
-        [] {
-          if (ExtensionButtons* buttons = Engine::Get().extensions()) {
+        [](SelancarWindowID window) {
+          if (ExtensionButtons* buttons = Engine::Get().ExtensionsOf(window)) {
             buttons->HideActivePopup();
           }
         },
@@ -228,6 +308,9 @@ const SelancarEngine kTable = {
 };
 
 }  // namespace
+
+Engine::Home::Home() = default;
+Engine::Home::~Home() = default;
 
 Engine::Engine() = default;
 Engine::~Engine() = default;
@@ -246,14 +329,14 @@ const SelancarEngine* Engine::Table() {
 // static
 BrowserWindow* Engine::CreateWindow(BrowserWindowInterface* browser) {
   Engine& engine = Get();
-  // One window for now. Chromium makes its own window for the rest: pop-ups, DevTools, and further
-  // windows that an extension opens.
-  if (engine.window_ || !engine.native_window_ || browser->GetProfile() != engine.profile_ ||
-      browser->GetType() != BrowserWindowInterface::Type::TYPE_NORMAL) {
+  // Chromium makes its own window for what the interface did not ask for: pop-ups, DevTools, and windows that an
+  // extension opens.
+  if (!engine.making_ || browser->GetType() != BrowserWindowInterface::Type::TYPE_NORMAL) {
     return nullptr;
   }
-  auto* window = new SelancarWindow(browser);
-  engine.window_ = window;
+  Shell& shell = engine.shells_.at(engine.making_);
+  auto* window = new SelancarWindow(browser, engine.making_, shell.native_window, shell.is_active);
+  shell.window = window;
   browser->GetTabStripModel()->AddObserver(&engine);
   return window;
 }
@@ -263,25 +346,185 @@ std::unique_ptr<ChromeBrowserMainExtraParts> Engine::CreateMainParts() {
   return std::make_unique<MainParts>();
 }
 
-void Engine::Start(Profile* profile) {
-  profile_ = profile;
-  // The interface may close its last page and go on. Without this Chromium would let go of the profile.
-  profile_keep_alive_ = std::make_unique<ScopedProfileKeepAlive>(
-      profile, ProfileKeepAliveOrigin::kBackgroundMode);
+void Engine::Start() {
+  is_running_ = true;
   client_->ready(client_->context);
 }
 
 void Engine::Stop() {
+  is_running_ = false;
   task_clock_.Record(false);
   weak_factory_.InvalidateWeakPtrs();
   client_->will_quit(client_->context);
   pages_.clear();
-  profile_ = nullptr;
-  profile_keep_alive_.reset();
+  homes_.clear();
 }
 
-ExtensionButtons* Engine::extensions() {
-  return window_ ? window_->extensions() : nullptr;
+Passwords* Engine::PasswordsOf(SelancarProfileID id) {
+  auto found = homes_.find(id);
+  return found == homes_.end() ? nullptr : found->second.passwords.get();
+}
+
+Passwords* Engine::PasswordsOf(Profile* profile) {
+  for (const auto& [id, home] : homes_) {
+    if (home.profile && home.profile == profile->GetOriginalProfile()) {
+      return home.passwords.get();
+    }
+  }
+  return nullptr;
+}
+
+void Engine::SetPasswordPlace(SelancarProfileID id, SelancarPasswordPlace place) {
+  auto found = homes_.find(id);
+  if (found == homes_.end()) {
+    return;
+  }
+  found->second.password_place = place;
+  if (found->second.passwords) {
+    found->second.passwords->SetPlace(place);
+  }
+}
+
+SelancarWindow* Engine::WindowFor(SelancarWindowID id) {
+  auto found = shells_.find(id);
+  return found == shells_.end() ? nullptr : found->second.window.get();
+}
+
+ExtensionButtons* Engine::ExtensionsOf(SelancarWindowID id) {
+  SelancarWindow* window = WindowFor(id);
+  return window ? window->extensions() : nullptr;
+}
+
+Profile* Engine::ProfileOf(SelancarProfileID id) {
+  auto found = homes_.find(id);
+  if (found == homes_.end()) {
+    return nullptr;
+  }
+  if (!found->second.parent) {
+    return found->second.profile;
+  }
+  Profile* parent = ProfileOf(found->second.parent);
+  return parent ? parent->GetPrimaryOTRProfile(/*create_if_needed=*/true) : nullptr;
+}
+
+SelancarProfileID Engine::OpenProfile(const std::string& folder) {
+  ProfileManager* manager = g_browser_process->profile_manager();
+  // Only a name. Nothing may lead out of Chromium's folder.
+  const base::FilePath name = base::FilePath::FromUTF8Unsafe(folder);
+  CHECK(!name.empty() && name.BaseName() == name && !name.ReferencesParent());
+  const base::FilePath path = manager->user_data_dir().Append(name);
+  SelancarProfileID id = 0;
+  for (const auto& [known, home] : homes_) {
+    if (home.folder == path) {
+      id = known;
+    }
+  }
+  if (!id) {
+    id = ++last_id_;
+    homes_[id].folder = path;
+  }
+  // The interface gets the id before the news about it.
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(
+                     [](base::WeakPtr<Engine> engine, const base::FilePath& path, SelancarProfileID id) {
+                       if (engine) {
+                         g_browser_process->profile_manager()->CreateProfileAsync(
+                             path, base::BindOnce(&Engine::ProfileLoaded, engine, id));
+                       }
+                     },
+                     weak_factory_.GetWeakPtr(), path, id));
+  return id;
+}
+
+void Engine::ProfileLoaded(SelancarProfileID id, Profile* profile) {
+  auto found = homes_.find(id);
+  if (found == homes_.end()) {
+    return;
+  }
+  if (profile && !found->second.profile) {
+    found->second.profile = profile;
+    // The interface may close its last page and go on. Without this Chromium would let go of the profile.
+    found->second.keep_alive =
+        std::make_unique<ScopedProfileKeepAlive>(profile, ProfileKeepAliveOrigin::kBackgroundMode);
+    found->second.passwords = std::make_unique<Passwords>(id, profile);
+    found->second.passwords->SetPlace(found->second.password_place);
+  }
+  client_->profile_ready(client_->context, id, profile != nullptr);
+}
+
+SelancarProfileID Engine::OpenPrivate(SelancarProfileID parent) {
+  for (const auto& [known, home] : homes_) {
+    if (home.parent == parent) {
+      return known;
+    }
+  }
+  const SelancarProfileID id = ++last_id_;
+  homes_[id].parent = parent;
+  return id;
+}
+
+void Engine::CloseProfile(SelancarProfileID id, bool deletes) {
+  auto found = homes_.find(id);
+  if (found == homes_.end()) {
+    return;
+  }
+  std::vector<SelancarProfileID> privates;
+  for (const auto& [known, home] : homes_) {
+    if (home.parent == id) {
+      privates.push_back(known);
+    }
+  }
+  for (SelancarProfileID known : privates) {
+    CloseProfile(known, false);
+  }
+  std::vector<SelancarWindowID> windows;
+  for (const auto& [known, shell] : shells_) {
+    if (shell.profile == id) {
+      windows.push_back(known);
+    }
+  }
+  for (SelancarWindowID window : windows) {
+    CloseWindow(window);
+  }
+  const base::FilePath folder = found->second.folder;
+  if (found->second.parent) {
+    // With a window, Chromium ends it when that window is gone. Asking about its cookies can have made one without.
+    Profile* parent = ProfileOf(found->second.parent);
+    homes_.erase(found);
+    if (parent && parent->HasPrimaryOTRProfile() && windows.empty()) {
+      ProfileDestroyer::DestroyOTRProfileWhenAppropriate(parent->GetPrimaryOTRProfile(false));
+    }
+    return;
+  }
+  homes_.erase(found);
+  if (deletes) {
+    g_browser_process->profile_manager()->GetDeleteProfileHelper().MaybeScheduleProfileForDeletion(
+        folder, base::DoNothing(), ProfileMetrics::DELETE_PROFILE_SETTINGS);
+  }
+}
+
+SelancarWindowID Engine::OpenWindow(SelancarProfileID profile, void* native_window) {
+  const SelancarWindowID id = ++last_id_;
+  shells_[id] = {.profile = profile, .native_window = native_window};
+  return id;
+}
+
+void Engine::CloseWindow(SelancarWindowID id) {
+  base::AutoReset<bool> acting(&interface_acts_, true);
+  auto found = shells_.find(id);
+  if (found == shells_.end()) {
+    return;
+  }
+  if (SelancarWindow* window = found->second.window) {
+    // The native window may be gone right after this call, and Chromium's own only a moment later.
+    window->Leave();
+    if (TabStripModel* tabs = window->browser()->GetTabStripModel(); !tabs->empty()) {
+      tabs->CloseAllTabs();
+    } else {
+      window->Close();
+    }
+  }
+  shells_.erase(id);
 }
 
 Page* Engine::Find(SelancarPageID id) {
@@ -293,13 +536,34 @@ Page* Engine::Find(content::WebContents* contents) {
   return Find(IdOf(contents));
 }
 
-TabStripModel* Engine::tabs() {
-  return window_ ? window_->browser()->GetTabStripModel() : nullptr;
+SelancarWindowID Engine::WindowOf(TabStripModel* model) {
+  for (const auto& [id, shell] : shells_) {
+    if (shell.window && shell.window->browser()->GetTabStripModel() == model) {
+      return id;
+    }
+  }
+  return 0;
 }
 
-int Engine::IndexOf(SelancarPageID id) {
+TabStripModel* Engine::TabsOf(SelancarWindowID id) {
+  SelancarWindow* window = WindowFor(id);
+  return window ? window->browser()->GetTabStripModel() : nullptr;
+}
+
+TabStripModel* Engine::Find(SelancarPageID id, int* index) {
   Page* page = Find(id);
-  return page && tabs() ? tabs()->GetIndexOfWebContents(page->contents()) : TabStripModel::kNoTab;
+  if (!page) {
+    return nullptr;
+  }
+  for (const auto& [window, shell] : shells_) {
+    if (TabStripModel* tabs = TabsOf(window)) {
+      *index = tabs->GetIndexOfWebContents(page->contents());
+      if (*index != TabStripModel::kNoTab) {
+        return tabs;
+      }
+    }
+  }
+  return nullptr;
 }
 
 void Engine::Quit() {
@@ -311,24 +575,21 @@ void Engine::Quit() {
 bool Engine::MayQuit() {
   Engine& engine = Get();
   // Before the start and after the end there is nobody to ask.
-  if (engine.is_quitting_ || !engine.profile_) {
+  if (engine.is_quitting_ || !engine.is_running_) {
     return true;
   }
   engine.client_->quit_asked(engine.client_->context);
   return false;
 }
 
-void Engine::SetWindow(void* native_window) {
-  native_window_ = native_window;
-  if (window_) {
-    window_->AttachAnchor();
+void Engine::SetActive(SelancarWindowID id, bool active) {
+  auto found = shells_.find(id);
+  if (found == shells_.end()) {
+    return;
   }
-}
-
-void Engine::SetActive(bool active) {
-  is_active_ = active;
-  if (window_) {
-    window_->ActiveChanged();
+  found->second.is_active = active;
+  if (found->second.window) {
+    found->second.window->SetActive(active);
   }
 }
 
@@ -345,8 +606,8 @@ void Engine::PlanUpdate() {
       FROM_HERE, base::BindOnce(&Engine::SendUpdate, weak_factory_.GetWeakPtr()), wait);
 }
 
-void Engine::ExtensionsChanged() {
-  have_extensions_changed_ = true;
+void Engine::ExtensionsChanged(SelancarWindowID window) {
+  changed_extensions_.insert(window);
   PlanUpdate();
 }
 
@@ -363,31 +624,42 @@ void Engine::SendUpdate() {
       page->SendIfChanged();
     }
   }
-  if (std::exchange(have_extensions_changed_, false)) {
-    client_->extensions_changed(client_->context);
+  for (SelancarWindowID window : std::exchange(changed_extensions_, {})) {
+    client_->extensions_changed(client_->context, window);
   }
 }
 
-void Engine::MakeWindow() {
-  if (!window_) {
-    CreateBrowserWindow(BrowserWindowCreateParams(*profile_, /*from_user_gesture=*/true));
+SelancarWindow* Engine::MakeWindow(SelancarWindowID id) {
+  auto found = shells_.find(id);
+  if (found == shells_.end()) {
+    return nullptr;
   }
-  CHECK(window_);
+  if (!found->second.window) {
+    Profile* profile = ProfileOf(found->second.profile);
+    if (!profile) {
+      return nullptr;
+    }
+    base::AutoReset<SelancarWindowID> making(&making_, id);
+    CreateBrowserWindow(BrowserWindowCreateParams(*profile, /*from_user_gesture=*/true));
+  }
+  return found->second.window;
 }
 
-void Engine::WindowGone(SelancarWindow* window) {
-  if (window_ == window) {
-    tabs()->RemoveObserver(this);
-    window_ = nullptr;
+void Engine::WindowGone(SelancarWindowID id) {
+  if (auto found = shells_.find(id); found != shells_.end()) {
+    found->second.window = nullptr;
   }
 }
 
-SelancarPageID Engine::Open(const char* url, bool active) {
+SelancarPageID Engine::Open(SelancarWindowID window, const char* url, bool active) {
   base::AutoReset<bool> acting(&interface_acts_, true);
-  MakeWindow();
-  NavigateParams params(window_->browser(), GURL(url), ui::PAGE_TRANSITION_TYPED);
-  params.disposition = active || tabs()->empty() ? WindowOpenDisposition::kNewForegroundTab
-                                                 : WindowOpenDisposition::kNewBackgroundTab;
+  SelancarWindow* place = MakeWindow(window);
+  if (!place) {
+    return 0;
+  }
+  NavigateParams params(place->browser(), GURL(url), ui::PAGE_TRANSITION_TYPED);
+  params.disposition = active || TabsOf(window)->empty() ? WindowOpenDisposition::kNewForegroundTab
+                                                         : WindowOpenDisposition::kNewBackgroundTab;
   params.window_action = NavigateParams::WindowAction::kNoAction;
   Navigate(&params);
   return params.navigated_or_inserted_contents ? IdOf(params.navigated_or_inserted_contents) : 0;
@@ -395,30 +667,46 @@ SelancarPageID Engine::Open(const char* url, bool active) {
 
 void Engine::Close(SelancarPageID id) {
   base::AutoReset<bool> acting(&interface_acts_, true);
-  if (int index = IndexOf(id); index != TabStripModel::kNoTab) {
-    tabs()->CloseWebContentsAt(
+  int index = 0;
+  if (TabStripModel* tabs = Find(id, &index)) {
+    tabs->CloseWebContentsAt(
         index, TabCloseTypes::CLOSE_USER_GESTURE | TabCloseTypes::CLOSE_CREATE_HISTORICAL_TAB);
   }
 }
 
 void Engine::Activate(SelancarPageID id) {
   base::AutoReset<bool> acting(&interface_acts_, true);
-  if (int index = IndexOf(id); index != TabStripModel::kNoTab && index != tabs()->active_index()) {
-    tabs()->ActivateTabAt(index);
+  int index = 0;
+  if (TabStripModel* tabs = Find(id, &index); tabs && index != tabs->active_index()) {
+    tabs->ActivateTabAt(index);
   }
 }
 
-void Engine::Move(SelancarPageID id, int index, bool pinned) {
+void Engine::Move(SelancarPageID id, SelancarWindowID window, int index, bool pinned) {
   base::AutoReset<bool> acting(&interface_acts_, true);
-  int from = IndexOf(id);
-  if (from == TabStripModel::kNoTab) {
+  int from = 0;
+  TabStripModel* tabs = Find(id, &from);
+  if (!tabs) {
     return;
   }
-  if (tabs()->IsTabPinned(from) != pinned) {
-    from = tabs()->SetTabPinned(from, pinned);
+  if (WindowOf(tabs) != window) {
+    auto target = shells_.find(window);
+    // Another profile has other cookies, so a page can never go there.
+    if (target == shells_.end() || shells_.at(WindowOf(tabs)).profile != target->second.profile ||
+        !MakeWindow(window)) {
+      return;
+    }
+    base::AutoReset<bool> moving(&is_moving_, true);
+    std::unique_ptr<tabs::TabModel> tab = tabs->DetachTabAtForInsertion(from);
+    tabs = TabsOf(window);
+    from = tabs->InsertDetachedTabAt(std::clamp(index, 0, tabs->count()), std::move(tab),
+                                     pinned ? AddTabTypes::ADD_PINNED : AddTabTypes::ADD_NONE);
   }
-  if (from != index && tabs()->ContainsIndex(index)) {
-    tabs()->MoveWebContentsAt(from, index, /*select_after_move=*/false);
+  if (tabs->IsTabPinned(from) != pinned) {
+    from = tabs->SetTabPinned(from, pinned);
+  }
+  if (from != index && tabs->ContainsIndex(index)) {
+    tabs->MoveWebContentsAt(from, index, /*select_after_move=*/false);
   }
 }
 
@@ -426,21 +714,29 @@ void Engine::OnTabStripModelChanged(TabStripModel* model,
                                     const TabStripModelChange& change,
                                     const TabStripSelectionChange& selection) {
   void* context = client_->context;
+  const SelancarWindowID window = WindowOf(model);
   switch (change.type()) {
     case TabStripModelChange::kInserted:
+      if (is_moving_) {
+        break;
+      }
       for (const auto& added : change.GetInsert()->contents) {
         const SelancarPageID id = IdOf(added.contents);
         pages_[id] = std::make_unique<Page>(id, added.contents);
         if (!interface_acts_) {
           tabs::TabInterface* opener = model->GetOpenerOfTabAt(added.index);
-          client_->page_opened(context, id, opener ? IdOf(opener->GetContents()) : 0, added.index,
+          client_->page_opened(context, window, id, opener ? IdOf(opener->GetContents()) : 0, added.index,
                                added.contents == selection.new_contents);
         }
       }
       break;
     case TabStripModelChange::kRemoved:
+      if (is_moving_) {
+        break;
+      }
       for (const auto& removed : change.GetRemove()->contents) {
         const SelancarPageID id = IdOf(removed.contents);
+        Passwords::Forget(id);
         pages_.erase(id);
         if (!interface_acts_) {
           client_->page_closed(context, id);
@@ -459,6 +755,7 @@ void Engine::OnTabStripModelChanged(TabStripModel* model,
       const auto* replace = change.GetReplace();
       const SelancarPageID old_id = IdOf(replace->old_contents);
       const SelancarPageID id = IdOf(replace->new_contents);
+      Passwords::Forget(old_id);
       pages_.erase(old_id);
       pages_[id] = std::make_unique<Page>(id, replace->new_contents);
       client_->page_replaced(context, old_id, id);
@@ -473,7 +770,7 @@ void Engine::OnTabStripModelChanged(TabStripModel* model,
     if (!interface_acts_ && change.type() != TabStripModelChange::kInserted) {
       client_->page_activated(context, IdOf(selection.new_contents));
     }
-    ExtensionsChanged();
+    ExtensionsChanged(window);
   }
 }
 
@@ -487,9 +784,11 @@ void Engine::OnTabChangedAt(tabs::TabInterface* tab, TabChangeType type) {
 void Engine::OnTabPinnedStateChanged(tabs::TabHandle handle) {
   const tabs::TabInterface* tab = handle.Get();
   if (!interface_acts_ && tab) {
-    const int index = tabs()->GetIndexOfTab(tab);
-    client_->page_moved(client_->context, IdOf(tab->GetContents()), index,
-                        tabs()->IsTabPinned(index));
+    int index = 0;
+    const SelancarPageID id = IdOf(tab->GetContents());
+    if (TabStripModel* tabs = Find(id, &index)) {
+      client_->page_moved(client_->context, id, index, tabs->IsTabPinned(index));
+    }
   }
 }
 

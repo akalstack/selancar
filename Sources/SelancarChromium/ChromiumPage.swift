@@ -17,7 +17,7 @@ final class ChromiumPage: PageEngine {
     private(set) var previousURL: URL?
     /// Somebody other than the person works in it, so it runs at full speed also when it is not in view.
     var isInUse: Bool { isControlled || guardian != nil }
-    private let engine: ChromiumEngine
+    let engine: ChromiumEngine
     var bridge: SelancarEngine { engine.bridge }
 
     /// Until Chromium has made the page.
@@ -29,8 +29,12 @@ final class ChromiumPage: PageEngine {
         view.clipsToBounds = true
     }
 
-    func attach(_ id: SelancarPageID) {
+    /// The one its tab is in.
+    var window: SelancarWindowID = 0
+
+    func attach(_ id: SelancarPageID, in window: SelancarWindowID) {
         self.id = id
+        self.window = window
         if isInUse { control() }
         guard let pointer = bridge.page_view(id) else { return }
         let page = Unmanaged<NSView>.fromOpaque(pointer).takeUnretainedValue()
@@ -42,6 +46,11 @@ final class ChromiumPage: PageEngine {
     func detach() {
         id = 0
         view.subviews.forEach { $0.removeFromSuperview() }
+    }
+
+    func couldNotOpen() {
+        state.failure = .couldNotLoad(state.url, reason: "The data of this profile could not be opened.")
+        delegate?.pageDidChange(self)
     }
 
     private func control() {

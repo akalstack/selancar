@@ -186,8 +186,8 @@ What the shell got for WebKit meanwhile and the bridge does not answer yet. Ever
 - A link that leaves an App opens in the same tab and not in a tab of its own
 
 About windows and profiles:
-- **Only the first profile runs on Chromium.** Other profiles and private windows use WebKit, so nothing of them can reach the first one. A check opens a private window beside a Chromium one and sees that it does not know the cookie
-- Several windows of the first profile work, but extensions see them as one. Pop-ups and developer tools still open in Chromium's own window
+- ~~Only the first profile runs on Chromium, and extensions see several windows as one.~~ Gone with [Stage 4L](stage-4l-findings.md): every profile, private window and window has its own part of Chromium
+- Pop-ups of extensions and developer tools still open in Chromium's own window
 - Sleeping follows Chromium's own times (6, 4 and 2 hours), not the shorter ones in Settings. Sites that should always stay awake are not told to Chromium yet
 - Chromium keeps its own list of visited pages beside ours. Clearing cookies and site data empties it too, deleting single pages from our history does not
 
@@ -212,11 +212,11 @@ Other:
 | Downloads | Watch `DownloadManager` and each `download::DownloadItem`: `Pause`, `Resume`, `Cancel`, `IsDangerous`, `ValidateDangerousDownload`. The place is chosen in `ChromeDownloadManagerDelegate`, where our `check_download` hook already is | Our window returns none from `GetDownloadBubbleUIController`, so Chromium shows nothing of its own. A dangerous file waits until someone answers, so the card for it must come with the list |
 | Other permissions | `NameOf` in `bridge/permission_prompt.cc` lists the kinds our card knows. All others are refused there | A new kind needs a name there, a case in `PagePermission` and a text on the card |
 | Notifications | The question works. Showing them goes through `NotificationPlatformBridge`, on the Mac in `chrome/browser/notifications/mac` | macOS ties them to the app that sends them, so test this with a signed app |
-| More profiles | `ProfileManager::CreateProfileAsync` with a folder for each | `Engine` in `bridge/engine.cc` holds one `profile_` and one window. Both must become one for each profile, and `create_window` must compare with the right one |
-| Private windows | `Profile::GetPrimaryOTRProfile` of the profile | Chromium has one private profile for each profile, shared by all its private windows. It must be destroyed when the last one closes, or its cookies stay |
-| Several windows | One `SelancarWindow` for each window of the shell, with the tabs moved between their `TabStripModel`s | Then extensions see several windows too |
-| Passwords: saving | `ManagePasswordsUIController` of the page: it knows when a password was sent, and has `SavePassword` and `NeverSavePassword` | Needs the real keychain first. Its bubble needs Chromium's own window, so our card must take its place |
-| Passwords, addresses and cards: filling | `ChromeAutofillClient` shows the suggestions through `AutofillSuggestionController` and `AutofillPopupView::Create` | This list is Chromium's own small window. Whether it opens over our page was not tried |
+| ~~More profiles~~ done | `ProfileManager::CreateProfileAsync` with a folder for each | `Engine` in `bridge/engine.cc` holds one `profile_` and one window. Both must become one for each profile, and `create_window` must compare with the right one |
+| ~~Private windows~~ done | `Profile::GetPrimaryOTRProfile` of the profile | Chromium has one private profile for each profile, shared by all its private windows. It must be destroyed when the last one closes, or its cookies stay |
+| ~~Several windows~~ done | One `SelancarWindow` for each window of the shell, with the tabs moved between their `TabStripModel`s | Then extensions see several windows too |
+| ~~Passwords: saving~~ done | `ManagePasswordsUIController` of the page: it knows when a password was sent, and has `SavePassword` and `NeverSavePassword` | Needs the real keychain first. Its bubble needs Chromium's own window, so our card must take its place |
+| Addresses and cards: filling. Passwords are done | `ChromeAutofillClient` shows the suggestions through `AutofillSuggestionController` and `AutofillPopupView::Create` | This list is Chromium's own small window. Whether it opens over our page was not tried |
 | Extensions screen | `chrome://extensions` is a page and shows everything. For our own screen: `extensions::ExtensionRegistrar` with `EnableExtension`, `DisableExtension` and `UninstallExtension` | Installing from the store asks through `ExtensionInstallPrompt::GetDefaultShowDialogCallback`. That is the place for a hook to our card |
 | Sites that stay awake | The setting `performance_manager::user_tuning::prefs::kTabDiscardingExceptionsWithTime` | The list counts for the timer and for low memory |
 | Deleting pages from the history | `history::HistoryService::DeleteURLs` and `ExpireHistoryBetween` | Ours stays the one that is shown |

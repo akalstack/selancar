@@ -33,7 +33,11 @@
 
 namespace selancar {
 
-SelancarWindow::SelancarWindow(BrowserWindowInterface* browser) : browser_(browser) {
+SelancarWindow::SelancarWindow(BrowserWindowInterface* browser,
+                               SelancarWindowID id,
+                               void* native_window,
+                               bool is_active)
+    : browser_(browser), id_(id), native_window_(native_window), is_active_(is_active) {
   anchor_ = std::make_unique<views::Widget>();
   views::Widget::InitParams params(views::Widget::InitParams::CLIENT_OWNS_WIDGET,
                                    views::Widget::InitParams::TYPE_WINDOW_FRAMELESS);
@@ -44,16 +48,17 @@ SelancarWindow::SelancarWindow(BrowserWindowInterface* browser) : browser_(brows
   params.shadow_type = views::Widget::InitParams::ShadowType::kNone;
   params.bounds = GetBounds();
   anchor_->Init(std::move(params));
-  AttachAnchor();
+  native::AttachAnchor(anchor_->GetNativeWindow(), native_window_);
   anchor_->ShowInactive();
 
   location_bar_ = std::make_unique<StubLocationBar>(browser_);
   side_panel_ = std::make_unique<StubSidePanel>(browser_);
-  extensions_ = std::make_unique<ExtensionButtons>(browser_);
+  extensions_ = std::make_unique<ExtensionButtons>(browser_, id_);
 }
 
 SelancarWindow::~SelancarWindow() {
-  Engine::Get().WindowGone(this);
+  Engine::Get().WindowGone(id_);
+  browser_->GetTabStripModel()->RemoveObserver(&Engine::Get());
   browser_->GetFeatures().TearDownPreBrowserWindowDestruction();
   dialog_observers_.Notify(&web_modal::ModalDialogHostObserver::OnHostDestroying);
   extensions_.reset();
@@ -69,13 +74,17 @@ content::WebContents* SelancarWindow::ActiveContents() const {
   return browser_->GetTabStripModel()->GetActiveWebContents();
 }
 
-void SelancarWindow::AttachAnchor() {
-  native::AttachAnchor(anchor_->GetNativeWindow(), Engine::Get().native_window());
+void SelancarWindow::Leave() {
+  extensions_->HideActivePopup();
+  native::DetachAnchor(anchor_->GetNativeWindow());
+  anchor_->Hide();
+  native_window_ = nullptr;
 }
 
-void SelancarWindow::ActiveChanged() {
+void SelancarWindow::SetActive(bool active) {
+  is_active_ = active;
   auto* state = BrowserActiveStateManager::From(browser_);
-  if (IsActive()) {
+  if (active) {
     state->DidBecomeActive();
   } else {
     state->DidBecomeInactive();
@@ -84,7 +93,7 @@ void SelancarWindow::ActiveChanged() {
 
 // ui::BaseWindow
 
-bool SelancarWindow::IsActive() const { return Engine::Get().is_active(); }
+bool SelancarWindow::IsActive() const { return is_active_; }
 bool SelancarWindow::IsMaximized() const { return false; }
 bool SelancarWindow::IsMinimized() const { return false; }
 bool SelancarWindow::IsFullscreen() const { return is_page_fullscreen_; }
@@ -96,7 +105,7 @@ ui::mojom::WindowShowState SelancarWindow::GetRestoredState() const {
   return ui::mojom::WindowShowState::kNormal;
 }
 gfx::Rect SelancarWindow::GetBounds() const {
-  return native::BoundsInScreen(Engine::Get().native_window());
+  return native::BoundsInScreen(native_window_);
 }
 void SelancarWindow::Show() { Activate(); }
 void SelancarWindow::Hide() {}
@@ -121,7 +130,7 @@ void SelancarWindow::FinishClose(bool because_empty) {
   }
 }
 
-void SelancarWindow::Activate() { native::Activate(Engine::Get().native_window()); }
+void SelancarWindow::Activate() { native::Activate(native_window_); }
 void SelancarWindow::Deactivate() {}
 void SelancarWindow::Maximize() {}
 void SelancarWindow::Minimize() {}
