@@ -302,6 +302,8 @@ extension AppTests {
             let (id, tab) = task("Alder"), page = try #require(tab)
             try await click(id)
             shell.chat?.folds.toggle("tabs")
+            // SwiftUI can ask a text field for its name without end while something comes in.
+            await window.rest()
             var button: NSObject? {
                 guard let chat = stage.chat else { return nil }
                 return AccessibilityTree(chat).items.first { $0.name.hasPrefix("Muted") }?.object

@@ -54,12 +54,11 @@ extension AppTests {
 
         /// Until the answer is done, with this for every card.
         private func done(answering answer: String? = nil) async throws -> [ChatRequest] {
-            var cards: [ChatRequest] = []
+            var cards: [ChatRequest] = [], new = NewCards()
             try await until("the end") {
-                if let answer, chat.needsAnswer, case .request(let request) = chat.entries.last?.content, request.answer == nil {
+                if let answer, let request = new.next(in: chat) {
                     cards.append(request)
                     shell.chats?.answer(answer, for: chat.id)
-                    try? await Task.sleep(for: .milliseconds(60))
                 }
                 return shell.chat?.isRunning == false
             }

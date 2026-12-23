@@ -204,13 +204,12 @@ extension AppTests {
 
         /// Answers every card with the first of these that it offers.
         private func done(answering answers: String...) async throws -> [String] {
-            var cards: [String] = []
+            var cards: [String] = [], new = NewCards()
             try await until("the end") {
-                if chat.needsAnswer, case .request(let request) = chat.entries.last?.content, request.answer == nil {
+                if let request = new.next(in: chat) {
                     cards.append(request.text)
                     #expect(answers.contains { request.options.contains($0) }, "\(request)")
                     if let answer = answers.first(where: request.options.contains) { shell.chats?.answer(answer, for: chat.id) }
-                    try? await Task.sleep(for: .milliseconds(60))
                 }
                 return !chat.isRunning
             }

@@ -124,6 +124,16 @@ What was built, decided and measured is in [the findings](stage-4h-findings.md).
 - [ ] Waits for Chromium's bridge: muting a page, **Open Link in Work** in the menu of a link, and "Always open this site in" for a clicked link. All three work with WebKit. In the version with Chromium, typed addresses, tabs and links from other apps already follow the rule
 - [ ] Look at the live picture of a task's page in the version with Chromium
 
+## Tests
+How they work is in [testing.md](testing.md).
+
+- [ ] **GitHub runs the tests only for pull requests and by hand, as before.** Work goes straight to main, so nobody but the person who pushes has run them. A run for every push to main would find what they missed, and costs minutes of a paid Mac runner while the repository is private. Chosen for now: no added cost
+- [ ] `make test ONLY=updates` failed on 2026-12-23 in its last step, "a new person gets the update too", also with the code from before this work. The Mac had lost track of who was logged in that day. Run it once in a Terminal of your own after a restart
+- [ ] 830 small settings files of old test runs are left in `~/Library/Preferences` (`com.akalstack.selancar.scratch.*`). They can be deleted. New runs leave none
+- [ ] On macOS 27, SwiftUI can ask a text field for its own name without end while it comes in, and the app crashes. Seen once in about 40 test runs, inside Apple's code, so it could also happen to somebody with VoiceOver. The tests now look when nothing moves. It is worth a report to Apple, which needs the owner's account
+- [ ] **Two tests of routines can fail when the Mac is very busy:** `a_run_that_was_cut_off_starts_again_only_if_it_did_nothing` and `off_means_off_and_removing_leaves_nothing`, seen once in 7 runs, at a load of about 20. They say "It took longer than 10 minutes", because the ten minutes of a routine last only about 12 seconds in `Days` of `core/tests/it/routines.rs` (`Pace`), and the pretend AI answers for real. Where the limit itself is not tested, it should be longer. Not corrected yet, because tests were stopped on 2026-12-23
+- [ ] The full run after all branches are on main. Stopped before it was done: ten full runs in a row (six ended, all passed), the times before and after side by side, and `make test ONLY=engine`
+
 ## Stage 5
 - [ ] The phone app's license
 - [ ] An iPhone and an Android phone for testing, and the store accounts

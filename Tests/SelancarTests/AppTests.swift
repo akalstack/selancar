@@ -1,4 +1,5 @@
 import AppKit
+import SelancarCore
 import SelancarEngine
 import Testing
 
@@ -47,6 +48,18 @@ func until(
     }
 }
 
+/// The questions AI asks the person, each once. A card stays in view for a moment after its answer.
+struct NewCards {
+    private var seen: Set<ChatEntry.ID> = []
+
+    mutating func next(in chat: ChatModel) -> ChatRequest? {
+        guard chat.needsAnswer, let entry = chat.entries.last, case .request(let request) = entry.content,
+            request.answer == nil, seen.insert(entry.id).inserted
+        else { return nil }
+        return request
+    }
+}
+
 extension NSWindow {
     /// Waits until nothing moves and nothing was built or laid out for this long.
     func rest(quiet: Duration = .milliseconds(150), at place: SourceLocation = #_sourceLocation) async {
@@ -57,11 +70,16 @@ extension NSWindow {
         var known = WorkCount.sum, since = ContinuousClock.now
         while ContinuousClock.now - since < quiet {
             try? await Task.sleep(for: .milliseconds(20))
-            if WorkCount.sum != known || contentView?.layer.map(Self.isMoving) == true {
+            if WorkCount.sum != known || contentView?.layer.map(Self.isMoving) == true || contentView.map(Self.isBehind) == true {
                 (known, since) = (WorkCount.sum, .now)
             }
             if ContinuousClock.now > end { return _ = Issue.record("The window does not come to rest", sourceLocation: place) }
         }
+    }
+
+    /// Something out of sight is still to be caught up with.
+    private static func isBehind(_ view: NSView) -> Bool {
+        (view as? any CatchesUp)?.isBehind == true || view.subviews.contains(where: isBehind)
     }
 
     private static func isMoving(_ layer: CALayer) -> Bool {

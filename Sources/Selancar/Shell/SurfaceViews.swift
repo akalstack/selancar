@@ -1,8 +1,13 @@
 import AppKit
 import SwiftUI
 
+/// A surface that is worked out a little later, because nobody sees it.
+protocol CatchesUp: NSView {
+    var isBehind: Bool { get }
+}
+
 /// SwiftUI inside one of the large surfaces. The surface decides its size, never the content.
-final class HostView<Content: View>: NSHostingView<Content> {
+final class HostView<Content: View>: NSHostingView<Content>, CatchesUp {
     /// Where the content really is. Nil means everywhere, so clicks beside it reach what is below.
     var clickArea: (() -> CGRect)?
     /// What it is called where work is counted.
@@ -38,7 +43,7 @@ final class HostView<Content: View>: NSHostingView<Content> {
 
     /// Shows nothing until something is opened, so the first frame of a new window does not wait for it.
     var isLate = false
-    private var isBehind = false
+    private(set) var isBehind = false
     private var isCatchingUp = false
 
     private func fallBehind() {

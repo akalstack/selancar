@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import run
@@ -18,6 +19,15 @@ NAME = "SelancarTests.AppTests/TabsAndSplitTests/`a page moves`()/TabsAndSplitTe
 
 def event(kind, test=None, at=1.0, **more):
     return json.dumps({"kind": "event", "payload": {"kind": kind, "testID": test, "instant": {"absolute": at}, "messages": [], **more}})
+
+
+class Failures(unittest.TestCase):
+    def test_the_same_failure_is_shown_once(self):
+        def failure(text):
+            return {"issue": {"sourceLocation": {"filePath": "A.swift", "line": 7}}, "messages": [{"text": text}]}
+
+        lines = run.swift_failure(NAME, [failure("no")] * 300 + [failure("never")], "app.log").lines
+        self.assertEqual(lines, ["A.swift:7  no  (300 times)", "A.swift:7  never"])
 
 
 class Choosing(unittest.TestCase):
@@ -157,15 +167,32 @@ class Programs(unittest.TestCase):
     def test_a_lock_is_free_again_when_its_process_was_killed(self):
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "lock")
-            code = f"import sys,time;sys.path.insert(0,{os.path.dirname(run.__file__)!r});import run;run.Lock({path!r},'it').__enter__();print('has',flush=True);time.sleep(60)"
+            code = f"import sys,time;sys.path.insert(0,{os.path.dirname(run.__file__)!r});import run;run.Lock([{path!r}],'it').__enter__();print('has',flush=True);time.sleep(60)"
             other = subprocess.Popen([sys.executable, "-B", "-c", code], stdout=subprocess.PIPE, text=True)
             self.assertEqual(other.stdout.readline().strip(), "has")
             other.kill()
             other.wait()
             other.stdout.close()
             start = time.time()
-            with run.Lock(path, "it"):
+            with run.Lock([path], "it"):
                 self.assertLess(time.time() - start, 5)
+
+    def test_two_may_test_windows_and_what_measures_is_alone(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(run, "WAIT", 0), mock.patch.object(run, "say"):
+            places = [os.path.join(folder, name) for name in ("one", "two")]
+            one, two, three = (run.Lock(places, "it") for _ in range(3))
+            alone, also_alone = (run.Lock(places, "it", takes_all=True) for _ in range(2))
+            one.__enter__()
+            self.assertRaises(run.Problem, alone.__enter__)
+            two.__enter__()
+            self.assertRaises(run.Problem, three.__enter__)
+            one.__exit__()
+            two.__exit__()
+            with alone:
+                self.assertRaises(run.Problem, three.__enter__)
+                self.assertRaises(run.Problem, also_alone.__enter__)
+            with three:
+                pass
 
 
 if __name__ == "__main__":

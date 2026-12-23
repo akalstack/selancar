@@ -50,6 +50,23 @@ extension AppTests {
             #expect(shell.connectorIDs.isEmpty, "another chat begins without")
         }
 
+        /// Choosing and asking used to race to the core, so now and then a question went with the choice before.
+        @Test func `a question right after a choice goes with that choice`() async throws {
+            let connector = try await add(), choice = try #require(shell.connectorChoices.first)
+            for round in 1...12 {
+                try await PretendAI.shared.will(.say("Answer \(round)."))
+                if round > 1 { shell.toggle(choice) }
+                shell.ask("Question \(round)")
+                try await until("answer \(round)") {
+                    shell.chat?.entries.contains { $0.content == .answer("Answer \(round).") } == true
+                        && shell.chat?.isRunning == false
+                }
+                let isOn = shell.connectorIDs == [connector.id]
+                #expect(isOn == round.isMultiple(of: 2))
+                #expect(try await PretendAI.shared.seen().contains("use_connector") == isOn, "question \(round)")
+            }
+        }
+
         @Test func `connectors in Settings say what they are`() async throws {
             let connector = try await add(), connectors = try #require(shell.center?.connectors)
             shell.settingsPage = .ai

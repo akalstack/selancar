@@ -62,6 +62,8 @@ final class CoreChats {
     private var coreIDs: [ChatID: String] = [:]
     private var appIDs: [String: ChatID] = [:]
     private var sending: [ChatID: Task<Void, Never>] = [:]
+    /// Choices on their way to the core. A question waits for those made before it.
+    private var changing: [ChatID: Task<Void, Never>] = [:]
 
     init(controller: ChatController, host: ProfileAI, center: AICenter) {
         self.controller = controller
@@ -231,10 +233,11 @@ final class CoreChats {
                 question.text, tabs: names, files: question.drafts.map(\.name), skill: question.skill?.title)
             show(id)
         }
-        let before = sending[id]
+        let before = sending[id], choices = changing[id]
         sending[id] = Task { [host, controller, weak shell] in
             defer { keep(host, controller) }
             await before?.value
+            await choices?.value
             do {
                 try await send(question, to: id, from: tab, shell, isRunning: isRunning)
             } catch is CancellationError {
@@ -270,7 +273,7 @@ final class CoreChats {
             connect(id, core)
             controller.models[id]?.ai = ai
             if !question.connectors.isEmpty { try await engine.setConnectors(chat: core, ids: question.connectors) }
-            if !question.fullAccess.isEmpty { giveFullAccess(question.fullAccess, for: id) }
+            if !question.fullAccess.isEmpty { try await engine.giveFullAccess(chat: core, sites: question.fullAccess) }
         }
         hands.begin(core, in: tab, from: shell, watches: tab.map { host.model($0)?.place.view != .page } ?? false)
 
@@ -432,13 +435,25 @@ final class CoreChats {
 
     // MARK: The chat itself
 
+    /// One after the other, and before the next question: what the person chose last is what holds for it. A chat that
+    /// the core is only about to make is told as soon as it is there.
+    private func change(_ id: ChatID, _ body: @escaping (Engine, String) async throws -> Void) {
+        let before = changing[id], making = coreIDs[id] == nil ? sending[id] : nil
+        changing[id] = Task { [host, controller] in
+            defer { keep(host, controller) }
+            await before?.value
+            await making?.value
+            guard let core = coreIDs[id], let engine = center.engine else { return }
+            do { try await body(engine, core) } catch {
+                transcripts[id]?.fail(.failed(AICenter.words(error)), [.tryAgain, .otherAI])
+                show(id)
+            }
+        }
+    }
+
     func setAI(_ ai: AiChoice, for id: ChatID) {
         controller.models[id]?.ai = ai
-        guard let core = coreIDs[id] else { return }
-        Task { [host, controller] in
-            defer { keep(host, controller) }
-            try? await center.engine?.setAi(chat: core, ai: ai)
-        }
+        change(id) { engine, core in try? await engine.setAi(chat: core, ai: ai) }
     }
 
     /// Earlier messages stayed on this Mac so far, and would now go online.
@@ -450,25 +465,16 @@ final class CoreChats {
     func setMode(_ mode: Mode, for id: ChatID) {
         controller.models[id]?.mode = mode
         controller.models[id]?.fullAccess = nil
-        guard let core = coreIDs[id] else { return }
-        Task { [host, controller] in
-            defer { keep(host, controller) }
-            try? await center.engine?.setMode(chat: core, mode: mode)
-        }
+        change(id) { engine, core in try? await engine.setMode(chat: core, mode: mode) }
     }
 
     func setConnectors(_ ids: [String], for id: ChatID) {
         controller.models[id]?.connectors = ids
-        guard let core = coreIDs[id] else { return }
-        Task { [host, controller] in
-            defer { keep(host, controller) }
-            try? await center.engine?.setConnectors(chat: core, ids: ids)
-        }
+        change(id) { engine, core in try? await engine.setConnectors(chat: core, ids: ids) }
     }
 
     func giveFullAccess(_ sites: [String], for id: ChatID) {
-        guard let core = coreIDs[id] else { return }
-        run(id) { try await $0.giveFullAccess(chat: core, sites: sites) }
+        change(id) { try await $0.giveFullAccess(chat: $1, sites: sites) }
     }
 
     func rename(_ id: ChatID, _ title: String) {
@@ -490,6 +496,7 @@ final class CoreChats {
     func delete(_ id: ChatID) {
         sending[id]?.cancel()
         sending[id] = nil
+        changing[id] = nil
         transcripts[id] = nil
         infos[id] = nil
         guard let core = coreIDs.removeValue(forKey: id) else { return }

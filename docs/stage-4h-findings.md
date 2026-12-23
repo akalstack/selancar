@@ -57,8 +57,8 @@ On 2026-12-23 the owner decided to bring everything to main first and to test af
 **Passed before the merge with Stage 4D:** the rules (260), the AI core (180), the groups `movement` (18, with the answer that stays in place, at full width and in the panel, and the moving messages) and `ai` (23), and the contrast test with the tint of every profile color. After that merge everything was only compiled, with the tests, and linted.
 
 **Known to fail:**
-- `OpenTaskTests/the task lists a silent tab with the usual mark, which turns the sound on` ends the whole test process with signal 11. It leaves no crash report, and a handler in the test could not run either, so the stack is probably full: something calls itself without end. It happens while the test reads the opened list of a task's tabs as VoiceOver does. **It is not known whether the app does this with VoiceOver on.** Find that first. A handler with a stack of its own (`sigaltstack`) should show the place
-- The tests that come after it in the group `window` did not run because of it
+- `OpenTaskTests/the task lists a silent tab with the usual mark, which turns the sound on` ended the whole test process with signal 11, without a crash report. Most likely it is what the work on the test setup found: SwiftUI on macOS 27 can ask a text field for its own name without end while something comes in, see "Tests" in [DEFERRED](DEFERRED.md#tests). The test looked while the list opened. It now waits until nothing moves, **but was not run since**. If it still fails, a handler with a stack of its own (`sigaltstack`) shows the place
+- The tests that came after it in the group `window` did not run because of it
 
 **Never run:**
 - `ProfileSwitchTests`: all 12, so nothing about switching profiles has passed a test, also not the 100 ms. It was only looked at and filmed, in WebKit

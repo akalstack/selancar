@@ -26,7 +26,7 @@ A browser for Mac with Apple silicon: Swift, SwiftUI and AppKit, an AI core in R
 
 One line for each group. After a failure: the test, its file and line, what was expected and found, how to run only that again, and where the log and a picture of the window are. Look at the picture. Everything else is in `.build/test/`, so there is no reason to pipe the output through `grep` or `tail`, or to run something twice to see more.
 
-- "waiting for the screen": another checkout runs window tests. Let it wait.
+- "waiting for the screen": two other checkouts run window tests, or one measures. Let it wait.
 - "macOS does not know who is logged in": the Mac needs a restart. It is not your change. Say so, do not work around it.
 - A test that fails now and then is broken. Find out why. Never run it again until it happens to pass.
 

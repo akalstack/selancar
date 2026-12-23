@@ -113,7 +113,11 @@ extension AccessibilityTree {
     private var shape: String { description.replacing(/0x[0-9a-f]+/, with: "") }
 
     /// Once the tree stays the same for a while, so nothing is still on its way in or out.
+    ///
+    /// It looks only when nothing moves any more. On macOS 27, a text field that is just coming in can ask itself for its
+    /// own name without end, inside SwiftUI, and that crashes the app.
     static func settled(_ view: NSView) async -> AccessibilityTree {
+        await view.window?.rest()
         let end = ContinuousClock.now + .seconds(10)
         var tree = AccessibilityTree(view), since = ContinuousClock.now
         while ContinuousClock.now < end, tree.items.isEmpty || ContinuousClock.now - since < .milliseconds(150) {
@@ -331,7 +335,7 @@ extension AppTests {
 
         /// Whatever opens gives the keyboard back to where it was.
         @Test func `the keyboard comes back after a panel closes`() async {
-            func settle() async { try? await Task.sleep(for: .milliseconds(200)) }
+            func settle() async { await window.rest() }
             var focus: NSResponder? { window.firstResponder }
             window.makeKeyAndOrderFront(nil)
             shell.store.openNewTab(from: .keyboard)

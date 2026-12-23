@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A question asked right after you choose a connector, another AI or what AI may do now always goes with that choice. Before, the question could be faster
+- Import from Chrome no longer takes over a password that cannot be opened. By chance it could become an empty or a wrong one
+
 Stage 4D: skills, the Gallery, and more tools for AI and people.
 
 - **Skills** tell AI how to do a kind of task. Type / or name one, start it from a pinned App, or let AI find the right one. A line in the chat says which skill was used
