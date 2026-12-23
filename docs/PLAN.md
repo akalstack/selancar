@@ -392,7 +392,11 @@ Changed by the owner on 2026-12-23: it was fixed above the input for a short tim
 
 **How "working" looks**, decided on 2026-12-23. The logo circled in the chat, on its tab, in the list and on the AI button at the same time, which was too much.
 
-- **The logo is Selancar's name, not a loading sign.** It is on the new tab page, in setup, in the menu bar, in About, and small and still below the newest finished answer. It never turns to say that something is loading.
+- **The logo is Selancar's name, not a loading sign.** It never turns to say that something is loading, and a window shows it once at most. These are all its places:
+  - the new tab page and setup, large, where its short movement stays
+  - below the newest finished answer, small and still
+  - the menu bar, in one color and only while no window is open, as before
+  - what macOS shows itself: the Dock, About, notifications and Selancar's own questions
 - **The sign for working** is a thin blue arc that turns slowly around the symbol that is already there. The symbol itself stays, so a chat still looks like a chat.
 - **One thing moves for each task.** When its chat is in view, only the light on its words moves, and its other signs stand still. Otherwise the nearest one moves: the AI button, or the row while the list is open.
 
@@ -403,7 +407,10 @@ Changed by the owner on 2026-12-23: it was fixed above the input for a short tim
 | Row in Tasks | Chat symbol with the arc, and the current step | Chat symbol, or a dot for news |
 | AI button | Chat symbol with the arc, and the number of tasks | Chat symbol |
 | The person's tab that AI uses | The site's icon with a small blue pointer at its corner, like the one AI has on the page | The site's icon |
+| Tabs of a task, and a folded group with such a tab | The same small blue pointer | Nothing |
 | Empty tab | – | A plain symbol for a new tab, not the logo |
+| The Demo AI | – | A plain symbol of its own, not the logo |
+| A question that a website asks | – | The site's icon and name, so it does not look like Selancar is asking |
 
 - A page that loads keeps its own sign at the site's icon. The two never show at the same symbol.
 - Work shorter than half a second shows no sign. With Reduce Motion the arc and the light stand still, and the words say it.
