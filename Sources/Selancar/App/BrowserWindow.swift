@@ -3,7 +3,7 @@ import SelancarCore
 import SwiftUI
 
 /// The main window. AppKit, so the shell controls the title bar and the order of keyboard shortcuts.
-final class BrowserWindow: NSWindow, NSWindowDelegate {
+final class BrowserWindow: QuietWindow, NSWindowDelegate {
     /// The profile in view. The others of this window stay below it, see `WindowCenter.Open`.
     private(set) var shell: ShellModel
     private(set) var stage: StageView
