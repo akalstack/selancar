@@ -331,6 +331,8 @@ final class ChatController {
             let mine = tabs.filter { shell.store.tabs[$0]?.task != nil }
             guard !mine.isEmpty else { continue }
             shell.store.arrange(from: origin) { $0.keep(mine) }
+            // It is the person's now, so it is heard.
+            for id in mine { shell.store.setMuted(false, id) }
             shell.settlePanel()
         }
     }

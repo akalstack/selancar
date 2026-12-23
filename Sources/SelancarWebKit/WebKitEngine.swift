@@ -114,6 +114,18 @@ final class WebKitPage: NSObject, PageEngine {
         }
     }
 
+    /// WebKit has no public way that also holds for sounds a script makes. This is the one Safari uses. Without it the page is
+    /// heard, and says so.
+    var isMuted = false {
+        didSet {
+            guard isMuted != oldValue else { return }
+            let selector = NSSelectorFromString("_setPageMuted:")
+            guard webView.responds(to: selector), let method = webView.method(for: selector) else { return isMuted = false }
+            typealias Mute = @convention(c) (NSObject, Selector, UInt) -> Void
+            unsafeBitCast(method, to: Mute.self)(webView, selector, isMuted ? 1 : 0)
+        }
+    }
+
     func goBack() { webView.goBack() }
     func goForward() { webView.goForward() }
     func stopLoading() { webView.stopLoading() }

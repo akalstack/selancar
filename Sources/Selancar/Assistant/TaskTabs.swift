@@ -130,6 +130,11 @@ private struct TaskTabRow: View {
                 .accessibilityLabel(tab.displayTitle)
                 .accessibilityHint("Shows the page")
                 .accessibilityActions { menu }
+                if isMuted {
+                    IconButton(
+                        symbol: "speaker.slash.fill", label: "Muted. Turn on the sound", size: 24, iconSize: 11, reach: 0
+                    ) { setMuted(false) }
+                }
                 if isHovering {
                     IconButton(symbol: "plus.square.on.square", label: "Keep as tab", size: 24, iconSize: 12, reach: 0) {
                         keepTab()
@@ -152,8 +157,15 @@ private struct TaskTabRow: View {
     @ViewBuilder private var menu: some View {
         Button("Show Page") { shell.showPage(ofTask: id, from: .pointer) }
         Button("Keep as Tab") { keepTab() }
+        Button(isMuted ? "Turn On Sound" : "Mute") { setMuted(!isMuted) }
         Divider()
         Button("Close Tab") { close() }
+    }
+
+    private var isMuted: Bool { shell.profile.shell(of: id)?.store.isMuted(id) == true }
+    private func setMuted(_ mutes: Bool) {
+        shell.profile.shell(of: id)?.store.setMuted(mutes, id)
+        shell.announce(mutes ? "Muted" : "Sound is on")
     }
 
     private func keepTab() {

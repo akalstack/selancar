@@ -51,6 +51,8 @@ final class TabModel {
     /// AI opened the page while the person was busy in the chat, so it stayed behind it.
     var isPageWaiting = false
     var isPanelOpen = false
+    /// What the person chose. Without it only the tabs AI opened are silent.
+    fileprivate(set) var isMutedByHand: Bool?
     let input: InputModel
     /// The page gave its memory back. How much that was, when the engine knows.
     fileprivate(set) var saved: Int?
@@ -591,9 +593,27 @@ final class BrowserStore {
     }
 
     private func tellEngine() {
+        for tab in tabs.all { mute(tab) }
         engine.arrange(
             tabs.all.compactMap { models[$0.id]?.page?.engine }, pinnedCount: pinnedPages,
             active: activePage?.engine)
+    }
+
+    // MARK: Sound
+
+    /// A tab AI opened begins without sound, so nothing plays in a page nobody looks at.
+    func isMuted(_ id: TabID) -> Bool { tabs[id].map(isMuted) ?? false }
+    private func isMuted(_ tab: BrowserTab) -> Bool { models[tab.id]?.isMutedByHand ?? (tab.task != nil) }
+
+    private func mute(_ tab: BrowserTab) {
+        guard let engine = models[tab.id]?.page?.engine else { return }
+        let isMuted = isMuted(tab)
+        if engine.isMuted != isMuted { engine.isMuted = isMuted }
+    }
+
+    func setMuted(_ isMuted: Bool, _ id: TabID) {
+        models[id]?.isMutedByHand = isMuted
+        if let tab = tabs[id] { mute(tab) }
     }
 
     /// Pinned tabs without a page are not in the engine's list.

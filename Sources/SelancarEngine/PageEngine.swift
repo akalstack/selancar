@@ -88,6 +88,8 @@ public protocol PageEngine: AnyObject {
     func didRenderCurrentSize() async
     func activity() async -> PageActivity
 
+    /// It plays on without a sound. Holds for every address the page goes to.
+    var isMuted: Bool { get set }
     /// 1 is the usual size.
     var zoom: Double { get set }
     /// Marks the next place with this text and scrolls there. After the last one it begins again.

@@ -1,7 +1,9 @@
 import AppKit
 import SelancarCore
 import SelancarEngine
+import SelancarWebKit
 import Testing
+import WebKit
 
 @testable import Selancar
 
@@ -50,7 +52,9 @@ extension AppTests {
             case .keyboard:
                 shell.openList(from: .keyboard)
                 shell.taskSearch.query = title
-                try await until("the search", at: place) { shell.taskSearch.selection == id && window.firstResponder is NSTextView }
+                try await until("the search", at: place) {
+                    shell.taskSearch.selection == id && window.firstResponder is NSTextView
+                }
                 (window.firstResponder as? NSTextView)?.insertNewline(nil)
             case .menuBar:
                 let menu = NSMenu(), bar = MainMenu(shell: shell)
@@ -262,6 +266,46 @@ extension AppTests {
             #expect(shell.chatID == id && store.activeID == page, "the first window stays as it was")
             other.close()
             await shell.profile.end()
+        }
+
+        // MARK: Sound
+
+        @Test func `a tab AI opens is silent until the person turns the sound on, keeps it or works in it`() async throws {
+            let (_, tab) = task("Alder"), page = try #require(tab)
+            func engine(_ id: TabID) -> (any PageEngine)? { store.models[id]?.page?.engine }
+            #expect(engine(page)?.isMuted == true && store.isMuted(page))
+            #expect(engine(mine)?.isMuted == false && !store.isMuted(mine), "the person's own is heard, also when AI uses it")
+            store.load(URL(string: "https://alder.example/next")!, in: page, fresh: true)
+            #expect(engine(page)?.isMuted == true, "also with a new page in it")
+            store.setMuted(false, page)
+            #expect(engine(page)?.isMuted == false)
+            store.setMuted(true, page)
+            chats.keepTabs([page], from: .pointer)
+            #expect(engine(page)?.isMuted == false && store.tabs[page]?.task == nil, "it is the person's now")
+            await shell.profile.end()
+        }
+
+        @Test func `the task lists a silent tab with the usual mark, which turns the sound on`() async throws {
+            let (id, tab) = task("Alder"), page = try #require(tab)
+            try await click(id)
+            shell.chat?.folds.toggle("tabs")
+            var button: NSObject? {
+                guard let chat = stage.chat else { return nil }
+                return AccessibilityTree(chat).items.first { $0.name.hasPrefix("Muted") }?.object
+            }
+            try await until("the mark") { button != nil }
+            _ = button?.perform(Selector(("accessibilityPerformPress")))
+            try await until("the sound") { !store.isMuted(page) && button == nil }
+            await shell.profile.end()
+        }
+
+        @Test func `WebKit really mutes a page, before its first address`() throws {
+            let page = WebKitEngine().makePage()
+            page.isMuted = true
+            let view = try #require(page.view as? WKWebView)
+            #expect(page.isMuted && view.value(forKey: "_mediaMutedState") as? UInt == 1)
+            page.isMuted = false
+            #expect(view.value(forKey: "_mediaMutedState") as? UInt == 0)
         }
     }
 }

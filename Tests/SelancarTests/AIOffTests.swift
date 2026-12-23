@@ -260,6 +260,7 @@ final class BlankPage: PageEngine {
     func didRenderCurrentSize() async {}
     func close() {}
 
+    var isMuted = false
     var zoom = 1.0
     var found = FindResult(isFound: true, count: 3, current: 1)
     func find(_ text: String, forward: Bool) async -> FindResult { found }
