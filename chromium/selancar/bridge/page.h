@@ -56,6 +56,8 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   Guard* guard() { return guard_.get(); }
   void SetControlled(bool on);
   page_control::Control* control() { return control_.get(); }
+  // Then nothing about passwords is shown in it.
+  bool is_used_by_ai() const { return guard_ || control_; }
   void Activity(bool* is_playing, bool* is_capturing, bool* is_edited);
   void Snapshot(SelancarImageDone done, void* context);
   void DidRender(SelancarDone done, void* context);

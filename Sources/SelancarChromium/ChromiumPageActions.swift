@@ -22,7 +22,7 @@ extension ChromiumPage: PageActions {
     }
 
     func cookies(for url: URL) async -> [PageCookie] {
-        guard let host = url.host()?.lowercased(), let list = try? await answer({ bridge.cookies_list(host, $0, $1) }),
+        guard let host = url.host()?.lowercased(), let list = try? await answer({ bridge.cookies_list(engine.id, host, $0, $1) }),
             let found = try? JSONDecoder().decode([Cookie].self, from: Data(list.utf8))
         else { return [] }
         return found.map { PageCookie(name: $0.name, isHTTPOnly: $0.httpOnly) }

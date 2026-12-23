@@ -1,0 +1,374 @@
+import AppKit
+import SelancarCore
+import SelancarEngine
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Settings > Passwords: who keeps them, what is saved, and bringing them from elsewhere.
+struct PasswordSettings: View {
+    let shell: ShellModel
+    let center: WindowCenter
+
+    var body: some View {
+        let passwords = shell.space.passwords
+        Group {
+            if passwords.isPossible {
+                PlaceSection(passwords: passwords, title: title)
+                SavedSection(passwords: passwords)
+                ImportSection(passwords: passwords)
+            } else {
+                Section {
+                    Text("This version of Selancar has no place for passwords. They need the one with Chromium.")
+                        .foregroundStyle(Theme.quiet)
+                }
+            }
+        }
+        .task { await passwords.refresh() }
+        .onDisappear { passwords.lockAgain() }
+        // Neither a recording nor a shared screen shows them.
+        .background(HiddenFromRecording(isHidden: passwords.isUnlocked))
+    }
+
+    private var title: String {
+        center.hasSeveralProfiles ? "Passwords of \(shell.space.profile.displayName)" : "Keep passwords in"
+    }
+}
+
+extension PasswordPlace {
+    var title: String {
+        switch self {
+        case .selancar: "Selancar"
+        case .apple: "Apple Passwords"
+        case .off: "Off"
+        }
+    }
+    var detail: String {
+        switch self {
+        case .selancar: "Saved on this Mac, locked with your Keychain"
+        case .apple: "The ones on your iPhone and Mac"
+        case .off: "Selancar neither saves nor fills in. For a password extension"
+        }
+    }
+}
+
+private struct PlaceSection: View {
+    let passwords: Passwords
+    let title: String
+
+    var body: some View {
+        Section {
+            Picker(title, selection: Binding(get: { passwords.place }, set: { passwords.choose($0) })) {
+                ForEach(PasswordPlace.allCases, id: \.self) { place in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(place.title)
+                        Text(passwords.detail(of: place)).font(.system(size: 12)).foregroundStyle(Theme.quiet)
+                    }
+                    .tag(place)
+                }
+            }
+            .pickerStyle(.radioGroup).labelsHidden()
+        } header: {
+            Text(title)
+        } footer: {
+            Text(footer).modifier(SettingsFooter())
+        }
+    }
+
+    private var footer: String {
+        if let name = passwords.takenBy, passwords.place != .off {
+            return "\(name.isEmpty ? "An extension" : name) keeps your passwords and has turned this off."
+        }
+        return "Only this place asks to save and fills in. Passwords that were saved before stay, and can be looked up here."
+    }
+}
+
+// MARK: - Saved
+
+private struct SavedSection: View {
+    let passwords: Passwords
+    @State private var search = ""
+    @State private var open: SavedLogin.ID?
+    @State private var edited: Edited?
+
+    /// More would be slow, and nobody reads them all.
+    private static let most = 200
+
+    struct Edited: Identifiable {
+        let id = UUID()
+        var login: SavedLogin?
+    }
+
+    var body: some View {
+        Section("Saved passwords") {
+            if passwords.isUnlocked {
+                HStack {
+                    PromptField("Search", text: $search, prompt: "Search").labelsHidden().accessibilityLabel("Search passwords")
+                    Button("Add…") { edited = Edited() }
+                    Button("Lock") { passwords.lockAgain() }
+                }
+                let found = found
+                if found.isEmpty {
+                    Text(search.isEmpty ? "Nothing is saved yet." : "Nothing found.").foregroundStyle(Theme.quiet)
+                }
+                ForEach(found.prefix(Self.most)) { login in
+                    LoginRow(passwords: passwords, login: login, isOpen: open == login.id) {
+                        open = open == login.id ? nil : login.id
+                    } edit: {
+                        edited = Edited(login: login)
+                    }
+                }
+                if found.count > Self.most {
+                    Text("\(found.count - Self.most) more. Search to find them.").foregroundStyle(Theme.quiet)
+                }
+            } else {
+                LabeledContent("Look up, change and delete them") {
+                    Button("Unlock…") { Task { await passwords.unlock() } }.accessibilityLabel("Unlock passwords")
+                }
+            }
+        }
+        .sheet(item: $edited) { LoginEditor(passwords: passwords, login: $0.login) }
+        if passwords.isUnlocked, !passwords.logins.never.isEmpty {
+            Section("Never saved") {
+                ForEach(passwords.logins.never, id: \.self) { site in
+                    LabeledContent(URL(string: site)?.siteName ?? site) {
+                        Button("Ask Again") { passwords.askAgain(at: site) }.accessibilityLabel("Ask again at \(site)")
+                    }
+                    .help(site)
+                }
+            }
+        }
+    }
+
+    private var found: [SavedLogin] {
+        guard !search.isEmpty else { return passwords.logins.saved }
+        return passwords.logins.saved.filter {
+            $0.site.localizedCaseInsensitiveContains(search) || $0.username.localizedCaseInsensitiveContains(search)
+        }
+    }
+}
+
+private struct LoginRow: View {
+    let passwords: Passwords
+    let login: SavedLogin
+    let isOpen: Bool
+    let press: () -> Void
+    let edit: () -> Void
+    @State private var password: Secret?
+    @State private var isCopied = false
+    @State private var isAsking = false
+
+    private var site: String { URL(string: login.site)?.siteName ?? login.site }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button(action: press) {
+                HStack(spacing: 10) {
+                    Image(systemName: "key").foregroundStyle(Theme.quiet).frame(width: 20).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(site).foregroundStyle(Theme.ink)
+                        Text(login.username.isEmpty ? "No username" : login.username).font(.system(size: 12))
+                            .foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.middle)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.quiet)
+                        .rotationEffect(.degrees(isOpen ? 180 : 0)).accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(login.site)
+            .accessibilityLabel("\(site), \(login.username)")
+            if isOpen {
+                HStack(spacing: 8) {
+                    Text(password?.value ?? "••••••••••").font(.system(size: 12, design: .monospaced)).lineLimit(1)
+                        .truncationMode(.middle).textSelection(.disabled)
+                        .accessibilityLabel(password == nil ? "Hidden password" : "Password")
+                        .accessibilityValue(password?.value ?? "")
+                    Spacer(minLength: 0)
+                    Button(password == nil ? "Show" : "Hide") {
+                        if password != nil { return password = nil }
+                        Task { password = await passwords.password(of: login) }
+                    }
+                    Button(isCopied ? "Copied" : "Copy") {
+                        Task {
+                            await passwords.copy(login)
+                            isCopied = true
+                        }
+                    }
+                    Button("Edit…", action: edit)
+                    Button("Delete…") { isAsking = true }
+                }
+                .padding(.leading, 30)
+                .onDisappear { (password, isCopied) = (nil, false) }
+            }
+        }
+        .confirmationDialog("Delete the password for \(site)?", isPresented: $isAsking) {
+            Button("Delete", role: .destructive) { passwords.delete(login) }
+        } message: {
+            Text("This cannot be undone.")
+        }
+    }
+}
+
+private struct LoginEditor: View {
+    let passwords: Passwords
+    let login: SavedLogin?
+    @State private var url: String
+    @State private var username: String
+    @State private var password = ""
+    @State private var problem: String?
+    @State private var isBusy = false
+    @Environment(\.dismiss) private var dismiss
+
+    init(passwords: Passwords, login: SavedLogin?) {
+        (self.passwords, self.login) = (passwords, login)
+        _url = State(initialValue: login?.site ?? "")
+        _username = State(initialValue: login?.username ?? "")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(login == nil ? "Add a password" : "Change the password").font(.headline)
+            Form {
+                // Another site would be another password.
+                TextField("Website", text: $url, prompt: Text("example.com")).disabled(login != nil)
+                TextField("Username", text: $username)
+                SecureField("Password", text: $password)
+            }
+            .autocorrectionDisabled()
+            if let problem { Text(problem).font(.callout).foregroundStyle(Theme.warning) }
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Save") { save() }.keyboardShortcut(.defaultAction).disabled(url.isEmpty || password.isEmpty || isBusy)
+            }
+        }
+        .padding(20).frame(width: 380)
+        .background(HiddenFromRecording(isHidden: true))
+        .task { if let login { password = await passwords.password(of: login)?.value ?? "" } }
+        .onChange(of: passwords.isUnlocked) { if !passwords.isUnlocked { dismiss() } }
+    }
+
+    private func save() {
+        isBusy = true
+        let address = url.contains("://") ? url : "https://" + url
+        let new = NewLogin(url: address, username: username, password: Secret(password))
+        Task {
+            problem = await passwords.save(new, replacing: login)
+            isBusy = false
+            if problem == nil { dismiss() }
+        }
+    }
+}
+
+/// Leaves the window out of recordings, pictures and shared screens while it shows something secret.
+struct HiddenFromRecording: NSViewRepresentable {
+    let isHidden: Bool
+
+    final class Marker: NSView {
+        var isSecret = false { didSet { apply() } }
+        override func viewDidMoveToWindow() { apply() }
+        override func viewWillMove(toWindow new: NSWindow?) { if new == nil { window?.sharingType = .readOnly } }
+        private func apply() { window?.sharingType = isSecret ? .none : .readOnly }
+    }
+
+    func makeNSView(context: Context) -> Marker { Marker() }
+    func updateNSView(_ view: Marker, context: Context) { view.isSecret = isHidden }
+}
+
+// MARK: - Import
+
+private struct ImportSection: View {
+    let passwords: Passwords
+    @State private var sources: [OtherBrowser.Profile] = []
+    @State private var source: String?
+
+    var body: some View {
+        Section {
+            if !sources.isEmpty {
+                if sources.count > 1 {
+                    Picker("Chrome profile", selection: $source) {
+                        ForEach(sources) { Text($0.name).tag(String?.some($0.id)) }
+                    }
+                }
+                LabeledContent(passwords.choices.chromeProfile == nil ? "From Chrome on this Mac" : lastTime) {
+                    Button(passwords.choices.chromeProfile == nil ? "Import…" : "Import Again") {
+                        guard let profile = sources.first(where: { $0.id == source }) else { return }
+                        Task { await passwords.importChrome(profile) }
+                    }
+                    .accessibilityLabel("Import passwords from Chrome")
+                }
+            }
+            LabeledContent("From a file of Chrome, Google or another app") {
+                Button("Choose File…") { chooseFile() }.accessibilityLabel("Choose a file with passwords")
+            }
+            ImportState(passwords: passwords)
+        } header: {
+            Text("Import passwords")
+        } footer: {
+            Text(
+                "macOS asks before Selancar may open Chrome's passwords. They are copied into Selancar, also while another place is "
+                    + "chosen. Nothing goes back to Chrome or Google."
+            )
+            .modifier(SettingsFooter())
+        }
+        .disabled(passwords.importing == .working)
+        .task {
+            sources = await Importer.profiles(of: .chrome)
+            source = sources.first { $0.id == passwords.choices.chromeProfile }?.id ?? sources.first?.id
+        }
+    }
+
+    private var lastTime: String {
+        guard let last = passwords.choices.lastImport else { return "From Chrome on this Mac" }
+        return "From Chrome, last on \(last.formatted(date: .abbreviated, time: .shortened))"
+    }
+
+    private func chooseFile() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.commaSeparatedText]
+        panel.message = "Choose the file with your passwords."
+        panel.prompt = "Import"
+        guard panel.runModal() == .OK, let file = panel.url else { return }
+        Task { await passwords.importFile(file) }
+    }
+}
+
+/// How it went, what differs, and the file that is left. Setup shows it too.
+struct ImportState: View {
+    let passwords: Passwords
+
+    var body: some View {
+        switch passwords.importing {
+        case .idle: EmptyView()
+        case .working: LabeledContent("Importing…") { ProgressView().controlSize(.small) }
+        case .done(let text): Text(text).foregroundStyle(Theme.quiet)
+        case .problem(let text): Text(text).foregroundStyle(Theme.warning)
+        }
+        if passwords.leftover != nil {
+            LabeledContent {
+                Button("Keep") { passwords.keepFile() }.accessibilityLabel("Keep the file")
+                Button("Move File to Trash") { passwords.throwAway() }
+            } label: {
+                Text("Anyone who opens the file can read your passwords.")
+            }
+        }
+        ForEach(passwords.conflicts) { conflict in
+            LabeledContent {
+                Button("Keep Mine") { Task { await passwords.settle(conflict, takesNew: false) } }
+                Button("Use Imported") { Task { await passwords.settle(conflict, takesNew: true) } }
+            } label: {
+                Text(conflict.site)
+                Text("\(conflict.username.isEmpty ? "No username" : conflict.username) has another password here")
+            }
+        }
+        if passwords.conflicts.count > 1 {
+            LabeledContent("All \(passwords.conflicts.count)") {
+                Button("Keep Mine") { Task { await passwords.settleAll(takesNew: false) } }
+                    .accessibilityLabel("Keep all of mine")
+                Button("Use Imported") { Task { await passwords.settleAll(takesNew: true) } }
+                    .accessibilityLabel("Use all imported")
+            }
+        }
+    }
+}

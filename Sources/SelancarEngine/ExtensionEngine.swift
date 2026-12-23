@@ -20,13 +20,14 @@ public struct ExtensionButton: Identifiable {
 }
 
 public protocol ExtensionEngine: AnyObject {
-    var extensionDelegate: (any ExtensionEngineDelegate)? { get set }
-    var extensionButtons: [ExtensionButton] { get }
+    /// Each window has its own buttons, because they are about the page in it.
+    func setExtensionDelegate(_ delegate: any ExtensionEngineDelegate, in window: NSWindow)
+    func extensionButtons(in window: NSWindow) -> [ExtensionButton]
 
-    func pressExtension(_ id: String)
+    func pressExtension(_ id: String, in window: NSWindow)
     /// Loads an unpacked extension. Returns what went wrong, or nil.
     func loadExtension(at folder: URL) async -> String?
-    func closeExtensionPopup()
+    func closeExtensionPopup(in window: NSWindow)
 }
 
 public protocol ExtensionEngineDelegate: AnyObject {

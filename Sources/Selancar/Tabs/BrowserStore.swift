@@ -18,6 +18,10 @@ final class PageModel {
     private(set) var failure: PageState.Failure?
     /// Unloaded by an engine that keeps the page.
     private(set) var isAsleep = false
+    /// Names for the field the person is in.
+    var suggestions: PasswordSuggestions?
+    /// Whether to save what they just signed in with.
+    var passwordQuestion: PasswordQuestion?
 
     init(engine: any PageEngine) {
         self.engine = engine
@@ -129,6 +133,8 @@ final class BrowserStore {
     @ObservationIgnored var didChange: () -> Void = {}
     /// A site wants something. The window asks the person.
     @ObservationIgnored var askPermission: (TabID, [SitePermission], String) async -> Bool = { _, _, _ in false }
+    /// Something about signing in on a page.
+    @ObservationIgnored var passwordEvent: (PageModel, PasswordEvent) -> Void = { _, _ in }
     /// AI works in this tab, or something else needs its page.
     @ObservationIgnored var needsPage: (TabID) -> Bool = { _ in false }
     /// The same tab is in view, but other pages are beside it.
@@ -179,8 +185,11 @@ final class BrowserStore {
     /// The page of the tab in view, also while a chat covers it.
     var activePage: PageModel? { active?.page }
 
-    /// The window whose pages the engine is about now.
+    @ObservationIgnored private weak var window: NSWindow?
+
+    /// Its window came to the front.
     func attach(to window: NSWindow) {
+        self.window = window
         engine.delegate = self
         engine.attach(to: window)
         tellEngine()
@@ -327,6 +336,7 @@ final class BrowserStore {
     func shutDown() {
         models.values.compactMap(\.page).forEach(end)
         for model in models.values { model.page = nil }
+        if let window { engine.detach(from: window) }
     }
 
     private func end(_ page: PageModel) {
@@ -591,9 +601,10 @@ final class BrowserStore {
     }
 
     private func tellEngine() {
+        guard let window else { return }
         engine.arrange(
             tabs.all.compactMap { models[$0.id]?.page?.engine }, pinnedCount: pinnedPages,
-            active: activePage?.engine)
+            active: activePage?.engine, in: window)
     }
 
     /// Pinned tabs without a page are not in the engine's list.
@@ -782,6 +793,10 @@ extension BrowserStore: PageEngineDelegate {
     func page(_ page: any PageEngine, didStart download: any PageDownload) {
         space.downloads.begin(download)
         if let id = id(of: page) { downloads[id] = space.downloads.list.all.first?.id }
+    }
+
+    func page(_ page: any PageEngine, _ event: PasswordEvent) {
+        if let id = id(of: page), let model = models[id]?.page { passwordEvent(model, event) }
     }
 
     func pageDidActivate(_ page: any PageEngine) {

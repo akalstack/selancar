@@ -4,50 +4,83 @@ import SelancarEngine
 
 /// Our Chromium build. Chromium owns the app's main loop, its tabs, profiles and extensions.
 /// The shell keeps the order of the tabs and Chromium follows it.
+///
+/// There is one for each profile, and one for its private windows.
 public final class ChromiumEngine: BrowserEngine {
+    /// The tabs of one window. Chromium only borrows the window, so it stays here until it has let go.
+    fileprivate final class Row {
+        let id: SelancarWindowID
+        let window: NSWindow?
+        weak var delegate: (any BrowserEngineDelegate)?
+        weak var extensionDelegate: (any ExtensionEngineDelegate)?
+        var order: [ChromiumPage] = []
+        var pinnedCount = 0
+        weak var active: ChromiumPage?
+        var isButtonUpdatePlanned = false
+
+        init(id: SelancarWindowID, window: NSWindow?) {
+            self.id = id
+            self.window = window
+        }
+    }
+
     public weak var delegate: (any BrowserEngineDelegate)?
-    public weak var extensionDelegate: (any ExtensionEngineDelegate)?
     public var extensions: (any ExtensionEngine)? { self }
+    public var passwords: (any PasswordEngine)? { self }
+    public var passwordsChanged: () -> Void = {}
 
     let bridge: SelancarEngine
+    let id: SelancarProfileID
+    fileprivate let app: Session
+    private let isPrivate: Bool
     private var pages: [SelancarPageID: ChromiumPage] = [:]
-    private var order: [ChromiumPage] = []
-    private var pinnedCount = 0
-    private weak var active: ChromiumPage?
-    /// The Dock, macOS or the menu ends the app. Save, then call `quit`.
-    public var quitAsked: () -> Void = {}
+    /// The one used last is the last.
+    private var rows: [Row] = []
+    /// For pages without a window, when AI looks something up while none is open.
+    private lazy var backstage = makeRow(nil)
     /// Chromium does not allow a change to its tabs while it makes or reports one. A change can bring the window
     /// forward, and the shell answers to that at once.
     private var isListening = false
-    private var isButtonUpdatePlanned = false
 
-    fileprivate init(bridge: SelancarEngine) { self.bridge = bridge }
+    fileprivate init(app: Session, bridge: SelancarEngine, id: SelancarProfileID, isPrivate: Bool = false) {
+        (self.app, self.bridge, self.id, self.isPrivate) = (app, bridge, id, isPrivate)
+    }
 
     public func makePage() -> any PageEngine { ChromiumPage(engine: self, size: pageSize) }
 
+    /// The Dock, macOS or the menu ends the app. Save, then call `quit`.
+    public var quitAsked: () -> Void {
+        get { app.quitAsked }
+        set { app.quitAsked = newValue }
+    }
     public func quit() { bridge.quit() }
 
     /// A page that opens in the background is laid out as it will be shown.
-    private var pageSize: CGSize {
-        guard let size = active?.view.frame.size, size != .zero else { return CGSize(width: 1000, height: 700) }
+    private var pageSize: CGSize { pageSize(in: rows.last) }
+    private func pageSize(in row: Row?) -> CGSize {
+        guard let size = row?.active?.view.frame.size, size != .zero else { return CGSize(width: 1000, height: 700) }
         return size
     }
 
     /// A controlled page keeps the size of the page that is shown, so it can come into view at any
     /// moment without a new layout.
     @objc private func viewResized(_ notification: Notification) {
-        guard let view = notification.object as? NSView, view === active?.view else { return }
-        for page in pages.values where page.isInUse && page !== active { page.view.setFrameSize(pageSize) }
+        guard let view = notification.object as? NSView, let row = rows.first(where: { $0.active?.view === view }) else {
+            return
+        }
+        for page in row.order where page.isInUse && page !== row.active { page.view.setFrameSize(pageSize(in: row)) }
     }
 
     public var hasMemorySaver: Bool { true }
 
     public func clearData(since time: Date?) async {
-        _ = try? await answer { bridge.data_clear(time?.timeIntervalSince1970 ?? 0, nil, $0, $1) }
+        await ready()
+        _ = try? await answer { bridge.data_clear(id, time?.timeIntervalSince1970 ?? 0, nil, $0, $1) }
     }
 
     public func clearData(ofSite site: String) async {
-        _ = try? await answer { bridge.data_clear(0, site, $0, $1) }
+        await ready()
+        _ = try? await answer { bridge.data_clear(id, 0, site, $0, $1) }
     }
 
     public func setMemorySaver(_ level: MemorySaver) {
@@ -70,42 +103,106 @@ public final class ChromiumEngine: BrowserEngine {
         return list.value
     }
 
-    // MARK: Window
+    // MARK: Profile
 
-    /// The bridge only borrows it, so it has to stay until there is another one.
-    private var window: NSWindow?
+    /// Nil until Chromium has loaded the profile.
+    private var hasLoaded: Bool?
+    private var waiting: [() -> Void] = []
 
-    /// Chromium knows one window. With several, it is the one used last.
+    fileprivate func loaded(_ isFine: Bool) {
+        guard hasLoaded == nil else { return }
+        hasLoaded = isFine
+        let all = waiting
+        waiting = []
+        all.forEach { $0() }
+    }
+
+    func whenReady(_ body: @escaping () -> Void) { if hasLoaded == nil { waiting.append(body) } else { body() } }
+    func ready() async { await withCheckedContinuation { waiting in whenReady { waiting.resume() } } }
+
+    public func sibling(folder: String) -> (any BrowserEngine)? { app.engine(folder: folder) }
+
+    public func privateSibling() -> (any BrowserEngine)? {
+        let engine = app.engine(id: bridge.profile_open_private(id), isPrivate: true)
+        whenReady { [hasLoaded] in engine.loaded(hasLoaded ?? true) }
+        return engine
+    }
+
+    public func deleteProfile() async {
+        await ready()
+        app.forget(self)
+        bridge.profile_delete(id)
+    }
+
+    // MARK: Windows
+
+    private func makeRow(_ window: NSWindow?) -> Row {
+        Row(id: bridge.window_open(id, window.map { Unmanaged.passUnretained($0).toOpaque() }), window: window)
+    }
+
+    fileprivate func row(_ window: NSWindow) -> Row? { rows.first { $0.window === window } }
+    fileprivate func row(_ id: SelancarWindowID) -> Row? { rows.first { $0.id == id } }
+
     public func attach(to window: NSWindow) {
-        guard window !== self.window else { return }
-        let center = NotificationCenter.default
-        center.removeObserver(self)
-        bridge.set_window(Unmanaged.passUnretained(window).toOpaque())
-        self.window = window
-        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
-            center.addObserver(self, selector: #selector(keyWindowChanged), name: name, object: window)
+        if let index = rows.firstIndex(where: { $0.window === window }) {
+            rows.append(rows.remove(at: index))
+        } else {
+            rows.append(makeRow(window))
+            let center = NotificationCenter.default
+            for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
+                center.addObserver(self, selector: #selector(keyWindowChanged), name: name, object: window)
+            }
+            if rows.count == 1 {
+                center.removeObserver(self, name: NSView.frameDidChangeNotification, object: nil)
+                center.addObserver(
+                    self, selector: #selector(viewResized), name: NSView.frameDidChangeNotification, object: nil)
+            }
         }
-        center.addObserver(self, selector: #selector(viewResized), name: NSView.frameDidChangeNotification, object: nil)
-        bridge.set_window_active(window.isKeyWindow)
+        rows.last?.delegate = delegate
+        bridge.window_set_active(rows.last!.id, window.isKeyWindow)
+    }
+
+    public func detach(from window: NSWindow) {
+        guard let index = rows.firstIndex(where: { $0.window === window }) else { return }
+        let center = NotificationCenter.default
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
+            center.removeObserver(self, name: name, object: window)
+        }
+        let row = rows.remove(at: index)
+        // Pages without a tab, which AI looks something up in, go with the window they are in.
+        for page in pages.values where page.window == row.id {
+            pages[page.id] = nil
+            page.detach()
+        }
+        let isLast = isPrivate && rows.isEmpty
+        if isLast { app.forget(self) }
+        // A script may be in the middle of closing the last page. The row holds the window until Chromium has let go.
+        afterListening { [bridge, id] in
+            bridge.window_close(row.id)
+            if isLast { bridge.profile_close(id) }
+        }
     }
 
     @objc private func keyWindowChanged(_ notification: Notification) {
-        bridge.set_window_active(notification.name == NSWindow.didBecomeKeyNotification)
+        guard let window = notification.object as? NSWindow, let row = row(window) else { return }
+        bridge.window_set_active(row.id, notification.name == NSWindow.didBecomeKeyNotification)
     }
 
     // MARK: Pages
 
     /// A page exists in Chromium from its first address on.
     func open(_ page: ChromiumPage) {
+        guard hasLoaded != nil else { return whenReady { [weak self, weak page] in page.map { self?.open($0) } } }
         afterListening { [weak self, weak page] in
             guard let self, let page, page.id == 0, let url = page.firstURL else { return }
             page.firstURL = nil
+            let row = rows.first { row in row.order.contains { $0 === page } } ?? rows.last ?? backstage
             var id: SelancarPageID = 0
-            listen { id = self.bridge.page_open(url, page === self.active) }
-            guard id != 0 else { return }
+            listen { id = self.bridge.page_open(row.id, url, page === row.active) }
+            guard id != 0 else { return page.couldNotOpen() }
             pages[id] = page
-            page.attach(id)
-            applyOrder()
+            page.attach(id, in: row.id)
+            apply(row)
         }
     }
 
@@ -117,21 +214,23 @@ public final class ChromiumEngine: BrowserEngine {
         afterListening { [self] in listen { bridge.page_close(id) } }
     }
 
-    public func arrange(_ pages: [any PageEngine], pinnedCount: Int, active: (any PageEngine)?) {
-        order = pages.compactMap { $0 as? ChromiumPage }
-        self.pinnedCount = pinnedCount
-        self.active = active as? ChromiumPage
-        afterListening { [weak self] in self?.applyOrder() }
+    public func arrange(_ pages: [any PageEngine], pinnedCount: Int, active: (any PageEngine)?, in window: NSWindow) {
+        guard let row = row(window) else { return }
+        row.order = pages.compactMap { $0 as? ChromiumPage }
+        row.pinnedCount = pinnedCount
+        row.active = active as? ChromiumPage
+        afterListening { [weak self, weak row] in if let row { self?.apply(row) } }
     }
 
     /// Cheap when nothing changed: Chromium ignores a move to the same place.
-    private func applyOrder() {
+    private func apply(_ row: Row) {
         listen {
-            for (index, page) in order.filter({ $0.id != 0 }).enumerated() {
-                let isPinned = order.prefix(pinnedCount).contains { $0 === page }
-                bridge.page_move(page.id, Int32(index), isPinned)
+            for (index, page) in row.order.filter({ $0.id != 0 }).enumerated() {
+                let isPinned = row.order.prefix(row.pinnedCount).contains { $0 === page }
+                bridge.page_move(page.id, row.id, Int32(index), isPinned)
+                page.window = row.id
             }
-            if let active, active.id != 0 { bridge.page_activate(active.id) }
+            if let active = row.active, active.id != 0 { bridge.page_activate(active.id) }
         }
     }
 
@@ -148,16 +247,17 @@ public final class ChromiumEngine: BrowserEngine {
 
     // MARK: What Chromium reports
 
-    fileprivate func opened(_ id: SelancarPageID, opener: SelancarPageID, isActive: Bool) {
-        let page = ChromiumPage(engine: self, size: pageSize)
+    fileprivate func opened(_ id: SelancarPageID, in window: SelancarWindowID, opener: SelancarPageID, isActive: Bool) {
+        let row = row(window)
+        let page = ChromiumPage(engine: self, size: pageSize(in: row))
         pages[id] = page
-        page.attach(id)
+        page.attach(id, in: window)
         listen {
             page.guardian = pages[opener]?.guardian
             if let opener = pages[opener], let delegate = opener.delegate {
                 delegate.page(opener, didOpen: page, placement: isActive ? .foreground : .background)
             } else {
-                delegate?.engineDidOpen(page, inBackground: !isActive)
+                (row?.delegate ?? delegate)?.engineDidOpen(page, inBackground: !isActive)
             }
         }
     }
@@ -172,7 +272,7 @@ public final class ChromiumEngine: BrowserEngine {
     fileprivate func replaced(_ old: SelancarPageID, by new: SelancarPageID) {
         guard let page = pages.removeValue(forKey: old) else { return }
         page.detach()
-        page.attach(new)
+        page.attach(new, in: page.window)
         pages[new] = page
     }
 
@@ -183,22 +283,32 @@ public final class ChromiumEngine: BrowserEngine {
         listen { body(page) }
     }
 
-    fileprivate func buttonsChanged() {
+    fileprivate func tellAll(_ event: PasswordEvent) {
+        listen { for page in pages.values { page.delegate?.page(page, event) } }
+    }
+
+    fileprivate func buttonsChanged(in window: SelancarWindowID) {
         // Several changes arrive together, for example on every tab switch.
-        guard !isButtonUpdatePlanned else { return }
-        isButtonUpdatePlanned = true
-        DispatchQueue.main.async { [self] in
-            isButtonUpdatePlanned = false
-            extensionDelegate?.extensionButtonsDidChange()
+        guard let row = row(window), !row.isButtonUpdatePlanned else { return }
+        row.isButtonUpdatePlanned = true
+        DispatchQueue.main.async {
+            row.isButtonUpdatePlanned = false
+            row.extensionDelegate?.extensionButtonsDidChange()
         }
     }
 }
 
 extension ChromiumEngine: ExtensionEngine {
-    public var extensionButtons: [ExtensionButton] {
+    public func setExtensionDelegate(_ delegate: any ExtensionEngineDelegate, in window: NSWindow) {
+        row(window)?.extensionDelegate = delegate
+    }
+
+    public func extensionButtons(in window: NSWindow) -> [ExtensionButton] {
+        guard let row = row(window) else { return [] }
         let list = Box<[ExtensionButton]>([])
         withExtendedLifetime(list) {
             bridge.extensions_visit(
+                row.id,
                 { context, found in
                     guard let found = found?.pointee else { return }
                     let button = ExtensionButton(
@@ -211,12 +321,15 @@ extension ChromiumEngine: ExtensionEngine {
         return list.value
     }
 
-    public func pressExtension(_ id: String) { bridge.extension_press(id) }
-    public func closeExtensionPopup() { bridge.popup_close() }
+    public func pressExtension(_ id: String, in window: NSWindow) {
+        if let row = row(window) { bridge.extension_press(row.id, id) }
+    }
+    public func closeExtensionPopup(in window: NSWindow) { if let row = row(window) { bridge.popup_close(row.id) } }
 
     public func loadExtension(at folder: URL) async -> String? {
+        await ready()
         do {
-            _ = try await answer { bridge.extension_load(folder.path, $0, $1) }
+            _ = try await answer { bridge.extension_load(id, folder.path, $0, $1) }
             return nil
         } catch {
             return error.reason
@@ -240,9 +353,12 @@ extension ChromiumEngine {
     /// Runs the whole app on Chromium's main loop and returns its exit code. `ready` comes once, when
     /// pages can be opened. Nothing may touch `NSApplication.shared` before: Chromium needs its own.
     /// - Parameters:
-    ///   - folder: For the profile, unless the app was started with --user-data-dir.
+    ///   - folder: For all profiles, unless the app was started with --user-data-dir.
+    ///   - profile: The folder in there of the profile to begin with. The others follow with `sibling`.
     ///   - isTest: Its data is made up or thrown away, so it never touches the Keychain.
-    public static func run(folder: URL, isTest: Bool, ready: @escaping (ChromiumEngine) -> Void) -> Int32 {
+    public static func run(
+        folder: URL, profile: String, isTest: Bool, ready: @escaping (ChromiumEngine) -> Void
+    ) -> Int32 {
         guard let library, let handle = dlopen(library, RTLD_NOW | RTLD_LOCAL | RTLD_FIRST),
             let main = dlsym(handle, "SelancarMain"), let table = dlsym(handle, "SelancarGetEngine")
         else {
@@ -253,11 +369,14 @@ extension ChromiumEngine {
             main,
             to: (@convention(c) (Int32, UnsafePointer<UnsafePointer<CChar>?>?, UnsafePointer<SelancarClient>?) -> Int32).self)
         let session = Session(
-            table: unsafeBitCast(table, to: (@convention(c) () -> UnsafePointer<SelancarEngine>?).self), ready: ready)
+            table: unsafeBitCast(table, to: (@convention(c) () -> UnsafePointer<SelancarEngine>?).self), first: profile,
+            ready: ready)
         var client = session.client()
         // Cookies and passwords are locked with a key in the Keychain. macOS gives it only to an app with our signature,
         // so it asks in one that is signed for this Mac only.
         var added = isTest ? ["--use-mock-keychain"] : []
+        // Without it Chromium would load a profile that nobody uses.
+        added.append("--profile-directory=\(profile)")
         if !CommandLine.arguments.contains(where: { $0.hasPrefix("--user-data-dir") }) {
             added.append("--user-data-dir=\(folder.path(percentEncoded: false))")
         }
@@ -267,14 +386,22 @@ extension ChromiumEngine {
     }
 }
 
-/// Receives Chromium's calls. C functions cannot capture, so each finds this through its context.
+/// Receives Chromium's calls and hands them to the engine of the profile they are about. C functions cannot capture, so
+/// each finds this through its context.
 private final class Session {
     private let table: @convention(c) () -> UnsafePointer<SelancarEngine>?
+    private let first: String
     private let ready: (ChromiumEngine) -> Void
-    var engine: ChromiumEngine?
+    private var bridge: SelancarEngine?
+    private var engines: [SelancarProfileID: ChromiumEngine] = [:]
+    var quitAsked: () -> Void = {}
 
-    init(table: @escaping @convention(c) () -> UnsafePointer<SelancarEngine>?, ready: @escaping (ChromiumEngine) -> Void) {
+    init(
+        table: @escaping @convention(c) () -> UnsafePointer<SelancarEngine>?, first: String,
+        ready: @escaping (ChromiumEngine) -> Void
+    ) {
         self.table = table
+        self.first = first
         self.ready = ready
     }
 
@@ -282,54 +409,124 @@ private final class Session {
         guard let bridge = table()?.pointee, bridge.version == SELANCAR_BRIDGE_VERSION else {
             fatalError("The Chromium in this app does not match it. Build both from the same commit.")
         }
-        let engine = ChromiumEngine(bridge: bridge)
-        self.engine = engine
-        ready(engine)
+        self.bridge = bridge
+        ready(engine(folder: first))
     }
 
-    private static func engine(_ context: UnsafeMutableRawPointer?) -> ChromiumEngine? {
-        context.flatMap { Unmanaged<Session>.fromOpaque($0).takeUnretainedValue().engine }
+    func engine(folder: String) -> ChromiumEngine { engine(id: bridge!.profile_open(folder), isPrivate: false) }
+
+    func engine(id: SelancarProfileID, isPrivate: Bool) -> ChromiumEngine {
+        if let known = engines[id] { return known }
+        let engine = ChromiumEngine(app: self, bridge: bridge!, id: id, isPrivate: isPrivate)
+        engines[id] = engine
+        return engine
+    }
+
+    func forget(_ engine: ChromiumEngine) { engines[engine.id] = nil }
+
+    private func end() {
+        engines = [:]
+        bridge = nil
+    }
+
+    private static func from(_ context: UnsafeMutableRawPointer?) -> Session {
+        Unmanaged<Session>.fromOpaque(context!).takeUnretainedValue()
+    }
+
+    private static func page(_ context: UnsafeMutableRawPointer?, _ id: SelancarPageID, _ body: (ChromiumPage) -> Void) {
+        for engine in from(context).engines.values where engine.page(id) != nil { return engine.with(id, body) }
+    }
+
+    private static func tell(_ context: UnsafeMutableRawPointer?, _ id: SelancarPageID, _ event: PasswordEvent) {
+        page(context, id) { $0.delegate?.page($0, event) }
+    }
+
+    private static func window(
+        _ context: UnsafeMutableRawPointer?, _ id: SelancarWindowID, _ body: (ChromiumEngine, ChromiumEngine.Row) -> Void
+    ) {
+        for engine in from(context).engines.values { if let row = engine.row(id) { return body(engine, row) } }
     }
 
     func client() -> SelancarClient {
         var client = SelancarClient()
         client.version = SELANCAR_BRIDGE_VERSION
         client.context = Unmanaged.passUnretained(self).toOpaque()
-        client.ready = { Unmanaged<Session>.fromOpaque($0!).takeUnretainedValue().start() }
-        client.quit_asked = { Session.engine($0)?.quitAsked() }
-        client.will_quit = { Unmanaged<Session>.fromOpaque($0!).takeUnretainedValue().engine = nil }
-        client.page_opened = { Session.engine($0)?.opened($1, opener: $2, isActive: $4) }
-        client.page_closed = { Session.engine($0)?.closed($1) }
-        client.page_activated = { Session.engine($0)?.with($1) { $0.delegate?.pageDidActivate($0) } }
-        client.page_moved = { context, id, index, isPinned in
-            Session.engine(context)?.with(id) { $0.delegate?.page($0, didMoveTo: Int(index), isPinned: isPinned) }
+        client.ready = { Session.from($0).start() }
+        client.quit_asked = { Session.from($0).quitAsked() }
+        client.will_quit = { Session.from($0).end() }
+        client.profile_ready = { Session.from($0).engines[$1]?.loaded($2) }
+        client.page_opened = { context, window, page, opener, _, isActive in
+            // The backstage has a row that is not in the list, so the page that opened it says where it belongs.
+            let engines = Session.from(context).engines.values
+            let engine = engines.first { $0.row(window) != nil } ?? engines.first { $0.page(opener) != nil }
+            engine?.opened(page, in: window, opener: opener, isActive: isActive)
         }
-        client.page_replaced = { Session.engine($0)?.replaced($1, by: $2) }
+        client.page_closed = { context, id in Session.from(context).engines.values.forEach { $0.closed(id) } }
+        client.page_activated = { Session.page($0, $1) { $0.delegate?.pageDidActivate($0) } }
+        client.page_moved = { context, id, index, isPinned in
+            Session.page(context, id) { $0.delegate?.page($0, didMoveTo: Int(index), isPinned: isPinned) }
+        }
+        client.page_replaced = { context, old, new in
+            Session.from(context).engines.values.forEach { $0.replaced(old, by: new) }
+        }
         client.page_changed = { context, id, state in
             guard let state = state?.pointee else { return }
-            Session.engine(context)?.with(id) { $0.changed(state) }
+            Session.page(context, id) { $0.changed(state) }
         }
         client.page_asks = { context, id, question, kind, url, text in
-            guard let engine = Session.engine(context) else { return }
-            guard let page = engine.page(id) else { return engine.bridge.page_answer(question, SELANCAR_ANSWER_NONE) }
+            let session = Session.from(context)
+            guard let page = session.engines.values.lazy.compactMap({ $0.page(id) }).first else {
+                session.bridge?.page_answer(question, SELANCAR_ANSWER_NONE)
+                return
+            }
             page.asked(
                 question, kind, url: url.flatMap { URL(string: String(cString: $0)) },
                 text: text.map { String(cString: $0) } ?? "")
         }
         client.page_icon_changed = { context, id, url, icon in
-            Session.engine(context)?.with(id) { $0.iconChanged(icon?.pointee.image, url: url.map { String(cString: $0) }) }
+            Session.page(context, id) { $0.iconChanged(icon?.pointee.image, url: url.map { String(cString: $0) }) }
         }
-        client.extensions_changed = { Session.engine($0)?.buttonsChanged() }
-        client.popup_opened = { context, id, view, width, height in
+        client.suggestions_shown = { context, id, field, items, count in
+            let rows = (0..<Int(count)).compactMap { items?[$0] }.map {
+                PasswordSuggestions.Row(name: String(cString: $0.name), isPasskey: $0.is_passkey)
+            }
+            Session.tell(context, id, .suggestions(PasswordSuggestions(rows: rows, field: field.rect)))
+        }
+        client.suggestion_selected = { Session.tell($0, $1, .selected($2 < 0 ? nil : Int($2))) }
+        client.suggestions_closed = { Session.tell($0, $1, .suggestions(nil)) }
+        client.password_asks = { context, page, id, isUpdate, site, username in
+            let question = PasswordQuestion(
+                id: id, isUpdate: isUpdate, site: String(cString: site!), username: String(cString: username!))
+            Session.tell(context, page, .asks(question))
+        }
+        client.password_question_ended = { context, id in
+            for engine in Session.from(context).engines.values { engine.tellAll(.questionEnded(id)) }
+        }
+        client.passwords_changed = { Session.from($0).engines[$1]?.passwordsChanged() }
+        client.password_field_focused = { context, page, request, site, field in
+            Session.tell(
+                context, page, .field(PasswordField(request: request, site: String(cString: site!), place: field.rect)))
+        }
+        client.password_sent = { context, page, site, username, password in
+            let sent = SentPassword(
+                site: String(cString: site!), username: String(cString: username!), password: Secret(String(cString: password!)))
+            Session.tell(context, page, .sent(sent))
+        }
+        client.extensions_changed = { Session.window($0, $1) { $0.buttonsChanged(in: $1.id) } }
+        client.popup_opened = { context, window, id, view, width, height in
             guard let id, let view else { return }
-            Session.engine(context)?.extensionDelegate?.extensionDidOpenPopup(
-                String(cString: id), view: Unmanaged<NSView>.fromOpaque(view).takeUnretainedValue(),
-                size: CGSize(width: Int(width), height: Int(height)))
+            Session.window(context, window) {
+                $1.extensionDelegate?.extensionDidOpenPopup(
+                    String(cString: id), view: Unmanaged<NSView>.fromOpaque(view).takeUnretainedValue(),
+                    size: CGSize(width: Int(width), height: Int(height)))
+            }
         }
-        client.popup_resized = {
-            Session.engine($0)?.extensionDelegate?.extensionPopupDidResize(to: CGSize(width: Int($1), height: Int($2)))
+        client.popup_resized = { context, window, width, height in
+            Session.window(context, window) {
+                $1.extensionDelegate?.extensionPopupDidResize(to: CGSize(width: Int(width), height: Int(height)))
+            }
         }
-        client.popup_closed = { Session.engine($0)?.extensionDelegate?.extensionPopupDidClose() }
+        client.popup_closed = { Session.window($0, $1) { $1.extensionDelegate?.extensionPopupDidClose() } }
         return client
     }
 }

@@ -66,6 +66,10 @@ struct SettingsCatalog {
                 isProtected: true, get: { "see Settings" }))
         items.append(
             Item(
+                key: "passwords", title: "Passwords", words: "login sign in autofill keychain", place: .passwords, values: [],
+                isProtected: true, get: { "only the person" }))
+        items.append(
+            Item(
                 key: "ai", title: "AI, its permissions and allowed sites",
                 words: "assistant model permission mode approval sites",
                 place: .ai, values: [], isProtected: true, get: { "only the person" }))

@@ -26,6 +26,15 @@ extension EngineCheck {
         return (gray.reduce(0) { $0 + pow(Double($1) - mean, 2) } / Double(gray.count)).squareRoot()
     }
 
+    /// To look at, next to the report. Without permission to record the screen the page itself is empty.
+    func checkWindowPicture(_ name: String) async {
+        await pause(0.4)
+        guard let picture = CGPreflightScreenCaptureAccess() ? await screenshot() : Camera.picture(of: window.windowNumber),
+            let png = NSBitmapImageRep(cgImage: picture).representation(using: .png, properties: [:])
+        else { return }
+        try? png.write(to: URL(filePath: output.deletingPathExtension().path + "-\(name).png"))
+    }
+
     func checkWindowShowsPage(_ name: String) async {
         let contrast = await contrastInWindow(), isFine = contrast ?? 0 > 2
         if !isFine, !CGPreflightScreenCaptureAccess(), !drawsInOurProcess {

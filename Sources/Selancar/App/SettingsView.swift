@@ -2,7 +2,7 @@ import SelancarCore
 import SwiftUI
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case general, tabs, privacy, profiles, shortcuts, ai
+    case general, tabs, privacy, passwords, profiles, shortcuts, ai
     var id: Self { self }
 
     /// What the command bar found is on one of these.
@@ -11,6 +11,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
             switch place {
             case .tabs, .sidebar, .earlier, .sleep: .tabs
             case .privacy, .permissions: .privacy
+            case .passwords: .passwords
             case .profiles: .profiles
             case .appearance, .toolbar, .motion, .start, .downloads, .importing, .updates: .general
             case .shortcuts: .shortcuts
@@ -41,6 +42,7 @@ struct SettingsView: View {
                     TabSettings(shell: shell)
                     SleepSettings(look: shell.look, sites: shell.space.sites)
                 case .privacy: PrivacySettings(shell: shell, center: center)
+                case .passwords: PasswordSettings(shell: shell, center: center)
                 case .profiles: ProfileSettings(shell: shell, center: center)
                 case .shortcuts: ShortcutSettings(shell: shell)
                 case .ai: AISettingsView(shell: shell)
@@ -49,7 +51,7 @@ struct SettingsView: View {
             .formStyle(.grouped).scrollContentBackground(.hidden)
         }
         .buttonStyle(.quiet)
-        .frame(width: 520, height: 600)
+        .frame(width: 560, height: 600)
         .background(Theme.surface)
         .tint(Theme.accent)
     }

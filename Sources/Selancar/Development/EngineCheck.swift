@@ -22,9 +22,9 @@ final class EngineCheck {
 
     private static var running: EngineCheck?
 
-    private let shell: ShellModel
+    let shell: ShellModel
     let window: BrowserWindow
-    private let output: URL
+    let output: URL
     let pages: URL
     private var report: Report
     private var skipped = 0
@@ -80,7 +80,9 @@ final class EngineCheck {
         let parts: [(String, () async -> Void)] = [
             ("loading", loading), ("history", history), ("data", siteData), ("failures", failures), ("input", input),
             ("resizing", resizing),
-            ("windows", windows), ("control", control), ("actions", actions), ("crash", crash), ("hidden", hiddenControl),
+            ("windows", windows), ("profiles", profiles), ("passwords", passwords), ("control", control), ("actions", actions),
+            ("crash", crash),
+            ("hidden", hiddenControl),
             ("sleeping", sleeping),
             ("tabs", manyTabs), ("extensions", tabExtension), ("blocker", adBlocker),
         ]
@@ -630,7 +632,8 @@ final class EngineCheck {
 
     func pause(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds), tolerance: .zero) }
 
-    private func key(_ letter: String, _ code: UInt16, _ modifiers: NSEvent.ModifierFlags = []) {
+    func key(_ letter: String, _ code: UInt16, _ modifiers: NSEvent.ModifierFlags = [], in other: NSWindow? = nil) {
+        let window = other ?? window
         for type in [NSEvent.EventType.keyDown, .keyUp] {
             guard
                 let event = NSEvent.keyEvent(
@@ -642,7 +645,8 @@ final class EngineCheck {
         }
     }
 
-    private func mouse(at point: CGPoint) {
+    func mouse(at point: CGPoint, in other: NSWindow? = nil) {
+        let window = other ?? window
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             guard
                 let event = NSEvent.mouseEvent(
