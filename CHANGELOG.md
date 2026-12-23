@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A question asked right after you choose a connector, another AI or what AI may do now always goes with that choice. Before, the question could be faster
+
 Stage 4H: your pages on the left, AI on the right.
 
 - The AI button at the top right says what your tasks do: how many work, that one **Needs you**, or a small dot for one that ended
