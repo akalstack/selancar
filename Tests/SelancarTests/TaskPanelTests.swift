@@ -308,5 +308,95 @@ extension AppTests {
             #expect(stage.layout.assistantPanel.width == ShellLayout.assistantWidths.lowerBound)
             await finish()
         }
+
+        @Test func `pages AI opened before tasks had tabs of their own move into their task`() async throws {
+            let mine = try await open("page/1")
+            let (chat, page) = try await beginTask()
+            shell.closePanel(from: .keyboard)
+            // The core notes it when the step is over.
+            let core = try #require(store.tabs[page]?.task)
+            try await until("the core knows which page is its own") {
+                (try? await chats.core?.center.engine?.chat(chat: core).aiTabs) == [page.text]
+            }
+            // As the version before wrote it: its page is in a group among the tabs, and there is no list of such pages.
+            store.arrange { list in
+                list.keep([page])
+                list.group([page], name: "Look around")
+            }
+            var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(store.tabs)) as? [String: Any])
+            json["aside"] = nil
+            let old = try JSONDecoder().decode(TabList.self, from: JSONSerialization.data(withJSONObject: json))
+            store.arrange { $0 = old }
+            #expect(store.tabs.isFromBeforeTasks && store.tabs.tabs.contains { $0.id == page })
+            await chats.core?.load()
+            #expect(store.tabs.aside.map(\.id) == [page])
+            #expect(store.tabs.groups.isEmpty && store.activeID == mine)
+            #expect(chats.openedTabs(of: chat.id) == [page])
+            #expect(!store.tabs.isFromBeforeTasks)
+            await finish()
+        }
+
+        // MARK: Windows, profiles and private windows
+
+        @Test func `all windows of a profile show the same tasks, other profiles and private windows none of them`() async throws {
+            let center = WindowCenter()
+            center.motion.override(.reduced)
+            await center.start()
+            let one = try #require(center.windows.first).shell, two = center.open(nil).shell
+            one.ai.set(.all)
+            let work = center.addProfile("Work")
+            center.show(work.id)
+            let other = try #require(center.windows.last).shell, hidden = center.openPrivate(from: one.space).shell
+            #expect(other.space.profile.name == "Work" && hidden.space.isPrivate)
+            for shell in [one, two, other] {
+                shell.store.open(ai.pages.appending(path: "page/1"), from: .keyboard)
+            }
+            let chats = try #require(one.chats)
+            var chat = Chat(question: "Find a train", at: .now)
+            chat.apply(.status("Comparing times"), at: .now)
+            chats.put(chat)
+            #expect(one.sign == .working(1) && two.sign == .working(1))
+            #expect(other.sign == .rest && other.chats?.tasks.isEmpty == true && hidden.sign == .rest)
+            // It is there in both windows, each beside a page of its own.
+            one.openTask(chat.id, from: .keyboard)
+            #expect(two.panel == .page && !two.hasPanel)
+            two.openTask(chat.id, from: .keyboard)
+            #expect(one.chat === two.chat && one.input !== two.input)
+            // What happens in a private window is written nowhere, so no list knows of it.
+            hidden.ai.set(.all)
+            if let secret = hidden.chats {
+                secret.put(Chat(question: "Nobody knows", at: .now))
+                #expect(secret !== chats)
+            }
+            #expect(chats.tasks.map(\.title) == ["Find a train"] && other.chats?.tasks.isEmpty == true)
+            await center.prepareToQuit()
+            center.windows.forEach { $0.window.orderOut(nil) }
+            center.windows.forEach { $0.shell.shutDown() }
+        }
+
+        @Test func `with the sidebar hidden the panel and its task are the same`() async throws {
+            _ = try await open("page/1")
+            shell.perform(.toggleSidebar, from: .keyboard)
+            defer { shell.perform(.toggleSidebar, from: .keyboard) }
+            let (_, page) = try await beginTask()
+            #expect(stage.layout.page.minX < 20 && stage.layout.page.maxX < stage.layout.assistantPanel.minX)
+            try await until("the picture") { stage.picture?.isLive == true && stage.picture?.tab == page }
+            shell.closePanel(from: .keyboard)
+            #expect(!shell.hasPanel && stage.layout.page.maxX > stage.bounds.width - 20)
+            await finish()
+        }
+
+        @Test func `a row under the pointer shows what AI sees, and the page of the person stays`() async throws {
+            let mine = try await open("page/1")
+            let (chat, page) = try await beginTask()
+            shell.openList(from: .keyboard)
+            #expect(shell.isListOpen && shell.pictured == nil)
+            shell.hoveredTask = chat.id
+            try await until("the picture") { stage.picture?.isLive == true && stage.picture?.tab == page }
+            shell.hoveredTask = nil
+            try await until("it to go") { stage.picture?.isLive == false }
+            #expect(store.activeID == mine)
+            await finish()
+        }
     }
 }
