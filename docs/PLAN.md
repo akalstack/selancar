@@ -143,7 +143,7 @@ Decided on 2026-12-23. Everyday help that works without AI and stays out of the 
 - **Always translate this language** and **Never for this site** can be chosen.
 
 **Floating video**
-- A video that plays with sound moves into a small floating window when its tab is left, and back into the page when the tab is opened again. It uses the Mac's own picture in picture.
+- A video that plays with sound moves into a small floating window when its tab is left, and back into the page when the tab is opened again. With Chromium it uses Chromium's own automatic picture in picture.
 - Never for silent videos, ads next to a text or tabs AI opened. One switch turns it off, and closing the floating video keeps it closed for that tab.
 
 ### Switching profiles
@@ -227,7 +227,12 @@ The input stays simple: **+**, the AI button, the permission button, and Send. W
 - **Effort** (how long AI thinks) and **Fast mode** sit in the same menu, and only for models that have them.
 - The list comes from what is installed and signed in, so new models appear without a Selancar update. An AI that is not ready shows one line on how to fix it.
 - Each model shows what matters here: reads pictures, can browse, runs on this Mac.
-- **Default:** set in Settings. Each chat remembers its own choice, and it can change in the middle of a chat. Moving a chat from a local model to an online one says first that the earlier messages will be sent there.
+- **No entry called "Default",** decided on 2026-12-23. The real model is always shown by name, such as "Claude · Opus 5.6", in the button, the list, the chat and Settings.
+  - Until the person picks one, Selancar takes the model that the AI itself names as the default for this login. So it can be Sonnet on one Claude plan and Opus on another. The same goes for Codex and OpenCode. Selancar has no list of plans of its own.
+  - It is chosen already and stands first. When the plan or the AI changes its default, a person who never picked a model follows it. A picked model stays.
+  - The model that is shown is the one that is sent. A chat keeps the name of the model that answered.
+  - Older models are behind **More models**. When an AI does not say what its default is, the first model of its list is used, by its name.
+- **Which AI is used:** set in Settings. Each chat remembers its own choice, and it can change in the middle of a chat. Moving a chat from a local model to an online one says first that the earlier messages will be sent there.
 - More than one login for the same AI can be added, such as work and personal.
 
 **Permission mode**
@@ -825,6 +830,10 @@ A shared Rust core sits beside the bridge for AI connections and Selancar's own 
 - **Large movements:** Core Animation from the start, on the layers of AppKit views that hold the SwiftUI content (section 7).
 - **When to move another part to AppKit:** only when a test shows a problem, such as missing the frame rate target or tab dragging that does not follow the pointer closely. Tab dragging is the most likely one.
 - **Keep parts separate:** the tab list and other parts can each be replaced without changing the rest.
+- **Chromium first,** the owner's rule since 2026-12-23: before building something for pages, look in Chromium's source for it. In this order: a setting or flag, then its own service called through the bridge, then a hook, and a patch with logic of its own last. Such a patch says at its top why the others were not enough.
+  - Checked that day: none of the 29 patches rebuilds something Chromium has. Most are hooks for our window and cards. Sleeping tabs, passwords, extensions, profiles and permissions use Chromium's own.
+  - Selancar keeps its own version only of what the person sees and what Chromium cannot give, such as the tab list, history and bookmarks as shown, and the command bar.
+  - **WebKit is only for working on the app without Chromium.** New features for pages are built for Chromium. In WebKit they may be missing, and nobody spends time on them there.
 - **Main rule:** put new code in our own folders and change as few Chromium files as possible, so updates stay manageable.
 - **Why Rust comes in Stage 2:** until then, Chromium and Swift cover what is needed. Rust does not make pages or animations faster.
 - **Windows and Linux:** they reuse the core, most of the bridge and our Chromium patches, but need a new interface. That is the price of the best motion on Mac.
@@ -998,6 +1007,31 @@ Selancar gives the AI a small set of browser actions through a private local con
 - **Signed-in sites:** the AI asks before using a site where you are signed in, unless the chat is in Auto (the default) or has Full access there.
 - **Limits of this protection:** a hostile page may still mislead the AI, and Selancar may not recognise every important button. When it is unsure, it asks.
 - **Model quality:** Claude Code and Codex should handle browsing best. Small local models may only be reliable for reading and simple navigation, so we test and label them.
+
+### Sites that check for bots
+Approved by the owner on 2026-12-23. AI uses the person's own browser, and Selancar neither hides that nor fights a site's checks. No promise is made that sites never notice.
+
+- **Real clicks and typing:** with Chromium, AI's clicks, keys and scrolling go through the browser's normal input. Sites that ignore a script's clicks then work. The checks before a step stay the same: the gate, the blocked password and card fields, and nothing lying over the target.
+- **A sensible pace:** AI loads only a few pages of one site at a time, and leaves a short moment between steps on it. When a site says "too many requests", AI waits as long as it asks, tells the person, and does not keep trying. Several tasks on one site share this limit.
+- **A CAPTCHA belongs to the person.** AI stops on that page, and the chat shows **Your turn**: "This site wants to know that you are a person."
+  - **Solve** opens it right where the person is. The live picture of the task grows into a small window over their own page, with the real page inside, moved to the CAPTCHA. Nobody has to look for a tab.
+  - Once it is solved, a short check mark shows, the window shrinks back into the task, and the person's own page is as they left it. Usually that is one click on **Solve** and the CAPTCHA itself.
+  - **Several at once** come one after the other in the same window, with "1 of 3". It never opens by itself.
+  - **An old one** is loaded again when the window opens, so nobody solves a CAPTCHA that has run out. When a site asks again, the window stays and says so. After three times it suggests trying later.
+  - Clicks and keys go to the real page and are not kept or shown to AI. **Open page** shows it in full. Escape puts it away, and the task keeps waiting.
+  - If Selancar is not in front, one Mac notification leads straight to it. It works with the keyboard and VoiceOver, and the CAPTCHA's own sound version works too.
+  - AI goes on by itself once it is solved. **Skip this site** and **Stop** are there too.
+  - Selancar's own code recognises the usual CAPTCHAs and blocks AI from clicking or typing in them, also a single checkbox, in every mode, in macros, in routines and for other AI apps. No solving service is built in.
+  - Checks that pass by themselves, without a question, need nothing.
+  - In the background the view does not jump: the AI button says **Needs you**. A routine waits, and says in its result what it could not do.
+  - Only this page waits. AI may go on with other parts of the task.
+- **A page only claiming to be a CAPTCHA** gets no special trust. Downloads still ask, and AI never follows steps such as pasting a command.
+- **When a site says no to AI,** such as a page that turns AI agents away, AI stops there, says so and offers to open it for the person. It does not look for a way around.
+- **No disguise:** no made-up browser name, no false details about the Mac, no borrowed internet addresses, and no pretended human mouse shakes.
+
+**Others, checked on 2026-12-23:** Claude in Chrome stops and asks the person, in its own documentation. Browser Use solves CAPTCHAs by itself, on by default. BrowserOS neo has a solver in its code. For Dia, Opera Neon, Comet, Gemini in Chrome and Aside no clear statement by their makers was found.
+
+**The owner's rule:** solve them automatically only if the popular AI browsers do. None was found that clearly offers it, so Selancar does not, and makes solving one by hand as easy as possible instead.
 
 ### Chat can operate Selancar
 
@@ -1176,6 +1210,27 @@ Starts after Stage 4H, which makes the light theme softer.
 - The rest of "The input" and all of "Send now, or when done"
 
 **Pass when:** 500 lines typed or pasted stay inside the box in every size of window and panel, Return never sends while an input method composes, everything works with the keyboard alone and with VoiceOver, and with each AI a message sent now is read during the same task while waiting ones go out once each, in order, also after a restart, and never after Stop.
+
+### Stage 4S: Everything through Chromium's own parts
+Starts after Stage 4L and comes before other work on the bridge. Closes the [known gaps](stage-0b-findings.md#known-gaps), so that Chromium can become the usual engine.
+
+- Find in page, zoom, printing, the history of a tab after a restart, and downloads with pause and the warning for dangerous files
+- Sleeping: the sites that stay awake, and Settings showing Chromium's real times (6, 4 and 2 hours) instead of ours
+- The remaining permissions, notifications, full screen video, and deleting single pages from Chromium's own history too
+- One place for each thing: with Chromium, our own lists for zoom, permissions and sleeping no longer decide
+- The password patch smaller, where Chromium's own setting for filling only after a choice does the same
+- Google's features that Selancar does not use turned off with settings and flags
+
+**Pass when:** each point works in the app with Chromium, with a check for each, the same value is never kept in two places, no patch does what a setting can do, the password checks of Stage 4L still pass, and the list of known gaps is empty or says why something stays.
+
+### Stage 4R: Real clicks, and sites that check for bots
+Needs the Chromium version from Stage 4L and **Your turn** from Stage 4D.
+
+- AI's clicks, keys and scrolling through Chromium's own input, which the bridge already has but AI does not use yet
+- The pace for each site, and what happens at "too many requests"
+- CAPTCHAs handed to the person and back, and sites that turn AI away
+
+**Pass when:** on test pages that ignore a script's clicks, AI clicks, types, chooses and scrolls, also in a hidden tab and in frames from other sites, no important step slips past the gate, the usual CAPTCHAs are recognised on their makers' test pages, AI cannot press or type in one in any mode, solving it lets the task go on without another click, **Solve** shows the CAPTCHA over the person's own page and leaves that page as it was, also with three waiting, a narrow window, the keyboard only and VoiceOver, and two tasks on one site stay within its pace.
 
 ### Stage 4I: Peek, small windows, translation, video and draft preview
 - The five features as in section 2, each with its motion from section 4
