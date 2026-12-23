@@ -227,7 +227,12 @@ The input stays simple: **+**, the AI button, the permission button, and Send. W
 - **Effort** (how long AI thinks) and **Fast mode** sit in the same menu, and only for models that have them.
 - The list comes from what is installed and signed in, so new models appear without a Selancar update. An AI that is not ready shows one line on how to fix it.
 - Each model shows what matters here: reads pictures, can browse, runs on this Mac.
-- **Default:** set in Settings. Each chat remembers its own choice, and it can change in the middle of a chat. Moving a chat from a local model to an online one says first that the earlier messages will be sent there.
+- **No entry called "Default",** decided on 2026-12-23. The real model is always shown by name, such as "Claude · Opus 5.6", in the button, the list, the chat and Settings.
+  - Until the person picks one, Selancar takes the model that the AI itself names as the default for this login. So it can be Sonnet on one Claude plan and Opus on another. The same goes for Codex and OpenCode. Selancar has no list of plans of its own.
+  - It is chosen already and stands first. When the plan or the AI changes its default, a person who never picked a model follows it. A picked model stays.
+  - The model that is shown is the one that is sent. A chat keeps the name of the model that answered.
+  - Older models are behind **More models**. When an AI does not say what its default is, the first model of its list is used, by its name.
+- **Which AI is used:** set in Settings. Each chat remembers its own choice, and it can change in the middle of a chat. Moving a chat from a local model to an online one says first that the earlier messages will be sent there.
 - More than one login for the same AI can be added, such as work and personal.
 
 **Permission mode**
