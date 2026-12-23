@@ -81,8 +81,17 @@ enum Theme {
         }
     }
 
-    /// A touch of it on the sidebar. Text on it stays as easy to read.
-    static func tint(_ color: TabGroup.Color) -> Color { group(color).opacity(0.08) }
+    /// A touch of it on the sidebar. Close to white in the light theme and to black in the dark one, so text stays as easy
+    /// to read, also when a page lies behind.
+    static func tint(_ color: TabGroup.Color) -> Color {
+        let color = NSColor(group(color))
+        return Color(
+            nsColor: NSColor(name: nil) { appearance in
+                let isDark = appearance.isDark
+                let mixed = color.blended(withFraction: isDark ? 0.87 : 0.88, of: isDark ? .black : .white) ?? color
+                return mixed.withAlphaComponent(isDark ? 0.6 : 0.75)
+            })
+    }
 
     static let sidebarRadius: CGFloat = 14
     /// Toolbar buttons follow the corners of the sidebar and the side panel.

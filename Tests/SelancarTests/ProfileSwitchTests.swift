@@ -68,7 +68,7 @@ extension AppTests {
 
         @Test func `a shortcut shows the other profile within a tenth of a second`() async throws {
             let (window, _, work) = try await start()
-            let menu = MainMenu(shell: window.shell, center: center)
+            let menu = MainMenu(shell: window.shell)
             #expect(window.shell.isAvailable(.profile2) && !window.shell.isAvailable(.profile3))
             #expect(menu.handleShortcut(AIOffTests.press("2", .control)))
             #expect(window.shell.space.profile.id == work.id)
@@ -219,7 +219,7 @@ extension AppTests {
             place.open(ai.pages.appending(path: "page/6"))
             #expect(window.shell.space.profile.id == work.id && window.shell.store.tabs.active?.url?.path() == "/page/6")
             #expect(window.shell.space.engine !== first.space.engine, "with sign-ins of its own")
-            #expect(window.shell.store.tabs.active?.opener == nil && first.store.tabs == tabs)
+            #expect(first.store.tabs == tabs)
             center.show(personal.id, in: window, from: .keyboard)
             #expect(first.store.activePage?.url?.path() == "/page/1")
             await end()

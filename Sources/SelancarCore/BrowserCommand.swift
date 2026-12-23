@@ -121,7 +121,8 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .routineFromChat: ("Make a Routine of This Chat…", "repeat", nil, "ai schedule automation repeat task")
         case .profile1, .profile2, .profile3, .profile4, .profile5, .profile6, .profile7, .profile8, .profile9:
             (
-                "Switch to Profile \(profileNumber! + 1)", "person.crop.square", Shortcut("\(profileNumber! + 1)", .control),
+                "Switch to Profile \(profileNumber! + 1)", "\(profileNumber! + 1).circle",
+                Shortcut("\(profileNumber! + 1)", .control),
                 "work personal account"
             )
         }

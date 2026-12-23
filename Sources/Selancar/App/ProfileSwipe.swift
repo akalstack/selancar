@@ -127,10 +127,11 @@ final class ProfileSwipe {
             stage.tabs.slide(from: from, to: 0, with: spring)
             return leave(strip, to: 0, with: spring)
         }
+        // The picture would contain how far they were moved.
+        stage.tabs.slide(to: 0)
         let picture = strip == nil ? nil : stage.pictureOfTabs(), window = stage.window as? BrowserWindow
         strip?.removeFromSuperview()
         strip = nil
-        stage.tabs.slide(to: 0)
         switches(next.profile.id)
         guard let picture, let new = window?.stage, new !== stage else { return }
         let strip = TabsStrip(over: new)

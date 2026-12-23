@@ -103,6 +103,16 @@ What was built and tried is in [the findings](stage-4c-findings.md).
 - [ ] Two weeks with **Keep routines running after I quit**, with the Mac asleep at night
 - [ ] When Chromium is the engine: the four points under "What Chromium needs for the same"
 
+## Stage 4H
+What was built, decided and measured is in [the findings](stage-4h-findings.md).
+
+- [ ] Swipe on the sidebar with your own trackpad, slowly, quickly, and turning back halfway. So far a program moved the fingers
+- [ ] Control-1 to Control-9 do nothing when macOS uses them for its desktops. Then choose others in Settings > Shortcuts
+- [ ] Films and `make bench` with the screen unlocked. It was locked during all of Stage 4H, so nothing could be recorded from the real screen
+- [ ] VoiceOver: listen once to the list of tasks, the live picture and the status line
+- [ ] Waits for Chromium's bridge: muting a page, **Open Link in Work** in the menu of a link, and "Always open this site in" for a clicked link. All three work with WebKit. In the version with Chromium, typed addresses, tabs and links from other apps already follow the rule
+- [ ] Look at the live picture of a task's page in the version with Chromium
+
 ## Stage 5
 - [ ] The phone app's license
 - [ ] An iPhone and an Android phone for testing, and the store accounts
