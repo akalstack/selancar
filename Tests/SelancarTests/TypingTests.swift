@@ -61,7 +61,9 @@ extension AppTests {
             let (searches, work) = await type("report 29")
             #expect(shell.bar.text == "report 29")
             // The window can be at rest before the last search is.
-            try await until("its row", sees: { shell.barItems.first?.title ?? "" }) { shell.barItems.first?.title == "Wave report 29" }
+            try await until("its row", sees: { shell.barItems.first?.title ?? "" }) {
+                shell.barItems.first?.title == "Wave report 29"
+            }
             #expect(searches.isEmpty, "\(searches)")
             let others = work.views.filter { !["CommandBarView", "CommandBarRow", "DestinationPill"].contains($0.key) }
             #expect(others.values.allSatisfy { $0 <= 2 }, "\(others)")
@@ -75,7 +77,9 @@ extension AppTests {
             let (searches, work) = await type("report 29")
             #expect(shell.input?.text == "report 29")
             // The window can be at rest before the last search is.
-            try await until("its row", sees: { shell.inputRows.first?.title ?? "" }) { shell.inputRows.first?.title == "Wave report 29" }
+            try await until("its row", sees: { shell.inputRows.first?.title ?? "" }) {
+                shell.inputRows.first?.title == "Wave report 29"
+            }
             #expect(searches.isEmpty, "\(searches)")
             #expect((work.views["InputPills"] ?? 0) <= 2 && (work.views["StartView"] ?? 0) <= 2, "\(work.views)")
         }
@@ -88,7 +92,9 @@ extension AppTests {
             let (searches, _) = await type("@tab29")
             #expect(shell.picker.kind == .mention)
             // The window can be at rest before the last search is.
-            try await until("its row", sees: { shell.picker.rows.first?.title ?? "" }) { shell.picker.rows.first?.title == "Wave report 29" }
+            try await until("its row", sees: { shell.picker.rows.first?.title ?? "" }) {
+                shell.picker.rows.first?.title == "Wave report 29"
+            }
             #expect(searches.isEmpty, "\(searches)")
         }
 
