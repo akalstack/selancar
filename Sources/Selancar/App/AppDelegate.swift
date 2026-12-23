@@ -30,13 +30,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         isQuitting = true
         Task {
             await center.prepareToQuit()
-            isSaved = true
             engine?.quit()
         }
     }
     private var isQuitting = false
-    /// macOS must not wait for a second save then: it would stop the main thread's tasks, and the save with them.
-    private var isSaved = false
     private var engine: (any BrowserEngine)?
 
     func applicationDidFinishLaunching(_ notification: Notification) { start() }
@@ -108,7 +105,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if isSaved { return .terminateNow }
         guard mayQuit() else { return .terminateCancel }
         Task {
             await center.prepareToQuit()
