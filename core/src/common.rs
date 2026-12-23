@@ -2,10 +2,15 @@
 //!
 //! Chats, allowed sites, connectors and routines are not here. They belong to a profile, see `engine.rs`.
 
+use crate::api::api_address;
 use crate::broker::lock;
+use crate::chat::{AiChoice, AiKind};
 use crate::connectors;
 use crate::engine::KeyStorage;
+use crate::gallery::Shelf;
 use crate::now;
+use crate::site;
+use crate::skills::Skills;
 use crate::store::{CommonSettings, Settings, Store, read_json, valid_id, write_json};
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File};
@@ -23,6 +28,8 @@ const BEFORE: [&str; 3] = ["ai-settings.json", "routines.json", "chats"];
 pub struct Common {
     root: PathBuf,
     settings: Mutex<CommonSettings>,
+    pub skills: Skills,
+    pub gallery: Shelf,
     /// Held as long as this lives, so two Selancars never write over each other.
     in_use: Mutex<Option<File>>,
 }
@@ -47,14 +54,17 @@ impl Common {
         settle(&root, first)?;
         crate::store::private_dir(&root.join("empty"))?;
         let settings = read_json(&root.join("shared.json")).unwrap_or_default();
-        let common = Self { root, settings: Mutex::new(settings), in_use: Mutex::new(Some(in_use)) };
+        let (skills, gallery) = (Skills::open(&root), Shelf::new(&root));
+        let common = Self { root, settings: Mutex::new(settings), skills, gallery, in_use: Mutex::new(Some(in_use)) };
         common.sweep(keys);
         Ok(common)
     }
 
     /// Nothing of it is kept, for the check of an AI app.
     pub fn nowhere() -> Self {
-        Self { root: std::env::temp_dir().join("selancar-nowhere"), settings: Mutex::default(), in_use: Mutex::default() }
+        let root = std::env::temp_dir().join("selancar-nowhere");
+        let (skills, gallery) = (Skills::open(&root), Shelf::new(&root));
+        Self { root, settings: Mutex::default(), skills, gallery, in_use: Mutex::default() }
     }
 
     /// Another core may open the folder from now on.
@@ -72,6 +82,13 @@ impl Common {
         // Failing to save must not stop a chat. The choice holds until Selancar quits.
         let _ = write_json(&self.root.join("shared.json"), &*settings);
         result
+    }
+
+    /// Whether what this AI reads stays on this computer or in the person's own network.
+    pub fn is_local(&self, ai: &AiChoice) -> bool {
+        let settings = lock(&self.settings);
+        let api = settings.apis.iter().find(|a| ai.kind == AiKind::Api && Some(&a.id) == ai.connection.as_ref());
+        api.and_then(|a| api_address(&a.address).ok()).is_some_and(|u| site::place_of(&u) != site::Place::Internet)
     }
 
     pub fn browsing_on(&self) -> bool {
@@ -115,6 +132,7 @@ impl Common {
             sync(&self.root.join("profiles"));
         }
         self.sweep(keys);
+        self.skills.forget_profile(profile);
         Ok(())
     }
 

@@ -26,6 +26,11 @@ public struct ChatEntry: Equatable, Sendable, Identifiable {
         case change(BrowserChange)
         /// One quiet line, such as "Earlier messages were shortened".
         case notice(String)
+        /// AI followed a skill that it chose by itself.
+        case usedSkill(String)
+        /// AI read a note of the person. A click opens it.
+        case usedNote(path: String)
+        case table(ResultTable)
     }
 
     /// A way on, below something that ended early.
@@ -36,13 +41,18 @@ public struct ChatEntry: Equatable, Sendable, Identifiable {
     /// The names of the tabs a question came with.
     public var sharedTabs: [String] = []
     public var files: [String] = []
+    /// The skill it was started with.
+    public var skill: String?
     public var offers: [Offer] = []
 
-    public init(id: Int, content: Content, sharedTabs: [String] = [], files: [String] = [], offers: [Offer] = []) {
+    public init(
+        id: Int, content: Content, sharedTabs: [String] = [], files: [String] = [], skill: String? = nil, offers: [Offer] = []
+    ) {
         self.id = id
         self.content = content
         self.sharedTabs = sharedTabs
         self.files = files
+        self.skill = skill
         self.offers = offers
     }
 }
@@ -69,7 +79,25 @@ public struct BrowserChange: Equatable, Sendable {
 
 /// A question or an approval. The task waits for the answer.
 public struct ChatRequest: Equatable, Sendable {
-    public enum Kind: Equatable, Sendable { case question, approval }
+    public enum Kind: Equatable, Sendable {
+        /// AI wants to know something. The answer may be one of the options, or the person's own words.
+        case question
+        /// The same, and more than one option may be chosen.
+        case questions
+        case approval
+        /// An approval for a new skill, or for another text of one.
+        case skill(old: SkillWords?, new: SkillWords)
+        /// The same for a memory or a note.
+        case words(old: String?, new: String)
+        /// The person does something in the tab, and AI sees nothing of it.
+        case yourTurn
+        /// The person fills in one field of the page, and AI sees nothing of it.
+        case privateEntry(PrivateField)
+        case connector(ConnectorWords)
+
+        /// The words on it are the AI's. Everything else on a card comes from Selancar.
+        public var isOfAI: Bool { self == .question || self == .questions }
+    }
 
     public var kind: Kind
     public var text: String
@@ -90,6 +118,62 @@ public struct ChatRequest: Equatable, Sendable {
         self.options = options
         self.answer = answer
         self.tab = tab
+    }
+}
+
+public struct PrivateField: Equatable, Sendable {
+    /// What the page calls it.
+    public var label: String
+    public var site: String
+    /// The person brought this site into the chat.
+    public var isKnown: Bool
+
+    public init(label: String, site: String, isKnown: Bool) {
+        self.label = label
+        self.site = site
+        self.isKnown = isKnown
+    }
+}
+
+/// A connector that AI filled in, for the person to look at.
+public struct ConnectorWords: Equatable, Sendable {
+    public var name: String
+    public var address: String
+    public var about: String
+    public var needsKey: Bool
+    /// It is in the Gallery, so its words were checked.
+    public var isReviewed: Bool
+
+    public init(name: String, address: String, about: String, needsKey: Bool, isReviewed: Bool) {
+        self.name = name
+        self.address = address
+        self.about = about
+        self.needsKey = needsKey
+        self.isReviewed = isReviewed
+    }
+}
+
+/// What AI collected, with the page each value came from.
+public struct ResultTable: Equatable, Sendable, Identifiable {
+    public struct Cell: Equatable, Sendable {
+        public var text: String
+        public var source: URL?
+        public init(_ text: String, source: URL? = nil) {
+            self.text = text
+            self.source = source
+        }
+    }
+
+    public var id: String
+    public var title: String
+    public var columns: [String]
+    public var rows: [[Cell]]
+
+    public init(id: String, title: String, columns: [String], rows: [[Cell]]) {
+        self.id = id
+        self.title = title
+        self.columns = columns
+        self.rows = rows
     }
 }
 

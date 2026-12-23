@@ -1,0 +1,185 @@
+//! What an AI asks of the person: an answer, a hand on the page, something private, or a connector. The words on
+//! these cards come from the AI, and none of them can give a permission. Only the app's own buttons answer them.
+
+use super::wish::own_step;
+use super::*;
+use crate::gallery::{ConnectorSignIn, GalleryThing};
+use crate::tools::{clip, visible, visible_lines};
+
+const MOST_OPTIONS: usize = 8;
+
+fn one_line(text: &str, max: usize) -> String {
+    clip(&visible(text), max)
+}
+
+impl ChatState {
+    fn is_routine(&self) -> bool {
+        lock(&self.gate).is_routine()
+    }
+
+    pub(super) async fn ask_person(self: &Arc<Self>, question: &str, options: &[String], many: bool) -> Reply {
+        if self.is_routine() {
+            return Reply::error("Nobody is watching this routine. Decide it yourself, or say at the end what is missing.");
+        }
+        let question = clip(visible_lines(question).trim(), 600);
+        if question.is_empty() {
+            return Reply::mistake("\"question\" is empty.");
+        }
+        let mut choices: Vec<String> = Vec::new();
+        for option in options.iter().map(|o| one_line(o, 160)).filter(|o| !o.is_empty()) {
+            if !choices.contains(&option) {
+                choices.push(option);
+            }
+        }
+        if choices.len() > MOST_OPTIONS {
+            return Reply::mistake(format!("At most {MOST_OPTIONS} options."));
+        }
+        let card = Card { title: question.clone(), kind: QuestionKind::Ask { options: choices, many }, ..Default::default() };
+        match self.open_card(card, &[], vec![]).await {
+            Reaction::Words(answer) => {
+                let answer = clip(answer.trim(), 4_000);
+                self.add_part(MessagePart::Asked { question, answer: answer.clone() });
+                self.save();
+                Reply { text: format!("The person answered: {answer}"), ..Default::default() }
+            }
+            _ => Reply::error("The person did not answer. Go on with what you know, or say what is missing."),
+        }
+    }
+
+    /// The tab has to belong to the chat, and a task that keeps to its sites stays there.
+    async fn own_tab(self: &Arc<Self>, action: BrowserAction) -> Result<Facts, Reply> {
+        let facts = self.browser_call(self.shared.browser.facts(self.id.clone(), action)).await.map_err(|e| Reply::error(e.to_string()))?;
+        let Some(tab) = &facts.tab else { return Err(Reply::error("The tab is closed.")) };
+        let gate = lock(&self.gate);
+        if !gate.can_see(tab) {
+            return Err(Reply::error("This tab is not part of the chat. The person can add it with @."));
+        }
+        match &gate.fence {
+            Some(fence) if !site::is_on(&tab.url, &fence.sites) => Err(Reply::error(fence.words())),
+            _ => Ok(facts),
+        }
+    }
+
+    pub(super) async fn your_turn(self: &Arc<Self>, tab: String, task: &str) -> Reply {
+        let facts = match self.own_tab(BrowserAction::TakePicture { tab: tab.clone() }).await {
+            Ok(facts) => facts,
+            Err(no) => return no,
+        };
+        let site = facts.tab.as_ref().and_then(|t| site::site_of_text(&t.url)).unwrap_or_else(|| "this page".into());
+        let mut step = own_step(StepKind::Person, format!("You did a step on {site}"));
+        (step.site, step.state) = (Some(site.clone()), StepState::WaitingForPerson);
+        // From here on nobody reads the page, in this chat or in another one.
+        let hand = |action| self.browser_call(self.shared.browser.perform(self.id.clone(), action, facts.clone()));
+        if let Err(e) = hand(BrowserAction::HandOver { tab: tab.clone() }).await {
+            return Reply::error(e.to_string());
+        }
+        self.put_step(&step);
+        let card = Card {
+            title: format!("Your turn on {site}"),
+            details: vec![one_line(task, 300)].into_iter().filter(|t| !t.is_empty()).collect(),
+            site: Some(site),
+            tab: Some(tab.clone()),
+            kind: QuestionKind::YourTurn,
+            ..Default::default()
+        };
+        let reaction = self.open_card(card, &[], vec![]).await;
+        let back = hand(BrowserAction::TakeBack { tab }).await;
+        match (reaction, back) {
+            (Reaction::Done(_), Ok(_)) => {
+                self.did(step, Ok("The person says it is done. Read the page to see where it is now. What they typed is not shown to you.".into()), None)
+            }
+            (Reaction::Done(_), Err(e)) => self.did(step, Err(e.to_string()), None),
+            _ => self.did(step, Err("The person could not do it. Go on without it, or ask what they would like instead.".into()), None),
+        }
+    }
+
+    pub(super) async fn private_entry(self: &Arc<Self>, tab: String, element: u64) -> Reply {
+        if self.is_routine() {
+            return Reply::error("A routine cannot ask for anything private. Say at the end what is missing.");
+        }
+        let action = BrowserAction::TypeText { tab: tab.clone(), element, text: String::new(), submit: false };
+        let facts = match self.own_tab(action).await {
+            Ok(facts) => facts,
+            Err(no) => return no,
+        };
+        let Some(field) = facts.elements.first().filter(|e| matches!(e.role, ElementRole::TextField | ElementRole::TextArea | ElementRole::SearchField)) else {
+            return Reply::mistake("This is not a field to type into. Read the page again.");
+        };
+        // A frame of another site is that other site, whatever the page around it says.
+        let address = field.frame_url.as_deref().or(facts.tab.as_ref().map(|t| t.url.as_str())).unwrap_or_default();
+        let Some(site) = site::site_of_text(address) else { return Reply::error("This page has no address, so nothing private belongs there.") };
+        let mut step = own_step(StepKind::Person, format!("You filled in a private field on {site}"));
+        (step.site, step.state) = (Some(site.clone()), StepState::WaitingForPerson);
+        self.put_step(&step);
+        let label = one_line(&field.label, 80);
+        let card = Card {
+            title: format!("Fill in a private field on {site}"),
+            site: Some(site.clone()),
+            tab: Some(tab),
+            kind: QuestionKind::Private { element, field: label, is_known: lock(&self.gate).memory.person_sites.contains(&site), site },
+            ..Default::default()
+        };
+        match self.open_card(card, &[], vec![]).await {
+            Reaction::Done(_) => self.did(step, Ok("The person filled it in. You cannot see what it holds.".into()), None),
+            Reaction::CouldNot(Some(why)) => self.did(step, Err(one_line(&why, 200)), None),
+            _ => self.did(step, Err("The person did not fill it in. Go on without it, or ask what they would like instead.".into()), None),
+        }
+    }
+
+    pub(super) async fn set_up_connector(self: &Arc<Self>, name: &str, address: &str, needs_key: bool, about: &str) -> Reply {
+        if !self.shared.common.settings().connectors_on {
+            return Reply::error("Connectors are turned off in Settings. Only the person can turn them on.");
+        }
+        let name = one_line(name, 40);
+        let Ok(url) = site::web_address(address) else {
+            return Reply::mistake("\"address\" has to be a full web address. Only the person can add a program as a connector.");
+        };
+        if name.is_empty() {
+            return Reply::mistake("\"name\" is empty.");
+        }
+        if url.scheme() != "https" && site::place_of(&url) == site::Place::Internet || !url.username().is_empty() {
+            return Reply::error("A connector on the internet needs an address that begins with https:// and holds no name or key.");
+        }
+        let is_same = |known: &str| known.trim_end_matches('/') == url.as_str().trim_end_matches('/');
+        let is_there = lock(&self.shared.settings)
+            .connectors
+            .iter()
+            .any(|c| matches!(&c.place, crate::connectors::ConnectorPlace::Web { address, .. } if is_same(address)));
+        if is_there {
+            return Reply::error("The person has this connector already. They can choose it for this chat with the + button.");
+        }
+        // What the reviewed list says counts, and not what the AI says about it.
+        let known = self.shared.common.gallery.gallery().items.into_iter().find_map(|item| match item.what {
+            GalleryThing::Connector { address, sign_in, .. } if is_same(&address) => Some((item.title, item.description, sign_in)),
+            _ => None,
+        });
+        let reviewed = known.is_some();
+        let (name, about, sign_in) =
+            known.unwrap_or_else(|| (name, one_line(about, 300), if needs_key { ConnectorSignIn::Key } else { ConnectorSignIn::Browser }));
+        let mut step = own_step(StepKind::Create, format!("Set up the connector {name}"));
+        // The gate says whether this chat may change anything at all. The card comes in every mode.
+        let card = Card {
+            title: "Set up this connector?".into(),
+            kind: QuestionKind::Connector { name: name.clone(), address: url.into(), about, sign_in, reviewed },
+            ..Default::default()
+        };
+        if let Err(no) = self.may_ask(&mut step, Level::Selancar) {
+            return no;
+        }
+        step.state = StepState::WaitingForPerson;
+        self.put_step(&step);
+        match self.open_card(card, &[], vec![]).await {
+            Reaction::Done(note) => {
+                let note = note.map(|n| one_line(&n, 200)).unwrap_or_default();
+                self.did(step, Ok(format!("The connector {name} is set up, and this chat may use it from the person's next message on. {note}")), None)
+            }
+            Reaction::CouldNot(Some(why)) => self.did(step, Err(one_line(&why, 300)), None),
+            _ => {
+                (step.state, step.ended_at) = (StepState::NotAllowed, Some(now()));
+                self.put_step(&step);
+                self.save();
+                Reply::error(SAID_NO)
+            }
+        }
+    }
+}

@@ -48,4 +48,6 @@ if grep -q -- "-made-up-secret" "build/check/$name.log" "build/check/$name.json"
   echo "a password is in the log or the report"
   exit 1
 fi
+# Swift only warns when code of the main thread runs elsewhere.
+if grep "data race detected" "build/check/$name.log"; then exit 1; fi
 ! grep -q '"isFine" : false' "build/check/$name.json"

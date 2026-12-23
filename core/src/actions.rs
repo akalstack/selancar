@@ -113,10 +113,6 @@ pub enum BrowserAction {
         key: String,
         value: String,
     },
-    SavePrompt {
-        title: String,
-        text: String,
-    },
     Remove {
         kind: RemoveKind,
         ids: Vec<String>,
@@ -124,6 +120,37 @@ pub enum BrowserAction {
     InstallExtension {
         id: String,
     },
+    /// Writes into Downloads and nowhere else, under a name that is still free. Can be undone.
+    SaveFile {
+        name: String,
+        format: FileFormat,
+        text: String,
+    },
+    /// The words of a file that was downloaded.
+    ReadDownload {
+        name: String,
+    },
+    /// Errors and failed requests of a page.
+    PageProblems {
+        tab: String,
+    },
+    /// Until `TakeBack`, the person works in this tab. Nothing may read it or take a picture of it.
+    HandOver {
+        tab: String,
+    },
+    /// What the person typed meanwhile stays covered for as long as the page is there.
+    TakeBack {
+        tab: String,
+    },
+    /// A notification when this chat has ended.
+    TellWhenDone,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FileFormat {
+    Markdown,
+    Csv,
+    Pdf,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -258,6 +285,9 @@ pub struct Facts {
     /// Exactly what will change, line by line, for removing and installing.
     #[uniffi(default)]
     pub changes: Vec<String>,
+    /// For a download: this chat made it, or the person chose it for this chat.
+    #[uniffi(default)]
+    pub own_file: bool,
 }
 
 /// One piece of a page, in reading order.
@@ -395,6 +425,11 @@ pub enum StepKind {
     Remove,
     /// A tool of a connector.
     Connector,
+    Skill,
+    /// A note of the person. Its `url` begins with "note:".
+    Note,
+    /// Something the person was asked to say or do.
+    Person,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Enum)]

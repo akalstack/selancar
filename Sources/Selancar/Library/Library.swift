@@ -31,23 +31,14 @@ final class BookmarkShelf {
 /// History and bookmarks as the interface needs them. Reading and searching happens beside the main thread.
 @Observable
 final class Library {
-    /// What the command bar found for the text that is typed.
-    struct Matches: Sendable {
-        var query = ""
-        var pages: [RecentPage] = []
-        var bookmarks: [Bookmarks.Found] = []
-    }
-
     let shelf: BookmarkShelf
     /// Pages opened last, newest first. The command bar has them without waiting.
     private(set) var recent: [RecentPage] = []
     private(set) var frequentSites: [String] = []
-    private(set) var matches = Matches()
     /// Goes up when history changed, so an open list reads it again.
     private(set) var version = 0
     @ObservationIgnored let history: History
     @ObservationIgnored private let keeps: Bool
-    @ObservationIgnored private var search: Task<Void, Never>?
     /// In this run and only in memory, for private windows and tests.
     @ObservationIgnored private var visits: [String: Int] = [:]
 
@@ -121,26 +112,5 @@ final class Library {
         let count = await history.add(entries)
         await reload()
         return count
-    }
-
-    // MARK: Searching
-
-    /// Called for every change of the text. Only the last one counts.
-    func look(for query: String) {
-        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        search?.cancel()
-        guard query != matches.query else { return }
-        guard !query.isEmpty else { return matches = Matches() }
-        search = Task { [bookmarks, history] in
-            let next = await Self.find(query, in: bookmarks, history)
-            if !Task.isCancelled { matches = next }
-        }
-    }
-
-    @concurrent private static func find(_ query: String, in bookmarks: Bookmarks, _ history: History) async -> Matches {
-        let pages = await history.suggestions(for: query, limit: 20)
-        return Matches(
-            query: query, pages: pages.map { RecentPage(url: $0.url, title: $0.title, visits: $0.visits) },
-            bookmarks: CommandBar.bookmarks(for: query, in: bookmarks.found))
     }
 }

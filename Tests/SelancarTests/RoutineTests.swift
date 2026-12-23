@@ -61,18 +61,15 @@ extension AppTests {
         private func run(_ id: String, answer: String = "Allow once") async throws -> (
             run: Run, cards: [String], titles: Set<String>
         ) {
-            var cards: [String] = [], titles: Set<String> = []
+            var cards: [String] = [], titles: Set<String> = [], new = NewCards()
             let last = routines[id]?.runs.first?.id
             routines.start(id)
             try await until("it ends") {
                 titles.formUnion(shell.store.models.values.compactMap { $0.page?.engine.state.title })
-                if let chat = shell.chats?.models.values.first(where: \.needsAnswer),
-                    case .request(let request) = chat.entries.last?.content, request.answer == nil
-                {
+                if let chat = shell.chats?.models.values.first(where: \.needsAnswer), let request = new.next(in: chat) {
                     cards.append(request.text)
                     #expect(!request.options.contains { $0.contains("Always") || $0.contains("task") }, "\(request.options)")
                     shell.chats?.answer(request.options.contains(answer) ? answer : "Don’t allow", for: chat.id)
-                    try? await Task.sleep(for: .milliseconds(60))
                 }
                 return routines[id]?.runs.first.map { $0.id != last && $0.endedAt != nil } == true
             }
@@ -244,13 +241,16 @@ extension AppTests {
             #expect(!shell.hasRoutines && !shell.isAvailable(.showRoutines) && !shell.isAvailable(.newRoutine))
             shell.openBar(.address, from: .keyboard)
             shell.bar.text = "every day at 9 read example.com"
+            try await until("the rows") { shell.bar.search.isReady }
             #expect(!shell.barItems.contains { if case .makeRoutine = $0.action { true } else { false } })
             await #expect(throws: BrowserError.self) { try await shell.center!.hands.look(at: ai.pages.absoluteString) }
             try await until("the core knows") { (try? await shell.center?.shared.core?.settings().routinesOn) == false }
             routines.start(id)
             try await until("it says why") { routines.problem?.text.contains("Settings") == true }
             shell.ai.set(.routines, true)
-            #expect(shell.barItems.first?.action == .makeRoutine("every day at 9 read example.com"))
+            try await until("the routine is offered again") {
+                shell.barItems.first?.action == .makeRoutine("every day at 9 read example.com")
+            }
             shell.closeBar(from: .keyboard)
             #expect(routines[id]?.routine.on == true, "it is kept as it was")
             await finish()

@@ -30,6 +30,7 @@ public enum TabPicker {
         ]
         let query = query.trimmingCharacters(in: .whitespaces)
         guard query.isEmpty else {
+            SearchCount.began("tabs")
             return parts.flatMap(\.1).enumerated()
                 .compactMap { index, tab -> (Int, Int, Row)? in
                     let row = row(tab)
@@ -48,8 +49,10 @@ public enum TabPicker {
     }
 }
 
-/// "@" and what follows it, while it is typed.
+/// "@" for a tab or "/" for a skill, and what follows it, while it is typed.
 public struct Mention: Equatable, Sendable {
+    public enum Kind: Equatable, Sendable { case tab, skill }
+    public var kind: Kind
     /// Counted as text views count, in UTF-16.
     public var range: Range<Int>
     public var query: String
@@ -57,9 +60,11 @@ public struct Mention: Equatable, Sendable {
     /// - Parameter cursor: Where the text cursor is.
     public init?(in text: String, cursor: Int) {
         let units = Array(text.utf16)
-        guard cursor <= units.count, let at = units[..<cursor].lastIndex(of: 0x40) else { return nil }
-        // An "@" inside a word belongs to a mail address.
+        guard cursor <= units.count, let at = units[..<cursor].lastIndex(where: { $0 == 0x40 || $0 == 0x2F })
+        else { return nil }
+        // Inside a word an "@" belongs to a mail address, and a "/" to an address or a date.
         guard at == 0 || Self.isSpace(units[at - 1]), !units[at..<cursor].contains(where: Self.isSpace) else { return nil }
+        kind = units[at] == 0x40 ? .tab : .skill
         range = at..<cursor
         query = String(decoding: units[(at + 1)..<cursor], as: UTF16.self)
     }

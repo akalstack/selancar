@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+- A question asked right after you choose a connector, another AI or what AI may do now always goes with that choice. Before, the question could be faster
+- Import from Chrome no longer takes over a password that cannot be opened. By chance it could become an empty or a wrong one
+
+Stage 4D: skills, the Gallery, and more tools for AI and people.
+
+- **Skills** tell AI how to do a kind of task. Type / or name one, start it from a pinned App, or let AI find the right one. A line in the chat says which skill was used
+- Make a skill by hand, out of a finished chat, or let AI suggest one. Change it by hand or by asking, see old and new side by side, and go back to earlier versions
+- Saved prompts and App actions are skills now. Nothing gets lost, and a copy of the old ones stays for a month
+- **The Gallery** has skills and connectors to add. You see the whole text, who made it, its sites and what it may do
+- AI can ask you a question with choices, hand you the page to sign in, and ask for something private that only the page gets. It never sees what you type there
+- AI can set up a connector with you, collect things into a table with links to their source, save a result to Downloads, read a file from there, and look through past chats
+- **Memory:** short notes for each profile that you can read, change and forget in Settings
+- **Your notes:** choose a folder with Markdown notes, and AI looks things up in it. Saving there is off until you allow it, and always shows the difference first
+- **What Is Wrong with This Page** explains errors in plain words, also without AI
+- Routines can run once, also only to remind you, and AI can tell you when a long task is done
+- Notifications no longer show the words of a question
+
+Stage 4O: typing.
+
+- Letters no longer wait for suggestions. The address bar, the command bar, a new tab, the tab and skill lists and the Library search beside what you type, and older rows stay until there are new ones
+- Return, Tab and the arrow keys are always about what you typed last, also when you are faster than the list
+- Typing in the address bar no longer ends the app when many bookmarks fit
+- Long text stays in the box of the input. It grows to about eight lines and at most a third of the window, then scrolls inside, and the line you type in is always in view
+- Shift-Return and Option-Return always make a new line, also where a question is edited. Command-Return now does what Option-Return did: the message goes when AI is done
+- Return finishes a word of a Japanese or Chinese keyboard and does not send half of it
+
 Stage 4H: your pages on the left, AI on the right.
 
 - The AI button at the top right says what your tasks do: how many work, that one **Needs you**, or a small dot for one that ended
@@ -118,7 +144,7 @@ Stage 2A: chat with a real AI.
 - AI starts with the first question. Chats are kept on this Mac, and keys in the Keychain
 - The page beside the chat and other tabs can be shared, or left out. Files, pictures and long texts are added by dragging, pasting or with the + button
 - Explain, rewrite or ask about selected text. Only the selection goes to AI
-- A question can be edited, asked again, or given to another AI. Messages sent while AI works are read at its next step, or with Option-Return when it is done
+- A question can be edited, asked again, or given to another AI. Messages sent while AI works are read at its next step, or with Command-Return when it is done
 - Settings: add a model and test it, a default AI and permission for new chats, sites that are always allowed, and deleting all chats
 
 Stage 1A: tabs and layout.

@@ -50,6 +50,23 @@ extension AppTests {
             #expect(shell.connectorIDs.isEmpty, "another chat begins without")
         }
 
+        /// Choosing and asking used to race to the core, so now and then a question went with the choice before.
+        @Test func `a question right after a choice goes with that choice`() async throws {
+            let connector = try await add(), choice = try #require(shell.connectorChoices.first)
+            for round in 1...12 {
+                try await PretendAI.shared.will(.say("Answer \(round)."))
+                if round > 1 { shell.toggle(choice) }
+                shell.ask("Question \(round)")
+                try await until("answer \(round)") {
+                    shell.chat?.entries.contains { $0.content == .answer("Answer \(round).") } == true
+                        && shell.chat?.isRunning == false
+                }
+                let isOn = shell.connectorIDs == [connector.id]
+                #expect(isOn == round.isMultiple(of: 2))
+                #expect(try await PretendAI.shared.seen().contains("use_connector") == isOn, "question \(round)")
+            }
+        }
+
         @Test func `connectors in Settings say what they are`() async throws {
             let connector = try await add(), connectors = try #require(shell.center?.connectors)
             shell.settingsPage = .ai
@@ -83,18 +100,6 @@ extension AppTests {
             #expect(shell.chosenConnectors.isEmpty)
             shell.togglePicker(.add)
             #expect(shell.picker.isOpen && !shell.picker.additions.contains(.connectors))
-        }
-
-        @Test func `an App action from a file is only shown until the person adds it`() throws {
-            let file = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).selancaraction")
-            defer { try? FileManager.default.removeItem(at: file) }
-            try Data("Selancar App action\nName: Tip\nSites: everywhere\nAllow: all\n\nFind a tip.\n".utf8).write(to: file)
-            let before = (shell.prompts.all, shell.offeredPrompts)
-            shell.read(action: file)
-            #expect(shell.prompts.incoming?.title == "Tip" && shell.prompts.problem == nil)
-            #expect(shell.prompts.all == before.0 && shell.offeredPrompts == before.1)
-            shell.prompts.open(URL(filePath: "/etc/hosts"))
-            #expect(shell.prompts.incoming == nil && shell.prompts.problem != nil)
         }
     }
 }

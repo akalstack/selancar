@@ -18,7 +18,7 @@ public struct CommandBarItem: Identifiable, Equatable, Sendable {
         case moveToGroup(TabGroup.ID)
         case openSettings(SettingsPlace)
         case openChat(ChatID)
-        case runPrompt(SavedPrompt)
+        case useSkill(SkillItem)
         /// What was typed sounds like something to do again and again.
         case makeRoutine(String)
         case switchProfile(Profile.ID)
@@ -65,10 +65,17 @@ public enum CommandBar {
 
     /// Everything the bar can find.
     public struct Sources: Sendable {
-        /// Open tabs, without the active one, used last first.
+        /// Open tabs. The active one is not listed.
         public var tabs: [BrowserTab] = []
+        public var active: TabID?
+        /// Tabs used last come first, then the others in their order.
+        public var recentTabs: [TabID] = []
         /// Pages opened before, newest first.
         public var pages: [RecentPage] = []
+        /// Pages found in history for what is typed, the best first.
+        public var found: [RecentPage] = []
+        /// The page in view, which is not listed.
+        public var page: URL?
         /// Only the ones that fit what is typed, see `bookmarks(for:in:)`.
         public var bookmarks: [Bookmarks.Found] = []
         /// The other profiles.
@@ -80,8 +87,8 @@ public enum CommandBar {
         public var settings: [SettingsPlace] = []
         /// Recent chats, newest first. Empty while AI chat is off.
         public var chats: [(id: ChatID, title: String)] = []
-        /// Saved prompts for the page in view. Empty while AI chat is off.
-        public var prompts: [SavedPrompt] = []
+        /// Skills for the page in view. Empty while AI chat is off.
+        public var skills: [SkillItem] = []
         public var offersRoutines = false
         public var shortcuts = ShortcutMap()
         public var usage = CommandUsage()
@@ -100,7 +107,11 @@ public enum CommandBar {
     {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        let tabs = ranked(sources.tabs, query: query) { [$0.title, $0.url?.siteName ?? ""] }.map { tab in
+        let places = Dictionary(sources.recentTabs.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        let others = stableSorted(sources.tabs.filter { $0.id != sources.active && $0.url != nil }) {
+            places[$0.id, default: .max] < places[$1.id, default: .max]
+        }
+        let tabs = ranked(others, query: query) { [$0.title, $0.url?.siteName ?? ""] }.map { tab in
             CommandBarItem(action: .switchTo(tab.value.id), title: tab.value.displayTitle, detail: "Switch to tab")
         }
 
@@ -130,13 +141,13 @@ public enum CommandBar {
                     action: .switchProfile($0.value.id), title: "Switch to \($0.value.displayName)", detail: "Profile")
             )
         }
-        let prompts = ranked(sources.prompts, query: query) { [$0.title, "\($0.app ?? "") ai prompt"] }.map {
-            (
-                score: $0.score,
-                item: CommandBarItem(action: .runPrompt($0.value), title: $0.value.title, detail: $0.value.app ?? "Prompt")
-            )
+        // "/" and a name finds skills alone, as in the input.
+        let named = query.hasPrefix("/") ? String(query.dropFirst()) : nil
+        let skills = ranked(sources.skills, query: named ?? query) { [$0.title, "\($0.name) ai skill"] }.map {
+            (score: $0.score, item: CommandBarItem(action: .useSkill($0.value), title: $0.value.title, detail: "Skill"))
         }
-        let actions = stableSorted(prompts + commands + groups + (query.isEmpty ? [] : settings + profiles)) {
+        if named != nil { return Array(skills.map(\.item).prefix(limit)) }
+        let actions = stableSorted(skills + commands + groups + (query.isEmpty ? [] : settings + profiles)) {
             $0.score > $1.score
         }.map(
             \.item)
@@ -147,7 +158,8 @@ public enum CommandBar {
 
         // What an open tab shows is listed there, and where Return goes is shown in the input.
         let listed = Set(
-            sources.tabs.compactMap(\.url) + destinations.compactMap { if case .open(let url) = $0 { url } else { nil } })
+            others.compactMap(\.url) + [sources.page].compactMap { $0 }
+                + destinations.compactMap { if case .open(let url) = $0 { url } else { nil } })
         // A bookmark says more than the same page in history.
         let bookmarks =
             query.isEmpty
@@ -161,7 +173,7 @@ public enum CommandBar {
                     detail: $0.value.folder.isEmpty ? "Bookmark" : "Bookmark in \($0.value.folder)")
             }
         var seen = listed.union(sources.bookmarks.compactMap(\.bookmark.url))
-        let known = sources.pages.filter { seen.insert($0.url).inserted }
+        let known = (sources.found + sources.pages).filter { seen.insert($0.url).inserted }
         let often = known.filter { $0.visits >= 3 }.sorted { $0.visits > $1.visits } + known.filter { $0.visits < 3 }
         let pages = ranked(often, query: query) { [$0.title, $0.url.shortAddress] }.map {
             CommandBarItem(
@@ -207,10 +219,14 @@ public enum CommandBar {
 
     /// The bookmarks that fit, the best first. There can be thousands, so this runs beside the main thread.
     public static func bookmarks(for query: String, in all: [Bookmarks.Found], limit: Int = 10) -> [Bookmarks.Found] {
-        var seen: Set<URL> = []
+        var seen: Set<URL> = [], found: [Bookmarks.Found] = []
         // The same page can be in two folders. The bar lists it once.
-        return ranked(all, query: query) { [$0.bookmark.title, $0.folder, $0.bookmark.url?.shortAddress ?? ""] }.lazy.map(\.value)
-            .filter { $0.bookmark.url.map { seen.insert($0).inserted } ?? false }.prefix(limit).map { $0 }
+        let fits = ranked(all, query: query) { [$0.bookmark.title, $0.folder, $0.bookmark.url?.shortAddress ?? ""] }
+        for (value, _) in fits {
+            if found.count == limit { break }
+            if let url = value.bookmark.url, seen.insert(url).inserted { found.append(value) }
+        }
+        return found
     }
 
     private static func ranked<T>(
@@ -218,8 +234,11 @@ public enum CommandBar {
     ) -> [(value: T, score: Int)] {
         // Everything fits, so no text has to be looked at.
         guard !query.isEmpty else { return stableSorted(values.map { ($0, used($0)) }) { $0.1 > $1.1 }.map { ($0.0, 2) } }
+        SearchCount.began("ranking")
         let asked = MatchText.of(query)
         let found = values.compactMap { value -> (value: T, score: Int, used: Double)? in
+            // Nobody waits for it any more.
+            if Task.isCancelled { return nil }
             // The first text is the title. A match in it counts more than one in the words beside it.
             let scores = text(value).enumerated().compactMap { index, text in
                 score(MatchText.of(text), asked).map { $0 * 2 - min(index, 1) }
@@ -311,7 +330,7 @@ private struct MatchText: Sendable {
         if let found = known.withLock({ $0[text] }) { return found }
         let made = MatchText(text)
         known.withLock {
-            if $0.count >= 4000 { $0.removeAll(keepingCapacity: true) }
+            if $0.count >= 12_000 { $0.removeAll(keepingCapacity: true) }
             $0[text] = made
         }
         return made

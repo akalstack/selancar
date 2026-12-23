@@ -13,6 +13,9 @@ final class AICenter {
         var api: String?
         /// A run that leaves nothing behind.
         var isTemporary = false
+        /// A private window begins with the skills that are there. What is changed in it goes with it.
+        var skillsFrom: URL?
+        var isPrivate: Bool { skillsFrom != nil }
 
         static var ofThePerson: Home {
             let support = AppFolders.root.appending(path: "AI")
@@ -22,11 +25,22 @@ final class AICenter {
         nonisolated private static let privateName = "selancar-private-"
 
         /// For a private window. It is gone with the window.
-        static func ofPrivateWindow() -> Home {
-            var home = temporary()
+        static func ofPrivateWindow(besides others: Home) -> Home {
+            var home = temporary(api: others.api)
+            home.skillsFrom = others.folder
             home.folder = FileManager.default.temporaryDirectory.appending(
                 path: "\(privateName)\(ProcessInfo.processInfo.processIdentifier)-\(UUID().uuidString)")
             return home
+        }
+
+        /// Before the core opens. Files are written whole, so a copy never has half of one.
+        func bringSkills() {
+            guard let skillsFrom else { return }
+            let files = FileManager.default
+            try? files.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            for name in ["skills", "skills.json"] {
+                try? files.copyItem(at: skillsFrom.appending(path: name), to: folder.appending(path: name))
+            }
         }
 
         /// After a crash such a folder is still there.
@@ -60,6 +74,7 @@ final class AICenter {
     private(set) var rules: ProfileRules?
     @ObservationIgnored private var rulesWork: Task<Void, Never>?
     @ObservationIgnored private(set) var connectors: Connectors!
+    @ObservationIgnored private(set) var memory: Memory!
     @ObservationIgnored private(set) var routines: Routines!
     /// Why the core could not be opened.
     private(set) var failure: String?
@@ -69,6 +84,7 @@ final class AICenter {
         self.host = host
         hands = BrowserHands(host: host, center: self)
         connectors = Connectors(center: self, host: host)
+        memory = Memory(center: self, host: host)
         routines = Routines(center: self, host: host)
     }
 
@@ -94,6 +110,7 @@ final class AICenter {
             let engine = try await core.profile(id: host.id, browser: CoreBrowser(hands!), listener: ears)
             rules = try? await engine.rules()
             await connectors.read(engine)
+            await memory.read(engine)
             await routines.read(engine)
             return engine
         }

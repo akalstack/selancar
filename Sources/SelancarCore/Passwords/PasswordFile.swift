@@ -46,6 +46,20 @@ public enum PasswordFile {
     }
 
     /// Fields may be in quotes, and then hold commas, line breaks and doubled quotes.
+    /// Whether a text looks like the export of any password app, which nobody but the person may read. It rather says
+    /// yes once too often.
+    public static func isOne(_ text: String) -> Bool {
+        let start = text.drop { $0.isWhitespace || $0 == "\u{FEFF}" }
+        if start.first == "{" || start.first == "[" {
+            return text.range(
+                of: #""(password|passwd|login_password|totp)"\s*:"#, options: [.regularExpression, .caseInsensitive]) != nil
+        }
+        let columns = start.prefix { !$0.isNewline }.split { ",;\t".contains($0) }
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "\" '")).lowercased() }
+        return columns.count > 1
+            && columns.contains { $0.contains("password") || $0 == "passwd" || $0.contains("totp") || $0 == "otpauth" }
+    }
+
     static func rows(_ text: String) -> [[String]] {
         var rows: [[String]] = [], row: [String] = [], field = "", isQuoted = false
         // One mark in front says how the file is written. Swift counts "\r\n" as one character.

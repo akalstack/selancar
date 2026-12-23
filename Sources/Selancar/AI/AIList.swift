@@ -3,9 +3,9 @@ import SelancarAI
 import SelancarCore
 
 /// The rows of the list of AIs. Every AI stands above its models.
-enum AIList {
-    struct Row: Identifiable, Equatable {
-        enum Kind: Equatable {
+nonisolated enum AIList {
+    struct Row: Identifiable, Equatable, Sendable {
+        enum Kind: Equatable, Sendable {
             /// Nil is what the AI takes by itself.
             case model(AISource.Model?)
             /// Not ready. The row says why.
@@ -32,6 +32,7 @@ enum AIList {
     /// - Parameter favorites: By their keys, in the order they were chosen. They stand on top while nothing is searched.
     static func rows(_ sources: [AISource], isLooking: Set<String>, favorites: [String] = [], query: String) -> [Row] {
         let words = query.lowercased().split(separator: " ")
+        if !words.isEmpty { SearchCount.began("models") }
         func fits(_ source: AISource, _ model: AISource.Model) -> Bool {
             let text = "\(source.name) \(model.name) \(model.id)".lowercased()
             return words.allSatisfy { text.contains($0) }
@@ -167,7 +168,7 @@ struct FullAccessDraft: Equatable {
 
 /// What the "+" button offers.
 enum Addition: CaseIterable {
-    case files, picture, tabs, connectors
+    case files, picture, tabs, connectors, notes
 
     var title: String {
         switch self {
@@ -175,6 +176,7 @@ enum Addition: CaseIterable {
         case .picture: "Picture of this page"
         case .tabs: "Tabs…"
         case .connectors: "Connectors…"
+        case .notes: "Notes folder…"
         }
     }
 
@@ -184,6 +186,7 @@ enum Addition: CaseIterable {
         case .picture: "camera.viewfinder"
         case .tabs: "square.on.square"
         case .connectors: "powerplug"
+        case .notes: "note.text"
         }
     }
 }

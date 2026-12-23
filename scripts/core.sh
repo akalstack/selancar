@@ -76,6 +76,8 @@ if [ -n "$rust" ] && [ -d "$kept" ]; then
   rm -rf "$made"
   cp -Rc "$kept/SelancarAIFFI.xcframework" "$made"
   cp "$kept/SelancarAI.swift" "$swift"
+  # The copy keeps its old date. With that, Swift goes on with the header of the core before this one.
+  find "$made" -type f -exec touch {} +
   finish
 fi
 

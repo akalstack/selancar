@@ -51,6 +51,14 @@ struct TabPickerTests {
         #expect(Mention(in: "me@mail.com", cursor: 11) == nil)
         #expect(Mention(in: "@bo and", cursor: 7) == nil)
         #expect(Mention(in: "ab", cursor: 2) == nil)
+        #expect(Mention(in: "compare @bo", cursor: 11)?.kind == .tab)
+    }
+
+    @Test func `a slash lists skills where a word starts, and not in an address`() {
+        #expect(Mention(in: "/che", cursor: 4)?.kind == .skill && Mention(in: "/che", cursor: 4)?.query == "che")
+        #expect(Mention(in: "with /", cursor: 6)?.kind == .skill)
+        #expect(Mention(in: "https://a.com/b", cursor: 15) == nil)
+        #expect(Mention(in: "and/or", cursor: 6) == nil)
     }
 
     @Test(arguments: [CGSize(width: 1200, height: 800), CGSize(width: 760, height: 480), CGSize(width: 480, height: 300)])

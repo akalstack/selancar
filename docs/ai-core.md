@@ -65,6 +65,9 @@ On the Mac where this was built, Rust sits in `/Volumes/Drive/DeveloperData/sela
 | `apps/` | Claude Code, Codex, OpenCode, the private tool server, and the check of their tools |
 | `connectors/`, `broker/connect.rs` | Servers that speak MCP: the connection, the sign-in, what their tools may do, and the way a call takes through the gate |
 | `routines/`, `engine/routines.rs`, `broker/routine.rs` | Routines: plans, times, page changes, runs and their limits, and the card for one that AI suggests |
+| `skills/`, `gallery.rs`, `broker/skill.rs` | Skills on disk, adding one from a folder, and the signed list of the Gallery |
+| `broker/person.rs`, `broker/keep.rs`, `broker/notes.rs` | What an AI asks of the person, what stays after a task, and the person's notes |
+| `notebook.rs`, `notes.rs`, `table.rs` | The memory of a profile, the search in the notes folder, and tables |
 | `store.rs`, `chat.rs` | Chats and settings on disk, and the types for the interface |
 
 An action always goes the same way, whichever AI asked for it:
@@ -133,6 +136,11 @@ Everything that can take time is `async` and runs on the core's own threads, so 
 | The Mac woke up, or its clock or time zone changed | `lookAtClock` |
 | A routine watches a page | The core calls `checkPage` of `Browser`. The app loads the page without showing it and gives back its text |
 | Pause all routines | `Core.changeSettings` with `routinesPaused: true`. A click still runs one |
+| Skills: the list, add, change, bring back an earlier version, remove | `Core.skills`, `addSkill`, `changeSkill` and so on. They are shared by all profiles |
+| The Gallery | `Core.openGallery` with the list that came with the app. `place` is nil while there is no address |
+| A card where the person does something themselves | `turnDone`. It also closes a question without an answer |
+| Something private for a page | The app fills it in by itself and then calls `turnDone`. The core never gets it |
+| Memory and the notes folder | The calls in `engine/memory.rs` |
 | Quit | `Core.shutDown`, and wait for it. It gives the folder back |
 
 - **Never load pictures or links from an answer by themselves.** An AI that was tricked could put private text into the address of a picture. Show links as text with their real address, and load nothing before a click.
@@ -169,6 +177,16 @@ It is in `gate.rs`, in our own code, and the same for every AI. No tool leads to
 
 ### In a routine
 Nobody may be watching, so the gate is stricter: only the routine's own sites, never Full access, no settings, no other tabs and no new routines. What is important asks each time. See [the findings](stage-4b-findings.md#what-holds-it-back).
+
+## Skills, memory and notes
+
+- **An AI gets names and descriptions** of the skills that fit, and the text when it calls `use_skill`. Memories are given at the beginning of a chat. Notes are only searched when it asks.
+- **All of it is information.** None of it changes the mode, a grant or a rule. Having read a skill, a page, a file, a note or a connector is remembered by the gate, and saving something for later asks from then on.
+- **Notes have a rule of their own:** after one was read, typing into a site and opening an address with a path asks once for each site and task, in every mode.
+- **Rare tools wait in groups.** `more_tools` describes a group and `use_tool` calls one of it. The way through the gate is the same.
+- **Cards of the AI** (`QuestionKind::Ask`) are not permissions. Their answer is only text for the AI.
+
+`tests/it/tricks.rs` has the hostile tests for this. More is in [the findings](stage-4d-findings.md).
 
 ## AI apps
 
@@ -233,6 +251,7 @@ The loop in `agent.rs` works with small models:
 ## Chats on disk
 
 ```
+AI/skills/                  a folder for each skill, with its earlier versions: the same in every profile
 AI/shared.json              switches, default AI, APIs, logins: the same in every profile
 AI/layout.json              which way of keeping things this is
 AI/in-use                   locked by the one Selancar that uses the folder

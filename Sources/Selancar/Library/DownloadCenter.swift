@@ -118,6 +118,27 @@ final class DownloadCenter: PageDownloadDelegate {
         ended()
     }
 
+    /// A file that was made here and not on the web.
+    /// - Returns: Nil when it could not be written.
+    func keep(_ data: Data, as name: String) async -> Download? {
+        let folder = Self.folder
+        let taken = await Self.names(in: folder)
+        let free = Downloads.freeName(name) { taken.contains($0.lowercased()) || promised.contains($0.lowercased()) }
+        promised.insert(free.lowercased())
+        defer { promised.remove(free.lowercased()) }
+        let place = folder.appending(path: free)
+        guard await Self.write(data, to: place) else { return nil }
+        var entry = Download(name: free, source: nil)
+        (entry.file, entry.received, entry.total, entry.state) = (place, Int64(data.count), Int64(data.count), .done)
+        isUsed = true
+        change { $0.add(entry) }
+        return entry
+    }
+
+    @concurrent private static func write(_ data: Data, to place: URL) async -> Bool {
+        (try? data.write(to: place, options: .withoutOverwriting)) != nil
+    }
+
     @concurrent private static func names(in folder: URL) async -> Set<String> {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         // The disk of a Mac usually takes "A" and "a" for the same.

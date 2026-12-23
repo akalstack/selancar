@@ -33,7 +33,7 @@ Chromium's store and its way to find fields stay. What people see is ours: the l
 ## Extensions
 Chromium's own extension system does the work. The buttons, the card before installing, the list, the keys and the side panel are ours.
 
-- **Installing** from the Chrome Web Store shows our card with what the extension may do. The same card asks when an extension wants more later on. Nothing is allowed by a click that is too early.
+- **Installing** from the Chrome Web Store is meant to show our card with what the extension may do. The same card asks when an extension wants more later on, and that was tested. Nothing is allowed by a click that is too early.
 - **Settings > Extensions** turns each one on or off, allows it in private windows, shows its keys and removes it. Each profile has its own.
 - Up to six buttons stand in the toolbar. The others are in a menu, and a person chooses which ones stand outside.
 - **Keys** of extensions work, unless Selancar uses the same ones. Then Selancar wins, and Settings says so.
@@ -42,7 +42,11 @@ Chromium's own extension system does the work. The buttons, the card before inst
 - Windows that an extension opens by itself, such as Bitwarden's question about a passkey, are Chromium's own windows.
 
 ## Bitwarden
-Tested with version 2026.11.2 as the store delivers it, and a made-up server and vault on this Mac (`Tools/demo/vault.py`). No real server is reached in the check. `scripts/check-engine.sh bitwarden --parts bitwarden` does it again when the extension lies unpacked in `CHROMIUM_ROOT/extensions/bitwarden`.
+Version 2026.11.2 as the store delivers it, with a made-up server and vault on this Mac (`Tools/demo/vault.py`). No real server is reached.
+
+- **Seen in Selancar:** it loads, and Selancar offers once to turn its own passwords off.
+- **Seen only in a plain Chromium without a window:** signing in, the list of the vault, its question to save, and making a passkey.
+- **Not seen in Selancar yet:** all of those, filling in with its keys, and its line in the menu of a page. The check for it, `scripts/check-engine.sh bitwarden --parts bitwarden`, stopped at Bitwarden's welcome page. That was changed afterwards and not run again. It needs the extension unpacked in `CHROMIUM_ROOT/extensions/bitwarden`.
 
 ## Apple Passwords
 macOS has a small program for browsers, `PasswordManagerBrowserExtensionHelper`. It only runs for browsers on a list that Apple signs, so for Selancar it ends at once. We do not work around that.
@@ -60,4 +64,15 @@ Setup and Settings > Passwords offer Selancar, Apple Passwords or Off, for each 
 ## What AI gets
 - Pages of extensions and of the browser itself are not there for AI: not in its list of tabs, not readable, and the one gate in the core refuses them. Skills, macros, routines and other AI apps go through the same gate.
 - AI cannot install or remove an extension, also not with a yes. Before, a card could allow it.
-- A field that was filled in from a store reads as "hidden", and the same text is taken out of everything else the page tells. Frames of extensions are left out of the text and painted over in pictures.
+- A field that was filled in from a store reads only as "filled in", and the same text is taken out of everything else the page tells, and covered in pictures. Frames of extensions are left out of the text and painted over in pictures.
+- A file in Downloads that looks like an export of passwords is not read to AI, also not with a yes.
+
+## Not tested, on 2026-12-23
+The owner stopped the tests to bring everything to main first. The full run comes afterwards.
+
+- The last run of the real engine passed 109 of 111 checks for passwords, Apple Passwords, extensions and Bitwarden. It was before the merge with main. **Failed:** Bitwarden's sign-in, see above, and "the person hears that it is installed" for the test extension when it runs after the other parts. The reason for the second one is not known. The same notice did appear for Bitwarden.
+- After the merge only this was done: everything compiles, also the tests, the style is right, and the app opened a page with the new engine.
+- **Never run:** the merged way of hiding what was filled in (`PageScript.remember`), the refusal of password exports, the new height of the card for extensions, the names of extensions in the address bar, and the signed app with the Keychain check since the first part.
+- **Never looked at:** Settings > Passwords and Extensions, and the passwords step of setup. The picture tool takes the wrong window for Settings in the version with Chromium.
+- An extension without an icon of its own shows a broken letter in the toolbar.
+- Nothing was installed from the real Chrome Web Store.

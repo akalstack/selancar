@@ -16,7 +16,7 @@ struct StartView: View {
                 window: CGSize(width: card.size.width + ShellLayout.margin * 2, height: card.size.height + 60),
                 isSidebarOpen: false, isAssistantOpen: false, view: .start, hasPage: false)
             let input = layout.input(height: shell.inputHeight).offsetBy(dx: -ShellLayout.margin, dy: -ShellLayout.toolbarHeight)
-            let isTyping = !(shell.tab?.input.text.isEmpty ?? true)
+            let isTyping = !(shell.tab?.input.isEmpty ?? true)
             ZStack(alignment: .top) {
                 VStack(spacing: 15) {
                     LogoView(motion: shell.view == .start ? .sway : .still).frame(width: 46, height: 46).accessibilityHidden(true)
@@ -50,7 +50,6 @@ struct StartView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .clipped()
-            .onChange(of: shell.tab?.input.text) { shell.space.library.look(for: shell.tab?.input.text ?? "") }
         }
     }
 }

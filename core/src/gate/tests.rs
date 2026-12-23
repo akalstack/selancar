@@ -97,7 +97,6 @@ fn read_only_reads_shared_tabs_and_nothing_else() {
         A::FindHistory { query: "x".into() },
         A::CloseTabs { tabs: vec!["t".into()] },
         A::ChangeSetting { key: "appearance.theme".into(), value: "dark".into() },
-        A::SavePrompt { title: "a".into(), text: "b".into() },
         A::Remove { kind: RemoveKind::History, ids: vec!["1".into()] },
     ];
     for action in everything_else {
@@ -464,7 +463,6 @@ fn removing_always_asks_and_shows_what_changes() {
             assert_eq!(choices, [Choice::AllowOnce, Choice::DontAllow]);
             assert!(question(Some(action), &facts, &open).1.contains(&"Clinic, yesterday".to_owned()));
         }
-        assert!(asks(&verdict(&g, &A::SavePrompt { title: "a".into(), text: "b".into() }, &Facts::default())));
     }
 }
 

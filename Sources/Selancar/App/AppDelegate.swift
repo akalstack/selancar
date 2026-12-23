@@ -16,6 +16,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var settings = PanelWindow(title: "Settings")
     private lazy var library = PanelWindow(title: "Library", isResizable: true)
     private lazy var routines = PanelWindow(title: "Routines", isResizable: true)
+    private lazy var skills = PanelWindow(title: "Skills", isResizable: true)
+    private lazy var gallery = PanelWindow(title: "Gallery", isResizable: true)
     /// Links other apps gave us before there was a window.
     private var waiting: [URL] = []
     private var isReady = false
@@ -73,7 +75,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ) {
             [weak self] _ in MainActor.assumeIsolated { self?.letGo() }
         }
-        center.closing = { [unowned self] shell in [settings, library, routines].forEach { $0.close(about: shell) } }
+        center.closing = { [unowned self] shell in
+            [settings, library, routines, skills, gallery].forEach { $0.close(about: shell) }
+        }
         center.prepare = { [unowned self] in prepare($0) }
         News.listen(center)
         let behind =
@@ -97,6 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             open(waiting)
             waiting = []
             MotionBench.startIfRequested(shell: first.shell, window: first.window)
+            TypingBench.startIfRequested(center: center, shell: first.shell, window: first.window)
             Rehearsal.startIfRequested(center: center, shell: first.shell, window: first.window)
         }
     }
@@ -115,6 +120,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         shell.showRoutines = { [unowned self, unowned shell] in
             routines.show(RoutinesView(shell: shell).environment(shell.motion), about: shell)
+        }
+        shell.showSkills = { [unowned self, unowned shell] in
+            skills.show(SkillsView(shell: shell).environment(shell.motion), about: shell)
+        }
+        shell.showGallery = { [unowned self, unowned shell] in
+            gallery.show(GalleryView(shell: shell).environment(shell.motion), about: shell)
         }
         shell.closeWindow = { [weak window] in window?.performClose(nil) }
         shell.toggleFullScreen = { [weak window] in window?.toggleFullScreen(nil) }

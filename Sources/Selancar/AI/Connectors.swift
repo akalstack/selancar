@@ -52,6 +52,20 @@ final class Connectors {
         return added.id
     }
 
+    func has(address: String) -> Bool {
+        all.contains { if case .web(let known, _) = $0.place { known == address } else { false } }
+    }
+
+    /// Signing in, or what is still missing, is said beside it in Settings.
+    /// - Returns: Why it could not be added.
+    func addFromGallery(name: String, address: String, key: String) async -> String? {
+        do {
+            let headers = key.isEmpty ? [:] : ["Authorization": "Bearer \(key)"]
+            _ = try await add(NewConnector(name: name, place: .web(address: address, headers: headers)))
+            return nil
+        } catch { return AICenter.words(error) }
+    }
+
     /// Connects anew and reads what it can do.
     func look(at id: String) {
         guard work[id] == nil else { return }
@@ -84,29 +98,65 @@ final class Connectors {
     /// The person signs in on the service's own page, in a tab like any other.
     func signIn(_ id: String) {
         guard work[id] == nil else { return }
-        work[id] = .signingIn
-        problems[id] = nil
         Task { [host, center] in
             defer { keep(host, center) }
-            var tab: TabID?
-            do {
-                let engine = try await center.open()
-                let address = try await engine.beginConnectorSignIn(id: id)
-                if let url = URL(string: address), ["https", "http"].contains(url.scheme), let shell = host.window() {
-                    tab = shell.store.open(url, from: .pointer)
-                }
-                try await engine.finishConnectorSignIn(id: id)
-                needSignIn.remove(id)
-                needApp.remove(id)
-                work[id] = nil
-                look(at: id)
-                host.notify(Notice(text: "Signed in to \(self[id]?.name ?? "the connector")"))
-            } catch {
-                work[id] = nil
-                problems[id] = AICenter.words(error)
-                if problems[id]?.contains("client ID") == true { needApp.insert(id) }
+            guard await signInNow(id) else { return }
+            look(at: id)
+            host.notify(Notice(text: "Signed in to \(self[id]?.name ?? "the connector")"))
+        }
+    }
+
+    private func signInNow(_ id: String) async -> Bool {
+        work[id] = .signingIn
+        problems[id] = nil
+        defer { work[id] = nil }
+        var tab: TabID?
+        do {
+            let engine = try await center.open()
+            let address = try await engine.beginConnectorSignIn(id: id)
+            if let url = URL(string: address), ["https", "http"].contains(url.scheme), let shell = host.window() {
+                tab = shell.store.open(url, from: .pointer)
             }
-            if let tab { await closeReturn(tab) }
+            try await engine.finishConnectorSignIn(id: id)
+            needSignIn.remove(id)
+            needApp.remove(id)
+        } catch {
+            problems[id] = AICenter.words(error)
+            if problems[id]?.contains("client ID") == true { needApp.insert(id) }
+        }
+        if let tab {
+            Task { [host] in
+                defer { keep(host) }; await closeReturn(tab)
+            }
+        }
+        return problems[id] == nil
+    }
+
+    struct SetUpProblem: Error { var words: String }
+
+    /// From a card in a chat: adds it, signs in and tests it, one after the other. Nothing stays when it does not work.
+    func setUp(name: String, address: String, key: String) async -> Result<Connector, SetUpProblem> {
+        var added: String?
+        do {
+            let engine = try await center.open()
+            let headers = key.isEmpty ? [:] : ["Authorization": "Bearer \(key)"]
+            let id = try await engine.addConnector(
+                new: NewConnector(name: name, place: .web(address: address, headers: headers))
+            ).id
+            added = id
+            await read(engine)
+            var report = try await engine.lookAtConnector(id: id)
+            if report.needsSignIn {
+                guard await signInNow(id) else { throw SetUpProblem(words: problems[id] ?? "The sign-in did not work.") }
+                report = try await engine.lookAtConnector(id: id)
+            }
+            if let problem = report.problem { throw SetUpProblem(words: problem) }
+            await read(engine)
+            guard !report.needsSignIn, let connector = self[id] else { throw SetUpProblem(words: "The sign-in did not work.") }
+            return .success(connector)
+        } catch {
+            if let added { remove(added) }
+            return .failure((error as? SetUpProblem) ?? SetUpProblem(words: AICenter.words(error)))
         }
     }
 

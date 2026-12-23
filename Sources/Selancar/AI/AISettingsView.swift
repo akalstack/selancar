@@ -17,9 +17,10 @@ struct AISettingsView: View {
             WhoAnswers(center: center)
             if shell.ai.isOn(.connectors) { ConnectorSettings(connectors: center.connectors) }
             if shell.hasRoutines { RoutineSettings(shell: shell, routines: center.routines) }
+            MemorySettings(shell: shell, memory: center.memory)
             NewChats(center: center)
             Permissions(center: center, shell: shell)
-            PromptSettings(prompts: shell.prompts)
+            SkillSettings(shell: shell, skills: center.shared.skills)
         }
     }
 }

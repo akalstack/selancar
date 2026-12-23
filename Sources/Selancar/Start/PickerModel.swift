@@ -9,6 +9,8 @@ final class PickerModel {
         case tabs
         /// "@" in the input. The keyboard stays there, and what follows it is the search.
         case mention
+        /// "/" in the input: the skills that fit the page.
+        case skills
         /// Who answers.
         case providers
         /// What AI may do.
@@ -25,10 +27,22 @@ final class PickerModel {
     fileprivate(set) var rows: [TabPicker.Row] = []
     fileprivate(set) var models: [AIList.Row] = []
     fileprivate(set) var additions: [Addition] = []
+    fileprivate(set) var skills: [SkillItem] = []
     fileprivate(set) var connectors: [ConnectorChoice] = []
     /// The sites for Full access, while the person confirms them.
     var fullAccess: FullAccessDraft?
-    var query = "" { didSet { if query != oldValue { search() } } }
+    var query = "" { didSet { if query != oldValue { look() } } }
+    /// Finds the tabs and models for what is typed.
+    @ObservationIgnored let search = LiveSearch<Question, Rows>(Rows())
+    struct Question: Equatable {
+        var kind: Kind
+        var query: String
+    }
+    nonisolated struct Rows: Equatable, Sendable {
+        var tabs: [TabPicker.Row] = []
+        var models: [AIList.Row] = []
+        var skills: [SkillItem] = []
+    }
     var selection = 0
     /// The keyboard moved the selection, so the list has to follow it. The pointer is already there.
     private(set) var followsSelection = false
@@ -36,7 +50,7 @@ final class PickerModel {
     @ObservationIgnored var justClosed: Kind?
     /// An "@" the person closed the list of. It stays closed for that one.
     @ObservationIgnored fileprivate var refused: Int?
-    @ObservationIgnored fileprivate var search: () -> Void = {}
+    @ObservationIgnored fileprivate var look: () -> Void = {}
 
     var isOpen: Bool { kind != nil }
     var count: Int {
@@ -46,6 +60,8 @@ final class PickerModel {
         case .add: additions.count
         // The last row adds one.
         case .connectors: connectors.count + 1
+        // The last row leads to all of them and the Gallery.
+        case .skills: skills.count + 1
         case .tabs, .mention, nil: rows.count
         }
     }
@@ -59,8 +75,10 @@ final class PickerModel {
     func close() {
         guard kind != nil else { return }
         kind = nil
+        search.stop()
         rows = []
         models = []
+        skills = []
         fullAccess = nil
         triesAgain = false
         query = ""
@@ -101,10 +119,14 @@ extension ShellModel {
     }
 
     private func openPicker(_ kind: PickerModel.Kind, from origin: ActionOrigin) {
-        picker.search = { [weak self] in kind == .providers ? self?.listModels() : self?.searchTabs() }
+        picker.look = { [weak self] in self?.findRows() }
+        picker.search.didFind = { [weak self] rows in self?.show(rows) }
         picker.fullAccess = nil
         switch kind {
-        case .tabs, .mention: searchTabs()
+        // Nothing is typed yet, or the rows were found already.
+        case .tabs:
+            picker.rows = TabPicker.rows(tabs: store.tabs.tabs, active: store.tabs.activeID, recent: store.recentIDs, query: "")
+        case .mention, .skills: break
         case .providers:
             picker.searchesModels = needsModelSearch
             listModels()
@@ -126,11 +148,52 @@ extension ShellModel {
 
     private var needsModelSearch: Bool { AIList.count(center?.sources ?? []) > 12 }
 
-    private func searchTabs() {
-        picker.rows = TabPicker.rows(
-            tabs: store.tabs.tabs, active: store.tabs.activeID, recent: store.recentIDs, query: picker.query)
+    private func findRows() {
+        switch picker.kind {
+        case .tabs, .mention: findTabs(picker.kind!, picker.query)
+        case .providers:
+            picker.search.ask(.init(kind: .providers, query: picker.query)) { [center, query = picker.query] in
+                let (sources, looking) = (center?.sources ?? [], center?.looking ?? []), favorites = center?.favorites ?? []
+                return { .init(models: AIList.rows(sources, isLooking: looking, favorites: favorites, query: query)) }
+            }
+        default: break
+        }
+    }
+
+    private func findTabs(_ kind: PickerModel.Kind, _ query: String) {
+        picker.search.ask(.init(kind: kind, query: query)) { [store] in
+            let (tabs, active, recent) = (store.tabs.tabs, store.tabs.activeID, store.recentIDs)
+            return { .init(tabs: TabPicker.rows(tabs: tabs, active: active, recent: recent, query: query)) }
+        }
+    }
+
+    private func findSkills(_ query: String) {
+        picker.search.ask(.init(kind: .skills, query: query)) { [self] in
+            let (all, page) = (allSkills, view == .page ? store.activePage?.url : nil)
+            return { .init(skills: SkillItem.list(all, on: page, query: query)) }
+        }
+    }
+
+    private func show(_ found: PickerModel.Rows) {
+        guard let question = picker.search.asked else { return }
+        switch question.kind {
+        case .mention:
+            // "@" is also just a character. Without a match it is one.
+            if found.tabs.isEmpty { return picker.kind == .mention ? picker.close() : () }
+            picker.rows = found.tabs
+            if picker.kind != .mention { openPicker(.mention, from: .keyboard) }
+        case .skills:
+            // So is "/". But nothing typed after it lists what there is, and the way to the Gallery.
+            if found.skills.isEmpty, !question.query.isEmpty { return picker.kind == .skills ? picker.close() : () }
+            picker.skills = found.skills
+            if picker.kind != .skills { openPicker(.skills, from: .keyboard) }
+        case .tabs: picker.rows = found.tabs
+        default: picker.models = found.models
+        }
         picker.point(at: 0)
     }
+
+    private var allSkills: [SkillItem] { chats?.core == nil ? [] : skills?.items(in: profile.id) ?? [] }
 
     func listModels(keepsPlace: Bool = false) {
         picker.models = AIList.rows(
@@ -154,17 +217,17 @@ extension ShellModel {
         if returnsKeyboard, kind == .tabs || kind == .providers || hadForm { stage?.focusInput(selectingAll: false) }
     }
 
-    /// Follows an "@" while it is typed.
+    /// Follows an "@" or a "/" while it is typed.
     func mention(_ mention: Mention?) {
-        guard let mention, ai.isOn(.chat), hasPages, mention.range.lowerBound != picker.refused else {
+        let canList = mention?.kind == .skill ? skills != nil && chats?.core != nil : hasPages
+        guard let mention, ai.isOn(.chat), canList, mention.range.lowerBound != picker.refused else {
             if mention == nil { picker.refused = nil }
-            if picker.kind == .mention { picker.close() }
+            if picker.kind == .mention || picker.kind == .skills { picker.close() }
+            if picker.kind == nil { picker.search.stop() }
             return
         }
-        if picker.kind != .mention { openPicker(.mention, from: .keyboard) }
-        picker.query = mention.query
-        // "@" is also just a character. Without a match it is one.
-        if picker.rows.isEmpty { picker.close() }
+        picker.search.didFind = { [weak self] rows in self?.show(rows) }
+        if mention.kind == .skill { findSkills(mention.query) } else { findTabs(.mention, mention.query) }
     }
 
     /// Escape.
@@ -198,6 +261,12 @@ extension ShellModel {
             if !isShared(id) { toggleShared(id) }
             picker.close()
             stage?.removeMention()
+        case .skills:
+            let skill = picker.skills.indices.contains(index) ? picker.skills[index] : nil
+            picker.close()
+            stage?.removeMention()
+            guard let skill else { return showSkills() }
+            withAnimation(motion.morph(.entry)) { self.input?.skill = skill }
         case .providers where picker.models.indices.contains(index): pick(picker.models[index])
         case .permission: pick(Permission.allCases[index])
         case .add where picker.additions.indices.contains(index): add(picker.additions[index])

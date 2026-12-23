@@ -44,8 +44,8 @@ struct Question {
     var fullAccess: [String] = []
     /// Connectors for a new chat.
     var connectors: [String] = []
-    /// AI stays on these until it is done. Empty means anywhere.
-    var sites: [String] = []
+    /// What AI follows. It stays on the skill's sites until it is done.
+    var skill: SkillItem?
     /// Waits until AI is done. Otherwise it joins at the next step.
     var waits = false
 }
@@ -62,6 +62,8 @@ final class CoreChats {
     private var coreIDs: [ChatID: String] = [:]
     private var appIDs: [String: ChatID] = [:]
     private var sending: [ChatID: Task<Void, Never>] = [:]
+    /// Choices on their way to the core. A question waits for those made before it.
+    private var changing: [ChatID: Task<Void, Never>] = [:]
 
     init(controller: ChatController, host: ProfileAI, center: AICenter) {
         self.controller = controller
@@ -217,19 +219,26 @@ final class CoreChats {
         }
         controller.models[id]?.isScrolledBack = false
         let isRunning = transcripts[id]?.isWorking == true
-        if isRunning, transcripts[id]?.question != nil {
+        if isRunning, let open = transcripts[id]?.question {
+            // What is typed while AI asks something is the answer.
+            if case .ask = open.kind, question.drafts.isEmpty, question.skill == nil, question.tabs.isEmpty {
+                answerInWords(question.text, for: id)
+                return id
+            }
             // Words instead of a yes: not like this, but in another way.
-            answer(.dontAllow, for: id)
+            refuse(id)
         }
         let names = question.tabs.compactMap { host.tab($0)?.displayTitle }
         if !isRunning {
-            transcripts[id, default: Transcript()].expect(question.text, tabs: names, files: question.drafts.map(\.name))
+            transcripts[id, default: Transcript()].expect(
+                question.text, tabs: names, files: question.drafts.map(\.name), skill: question.skill?.title)
             show(id)
         }
-        let before = sending[id]
+        let before = sending[id], choices = changing[id]
         sending[id] = Task { [host, controller, weak shell] in
             defer { keep(host, controller) }
             await before?.value
+            await choices?.value
             do {
                 try await send(question, to: id, from: tab, shell, isRunning: isRunning)
             } catch is CancellationError {
@@ -265,7 +274,7 @@ final class CoreChats {
             connect(id, core)
             controller.models[id]?.ai = ai
             if !question.connectors.isEmpty { try await engine.setConnectors(chat: core, ids: question.connectors) }
-            if !question.fullAccess.isEmpty { giveFullAccess(question.fullAccess, for: id) }
+            if !question.fullAccess.isEmpty { try await engine.giveFullAccess(chat: core, sites: question.fullAccess) }
         }
         hands.begin(core, in: tab, from: shell, watches: tab.map { host.model($0)?.place.view != .page } ?? false)
 
@@ -278,14 +287,15 @@ final class CoreChats {
         }
         try Task.checkCancellation()
         try await engine.send(
-            chat: core, text: question.text, attachments: attachments, onlySites: question.sites,
+            chat: core, text: question.text, attachments: attachments, skill: question.skill?.id,
             delivery: question.waits ? .whenDone : .nextStep)
         if infos[id] == nil { await refresh(id) }
     }
 
     private static func title(_ question: Question) -> String {
         let line =
-            question.text.split(whereSeparator: \.isNewline).first.map(String.init) ?? question.drafts.first?.name ?? "Chat"
+            question.text.split(whereSeparator: \.isNewline).first.map(String.init) ?? question.skill?.title ?? question.drafts
+            .first?.name ?? "Chat"
         let title = line.prefix(1).uppercased() + line.dropFirst()
         return title.count > 60 ? title.prefix(59) + "…" : title
     }
@@ -317,9 +327,67 @@ final class CoreChats {
         _ = center.engine?.answer(chat: core, question: question.id, choice: choice)
     }
 
+    private func refuse(_ id: ChatID) {
+        switch transcripts[id]?.question?.kind {
+        case .approval, .skill, .words: answer(.dontAllow, for: id)
+        case .ask, .yourTurn, .private, .connector: turnDone(false, for: id)
+        case nil: break
+        }
+    }
+
+    /// The person's own words, or the options they chose.
+    func answerInWords(_ words: String, for id: ChatID) {
+        guard let core = coreIDs[id], let question = transcripts[id]?.question, !words.trimmed.isEmpty else { return }
+        _ = center.engine?.answerInWords(chat: core, question: question.id, words: words)
+    }
+
+    /// The person did what the card asks for, or could not.
+    func turnDone(_ isDone: Bool, for id: ChatID, note: String? = nil) {
+        guard let core = coreIDs[id], let question = transcripts[id]?.question else { return }
+        _ = center.engine?.turnDone(chat: core, question: question.id, done: isDone, note: note)
+    }
+
+    /// Straight from the card into the page.
+    /// - Returns: Why it did not work. The card stays open then.
+    func fillPrivately(_ text: String, for id: ChatID) async -> String? {
+        guard let question = transcripts[id]?.question, case .private(let element, _, let site, _) = question.kind,
+            let tab = question.tab.flatMap(TabID.init(text:))
+        else { return "The page changed. Press Cancel and ask again." }
+        do {
+            try await hands.fillPrivately(text, element: element, in: tab, site: site)
+            if transcripts[id]?.question?.id == question.id { turnDone(true, for: id) }
+            return nil
+        } catch BrowserError.NotPossible(let reason) {
+            return reason
+        } catch { return "The page changed. Press Cancel and ask again." }
+    }
+
+    /// Adds it, signs in and tests it. What does not work is not kept.
+    /// - Returns: Why it did not work.
+    func setUpConnector(key: String, for id: ChatID) async -> String? {
+        guard let question = transcripts[id]?.question,
+            case .connector(let name, let address, _, _, _) = question.kind
+        else { return nil }
+        switch await center.connectors.setUp(name: name, address: address, key: key) {
+        case .failure(let problem): return problem.words
+        case .success(let connector):
+            guard transcripts[id]?.question?.id == question.id else {
+                center.connectors.remove(connector.id)
+                return nil
+            }
+            setConnectors((controller.models[id]?.connectors ?? []) + [connector.id], for: id)
+            let count = connector.tools.count
+            turnDone(true, for: id, note: count == 1 ? "It has 1 tool." : "It has \(count) tools.")
+            return nil
+        }
+    }
+
     /// - Parameter title: As it stands on the button.
     func answer(_ title: String, for id: ChatID) {
-        guard let choice = transcripts[id]?.question?.choices.first(where: { Transcript.title($0) == title }) else { return }
+        if case .ask = transcripts[id]?.question?.kind { return answerInWords(title, for: id) }
+        guard let question = transcripts[id]?.question,
+            let choice = question.choices.first(where: { Transcript.title($0, of: question.kind) == title })
+        else { return }
         answer(choice, for: id)
     }
 
@@ -329,11 +397,11 @@ final class CoreChats {
         guard let core = coreIDs[id], let question = transcripts[id]?.lastQuestion else {
             // It never got to the core, so it is asked anew.
             guard
-                case .question(let text) = controller.book[id]?.entries.last(where: {
-                    if case .question = $0.content { true } else { false }
-                })?.content
+                let entry = controller.book[id]?.entries.last(where: { if case .question = $0.content { true } else { false } }),
+                case .question(let text) = entry.content
             else { return }
-            ask(Question(text: text, ai: ai), in: controller.owners.first { $0.value == id }?.key, of: id)
+            let skill = center.shared.skills.items(in: host.id).first { $0.title == entry.skill }
+            ask(Question(text: text, ai: ai, skill: skill), in: controller.owners.first { $0.value == id }?.key, of: id)
             return
         }
         restart(id, question)
@@ -347,8 +415,9 @@ final class CoreChats {
     }
 
     private func restart(_ id: ChatID, _ question: String) {
+        let skill = transcripts[id]?.lastSkill
         transcripts[id]?.rewind()
-        transcripts[id]?.expect(question, tabs: [], files: [])
+        transcripts[id]?.expect(question, tabs: [], files: [], skill: skill)
         show(id)
     }
 
@@ -367,13 +436,25 @@ final class CoreChats {
 
     // MARK: The chat itself
 
+    /// One after the other, and before the next question: what the person chose last is what holds for it. A chat that
+    /// the core is only about to make is told as soon as it is there.
+    private func change(_ id: ChatID, _ body: @escaping (Engine, String) async throws -> Void) {
+        let before = changing[id], making = coreIDs[id] == nil ? sending[id] : nil
+        changing[id] = Task { [host, controller] in
+            defer { keep(host, controller) }
+            await before?.value
+            await making?.value
+            guard let core = coreIDs[id], let engine = center.engine else { return }
+            do { try await body(engine, core) } catch {
+                transcripts[id]?.fail(.failed(AICenter.words(error)), [.tryAgain, .otherAI])
+                show(id)
+            }
+        }
+    }
+
     func setAI(_ ai: AiChoice, for id: ChatID) {
         controller.models[id]?.ai = ai
-        guard let core = coreIDs[id] else { return }
-        Task { [host, controller] in
-            defer { keep(host, controller) }
-            try? await center.engine?.setAi(chat: core, ai: ai)
-        }
+        change(id) { engine, core in try? await engine.setAi(chat: core, ai: ai) }
     }
 
     /// Earlier messages stayed on this Mac so far, and would now go online.
@@ -385,25 +466,16 @@ final class CoreChats {
     func setMode(_ mode: Mode, for id: ChatID) {
         controller.models[id]?.mode = mode
         controller.models[id]?.fullAccess = nil
-        guard let core = coreIDs[id] else { return }
-        Task { [host, controller] in
-            defer { keep(host, controller) }
-            try? await center.engine?.setMode(chat: core, mode: mode)
-        }
+        change(id) { engine, core in try? await engine.setMode(chat: core, mode: mode) }
     }
 
     func setConnectors(_ ids: [String], for id: ChatID) {
         controller.models[id]?.connectors = ids
-        guard let core = coreIDs[id] else { return }
-        Task { [host, controller] in
-            defer { keep(host, controller) }
-            try? await center.engine?.setConnectors(chat: core, ids: ids)
-        }
+        change(id) { engine, core in try? await engine.setConnectors(chat: core, ids: ids) }
     }
 
     func giveFullAccess(_ sites: [String], for id: ChatID) {
-        guard let core = coreIDs[id] else { return }
-        run(id) { try await $0.giveFullAccess(chat: core, sites: sites) }
+        change(id) { try await $0.giveFullAccess(chat: $1, sites: sites) }
     }
 
     func rename(_ id: ChatID, _ title: String) {
@@ -425,6 +497,7 @@ final class CoreChats {
     func delete(_ id: ChatID) {
         sending[id]?.cancel()
         sending[id] = nil
+        changing[id] = nil
         transcripts[id] = nil
         infos[id] = nil
         guard let core = coreIDs.removeValue(forKey: id) else { return }
@@ -468,6 +541,30 @@ final class CoreChats {
         }
     }
 
+    // MARK: News and notes
+
+    func tellsWhenDone(_ id: ChatID) -> Bool { coreIDs[id].map(hands.telling.contains) ?? false }
+
+    func setTellsWhenDone(_ isOn: Bool, for id: ChatID) {
+        guard let core = coreIDs[id] else { return }
+        if isOn {
+            hands.telling.insert(core)
+            Task { await News.ask() }
+        } else {
+            hands.telling.remove(core)
+        }
+    }
+
+    func openNote(_ path: String) {
+        Task { [host, controller] in
+            defer { keep(host, controller) }
+            guard let file = (try? await center.engine?.noteFile(path: path)) ?? nil else {
+                return host.notify(Notice(text: "This note is not there any more"))
+            }
+            NSWorkspace.shared.open(URL(filePath: file))
+        }
+    }
+
     func question(of id: ChatID) -> CoreQuestion? { transcripts[id]?.question }
     func isRunning(_ id: ChatID) -> Bool { transcripts[id]?.isWorking ?? false }
 
@@ -485,11 +582,14 @@ final class CoreChats {
             case .ended(_, let ending):
                 isOver = true
                 hands.didEnd(core)
-                controller.didEnd(id, ending)
+                controller.didEnd(id, ending, tellsAlways: hands.telling.remove(core) != nil)
                 if controller.isOfRoutine(id) { hands.closeTabs(ofRun: core) }
             case .question(let question): controller.didAsk(id, question)
             // The answer may be one that Settings lists.
             case .questionClosed: center.readRules()
+            case .stepChanged(_, let step) where step.kind == .create && step.state != .running:
+                center.shared.skills.readAgain()
+                center.memory.readAgain()
             default: break
             }
         }

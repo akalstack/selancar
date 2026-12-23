@@ -34,7 +34,7 @@ LOGS = os.path.join(ROOT, ".build/test")
 SHARED = f"/tmp/selancar-tests-{os.getuid()}"
 # A test that says nothing for so long hangs. Tests with a window have a limit of their own that is shorter.
 SILENCE = int(os.environ.get("SELANCAR_TEST_SILENCE", "180"))
-WAIT = int(os.environ.get("SELANCAR_TEST_WAIT", "1200"))
+WAIT = int(os.environ.get("SELANCAR_TEST_WAIT", "2400"))
 SWIFT_GROUPS = ("rules", "window", "movement", "ai")
 APP_GROUPS = ("window", "movement", "ai")
 # Changes no test can see. Everything else counts for "this code has passed".
@@ -199,40 +199,62 @@ class Choice:
 
 
 class Lock:
-    """Only one at a time on this Mac. macOS takes it back by itself when the process is gone, however that ended."""
+    """One of several places, or all of them. macOS takes it back by itself when the process is gone, however that ended."""
 
-    def __init__(self, path, what):
-        self.path, self.what, self.file = path, what, None
+    def __init__(self, paths, what, takes_all=False):
+        self.paths, self.what, self.takes_all, self.files = paths, what, takes_all, {}
+
+    def take(self, path):
+        file = open(path, "a+")
+        try:
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            file.seek(0)
+            holder = file.read().strip() or "somebody"
+            file.close()
+            return holder
+        file.truncate(0)
+        file.write(f"process {os.getpid()} in {ROOT}, since {datetime.datetime.now():%H:%M}")
+        file.flush()
+        self.files[path] = file
+        return None
 
     def __enter__(self):
-        os.makedirs(os.path.dirname(self.path), exist_ok=True)
-        self.file = open(self.path, "a+")
+        for path in self.paths:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
         start, said = time.time(), False
         while True:
-            try:
-                fcntl.flock(self.file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except BlockingIOError:
-                self.file.seek(0)
-                holder = self.file.read().strip() or "somebody"
-                if not said:
-                    say(f"… waiting for {self.what}. In use by {holder}. Gives up after {WAIT // 60} minutes.")
-                    said = True
-                if time.time() - start > WAIT:
-                    raise Problem(f"{self.what} was in use for {WAIT // 60} minutes, by {holder}. Look whether that still works, then run this again.")
-                time.sleep(0.5)
-        self.file.truncate(0)
-        self.file.write(f"process {os.getpid()} in {ROOT}, since {datetime.datetime.now():%H:%M}")
-        self.file.flush()
-        return self
+            holders = []
+            for path in self.paths:
+                if path not in self.files:
+                    holder = self.take(path)
+                    if holder:
+                        holders.append(holder)
+                        if self.takes_all:
+                            # In order, or two that want all would each hold what the other waits for.
+                            break
+                if self.files and not self.takes_all:
+                    return self
+            if not holders:
+                return self
+            if not said:
+                say(f"… waiting for {self.what}. In use by {' and by '.join(holders)}. Gives up after {WAIT // 60} minutes.")
+                said = True
+            if time.time() - start > WAIT:
+                self.__exit__()
+                raise Problem(f"{self.what} was in use for {WAIT // 60} minutes, by {' and by '.join(holders)}. Look whether that still works, then run this again.")
+            time.sleep(0.5)
 
     def __exit__(self, *_):
-        self.file.truncate(0)
-        self.file.close()
+        for file in self.files.values():
+            file.truncate(0)
+            file.close()
+        self.files = {}
 
 
-def screen():
-    return Lock(f"{SHARED}/screen.lock", "the screen")
+def screen(alone=False):
+    """Two checkouts may test windows at the same time, tried in many runs. What measures needs the Mac for itself."""
+    return Lock([f"{SHARED}/screen.lock", f"{SHARED}/screen-2.lock"], "the screen", takes_all=alone)
 
 
 # ---------------------------------------------------------------- Running programs
@@ -381,18 +403,31 @@ def read_events(path):
 
 
 def swift_failure(test_id, events, log):
-    lines, place = [], ""
-    for event in events[:6]:
+    found, place = [], ""
+    for event in events:
         at = event.get("issue", {}).get("sourceLocation") or {}
         where = f"{at.get('filePath', '').replace(ROOT + '/', '')}:{at.get('line', '')}" if at else ""
         place = place or where
         texts = [message["text"] for message in event.get("messages", [])]
-        lines.append(f"{where}  {texts[0] if texts else 'failed'}")
-        lines += [f"    {text}"[:600] for text in texts[1:7]]
-    if len(events) > 6:
-        lines.append(f"and {len(events) - 6} more")
+        found.append((f"{where}  {texts[0] if texts else 'failed'}", *[f"    {text}"[:600] for text in texts[1:7]]))
+    # In a loop the same thing often fails many times. Once is enough to read.
+    lines, different = [], list(dict.fromkeys(found))
+    for first, *rest in different[:6]:
+        times = found.count((first, *rest))
+        lines += [first + (f"  ({times} times)" if times > 1 else ""), *rest]
+    if len(different) > 6:
+        lines.append(f"and {len(different) - 6} more")
     name = re.sub(r"^\w+\.(AppTests/)?|/[\w+]+\.swift:.*$", "", test_id).replace("`", "")
     return Failure(name, place, lines, swift_again(test_id), f"log: {os.path.relpath(log, ROOT)}")
+
+
+def races(log):
+    """Swift only warns when code of the main thread runs elsewhere, and the test goes on as if nothing was."""
+    if not os.path.exists(log):
+        return []
+    with open(log, errors="replace") as file:
+        found = [line.strip() for line in file if "data race detected" in line]
+    return [Failure("Code of the main thread ran on another one", lines=list(dict.fromkeys(found))[:5], again="make test", more=f"log: {os.path.relpath(log, ROOT)}")] if found else []
 
 
 def swift_filter(tests_map, groups, choice):
@@ -441,6 +476,7 @@ def run_swift(tests_map, groups, choice, scratch):
             results[-1].failures.append(Failure("The test process did not end well", lines=tail(log), again="make test ONLY=" + groups[-1]))
         elif not tests or any(result.count.startswith("0 ") for result in results):
             results[-1].failures.append(Failure("Nothing ran", lines=["No test fits. Is the name in scripts/testing/map.ini right?"]))
+    results[-1].failures += races(log)
     for old in sorted(glob.glob(os.path.join(LOGS, "pictures/*")))[:-5]:
         shutil.rmtree(old, ignore_errors=True)
     slow = sorted(((s, t) for t, s in tests.items()), reverse=True)[:10]
@@ -651,7 +687,7 @@ def run_named(name):
         built = datetime.datetime.fromtimestamp(os.path.getmtime(os.path.join(ROOT, app, "Contents/MacOS/Selancar")))
         say(f"Checks {app} as it was built on {built:%Y-%m-%d at %H:%M}")
         check_mac()
-        with screen():
+        with screen(alone=True):
             result = simple(name, ["scripts/check-engine.sh", "engine"], "make test ONLY=engine", env={"APP": app, "CHECK_PORT": str(free_port())})
     result.show()
     return [result]
@@ -710,7 +746,7 @@ def main():
             say(f"error: scripts/testing/map.ini: {problem}")
         return 1 if problems else 0
     if asked.screen:
-        with screen():
+        with screen(alone=True):
             return subprocess.run(asked.screen, cwd=ROOT).returncode
 
     # Tests give way to what the person does. What measures, above, does not.
@@ -755,7 +791,7 @@ def main():
     scratch = f"{SHARED}/run-{os.getpid()}"
     os.makedirs(scratch)
     try:
-        with Lock(os.path.join(LOGS, "run.lock"), "the tests of this checkout"):
+        with Lock([os.path.join(LOGS, "run.lock")], "the tests of this checkout"):
             if choice and choice.named:
                 results, built = run_named(choice.named[0]), 0.0
             else:

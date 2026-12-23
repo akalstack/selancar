@@ -10,6 +10,8 @@ enum WorkCount {
         /// By the name of the surface.
         var layouts: [String: Int] = [:]
         var commits = 0
+        /// How much of the text of an input was drawn, in points from top to bottom.
+        var drawnText = 0.0
 
         var allViews: Int { views.values.reduce(0, +) }
         var allLayouts: Int { layouts.values.reduce(0, +) }
@@ -50,6 +52,8 @@ enum WorkCount {
         guard isOn else { return }
         sum.views["\(view)", default: 0] += 1
     }
+
+    static func drewText(_ height: Double) { if isOn { sum.drawnText += height } }
 
     static func laidOut(_ surface: String) {
         guard isOn else { return }

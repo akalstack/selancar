@@ -35,6 +35,10 @@ struct NavigationButtons: View {
                     button.title,
                     isOn: Binding(get: { shell.look.toolbar.contains(button) }, set: { shell.look.set(button, $0) }))
             }
+            if shell.isAvailable(.showGallery) {
+                Divider()
+                Button("Gallery…") { shell.showGallery() }
+            }
         }
     }
 

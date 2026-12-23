@@ -3,8 +3,8 @@ import SelancarAI
 import SelancarCore
 
 /// Someone who can answer: an AI app with one of its logins, or an API.
-struct AISource: Codable, Identifiable, Equatable {
-    struct Model: Codable, Identifiable, Equatable {
+nonisolated struct AISource: Codable, Identifiable, Equatable, Sendable {
+    struct Model: Codable, Identifiable, Equatable, Sendable {
         var id: String
         var name: String
         var efforts: [String] = []
@@ -13,7 +13,7 @@ struct AISource: Codable, Identifiable, Equatable {
         var canAct = true
     }
 
-    struct Usage: Codable, Equatable {
+    struct Usage: Codable, Equatable, Sendable {
         var name: String
         var percent: Double
         var resetsAt: Date?

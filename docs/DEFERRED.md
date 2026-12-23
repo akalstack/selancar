@@ -25,7 +25,8 @@ Things that could not be finished without the owner, another device or a paid ac
 - [ ] **Ask Apple to add Selancar to the browsers that may use Apple Passwords.** Early, because it only starts to work with a later macOS update. It is a public request in Apple's `password-manager-resources` project on GitHub, with the app's name, `com.akalstack.selancar` and the signing team, and the owner said yes to it on 2026-12-23. It is sent as soon as there is a signed app with Chromium, by the chat that plans Selancar and not by a build thread
 - [ ] Passkeys from Apple Passwords. Apple's form asks for an organization's developer account, and the current certificate is in a person's name
 - [ ] **Apple Passwords with Apple's real program.** Built and tested against a pretend one, because macOS ends the real one until Apple has added Selancar. Until then the choice says "Not available yet", and it starts to work by itself. Then try: the six digits, filling in, a one-time code, saving (Apple's own window should ask), and whether `www.` in front of a site matters to it. How codes and saving look was read from open projects and never seen answered
-- [ ] **Bitwarden with a real vault**, by hand: install it from the Chrome Web Store, sign in, save, fill in, a passkey, and unlock with Touch ID through its desktop app. All but the last was done with a made-up vault on this Mac. Touch ID needs the desktop app with an account, and that app is the owner's. The way it uses, a helper program with the name `com.8bit.bitwarden`, passed with a made-up helper
+- [ ] **Bitwarden with a real vault**, by hand: install it from the Chrome Web Store, sign in, save, fill in, a passkey, and unlock with Touch ID through its desktop app. In Selancar only loading it was tested, see [the findings](stage-4l-findings.md#bitwarden). Touch ID needs the desktop app with an account, and that app is the owner's. The way it uses, a helper program with the name `com.8bit.bitwarden`, passed with a made-up helper
+- [ ] The full run of tests for this stage, and the open points in [the findings](stage-4l-findings.md#not-tested-on-2026-12-23). No owner needed
 - [ ] Import passwords from your real Chrome once. It was only tested with made-up ones
 
 ## Stage 1
@@ -81,6 +82,15 @@ What was built and tried is in [the findings](stage-3-findings.md), and the step
 - [x] Remove the pretend keychain when the app with Chromium is signed. Done on 2026-12-23. Only tests still use it
 - [ ] Decide who watches Chromium's security releases, and a machine that can build them within 72 hours
 
+## Stage 4O
+Tests and measurements were stopped by the owner on 2026-12-23, to run once everything is on main. What was run before and what was not is in [the findings](stage-4o-findings.md#not-tested-and-not-measured).
+
+- [ ] Run the tests of the typing work, first `make test ONLY=InputBoxTests`, `ONLY=TypingTests` and `ONLY=SkillTests`, then `make test-all`
+- [ ] Measure again on a calm Mac with `make typing`, `ARGS=--much` and `ARGS="--much --busy"`, in the release build and in `make dev`. Movements too, with `make bench`
+- [ ] Type a Japanese or Chinese word, dictate, and listen with VoiceOver, in the address bar, a new tab and a chat. Only composing was tested, by a program
+- [ ] The search in the password settings still filters while the list is drawn. It is fast with a few hundred passwords and was not measured with thousands
+- [ ] The Library builds up to 200 rows after a letter, and the list of tasks sorts all chats twice for each. Look here first if the search in bookmarks, history or tasks is late on a busy Mac
+
 ## Stage 4: smoothness, accessibility, battery
 What was changed and measured is in [the findings](stage-4-findings.md).
 
@@ -105,6 +115,27 @@ What was built and tried is in [the findings](stage-4c-findings.md).
 - [ ] Log out and shut down once with only the icon there. Nothing should hold it up
 - [ ] Two weeks with **Keep routines running after I quit**, with the Mac asleep at night
 - [ ] When Chromium is the engine: the four points under "What Chromium needs for the same"
+
+## Stage 4D
+What was built and tried is in [the findings](stage-4d-findings.md).
+
+- [ ] Where the Gallery's list will be on the internet. Until then `SelancarGalleryAddress` in Info.plist is empty and nothing is loaded
+- [ ] A key pair for the Gallery. Make it on your own Mac, keep the private half outside the repository like the key for updates, and put the public half into `SelancarGalleryKey`. `scripts/gallery.py --sign <file>` prints it
+- [ ] Read the 24 skills once, as a person who did not write them
+- [ ] Add one or two of the 10 connectors that you really use, and sign in
+- [ ] Choose your own notes folder for a week, and look at what AI finds there
+- [ ] When Chromium is the engine: the same watcher for errors of a page as `TroubleWatch` in the WebKit engine, before the page's own scripts run
+- [ ] The app's list of licenses has to name the crates of the AI core too
+
+## Tests
+How they work is in [testing.md](testing.md).
+
+- [ ] **GitHub runs the tests only for pull requests and by hand, as before.** Work goes straight to main, so nobody but the person who pushes has run them. A run for every push to main would find what they missed, and costs minutes of a paid Mac runner while the repository is private. Chosen for now: no added cost
+- [ ] `make test ONLY=updates` failed on 2026-12-23 in its last step, "a new person gets the update too", also with the code from before this work. The Mac had lost track of who was logged in that day. Run it once in a Terminal of your own after a restart
+- [ ] 830 small settings files of old test runs are left in `~/Library/Preferences` (`com.akalstack.selancar.scratch.*`). They can be deleted. New runs leave none
+- [ ] On macOS 27, SwiftUI can ask a text field for its own name without end while it comes in, and the app crashes. Seen once in about 40 test runs, inside Apple's code, so it could also happen to somebody with VoiceOver. The tests now look when nothing moves. It is worth a report to Apple, which needs the owner's account
+- [ ] **Two tests of routines can fail when the Mac is very busy:** `a_run_that_was_cut_off_starts_again_only_if_it_did_nothing` and `off_means_off_and_removing_leaves_nothing`, seen once in 7 runs, at a load of about 20. They say "It took longer than 10 minutes", because the ten minutes of a routine last only about 12 seconds in `Days` of `core/tests/it/routines.rs` (`Pace`), and the pretend AI answers for real. Where the limit itself is not tested, it should be longer. Not corrected yet, because tests were stopped on 2026-12-23
+- [ ] The full run after all branches are on main. Stopped before it was done: ten full runs in a row (six ended, all passed), the times before and after side by side, and `make test ONLY=engine`
 
 ## Stage 5
 - [ ] The phone app's license

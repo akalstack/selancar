@@ -34,6 +34,16 @@ struct PasswordImportTests {
         #expect(throws: PasswordFile.Problem.self) { try read(text) }
     }
 
+    @Test(arguments: [
+        ("name,url,username,password\nTides,https://a.example,ann,made-up", true),
+        ("\u{FEFF}\"Title\";\"Password\"\nTides;made-up", true),
+        ("{\"items\": [{\"login\": {\"password\": \"made-up\"}}]}", true),
+        ("harbor,high tide,low tide\nTides,3.1,0.4", false), ("How to choose a password\nTake a long one.", false),
+        ("{\"harbor\": \"Tides\"}", false),
+    ]) func `an export of passwords is known as one, so AI does not get it`(text: String, isOne: Bool) {
+        #expect(PasswordFile.isOne(text) == isOne)
+    }
+
     @Test func `a printed password shows nothing`() {
         let login = FoundLogin(url: "https://a.example", username: "ann", password: "made-up", note: "also secret")
         var dumped = ""
@@ -85,6 +95,14 @@ struct PasswordImportTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let (logins, failed) = try ChromePasswords(secret: Data("wrong".utf8)).read(folder)
         #expect(logins.isEmpty && failed == 2)
+    }
+
+    /// Checked many times, because what macOS gives for these is sometimes text by chance.
+    @Test(arguments: ["v10", "v10nonsense", "v11nonsensenonsense", "v10nonsensenonsense"])
+    func `what is not a whole password never opens`(locked: String) {
+        for number in 0..<300 {
+            #expect(ChromePasswords(secret: Data("key \(number)".utf8)).open(Data(locked.utf8)) == nil)
+        }
     }
 }
 

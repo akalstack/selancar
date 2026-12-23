@@ -30,7 +30,6 @@ final class WindowCenter {
     @ObservationIgnored private lazy var aiCore = aiHome.map {
         AICore(home: $0, ai: ai, first: profiles.first.id.value.uuidString)
     }
-    private let prompts = Prompts()
     /// The window used last. Menus, Settings and the library are about it.
     private(set) var front: ShellModel?
     @ObservationIgnored private let profileFile = SavedFile<ProfileList>(AppFolders.root.appending(path: "profiles.json"))
@@ -135,7 +134,7 @@ final class WindowCenter {
     private func aiOf(_ profile: Profile) -> ProfileAI {
         if let known = profileAIs[profile.id] { return known }
         let new = ProfileAI(
-            id: profile.id.value.uuidString, shared: aiCore, ai: ai, motion: motion, prompts: prompts,
+            id: profile.id.value.uuidString, shared: aiCore, ai: ai, motion: motion,
             makeAssistant: { LaunchOptions.makeAssistant() })
         new.windows = self
         new.look = look
@@ -185,7 +184,7 @@ final class WindowCenter {
     func openPrivate(from space: Space) -> Open {
         let store = BrowserStore(space: .makePrivate(from: space), motion: motion)
         return open(
-            store, ai: AISettings(forPrivateWindow: .none), aiHome: aiHome.map { _ in .ofPrivateWindow() },
+            store, ai: AISettings(forPrivateWindow: .none), aiHome: aiHome.map { .ofPrivateWindow(besides: $0) },
             frame: nil)
     }
 
@@ -343,6 +342,9 @@ final class WindowCenter {
     func otherProfiles(than space: Space) -> [Profile] {
         profiles.all.filter { space.isPrivate || $0.id != space.profile.id }
     }
+
+    /// Each can have skills of its own choice.
+    var skillProfiles: [(id: String, name: String)] { profiles.all.map { ($0.id.value.uuidString, $0.displayName) } }
 
     /// With one profile there is nothing to tell apart.
     var hasSeveralProfiles: Bool { profiles.all.count > 1 }
