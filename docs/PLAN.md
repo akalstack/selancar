@@ -234,6 +234,7 @@ Decided on 2026-12-23. A call, a film, a form or a PDF has to work on the first 
   - A passkey on a phone, by scanning a code, and security keys.
   - Passkeys in Bitwarden through its extension.
   - Passkeys from Apple Passwords, once Apple has given its permission for browsers.
+  - With the system's engine none of this works without that permission. So sites find no passkeys there, and offer the password at once.
   - One question for all of them that shows only what really works here. Until any works, sites are told that there are none, so they offer the password instead of an error.
 - Sites can ask for USB, Bluetooth and other devices, always with a choice of one device and never by AI.
 - The Mac's own proxy, VPN and company certificates are used. Secure DNS can be chosen.
@@ -306,10 +307,10 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 - **Centered at rest,** asked for by the owner on 2026-12-23, as in Safari: the icon and the name of the site stand together in the middle of the bar. A click lets both glide to the left as one piece, in about 0.18 seconds, and the address is ready to edit at once. Escape or a click beside it lets them glide back.
   - Nothing fades and nothing is seen twice: the letters of the name are the same ones all the way, and the rest of the address stands behind them from the first frame. This replaces "starts at the same place" and "position and text stay where they are" from above.
   - Typing never waits for the movement. The first letter ends it. With Reduce Motion the text is on the left at once.
-  - Marks such as "Not secure" belong to the name and move with it. What stands at the right edge stays there, and the name gives way when it would touch it. A long name is cut at its end.
+  - Marks such as "Not secure" belong to the name and move with it. They stand between the icon and the name, so all of it is one piece, and leave when another address is typed. What stands at the right edge stays there, and the name gives way when it would touch it. A long name is cut at its end.
   - Another site puts its icon and name in the middle in one step, without gliding. The same on a new tab, in split view and in both tab layouts.
 - **The icon of the site** in the address bar is a button of its own, asked for by the owner on 2026-12-23. The name beside it still opens the address.
-  - A click opens a small panel below it: the site and in plain words whether the connection is secure, then what the site asked for (Allow, Ask or Block, changed right there), then its cookies and data with their size and **Clear**, which asks once.
+  - A click opens a small panel below it: the site and in plain words whether the connection is secure, then what the site asked for (Allow, Ask or Block, changed right there), then its cookies and data with their size and **Clear**, which asks once. Clearing reaches all parts of a site, because they share a sign-in, so the question names what is really cleared: "You will be signed out of example.com" also on mail.example.com. What is counted is only the part in view, and it says so.
   - Only what this site asked for is listed, never everything a site could ask for. Later parts add their lines here, such as devices, zoom and the reader view, once they exist.
   - It uses the same list of permissions as Settings. AI cannot open or change it. It also works by keyboard ("About This Site" in the menu and the commands) and with VoiceOver, and closes as soon as another site comes into view.
 - **Language**, decided on 2026-12-23: English and Indonesian first, as in Ramu.

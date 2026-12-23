@@ -1,6 +1,7 @@
 import AppKit
 import SelancarCore
 import SelancarEngine
+import SelancarWebKit
 import SwiftUI
 import Testing
 
@@ -22,10 +23,10 @@ extension AppTests {
             await window.rest()
         }
 
-        /// The view that gets a click there, in the coordinates of the address bar.
+        /// The view that gets a click there, from where the icon and the name of the site begin.
         private func press(_ x: CGFloat) throws {
             let stage = window.stage, bar = stage.layout.addressBar
-            let point = CGPoint(x: bar.minX + x, y: bar.midY)
+            let point = CGPoint(x: bar.minX + shell.addressStart(in: bar.width) + x, y: bar.midY)
             let view = try #require(stage.hitTest(stage.convert(point, to: stage.superview)))
             for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
                 let event = try #require(
@@ -44,6 +45,9 @@ extension AppTests {
             await window.rest()
             #expect(panel.height > 60, "it is there to be read")
             let icon = try #require(window.stage.subviews.compactMap { $0 as? AddressBarView }.first).button
+            let bar = window.stage.layout.addressBar, place = SitePanelView.frame(in: window.stage.layout, shell: shell)
+            #expect(abs(place.minX - bar.minX - icon.frame.minX) < 10 && place.minY > bar.maxY, "right below the icon")
+            #expect(!window.stage.addressHead.isGliding, "nothing moves")
             #expect(icon.isChosen && !icon.isHidden, "the icon shows what it belongs to")
             try press(20)
             #expect(!panel.isOpen, "the same click closes it")
@@ -86,6 +90,47 @@ extension AppTests {
             #expect(engine.cleared == ["waves.example"])
             _ = shell.pressInSitePanel(.escape)
             #expect(!panel.isOpen)
+        }
+
+        @Test func `it names what is really cleared, which can be more than the part in view`() async throws {
+            try await open("https://mail.waves.example/")
+            shell.toggleSitePanel(from: .pointer)
+            try await until("the count") { panel.kept != nil }
+            #expect(panel.question == "You will be signed out of waves.example.")
+        }
+
+        @Test func `the system's engine says how far clearing goes`() async throws {
+            let (shell, window) = testWindow(engine: WebKitEngine())
+            shell.store.open(PretendAI.shared.pages.appending(path: "page/1"), from: .keyboard)
+            let page = try #require(shell.store.activePage?.engine as? any PageActions)
+            try await until("the page") { shell.store.activePage?.isLoading == false && shell.store.activePage?.title != "" }
+            _ = try await page.run("localStorage.setItem('tide', 'high'); return ''", [:])
+            shell.toggleSitePanel(from: .pointer)
+            try await until("the count") { shell.sitePanel.kept?.isEmpty == false }
+            let host = try #require(PretendAI.shared.pages.host())
+            #expect(shell.sitePanel.question == "You will be signed out of \(host).")
+            #expect(!shell.sitePanel.keptText.contains(host), "all of it is counted")
+            await window.rest()
+        }
+
+        @Test func `a site finds no passkeys where they cannot work`() async throws {
+            let (shell, window) = testWindow(engine: WebKitEngine())
+            shell.store.open(PretendAI.shared.pages.appending(path: "page/1"), from: .keyboard)
+            let page = try #require(shell.store.activePage?.engine as? any PageActions)
+            try await until("the page") { shell.store.activePage?.isLoading == false && shell.store.activePage?.title != "" }
+            // The page itself writes it down, because our own scripts live in a world of their own.
+            let script = """
+                const ask = document.createElement('script');
+                ask.textContent = `document.title = isSecureContext + ' ' + ('PublicKeyCredential' in window) + ' '
+                  + ('credentials' in navigator)`;
+                document.head.append(ask);
+                return '';
+                """
+            _ = try await page.run(script, [:])
+            try await until("the answer", sees: { shell.store.activePage?.title ?? "" }) {
+                shell.store.activePage?.title == "true false false"
+            }
+            await window.rest()
         }
 
         @Test func `it never stands over another site`() async throws {

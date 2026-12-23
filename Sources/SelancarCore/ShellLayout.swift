@@ -310,11 +310,12 @@ public struct ShellLayout: Equatable, Sendable {
     }
 
     /// What is known about a site opens below its icon.
-    public func sitePanel(size: CGSize) -> CGRect {
+    /// - Parameter start: How far the icon stands from its place at the edge.
+    public func sitePanel(size: CGSize, below start: CGFloat = 0) -> CGRect {
         let bar = addressBar, width = min(size.width, window.width - Self.margin * 2)
         let y = bar.maxY + 6
         return CGRect(
-            x: min(max(bar.minX, Self.margin), window.width - Self.margin - width), y: y, width: width,
+            x: min(max(bar.minX + start, Self.margin), window.width - Self.margin - width), y: y, width: width,
             height: min(size.height, max(0, window.height - Self.margin - y)))
     }
 

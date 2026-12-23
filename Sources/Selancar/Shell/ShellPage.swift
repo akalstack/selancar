@@ -201,12 +201,14 @@ extension ShellModel {
 
     func clearSiteData() {
         guard let page, let host = page.url?.host()?.lowercased() else { return }
-        let alert = NSAlert()
-        alert.messageText = "Clear the data of \(page.url?.siteName ?? host)?"
-        alert.informativeText = "You will be signed out there. History and bookmarks stay."
-        alert.addButton(withTitle: "Clear")
-        alert.addButton(withTitle: "Cancel")
         Task {
+            let reach = await space.engine.reach(ofSite: host)
+            let alert = NSAlert()
+            alert.messageText = "Clear the data of \(reach ?? page.url?.siteName ?? host)?"
+            alert.informativeText =
+                "You will be signed out of \(reach ?? "every part of this site"). History and bookmarks stay."
+            alert.addButton(withTitle: "Clear")
+            alert.addButton(withTitle: "Cancel")
             let window = (stage as? NSView)?.window
             let answer = if let window { await alert.beginSheetModal(for: window) } else { alert.runModal() }
             guard answer == .alertFirstButtonReturn else { return }

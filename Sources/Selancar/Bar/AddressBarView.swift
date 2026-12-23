@@ -4,12 +4,11 @@ import SwiftUI
 
 /// The address bar while nobody types in it. The stage moves it with the sidebar and the AI panel, so nothing in it
 /// is laid out on the way. The moment it is used, `CommandBarView` takes over in the same place with the same look.
+/// `AddressHead` lies on both of them, so what is written there is the same all the way.
 final class AddressBarView: SurfaceView {
     static let radius: CGFloat = 10
     static let height: CGFloat = 34
     private let shell: ShellModel
-    private let site: HostView<AnyView>
-    private let warning: HostView<AnyView>
     let button: SiteButton
     private var isHovering = false {
         didSet {
@@ -22,37 +21,41 @@ final class AddressBarView: SurfaceView {
 
     init(shell: ShellModel) {
         self.shell = shell
-        site = .of(AddressSite(shell: shell).accessibilityHidden(true), shell.motion, isCalm: true)
-        warning = .of(AddressWarning(shell: shell).accessibilityHidden(true), shell.motion, isCalm: true)
         button = SiteButton(shell: shell)
         super.init(fill: Theme.bar, border: Theme.hairline, radius: Self.radius, clips: true)
         showsBorder = .withContrast
         addSubview(button)
-        addSubview(site)
-        addSubview(warning)
-        for view in [site, warning] { view.setAccessibilityHidden(true) }
         addTrackingArea(
             NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
         setAccessibilityElement(true)
         setAccessibilityEnabled(true)
         setAccessibilityRole(.button)
         setAccessibilityLabel("Address and commands")
+        followName()
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
+
+    /// The icon goes where the name of the site puts it.
+    private func followName() {
+        withObservationTracking {
+            _ = shell.addressStart(in: bounds.width)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.nameChanged() }
+        }
+    }
+
+    private func nameChanged() {
+        button.move(to: shell.siteButton(in: bounds.width), with: nil)
+        followName()
+    }
 
     func arrange(_ layout: ShellLayout, with spring: LayerSpring?) {
         let target = layout.addressBar
         move(to: target, with: spring)
         fade(to: layout.view == .start ? 0 : 1, over: spring == nil ? nil : MotionToken.fade)
-        button.frame = ShellLayout.siteButton
+        button.move(to: shell.siteButton(in: target.width), with: spring)
         button.isHidden = layout.view == .start
-        // The name keeps to the left edge, the warning to the right one.
-        let room = AddressWarning.width(in: target.width)
-        let page = shell.view == .page ? shell.store.activePage : nil
-        let isInsecure = page?.url?.isInsecure == true && page?.failure == nil
-        site.fill(CGRect(x: 0, y: 0, width: max(0, target.width - (isInsecure ? room : 0)), height: target.height))
-        warning.move(to: CGRect(x: target.width - room, y: 0, width: room, height: target.height), with: spring)
     }
 
     // MARK: Using it
@@ -96,28 +99,144 @@ final class AddressBarView: SurfaceView {
     }
 }
 
+/// The icon of the site and its name, on the address bar at rest and on the open one. At rest they stand in the middle.
+/// When the address opens, both glide to the left with the text of the field, which begins with the same letters.
+final class AddressHead: NSView {
+    private let shell: ShellModel
+    private let content: HostView<AnyView>
+    /// The text field that glides along.
+    private weak var field: NSView?
+    private var isOpen = false
+    private static let key = "glide"
+
+    init(shell: ShellModel) {
+        self.shell = shell
+        content = .of(AddressSite(shell: shell).accessibilityHidden(true), shell.motion, isCalm: true)
+        super.init(frame: .zero)
+        wantsLayer = true
+        addSubview(content)
+        content.setAccessibilityHidden(true)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    override var isFlipped: Bool { true }
+    /// Clicks are for the bar below it.
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func arrange(_ layout: ShellLayout, with spring: LayerSpring?) {
+        let target = place(in: layout)
+        // The bar grows from its middle, and what stands there stays there.
+        let shift = isOpen ? 0 : shell.addressStart(in: frame.width) - shell.addressStart(in: target.width)
+        content.fill(CGRect(origin: .zero, size: target.size))
+        move(to: target, with: spring, shift: CGPoint(x: shift, y: 0))
+        fade(to: layout.view == .start ? 0 : 1, over: spring == nil ? nil : MotionToken.fade)
+    }
+
+    /// A very small bar opens a little wider.
+    private func place(in layout: ShellLayout) -> CGRect {
+        isOpen ? layout.openAddressBar(height: AddressBarView.height) : layout.addressBar
+    }
+
+    /// The bar opened or closed.
+    /// - Parameter bar: Where the text field is.
+    func handOver(in layout: ShellLayout, bar: NSView) {
+        let model = shell.bar, opens = model.isOpen && model.mode == .address
+        // The list of commands grows over it.
+        layer?.zPosition = !model.isAtRest && model.mode == .address ? 1 : 0
+        content.needsLayout = true
+        content.layoutSubtreeIfNeeded()
+        guard opens != isOpen else { return }
+        isOpen = opens
+        let middle = shell.addressStart(in: layout.addressBar.width)
+        let old = frame.minX
+        frame = place(in: layout)
+        content.fill(bounds)
+        content.layoutSubtreeIfNeeded()
+        let way = (opens ? middle : -middle) + old - frame.minX
+        // From where it is, also when it turns around halfway.
+        let now = isGliding ? self.way.head : 0
+        settle()
+        guard way + now != 0, model.mode == .address, layout.view != .start, shell.motion.effects != .reduced else { return }
+        field = opens ? bar.first(NSTextField.self) : nil
+        let glide = CABasicAnimation(keyPath: "transform.translation.x")
+        glide.fromValue = way + now
+        glide.toValue = 0
+        glide.duration = MotionToken.glide
+        glide.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        for view in [content, field] { view?.layer?.add(glide, forKey: Self.key) }
+    }
+
+    /// Typing does not wait for it.
+    func settle() { for view in [content, field] { view?.layer?.removeAnimation(forKey: Self.key) } }
+
+    var isGliding: Bool { content.layer?.animation(forKey: Self.key) != nil }
+
+    /// How far what is written there is from its place now, for the tests.
+    var way: (head: CGFloat, field: CGFloat) {
+        func now(_ view: NSView?) -> CGFloat {
+            view?.layer?.presentation()?.value(forKeyPath: "transform.translation.x") as? CGFloat ?? 0
+        }
+        return (now(content), now(field))
+    }
+}
+
+extension NSView {
+    fileprivate func first<Kind: NSView>(_ kind: Kind.Type) -> Kind? {
+        for view in subviews { if let found = view as? Kind ?? view.first(kind) { return found } }
+        return nil
+    }
+}
+
+extension ShellModel {
+    private var addressPage: PageModel? { view == .page ? store.activePage : nil }
+    fileprivate var addressTitle: String { addressPage.map { AddressSite.name(of: $0, in: self) } ?? AddressSite.placeholder }
+
+    /// "Not secure" stands before the name and belongs to it. It leaves when another address is typed.
+    var showsNotSecure: Bool {
+        guard let page = addressPage, page.url?.isInsecure == true, page.failure == nil else { return false }
+        return !(bar.isOpen && bar.mode == .address && bar.isReplaced)
+    }
+
+    /// How far from the left edge the text of the address begins, once it is open.
+    func addressTextStart(in width: CGFloat) -> CGFloat { 38 + (showsNotSecure ? NotSecure.width(in: width) + 8 : 0) }
+
+    /// How far icon and name stand from the left edge while nobody uses the bar, so that they are in its middle.
+    func addressStart(in width: CGFloat) -> CGFloat {
+        let content = addressTextStart(in: width) + 10 + AddressSite.width(of: addressTitle)
+        return max(0, (width - content).rounded(.down) / 2)
+    }
+
+    /// In the coordinates of the bar.
+    func siteButton(in width: CGFloat) -> CGRect { ShellLayout.siteButton.offsetBy(dx: addressStart(in: width), dy: 0) }
+}
+
 /// The icon of the site and its name.
 struct AddressSite: View {
+    static let placeholder = "Search or enter address"
     let shell: ShellModel
-    /// Off while the whole address stands there.
-    var showsName = true
-    /// The ring of a page that loads turns only where it can be seen.
-    var isSeen = true
 
     var body: some View {
         let _ = WorkCount.built("AddressSite")
         let page = shell.view == .page ? shell.store.activePage : nil
-        HStack(spacing: 8) {
-            LoadingGlyph(
-                icon: page?.favicon, fallback: page == nil ? "magnifyingglass" : "globe",
-                isLoading: isSeen && page?.isLoading == true, progress: page?.progress ?? 0, hasFailed: page?.failure != nil)
-            Text(page.map { Self.name(of: $0, in: shell) } ?? "Search or enter address")
-                .font(.system(size: 13, weight: .medium)).foregroundStyle(page == nil ? Theme.quiet : Theme.ink).lineLimit(1)
-                .opacity(showsName ? 1 : 0)
-            Spacer(minLength: 0)
+        let isOpen = shell.bar.isOpen && shell.bar.mode == .address
+        // Open, the text field shows the address, and only the words for an empty one stand here.
+        let isEmpty = isOpen ? !shell.bar.hasText : page == nil
+        GeometryReader { area in
+            HStack(spacing: 8) {
+                LoadingGlyph(
+                    icon: page?.favicon, fallback: page == nil ? "magnifyingglass" : "globe",
+                    isLoading: page?.isLoading == true, progress: page?.progress ?? 0, hasFailed: page?.failure != nil)
+                if shell.showsNotSecure { NotSecure(bar: area.size.width) }
+                Text(isEmpty ? Self.placeholder : shell.addressTitle)
+                    .font(.system(size: 13, weight: .medium)).foregroundStyle(isEmpty ? Theme.quiet : Theme.ink).lineLimit(1)
+                    .opacity(isOpen && !isEmpty ? 0 : 1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .padding(.leading, isOpen ? 0 : shell.addressStart(in: area.size.width))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 10)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
     /// The site. The address of an extension is only a long row of letters, so its name stands there.
@@ -125,36 +244,34 @@ struct AddressSite: View {
         guard let url = page.url, url.scheme == "chrome-extension" else { return page.url?.siteName ?? "Untitled" }
         return shell.extensions.buttons.first { $0.id == url.host() }?.name ?? "Extension"
     }
-}
 
-/// Said also while nobody uses the bar.
-struct AddressWarning: View {
-    static let help = "This site sends everything without protection. Others on the network can read and change it."
-    let shell: ShellModel
-
-    static func width(in bar: CGFloat) -> CGFloat { bar > 260 ? 106 : 32 }
-
-    var body: some View {
-        let page = shell.view == .page ? shell.store.activePage : nil
-        GeometryReader { area in
-            if page?.url?.isInsecure == true, page?.failure == nil {
-                NotSecure(hasRoom: area.size.width > 60).padding(.trailing, 10)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-            }
+    private static var measured = (name: "", width: CGFloat(0))
+    static func width(of name: String) -> CGFloat {
+        if measured.name != name {
+            let font = NSFont.systemFont(ofSize: 13, weight: .medium)
+            measured = (name, (name as NSString).size(withAttributes: [.font: font]).width.rounded(.up))
         }
+        return measured.width
     }
 }
 
+/// Said also while nobody uses the bar.
 struct NotSecure: View {
-    let hasRoom: Bool
+    static let help = "This site sends everything without protection. Others on the network can read and change it."
+    /// The width of the address bar.
+    let bar: CGFloat
+
+    private static func hasRoom(in bar: CGFloat) -> Bool { bar > 260 }
+    static func width(in bar: CGFloat) -> CGFloat { hasRoom(in: bar) ? 82 : 16 }
 
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: "lock.slash").font(.system(size: 11, weight: .semibold))
-            if hasRoom { Text("Not secure").font(.system(size: 12, weight: .medium)).fixedSize() }
+            if Self.hasRoom(in: bar) { Text("Not secure").font(.system(size: 12, weight: .medium)).fixedSize() }
         }
+        .frame(width: Self.width(in: bar), alignment: .leading)
         .foregroundStyle(Theme.warning)
-        .help(AddressWarning.help)
+        .help(Self.help)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Not secure")
     }

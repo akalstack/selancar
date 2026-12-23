@@ -62,10 +62,6 @@ struct CommandBarView: View {
                 }
                 // What is written there is for one or the other, never a mix of both.
                 .transaction(value: bar.mode) { $0.animation = nil }
-                if showsWarning {
-                    let width = layout.addressBar.width + (open.width - layout.addressBar.width) * progress
-                    warning(width).offset(x: width - AddressWarning.width(in: width))
-                }
             }
         } surface: { progress, shape in
             BarSurface(
@@ -82,17 +78,13 @@ struct CommandBarView: View {
         .onChange(of: bar.mode) { if bar.isOpen { isFocused = true } }
     }
 
-    /// The site, as `AddressBarView` shows it. Only its name gives way to the whole address, in one step.
+    /// `AddressHead` shows the site above it. On its way back the bar can be opened again.
     private func closedContent(_ layout: ShellLayout) -> some View {
         Button {
             shell.openBar(.address, from: .pointer)
         } label: {
-            AddressSite(shell: shell, showsName: !bar.isOpen, isSeen: !bar.isAtRest)
-                .padding(.trailing, bar.isOpen || !isInsecure ? 0 : AddressWarning.width(in: layout.addressBar.width))
-                .frame(width: layout.addressBar.width, height: layout.addressBar.height)
-                .contentShape(Rectangle())
+            Color.clear.frame(width: layout.addressBar.width, height: layout.addressBar.height).contentShape(Rectangle())
         }
-        // It does not shrink when it is pressed: the text stays where it is while the bar opens.
         .buttonStyle(StillStyle())
         .onHover { if !bar.isOpen, !bar.isAtRest { bar.isPointedAt = $0 } }
         .allowsHitTesting(!bar.isOpen)
@@ -102,13 +94,6 @@ struct CommandBarView: View {
     }
 
     private var page: PageModel? { shell.view == .page ? shell.store.activePage : nil }
-    private var isInsecure: Bool { page?.url?.isInsecure == true && page?.failure == nil }
-    /// About the page in view. It leaves when something else is typed.
-    private var showsWarning: Bool { isAddress && isInsecure && !(bar.isOpen && bar.isEdited) }
-
-    private func warning(_ width: CGFloat) -> some View {
-        AddressWarning(shell: shell).frame(width: AddressWarning.width(in: width), height: inputHeight)
-    }
 
     private var commandSymbol: some View {
         Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
@@ -135,7 +120,7 @@ struct CommandBarView: View {
     private func fieldAndRows(_ items: [CommandBarItem], width: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) {
-                PromptField(placeholder, text: Bindable(bar).text, prompt: placeholder)
+                PromptField(placeholder, text: Bindable(bar).text, prompt: isAddress ? "" : placeholder)
                     .textFieldStyle(.plain)
                     .font(.system(size: isAddress ? 13 : 16, weight: isAddress ? .medium : .regular))
                     .foregroundStyle(Theme.ink)
@@ -157,8 +142,8 @@ struct CommandBarView: View {
                     ) { shell.submitBar(from: .pointer) }
                 }
             }
-            .padding(.leading, 38)
-            .padding(.trailing, showsWarning ? AddressWarning.width(in: width) : buttonGap)
+            .padding(.leading, isAddress ? shell.addressTextStart(in: width) : 38)
+            .padding(.trailing, buttonGap)
             // There or not, never in between: the name of the site changes places with it.
             .opacity(isAddress && !bar.isOpen ? 0 : 1)
             .frame(height: inputHeight)
@@ -199,7 +184,7 @@ struct CommandBarView: View {
 
     private var placeholder: String {
         switch bar.mode {
-        case .address: "Search or enter address"
+        case .address: AddressSite.placeholder
         case .commands: "Run a command"
         }
     }

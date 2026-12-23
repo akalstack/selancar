@@ -237,6 +237,7 @@ final class BlankEngine: BrowserEngine {
     func makePage() -> any PageEngine { BlankPage() }
     func clearData(since time: Date?) async { cleared.append(time == nil ? "everything" : "recent") }
     func clearData(ofSite site: String) async { cleared.append(site) }
+    func reach(ofSite site: String) async -> String? { site.split(separator: ".").suffix(2).joined(separator: ".") }
 }
 
 final class BlankPage: PageEngine {

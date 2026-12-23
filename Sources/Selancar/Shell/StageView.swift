@@ -20,6 +20,7 @@ final class StageView: NSView, ShellStage {
     private let sidebarButton: NSView
     private let navigation: HostView<AnyView>
     private let address: AddressBarView
+    let addressHead: AddressHead
     private let extensions: NSView
     let sidePanel: ExtensionPanelView
     /// White behind the new tab and a chat without a page.
@@ -73,6 +74,7 @@ final class StageView: NSView, ShellStage {
             })
         navigation = host(NavigationButtons(shell: shell), isCalm: true)
         address = AddressBarView(shell: shell)
+        addressHead = AddressHead(shell: shell)
         extensions = host(ExtensionButtons(shell: shell), isCalm: true)
         sidePanel = ExtensionPanelView(shell: shell)
         start = host(StartView(shell: shell), isCalm: true)
@@ -91,7 +93,8 @@ final class StageView: NSView, ShellStage {
         // The sidebar and its tabs lie above the pages, because a hidden sidebar slides out over them.
         backstage.setAccessibilityHidden(true)
         for view in [
-            backstage, background, dragArea, navigation, address, extensions, paper, pages, sidePanel, panelShadow, glow, start,
+            backstage, background, dragArea, navigation, address, addressHead, extensions, paper, pages, sidePanel, panelShadow,
+            glow, start,
             input,
             sidebar,
             sidebarEdge,
@@ -120,6 +123,7 @@ final class StageView: NSView, ShellStage {
             address.button.isChosen = self.shell.sitePanel.isOpen
         }
         shell.bar.handOver = { [weak self] in self?.handOverAddress() }
+        shell.bar.settle = { [weak self] in self?.addressHead.settle() }
         registerForDraggedTypes(Self.chatTypes)
         input.energyChanged = { [glow] in glow.energy = $0 }
         panelShadow.isHidden = true
@@ -260,6 +264,7 @@ final class StageView: NSView, ShellStage {
         bar.needsLayout = true
         bar.layoutSubtreeIfNeeded()
         // The list of commands only grows out of the address and covers it.
+        addressHead.handOver(in: layout, bar: bar)
         address.isHidden = !shell.bar.isAtRest && shell.bar.mode == .address
         lookForPointer()
         if !address.isHidden { address.layoutSubtreeIfNeeded() }
@@ -305,6 +310,7 @@ final class StageView: NSView, ShellStage {
         if fades, layout.isSidebarShown, !old.isSidebarShown { [sidebar, tabs].forEach { $0.fadeIn(over: MotionToken.fade) } }
         navigation.move(to: Self.reach(layout.navigation), with: spring)
         address.arrange(layout, with: spring)
+        addressHead.arrange(layout, with: spring)
         // What these show follows the view. SwiftUI would draw all of them on every frame of the movement for that.
         if spring != nil, layout.view != old.view || layout.isAssistantOpen != old.isAssistantOpen {
             navigation.dissolve()

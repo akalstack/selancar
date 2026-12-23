@@ -26,6 +26,8 @@ final class SitePanelModel {
     fileprivate(set) var hasChanged = false
     /// Nil while it is counted.
     fileprivate(set) var kept: KeptData?
+    /// What is cleared: "example.com" also for "mail.example.com". Nil when the engine cannot tell.
+    fileprivate(set) var reach: String?
     /// Clearing is asked once.
     var isAsking = false
     var isClearing = false
@@ -35,6 +37,13 @@ final class SitePanelModel {
 
     /// Pages of an extension and files keep nothing that could be cleared for them alone.
     var hasData: Bool { site?.origin != nil }
+    /// What is counted belongs to one part of the site. When more than that is cleared, it says so.
+    var keptText: String {
+        guard let kept else { return "…" }
+        guard !kept.isEmpty, let host = site?.url.host()?.lowercased(), reach != host else { return kept.text }
+        return "\(kept.text) in \(host)"
+    }
+    var question: String { "You will be signed out of \(reach ?? "every part of this site")." }
     var lines: Int { kinds.count + (hasData ? 1 : 0) }
 }
 
@@ -56,6 +65,7 @@ extension ShellModel {
         sitePanel.isAsking = false
         sitePanel.isClearing = false
         sitePanel.kept = nil
+        sitePanel.reach = nil
         sitePanel.line = origin == .keyboard && sitePanel.lines > 0 ? 0 : nil
         withAnimation(motion.move(.picker, from: origin) ?? motion.fade) { sitePanel.site = site }
         countKept()
@@ -115,8 +125,12 @@ extension ShellModel {
     /// The size is what the browser itself tells a page about its own site.
     private func countKept() {
         guard let site = sitePanel.site, site.origin != nil else { return }
-        guard let page = sitePage?.engine as? any PageActions else { return sitePanel.kept = KeptData(cookies: 0) }
+        let page = sitePage?.engine as? any PageActions
         Task {
+            let reach = await space.engine.reach(ofSite: site.url.host()?.lowercased() ?? "")
+            guard sitePanel.site == site else { return }
+            sitePanel.reach = reach
+            guard let page else { return sitePanel.kept = KeptData(cookies: 0) }
             let cookies = await page.cookies(for: site.url).count
             var bytes: Int64?
             if site.connection != .failed, let said = try? await page.run(Self.sizeScript, [:]) { bytes = Int64(said) }
@@ -188,13 +202,16 @@ struct SitePanelView: View {
 
     static func frame(in layout: ShellLayout, shell: ShellModel) -> CGRect {
         guard shell.sitePanel.isOpen else { return .zero }
-        return layout.sitePanel(size: CGSize(width: width, height: shell.sitePanel.height))
+        return layout.sitePanel(
+            size: CGSize(width: width, height: shell.sitePanel.height), below: shell.addressStart(in: layout.addressBar.width))
     }
 
     var body: some View {
         let _ = WorkCount.built("SitePanelView")
         GeometryReader { window in
-            let place = shell.layout(in: window.size).sitePanel(size: CGSize(width: Self.width, height: 0))
+            let layout = shell.layout(in: window.size)
+            let place = layout.sitePanel(
+                size: CGSize(width: Self.width, height: 0), below: shell.addressStart(in: layout.addressBar.width))
             if let site = panel.site {
                 content(site)
                     .frame(width: place.width)
@@ -281,7 +298,8 @@ struct SitePanelView: View {
         Group {
             if panel.isAsking {
                 HStack(spacing: 6) {
-                    Text("You will be signed out.").font(.system(size: 12)).foregroundStyle(Theme.ink).lineLimit(1)
+                    Text(panel.question).font(.system(size: 12)).foregroundStyle(Theme.ink)
+                        .lineLimit(2).truncationMode(.middle).minimumScaleFactor(0.9).help(panel.question)
                     Spacer(minLength: 0)
                     Button("Cancel") { panel.isAsking = false }.focused($button, equals: .cancel)
                     Button("Clear", role: .destructive) { shell.clearSite() }.focused($button, equals: .clear)
@@ -293,7 +311,7 @@ struct SitePanelView: View {
                 .onDisappear { hasKeys = true }
             } else {
                 row(
-                    "internaldrive", "Cookies and data", detail: panel.kept.map(\.text) ?? "…",
+                    "internaldrive", "Cookies and data", detail: panel.keptText,
                     isMarked: panel.line == panel.kinds.count
                 ) {
                     if panel.kept?.isEmpty == false {

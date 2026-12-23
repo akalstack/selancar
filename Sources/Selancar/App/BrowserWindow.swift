@@ -186,7 +186,7 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate {
     private func closeSitePanelIfOutside(_ event: NSEvent) {
         guard shell.sitePanel.isOpen else { return }
         let point = stage.convert(event.locationInWindow, from: nil)
-        let bar = stage.layout.addressBar, icon = ShellLayout.siteButton.offsetBy(dx: bar.minX, dy: bar.minY)
+        let bar = stage.layout.addressBar, icon = shell.siteButton(in: bar.width).offsetBy(dx: bar.minX, dy: bar.minY)
         if !icon.contains(point), !SitePanelView.frame(in: stage.layout, shell: shell).contains(point) {
             shell.closeSitePanel(returnsKeyboard: false)
         }

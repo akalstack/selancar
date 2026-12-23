@@ -693,8 +693,9 @@ final class ShellModel {
 
     private func shutBar(from origin: ActionOrigin) {
         bar.search.stop()
-        // The name of the site is back in one step. Only the surface moves.
+        // The name of the site is back in one step and glides to its place, while the surface becomes small.
         bar.isOpen = false
+        bar.handOver()
         withAnimation(origin == .keyboard ? nil : motion.morph(.commandBar)) { bar.progress = 0 }
         bar.rest()
         stage?.lookForPointer()
@@ -1045,12 +1046,14 @@ final class CommandBarModel {
     fileprivate(set) var isAtRest = true
     /// While it rests, the stage shows the address itself. Called when one of them takes over from the other.
     @ObservationIgnored var handOver: () -> Void = {}
+    /// Nothing moves below what the person types.
+    @ObservationIgnored var settle: () -> Void = {}
     /// The pointer is over the address bar, whichever of the two shows it.
     var isPointedAt = false
     /// What the text was when it opened.
     @ObservationIgnored private(set) var address = ShownAddress(nil)
     /// The person typed something else over it. What was hidden does not come back.
-    @ObservationIgnored private var isReplaced = false
+    private(set) var isReplaced = false
     /// What is typed, with what is not shown of the address.
     var whole: String { whole(of: text) }
     /// - Parameter part: From the start of the text.
@@ -1074,15 +1077,19 @@ final class CommandBarModel {
     private(set) var choice: Destination.Kind?
     var text = "" {
         didSet {
+            if text.isEmpty == hasText { hasText.toggle() }
             guard text != oldValue, !isPreparing else { return }
-            if !isEdited { isEdited = true }
-            if !address.isKept(in: text) { isReplaced = true }
+            if !isEdited { isEdited = true; settle() }
+            if !isReplaced, !address.isKept(in: text) { isReplaced = true }
             let first = mode == .commands ? 0 : nil
             if selection != first { selection = first }
             if text.isEmpty, choice != nil { choice = nil }
             edited()
         }
     }
+
+    /// For what only shows that there is none, so not every letter builds it.
+    private(set) var hasText = false
 
     var query: String { isEdited ? text : "" }
 
