@@ -122,8 +122,11 @@ public struct NewLogin: Equatable, Sendable {
     public var username: String
     public var password: Secret
     public var note: String
-    public init(url: String, username: String, password: Secret, note: String = "") {
+    /// False for one that was here before: when it is missing, the person deleted it.
+    public var addsWhenMissing: Bool
+    public init(url: String, username: String, password: Secret, note: String = "", addsWhenMissing: Bool = true) {
         (self.url, self.username, self.password, self.note) = (url, username, password, note)
+        self.addsWhenMissing = addsWhenMissing
     }
 }
 
@@ -135,6 +138,10 @@ public struct ImportedLogins: Equatable, Codable, Sendable {
     /// Saved here with another password: where they are in the list that was given. They stay as they are until the person
     /// says otherwise.
     public var changed: [Int] = []
+    /// When each of `changed` was changed here, in seconds since 1970. Zero when it is not known.
+    public var changedAt: [Double]?
+    /// Missing here, and not to be added: where they are in the list that was given.
+    public var missing: [Int]?
     public init() {}
 }
 

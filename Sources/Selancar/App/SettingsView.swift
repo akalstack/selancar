@@ -53,7 +53,7 @@ struct SettingsView: View {
             .formStyle(.grouped).scrollContentBackground(.hidden)
         }
         .buttonStyle(.quiet)
-        .frame(width: 560, height: 600)
+        .frame(width: 640, height: 600)
         .background(Theme.surface)
         .tint(Theme.accent)
     }

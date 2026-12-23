@@ -6,9 +6,19 @@ public struct FoundLogin: Equatable, Sendable, CustomStringConvertible, CustomRe
     public var username: String
     public var password: String
     public var note: String
+    /// When it was changed there, as that browser counts. Only good for comparing. A file does not say it.
+    public var changed: Int64?
 
-    public init(url: String, username: String, password: String, note: String = "") {
-        (self.url, self.username, self.password, self.note) = (url, username, password, note)
+    public init(url: String, username: String, password: String, note: String = "", changed: Int64? = nil) {
+        (self.url, self.username, self.password, self.note, self.changed) = (url, username, password, note, changed)
+    }
+
+    /// The site and the name. One of them has one password.
+    var identity: String {
+        let parts = URLComponents(string: url)
+        let port = parts?.port.map { ":\($0)" } ?? ""
+        let site = parts?.host.map { "\(parts?.scheme ?? "")://\($0)\(port)".lowercased() } ?? url
+        return site + "\n" + username
     }
 
     /// Whoever prints one, or puts it into an error, does not give it away.

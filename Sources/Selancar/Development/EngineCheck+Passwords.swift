@@ -304,6 +304,45 @@ extension EngineCheck {
             passwords.delete(login)
             check("a deleted one is gone", await eventually { await self.savedPassword("cleo") == nil })
         }
+        if LaunchOptions.browsersFolder != nil,
+            let chrome = await Importer.profiles(of: .chrome).first(where: { $0.name == "Work" })
+        {
+            await passwords.importChrome(chrome)
+            check(
+                "a made-up Chrome brings the ones of the Mac and of the account",
+                passwords.importing == .done("3 passwords added"),
+                "\(passwords.importing)")
+            check("readable", await eventually { await self.savedAt("https://reef.example") == "made-up-reef" })
+            await passwords.importChrome(chrome)
+            check("once more brings nothing", passwords.importing == .done("3 already here"), "\(passwords.importing)")
+        }
+        // The dates of the real store decide who changed a password.
+        func chrome(_ password: String, _ changed: Int64) -> FoundLogin {
+            FoundLogin(url: "https://again.example/", username: "finn", password: password, changed: changed)
+        }
+        await passwords.take([chrome(Self.first, 1)], failed: 0, from: "Made up")
+        _ = await eventually { await self.savedPassword("finn") == Self.first }
+        await passwords.take([chrome(Self.second, 2)], failed: 0, from: "Made up")
+        let isUpdated = await eventually { await self.savedPassword("finn") == Self.second }
+        check(
+            "what changed only in Chrome is updated", isUpdated && passwords.importing == .done("1 updated"),
+            "\(passwords.importing)")
+        await passwords.refresh()
+        if let login = passwords.logins.saved.first(where: { $0.username == "finn" }) {
+            _ = await passwords.save(
+                NewLogin(url: "https://again.example/", username: "finn", password: Secret("changed-here")), replacing: login)
+            _ = await eventually { await self.savedPassword("finn") == "changed-here" }
+            await passwords.take([chrome(Self.second, 2)], failed: 0, from: "Made up")
+            check("what changed only here stays", passwords.conflicts.isEmpty, "\(passwords.importing)")
+            await passwords.take([chrome(Self.first, 3)], failed: 0, from: "Made up")
+            check("both changed, so the person is asked", passwords.conflicts.count == 1, "\(passwords.importing)")
+            check("and nothing is replaced", await savedPassword("finn") == "changed-here")
+            await passwords.settleAll(takesNew: false)
+            passwords.delete(login)
+            _ = await eventually { await self.savedPassword("finn") == nil }
+            await passwords.take([chrome(Self.first, 3)], failed: 0, from: "Made up")
+            check("a deleted one stays deleted", await savedPassword("finn") == nil, "\(passwords.importing)")
+        }
         let problem = await passwords.save(
             NewLogin(url: "https://added.example", username: "dora", password: Secret(Self.first)), replacing: nil)
         let added = await eventually { await self.savedPassword("dora") == Self.first }
@@ -317,10 +356,13 @@ extension EngineCheck {
         return shell.space.passwords.logins.saved.map(\.username).sorted()
     }
 
-    private func savedPassword(_ name: String) async -> String? {
+    private func savedPassword(_ name: String) async -> String? { await saved { $0.username == name } }
+    private func savedAt(_ site: String) async -> String? { await saved { $0.site == site } }
+
+    private func saved(_ isIt: (SavedLogin) -> Bool) async -> String? {
         let passwords = shell.space.passwords
         await passwords.refresh()
-        guard let login = passwords.logins.saved.first(where: { $0.username == name }) else { return nil }
+        guard let login = passwords.logins.saved.first(where: isIt) else { return nil }
         return await passwords.password(of: login)?.value
     }
 

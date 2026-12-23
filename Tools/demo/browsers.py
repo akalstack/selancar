@@ -6,12 +6,16 @@
 It holds Chrome, Safari, Firefox, Arc and Dia, in a copy of the folder "Library". Safari can be read there, as if Full Disk
 Access was given. With "locked" at the end it cannot, and "Safari Export.zip" is what Safari saves for others.
 
-Run it again with "more" at the end to add a bookmark and a visit, for "Keep up to date from Chrome".
+Run it again with "more" at the end to add a bookmark and a visit, for "Keep up to date from Chrome", and to change one
+password and add another, for "Import Again". The passwords are made up, locked with the key "made-up", and some are in the
+file Chrome uses for a Google account.
 """
+import hashlib
 import json
 import plistlib
 import sqlite3
 import struct
+import subprocess
 import sys
 import time
 import zipfile
@@ -54,6 +58,22 @@ def visits(pages, profile=profile):
     for url, title, when in pages:
         data.execute("INSERT OR IGNORE INTO urls (url, title) VALUES (?, ?)", (url, title))
         data.execute("INSERT INTO visits (url, visit_time) SELECT id, ? FROM urls WHERE url = ?", (chrome_time(when), url))
+    data.commit()
+
+
+def passwords(file, logins):
+    """Locked as Chrome does it. `openssl` comes with macOS."""
+    key = hashlib.pbkdf2_hmac("sha1", b"made-up", b"saltysalt", 1003, 16).hex()
+    data = sqlite3.connect(profile / file)
+    data.executescript("""
+        CREATE TABLE IF NOT EXISTS logins (id INTEGER PRIMARY KEY, origin_url TEXT, username_value TEXT, password_value BLOB,
+            blacklisted_by_user INTEGER, date_created INTEGER, date_password_modified INTEGER, UNIQUE (origin_url, username_value));
+        CREATE TABLE IF NOT EXISTS password_notes (id INTEGER PRIMARY KEY, parent_id INTEGER, value BLOB);""")
+    for site, name, password in logins:
+        locked = b"v10" + subprocess.run(["/usr/bin/openssl", "enc", "-aes-128-cbc", "-K", key, "-iv", "20" * 16],
+                                         input=password.encode(), stdout=subprocess.PIPE, check=True).stdout
+        data.execute("INSERT OR REPLACE INTO logins VALUES (NULL,?,?,?,0,?,?)",
+                     (f"https://{site}.example/", name, locked, chrome_time(now), chrome_time(now)))
     data.commit()
 
 
@@ -168,6 +188,7 @@ def safari():
 if sys.argv[-1] == "more":
     bookmarks(True)
     visits([("https://new.example/", "New since last time", now)])
+    passwords("Login Data For Account", [("reef", "ann", "changed-reef"), ("new", "ann", "made-up-new")])
 else:
     for part in [profile, chrome / "Default"]:
         part.mkdir(parents=True, exist_ok=True)
@@ -177,6 +198,8 @@ else:
     visits([(f"https://{site}.example/page/{n}", f"{site.capitalize()} {n}", now - n * 5_000)
             for n in range(60) for site in ["tides", "reef", "wind"]])
     tabs()
+    passwords("Login Data", [("tides", "ann", "made-up-tides"), ("wind", "ann", "made-up-wind")])
+    passwords("Login Data For Account", [("reef", "ann", "made-up-reef")])
     arc()
     firefox()
     safari()

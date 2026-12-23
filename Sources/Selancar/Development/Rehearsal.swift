@@ -38,7 +38,8 @@ enum Rehearsal {
     /// The window over the browser, such as Settings, or the sheet on it.
     private static func front(of window: NSWindow) -> NSWindow? {
         let others = NSApp.windows.filter { $0 !== window && $0.isVisible && $0.frame.width > 200 }
-        return others.first { $0.sheetParent != nil } ?? others.first
+        // Chromium has windows of its own that are never seen.
+        return others.first { $0.sheetParent != nil } ?? others.first { $0.title == "Settings" } ?? others.first
     }
 
     @discardableResult

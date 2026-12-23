@@ -469,6 +469,17 @@ void Passwords::Import(const std::string& json, bool replaces, SelancarTextDone 
         }
         std::vector<CredentialUIEntry> added;
         base::ListValue changed;
+        base::ListValue changed_at;
+        base::ListValue missing;
+        // When the one that is here got its password.
+        auto note_changed = [&](int index, const CredentialUIEntry& entry) {
+          base::Time last;
+          for (const auto& stored : self->presenter_->GetCorrespondingStoredCredentials(entry)) {
+            last = std::max({last, stored.date_created, stored.date_password_modified});
+          }
+          changed.Append(index);
+          changed_at.Append(last.is_null() ? 0.0 : last.InSecondsFSinceUnixEpoch());
+        };
         int same = 0;
         int unusable = 0;
         int index = -1;
@@ -487,27 +498,31 @@ void Passwords::Import(const std::string& json, bool replaces, SelancarTextDone 
           }
           const std::string id = IdOf(*made);
           auto old = known.find(id);
-          if (old == known.end()) {
+          if (old == known.end() && !row->FindBool("adds").value_or(true)) {
+            missing.Append(index);
+          } else if (old == known.end()) {
             // The same one can be in the file twice.
             known.insert_or_assign(id, *made);
             added.push_back(*std::move(made));
           } else if (old->second.password == made->password) {
             ++same;
           } else if (replaces) {
+            note_changed(index, old->second);
             CredentialUIEntry next = old->second;
             next.password = made->password;
             self->presenter_->EditSavedCredentials(old->second, next);
             old->second = std::move(next);
-            changed.Append(index);
           } else {
-            changed.Append(index);
+            note_changed(index, old->second);
           }
         }
         const std::string answer = base::WriteJson(base::DictValue()
                                                        .Set("added", static_cast<int>(added.size()))
                                                        .Set("same", same)
                                                        .Set("unusable", unusable)
-                                                       .Set("changed", std::move(changed)))
+                                                       .Set("changed", std::move(changed))
+                                                       .Set("changedAt", std::move(changed_at))
+                                                       .Set("missing", std::move(missing)))
                                        .value_or("{}");
         self->presenter_->AddCredentials(
             added, PasswordForm::Type::kImported,

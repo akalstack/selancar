@@ -55,7 +55,13 @@ extension ChromiumEngine: PasswordEngine {
 
     public func importLogins(_ logins: [NewLogin], replaces: Bool) async throws(PageControlError) -> ImportedLogins {
         await ready()
-        let list = logins.map { ["url": $0.url, "username": $0.username, "password": $0.password.value, "note": $0.note] }
+        struct Row: Encodable {
+            let url, username, password, note: String
+            let adds: Bool
+        }
+        let list = logins.map {
+            Row(url: $0.url, username: $0.username, password: $0.password.value, note: $0.note, adds: $0.addsWhenMissing)
+        }
         guard let data = try? JSONEncoder().encode(list) else { throw PageControlError(reason: "Nothing could be read.") }
         let json = String(decoding: data, as: UTF8.self)
         return try read(try await answer { bridge.passwords_import(id, json, replaces, $0, $1) })

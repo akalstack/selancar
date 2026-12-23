@@ -358,7 +358,9 @@ typedef struct SelancarEngine {
   // Selancar may ask there again.
   void (*password_forget_site)(SelancarProfileID profile, const char* site);
   // `json`: [{"url", "username", "password", "note"}]. Adds what is new, and gives {"added": 1, "same": 1,
-  // "unusable": 1, "changed": [index in the list]}. The changed ones stay as they are unless `replaces`.
+  // "unusable": 1, "changed": [index in the list], "changedAt": [seconds since 1970, one for each changed],
+  // "missing": [index]}. The changed ones stay as they are unless `replaces`. With "adds": false in a row it is
+  // not added when it is missing.
   void (*passwords_import)(SelancarProfileID profile,
                            const char* json,
                            bool replaces,

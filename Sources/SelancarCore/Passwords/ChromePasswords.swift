@@ -23,16 +23,40 @@ public struct ChromePasswords {
         self.key = key
     }
 
+    /// The ones that are only on this Mac, and the ones of the Google account Chrome is signed in to.
+    private static let files = ["Login Data", "Login Data For Account"]
+
     /// Slow. Never call it on the main thread.
     /// - Parameter folder: Of one profile of Chrome.
-    /// - Returns: Also how many could not be opened.
+    /// - Returns: One for each site and name, the newest. Also how many could not be opened.
     public func read(_ folder: URL) throws -> (logins: [FoundLogin], failed: Int) {
+        var logins: [FoundLogin] = [], failed = 0, places: [String: Int] = [:]
+        for file in Self.files {
+            let found = try read(file: folder.appending(path: file))
+            failed += found.failed
+            for login in found.logins {
+                if let place = places[login.identity] {
+                    if (login.changed ?? 0) > (logins[place].changed ?? 0) { logins[place] = login }
+                } else {
+                    places[login.identity] = logins.count
+                    logins.append(login)
+                }
+            }
+        }
+        return (logins, failed)
+    }
+
+    private func read(file: URL) throws -> (logins: [FoundLogin], failed: Int) {
         var logins: [FoundLogin] = [], failed = 0
-        try Database.withCopy(of: folder.appending(path: "Login Data")) { database in
+        try Database.withCopy(of: file) { database in
+            // Older versions do not know when a password was changed.
+            let columns = Set(try database.rows("SELECT name FROM pragma_table_info('logins')").map(\.[0].text))
+            let dates = ["date_created", "date_password_modified"].filter(columns.contains)
+            let changed = dates.isEmpty ? "0" : dates.count == 1 ? dates[0] : "max(\(dates.joined(separator: ", ")))"
             // Sites that never save have a row too, without a password.
             let rows = try database.rows(
                 """
-                SELECT id, origin_url, username_value, password_value FROM logins
+                SELECT id, origin_url, username_value, password_value, \(changed) FROM logins
                 WHERE blacklisted_by_user = 0 AND length(password_value) > 0 ORDER BY id
                 """)
             // Older versions have no notes.
@@ -44,7 +68,10 @@ public struct ChromePasswords {
                     continue
                 }
                 let note = notes[row[0].number].flatMap { $0 }.flatMap(open) ?? ""
-                logins.append(FoundLogin(url: row[1].text, username: row[2].text, password: password, note: note))
+                logins.append(
+                    FoundLogin(
+                        url: row[1].text, username: row[2].text, password: password, note: note,
+                        changed: dates.isEmpty ? nil : row[4].number))
             }
         }
         return (logins, failed)
