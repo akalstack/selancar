@@ -1,0 +1,103 @@
+import AppKit
+import SelancarCore
+import SelancarEngine
+import Testing
+
+@testable import Selancar
+
+/// What is closed takes its memory with it. A closure that holds a window or a tab for good shows here.
+extension AppTests {
+    @MainActor @Suite struct LettingGoTests {
+        private final class Watch {
+            private struct Item {
+                weak var object: AnyObject?
+                let name: String
+            }
+            private var items: [Item] = []
+
+            func add(_ name: String, _ object: AnyObject?) { items.append(Item(object: object, name: name)) }
+            var left: [String] { items.filter { $0.object != nil }.map(\.name) }
+
+            /// Movements, notices and what is saved a moment later hold on for a little.
+            func isEmpty() async -> Bool {
+                for _ in 0..<150 where !left.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
+                return left.isEmpty
+            }
+        }
+
+        private let center = WindowCenter()
+
+        init() {
+            Preferences.useScratch()
+            _ = NSApplication.shared
+            center.engine = BlankEngine()
+            center.motion.override(.full)
+        }
+
+        private func pause(_ seconds: Double = 0.4) async { try? await Task.sleep(for: .seconds(seconds)) }
+
+        private func use(_ open: WindowCenter.Open) async {
+            let shell = open.shell
+            open.window.orderFrontRegardless()
+            let ids = (0..<4).map { shell.store.open(URL(string: "https://site\($0).example/")!, from: .keyboard) }
+            await pause()
+            shell.openSideBySide(Array(ids[0...1]), from: .keyboard)
+            shell.openBar(.address, from: .keyboard)
+            await pause()
+            shell.closeBar(from: .keyboard)
+            shell.toggleAssistant(from: .pointer)
+            shell.openFind()
+            await pause()
+            shell.toggleSidebar(from: .pointer)
+            await pause()
+        }
+
+        @Test func `closed windows are let go`() async {
+            // Stays, so the ones that close are not the last.
+            let first = center.open(nil)
+            let watch = Watch()
+            for isPrivate in [false, true, false] {
+                let open = isPrivate ? center.openPrivate(from: first.shell.space) : center.open(nil)
+                let kind = isPrivate ? "private " : ""
+                await use(open)
+                watch.add(kind + "shell", open.shell)
+                watch.add(kind + "store", open.shell.store)
+                watch.add(kind + "chats", open.shell.chats)
+                watch.add(kind + "stage", open.window.stage)
+                for model in open.shell.store.models.values {
+                    watch.add(kind + "tab", model)
+                    watch.add(kind + "page", model.page?.engine)
+                }
+                if isPrivate { watch.add("private space", open.shell.space) }
+                open.window.close()
+            }
+            #expect(await watch.isEmpty(), "\(watch.left)")
+            first.window.close()
+        }
+
+        @Test func `closed tabs are let go, also with a chat`() async {
+            let first = center.open(nil), store = first.shell.store
+            first.window.orderFrontRegardless()
+            let watch = Watch()
+            for round in 0..<3 {
+                let page = store.open(URL(string: "https://site.example/")!, from: .keyboard)
+                await pause()
+                let chat = store.openNewTab(from: .keyboard)
+                await pause()
+                first.shell.ask("Show me how waves form")
+                await pause(1)
+                for (id, kind) in [(page, "page "), (chat, "chat ")] {
+                    // SwiftUI keeps the rows that left last until it draws the list again, but never their pages.
+                    if round < 2 { watch.add(kind + "tab \(round)", store.models[id]) }
+                    watch.add(kind + "page \(round)", store.models[id]?.page)
+                    watch.add(kind + "engine \(round)", store.models[id]?.page?.engine)
+                    if round < 2 { watch.add(kind + "input \(round)", store.models[id]?.input) }
+                }
+                store.close([page, chat], from: .pointer)
+                await pause()
+            }
+            #expect(await watch.isEmpty(), "\(watch.left)")
+            first.window.close()
+        }
+    }
+}

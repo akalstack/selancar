@@ -67,6 +67,7 @@ final class StageView: NSView, ShellStage {
         bar = host(CommandBarView(shell: shell))
         picker = host(PickerView(shell: shell))
         super.init(frame: .zero)
+        for view in [notice, tools, bar, picker] { view.isLate = true }
         wantsLayer = true
         layer?.cornerCurve = .continuous
 

@@ -47,7 +47,7 @@ final class DisplayNeeds {
             view.needsDisplay = true
             view.subviews.forEach(redraw)
         }
-        for window in NSApp.windows { if let content = window.contentView { redraw(content) } }
+        for window in NSApplication.shared.windows { if let content = window.contentView { redraw(content) } }
     }
 
     private static func read() -> Set<Need> {

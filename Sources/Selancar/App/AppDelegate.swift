@@ -40,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Called by hand when the engine brings its own app delegate.
     func start() {
+        Usage.launching()
         center.look.appearance.apply()
         center.look.didChangeShortcuts.listen(self) { [unowned self] in menu.show() }
         center.frontChanged = { [unowned self] shell in
@@ -57,6 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             await center.start()
             guard let first = center.windows.first else { return }
             if !Preferences.hasSeenSetup, !LaunchOptions.skipsSetup { first.window.showSetup() }
+            Usage.timeStart(first.window)
             isReady = true
             open(waiting)
             waiting = []

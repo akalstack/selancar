@@ -243,6 +243,13 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
     /// Where the bench holds its pointer. SwiftUI asks for the place of the real one again after every change.
     var pretendPointer: CGPoint?
     override var mouseLocationOutsideOfEventStream: NSPoint { pretendPointer ?? super.mouseLocationOutsideOfEventStream }
+    /// For measuring while the screen is locked: nil is what macOS says.
+    var pretendsToBeSeen: Bool? {
+        didSet { NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: self) }
+    }
+    override var occlusionState: NSWindow.OcclusionState {
+        pretendsToBeSeen.map { $0 ? .visible : [] } ?? super.occlusionState
+    }
     override var isKeyWindow: Bool { pretendsToBeActive || super.isKeyWindow }
     override var isMainWindow: Bool { pretendsToBeActive || super.isMainWindow }
 

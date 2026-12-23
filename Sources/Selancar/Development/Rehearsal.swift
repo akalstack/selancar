@@ -341,6 +341,38 @@ enum Rehearsal {
                 for child in layer.sublayers ?? [] { walk(child, path) }
             }
             if let layer = window.contentView?.superview?.layer { walk(layer, "") }
+        case "hide": NSApp.hide(nil)
+        case "show":
+            NSApp.unhide(nil)
+            window.deminiaturize(nil)
+            cover?.close()
+            cover = nil
+        case "minimize": window.miniaturize(nil)
+        // As if somebody sees the window, also while the screen is locked. "seen:no" covers it, "seen:" asks macOS again.
+        case "seen": window.pretendsToBeSeen = value.isEmpty ? nil : value != "no"
+        // As if the window of another app lay over all of it.
+        case "cover":
+            let over = NSWindow(
+                contentRect: window.frame.insetBy(dx: -20, dy: -20), styleMask: [], backing: .buffered, defer: false)
+            over.isReleasedWhenClosed = false
+            over.backgroundColor = .gray
+            over.level = .floating
+            over.orderFrontRegardless()
+            cover = over
+        // What the app itself uses while nobody touches it, for this many seconds: "meter:60,open window"
+        case "meter":
+            let parts = value.split(separator: ",").map(String.init)
+            let start = Usage.now(), time = Double(parts[0]) ?? 60
+            await pause(time)
+            print(parts.last ?? "", Usage.now().since(start, seconds: time))
+            fflush(stdout)
+        // Opens and closes something many times: "churn:tabs,50", with tabs, chats, windows or private
+        case "churn":
+            let parts = value.split(separator: ",").map(String.init)
+            for _ in 0..<(parts.count > 1 ? Int(parts[1]) ?? 10 : 10) { await churn(parts[0], shell) }
+            await pause(3)
+            print("after", value, Usage.now().memory, lastClosed == nil ? "" : "the last page is still held")
+            fflush(stdout)
         // Opens a tab without going there.
         case "background": if let url = URL(string: value) { shell.store.open(url, activate: false, from: .keyboard) }
         case "quit":
@@ -350,6 +382,36 @@ enum Rehearsal {
             exit(0)
         default: print("Unknown step: \(name)")
         }
+    }
+
+    private static var cover: NSWindow?
+
+    /// The page that was closed last. Its memory comes back when nothing holds this.
+    private static weak var lastClosed: NSView?
+
+    private static func churn(_ kind: String, _ shell: ShellModel) async {
+        switch kind {
+        case "windows", "private":
+            guard let center = shell.windows else { return }
+            let open =
+                kind == "private" ? center.openPrivate(from: shell.space) : center.open(shell.space.profile, opensNewTab: true)
+            if let pages = LaunchOptions.localPages { open.shell.store.open(pages.appending(path: "waves"), from: .keyboard) }
+            await pause(0.6)
+            open.window.close()
+        case "chats":
+            let id = shell.store.openNewTab(from: .keyboard)
+            await pause(0.1)
+            shell.ask("Show me how waves form")
+            await pause(1.5)
+            shell.store.close(id, from: .keyboard)
+        default:
+            guard let pages = LaunchOptions.localPages else { return print("needs --pages") }
+            let id = shell.store.open(pages.appending(path: "waves"), from: .keyboard)
+            await pause(0.4)
+            lastClosed = shell.store.models[id]?.page?.engine.view
+            shell.store.close(id, from: .keyboard)
+        }
+        await pause(0.2)
     }
 
     private static func picked(_ numbers: [Double], _ shell: ShellModel) -> [TabID] {

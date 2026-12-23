@@ -18,8 +18,7 @@ final class HostView<Content: View>: NSHostingView<Content> {
     override func layout() {
         // Out of sight an animation of the whole app would have it worked out on every frame. Once afterwards is enough,
         // and then nothing is left to do, or to be seen changing, when it comes into view.
-        if isHiddenOrHasHiddenAncestor, hasDrawn, !isCatchingUp { return fallBehind() }
-        hasDrawn = true
+        if isLate || isHiddenOrHasHiddenAncestor, !isCatchingUp { return fallBehind() }
         isBehind = false
         isCatchingUp = false
         WorkCount.laidOut(name)
@@ -29,8 +28,8 @@ final class HostView<Content: View>: NSHostingView<Content> {
     /// It only carries what SwiftUI drew. A group without a name around every part is one more thing to step into.
     override func isAccessibilityElement() -> Bool { false }
 
-    /// The first time is done also when hidden, so everything is ready when it is needed.
-    private var hasDrawn = false
+    /// Shows nothing until something is opened, so the first frame of a new window does not wait for it.
+    var isLate = false
     private var isBehind = false
     private var isCatchingUp = false
 
@@ -38,8 +37,9 @@ final class HostView<Content: View>: NSHostingView<Content> {
         guard !isBehind else { return }
         isBehind = true
         Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(400))
+            try? await Task.sleep(for: .milliseconds(self?.isLate == true ? 150 : 400))
             guard let self, isBehind else { return }
+            isLate = false
             isCatchingUp = true
             needsLayout = true
             layoutSubtreeIfNeeded()

@@ -31,7 +31,7 @@ enum LaunchOptions {
     static let browsersFolder = value(after: "--browsers").map { URL(filePath: $0, directoryHint: .isDirectory) }
 
     private static var isMeasuring: Bool {
-        ["--bench", "--steps", "--check-engine", "--watch-memory-saver"].contains(where: has)
+        ["--bench", "--steps", "--check-engine", "--watch-memory-saver", "--time-start"].contains(where: has)
     }
 
     static var skipsSetup: Bool { isMeasuring && !has("--setup") }

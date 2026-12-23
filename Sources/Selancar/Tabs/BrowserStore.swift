@@ -420,7 +420,7 @@ final class BrowserStore {
         let before = tabs.activeID
         // A new tab that was never used does not come back.
         let used = gone.filter { models[$0]?.page != nil || tabs[$0]?.url != nil }
-        let pages = ids.compactMap { models[$0]?.page }
+        let pages = ids.compactMap { models[$0]?.page }, leaving = gone.compactMap { models[$0] }
         change(.neighbors, from: origin, glides: before.map(ids.contains) ?? false) {
             for id in apps {
                 tabs.leave(id)
@@ -436,6 +436,8 @@ final class BrowserStore {
             }
         }
         pages.forEach(end)
+        // SwiftUI keeps the row that left last until the list changes again. A big page must not wait for that.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { for model in leaving { model.page = nil } }
         // Reopening one begins with its address. What it held is gone with it.
         for id in ids { states[id] = nil }
         Task { await space.archive.forget(ids) }

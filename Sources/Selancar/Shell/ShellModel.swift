@@ -141,7 +141,8 @@ final class ShellModel {
         space.downloads.ended.listen(self) { [unowned self] in downloadEnded() }
         store.openBeside = { [unowned self] in openBeside($0, $1) }
         store.splitChanged = { [unowned self] origin in
-            store.wakeActive()
+            // Without "self" it is the one given to init, and the store would hold itself for good.
+            self.store.wakeActive()
             stage?.arrange(motion.layerSpring(.makeRoom, from: origin))
         }
         ai.didChange.listen(self) { [unowned self] in applyAI() }
