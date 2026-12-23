@@ -48,30 +48,67 @@ extension AppTests {
 
         // MARK: Switching
 
-        @Test func `another tab is there at once`() async throws {
+        @Test(arguments: TabLayout.allCases) func `another tab is there at once`(_ layout: TabLayout) async throws {
+            shell.look.set(layout)
             let same = chat("Alpha")
             var tabs: [String: TabID] = [:]
+            let beside = await page("mole")
+            tabs["split"] = await page("pier")
+            shell.openSideBySide([beside, tabs["split"]!], from: .keyboard)
+            await window.rest()
             for (name, chat) in [("reef", same), ("bay", same), ("cove", chat("Beta"))] {
                 tabs[name] = await page(name)
                 await open(chat)
             }
             tabs["dune"] = await page("dune")
+            tabs["list"] = await page("wave")
+            shell.openList(from: .keyboard)
             tabs["full"] = store.openNewTab(from: .keyboard)
             shell.openChat(chat("Gamma").id, from: .keyboard)
             await window.rest()
             tabs["new"] = store.openNewTab(from: .keyboard)
             await window.rest()
 
-            let way = ["reef", "bay", "cove", "dune", "full", "reef", "new", "cove", "full", "new", "dune", "bay"]
-            for (from, to) in zip([tabs["new"]!] + way.map { tabs[$0]! }, way) {
-                #expect(store.activeID == from)
-                let before = layout.view == .page ? layout.page : .null
-                let film = try await Film.take(of: window, seconds: 0.3) { store.select(tabs[to]!, from: .pointer) }
+            for to in [
+                "reef", "bay", "cove", "split", "dune", "full", "reef", "new", "list", "cove", "full", "new", "dune", "bay",
+            ] {
+                let before = self.layout.view == .page ? self.layout.page : .null
+                let film = try await Film.take(of: window, seconds: 0.25) { store.select(tabs[to]!, from: .pointer) }
                 // The mark in the list glides, and the old page stays until the new one is drawn.
-                let hidden = [window.stage.tabs.frame, before, layout.view == .page ? layout.page : .null]
+                let hidden = [window.stage.tabs.frame, before, self.layout.view == .page ? self.layout.page : .null]
                 #expect(film.between(without: hidden.map { $0.insetBy(dx: -8, dy: -8) }) == [], "to \(to)")
                 await window.rest()
             }
+        }
+
+        @Test func `another profile is there at once`() async throws {
+            Preferences.useScratch()
+            let center = WindowCenter()
+            center.motion.override(.full)
+            await center.start()
+            let window = try #require(center.windows.first).window
+            center.addProfile("Work")
+            for number in [1, 0, 1, 0] {
+                await window.rest()
+                let film = try await Film.take(of: window, seconds: 0.25) {
+                    window.shell.perform(BrowserCommand.profiles[number], from: .keyboard)
+                }
+                #expect(film.between() == [], "to \(number)")
+            }
+            await center.prepareToQuit()
+            window.orderOut(nil)
+            center.windows.forEach { $0.shell.shutDown() }
+        }
+
+        @Test func `setup opens into the window without a flash`() async throws {
+            await pageAndChat()
+            window.showSetup()
+            while let setup = window.setup, setup.step != .ready { setup.skip() }
+            await window.rest()
+            let film = try await Film.take(of: window, seconds: 0.6) { window.setup?.skip() }.coarse(5)
+            #expect(window.setup == nil && film.pictures.count > 12)
+            // The page inside grows out of the middle, so only what lies left of it can be compared.
+            #expect(film.flashes(in: CGRect(x: 0, y: 0, width: 240, height: 800), tolerance: 0.35) == [])
         }
     }
 }

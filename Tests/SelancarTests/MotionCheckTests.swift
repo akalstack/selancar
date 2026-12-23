@@ -187,8 +187,7 @@ extension AppTests {
                 let dark = try #require(Film.now(of: window))
                 pointer.move(to: point)
                 await window.rest()
-                let lit = try differences(from: dark)
-                #expect(!lit.isEmpty, "\(move) \(point) lights up")
+                try await until("\(move) \(point) lights up") { (try? differences(from: dark).isEmpty) == false }
                 move.there(shell, [])
                 await window.rest()
                 pointer.move(to: nil)

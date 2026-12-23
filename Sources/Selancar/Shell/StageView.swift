@@ -151,6 +151,7 @@ final class StageView: NSView, ShellStage {
             } else {
                 parts.forEach { $0.isHidden = hiddenParts.contains(ObjectIdentifier($0)) }
                 hiddenParts = []
+                glow.jump()
                 arrange(nil)
                 chat?.arrangeStatus(layout, with: nil)
                 arrangePicture(from: layout, with: nil)

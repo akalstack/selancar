@@ -80,7 +80,8 @@ final class GlowView: NSView {
     func jump() {
         jumps = true
         gradient.removeAllAnimations()
-        DispatchQueue.main.async { [weak self] in self?.jumps = false }
+        // The keyboard arrives at the input a moment later, and that belongs to it.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.jumps = false }
     }
     private var jumps = false
 

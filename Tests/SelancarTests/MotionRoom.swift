@@ -71,7 +71,7 @@ extension MotionRoom {
 
 /// A movement there and back.
 enum Move: String, CaseIterable {
-    case panel, panelByKeyboard, sidebar, split, address, commands, find, newTab, list
+    case panel, panelByKeyboard, sidebar, split, address, commands, find, newTab, list, site, picker, fullChat, task
 
     func there(_ shell: ShellModel, _ others: [TabID]) {
         switch self {
@@ -84,6 +84,10 @@ enum Move: String, CaseIterable {
         case .find: shell.openFind()
         case .newTab: _ = shell.store.openNewTab(from: .pointer)
         case .list: shell.openList(from: .pointer)
+        case .site: shell.toggleSitePanel(from: .pointer)
+        case .picker: shell.togglePicker(.tabs)
+        case .fullChat: shell.showFullChat(from: .pointer)
+        case .task: shell.openTask(shell.chats!.tasks.first!.id, from: .pointer)
         }
     }
 
@@ -97,6 +101,10 @@ enum Move: String, CaseIterable {
         case .find: shell.closeFind()
         case .newTab: shell.closeTabs([shell.store.activeID!], from: .pointer)
         case .list: shell.closeList(from: .pointer)
+        case .site: shell.toggleSitePanel(from: .pointer)
+        case .picker: shell.togglePicker(.tabs)
+        case .fullChat: shell.showPage(from: .pointer)
+        case .task: shell.showOwnPage(from: .pointer)
         }
     }
 }

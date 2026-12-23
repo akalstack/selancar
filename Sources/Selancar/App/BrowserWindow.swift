@@ -67,6 +67,9 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate {
     /// All in one step: the tabs, the page and the AI panel. What was typed and where the keyboard was comes back with it.
     func show(_ next: StageView, from origin: ActionOrigin) {
         guard next !== stage else { return }
+        // AppKit may draw when the keyboard leaves the old one, and that would be seen for one frame.
+        CATransaction.begin()
+        defer { CATransaction.commit() }
         shell.leaveView()
         stage.lastResponder = responderToKeep
         _ = makeFirstResponder(nil)
@@ -384,7 +387,8 @@ final class RootView: NSView {
         stage.setAccessibilityHidden(false)
         cover.setAccessibilityHidden(true)
         addSubview(stage, positioned: .above, relativeTo: cover)
-        stage.fadeIn(over: 0.26)
+        // Quick, or the words of setup shine through the window that grows over them.
+        stage.fadeIn(over: 0.1)
 
         var duration = 0.3
         if let spring = motion.layerSpring(.opening) {
