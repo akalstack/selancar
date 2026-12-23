@@ -233,6 +233,15 @@ pub mod tests {
         serde_json::to_vec(&json!({"number": number, "items": [skill, more]})).unwrap()
     }
 
+    /// One that the core cannot use would be missing without a word.
+    #[test]
+    fn every_entry_that_comes_with_the_app_can_be_used() {
+        let data = fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../gallery/gallery.json")).unwrap();
+        let written: serde_json::Value = serde_json::from_slice(&data).unwrap();
+        let ids: Vec<&str> = written["items"].as_array().unwrap().iter().filter_map(|e| e["id"].as_str()).collect();
+        assert_eq!(read(&data).unwrap().items.iter().map(|i| i.id.as_str()).collect::<Vec<_>>(), ids);
+    }
+
     #[test]
     fn an_entry_that_is_not_right_is_left_out() {
         let entry = |change: serde_json::Value| {

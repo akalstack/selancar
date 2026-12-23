@@ -67,6 +67,8 @@ struct StepGroupTests {
         #expect(own("Remembered: Surfs goofy", .failed).words == "Could not remember: Surfs goofy")
         #expect(own("Set a reminder: Wax", .failed).words == "Could not set a reminder: Wax")
         #expect(own("Made the routine News", .running).words == "Making the routine News")
+        #expect(own("You filled in a private field on a.com", .running).words == "Waiting for you")
+        #expect(own("You filled in a private field on a.com", .failed).words == "Waited for you")
         let looks = [own("Looked through open tabs", .done), own("Searched history", .done)]
         #expect(StepGroup(looks, isSettled: true).summary == "Looked through the browser twice")
         #expect(StepGroup(looks + [own("Set a reminder: Wax", .done)], isSettled: true).summary == "Did 3 things in Selancar")

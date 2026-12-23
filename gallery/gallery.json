@@ -1,5 +1,5 @@
 {
- "number": 2,
+ "number": 3,
  "items": [
   {
    "id": "calendar-day",
@@ -211,15 +211,14 @@
   {
    "id": "notion-summary",
    "kind": "skill",
-   "version": 1,
+   "version": 2,
    "title": "Summarize this Notion page",
    "description": "Sums up a Notion page with its open tasks.",
    "maker": "Selancar",
    "category": "Work",
    "sites": [
     "notion.so",
-    "notion.com",
-    "notion.site"
+    "notion.com"
    ],
    "starter": true,
    "license": "GPL-3.0",
@@ -229,15 +228,14 @@
   {
    "id": "notion-tasks",
    "kind": "skill",
-   "version": 1,
+   "version": 2,
    "title": "Find the to-dos",
    "description": "Lists every open task on a Notion page.",
    "maker": "Selancar",
    "category": "Work",
    "sites": [
     "notion.so",
-    "notion.com",
-    "notion.site"
+    "notion.com"
    ],
    "starter": true,
    "license": "GPL-3.0",

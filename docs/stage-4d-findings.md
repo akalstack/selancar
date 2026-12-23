@@ -79,7 +79,7 @@ Small local models get a list of at most 11 tools.
 - **An update** of something that was added shows old and new text before anything changes. What the person changed themselves is never replaced without a look.
 - **Not reviewed** stands on everything that comes from elsewhere.
 
-**The 12 skills were tried** on made-up pages with Claude Code (Sonnet), without tools. All did what they say: it found the fraud in a shop, the 80 % without a source, and the closed museum on a Monday. Five got a better text because of it: what to do with only one source, with a very short page, with a missing time in a recipe, with missing dates of a trip, and in which language to write remarks.
+**The 12 skills were tried** on made-up pages with Claude Code (Sonnet), without tools. All did what they say: it found the fraud in a shop, the 80 % without a source, and the closed museum on a Monday. Real sites were not used. Five got a better text because of it: what to do with only one source, with a very short page, with a missing time in a recipe, with missing dates of a trip, and in which language to write remarks.
 
 **The 10 connectors** have the addresses from their makers' own documentation, linked in each entry. No connection was made to any of them.
 
@@ -94,7 +94,7 @@ Small local models get a list of at most 11 tools.
 - A question of the AI could not be closed without an answer.
 - A routine made on a card had no Undo.
 
-`skills/tests.rs` covers hidden characters, look-alike names, long texts, wrong sites, scripts and links. `gallery.rs` covers wrong signatures, damaged and older lists.
+`skills/tests.rs` covers hidden characters, look-alike names, long texts, wrong sites, scripts and links. `gallery.rs` covers wrong signatures, damaged and older lists, and that every entry which comes with the app can really be used. Looking at the pictures showed two of them missing: `notion.site` is an address that many people share, so it cannot stand for one site.
 
 ## Measured
 

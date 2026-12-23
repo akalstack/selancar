@@ -5,9 +5,9 @@ license: GPL-3.0
 metadata:
   author: Selancar
   selancar-title: Find the to-dos
-  selancar-sites: "notion.so, notion.com, notion.site"
+  selancar-sites: "notion.so, notion.com"
   selancar-category: Work
-  selancar-version: "1"
+  selancar-version: "2"
   selancar-starter: "yes"
 ---
 

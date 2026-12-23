@@ -86,6 +86,8 @@ public struct WorkStep: Equatable, Sendable, Identifiable {
     ]
 
     public static func words(_ title: String, _ state: State) -> String {
+        // What the person does. Until they did, it only says who is waited for.
+        if state != .done, title.hasPrefix("You ") { return state == .running ? "Waiting for you" : "Waited for you" }
         guard state != .done,
             let verb = verbs.first(where: { verb in
                 title.hasPrefix(verb.done) && !(title.dropFirst(verb.done.count).first?.isLetter ?? false)
