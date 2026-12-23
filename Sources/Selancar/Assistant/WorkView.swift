@@ -322,50 +322,6 @@ private struct MoreButton: View {
 
 // MARK: Never folded away
 
-/// A question, or an approval before something important. The task waits.
-struct RequestCard: View {
-    let request: ChatRequest
-    let answer: (String) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(request.text).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink)
-                if !request.detail.isEmpty {
-                    Text(request.detail).font(.system(size: 13)).foregroundStyle(Theme.quiet)
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            if let answer = request.answer {
-                Label(answer, systemImage: "checkmark").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accent)
-                    .accessibilityLabel("You answered: \(answer)")
-            } else {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { options }
-                    VStack(alignment: .leading, spacing: 8) { options }
-                }
-            }
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.accent.opacity(request.answer == nil ? 0.08 : 0))
-        )
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.hairline))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(request.text)
-    }
-
-    private var options: some View {
-        ForEach(Array(request.options.enumerated()), id: \.offset) { index, option in
-            // For a question every option is as good. An approval has one that goes ahead.
-            ChoiceButton(title: option, isMain: request.kind == .approval && index == 0) { answer(option) }
-                // For somebody who gets here with Tab and has not heard what it is about.
-                .accessibilityHint(request.detail.isEmpty ? request.text : "\(request.text) \(request.detail)")
-        }
-    }
-}
-
 struct ChoiceButton: View {
     let title: String
     let isMain: Bool

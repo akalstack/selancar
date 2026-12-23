@@ -91,7 +91,10 @@ private struct ChatScroll: View {
     private func arrival(of entry: ChatEntry) -> AnyTransition {
         if motion.effects == .reduced { return .opacity }
         if entry.isQuestion { return .offset(y: 12).combined(with: .opacity) }
-        return .opacity.animation(.easeOut(duration: 0.16).delay(0.12))
+        // What leaves, such as a card that was answered, is gone before the next line takes its place.
+        return .asymmetric(
+            insertion: .opacity.animation(.easeOut(duration: 0.16).delay(0.12)),
+            removal: .opacity.animation(.easeOut(duration: 0.1)))
     }
 
     private func isGrowing(_ entry: ChatEntry) -> Bool { chat.isRunning && entry.id == chat.entries.last?.id }
@@ -160,7 +163,10 @@ private struct EntryView: View, Equatable {
             AnswerView(
                 text: text, isGrowing: isGrowing, background: shell.view == .page ? Theme.panel : Theme.surface,
                 open: { shell.openFromChat($0) })
-        case .request(let request): RequestCard(request: request) { chats.answer($0, for: chat.id) }
+        case .request(let request): RequestCard(request: request, actions: chats.actions(of: request, in: chat.id, shell))
+        case .table(let table):
+            ResultTableView(
+                table: table, open: { shell.openFromChat($0) }, copy: { shell.copy(table) }, save: { shell.save(table) })
         case .done(let action): ActionRow(action: action)
         case .problem(let text): ProblemRow(text: text)
         case .stopped:
@@ -176,6 +182,17 @@ private struct EntryView: View, Equatable {
         case .change(let change):
             ChangeRow(change: change) { chats.core?.undo(change.step, in: chat.id) }
         case .notice(let text): Text(text).font(.system(size: 12)).foregroundStyle(Theme.quiet)
+        case .usedNote(let path):
+            Button {
+                chats.core?.openNote(path)
+            } label: {
+                Label("Read the note \(path)", systemImage: "note.text").font(.system(size: 13)).foregroundStyle(Theme.quiet)
+                    .lineLimit(2).contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle(scale: 0.985)).help("Open the note")
+        case .usedSkill(let text):
+            Label(text, systemImage: BrowserCommand.showSkills.symbol).font(.system(size: 13)).foregroundStyle(Theme.quiet)
+                .lineLimit(2).accessibilityElement(children: .combine)
         }
     }
 }
@@ -231,6 +248,13 @@ private struct QuestionRow: View {
                             .accessibilityLabel("You asked: \(text)")
                     }
                 }
+            }
+            if let skill = entry.skill {
+                Label(skill, systemImage: BrowserCommand.showSkills.symbol).font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.accent).lineLimit(2)
+                    .padding(.horizontal, 12).padding(.vertical, 7)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.bubble))
+                    .accessibilityElement(children: .ignore).accessibilityLabel("With the skill \(skill)")
             }
             let with = entry.sharedTabs + entry.files
             if !with.isEmpty {
@@ -487,22 +511,25 @@ struct ChatSuggestions: View {
                 }
             }
             if chats.core != nil, shell.view == .page, shell.input?.includesPage == true {
-                let prompts = Array(shell.offeredPrompts.prefix(6))
-                if !prompts.isEmpty {
-                    section(prompts.first?.app ?? "Saved prompts", isDemo: false) {
-                        ForEach(prompts) { prompt in
-                            SuggestionRow(symbol: "arrow.turn.down.right", title: prompt.title) {
-                                shell.run(prompt, from: .pointer)
+                // Those for this site come first, so one glance is enough. All of them are behind "/".
+                let skills = Array(shell.offeredSkills.prefix(5))
+                if !skills.isEmpty {
+                    section("Skills", isDemo: false) {
+                        ForEach(skills) { skill in
+                            SuggestionRow(symbol: BrowserCommand.showSkills.symbol, title: skill.title) {
+                                shell.use(skill, from: .pointer)
                             }
-                            .help(prompt.text)
+                            .help(skill.about)
                         }
                     }
                 }
-                section("This page", isDemo: false) {
+                // With a skill for it, asking the same twice helps nobody.
+                if !skills.contains(where: { $0.title == "Summarize this page" }) {
                     let general = ["Summarize this page", "What are the key points?", "Explain it in simple words"]
-                    ForEach(prompts.isEmpty ? general : Array(general.prefix(1)), id: \.self) {
-                        question in
-                        SuggestionRow(symbol: "arrow.turn.down.right", title: question) { shell.ask(question) }
+                    section("This page", isDemo: false) {
+                        ForEach(skills.isEmpty ? general : Array(general.prefix(1)), id: \.self) { question in
+                            SuggestionRow(symbol: "arrow.turn.down.right", title: question) { shell.ask(question) }
+                        }
                     }
                 }
             }

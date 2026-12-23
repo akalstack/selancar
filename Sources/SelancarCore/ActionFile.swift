@@ -1,6 +1,6 @@
 import Foundation
 
-/// An App action as a small text file that anyone can read and write by hand:
+/// An App action, which earlier versions wrote as a small text file:
 ///
 ///     Selancar App action
 ///     Name: Weekly report
@@ -8,7 +8,7 @@ import Foundation
 ///
 ///     Turn the issues on this page into a short report.
 ///
-/// There is nothing else in it. A line this version does not know is left out, so a file can never bring a permission.
+/// Such a file still opens and becomes a skill. There is nothing else in it, so it can never bring a permission.
 extension SavedPrompt {
     public static let fileType = "selancaraction"
     /// More than anyone reads through before adding it.
@@ -25,24 +25,6 @@ extension SavedPrompt {
             case .badSite(let site): "“\(site)” in this file is not the name of a site."
             }
         }
-    }
-
-    public var file: String {
-        """
-        \(Self.firstLine)
-        Name: \(Self.line(title))
-        Sites: \(sites.isEmpty ? Self.everywhere : sites.joined(separator: ", "))
-
-        \(text)
-
-        """
-    }
-
-    /// A name for the file, without what a folder does not like.
-    public var fileName: String {
-        let name = Self.line(title).map { "/:\\".contains($0) ? "-" : $0 }.prefix(60)
-        let start = name.drop { $0 == "." || $0 == " " }
-        return (start.isEmpty ? "App action" : String(start)) + "." + Self.fileType
     }
 
     public init(file: String) throws(FileProblem) {
@@ -64,28 +46,12 @@ extension SavedPrompt {
         var sites: [String] = []
         if names.lowercased() != Self.everywhere {
             for word in names.split(whereSeparator: { $0 == "," || $0 == " " }) {
-                guard let site = Self.site(String(word)) else { throw .badSite(String(word)) }
+                guard let site = SiteName.of(String(word)) else { throw .badSite(String(word)) }
                 if !sites.contains(site) { sites.append(site) }
             }
             guard !sites.isEmpty else { throw .noAction }
         }
         self.init(title: String(title.prefix(80)), text: text, sites: sites)
-    }
-
-    /// The name of a site from what someone wrote. Letters from other alphabets show as "xn--…", so no name can pass for
-    /// another. "com" alone would stand for every site that ends in it.
-    public static func site(_ word: String) -> String? {
-        let known: URL? = if case .address(let url)? = AddressInput(word) { url } else { URL(string: "https://" + word) }
-        guard let url = known, ["https", "http"].contains(url.scheme?.lowercased()),
-            let host = url.host(percentEncoded: false)?.lowercased(), host == "localhost" || host.contains("."),
-            !host.hasPrefix("."), !host.hasSuffix("."),
-            host.unicodeScalars.allSatisfy({ ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "-" || $0 == "." })
-        else { return nil }
-        return url.siteName.lowercased()
-    }
-
-    private static func line(_ text: String) -> String {
-        visible(text).split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
     private static func visible(_ text: String) -> String {

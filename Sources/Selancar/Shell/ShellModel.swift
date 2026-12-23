@@ -89,7 +89,6 @@ final class ShellModel {
     var chats: ChatController? { profile.chats }
     /// Nil when the demo answers, in development and tests.
     var center: AICenter? { profile.center }
-    var prompts: Prompts { profile.prompts }
     /// No window. Runs work here while the profile has none.
     @ObservationIgnored let isBehind: Bool
 
@@ -109,6 +108,8 @@ final class ShellModel {
     @ObservationIgnored var toggleFullScreen: () -> Void = {}
     @ObservationIgnored var showLibrary: (LibraryPage) -> Void = { _ in }
     @ObservationIgnored var showRoutines: () -> Void = {}
+    @ObservationIgnored var showSkills: () -> Void = {}
+    @ObservationIgnored var showGallery: () -> Void = {}
     /// The menu bar and the window title follow these.
     @ObservationIgnored var didChangeAI: () -> Void = {}
 
@@ -505,10 +506,10 @@ final class ShellModel {
     /// Where Enter goes from the new tab right now. Nil while there is nothing to send.
     var inputDestination: Destination? {
         guard let input else { return nil }
-        // Files can be sent without a word.
-        if input.text.isEmpty, !input.drafts.isEmpty { return .ask("") }
-        // Tabs and files go to AI only, so with one of them Return always asks.
-        let isForAI = !input.sharedTabs.isEmpty || !input.drafts.isEmpty
+        // Files and a skill can be sent without a word.
+        if input.text.isEmpty, !input.drafts.isEmpty || input.skill != nil { return .ask("") }
+        // Tabs, files and skills go to AI only, so with one of them Return always asks.
+        let isForAI = !input.sharedTabs.isEmpty || !input.drafts.isEmpty || input.skill != nil
         return InputModel.current(in: destinations(for: input.text), choice: isForAI ? .ask : input.choice)
     }
 
@@ -537,10 +538,12 @@ final class ShellModel {
     /// - Parameter waits: While AI works, the question waits until it is done.
     func ask(
         _ text: String, sharing tabs: [TabID] = [], with drafts: [Draft] = [], includesPage: Bool = true, waits: Bool = false,
-        on sites: [String] = []
+        following skill: SkillItem? = nil
     ) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let chats, let tab, let input, !text.isEmpty || !input.drafts.isEmpty || !drafts.isEmpty else { return }
+        guard let chats, let tab, let input else { return }
+        let skill = skill ?? input.skill
+        guard !text.isEmpty || skill != nil || !input.drafts.isEmpty || !drafts.isEmpty else { return }
         picker.close()
         var picked = Set(input.sharedTabs + tabs)
         if view == .page, includesPage, input.includesPage, chats.core != nil { picked.insert(tab.id) }
@@ -550,7 +553,7 @@ final class ShellModel {
         question.mode = input.mode
         question.fullAccess = input.fullAccessSites
         question.connectors = input.connectors
-        question.sites = sites
+        question.skill = skill
         input.clear()
         if view == .page, panel != .page { return askTask(question) }
         if view == .start {
@@ -629,7 +632,7 @@ final class ShellModel {
         sources.groups = store.tabs.groups.filter { $0.id != store.tabs.active?.groupID }
         sources.settings = SettingsPlace.allCases.filter { $0 != .ai || !ai.features.isAllOff }
         sources.chats = chats?.recentChats.filter { $0.id != chat?.id }.map { ($0.id, $0.title) } ?? []
-        sources.prompts = offeredPrompts
+        sources.skills = offeredSkills
         sources.offersRoutines = hasRoutines
         sources.shortcuts = look.shortcuts
         sources.usage = usage
@@ -659,9 +662,9 @@ final class ShellModel {
             let used = view == .start && tab?.page == nil ? tab?.id : nil
             store.select(id, from: origin)
             if let used { store.close(used, from: origin) }
-        case .runPrompt(let prompt):
+        case .useSkill(let skill):
             closeBar(from: origin)
-            run(prompt, from: origin)
+            use(skill, from: origin)
         case .makeRoutine(let text):
             closeBar(from: origin)
             if view == .start { tab?.input.clear() }
@@ -768,6 +771,8 @@ final class ShellModel {
 
     func isAvailable(_ command: BrowserCommand) -> Bool {
         if isInSetup { return command == .settings }
+        // The Gallery stays without AI once it has macros, which need none.
+        if command == .showGallery { return gallerySkills != nil }
         if let feature = command.feature, !ai.isOn(feature) { return false }
         let page = view == .page ? store.activePage : nil
         return switch command {
@@ -783,6 +788,9 @@ final class ShellModel {
         case .stopAnswer: chat?.isRunning == true
         case .showRoutines, .newRoutine: hasRoutines
         case .routineFromChat: hasRoutines && canMakeRoutineOfChat
+        case .showSkills, .newSkill: skills != nil
+        case .skillFromChat: canMakeSkillOfChat
+        case .showGallery: false
         case .explainSelection, .rewriteSelection: canUseSelection
         case .closeOtherTabs: !otherTabs.isEmpty
         case .nextTab, .previousTab: store.tabs.tabs.count > 1
@@ -799,7 +807,7 @@ final class ShellModel {
         case .movePageDown: movedPage(.bottom) != nil
         case .widenPage, .narrowPage, .equalPages: split != nil
         case .find, .findNext, .findPrevious, .printPage: page != nil && page?.failure == nil
-        case .zoomIn, .zoomOut, .actualSize, .clearSiteData: page?.url?.host() != nil
+        case .zoomIn, .zoomOut, .actualSize, .clearSiteData, .pageProblems: page?.url?.host() != nil
         case .toggleBookmark: page?.url.map(History.remembers) == true
         case .moveToNewWindow: windows?.canMove(chosenTabs, from: self) == true
         case .sleepTab: !sleepable.isEmpty
@@ -893,6 +901,7 @@ final class ShellModel {
         case .sleepTab: sleep(sleepable)
         case .sleepOtherTabs: sleep(SleepPlan.others(in: store.tabs, loaded: store.loaded))
         case .clearSiteData: clearSiteData()
+        case .pageProblems: showPageProblems()
         case .clearData: openSettings(.privacy)
         case .importData: openImport()
         case .checkUpdates:
@@ -909,6 +918,10 @@ final class ShellModel {
         case .showRoutines: showRoutines()
         case .newRoutine: makeRoutine(from: "")
         case .routineFromChat: makeRoutineOfChat()
+        case .showSkills: showSkills()
+        case .newSkill: makeSkill()
+        case .skillFromChat: makeSkillOfChat()
+        case .showGallery: showGallery()
         }
     }
 

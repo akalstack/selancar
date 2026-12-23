@@ -55,13 +55,6 @@ extension BrowserHands {
         case .showTab(let tab): return try showTab(tab)
         case .closeTabs, .groupTabs, .pinTabs, .moveTabs, .splitTabs: return try arrange(action)
         case .changeSetting(let key, _): return try changeSetting(key, expected, in: shell)
-        case .savePrompt(let title, let text):
-            let prompts = host.prompts, prompt = prompts.add(title: title, text: text)
-            return Outcome(
-                undo: keepUndo {
-                    prompts.remove(prompt.id)
-                    return true
-                }, note: "Saved.")
         default: throw BrowserError.NotPossible(reason: "Selancar cannot do this yet.")
         }
     }
@@ -77,7 +70,10 @@ extension BrowserHands {
             return words.isEmpty || words.contains { text.contains($0) }
         }
         return fitting.prefix(300).map {
-            TabFacts(id: $0.id.text, url: $0.url?.absoluteString ?? "", title: $0.displayTitle, signedIn: true, private: false)
+            let isBusy = turns[$0.id]?.isOpen == true
+            return TabFacts(
+                id: $0.id.text, url: isBusy ? Self.site(of: $0.url) : shown($0.url, in: $0.id),
+                title: isBusy ? "" : shown($0.displayTitle, in: $0.id), signedIn: true, private: false)
         }
     }
 

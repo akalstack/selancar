@@ -117,7 +117,7 @@ impl ChatState {
                 if needs.iter().any(|n| matches!(n, Need::Leave(_))) && !title.contains("private things") {
                     details.push(format!("This task has read private things from elsewhere, and this goes to {}.", connector.name));
                 }
-                if !self.ask_card(Card { title, details, site: None, tab: None, by_page: false }, &needs, choices).await {
+                if !self.ask_card(Card { title, details, ..Default::default() }, &needs, choices).await {
                     refused(&mut step);
                     return Reply::error(SAID_NO);
                 }

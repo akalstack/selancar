@@ -68,6 +68,15 @@ final class Routines {
     /// What goes on without a window. Nil in a private window and in tests of one alone.
     var background: Background? { host.windows?.background }
 
+    /// The person chose a folder for them.
+    var hasNotes: Bool { center.memory.notes != nil }
+    /// Those of this profile, by name.
+    var skills: [Skill] {
+        center.shared.skills.all.filter { !$0.offIn.contains(host.id) }
+            .sorted { $0.skill.title.localizedStandardCompare($1.skill.title) == .orderedAscending }
+    }
+    func skill(of plan: RoutinePlan) -> Skill? { center.shared.skills[plan.skill] }
+
     subscript(id: String) -> RoutineInfo? { all.first { $0.routine.id == id } }
     var chosen: RoutineInfo? { chosenID.flatMap { self[$0] } ?? all.first }
 
@@ -105,8 +114,10 @@ final class Routines {
             switch one {
             case .changed: break
             case .needsYou(_, let chat, let title, _): tell(title, "It waits for your answer", chat, "Answer")
-            case .ended(_, let chat, let title, let state, _):
+            case .ended(let id, let chat, let title, let state, let result):
                 switch state {
+                // A reminder has no chat, and its words are the person's own.
+                case .done where self[id]?.routine.plan.justRemind == true: tell("Reminder", result, nil, "Show")
                 case .done: tell(title, "It is done", chat, "Show")
                 case .failed: tell(title, "It could not finish", chat, "Show")
                 case .interrupted: tell(title, "It was cut off", chat, "Show")

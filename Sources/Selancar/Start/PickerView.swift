@@ -18,6 +18,7 @@ struct PickerView: View {
         case .permission: return PermissionRows.size(picker)
         case .add: return CGSize(width: 220, height: CGFloat(picker.additions.count) * row + padding * 2)
         case .connectors: return ConnectorRows.size(picker)
+        case .skills: return CGSize(width: 400, height: CGFloat(min(7, picker.skills.count + 1)) * SkillRows.row + padding * 2)
         case .tabs, .mention, nil:
             let headings = picker.rows.prefix(8).count { $0.heading != nil }
             let list = CGFloat(min(8, max(1, picker.rows.count))) * row + CGFloat(headings) * heading
@@ -59,6 +60,7 @@ struct PickerView: View {
         case .permission: "What AI may do"
         case .add: "Add to the question"
         case .connectors: "Connectors this chat may use"
+        case .skills: "Skills"
         case .tabs, .mention, nil: "Tabs to add"
         }
     }
@@ -68,6 +70,7 @@ struct PickerView: View {
         case .providers: AIRows(shell: shell)
         case .permission: PermissionRows(shell: shell)
         case .connectors: ConnectorRows(shell: shell)
+        case .skills: SkillRows(shell: shell)
         case .add:
             VStack(spacing: 0) {
                 ForEach(Array(shell.picker.additions.enumerated()), id: \.element) { index, addition in
@@ -118,6 +121,44 @@ struct PickerSearch: View {
         }
         .padding(.horizontal, 14)
         .onAppear { isFocused = true }
+    }
+}
+
+/// What AI can follow, and the way to all of them.
+private struct SkillRows: View {
+    let shell: ShellModel
+    static let row: CGFloat = 46
+
+    var body: some View {
+        let picker = shell.picker
+        ScrollViewReader { scroll in
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(picker.skills.enumerated()), id: \.element.id) { index, skill in
+                        PickerRow(shell: shell, index: index, height: Self.row) {
+                            Image(systemName: skill.sites.isEmpty ? BrowserCommand.showSkills.symbol : "globe")
+                                .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet).frame(width: 18)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(skill.title).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
+                                Text(skill.about).font(.system(size: 11)).foregroundStyle(Theme.quiet).lineLimit(1)
+                            }
+                        } trailing: {
+                        }
+                        .id(index)
+                    }
+                    PickerRow(shell: shell, index: picker.skills.count, height: Self.row) {
+                        Image(systemName: "ellipsis").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.quiet)
+                            .frame(width: 18)
+                        Text("All skills and the Gallery…").font(.system(size: 13)).foregroundStyle(Theme.ink)
+                    } trailing: {
+                    }
+                    .id(picker.skills.count)
+                }
+                .padding(PickerView.padding)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .onChange(of: picker.selection) { _, selection in if picker.followsSelection { scroll.scrollTo(selection) } }
+        }
     }
 }
 

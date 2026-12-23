@@ -81,11 +81,18 @@ public struct WorkStep: Equatable, Sendable, Identifiable {
         ("Closed", "Closing", "close"), ("Grouped", "Grouping", "group"), ("Pinned", "Pinning", "pin"),
         ("Unpinned", "Unpinning", "unpin"), ("Moved", "Moving", "move"), ("Bookmarked", "Bookmarking", "bookmark"),
         ("Changed", "Changing", "change"), ("Saved", "Saving", "save"), ("Removed", "Removing", "remove"),
-        ("Installed", "Installing", "install"),
+        ("Installed", "Installing", "install"), ("Set", "Setting", "set"), ("Made", "Making", "make"),
+        ("Remembered", "Remembering", "remember"), ("Checked", "Checking", "check"), ("Used", "Using", "use"),
     ]
 
     public static func words(_ title: String, _ state: State) -> String {
-        guard state != .done, let verb = verbs.first(where: { title == $0.done || title.hasPrefix($0.done + " ") }) else {
+        // What the person does. Until they did, it only says who is waited for.
+        if state != .done, title.hasPrefix("You ") { return state == .running ? "Waiting for you" : "Waited for you" }
+        guard state != .done,
+            let verb = verbs.first(where: { verb in
+                title.hasPrefix(verb.done) && !(title.dropFirst(verb.done.count).first?.isLetter ?? false)
+            })
+        else {
             return title
         }
         return (state == .running ? verb.now : "Could not " + verb.base) + title.dropFirst(verb.done.count)
@@ -158,8 +165,8 @@ public struct StepGroup: Equatable, Sendable {
     /// "Read 12 pages, opened 2 pages, 40 s"
     public var summary: String {
         var parts = Self.counts(of: steps.filter { !$0.action.isMinor }, limit: 3)
-        if parts.count == 1, let only = steps.first(where: { !$0.action.isMinor && $0.state == .done }),
-            steps.count(where: { !$0.action.isMinor && $0.state == .done }) == 1
+        if parts.count == 1, let only = steps.first(where: { !$0.action.isMinor && $0.state != .failed }),
+            steps.count(where: { !$0.action.isMinor && $0.state != .failed }) == 1
         {
             parts = [only.words]
         }
@@ -183,9 +190,20 @@ public struct StepGroup: Equatable, Sendable {
             }
         }
         return counts.prefix(limit).enumerated().map { index, part in
-            let words = WorkStep.words(for: part.0, times: part.1)
+            let words = Self.words(for: part.0, times: part.1, steps)
             return index == 0 ? words : words.prefix(1).lowercased() + words.dropFirst()
         }
+    }
+
+    /// What AI does with Selancar itself is of many kinds, so one is named and several are only looks when all of them are.
+    private static func words(for action: WorkStep.Action, times count: Int, _ steps: [WorkStep]) -> String {
+        guard action == .look else { return WorkStep.words(for: action, times: count) }
+        let own = steps.filter { $0.action == .look && $0.state != .failed }
+        if count == 1, let only = own.first { return only.words }
+        let areLooks = own.allSatisfy { step in
+            ["Looked", "Searched", "Showed"].contains { (step.title ?? step.subject).hasPrefix($0) }
+        }
+        return areLooks ? WorkStep.words(for: action, times: count) : "Did \(count) things in Selancar"
     }
 
     /// One line of an opened group. It stands for one step or for several that belong together.
@@ -234,7 +252,7 @@ public struct StepGroup: Equatable, Sendable {
             let small = Self.counts(of: minor, limit: 2).joined(separator: ", ")
             return Line(
                 id: first.id,
-                title: main.count == 1 ? first.words : WorkStep.words(for: first.action, times: main.count),
+                title: main.count == 1 ? first.words : Self.words(for: first.action, times: main.count, main),
                 detail: small.prefix(1).lowercased() + small.dropFirst(),
                 state: main.last!.state, page: main.count == 1 ? first.page : nil, steps: main)
         }

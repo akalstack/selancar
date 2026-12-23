@@ -24,7 +24,8 @@ pub fn chat(folder: &std::path::Path, browser: Arc<crate::browser::Pretend>, mod
     let (news, _) = tokio::sync::mpsc::unbounded_channel();
     let clock = Arc::new(selancar_ai::routines::time::SystemClock::default());
     let routines = selancar_ai::routines::Routines::open(store.routines_file(), clock, Default::default(), news);
-    let shared = Shared { common, browser, store, settings: Default::default(), events, connectors, routines };
+    let shared =
+        Shared { profile: "first".into(), common, browser, store, settings: Default::default(), events, connectors, routines, notes: Default::default() };
     let record = Record {
         id: "chat".into(),
         title: String::new(),

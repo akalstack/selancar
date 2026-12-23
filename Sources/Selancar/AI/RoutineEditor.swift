@@ -31,15 +31,32 @@ struct RoutineEditor: View {
                 Section {
                     PromptField("Name", text: $draft.plan.title, prompt: "Morning news", at: .trailing)
                     PromptField(
-                        "Task", text: $draft.plan.task, prompt: "What AI should do each time", axis: .vertical, at: .topTrailing
+                        "Task", text: $draft.plan.task,
+                        prompt: plan.justRemind
+                            ? "What you want to be reminded of"
+                            : plan.skill == nil ? "What AI should do each time" : "Anything else, if you like",
+                        axis: .vertical, at: .topTrailing
                     )
                     .lineLimit(2...8)
+                    if !plan.justRemind, !routines.skills.isEmpty || plan.skill != nil {
+                        Picker("Skill", selection: skill) {
+                            Text("None").tag(nil as String?)
+                            ForEach(routines.skills, id: \.id) { Text($0.skill.title).tag($0.id as String?) }
+                            if let id = plan.skill, !routines.skills.contains(where: { $0.id == id }) {
+                                Text(routines.skill(of: plan)?.skill.title ?? "A skill that was removed").tag(id as String?)
+                            }
+                        }
+                    }
                 }
                 when
                 if asksToGoOn { question }
-                sites
-                if !routines.connectors.isEmpty { connectors }
-                limits
+                // A reminder is only words and a time.
+                if !plan.justRemind {
+                    sites
+                    if routines.hasNotes || plan.notes { notes }
+                    if !routines.connectors.isEmpty { connectors }
+                    limits
+                }
             }
             .formStyle(.grouped).scrollContentBackground(.hidden)
             // It stays where it is and only pales, so nothing jumps when the fields are filled in.
@@ -53,7 +70,7 @@ struct RoutineEditor: View {
                 Button(draft.routine == nil ? "Add Routine" : "Save", action: save).buttonStyle(.main).keyboardShortcut(
                     .defaultAction
                 )
-                .disabled(isSaving || isReading || plan.task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(isSaving || isReading || plan.skill == nil && plan.task.trimmed.isEmpty)
             }
             .padding(16)
         }
@@ -94,17 +111,32 @@ struct RoutineEditor: View {
         let old = draft.plan
         draft.plan = found
         // What a sentence does not decide stays as it was chosen.
-        (draft.plan.connectors, draft.plan.ai, draft.plan.mayAct) = (old.connectors, old.ai, old.mayAct)
+        (draft.plan.connectors, draft.plan.ai, draft.plan.mayAct, draft.plan.skill) = (
+            old.connectors, old.ai, old.mayAct, old.skill
+        )
         note = isByAI ? "Check what was filled in below." : "Filled in without AI. Check what is below."
+    }
+
+    /// Its sites are added, since it cannot work without them. The person sees them below, and may take them out.
+    private var skill: Binding<String?> {
+        Binding {
+            plan.skill
+        } set: { id in
+            draft.plan.skill = id
+            guard let skill = routines.skill(of: draft.plan)?.skill else { return }
+            for site in skill.sites where !plan.sites.contains(site) { draft.plan.sites.append(site) }
+            if plan.title.trimmed.isEmpty { draft.plan.title = skill.title }
+        }
     }
 
     // MARK: When
 
     private enum Kind: CaseIterable {
-        case click, days, every, pageChange
+        case click, once, days, every, pageChange
         var title: String {
             switch self {
             case .click: "Only when I start it"
+            case .once: "Once"
             case .days: "At a time"
             case .every: "Again and again"
             case .pageChange: "When a page changes"
@@ -116,14 +148,17 @@ struct RoutineEditor: View {
         Binding {
             switch plan.when {
             case .click: .click
+            case .once: .once
             case .days: .days
             case .every: .every
             case .pageChange: .pageChange
             }
         } set: { next in
+            if next != .once { draft.plan.justRemind = false }
             draft.plan.when =
                 switch next {
                 case .click: .click
+                case .once: .once(at: UInt64(Self.nextHour.timeIntervalSince1970))
                 case .days: .days(days: Data(1...7), at: 9 * 60)
                 case .every: .every(minutes: 120)
                 case .pageChange:
@@ -137,6 +172,18 @@ struct RoutineEditor: View {
             Picker("Runs", selection: kind) { ForEach(Kind.allCases, id: \.self) { Text($0.title).tag($0) } }
             switch plan.when {
             case .click: EmptyView()
+            case .once(let at):
+                DatePicker(
+                    "Time",
+                    selection: Binding {
+                        Date(timeIntervalSince1970: TimeInterval(at))
+                    } set: {
+                        draft.plan.when = .once(at: UInt64(max(0, $0.timeIntervalSince1970)))
+                    }, in: Date.now..., displayedComponents: [.date, .hourAndMinute])
+                Toggle(isOn: $draft.plan.justRemind) {
+                    Text("Only remind me")
+                    Text("You get a notification, and AI does nothing").font(.caption).foregroundStyle(Theme.quiet)
+                }
             case .days(let days, let at):
                 LabeledContent("Days") { DayPicker(days: days) { draft.plan.when = .days(days: $0, at: at) } }
                 DatePicker(
@@ -173,6 +220,12 @@ struct RoutineEditor: View {
                 Text("Looking does not use AI. It only starts when something changed.").modifier(SettingsFooter())
             }
         }
+    }
+
+    /// The next full hour that is not almost here.
+    private static var nextHour: Date {
+        let hour = 3600.0
+        return Date(timeIntervalSince1970: ((Date.now.timeIntervalSince1970 + 600) / hour).rounded(.up) * hour)
     }
 
     /// A day without a change of the clocks, so every time exists.
@@ -216,6 +269,15 @@ struct RoutineEditor: View {
         }
     }
 
+    private var notes: some View {
+        Section {
+            Toggle(isOn: $draft.plan.notes) {
+                Text("May read your notes")
+                Text("From the folder you chose in Settings").font(.caption).foregroundStyle(Theme.quiet)
+            }
+        }
+    }
+
     // MARK: Where
 
     private var sites: some View {
@@ -249,7 +311,7 @@ struct RoutineEditor: View {
     }
 
     private func addSite() {
-        guard let name = SavedPrompt.site(newSite) else { return problem = "“\(newSite)” is not the name of a site." }
+        guard let name = SiteName.of(newSite) else { return problem = "“\(newSite)” is not the name of a site." }
         problem = nil
         if !plan.sites.contains(name) { draft.plan.sites.append(name) }
         newSite = ""
@@ -314,6 +376,7 @@ struct RoutineEditor: View {
     static func often(_ plan: RoutinePlan, aWeek: Int, countsForPlan: String?) -> String? {
         let counts = countsForPlan.map { " They count toward your \($0) plan." } ?? ""
         switch plan.when {
+        case .once: return plan.justRemind ? "It does not use AI." : countsForPlan.map { "It counts toward your \($0) plan." }
         case .click: return countsForPlan.map { "Each run counts toward your \($0) plan." }
         case .pageChange: return "At most \(aWeek) runs a week, only when the page changed.\(counts)"
         default: return (aWeek == 1 ? "1 run a week." : "Up to \(aWeek) runs a week.") + counts

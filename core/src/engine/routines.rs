@@ -21,8 +21,8 @@ const STILL_FRESH: u64 = 12 * 3600;
 
 const SYSTEM: &str = "\n\nRoutine\nThis task was started by a routine of the person, and nobody is watching. Do it without asking back. When something needs a yes, use the tool anyway: a card opens and waits for the person. End with a short result that says what is new or what was done, the most important first. If there is nothing to tell, say so in one sentence.";
 
-pub(super) fn system_of(connectors: &[String], record: &Record) -> String {
-    let system = system(connectors);
+pub(super) fn system_of(connectors: &[String], skills: &str, memory: &str, has_notes: bool, record: &Record) -> String {
+    let system = system(connectors, skills, memory, has_notes);
     if record.routine.is_some() { system + SYSTEM } else { system }
 }
 
@@ -95,7 +95,10 @@ impl Inner {
             }
             let when = kept.routine.plan.when.clone();
             let before = kept.progress.clone();
-            time::repair(&mut kept.progress, now, &zone);
+            // One that runs once must not run again because a clock was set back.
+            if !matches!(when, When::Once { .. }) {
+                time::repair(&mut kept.progress, now, &zone);
+            }
             if kept.progress != before {
                 let fixed = kept.progress.clone();
                 let _ = routines.change_one(&id, |k| k.progress = fixed);
@@ -120,6 +123,7 @@ impl Inner {
                     let run_id = run.id.clone();
                     let saved = routines.change_one(&id, |k| {
                         k.progress = due.progress;
+                        k.routine.on = !matches!(when, When::Once { .. });
                         k.runs.push(run);
                     });
                     match saved {
@@ -174,6 +178,10 @@ impl Inner {
         let extra = lock(&routines.extras).remove(run);
         let chat = random_id(20);
         let Some(plan) = routines.plan_of(routine) else { return false };
+        if plan.just_remind {
+            self.end_run(routine, run, RunState::Done, clip(&visible(&plan.task), 300));
+            return false;
+        }
         let settings = self.shared.common.settings();
         let now = now();
         let mut record = Record {
@@ -188,7 +196,7 @@ impl Inner {
             summary: None,
             undo: BTreeMap::new(),
             connectors: plan.connectors.clone(),
-            routine: Some(OfRoutine { id: routine.to_owned(), sites: plan.sites.clone(), may_act: plan.may_act }),
+            routine: Some(OfRoutine { id: routine.to_owned(), sites: plan.sites.clone(), may_act: plan.may_act, notes: plan.notes }),
         };
         for site in &plan.sites {
             for address in [format!("https://{site}"), format!("http://{site}")] {
@@ -223,7 +231,9 @@ impl Inner {
         });
 
         let session = self.add(record);
-        match self.start(&session, Outgoing { text: plan.task.clone(), attachments: vec![], only_sites: vec![] }, extra) {
+        let skill = plan.skill.as_ref().map(|id| self.skill(id).map(|s| MessageSkill { id: s.id, title: s.skill.title })).transpose();
+        let started = skill.and_then(|skill| self.start(&session, Outgoing { text: plan.task.clone(), attachments: vec![], only_sites: vec![], skill }, extra));
+        match started {
             Err(e) => {
                 self.end_run(routine, run, RunState::Failed { reason: e.to_string() }, String::new());
                 false
@@ -493,11 +503,11 @@ impl Engine {
 
     /// Puts a plan in order without saving it, or says what is wrong.
     pub fn check_routine(&self, plan: RoutinePlan) -> Result<RoutinePlan> {
-        plan.checked().map_err(other)
+        self.inner.shared.routines.checked(plan).map_err(other)
     }
 
     pub fn routine_words(&self, plan: RoutinePlan) -> String {
-        plan.when_words()
+        self.inner.shared.routines.when_words(&plan)
     }
 
     pub fn routine_runs_a_week(&self, plan: RoutinePlan) -> u32 {
@@ -531,12 +541,16 @@ impl Engine {
     pub async fn change_routine(&self, id: String, plan: RoutinePlan) -> Result<()> {
         self.on_disk(move |inner| {
             let routines = &inner.shared.routines;
-            let plan = inner.with_own_connectors(plan.checked().map_err(other)?);
+            let is_new_time = routines.plan_of(&id).is_some_and(|old| old.when != plan.when);
+            let plan = if is_new_time { routines.checked(plan) } else { plan.checked() };
+            let plan = inner.with_own_connectors(plan.map_err(other)?);
             let fresh = time::begin(routines.now(), &routines.clock.zone());
             let done = routines.change_one(&id, |k| {
                 if k.routine.plan.when != plan.when {
                     // A new time begins now, and another page has nothing to be compared with.
                     (k.progress, k.page, k.note, k.failed_looks) = (fresh, None, None, 0);
+                    // It turned itself off after its one run.
+                    k.routine.on |= matches!(plan.when, When::Once { .. });
                 }
                 k.routine.plan = plan;
             })?;
@@ -549,6 +563,9 @@ impl Engine {
     pub async fn set_routine_on(&self, id: String, on: bool) -> Result<()> {
         self.on_disk(move |inner| {
             let routines = &inner.shared.routines;
+            if on && matches!(routines.plan_of(&id).map(|p| p.when), Some(When::Once { at }) if at <= routines.now()) {
+                return Err(other("This time has passed already."));
+            }
             let fresh = time::begin(routines.now(), &routines.clock.zone());
             let done = routines.change_one(&id, |k| {
                 if on && !k.routine.on {
@@ -630,7 +647,8 @@ impl Engine {
         self.on_disk(move |inner| {
             let session = inner.session(&chat)?;
             let record = lock(&session.state.record).clone();
-            let task = record.messages.iter().rfind(|m| m.author == Author::Person).map(Message::text).unwrap_or_default();
+            let last = record.messages.iter().rfind(|m| m.author == Author::Person);
+            let (task, skill) = (last.map(Message::text).unwrap_or_default(), last.and_then(|m| m.skill.as_ref()).map(|s| s.id.clone()));
             let mut sites: Vec<String> = vec![];
             for message in &record.messages {
                 sites.extend(message.only_sites.iter().cloned());
@@ -650,13 +668,11 @@ impl Engine {
             Ok(RoutinePlan {
                 title: record.title.clone(),
                 task,
-                when: When::Click,
+                skill,
                 sites,
                 connectors: record.connectors.clone(),
-                may_act: false,
                 ai: Some(record.ai.clone()),
-                minutes: 10,
-                runs_a_day: 4,
+                ..RoutinePlan::empty()
             })
         })
         .await

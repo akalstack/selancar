@@ -234,7 +234,8 @@ extension AppTests {
             let request = ChatRequest(
                 .approval, "Buy the wax for 12 €?", detail: "At tides.example", options: ["Allow once", "Don’t allow"])
             let card = await checkWindow("approval", RequestCard(request: request) { _ in }.stageEnvironment(shell.motion))
-            #expect(card.names("Group").contains(request.text), "\(card)")
+            // It says who asks, because a page or an AI could write the same question.
+            #expect(card.names("Group").contains("Selancar asks: \(request.text)"), "\(card)")
             #expect(card.has("Button", "Allow once") && card.has("Button", "Don’t allow"))
 
             let running = SilentDownload("tides.pdf"), broken = SilentDownload("map.zip"), downloads = shell.space.downloads

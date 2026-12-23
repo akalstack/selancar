@@ -103,6 +103,25 @@ What was built and tried is in [the findings](stage-4c-findings.md).
 - [ ] Two weeks with **Keep routines running after I quit**, with the Mac asleep at night
 - [ ] When Chromium is the engine: the four points under "What Chromium needs for the same"
 
+## Stage 4D
+What was built and tried is in [the findings](stage-4d-findings.md).
+
+- [ ] Where the Gallery's list will be on the internet. Until then `SelancarGalleryAddress` in Info.plist is empty and nothing is loaded
+- [ ] A key pair for the Gallery. Make it on your own Mac, keep the private half outside the repository like the key for updates, and put the public half into `SelancarGalleryKey`. `scripts/gallery.py --sign <file>` prints it
+- [ ] Read the 24 skills once, as a person who did not write them
+- [ ] Add one or two of the 10 connectors that you really use, and sign in
+- [ ] Choose your own notes folder for a week, and look at what AI finds there
+- [ ] When Chromium is the engine: the same watcher for errors of a page as `TroubleWatch` in the WebKit engine, before the page's own scripts run
+- [ ] The app's list of licenses has to name the crates of the AI core too
+
+## Tests
+How they work is in [testing.md](testing.md).
+
+- [ ] **GitHub runs the tests only for pull requests and by hand, as before.** Work goes straight to main, so nobody but the person who pushes has run them. A run for every push to main would find what they missed, and costs minutes of a paid Mac runner while the repository is private. Chosen for now: no added cost
+- [ ] `make test ONLY=updates` failed on 2026-12-23 in its last step, "a new person gets the update too", also with the code from before this work. The Mac had lost track of who was logged in that day. Run it once in a Terminal of your own after a restart
+- [ ] 830 small settings files of old test runs are left in `~/Library/Preferences` (`com.akalstack.selancar.scratch.*`). They can be deleted. New runs leave none
+- [ ] On macOS 27, SwiftUI can ask a text field for its own name without end while it comes in, and the app crashes. Seen once in about 40 test runs, inside Apple's code, so it could also happen to somebody with VoiceOver. The tests now look when nothing moves. It is worth a report to Apple, which needs the owner's account
+
 ## Stage 5
 - [ ] The phone app's license
 - [ ] An iPhone and an Android phone for testing, and the store accounts

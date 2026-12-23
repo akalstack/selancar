@@ -1,0 +1,14 @@
+---
+name: calendar-day
+description: Lists today's events with the free time in between.
+license: GPL-3.0
+metadata:
+  author: Selancar
+  selancar-title: Plan my day
+  selancar-sites: "calendar.google.com"
+  selancar-category: Work
+  selancar-version: "1"
+  selancar-starter: "yes"
+---
+
+Read today in my calendar. List what is coming in order, where I have to be, and the free time in between. Change nothing.
