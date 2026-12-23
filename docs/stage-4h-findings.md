@@ -62,7 +62,7 @@ On 2026-12-23 the owner decided to bring everything to main first and to test af
 
 **Never run:**
 - `ProfileSwitchTests`: all 12, so nothing about switching profiles has passed a test, also not the 100 ms. It was only looked at and filmed, in WebKit
-- The two last tests of `OpenTaskTests` (sound), and "Open in Full and Show page lead back and forth" since its count was corrected
+- The two last tests of `OpenTaskTests`: the one above, and "WebKit really mutes a page". The other 11 passed
 - The input after the typing work, with messages that move out of it. `CalmAnswerTests` covers it
 - The cards of Stage 4D with the moving answer. `PersonTests` and `AccessibilityTests` read those cards
 - Moving a profile with Chromium pages to another window (`BrowserStore.attach`), and everything else here with Chromium
