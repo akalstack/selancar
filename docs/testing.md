@@ -38,9 +38,9 @@ The groups of `scripts/testing/map.ini` are files, so a new test file or a new f
 1. Style of the changed files, the layers, and the scripts, side by side.
 2. `rules`, which need only a small part of the build. When they fail, the app is not built.
 3. Builds, one after the other, because two at once need too much memory.
-4. The AI core and the window tests, side by side. Window tests run one at a time, all in one process.
+4. The AI core and the window tests, side by side. Window tests of one checkout run one at a time, all in one process.
 
-**One screen.** Window tests, measurements and the engine check take a lock that all checkouts on the Mac share. Another one waits up to 20 minutes and says for whom (`SELANCAR_TEST_WAIT` in seconds). macOS gives the lock back when a process is gone, also after a crash.
+**One screen.** Two checkouts may run window tests at the same time. Measurements and the engine check have the Mac for themselves. Another one waits up to 40 minutes and says for whom (`SELANCAR_TEST_WAIT` in seconds). macOS gives the place back when a process is gone, also after a crash.
 
 **You go first.** Builds and tests run at a lower priority than the apps you use, and take half the jobs while another checkout builds (`scripts/gently.sh`). `make bench`, `idle`, `memory` and the app of `make dev` do not.
 
