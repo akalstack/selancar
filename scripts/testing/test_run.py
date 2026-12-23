@@ -30,6 +30,20 @@ class Failures(unittest.TestCase):
         self.assertEqual(lines, ["A.swift:7  no  (300 times)", "A.swift:7  never"])
 
 
+    def test_errors_of_the_compiler_are_found_in_color_and_in_macros(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".log") as log:
+            log.write(
+                "error: SwiftCompile normal arm64 A.swift failed with a nonzero exit code. Command line: swift\n"
+                "/a/B.swift:3:4: \x1b[1;31merror: \x1b[1;39mcannot find 'x'\x1b[0;0m\n"
+                "macro expansion #expect:2:3: error: call can throw\n`- /a/C.swift:9:1: note: expanded code originates here\n"
+            )
+            log.flush()
+            found = run.compiler_errors(log.name)
+        self.assertEqual(found[0], "/a/B.swift:3:4: error: cannot find 'x'")
+        self.assertIn("/a/C.swift:9:1", found[2])
+        self.assertEqual(len(found), 3)
+
+
 class Choosing(unittest.TestCase):
     map = run.Map()
 

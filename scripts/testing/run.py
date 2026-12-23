@@ -363,11 +363,16 @@ def tail(log, lines=25):
 def compiler_errors(log):
     """The errors of Swift and Rust with their place. Without any, the last lines."""
     with open(log, errors="replace") as file:
-        lines = [line.rstrip() for line in file]
+        lines = [re.sub(r"\x1b\[[0-9;]*m", "", line.rstrip()) for line in file]
     found = []
     for index, line in enumerate(lines):
         if re.search(r"\.swift:\d+:\d+: error:", line):
             found.append(line.replace(ROOT + "/", ""))
+        elif re.match(r"macro expansion .*: error:", line):
+            # The place is in the line below.
+            found += [l.lstrip("`- ").replace(ROOT + "/", "") for l in [line, *lines[index + 1 : index + 2]]]
+        elif re.match(r"error: SwiftCompile .* failed with a nonzero exit code", line):
+            continue
         elif re.match(r"(error|Diff)[\[: ]", line):
             found += [line] + [l for l in lines[index + 1 : index + 3] if "-->" in l]
     return list(dict.fromkeys(found))[:20] or tail(log)
