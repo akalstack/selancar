@@ -48,7 +48,7 @@ cd core && cargo test --test it real_claude_code -- --ignored --nocapture
 
 `build-apple.sh` makes two things that are not in git: `core/SelancarAI/SelancarAIFFI.xcframework` and `core/SelancarAI/Sources/SelancarAI/SelancarAI.swift`.
 
-On the Mac where this was built, Rust sits in `/Volumes/Drive/DeveloperData/selancar-rust`, and `git config selancar.rust` points to it. Its `target` and `built` folders hold builds and can be removed at any time. To undo everything, remove that folder and run `git config --unset selancar.rust`.
+On the Mac where this was built, Rust sits in `/Volumes/Drive/DeveloperData/selancar-rust`, and `git config selancar.rust` points to it. Its `built` folder holds finished builds and can be removed at any time. Each checkout builds in its own `core/target`, because Cargo mixes up checkouts that share one. To undo everything, remove that folder and run `git config --unset selancar.rust`.
 
 ## Parts
 

@@ -349,9 +349,13 @@ Files, pictures, text and parts of a page can be added to any chat, in the new t
 The chat reads as an answer first. The steps behind it stay out of the way until someone wants them.
 
 **One status line**
-- Thinking, reading, acting and writing use the same line in the same place. The words change; the line never disappears and comes back.
-- **Its place is fixed, just above the input,** and not in the text. It does not travel with the answer. The live picture of a task sits above it.
-- The logo's two drops circle beside it while AI works, and settle into the S when it is done.
+Changed by the owner on 2026-12-23: it was fixed above the input for a short time, where it lay over the text.
+
+- **Its place is in the chat,** right below the last thing there, in line with the text. Thinking, reading and acting use the same line; only its words change.
+- **While AI works it is words only,** such as "Thinking" or "Reading 3 pages", with a soft light that passes slowly over them. No logo and no spinner beside them.
+- **It is hidden while AI writes.** At the first word it fades out, and the answer begins at the same place, so the line never travels down with the text. If AI goes back to work after some text, it fades in below that text once the work has lasted about half a second, so it does not flicker.
+- **When the answer is complete,** the S fades in below it, in front of the copy button, in the place kept for that row. Only the newest answer has it.
+- **Above the input** there is only what must be reachable: **Needs you**, the buttons for a running task, the messages that wait and the arrow to the newest text. The text fades out completely before it, so nothing lies over words.
 - It says what is really happening, such as "Reading 3 pages". After 10 seconds it also shows the time. No invented percentages.
 
 **Steps**
@@ -377,7 +381,7 @@ The chat reads as an answer first. The steps behind it stay out of the way until
 - **No scrolling by itself.** When the text goes past the bottom, a small arrow button appears. After pressing it, the view keeps up with the newest text, in calm steps of about half a page and never line by line, until the person scrolls.
 - **Steps fold before the answer begins,** and never above a text that is being read. When something above must change its height, the lines in view stay where they are.
 - **A quiet end:** the place for the copy button and other ways on is kept from the start, so they only fade in. The free space stays until the next message.
-- **A question or approval** that is out of view shows as **Needs you** in the status line, and a click goes there. When the person is at the newest text, it comes into view once.
+- **A question or approval** that is out of view shows as **Needs you** above the input, and a click goes there. When the person is at the newest text, it comes into view once.
 
 **Text appearing**
 - New text fades in softly line by line, at an even pace, even when it arrives in bursts. No letter-by-letter typing.
@@ -385,6 +389,31 @@ The chat reads as an answer first. The steps behind it stay out of the way until
 - Only the opacity of new words changes. Lines already shown never move, and unfinished formatting is never shown as raw symbols. Tables and code appear row by row.
 - Text can be selected and copied while it is still being written.
 - With Reduce Motion, text appears without fading. A chat that is out of view does no animation and is up to date when opened.
+
+**How "working" looks**, decided on 2026-12-23. The logo circled in the chat, on its tab, in the list and on the AI button at the same time, which was too much.
+
+- **The logo is Selancar's name, not a loading sign.** It never turns to say that something is loading, and a window shows it once at most. These are all its places:
+  - the new tab page and setup, large, where its short movement stays
+  - below the newest finished answer, small and still
+  - the menu bar, in one color and only while no window is open, as before
+  - what macOS shows itself: the Dock, About, notifications and Selancar's own questions
+- **The sign for working** is a thin blue arc that turns slowly around the symbol that is already there. The symbol itself stays, so a chat still looks like a chat.
+- **One thing moves for each task.** When its chat is in view, only the light on its words moves, and its other signs stand still. Otherwise the nearest one moves: the AI button, or the row while the list is open.
+
+| Place | At work | Otherwise |
+|---|---|---|
+| In the chat | Words with the passing light | A small still S below the newest answer |
+| Tab of a chat | Chat symbol with the arc | Chat symbol |
+| Row in Tasks | Chat symbol with the arc, and the current step | Chat symbol, or a dot for news |
+| AI button | Chat symbol with the arc, and the number of tasks | Chat symbol |
+| The person's tab that AI uses | The site's icon with a small blue pointer at its corner, like the one AI has on the page | The site's icon |
+| Tabs of a task, and a folded group with such a tab | The same small blue pointer | Nothing |
+| Empty tab | – | A plain symbol for a new tab, not the logo |
+| The Demo AI | – | A plain symbol of its own, not the logo |
+| A question that a website asks | – | The site's icon and name, so it does not look like Selancar is asking |
+
+- A page that loads keeps its own sign at the site's icon. The two never show at the same symbol.
+- Work shorter than half a second shows no sign. With Reduce Motion the arc and the light stand still, and the words say it.
 
 ### Cards in the chat
 Decided on 2026-12-23. Some things are easier to see than to read. There are two kinds of cards, and they never mix.
@@ -453,7 +482,7 @@ AI works in its own tabs without getting in the way. The person can watch at any
 
 Chosen by the owner on 2026-12-23. One place for all of AI's work, on the right, the same with tabs in the sidebar, tabs on top and a hidden sidebar.
 
-- **The AI button** at the top right shows what goes on: a plain chat symbol at rest, the two drops circling with the number of running tasks, and **Needs you** when one waits for an answer. A task that is done shows a quiet dot until it was opened.
+- **The AI button** at the top right shows what goes on: a plain chat symbol at rest, an arc around it with the number of running tasks, and **Needs you** when one waits for an answer. A task that is done shows a quiet dot until it was opened.
 - **A click opens the panel.** It shows the chat of the page in view, or the list when a task needs an answer. **All tasks** at its top leads to the list, and one shortcut opens it directly.
 - **The list:** needs an answer first, then working, then done and other past chats, with search. It is the chat history too, so there is only one list. An order made by dragging stays for running tasks.
 - **Open a task:** its chat takes the panel, with the live picture of the page AI is using above the input. The person's own page stays open beside it.
@@ -482,9 +511,9 @@ The website's icon always stays, so tabs are easy to recognise. A small mark sit
 
 | Tab | Mark |
 |---|---|
-| AI is using it | The logo's two drops, circling slowly |
+| AI is using it | A small blue pointer |
 | AI needs an answer | A blue dot, and the AI button says **Needs you** |
-| Paused, the person took over | The two drops, still |
+| Paused, the person took over | The same pointer in grey |
 | AI is done with it | None. It is a normal tab again |
 
 - **In the tab list:** only the person's own tabs carry these marks, when AI uses them. Tabs opened by AI are listed in their task.
@@ -867,11 +896,11 @@ This is the main thing that should make Selancar feel special.
 | Click the address | It can be typed in where it stands, and the list opens below it |
 | Send from the command window or a new tab | The box travels to where the work goes on, see "Where the command goes" |
 | Drag a tab | It follows the pointer exactly and keeps its speed when released |
-| AI is working | The two drops circle beside one status line that changes in place, then settle into the S |
+| AI is working | A soft light passes over one status line below the last text. It fades out when the answer begins there, and the S fades in below the finished answer |
 | AI is answering | The question glides near the top once. Then new lines fade in below it at an even pace, and nothing already on screen moves |
 | Open a group of steps | The list appears at its full height with a short fade, so text does not slide around |
 | Watching the AI | The view glides to the AI's tab and scrolls with it, and stops at once when the person scrolls |
-| A task starts, ends or needs an answer | The AI button changes in place. The number and **Needs you** slide out beside the drops, and nothing else moves |
+| A task starts, ends or needs an answer | The AI button changes in place. The number and **Needs you** slide out beside its symbol, and nothing else moves |
 | Open a task | The list slides aside for its chat, and back again. The live picture is there at once |
 | Open the page from the live picture | The picture grows into the page while the chat becomes the side panel, and the same way back |
 | Peek | The panel grows from the link, and shrinks back to it when closed. **Open as Tab** lets it grow into the page while its tab appears in the list |
@@ -1201,7 +1230,7 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 ### Stage 4H: Tasks on the right, and a softer light theme
 - The AI button that shows running tasks, and the panel with the list and the chats
 - Sent messages and chosen answers that move into the chat
-- An answer that stays in place while it is written, with the status line fixed above the input
+- An answer that stays in place while it is written, with the status line below the last text and hidden while AI writes
 - A task's chat with a live picture that grows into the page, its tabs, dragging a tab to AI and back, and AI's tabs muted from the start
 - The sidebar edge and the address bar in the light theme
 - Switching profiles in the same window, by swipe, shortcut or letter, with the tint, the dot, and opening links and sites in another profile

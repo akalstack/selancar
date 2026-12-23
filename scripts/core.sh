@@ -22,11 +22,13 @@ cd "$(dirname "$0")/.."
 rust="$(git config selancar.rust 2>/dev/null || true)"
 if [ -n "$rust" ] && [ -d "$rust/cargo" ]; then
   export RUSTUP_HOME="$rust/rustup" CARGO_HOME="$rust/cargo" PATH="$rust/cargo/bin:$PATH"
-  export CARGO_TARGET_DIR="$rust/target"
 else
   rust=
   export PATH="$PATH:$HOME/.cargo/bin"
 fi
+# Each checkout builds in its own folder. Cargo looks at the dates of files, not at the checkout they belong to, so with
+# one folder for all it takes the core of another checkout for this one.
+export CARGO_TARGET_DIR="$PWD/core/target"
 
 # The same for tests and for the app. With another value, cargo would build everything again each time.
 export MACOSX_DEPLOYMENT_TARGET=14.0
@@ -64,7 +66,8 @@ finish() {
 
 if [ "${1:-}" = "--resolve" ] && [ -f "$swift" ] && [ -d "$made" ]; then finish; fi
 
-source="$(cat core/Cargo.toml core/Cargo.lock core/uniffi.toml core/scripts/build-apple.sh $(find core/src -type f | LC_ALL=C sort) | shasum -a 256 | cut -c1-24)"
+# "own folder" leaves out what was kept while all checkouts built in one, and may hold the core of another.
+source="$( (echo "own folder"; cat core/Cargo.toml core/Cargo.lock core/uniffi.toml core/scripts/build-apple.sh $(find core/src -type f | LC_ALL=C sort)) | shasum -a 256 | cut -c1-24)"
 if [ -f "$swift" ] && [ -f "$stamp" ]; then
   case "$(cat "$stamp")" in
     "$source universal" | "$source $flavor") finish ;;
