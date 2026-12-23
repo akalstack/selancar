@@ -3,6 +3,7 @@
 #   scripts/core.sh           for Apple silicon and Intel
 #   scripts/core.sh --fast    only this Mac and not optimized, for work on the core itself
 #   scripts/core.sh --check   style, lint and tests of the core instead
+#   scripts/core.sh --test    only its tests, all or those with a name
 #
 # Needs Rust from https://rustup.rs. Rust in another place is found with
 #   git config selancar.rust <folder with rustup/ and cargo/>
@@ -20,6 +21,11 @@ else
 fi
 
 if [ "${1:-}" = "--check" ]; then exec core/scripts/check.sh; fi
+if [ "${1:-}" = "--test" ]; then
+  shift
+  cd core
+  exec cargo test "$@"
+fi
 
 # SELANCAR_CORE=fast does the same as --fast for every make command.
 flavor="${SELANCAR_CORE:-universal}"; [ "${1:-}" = "--fast" ] && flavor=fast

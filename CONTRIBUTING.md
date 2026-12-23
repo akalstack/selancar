@@ -53,13 +53,17 @@ A layer never knows the one above it. `make check` fails when one reaches around
 ## Test it
 
 ```sh
-make test         # unit tests, about a minute
+make test ONLY=RoutineTests   # while you work: only the part you changed
+make core-test ONLY=profiles  # the same for the AI core
+
+make test         # all tests of the app, a few minutes
 make check        # compile, and check that the layers stay apart
 make lint         # code style. make format fixes most of it
 make core-check   # style, lint and tests of the AI core, when you changed core/
 make try-update   # when you touched updates, signing or scripts/build.sh
 ```
 
+- **While you work, run only the tests of the part you change. Run everything once, on the exact code you are about to push,** and again only when something changed since, such as a merge.
 - A fix in `SelancarCore` comes with a test.
 - **Look at it too,** in the light and the dark theme. The app can play steps and take a picture of itself:
   ```sh

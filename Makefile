@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help core core-check dev build test check lint format bench memory idle try-update release demo clean
+.PHONY: help core core-check core-test dev build test check lint format bench memory idle try-update release demo clean
 
 help: ## Show this list
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/^([a-z-]+):.*## (.*)/  make \1|\2/' | column -t -s '|'
@@ -16,8 +16,11 @@ dev: ## Build from source and run (debug)
 build: ## Build build/Selancar.app for Apple silicon and Intel (release)
 	scripts/build.sh
 
-test: core ## Run the unit tests
-	swift test --disable-keychain
+test: ## Run the tests of the app. One part of them: make test ONLY=RoutineTests
+	@scripts/test.sh $(ONLY)
+
+core-test: ## Run the tests of the AI core. One part of them: make core-test ONLY=profiles
+	@scripts/test.sh --core $(ONLY)
 
 check: ## Compile and check that the layers stay apart
 	scripts/check.sh
