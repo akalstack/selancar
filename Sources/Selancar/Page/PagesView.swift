@@ -103,7 +103,8 @@ final class PagesView: NSView {
             var movement = movement
             if !wasHere, case .spring = movement { movement = .none }
             host.arrange(tab: id, page: store.models[id]?.page, frame: frame, rest: frame.size, isHidden: false, movement)
-            host.setPart(ofSplit: true, isActive: id == store.activeID, isMoving: movement.spring != nil)
+            host.setPart(
+                ofSplit: true, isActive: id == store.activeID, isHeld: preview != nil, isMoving: movement.spring != nil)
             if !wasHere, self.isShown { host.fadeIn(over: MotionToken.fade) }
         }
         arrangeDividers(preview == nil ? split : nil, movement)
@@ -164,6 +165,9 @@ final class PagesView: NSView {
     }
 
     // MARK: Finding pages
+
+    /// For tests, rehearsals and measurements.
+    func host(of tab: TabID) -> PageHostView? { hosts.first { !$0.isHidden && $0.pane.tab == tab } }
 
     func tab(at point: CGPoint) -> TabID? { hosts.first { !$0.isHidden && !$0.isHeld && $0.frame.contains(point) }?.pane.tab }
 
@@ -256,29 +260,59 @@ final class DividerView: NSView {
 // MARK: - Handle
 
 /// The small grip at the top of a page in split view: drag it to move the page, click it for a menu.
+///
+/// It shows when the pointer comes near, while a page is held, and for the keyboard and VoiceOver. Until then clicks there
+/// are for the page. Its grip is the mark of the page, see `PageHostView`.
 final class PaneHandle: NSView {
     static let size = CGSize(width: 64, height: 18)
+    static let gripTop: CGFloat = 7.5
+    /// Around it, where a pointer brings it out.
+    static let near = CGSize(width: 180, height: 44)
     private let shell: ShellModel
     private let pane: PaneModel
-    private let chip = SurfaceView(fill: Theme.input, radius: 5)
-    private let grip = SurfaceView(fill: Theme.quiet, radius: 1.5)
+    private let chip = SurfaceView(fill: Theme.input, border: Theme.hairline, radius: 5)
     private var start: CGPoint?
     /// The page that is moved. The place may show another one before the hand lets go.
     private var moved: TabID?
     private var isDragging = false
-    var isActive = false { didSet { grip.fill = isActive ? Theme.accent : Theme.quiet } }
+
+    /// Follows the pointer and takes nothing from the page.
+    final class Surroundings: NSView {
+        fileprivate(set) var isPointerIn = false { didSet { if isPointerIn != oldValue { changed() } } }
+        fileprivate var changed: () -> Void = {}
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            guard trackingAreas.isEmpty else { return }
+            addTrackingArea(
+                NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
+        }
+        override func mouseEntered(with event: NSEvent) { isPointerIn = true }
+        override func mouseExited(with event: NSEvent) { isPointerIn = false }
+    }
+
+    let surroundings = Surroundings()
+    /// Some page or tab is held, and could land beside this one.
+    var isHeldAnywhere = false { didSet { if isHeldAnywhere != oldValue { update() } } }
+    private var isFocused = false { didSet { update() } }
+    private var hasMenu = false { didSet { update() } }
+    private(set) var isShown = false
+    var showsChanged: () -> Void = {}
+    private var leaving: Task<Void, Never>?
 
     init(shell: ShellModel, pane: PaneModel) {
         self.shell = shell
         self.pane = pane
         super.init(frame: CGRect(origin: .zero, size: Self.size))
         wantsLayer = true
-        chip.alphaValue = 0.92
+        surroundings.wantsLayer = true
+        surroundings.setAccessibilityElement(false)
+        surroundings.changed = { [weak self] in self?.update() }
+        chip.alphaValue = 0
+        let width = PaneMark.grip.width + 14
+        chip.frame = CGRect(x: (Self.size.width - width) / 2, y: 3, width: width, height: 12)
         addSubview(chip)
-        addSubview(grip)
-        layOut(isLarge: false, spring: nil)
-        addTrackingArea(
-            NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
         setAccessibilityElement(true)
         setAccessibilityEnabled(true)
         setAccessibilityRole(.popUpButton)
@@ -286,25 +320,56 @@ final class PaneHandle: NSView {
 
     required init?(coder: NSCoder) { fatalError("Not used") }
 
+    /// Comes at once, and leaves softly a moment after the last reason for it is gone.
+    private func update() {
+        let isWanted =
+            surroundings.isPointerIn || isHeldAnywhere || isFocused || hasMenu || isDragging
+            || NSWorkspace.shared.isVoiceOverEnabled
+        leaving?.cancel()
+        if isWanted { return show(true) }
+        guard isShown else { return }
+        leaving = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(350))
+            if !Task.isCancelled { self?.show(false) }
+        }
+    }
+
+    private func show(_ isShown: Bool) {
+        guard isShown != self.isShown else { return }
+        self.isShown = isShown
+        chip.fade(to: isShown ? 0.94 : 0, over: MotionToken.fade)
+        window?.invalidateCursorRects(for: self)
+        showsChanged()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        update()
+    }
+
     override var isFlipped: Bool { true }
-    override func hitTest(_ point: NSPoint) -> NSView? { !isHidden && frame.contains(point) ? self : nil }
+    override func hitTest(_ point: NSPoint) -> NSView? { isShown && !isHidden && frame.contains(point) ? self : nil }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { false }
     override var mouseDownCanMoveWindow: Bool { false }
-    override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
+    override func resetCursorRects() { if isShown { addCursorRect(bounds, cursor: .openHand) } }
+
+    // MARK: Keyboard
+
+    override var acceptsFirstResponder: Bool { NSApp.isFullKeyboardAccessEnabled && !isHidden }
+    override var canBecomeKeyView: Bool { acceptsFirstResponder }
+    override func becomeFirstResponder() -> Bool { isFocused = true; return true }
+    override func resignFirstResponder() -> Bool { isFocused = false; return true }
+    override func setAccessibilityFocused(_ isFocused: Bool) { self.isFocused = isFocused }
+    override var focusRingMaskBounds: NSRect { chip.frame }
+    override func drawFocusRingMask() { NSBezierPath(roundedRect: chip.frame, xRadius: 5, yRadius: 5).fill() }
+    override func keyDown(with event: NSEvent) {
+        if event.charactersIgnoringModifiers == " " || event.keyCode == 36 { showMenu() } else { super.keyDown(with: event) }
+    }
 
     override func accessibilityLabel() -> String? {
         "Move page: \(pane.tab.flatMap { shell.store.tabs[$0]?.displayTitle } ?? "")"
     }
     override func accessibilityPerformPress() -> Bool { showMenu(); return true }
-
-    private func layOut(isLarge: Bool, spring: LayerSpring?) {
-        let width: CGFloat = isLarge ? 34 : 26
-        chip.move(to: CGRect(x: (Self.size.width - width - 10) / 2, y: 4, width: width + 10, height: 10), with: spring)
-        grip.move(to: CGRect(x: (Self.size.width - width) / 2, y: 7.5, width: width, height: 3), with: spring)
-    }
-
-    override func mouseEntered(with event: NSEvent) { layOut(isLarge: true, spring: shell.motion.layerSpring(.toggle)) }
-    override func mouseExited(with event: NSEvent) { layOut(isLarge: false, spring: shell.motion.layerSpring(.toggle)) }
 
     override func mouseDown(with event: NSEvent) {
         start = event.locationInWindow
@@ -326,11 +391,21 @@ final class PaneHandle: NSView {
         defer { start = nil }
         if isDragging { shell.stage?.letGo(drops: true) } else if start != nil { showMenu() }
         isDragging = false
+        // While a button is down nobody says that the pointer left.
+        surroundings.isPointerIn = surroundings.convert(surroundings.bounds, to: nil).contains(event.locationInWindow)
+        update()
     }
 
     override func menu(for event: NSEvent) -> NSMenu? { makeMenu() }
 
-    private func showMenu() { makeMenu().popUp(positioning: nil, at: CGPoint(x: 8, y: Self.size.height + 4), in: self) }
+    private func showMenu() {
+        hasMenu = true
+        makeMenu().popUp(positioning: nil, at: CGPoint(x: 8, y: Self.size.height + 4), in: self)
+        hasMenu = false
+    }
+
+    /// For tests and rehearsals, which have no pointer.
+    func pretendPointer(isNear: Bool) { surroundings.isPointerIn = isNear }
 
     private func makeMenu() -> NSMenu {
         let menu = NSMenu()

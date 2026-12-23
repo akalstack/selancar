@@ -657,7 +657,8 @@ private struct TabCell: View {
             // Pages side by side show their icons, and their names where there is room for them.
             let showsTitle = !isPinned && size.width > 72
             HStack(spacing: isPart ? 6 : 8) {
-                icon.overlay(alignment: .bottomTrailing) {
+                // Of the pages side by side, the active one stands out.
+                icon.opacity(isPart && !isActive ? Theme.presence(0.6) : 1).overlay(alignment: .bottomTrailing) {
                     if let mark, showsPage || mark != .working {
                         AgentMarkView(mark: mark)
                             .padding(1.5).background(Circle().fill(isActive ? Theme.surface : Theme.panel))

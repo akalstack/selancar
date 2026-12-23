@@ -128,8 +128,9 @@ Several tabs side by side in one window, such as a document beside a video, or s
   - Every drag also has a menu item and a shortcut, for people who do not use a mouse.
 - **Two to four pages:** two or three in a row, or four in a grid. If the window is too narrow, Selancar says so instead of making pages unusably small.
 - **Resize:** drag the line between pages. Double-click it to make them equal.
-- **One is active:** a thin blue line shows which page the address bar, the keyboard and AI chat follow. Clicking a page makes it active.
-- **In the tab list:** the pages sit together as one item with their icons, and can be saved, pinned or put in a group like any tab.
+- **One is active:** a short blue line at the middle of its top edge shows which page the address bar, the keyboard and AI chat follow. Clicking a page makes it active, and the line then runs over the whole edge once and draws back. The other pages have no mark. Increase Contrast keeps the full line. AI's own line goes around the page, so the two never look alike.
+- **The handle** comes when the pointer is near the top middle of a page, while something is held, and for the keyboard and VoiceOver. On the active page it is the short line that grows, not a second thing. Until it shows, a click there is for the page.
+- **In the tab list:** the pages sit together as one item with their icons, the active one stronger than the others, and can be saved, pinned or put in a group like any tab.
 - **Leave it:** drag a page out, or close it, and the others glide to fill the space. **Separate** turns them back into normal tabs.
 - **Remembered:** the layout returns after a restart. A split sleeps only when none of its pages is in view.
 - **With AI:** it can put pages side by side when asked, and pages in view can be shared with the chat in one step.

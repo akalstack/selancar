@@ -85,7 +85,10 @@ extension AppTests {
 
         /// Straight to the handle below the first press: a window that is not in front keeps the first click for itself.
         private func drag(from start: CGPoint, through points: [CGPoint], meanwhile check: () -> Void = {}) throws {
-            let view = try #require(stage.hitTest(stage.superview!.convert(inWindow(start), from: nil)) as? PaneHandle)
+            let host = try #require(stage.pages.tab(at: start).flatMap { stage.pages.host(of: $0) })
+            func handle() -> PaneHandle? { stage.hitTest(stage.superview!.convert(inWindow(start), from: nil)) as? PaneHandle }
+            host.handle.pretendPointer(isNear: true)
+            let view = try #require(handle())
             view.mouseDown(with: event(.leftMouseDown, start))
             for point in points {
                 view.mouseDragged(with: event(.leftMouseDragged, point))
@@ -119,6 +122,59 @@ extension AppTests {
             // Over the tab list: it leaves the split view.
             try drag(from: CGPoint(x: second.midX, y: second.minY + 8), through: [second.center, CGPoint(x: 100, y: 300)])
             #expect(!shell.isInSplit && ids.allSatisfy { store.tabs[$0] != nil })
+        }
+
+        @Test func `at rest only the active page has a mark, and the handle comes with the pointer`() async throws {
+            let ids = open(3)
+            shell.openSideBySide(ids, from: .keyboard)
+            store.select(ids[0], from: .keyboard)
+            await window.rest()
+            let hosts = try ids.map { try #require(stage.pages.host(of: $0)) }
+            let rest = CGRect(origin: CGPoint(x: (hosts[0].frame.width - 28) / 2, y: 0), size: CGSize(width: 28, height: 3))
+            #expect(hosts.map(\.shownMark) == [rest, nil, nil])
+            for host in hosts {
+                let top = stage.convert(CGPoint(x: host.bounds.midX, y: 8), from: host)
+                func hit() -> NSView? { stage.hitTest(stage.superview!.convert(inWindow(top), from: nil)) }
+                #expect(!(hit() is PaneHandle), "before it shows, a click is for the page")
+                host.handle.pretendPointer(isNear: true)
+                #expect(hit() === host.handle)
+                #expect(host.shownMark?.width == PaneMark.grip.width && host.shownMark?.minY == PaneHandle.gripTop)
+                host.handle.pretendPointer(isNear: false)
+                #expect(host.handle.isShown, "it does not leave at once")
+                try await until("the handle to leave") { !host.handle.isShown }
+            }
+            #expect(hosts.map(\.shownMark) == [rest, nil, nil])
+        }
+
+        @Test func `the line runs over the edge once when another page becomes active`() async throws {
+            shell.motion.override(.full)
+            let ids = open(2)
+            shell.openSideBySide(ids, from: .keyboard)
+            store.select(ids[0], from: .keyboard)
+            await window.rest()
+            let hosts = try ids.map { try #require(stage.pages.host(of: $0)) }
+            #expect(hosts.map(\.isMarkRunning) == [false, false])
+            store.select(ids[1], from: .keyboard)
+            #expect(!hosts[0].isMarkRunning && hosts[1].isMarkRunning)
+            var widest: CGFloat = 0
+            while hosts[1].isMarkRunning {
+                let mark = hosts[1].markOnScreen
+                widest = max(widest, mark.width)
+                #expect(abs(mark.midX - hosts[1].frame.width / 2) < 1, "from the middle to both sides")
+                try await Task.sleep(for: .milliseconds(8))
+            }
+            #expect(widest > hosts[1].frame.width * 0.9)
+            await window.rest()
+            #expect(!hosts[1].isMarkRunning && hosts[0].shownMark == nil && hosts[1].shownMark?.width == 28)
+
+            shell.motion.override(.reduced)
+            store.select(ids[0], from: .keyboard)
+            #expect(!hosts[0].isMarkRunning && hosts[0].shownMark?.width == 28)
+
+            defer { DisplayNeeds.shared.ask(for: []) }
+            DisplayNeeds.shared.ask(for: [.contrast])
+            try await until("the full line") { hosts[0].shownMark?.width == hosts[0].frame.width }
+            #expect(hosts[1].shownMark == nil)
         }
 
         @Test func `a link held at the side of a page opens beside it, and in the middle it is left to the page`() {
