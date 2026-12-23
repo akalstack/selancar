@@ -90,6 +90,8 @@ pub struct Running {
     /// A line that is not complete yet, so giving up on it loses nothing.
     part: Vec<u8>,
     last_errors: Arc<Mutex<VecDeque<String>>>,
+    /// Reads them until there are no more.
+    errors: Option<tokio::task::JoinHandle<()>>,
 }
 
 pub fn start(program: &Path, args: &[String], env: &[(String, String)], folder: &Path) -> Result<Running, Problem> {
@@ -102,7 +104,7 @@ pub fn start(program: &Path, args: &[String], env: &[(String, String)], folder: 
     let mut child = command.spawn().map_err(|_| Problem::new(ProblemKind::NotInstalled, format!("{name} could not be started.")))?;
     let guard = child.id().and_then(guard);
     let last_errors = Arc::new(Mutex::new(VecDeque::new()));
-    if let Some(stderr) = child.stderr.take() {
+    let errors = child.stderr.take().map(|stderr| {
         let keep = last_errors.clone();
         tokio::spawn(async move {
             let mut lines = BufReader::new(stderr).lines();
@@ -113,8 +115,8 @@ pub fn start(program: &Path, args: &[String], env: &[(String, String)], folder: 
                     keep.pop_front();
                 }
             }
-        });
-    }
+        })
+    });
     Ok(Running {
         pid: child.id().unwrap_or(0),
         stdin: child.stdin.take(),
@@ -123,6 +125,7 @@ pub fn start(program: &Path, args: &[String], env: &[(String, String)], folder: 
         child,
         _guard: guard,
         last_errors,
+        errors,
     })
 }
 
@@ -156,8 +159,9 @@ impl Running {
     /// The next line it writes. Safe to give up on and call again.
     pub async fn line(&mut self) -> Result<String, Problem> {
         loop {
-            let Ok(new) = self.output.fill_buf().await else { return Err(self.ended()) };
+            let new = self.output.fill_buf().await.unwrap_or_default();
             if new.is_empty() {
+                self.hear_last_words().await;
                 return Err(self.ended());
             }
             let end = new.iter().position(|b| *b == b'\n');
@@ -171,6 +175,13 @@ impl Running {
                 let line = String::from_utf8_lossy(&std::mem::take(&mut self.part)).into_owned();
                 return Ok(line.trim_end_matches('\r').to_owned());
             }
+        }
+    }
+
+    /// Its last error comes on another way and may arrive a moment later. Something it started may keep that way open.
+    async fn hear_last_words(&mut self) {
+        if let Some(errors) = self.errors.as_mut().filter(|e| !e.is_finished()) {
+            let _ = tokio::time::timeout(Duration::from_millis(500), errors).await;
         }
     }
 
