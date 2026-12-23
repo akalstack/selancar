@@ -232,6 +232,10 @@ struct TabMenu: View {
             }
             Divider()
         }
+        if hasPages, shell.windows?.hasSeveralProfiles == true, !shell.space.isPrivate {
+            ProfileMenu(shell: shell, urls: ids.compactMap { store.tabs[$0]?.url })
+            Divider()
+        }
         if hasPages {
             Button(isOne ? "Bookmark Page" : "Bookmark \(ids.count) Pages") { shell.bookmark(ids) }
             if ids.contains(where: shell.canSleep) {

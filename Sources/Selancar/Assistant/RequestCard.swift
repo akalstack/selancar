@@ -5,6 +5,8 @@ import SwiftUI
 struct CardActions {
     /// One of the options, or the person's own words.
     var answer: (String) -> Void = { _ in }
+    /// An answer to AI's question leaves the card and becomes a message, from this place in the chat.
+    var leaves: (String, CGRect) -> Void = { _, _ in }
     /// Whether the person did what the card asks for.
     var turnDone: (Bool) -> Void = { _ in }
     /// - Returns: Why it did not work.
@@ -13,15 +15,23 @@ struct CardActions {
     var showTab: () -> Void = {}
 }
 
+struct CardLanding {
+    let flights: Flights
+    let key: FlightKey
+}
+
 /// The task waits for the person. What Selancar itself asks has a frame and a mark that nothing else in a chat has, and
 /// what AI asks looks different, so words of a page or of an AI cannot pass for a permission.
 struct RequestCard: View {
     let request: ChatRequest
     let actions: CardActions
+    /// Where an answer lands. Nil without a chat around the card.
+    var landing: CardLanding?
 
-    init(request: ChatRequest, actions: CardActions) {
+    init(request: ChatRequest, actions: CardActions, landing: CardLanding? = nil) {
         self.request = request
         self.actions = actions
+        self.landing = landing
     }
 
     init(request: ChatRequest, answer: @escaping (String) -> Void) {
@@ -30,7 +40,7 @@ struct RequestCard: View {
 
     var body: some View {
         if request.kind.isOfAI {
-            AskCard(request: request, answer: actions.answer)
+            AskCard(request: request, actions: actions, landing: landing)
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 Label("Selancar asks", systemImage: "checkmark.shield.fill").font(.system(size: 12, weight: .semibold))
@@ -128,68 +138,85 @@ private struct CardNote: View {
 /// A question of the AI. What the person answers moves out of the card and stays as what they said.
 private struct AskCard: View {
     let request: ChatRequest
-    let answer: (String) -> Void
+    let actions: CardActions
+    let landing: CardLanding?
     @State private var chosen: Set<String> = []
     @State private var own = ""
     /// It is on its way, and nobody answers twice.
     @State private var isSent = false
     @State private var isHovering: String?
-    @Namespace private var movement
-    @Environment(MotionSettings.self) private var motion
+    /// Of the options, in the chat. Its own words have the name "".
+    @State private var places: [String: CGRect] = [:]
 
     private var many: Bool { request.kind == .questions }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let said = request.answer { answered(said) } else { open }
+        VStack(alignment: .trailing, spacing: TurnLayout.spacing) {
+            // The question stays where it was.
+            card(isOpen: request.answer == nil)
+                .overlay(alignment: .top) {
+                    // Only when somebody saw it asked: the rest of the card fades, and nothing below moves.
+                    if let said = request.answer, !places.isEmpty {
+                        card(isOpen: true, without: said).fixedSize(horizontal: false, vertical: true).modifier(FadesOut())
+                    }
+                }
+            if let said = request.answer { answered(said) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(motion.effects == .reduced ? motion.fade : motion.morph(.entry), value: request.answer)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("AI asks: \(request.text)")
     }
 
-    private func answered(_ said: String) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(request.text).font(.system(size: 14)).foregroundStyle(Theme.ink).textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true).moves("question", in: movement, motion)
-            Text(said).font(.system(size: 14)).foregroundStyle(Theme.ink).textSelection(.enabled)
-                .padding(.horizontal, 14).padding(.vertical, 9)
-                .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Theme.bubble))
-                .moves("answer", in: movement, motion)
-                .accessibilityLabel("You answered: \(said)")
-                .padding(.leading, 40).frame(maxWidth: .infinity, alignment: .trailing)
+    @ViewBuilder private func answered(_ said: String) -> some View {
+        let bubble = BubbleText(text: said).textSelection(.enabled).accessibilityLabel("You answered: \(said)")
+        if let landing {
+            bubble.landing(landing.key, said, landing.flights).padding(.leading, BubbleText.room)
+        } else {
+            bubble.padding(.leading, BubbleText.room)
         }
     }
 
-    private var open: some View {
+    /// - Parameter said: On its way out of the card already, together with the question, which stays.
+    private func card(isOpen: Bool, without said: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("AI asks", systemImage: "bubble.left").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
-                .accessibilityHidden(true)
-            Text(request.text).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink)
-                .fixedSize(horizontal: false, vertical: true).moves("question", in: movement, motion)
-            if !request.options.isEmpty {
-                VStack(spacing: 4) { ForEach(request.options, id: \.self) { option($0) } }
+            Group {
+                Label("AI asks", systemImage: "bubble.left").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
+                    .accessibilityHidden(true)
+                Text(request.text).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: 8) {
-                PromptField(
-                    "Your answer", text: $own, prompt: request.options.isEmpty ? "Your answer" : "Something else", axis: .vertical
-                )
-                .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1...6).onSubmit(send)
-                .accessibilityLabel("Your answer")
-                .padding(.horizontal, 10).padding(.vertical, 7)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.input).strokeBorder(Theme.hairline))
-                if many || !own.trimmed.isEmpty {
-                    ChoiceButton(title: "Send", isMain: true, action: send).disabled(words.isEmpty)
-                        .opacity(words.isEmpty ? 0.5 : 1)
+            .opacity(said == nil ? 1 : 0)
+            if isOpen {
+                if !request.options.isEmpty {
+                    VStack(spacing: 4) { ForEach(request.options, id: \.self) { option($0).opacity($0 == said ? 0 : 1) } }
                 }
+                ownWords
             }
-            .moves(own.trimmed.isEmpty && !many ? nil : "answer", in: movement, motion)
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.field))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(isOpen ? Theme.field : .clear))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(isOpen ? .clear : Theme.hairline))
         .disabled(isSent)
+    }
+
+    private var ownWords: some View {
+        HStack(spacing: 8) {
+            PromptField(
+                "Your answer", text: $own, prompt: request.options.isEmpty ? "Your answer" : "Something else", axis: .vertical
+            )
+            .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1...6).onSubmit(send)
+            .accessibilityLabel("Your answer")
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.input).strokeBorder(Theme.hairline)
+            )
+            .modifier(Placed(name: "", places: $places))
+            if many || !own.trimmed.isEmpty {
+                ChoiceButton(title: "Send", isMain: true, action: send).disabled(words.isEmpty)
+                    .opacity(words.isEmpty ? 0.5 : 1)
+            }
+        }
     }
 
     private func option(_ title: String) -> some View {
@@ -199,8 +226,7 @@ private struct AskCard: View {
                 if isChosen { chosen.remove(title) } else { chosen.insert(title) }
             } else {
                 chosen = [title]
-                isSent = true
-                answer(title)
+                leave(title, from: title)
             }
         } label: {
             HStack(alignment: .firstTextBaseline, spacing: 9) {
@@ -208,11 +234,11 @@ private struct AskCard: View {
                     Image(systemName: isChosen ? "checkmark.square.fill" : "square").font(.system(size: 13))
                         .foregroundStyle(isChosen ? Theme.accent : Theme.quiet)
                 }
-                Text(title).font(.system(size: 13)).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
+                Text(title).font(.system(size: 14)).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 11).padding(.vertical, 8)
+            .padding(.horizontal, 12).padding(.vertical, 8)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous).fill(
                     isChosen ? Theme.bubble : isHovering == title ? Theme.hover : Theme.input)
@@ -221,7 +247,7 @@ private struct AskCard: View {
         }
         .buttonStyle(PressStyle(scale: 0.99))
         .onHover { isHovering = $0 ? title : nil }
-        .moves(isChosen && !many ? "answer" : nil, in: movement, motion)
+        .modifier(Placed(name: title, places: $places))
         .accessibilityAddTraits(isChosen ? .isSelected : [])
         .accessibilityHint(request.text)
     }
@@ -234,16 +260,27 @@ private struct AskCard: View {
     private func send() {
         let words = words
         guard !words.isEmpty, !isSent else { return }
+        leave(words, from: "")
+    }
+
+    private func leave(_ words: String, from place: String) {
         isSent = true
-        answer(words)
+        actions.leaves(words, places[place] ?? .zero)
+        actions.answer(words)
     }
 }
 
-extension View {
-    /// Goes to the place of the same name in the next look of the card. With Reduce Motion it only fades.
-    @ViewBuilder
-    fileprivate func moves(_ name: String?, in space: Namespace.ID, _ motion: MotionSettings) -> some View {
-        if let name, motion.effects != .reduced { matchedGeometryEffect(id: name, in: space, anchor: .trailing) } else { self }
+/// Remembers where something is in the chat.
+private struct Placed: ViewModifier {
+    let name: String
+    @Binding var places: [String: CGRect]
+
+    func body(content: Content) -> some View {
+        content.onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .named("chat"))
+        } action: {
+            places[name] = $0
+        }
     }
 }
 

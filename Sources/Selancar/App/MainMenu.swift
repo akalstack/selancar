@@ -57,9 +57,13 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             for name in [BrowserCommand.newTab, .newWindow, .newPrivateWindow] { command(name, in: menu) }
             if let center, center.hasSeveralProfiles {
                 let profiles = NSMenu(title: "Profiles")
-                for profile in center.profiles.all {
-                    item(profile.displayName, "", in: profiles) { $0.windows?.show(profile.id) }.state =
-                        !shell.space.isPrivate && profile.id == shell.space.profile.id ? .on : .off
+                for (index, profile) in center.profiles.all.enumerated() {
+                    let entry =
+                        BrowserCommand.profiles.indices.contains(index)
+                        ? command(BrowserCommand.profiles[index], in: profiles)
+                        : item(profile.displayName, "", in: profiles) { $0.windows?.show(profile.id, from: .pointer) }
+                    entry.title = profile.displayName
+                    entry.state = !shell.space.isPrivate && profile.id == shell.space.profile.id ? .on : .off
                 }
                 menu.addItem(withTitle: "Switch Profile", action: nil, keyEquivalent: "").submenu = profiles
             }
@@ -181,12 +185,14 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
     }
 
     /// The keys are the ones the person chose.
-    private func command(_ command: BrowserCommand, _ title: String? = nil, in menu: NSMenu) {
+    @discardableResult
+    private func command(_ command: BrowserCommand, _ title: String? = nil, in menu: NSMenu) -> NSMenuItem {
         let shortcut = shell.look.shortcuts[command]
-        item(title ?? command.title, shortcut?.menuKey ?? "", shortcut?.menuModifiers ?? [], in: menu) {
+        let item = item(title ?? command.title, shortcut?.menuKey ?? "", shortcut?.menuModifiers ?? [], in: menu) {
             $0.perform(command, from: .keyboard)
         }
-        .representedObject = command.rawValue
+        item.representedObject = command.rawValue
+        return item
     }
 
     @objc private func choose(_ item: NSMenuItem) {

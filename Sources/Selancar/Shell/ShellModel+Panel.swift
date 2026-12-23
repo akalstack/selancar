@@ -134,7 +134,8 @@ extension ShellModel {
         picker.close()
         beneathList = panel
         taskSearch.query = ""
-        taskSearch.selection = nil
+        // The task that was open is marked, and the arrow keys begin there.
+        taskSearch.selection = hasPanel ? chatID : nil
         panel = .list
         stage?.arrange(motion.layerSpring(.slide, from: origin))
         stage?.focusTasks()
@@ -151,13 +152,23 @@ extension ShellModel {
 
     // MARK: A task
 
-    /// Its chat comes into the panel. The page beside it stays.
+    /// Its chat comes into the panel, always. The page of the person stays beside it, and so does a page of the task itself.
+    /// A page of another task gives way.
     func openTask(_ id: ChatID, from origin: ActionOrigin) {
         guard let chats, chats.models[id] != nil, view == .page else { return }
-        if chatID == id, isAssistantOpen { return stage?.focusInput(selectingAll: false) ?? () }
         picker.close()
-        panel = .task(id)
-        settlePanel()
+        if chatID == id, isAssistantOpen { return stage?.focusInput(selectingAll: false) ?? () }
+        if isShowingTask, store.activeID.flatMap({ chats.owners[$0] }) != id {
+            let its = chats.page(ofTask: id).flatMap { store.tabs[$0] == nil ? nil : $0 }
+            guard let next = its ?? store.tabs.lastOwn else { return openInFull(id, from: origin) }
+            panel = .task(id)
+            arrival = motion.layerSpring(.slide, from: origin)
+            store.select(next, from: origin)
+            arrival = nil
+        } else {
+            panel = .task(id)
+            settlePanel()
+        }
         if panel == .page { tab?.isPanelOpen = true }
         chats.core?.open(id)
         if let input { chats.returnUnsent(of: id, to: input) }
@@ -173,12 +184,87 @@ extension ShellModel {
         if shell !== self { (shell.stage as? NSView)?.window?.makeKeyAndOrderFront(nil) }
     }
 
-    /// In a tab of its own, as wide as the window.
     func openInFull(from origin: ActionOrigin) {
-        guard let id = chatID, view == .page else { return }
-        panel = .page
-        store.openNewTab(from: origin)
-        openChat(id, from: origin)
+        if let id = chatID, view == .page { openInFull(id, from: origin) }
+    }
+
+    /// As wide as the window: in the tab that has it so already, in the full chat or new tab in view, or in a new one.
+    func openInFull(_ id: ChatID, from origin: ActionOrigin) {
+        guard let chats, chats.models[id] != nil else { return }
+        picker.close()
+        if isListOpen || view == .page { panel = .page }
+        // Another window may have it.
+        for shell in [self] + profile.visible.filter({ $0 !== self }) {
+            guard let tab = shell.fullTab(of: id) else { continue }
+            shell.store.models[tab]?.place.show(.chat)
+            if shell.store.activeID != tab { shell.store.select(tab, from: origin) }
+            if let input = shell.input { shell.bringTyped(for: id, to: input) }
+            shell.stage?.arrange(motion.layerSpring(.slide, from: origin))
+            shell.stage?.focusInput(selectingAll: false)
+            if shell !== self { (shell.stage as? NSView)?.window?.makeKeyAndOrderFront(nil) }
+            return
+        }
+        if view == .page { store.openNewTab(from: origin) }
+        guard let tab else { return }
+        if view == .chat, let old = chats.owners[tab.id] { keepTyped(in: tab.input, for: old) }
+        chats.attach(tab.id, to: id)
+        chats.core?.open(id)
+        tab.input.clear()
+        bringTyped(for: id, to: tab.input)
+        chats.returnUnsent(of: id, to: tab.input)
+        if view == .start { beginChat(in: tab) } else { stage?.arrange(motion.layerSpring(.slide, from: origin)) }
+        stage?.focusInput(selectingAll: false)
+    }
+
+    /// The person's tab that is this chat, and not a page with the chat beside it.
+    private func fullTab(of id: ChatID) -> TabID? {
+        store.tabs.tabs.first { tab in
+            guard tab.task == nil, chats?.owners[tab.id] == id, let place = store.models[tab.id]?.place else { return false }
+            return place.view == .chat || place.isFromChat
+        }?.id
+    }
+
+    // MARK: What is typed for a task
+
+    /// One chat has one input. What was typed goes along to where the chat is next.
+    private func bringTyped(for task: ChatID, to input: InputModel) {
+        guard let old = taskInputs.removeValue(forKey: task), input !== old, input.text.isEmpty, input.drafts.isEmpty else {
+            return
+        }
+        input.text = old.text
+        input.drafts = old.drafts
+        input.sharedTabs = old.sharedTabs
+    }
+
+    /// The tab shows another chat from now on.
+    private func keepTyped(in input: InputModel, for task: ChatID) {
+        guard !input.text.isEmpty || !input.drafts.isEmpty else { return }
+        let kept = self.input(of: task)
+        kept.text = input.text
+        kept.drafts = input.drafts
+        kept.sharedTabs = input.sharedTabs
+    }
+
+    // MARK: Its page
+
+    /// From a full chat to its own page, or to the one AI has for it, with the chat beside it.
+    var fullChatPage: PageModel? {
+        guard view == .chat else { return nil }
+        return store.activePage ?? chatID.flatMap { chats?.page(ofTask: $0) }.flatMap { profile.model($0)?.page }
+    }
+
+    func showPageOfFullChat(from origin: ActionOrigin) {
+        guard view == .chat else { return }
+        if tab?.page != nil { return showPage(from: origin) }
+        if let page = chatID.flatMap({ chats?.page(ofTask: $0) }) { showPage(ofTask: page, from: origin) }
+    }
+
+    /// Its tab was closed meanwhile.
+    func reopenPage(of task: ChatID, from origin: ActionOrigin) {
+        guard let chats, let url = chats.closedPage(of: task) else { return }
+        let tab = store.open(url, activate: false, task: chats.task(of: task), from: origin)
+        chats.attach(tab, to: task)
+        showPage(ofTask: tab, from: origin)
     }
 
     var canShowFullChat: Bool { chat != nil && view == .page && (panel != .page || isShowingTask || !isInSplit) }
@@ -201,12 +287,7 @@ extension ShellModel {
         if isShowingTask {
             if let owner, arrives || panel != .list { panel = .task(owner) }
         } else if case .task(let task) = panel, owner == task, view == .page {
-            // One chat has one input. What was typed goes along.
-            if let old = taskInputs.removeValue(forKey: task), let tab, tab.input.text.isEmpty, tab.input.drafts.isEmpty {
-                tab.input.text = old.text
-                tab.input.drafts = old.drafts
-                tab.input.sharedTabs = old.sharedTabs
-            }
+            if let tab { bringTyped(for: task, to: tab.input) }
             panel = .page
             tab?.isPanelOpen = true
         }
@@ -215,6 +296,7 @@ extension ShellModel {
     /// The chat was deleted.
     func chatIsGone(_ id: ChatID) {
         taskInputs[id] = nil
+        forgetReading(of: id)
         if beneathList == .task(id) { beneathList = .page }
         guard panel == .task(id) else { return }
         beneathList = .page
@@ -227,6 +309,7 @@ extension ShellModel {
         panel = .page
         beneathList = .page
         taskInputs = [:]
+        forgetReading(of: nil)
         listInput.clear()
         taskSearch.query = ""
     }

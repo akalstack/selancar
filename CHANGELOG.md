@@ -36,6 +36,14 @@ Stage 4H: your pages on the left, AI on the right.
 - Pages AI opens are listed in their task, and no longer among your tabs. **Keep as Tab** or dragging one there makes it yours. Pages from before move into their task
 - Drag a tab onto a task to let AI read it. Every drag also has a menu item and a way with the keyboard
 - The AI panel can be made wider and narrower, and in a narrow window it lies over the page
+- A click on a task always opens its chat, wherever you are. **Open in Full** is in its menu, and a page that was closed can be opened again from there
+- What you send leaves the input and becomes your bubble in the chat, and so does an answer you choose on a card. The input is free at once
+- An answer stays where it is while AI writes it. Your question moves near the top once, the text grows below it line by line, and what AI does now is shown at a fixed place above the input
+- Tabs AI opens make no sound until you turn it on, keep the tab or work in it. For now not yet in the version with Chromium
+- A softer light theme: the sidebar has a gentle shadow instead of a hard line, and the address bar is calmer
+- Profiles switch in the same window: with the letter, Control-1 to Control-9, or two fingers sideways on the sidebar. Everything is as you left it, and tasks go on. A dot on the letter says when one of them needs you
+- The sidebar has a touch of the color of its profile. It can be turned off in Settings
+- **Open Link in Work** opens a link or a tab in another profile, and **Always open this site in Work** does it by itself for the addresses you open
 
 Stage 4L: passwords and extensions, in the version with Chromium.
 

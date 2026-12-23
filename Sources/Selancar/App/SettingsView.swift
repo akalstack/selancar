@@ -197,6 +197,7 @@ private struct ShortcutSettings: View {
     private func commands(_ section: BrowserCommand.Section) -> [BrowserCommand] {
         BrowserCommand.allCases.filter {
             $0.section == section && $0.feature.map(shell.ai.isOn) ?? true
+                && ($0.profileNumber == nil || shell.windows?.hasSeveralProfiles == true)
         }
     }
 

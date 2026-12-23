@@ -21,7 +21,7 @@ extension ShellModel {
         sources.pages = space.library.recent
         sources.page = store.activePage?.url
         sources.profiles = windows?.otherProfiles(than: space) ?? []
-        sources.commands = BrowserCommand.allCases.filter { $0 != .openCommands && isAvailable($0) }
+        sources.commands = BrowserCommand.allCases.filter { $0 != .openCommands && $0.profileNumber == nil && isAvailable($0) }
         sources.groups = store.tabs.groups.filter { $0.id != store.tabs.active?.groupID }
         sources.settings = SettingsPlace.allCases.filter { $0 != .ai || !ai.features.isAllOff }
         let own = chat?.id

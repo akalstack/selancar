@@ -25,6 +25,8 @@ public struct Profile: Identifiable, Equatable, Sendable, Codable {
 /// There is always one.
 public struct ProfileList: Equatable, Sendable, Codable {
     public private(set) var all: [Profile]
+    /// Sites that always open in one profile, by their name.
+    public private(set) var sites: [String: Profile.ID] = [:]
 
     public init() { all = [Profile(name: "Personal", color: .blue)] }
 
@@ -52,12 +54,40 @@ public struct ProfileList: Equatable, Sendable, Codable {
     public mutating func remove(_ id: Profile.ID) -> Bool {
         guard all.count > 1, let index = all.firstIndex(where: { $0.id == id }) else { return false }
         all.remove(at: index)
+        sites = sites.filter { $0.value != id }
         return true
+    }
+
+    // MARK: Sites that belong to one
+
+    /// The name a rule is about. Nil for what is no website.
+    public static func site(of url: URL) -> String? {
+        ["http", "https"].contains(url.scheme) && url.host() != nil ? url.siteName : nil
+    }
+
+    /// - Parameter id: Nil lets the site open wherever the person is.
+    public mutating func setHome(of site: String, _ id: Profile.ID?) { sites[site] = id.flatMap { self[$0] == nil ? nil : $0 } }
+
+    /// The profile an address the person opens belongs to, when that is another one.
+    /// - Parameter page: The page the link is on. Who stays on a site stays in the profile.
+    public func home(of url: URL, in id: Profile.ID, from page: URL? = nil) -> Profile? {
+        guard let site = Self.site(of: url), let home = sites[site], home != id, page.flatMap(Self.site) != site,
+            !Self.isSignIn(url)
+        else { return nil }
+        return self[home]
+    }
+
+    /// On the way to another site, which waits for the answer in this profile.
+    private static func isSignIn(_ url: URL) -> Bool {
+        let names: Set = ["redirect_uri", "redirect_url", "client_id", "samlrequest", "returnurl", "return_to", "continue", "wa"]
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        return items.contains { names.contains($0.name.lowercased()) }
     }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         all = try values.decode([Profile].self, forKey: .all)
+        sites = try values.decodeIfPresent([String: Profile.ID].self, forKey: .sites) ?? [:]
         if all.isEmpty { self = ProfileList() }
     }
 }

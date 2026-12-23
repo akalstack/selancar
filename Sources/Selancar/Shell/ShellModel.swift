@@ -17,6 +17,13 @@ protocol ShellStage: AnyObject {
     func removeMention()
     /// At the end of what is typed, as if the person had typed it.
     func insert(_ text: String)
+    /// Something new comes into the chat, and what is in view now glides away.
+    func willSend()
+    /// The words in the input are sent, and travel into the chat.
+    func sendTyped(_ text: String)
+    /// The person chose this answer in a card.
+    /// - Parameter place: Of its button, in the chat.
+    func sendChosen(_ text: String, from place: CGRect, entry: Int)
     /// Whether text in the transcript is selected, or being selected.
     var isSelectingTranscript: Bool { get }
     /// Someone could see the window.
@@ -152,6 +159,20 @@ final class ShellModel {
         store.selectionMenu = { [unowned self] in selectionMenu() }
         store.keepsBehind = { [unowned self] tab in center?.hands.chat(using: tab) != nil }
         store.didOpen = { [unowned self] in center?.hands.pageOpened($0, from: $1) }
+        store.takesElsewhere = { [unowned self] tab, url in
+            windows?.takesHome(
+                url, from: self, page: self.store.tabs[tab]?.url,
+                opensHere: { [weak self] in self?.store.open(url, opener: tab, from: .pointer) }) == true
+        }
+        store.placesForLink = { [unowned self] in
+            guard let windows, !space.isPrivate else { return [] }
+            return windows.otherProfiles(than: space).map { profile in
+                (
+                    "Open Link in \(profile.displayName)",
+                    { [weak self] in if let self { windows.open($0, in: profile.id, from: self) } }
+                )
+            }
+        }
         store.askPermission = { [unowned self] in await ask($0, $1, $2) }
         store.passwordEvent = { [unowned self] in take($1, of: $0) }
         store.needsPage = { [unowned self] id in
@@ -212,10 +233,20 @@ final class ShellModel {
     let taskSearch = TaskSearch()
     /// The task in the list that the pointer rests on.
     var hoveredTask: ChatID?
-    /// Room above the input for the live picture. Set by the stage.
-    var pictureHeight: CGFloat = 0
-    /// What the transcript keeps clear of.
-    var bottomHeight: CGFloat { inputHeight + pictureHeight }
+    /// What the transcript keeps clear of at its bottom: the input, the status line and the live picture. Set by the stage.
+    var bottomHeight: CGFloat = 0
+    /// How each chat is read in this window.
+    @ObservationIgnored private var readings: [ChatID: Reading] = [:]
+    /// Messages on their way into the chat.
+    let flights = Flights()
+
+    func reading(of chat: ChatModel) -> Reading {
+        if let known = readings[chat.id], known.chat === chat { return known }
+        let new = Reading(chat: chat, motion: motion)
+        readings[chat.id] = new
+        return new
+    }
+    func forgetReading(of chat: ChatID?) { if let chat { readings[chat] = nil } else { readings = [:] } }
 
     func layout(in window: CGSize) -> ShellLayout {
         ShellLayout(
@@ -301,6 +332,14 @@ final class ShellModel {
         center?.hands.viewChanged()
         // The view went along with AI. The keyboard stays with the person.
         if chats?.isFollowing != true { focusForView() }
+    }
+
+    /// Another profile comes into view in this window. Everything that is only open for a moment closes.
+    func leaveView() {
+        cancelHold?()
+        if bar.isOpen { shutBar(from: .keyboard) }
+        picker.close()
+        isPeeking = false
     }
 
     func focusForView() {
@@ -393,7 +432,7 @@ final class ShellModel {
         AttentionGuard(
             hasDraft: !(input?.text.isEmpty ?? true) || bar.isOpen,
             isSelectingText: stage?.isSelectingTranscript ?? false,
-            isScrolledBack: view == .chat && chat?.isScrolledBack == true
+            isScrolledBack: view == .chat && chat.map { reading(of: $0).isScrolledBack } == true
         ).allowsSwitch
     }
 
@@ -444,22 +483,13 @@ final class ShellModel {
     func openChat(_ id: ChatID, here: Bool = false, from origin: ActionOrigin) {
         guard let chats, let tab else { return }
         if view == .page, !here { return openTask(id, from: origin) }
-        if isListOpen { panel = .page }
-        if let other = store.tabs.tabs.first(where: { chats.owners[$0.id] == id }) {
-            return store.select(other.id, from: origin)
-        }
-        // Another window has it.
-        for shell in profile.visible where shell !== self {
-            guard let other = shell.store.tabs.tabs.first(where: { chats.owners[$0.id] == id }) else { continue }
-            shell.store.select(other.id, from: .pointer)
-            (shell.stage as? NSView)?.window?.makeKeyAndOrderFront(nil)
-            return
-        }
+        if view != .page { return openInFull(id, from: origin) }
+        // The page in view goes on with it.
         chats.attach(tab.id, to: id)
         chats.core?.open(id)
         tab.input.clear()
         chats.returnUnsent(of: id, to: tab.input)
-        if view == .start { beginChat(in: tab) } else { stage?.arrange(motion.layerSpring(.slide, from: origin)) }
+        stage?.arrange(motion.layerSpring(.slide, from: origin))
         stage?.focusInput(selectingAll: false)
     }
 
@@ -471,7 +501,7 @@ final class ShellModel {
         stage?.arrange(nil)
     }
 
-    private func beginChat(in tab: TabModel) {
+    func beginChat(in tab: TabModel) {
         store.removePage(of: tab.id)
         tab.place.startChat()
         stage?.arrange(motion.layerSpring(.send))
@@ -559,6 +589,9 @@ final class ShellModel {
         question.fullAccess = input.fullAccessSites
         question.connectors = input.connectors
         question.skill = skill
+        // What was typed goes into the chat as one thing. What a button asks only appears there.
+        stage?.willSend()
+        if input.text.trimmingCharacters(in: .whitespacesAndNewlines) == text { stage?.sendTyped(text) }
         input.clear()
         if view == .page, panel != .page { return askTask(question) }
         if view == .start {
@@ -692,7 +725,7 @@ final class ShellModel {
             openSettings(place)
         case .switchProfile(let id):
             closeBar(from: origin)
-            windows?.show(id)
+            windows?.show(id, from: origin)
         }
     }
 
@@ -706,8 +739,17 @@ final class ShellModel {
         }
     }
 
-    private func load(_ url: URL, from origin: ActionOrigin) {
+    /// - Parameter staysHere: The person said so, although the site has another profile.
+    private func load(_ url: URL, staysHere: Bool = false, from origin: ActionOrigin) {
         guard let tab else { return }
+        let page = view == .page ? tab.page?.url : nil
+        if !staysHere, let windows,
+            windows.takesHome(
+                url, from: self, page: page,
+                opensHere: { [weak self] in self?.load(url, staysHere: true, from: .pointer) })
+        {
+            return tab.input.clear()
+        }
         let begins = view == .start
         if begins {
             chats?.detach(tab.id)
@@ -788,7 +830,7 @@ final class ShellModel {
         case .forward: canGoForward
         case .reopenTab: store.tabs.canReopen
         case .toggleSidebar: look.tabs == .vertical
-        case .toggleFullChat: view == .chat ? tab?.page != nil : canShowFullChat
+        case .toggleFullChat: view == .chat ? fullChatPage != nil : canShowFullChat
         case .stopAnswer: chat?.isRunning == true
         case .showRoutines, .newRoutine: hasRoutines
         case .routineFromChat: hasRoutines && canMakeRoutineOfChat
@@ -818,6 +860,8 @@ final class ShellModel {
         case .sleepOtherTabs: !SleepPlan.others(in: store.tabs, loaded: store.loaded).isEmpty
         case .newWindow, .newPrivateWindow: windows != nil
         case .checkUpdates: windows?.updates.isAvailable == true
+        case .profile1, .profile2, .profile3, .profile4, .profile5, .profile6, .profile7, .profile8, .profile9:
+            windows.map { $0.hasSeveralProfiles && $0.profiles.all.indices.contains(command.profileNumber!) } ?? false
         case .switchSidebarSide: look.tabs == .vertical
         case .widenSidebar: look.tabs == .vertical && isSidebarOpen && look.sidebarWidth < ShellLayout.sidebarWidths.upperBound
         case .narrowSidebar: look.tabs == .vertical && isSidebarOpen && look.sidebarWidth > ShellLayout.sidebarWidths.lowerBound
@@ -889,7 +933,7 @@ final class ShellModel {
         case .showTasks: toggleList(from: origin)
         case .widenPanel: stepPanel(by: 40)
         case .narrowPanel: stepPanel(by: -40)
-        case .toggleFullChat: view == .chat ? showPage(from: origin) : showFullChat(from: origin)
+        case .toggleFullChat: view == .chat ? showPageOfFullChat(from: origin) : showFullChat(from: origin)
         case .find: openFind()
         case .findNext: findNext(forward: true)
         case .findPrevious: findNext(forward: false)
@@ -912,6 +956,8 @@ final class ShellModel {
             openSettings(.updates)
             windows?.updates.check()
         case .newWindow: windows?.open(space.isPrivate ? nil : space.profile)
+        case .profile1, .profile2, .profile3, .profile4, .profile5, .profile6, .profile7, .profile8, .profile9:
+            if let windows { windows.show(windows.profiles.all[command.profileNumber!].id, from: origin) }
         case .newPrivateWindow: windows?.openPrivate(from: space)
         case .closeWindow: closeWindow()
         case .toggleFullScreen: toggleFullScreen()

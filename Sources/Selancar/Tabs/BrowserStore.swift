@@ -57,6 +57,8 @@ final class TabModel {
     /// AI opened the page while the person was busy in the chat, so it stayed behind it.
     var isPageWaiting = false
     var isPanelOpen = false
+    /// What the person chose. Without it only the tabs AI opened are silent.
+    fileprivate(set) var isMutedByHand: Bool?
     let input: InputModel
     /// The page gave its memory back. How much that was, when the engine knows.
     fileprivate(set) var saved: Int?
@@ -144,6 +146,9 @@ final class BrowserStore {
     /// AI works in the tab that opens another one. The new one then stays behind.
     @ObservationIgnored var selectionMenu: () -> [NSMenuItem] = { [] }
     @ObservationIgnored var keepsBehind: (TabID) -> Bool = { _ in false }
+    /// A site can belong to another profile.
+    @ObservationIgnored var takesElsewhere: (TabID, URL) -> Bool = { _, _ in false }
+    @ObservationIgnored var placesForLink: () -> [(title: String, open: (URL) -> Void)] = { [] }
     @ObservationIgnored var didOpen: (TabID, _ opener: TabID) -> Void = { _, _ in }
     /// A link asked for split view.
     @ObservationIgnored var openBeside: (TabID, _ page: TabID) -> Void = { _, _ in }
@@ -191,10 +196,13 @@ final class BrowserStore {
 
     /// Its window came to the front.
     func attach(to window: NSWindow) {
+        let last = self.window
         self.window = window
         engine.delegate = self
         engine.attach(to: window)
         tellEngine()
+        // Its pages went along to this one.
+        if let last, last !== window { engine.detach(from: last) }
     }
 
     private func didChangeView() {
@@ -603,10 +611,28 @@ final class BrowserStore {
     }
 
     private func tellEngine() {
+        for tab in tabs.all { mute(tab) }
         guard let window else { return }
         engine.arrange(
             tabs.all.compactMap { models[$0.id]?.page?.engine }, pinnedCount: pinnedPages,
             active: activePage?.engine, in: window)
+    }
+
+    // MARK: Sound
+
+    /// A tab AI opened begins without sound, so nothing plays in a page nobody looks at.
+    func isMuted(_ id: TabID) -> Bool { tabs[id].map(isMuted) ?? false }
+    private func isMuted(_ tab: BrowserTab) -> Bool { models[tab.id]?.isMutedByHand ?? (tab.task != nil) }
+
+    private func mute(_ tab: BrowserTab) {
+        guard let engine = models[tab.id]?.page?.engine else { return }
+        let isMuted = isMuted(tab)
+        if engine.isMuted != isMuted { engine.isMuted = isMuted }
+    }
+
+    func setMuted(_ isMuted: Bool, _ id: TabID) {
+        models[id]?.isMutedByHand = isMuted
+        if let tab = tabs[id] { mute(tab) }
     }
 
     /// Pinned tabs without a page are not in the engine's list.
@@ -777,6 +803,12 @@ extension BrowserStore: PageEngineDelegate {
         guard let id = id(of: page), let home = tabs[id]?.home, let here = page.state.url else { return false }
         return url.host() != nil && here.isSameSite(as: home) && !url.isSameSite(as: home)
     }
+
+    func page(_ page: any PageEngine, takesElsewhere url: URL) -> Bool {
+        guard let id = id(of: page), !needsPage(id) else { return false }
+        return takesElsewhere(id, url)
+    }
+    func placesForLink(in page: any PageEngine) -> [(title: String, open: (URL) -> Void)] { placesForLink() }
 
     func menuForSelection(in page: any PageEngine) -> [NSMenuItem] {
         id(of: page) == tabs.activeID ? selectionMenu() : []

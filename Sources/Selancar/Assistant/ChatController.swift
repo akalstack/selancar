@@ -11,16 +11,17 @@ final class ChatModel: Identifiable {
     private(set) var title = ""
     /// Without the steps that are still running. The line that says what is happening shows those.
     private(set) var entries: [ChatEntry] = []
+    /// The same entries, each question with everything that belongs to it.
+    private(set) var turns: [ChatTurn] = []
+    /// The newest message of the person, as long as AI had it in this run: it glides near the top, and what follows fills
+    /// the room below it. Nil for a chat that was only opened.
+    private(set) var lead: Int?
     private(set) var liveSteps: ChatEntry?
     private(set) var status: String?
     private(set) var startedAt = Date.now
     private(set) var isRunning = false
     private(set) var needsAnswer = false
     let folds = Folds()
-    /// The person scrolled up to read. Nothing may move the transcript away from them.
-    var isScrolledBack = false
-    /// More than fits.
-    @ObservationIgnored var isLong = false
     /// Who answers from the next question on. Nil for the demo.
     var ai: AIChoice?
     var mode = AIMode.auto
@@ -38,23 +39,23 @@ final class ChatModel: Identifiable {
     func setNews(_ hasNews: Bool) { if self.hasNews != hasNews { self.hasNews = hasNews } }
     func setPaused(_ isPaused: Bool) { if self.isPaused != isPaused { self.isPaused = isPaused } }
 
-    /// The answer that is appearing.
-    @ObservationIgnored private var pace: (entry: Int, text: TextPace, bytes: Int)?
     @ObservationIgnored private var statusSetAt = 0.0
 
     init(_ chat: Chat) {
         id = chat.id
-        refresh(chat, isSeen: false)
+        refresh(chat)
     }
 
-    /// - Parameter isSeen: Someone is looking, so new words appear at an even pace instead of all at once.
-    func refresh(_ chat: Chat, isSeen: Bool) {
+    func refresh(_ chat: Chat) {
         var next = chat.entries
         var live: ChatEntry?
         if chat.isRunning, case .work(let steps) = next.last?.content, !steps.isSettled { live = next.removeLast() }
-        hold(&next, of: chat, isSeen: isSeen)
+        if chat.isRunning, case .answer(let text) = next.last?.content {
+            let words = String(text.wholeWords)
+            if words.isEmpty { next.removeLast() } else { next[next.count - 1].content = .answer(words) }
+        }
         if title != chat.title { title = chat.title }
-        if entries != next { entries = next }
+        if entries != next { take(next, isRunning: chat.isRunning) }
         if liveSteps != live { liveSteps = live }
         if startedAt != chat.startedAt { startedAt = chat.startedAt }
         if isRunning != chat.isRunning { isRunning = chat.isRunning }
@@ -73,27 +74,57 @@ final class ChatModel: Identifiable {
     }
 
     /// Something is not on screen yet.
-    func isBehind(_ chat: Chat) -> Bool { pace?.text.isBehind == true || status != chat.status }
+    func isBehind(_ chat: Chat) -> Bool { status != chat.status }
 
-    private func hold(_ entries: inout [ChatEntry], of chat: Chat, isSeen: Bool) {
-        guard isSeen, chat.isRunning, let last = entries.last, case .answer(let text) = last.content else { return pace = nil }
-        let now = CACurrentMediaTime()
-        if pace?.entry != last.id {
-            // What was already there when someone began to look shows at once.
-            let known = self.entries.last?.id == last.id ? text : ""
-            pace = (last.id, TextPace(text: known), known.utf8.count)
+    private func take(_ next: [ChatEntry], isRunning: Bool) {
+        // The steps fold before the first line below them is there to be read, and never afterwards.
+        if isRunning, let last = next.last, last.isAnswer, entries.last?.id != last.id, let steps = next.dropLast().last,
+            case .work = steps.content
+        {
+            folds.close("group \(steps.id)")
         }
-        guard pace != nil else { return }
-        let bytes = text.utf8
-        pace!.text.arrive(String(text[bytes.index(bytes.startIndex, offsetBy: pace!.bytes)...]), at: now)
-        pace!.bytes = bytes.count
-        _ = pace!.text.tick(at: now)
-        if pace!.text.shown == 0 {
-            entries.removeLast()
-        } else {
-            entries[entries.count - 1].content = .answer(pace!.text.shownText)
+        // A chat that comes from the disk is there as a whole.
+        let newest = next.last(where: \.isFromPerson)?.id
+        if newest != entries.last(where: \.isFromPerson)?.id {
+            lead = isRunning && (!entries.isEmpty || next.count <= 2) ? newest : nil
         }
+        entries = next
+        let new = ChatTurn.turns(of: next)
+        if turns != new { turns = new }
     }
+}
+
+/// A question and everything until the next one.
+nonisolated struct ChatTurn: Identifiable, Equatable {
+    var entries: [ChatEntry]
+    var id: Int { entries.first?.id ?? -1 }
+
+    /// The last answer in it, to be copied.
+    var answer: String? {
+        entries.lazy.reversed().compactMap { if case .answer(let text) = $0.content { text } else { nil } }.first
+    }
+
+    static func turns(of entries: [ChatEntry]) -> [ChatTurn] {
+        var turns: [ChatTurn] = []
+        for entry in entries {
+            if entry.isQuestion || turns.isEmpty {
+                turns.append(ChatTurn(entries: [entry]))
+            } else {
+                turns[turns.count - 1].entries.append(entry)
+            }
+        }
+        return turns
+    }
+}
+
+nonisolated extension ChatEntry {
+    var isAnswer: Bool { if case .answer = content { true } else { false } }
+    var isQuestion: Bool { if case .question = content { true } else { false } }
+    /// A question of AI that the person answered. The answer is a message like any other.
+    var isAnswered: Bool {
+        if case .request(let request) = content { request.kind.isOfAI && request.answer != nil } else { false }
+    }
+    var isFromPerson: Bool { isQuestion || isAnswered }
 }
 
 /// What the person opened in a transcript. It stays as they left it while more steps arrive.
@@ -106,6 +137,10 @@ final class Folds {
     @ObservationIgnored private var changes = 0
 
     func isOpen(_ name: String) -> Bool { open.contains(name) }
+
+    /// Nobody clicked, so nothing in view may move for it.
+    func open(quietly name: String) { open.insert(name) }
+    func close(_ name: String) { if open.contains(name) { open.remove(name) } }
 
     func toggle(_ name: String) {
         isChanging = true
@@ -260,6 +295,15 @@ final class ChatController {
         return host.shells.flatMap { $0.store.tabs.tabs(ofTask: task) }
     }
 
+    /// The page a task is on now, or was on last.
+    func page(ofTask chat: ChatID) -> TabID? { places[chat] ?? openedTabs(of: chat).last }
+
+    /// The last page of a task that is over, when no tab has it any more.
+    func closedPage(of chat: ChatID) -> URL? {
+        guard models[chat]?.isRunning == false, let page = book[chat]?.lastPage else { return nil }
+        return host.allTabs.contains { owners[$0.id] == chat && ($0.task != nil || $0.url == page) } ? nil : page
+    }
+
     /// After a start, tabs of tasks find their chats again. Without its chat nothing would list a tab, so it becomes the
     /// person's.
     func takeTabs(in shell: ShellModel) {
@@ -287,6 +331,8 @@ final class ChatController {
             let mine = tabs.filter { shell.store.tabs[$0]?.task != nil }
             guard !mine.isEmpty else { continue }
             shell.store.arrange(from: origin) { $0.keep(mine) }
+            // It is the person's now, so it is heard.
+            for id in mine { shell.store.setMuted(false, id) }
             shell.settlePanel()
         }
     }
@@ -357,7 +403,6 @@ final class ChatController {
         let id = book.ask(question, sharing: shared.map(\.displayTitle), in: tab, of: known)
         guard let tab = tab ?? place else { return id }
         if models[id] == nil { models[id] = ChatModel(book[id]!) }
-        models[id]?.isScrolledBack = false
         refresh(id)
         takeOverOwners()
 
@@ -475,8 +520,6 @@ final class ChatController {
     }
 
     /// The transcript is on screen, in a window that is on screen.
-    private func isSeen(_ id: ChatID) -> Bool { isLookedAt(id) && host.motion.effects != .reduced }
-
     func isLookedAt(_ id: ChatID) -> Bool {
         host.visible.contains { shell in
             shell.chatID == id && (shell.view == .chat || shell.isAssistantOpen) && shell.isWindowVisible
@@ -485,7 +528,7 @@ final class ChatController {
 
     private func refresh(_ id: ChatID) {
         guard let chat = book[id], let model = models[id] else { return }
-        model.refresh(chat, isSeen: isSeen(id))
+        model.refresh(chat)
         guard clock == nil, model.isBehind(chat) else { return }
         clock = Task { [host] in
             defer { keep(host) }
@@ -493,13 +536,13 @@ final class ChatController {
         }
     }
 
-    /// Runs only while words wait to appear.
+    /// Runs only while the status waits to change.
     private func catchUp() async {
         while true {
             try? await Task.sleep(for: .milliseconds(33), tolerance: .milliseconds(2))
             let behind = models.values.filter { model in book[model.id].map(model.isBehind) ?? false }
             if behind.isEmpty { break }
-            for model in behind { model.refresh(book[model.id]!, isSeen: isSeen(model.id)) }
+            for model in behind { if let chat = book[model.id] { model.refresh(chat) } }
         }
         clock = nil
     }
@@ -522,8 +565,7 @@ final class ChatController {
         waiting.resume(returning: text)
     }
 
-    func copyAnswer(of id: ChatID) {
-        guard let text = book[id]?.lastAnswer else { return }
+    func copy(_ text: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
     }

@@ -196,6 +196,17 @@ struct SessionTests {
         #expect(tabs.groups.map(\.name) == ["Work"] && tabs.split(of: ids[3])?.panes == [ids[3], ids[4]])
     }
 
+    @Test func `profiles that share a window come back together, each in its place, also from an older file`() throws {
+        let other = Profile.ID()
+        var front = SavedWindow(profile: profile, tabs: TabList()), away = SavedWindow(profile: other, tabs: TabList())
+        (front.place, away.place, away.isAway) = (0, 0, true)
+        let alone = SavedWindow(profile: other, tabs: TabList())
+        let session = SavedSession(windows: [away, front, alone])
+        let back = try JSONDecoder().decode(SavedSession.self, from: JSONEncoder().encode(session))
+        #expect(SavedSession.byWindow(back.windows).map(\.count) == [2, 1])
+        #expect(SavedSession.byWindow([alone, alone]).map(\.count) == [1, 1], "older files have no place")
+    }
+
     @Test func `an empty new tab is not kept, one with a draft is`() {
         var (list, _) = list()
         let empty = list.open(url: nil), draft = list.open(url: nil)
@@ -231,5 +242,30 @@ struct ProfileTests {
         list.remove(list.first.id)
         #expect(list.all == [work])
         #expect(try JSONDecoder().decode(ProfileList.self, from: Data(#"{"all":[]}"#.utf8)).all.count == 1)
+    }
+
+    @Test func `a site opens in its profile, unless the person is on it or signs in for another site`() throws {
+        var list = ProfileList()
+        let home = list.first.id, work = list.add(name: "Work")
+        list.setHome(of: "tracker.example", work.id)
+        let site = page("https://tracker.example/board")
+        #expect(list.home(of: site, in: home) == work && list.home(of: site, in: work.id) == nil)
+        #expect(list.home(of: page("https://other.example/"), in: home) == nil)
+        #expect(list.home(of: site, in: home, from: page("https://mail.example/")) == work)
+        #expect(list.home(of: site, in: home, from: page("https://tracker.example/")) == nil)
+        for query in ["client_id=1&redirect_uri=https://other.example", "SAMLRequest=x"] {
+            #expect(list.home(of: page("https://tracker.example/login?\(query)"), in: home) == nil)
+        }
+        #expect(ProfileList.site(of: page("file:///etc/hosts")) == nil && ProfileList.site(of: page("about:blank")) == nil)
+        #expect(try JSONDecoder().decode(ProfileList.self, from: JSONEncoder().encode(list)) == list)
+        list.remove(work.id)
+        #expect(list.sites.isEmpty, "the rules of a profile go with it")
+    }
+
+    @Test func `a list from before sites had a profile can still be read`() throws {
+        struct Old: Encodable { let all: [Profile] }
+        let old = Old(all: [Profile(name: "Personal", color: .blue)])
+        let list = try JSONDecoder().decode(ProfileList.self, from: JSONEncoder().encode(old))
+        #expect(list.all == old.all && list.sites.isEmpty)
     }
 }

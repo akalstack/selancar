@@ -217,7 +217,6 @@ final class CoreChats {
             if let tab { controller.attach(tab, to: id) }
             transcripts[id] = Transcript()
         }
-        controller.models[id]?.isScrolledBack = false
         let isRunning = transcripts[id]?.isWorking == true
         if isRunning, let open = transcripts[id]?.question {
             // What is typed while AI asks something is the answer.

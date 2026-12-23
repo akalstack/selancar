@@ -345,6 +345,15 @@ enum Rehearsal {
         case "profile": shell.windows?.addProfile(value)
         case "switch":
             if let next = shell.windows?.profiles.all.first(where: { $0.name == value }) { shell.windows?.show(next.id) }
+        // Two fingers on the sidebar, by this many points: "swipe:-150".
+        case "swipe":
+            let swipe = window.swipe, parts = 24, seconds = shell.motion.isSlow ? 1.8 : 0.3
+            swipe.begin(on: window.stage)
+            for part in 1...parts {
+                swipe.move(by: (numbers.first ?? -150) / Double(parts), at: seconds * Double(part) / Double(parts))
+                await pause(seconds / Double(parts))
+            }
+            swipe.end()
         case "settings": shell.openSettings()
         // Routines that are there at once: "routine:Title|when|site,site|task", with when as click, days, every or page:address
         case "routine":

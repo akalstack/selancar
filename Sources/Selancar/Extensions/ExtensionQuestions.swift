@@ -14,8 +14,8 @@ extension ShellModel {
     /// The window in front, or the newest one with these extensions while another profile is in front.
     private var isFirstOfExtensions: Bool {
         guard let windows else { return true }
-        let all = windows.windows.map(\.shell).filter { $0.space.extensions === space.extensions }
-        return self === (all.first { $0 === windows.front } ?? all.last)
+        let all = windows.windows.filter { $0.shell.space.extensions === space.extensions }
+        return self === (all.first { $0.shell === windows.front } ?? all.last(where: \.isInView) ?? all.last)?.shell
     }
 
     func answer(_ question: ExtensionQuestion, _ isAllowed: Bool) {

@@ -58,7 +58,7 @@ final class StageView: NSView, ShellStage {
 
         func host(_ view: some View, isCalm: Bool = false) -> HostView<AnyView> { .of(view, motion, isCalm: isCalm) }
         background = host(ChromeBackground())
-        sidebar = host(SidebarSurface())
+        sidebar = host(SidebarSurface(shell: shell))
         sidebarEdge = SurfaceEdge(of: .sidebar, shell: shell)
         tabs = TabListView(shell: shell)
         ghost = GhostView(shell: shell)
@@ -117,6 +117,33 @@ final class StageView: NSView, ShellStage {
 
     override var isFlipped: Bool { true }
 
+    // MARK: Another profile is in view
+
+    /// Nothing of it draws, plays or can be clicked. Only the pages AI works on go on, as they do behind every page.
+    var isAway = false {
+        didSet {
+            guard isAway != oldValue else { return }
+            let parts = subviews.filter { $0 !== backstage }
+            setAccessibilityHidden(isAway)
+            if isAway {
+                deck.endAll()
+                hiddenParts = Set(parts.filter(\.isHidden).map(ObjectIdentifier.init))
+                parts.forEach { $0.isHidden = true }
+            } else {
+                parts.forEach { $0.isHidden = hiddenParts.contains(ObjectIdentifier($0)) }
+                hiddenParts = []
+                arrange(nil)
+                chat?.arrangeStatus(layout, with: nil)
+                arrangePicture(from: layout, with: nil)
+            }
+        }
+    }
+    private var hiddenParts: Set<ObjectIdentifier> = []
+    /// Where the keyboard was.
+    weak var lastResponder: NSView?
+
+    override func hitTest(_ point: NSPoint) -> NSView? { isAway ? nil : super.hitTest(point) }
+
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         guard newSize != layout.window else { return }
@@ -133,15 +160,18 @@ final class StageView: NSView, ShellStage {
             _ = shell.sign.width
             _ = shell.pictured
             _ = shell.inputHeight
+            _ = shell.shownChat?.waiting.count
         } onChange: { [weak self] in
             Task { @MainActor in self?.tasksChanged(from: before) }
         }
     }
 
     private func tasksChanged(from width: CGFloat) {
+        guard !isAway else { return observeTasks() }
         if shell.sign.width != width, !shell.hasPanel {
             arrange(motion.layerSpring(.makeRoom))
         } else {
+            chat?.arrangeStatus(layout, with: nil)
             arrangePicture(from: layout, with: motion.layerSpring(.entry))
         }
         observeTasks()
@@ -150,7 +180,9 @@ final class StageView: NSView, ShellStage {
     /// Above the input of a task, or beside the row of the list that the pointer rests on.
     private func arrangePicture(from old: ShellLayout, grows: Bool = false, with spring: LayerSpring?) {
         guard let picture else { return }
-        let above = layout.picture(aboveInput: shell.inputHeight)
+        let status = ChatStatus.height(shell.shownChat)
+        // The status line stays between the input and the picture.
+        let above = layout.picture(aboveInput: shell.inputHeight).offsetBy(dx: 0, dy: 6 - status)
         var frame = above
         if shell.isListOpen {
             let row = shell.hoveredTask.flatMap { list?.rows.frames[$0] }
@@ -161,8 +193,11 @@ final class StageView: NSView, ShellStage {
                 y: min(max(middle - height / 2, layout.card.minY + 8), layout.card.maxY - height - 8), width: 300, height: height)
         }
         let wanted = shell.pictured
-        let room = wanted != nil && !shell.isListOpen ? above.height + 10 : 0
-        if shell.pictureHeight != room { shell.pictureHeight = room }
+        if layout.view != .start, !shell.isListOpen {
+            let top = wanted != nil ? above.minY - 6 : layout.input(height: shell.inputHeight).minY - status
+            let room = layout.chat().maxY - top
+            if layout.hasPanel || layout.view == .chat, shell.bottomHeight != room { shell.bottomHeight = room }
+        }
         guard let wanted else {
             guard !picture.isHidden else { return }
             guard let spring, motion.effects != .reduced, old.hasPanel, !layout.hasPanel else {
@@ -207,6 +242,8 @@ final class StageView: NSView, ShellStage {
     func arrange(_ spring: LayerSpring?) { arrange(spring, isLive: false) }
 
     private func arrange(_ spring: LayerSpring?, isLive: Bool) {
+        // It is arranged once, when it comes back.
+        guard !isAway else { return }
         let old = layout
         layout = shell.layout(in: bounds.size)
         generation += 1
@@ -407,6 +444,7 @@ final class StageView: NSView, ShellStage {
         if let chats = shell.chats, chat == nil {
             let surface = ChatSurface(shell: shell, chats: chats)
             chat = surface
+            surface.moved = { [unowned self] in chatMoved(isByHand: $0) }
             addSubview(surface, positioned: .below, relativeTo: glow)
             let list = TaskListSurface(shell: shell, chats: chats)
             self.list = list
@@ -454,24 +492,28 @@ final class StageView: NSView, ShellStage {
     // MARK: Keyboard
 
     func focusInput(selectingAll: Bool) {
+        guard !isAway else { return }
         input.isHidden = false
         window?.makeFirstResponder(input.text)
         if selectingAll { input.text.selectAll(nil) } else { input.text.moveToEndOfDocument(nil) }
     }
 
     func focusPage() {
+        guard !isAway else { return }
         if shell.view == .page, let page = shell.store.activePage { page.engine.focus() } else { releaseFocus() }
     }
 
     func focusTabs() {
+        guard !isAway else { return }
         tabs.isHidden = false
         window?.makeFirstResponder(tabs)
     }
 
-    func releaseFocus() { window?.makeFirstResponder(nil) }
+    func releaseFocus() { if !isAway { window?.makeFirstResponder(nil) } }
 
     /// The list grows out of the corner that touches the input.
     func focusTasks() {
+        guard !isAway else { return }
         list?.isHidden = false
         list?.focus()
     }
@@ -487,6 +529,63 @@ final class StageView: NSView, ShellStage {
     func removeMention() { input.removeMention() }
     func insert(_ text: String) { input.insert(text) }
 
+    // MARK: Messages on their way
+
+    private(set) lazy var deck = FlightDeck(on: self, flights: shell.flights, motion: motion)
+
+    func willSend() {
+        guard motion.effects != .reduced, layout.view == .chat || layout.isAssistantOpen, let chat = shell.shownChat else {
+            return
+        }
+        shell.reading(of: chat).willChange(on: layout.view == .page ? Theme.panel : Theme.surface)
+    }
+
+    func sendTyped(_ text: String) {
+        guard input.isShowing(text) else { return }
+        let id = shell.view == .start ? nil : shell.chatID
+        let isKey = NSApp.currentEvent?.type == .keyDown
+        deck.leave(
+            text, from: .words(convert(CGPoint.zero, from: input.text)), width: bubbleWidth, chat: id,
+            after: shell.chat?.entries.last?.id ?? -1, origin: isKey ? .keyboard : .pointer, above: input)
+        // The words are in one place at a time.
+        input.empty()
+    }
+
+    func sendChosen(_ text: String, from place: CGRect, entry: Int) {
+        guard let chat, let id = shell.shownChat?.id else { return }
+        let button = CGRect(origin: chat.onStage(place.origin), size: place.size)
+        willSend()
+        guard messageArea.contains(button) else { return }
+        deck.leave(
+            text, from: .button(button), width: bubbleWidth, chat: id, after: entry - 1, entry: entry,
+            origin: NSApp.currentEvent?.type == .keyDown ? .keyboard : .pointer, above: input)
+    }
+
+    /// Of the chat as it is, or as it will be when a new tab becomes one.
+    private var bubbleWidth: CGFloat {
+        if layout.view != .start, let width = shell.shownChat.flatMap({ shell.reading(of: $0).width }) {
+            return width - BubbleText.room
+        }
+        let width = layout.view == .page ? layout.assistantPanel.width : layout.card.width
+        return min(TranscriptView.columnWidth, width - 32 - Reading.barWidth) - BubbleText.room
+    }
+
+    /// Where a message can be seen.
+    private var messageArea: CGRect {
+        let area = layout.chat()
+        return CGRect(
+            x: area.minX, y: area.minY + ShellLayout.chatHeader, width: area.width,
+            height: area.height - ShellLayout.chatHeader - 10)
+    }
+
+    private func chatMoved(isByHand: Bool) {
+        guard !deck.isEmpty else { return }
+        guard layout.view == .chat || layout.isAssistantOpen, !layout.isListOpen || layout.view != .page else {
+            return deck.endAll()
+        }
+        deck.guide(in: messageArea, isByHand: isByHand)
+    }
+
     /// For measuring: where the large surfaces are on screen right now.
     var framesOnScreen: [String: CGRect] {
         var frames = ["sidebar": sidebar.frameOnScreen, "page": pages.frameOnScreenOfActive, "input": input.frameOnScreen]
@@ -497,7 +596,7 @@ final class StageView: NSView, ShellStage {
     /// For measuring: how far the transcript is scrolled.
     var transcriptOffset: CGFloat { chat?.scrollOffset ?? 0 }
 
-    var isWindowVisible: Bool { window?.occlusionState.contains(.visible) ?? false }
+    var isWindowVisible: Bool { !isAway && window?.occlusionState.contains(.visible) ?? false }
 
     var isSelectingTranscript: Bool {
         guard let chat, let responder = window?.firstResponder as? NSView, responder.isDescendant(of: chat) else { return false }

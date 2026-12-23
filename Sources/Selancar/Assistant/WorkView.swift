@@ -1,51 +1,103 @@
 import SelancarCore
 import SwiftUI
 
-/// The one line that says what is happening. Its words change and the line stays. While steps run, it is the
-/// headline of their group, so the mark that said "Thinking" becomes the first step in the same place.
-struct StatusLine: View {
+/// What stands above the input and never moves with the text: the messages that wait, and the one line that says what is
+/// happening. Its words change and the line stays. The drops circle while AI works, and settle there.
+struct ChatStatus: View {
+    let shell: ShellModel
+    let chats: ChatController
+
+    static let line: CGFloat = 32
+    private static let message: CGFloat = 41
+
+    static func height(_ chat: ChatModel?) -> CGFloat {
+        guard let chat else { return 0 }
+        return line + (chat.waiting.isEmpty ? 0 : CGFloat(min(chat.waiting.count, 2)) * message)
+    }
+
+    var body: some View {
+        let _ = WorkCount.built("ChatStatus")
+        if let chat = shell.shownChat {
+            VStack(alignment: .trailing, spacing: 0) {
+                ForEach(Array(chat.waiting.suffix(2).enumerated()), id: \.offset) { _, text in
+                    WaitingMessage(text: text, key: FlightKey(chat: chat.id, entry: nil), flights: shell.flights)
+                        .frame(height: Self.message, alignment: .top)
+                }
+                StatusLine(shell: shell, chats: chats, chat: chat, reading: shell.reading(of: chat)).frame(height: Self.line)
+            }
+            .frame(maxHeight: .infinity, alignment: .bottom)
+        }
+    }
+}
+
+/// Sent while AI works, and read at its next step or when it is done.
+private struct WaitingMessage: View {
+    let text: String
+    let key: FlightKey
+    let flights: Flights
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("Sent next").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+            BubbleText(text: text).lineLimit(1).landing(key, text, flights)
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct StatusLine: View {
     let shell: ShellModel
     let chats: ChatController
     let chat: ChatModel
+    let reading: Reading
     @Environment(MotionSettings.self) private var motion
 
     var body: some View {
         let _ = WorkCount.built("StatusLine")
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 9) {
+        HStack(spacing: 9) {
+            ZStack {
                 if chat.needsAnswer {
-                    Circle().fill(Theme.accent).frame(width: 8, height: 8).frame(width: 18, height: 18).transition(.opacity)
+                    Circle().fill(Theme.accent).frame(width: 8, height: 8).transition(.opacity)
                 } else {
-                    LogoView(motion: chat.isRunning ? .working : .still).frame(width: 18, height: 18).transition(.opacity)
+                    LogoView(motion: chat.isRunning ? .working : .still).transition(.opacity)
                 }
-                if let entry = chat.liveSteps, case .work(let steps) = entry.content {
-                    FoldButton(isOpen: isOpen(entry), label: words) {
-                        toggle(entry)
-                    } content: {
-                        SiteIcons(sites: steps.sites, store: shell.store)
-                        text
-                    }
-                } else if chat.isRunning {
-                    text
-                } else if chat.entries.contains(where: \.isAnswer) {
-                    IconButton(symbol: "square.on.square", label: "Copy the answer", size: 24, iconSize: 11, reach: 0) {
-                        chats.copyAnswer(of: chat.id)
-                    }
-                    if chats.replaces[chat.id] != nil, chat.entries.last?.isAnswer == true {
-                        ChoiceButton(title: "Replace the text", isMain: false) { shell.replaceSelection(in: chat.id) }
-                    }
+            }
+            .frame(width: 18, height: 18)
+            .animation(motion.fade, value: chat.needsAnswer)
+            if chat.needsAnswer {
+                Button {
+                    reading.goToRequest()
+                } label: {
+                    text.foregroundStyle(Theme.accent).contentShape(Rectangle())
                 }
-                Spacer(minLength: 0)
-                AgentButtons(shell: shell, chats: chats, chat: chat)
+                .buttonStyle(PressStyle(scale: 0.985))
+                .help("Go to the question")
+                .accessibilityHint("Goes to the question")
+            } else if let entry = chat.liveSteps, case .work(let steps) = entry.content {
+                FoldButton(isOpen: chat.folds.isOpen("group \(entry.id)"), label: words) {
+                    toggle(entry)
+                } content: {
+                    SiteIcons(sites: steps.sites, store: shell.store)
+                    text.foregroundStyle(Theme.quiet)
+                }
+            } else if chat.isRunning {
+                text.foregroundStyle(Theme.quiet)
             }
-            .frame(minHeight: 24)
-            if let entry = chat.liveSteps, case .work(let steps) = entry.content, isOpen(entry) {
-                StepList(shell: shell, chats: chats, chat: chat, group: entry.id, steps: steps)
+            Spacer(minLength: 0)
+            AgentButtons(shell: shell, chats: chats, chat: chat)
+            // Beside the text and never over it.
+            ZStack {
+                if reading.hasMore {
+                    IconButton(
+                        symbol: "arrow.down", label: chat.isRunning ? "Follow the newest text" : "Go to the newest message",
+                        size: 26, iconSize: 11, reach: 0
+                    ) { reading.goToNewest() }
+                    .transition(.opacity)
+                }
             }
+            .animation(motion.fade, value: reading.hasMore)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(motion.fade, value: chat.status)
-        .animation(motion.fade, value: chat.needsAnswer)
     }
 
     private var words: String { chat.status ?? "" }
@@ -55,21 +107,37 @@ struct StatusLine: View {
         TimelineView(.periodic(from: chat.startedAt, by: 1)) { time in
             let seconds = Int(time.date.timeIntervalSince(chat.startedAt))
             Text(seconds >= 10 && !chat.needsAnswer ? "\(words)  ·  \(StepGroup.duration(seconds))" : words)
-                .font(.system(size: 13)).monospacedDigit().foregroundStyle(Theme.quiet).lineLimit(1)
+                .font(.system(size: 13)).monospacedDigit().lineLimit(1)
         }
         // New words take the place at once and only fade in. Two texts over each other cannot be read.
+        .modifier(FadesIn())
         .id(words)
-        .transition(.asymmetric(insertion: .opacity, removal: .identity))
         .accessibilityLabel(words)
         .accessibilityAddTraits(.updatesFrequently)
     }
 
-    private func isOpen(_ entry: ChatEntry) -> Bool { chat.folds.isOpen("group \(entry.id)") }
     private func toggle(_ entry: ChatEntry) { withAnimation(motion.morph(.entry)) { chat.folds.toggle("group \(entry.id)") } }
 }
 
-extension ChatEntry {
-    var isAnswer: Bool { if case .answer = content { true } else { false } }
+/// Fades in when it appears, and leaves at once.
+private struct FadesIn: ViewModifier {
+    @Environment(MotionSettings.self) private var motion
+    @State private var isIn = false
+
+    func body(content: Content) -> some View {
+        content.opacity(isIn ? 1 : 0).onAppear { withAnimation(motion.fade) { isIn = true } }
+    }
+}
+
+/// The other way round, for what is no longer there.
+struct FadesOut: ViewModifier {
+    @Environment(MotionSettings.self) private var motion
+    @State private var isOut = false
+
+    func body(content: Content) -> some View {
+        content.opacity(isOut ? 0 : 1).onAppear { withAnimation(motion.fade) { isOut = true } }
+            .allowsHitTesting(false).accessibilityHidden(true)
+    }
 }
 
 /// Steps that are over: one line that sums them up and opens into them.
@@ -330,7 +398,8 @@ struct ChoiceButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(isMain ? Theme.onAccent : Theme.ink)
+            Text(title).font(.system(size: 13, weight: .medium))
+                .foregroundStyle(isMain ? Theme.onAccent : Theme.ink)
                 .padding(.horizontal, 12).frame(height: 28)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous).fill(

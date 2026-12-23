@@ -113,9 +113,10 @@ extension ShellModel {
 }
 
 extension ChatController {
-    func actions(of request: ChatRequest, in id: ChatID, _ shell: ShellModel) -> CardActions {
+    func actions(of request: ChatRequest, in id: ChatID, entry: Int, _ shell: ShellModel) -> CardActions {
         CardActions(
             answer: { [weak self] in self?.answer($0, for: id) },
+            leaves: { [weak shell] in shell?.stage?.sendChosen($0, from: $1, entry: entry) },
             turnDone: { [weak self] in self?.core?.turnDone($0, for: id) },
             fill: { [weak self] in await self?.core?.fillPrivately($0, for: id) },
             setUp: { [weak self] in await self?.core?.setUpConnector(key: $0, for: id) },

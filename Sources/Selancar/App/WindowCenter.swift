@@ -6,14 +6,19 @@ import SwiftUI
 /// Every window, the profiles behind them, and what the next start brings back.
 @Observable
 final class WindowCenter {
-    /// One window with what is in it.
+    /// The tabs of one profile and the window they are in. A window can hold several and shows one of them. The others are
+    /// just as they were left, and what works in them goes on.
     final class Open {
         let shell: ShellModel
-        let window: BrowserWindow
-        init(shell: ShellModel, window: BrowserWindow) {
+        let stage: StageView
+        fileprivate(set) var window: BrowserWindow
+        init(shell: ShellModel, window: BrowserWindow, stage: StageView) {
             self.shell = shell
             self.window = window
+            self.stage = stage
         }
+        var isInView: Bool { window.shell === shell }
+        fileprivate func isOf(_ id: Profile.ID) -> Bool { !shell.space.isPrivate && shell.space.profile.id == id }
     }
 
     let motion = MotionSettings()
@@ -96,15 +101,7 @@ final class WindowCenter {
         let next = saved.start(choice)
         session.crashes = next.crashes
         session.endedWell = false
-        for window in next.windows {
-            guard let profile = profiles[window.profile] else { continue }
-            let space = space(of: profile)
-            let states = await space.archive.states(of: window.tabs.all.map(\.id))
-            // Read before anything is saved again, or their copies would look like nobody's.
-            var files: [TabID: [Draft]] = [:]
-            for (id, input) in window.inputs ?? [:] { files[id] = await Unsent.drafts(of: input, in: profile.id) }
-            open(profile, window, states: states, files: files, opensNewTab: next.opensNewTab)
-        }
+        for shared in SavedSession.byWindow(next.windows) { await openSession(shared, opensNewTab: next.opensNewTab) }
         if windows.isEmpty { open(profiles.first) }
         // What belongs to tabs that are gone.
         for (id, space) in spaces {
@@ -120,6 +117,20 @@ final class WindowCenter {
             try? await Task.sleep(for: .seconds(60))
             session.crashes = 0
             saveSession()
+        }
+    }
+
+    /// One window with every profile that was in it.
+    private func openSession(_ shared: [SavedWindow], opensNewTab: Bool) async {
+        var window: BrowserWindow?
+        for saved in shared {
+            guard let profile = profiles[saved.profile] else { continue }
+            let states = await space(of: profile).archive.states(of: saved.tabs.all.map(\.id))
+            // Read before anything is saved again, or their copies would look like nobody's.
+            var files: [TabID: [Draft]] = [:]
+            for (id, input) in saved.inputs ?? [:] { files[id] = await Unsent.drafts(of: input, in: profile.id) }
+            let open = open(profile, saved, states: states, files: files, opensNewTab: opensNewTab, behindIn: window)
+            window = window ?? open.window
         }
     }
 
@@ -168,7 +179,7 @@ final class WindowCenter {
     @discardableResult
     func open(
         _ profile: Profile?, _ saved: SavedWindow? = nil, states: [TabID: Data] = [:], files: [TabID: [Draft]] = [:],
-        opensNewTab: Bool = false
+        opensNewTab: Bool = false, behindIn window: BrowserWindow? = nil
     ) -> Open {
         let store = BrowserStore(space: space(of: profile ?? profiles.first), motion: motion)
         if let saved {
@@ -176,7 +187,7 @@ final class WindowCenter {
             for (id, files) in files { store.models[id]?.input.drafts = files }
         }
         if opensNewTab || store.tabs.tabs.isEmpty { store.openNewTab(from: .keyboard) }
-        return open(store, ai: ai, profile: aiOf(profile ?? profiles.first), frame: saved?.frame)
+        return open(store, ai: ai, profile: aiOf(profile ?? profiles.first), frame: saved?.frame, behindIn: window)
     }
 
     /// Nothing of it is written anywhere, and it is gone with the window. AI is off until it is turned on there.
@@ -189,18 +200,25 @@ final class WindowCenter {
     }
 
     private func open(
-        _ store: BrowserStore, ai: AISettings, aiHome: AICenter.Home? = nil, profile: ProfileAI? = nil, frame: CGRect?
+        _ store: BrowserStore, ai: AISettings, aiHome: AICenter.Home? = nil, profile: ProfileAI? = nil, frame: CGRect?,
+        behindIn known: BrowserWindow? = nil
     ) -> Open {
         let shell = ShellModel(
             store: store, motion: motion, ai: ai, look: look, aiHome: aiHome, profile: profile,
             makeAssistant: { LaunchOptions.makeAssistant() })
         shell.windows = self
-        let window = BrowserWindow(shell: shell)
-        let open = Open(shell: shell, window: window)
-        windows.append(open)
         store.didChange = { [weak self] in self?.saveSession() }
-        window.becameKey = { [weak self, weak shell] in if let shell { self?.setFront(shell) } }
-        window.closed = { [weak self, weak open] in if let open { self?.closed(open) } }
+        if let known {
+            let open = Open(shell: shell, window: known, stage: StageView(shell: shell))
+            windows.append(open)
+            prepare(open)
+            known.hold(open.stage)
+            return open
+        }
+        let window = BrowserWindow(shell: shell)
+        let open = Open(shell: shell, window: window, stage: window.stage)
+        windows.append(open)
+        connect(window)
         prepare(open)
         place(window, frame)
         window.makeKeyAndOrderFront(nil)
@@ -212,11 +230,21 @@ final class WindowCenter {
         return open
     }
 
+    private func connect(_ window: BrowserWindow) {
+        window.becameKey = { [weak self, weak window] in if let window { self?.setFront(window.shell) } }
+        window.closed = { [weak self, weak window] in if let window { self?.closed(window) } }
+        window.swipe.neighbor = { [weak self, weak window] step in
+            guard let self, let window else { return nil }
+            return neighbor(of: window, step)
+        }
+        window.swipe.switches = { [weak self, weak window] in if let window { self?.show($0, in: window, from: .keyboard) } }
+    }
+
     /// Where it was, when that screen is still there. Another window steps aside a little.
     private func place(_ window: NSWindow, _ frame: CGRect?) {
         if let frame, NSScreen.screens.contains(where: { $0.visibleFrame.intersects(frame.insetBy(dx: 60, dy: 60)) }) {
             window.setFrame(frame, display: false)
-        } else if let last = windows.dropLast().last?.window {
+        } else if let last = windows.last(where: { $0.window !== window })?.window {
             window.setFrame(last.frame, display: false)
             window.cascadeTopLeft(from: window.cascadeTopLeft(from: .zero))
         } else {
@@ -231,29 +259,170 @@ final class WindowCenter {
         frontChanged(shell)
     }
 
-    private func closed(_ open: Open) {
+    private func closed(_ window: BrowserWindow) {
+        let mine = windows.filter { $0.window === window }, others = windows.filter { $0.window !== window }
         // The last window closes with the app, and its tabs come back at the next start.
-        let isLast = windows.count == 1
+        let isLast = others.isEmpty
         if isLast {
-            for id in open.shell.store.models.keys { open.shell.store.rememberState(of: id) }
+            for open in mine { for id in open.shell.store.models.keys { open.shell.store.rememberState(of: id) } }
             keepSession()
         }
-        closing(open.shell)
-        windows.removeAll { $0 === open }
-        // What waits in its inputs is in the session, and comes back with it.
-        open.shell.shutDown(keepsUnsent: !isLast)
-        if front === open.shell, let next = windows.last?.shell { setFront(next) }
+        for open in mine {
+            // Who closes a window means what is in view there. The tabs of another profile go to another window.
+            if !isLast, !open.isInView, let next = others.last(where: { !$0.shell.space.isPrivate }) {
+                if let same = others.last(where: { $0.shell.space === open.shell.space }) {
+                    moveAll(of: open, to: same)
+                } else {
+                    open.stage.removeFromSuperview()
+                    open.window = next.window
+                    next.window.hold(open.stage)
+                    prepare(open)
+                    open.shell.store.attach(to: next.window)
+                    continue
+                }
+            }
+            end(open, keepsUnsent: !isLast)
+        }
+        if let front, mine.contains(where: { $0.shell === front }), let next = windows.last(where: \.isInView)?.shell {
+            setFront(next)
+        }
         if isLast { lastClosed() } else { saveSession() }
     }
 
-    /// Comes to the front, or opens one when that profile has none.
-    func show(_ id: Profile.ID) {
+    private func moveAll(of open: Open, to target: Open) {
+        let ids = open.shell.store.tabs.tabs.filter { $0.url != nil || open.shell.store.models[$0.id]?.place.view == .chat }.map(
+            \.id)
+        guard !ids.isEmpty else { return }
+        open.shell.center?.hands.willMove(ids, from: open.shell)
+        target.shell.store.take(open.shell.store.giveAway(ids))
+        ids.forEach { open.shell.center?.hands.didMove($0) }
+    }
+
+    private func end(_ open: Open, keepsUnsent: Bool) {
+        closing(open.shell)
+        windows.removeAll { $0 === open }
+        // What waits in its inputs is in the session, and comes back with it.
+        open.shell.shutDown(keepsUnsent: keepsUnsent)
+    }
+
+    /// Its tabs are gone or somewhere else. A window with another profile stays and shows that one.
+    private func close(_ open: Open) {
+        guard let next = windows.last(where: { $0.window === open.window && $0 !== open }) else { return open.window.close() }
+        if open.isInView { swap(to: next, from: .pointer) }
+        open.stage.removeFromSuperview()
+        end(open, keepsUnsent: true)
+        saveSession()
+    }
+
+    // MARK: Switching profiles
+
+    /// The profile comes into view as it was left: in this window, or where it is in view already.
+    func show(_ id: Profile.ID, from origin: ActionOrigin = .keyboard) {
+        let here = windows.first { $0.shell === front } ?? windows.last { $0.isInView && !$0.shell.space.isPrivate }
+        if let here { show(id, in: here.window, from: origin) } else if let profile = profiles[id] { open(profile) }
+    }
+
+    func show(_ id: Profile.ID, in window: BrowserWindow, from origin: ActionOrigin) {
         guard let profile = profiles[id] else { return }
-        if let known = windows.last(where: { !$0.shell.space.isPrivate && $0.shell.space.profile.id == id }) {
-            known.window.makeKeyAndOrderFront(nil)
-        } else {
-            open(profile)
+        // A private window stays what it is, and setup is about the profile it began with.
+        let staysHere = window.shell.space.isPrivate || window.shell.isInSetup
+        if !staysHere, let mine = windows.first(where: { $0.window === window && $0.isOf(id) }) {
+            return swap(to: mine, from: origin)
         }
+        if let seen = windows.last(where: { $0.isInView && $0.isOf(id) }) { return seen.window.makeKeyAndOrderFront(nil) }
+        let away = windows.last { $0.isOf(id) }
+        if staysHere {
+            guard let away else { return _ = open(profile) }
+            swap(to: away, from: origin)
+            return away.window.makeKeyAndOrderFront(nil)
+        }
+        if let away {
+            away.stage.removeFromSuperview()
+            away.window = window
+            window.hold(away.stage)
+            prepare(away)
+        }
+        swap(to: away ?? open(profile, behindIn: window), from: origin)
+    }
+
+    private func swap(to open: Open, from origin: ActionOrigin) {
+        guard !open.isInView else { return }
+        open.window.show(open.stage, from: origin)
+        open.shell.store.wakeActive()
+        open.stage.arrange(nil)
+        setFront(open.shell)
+        saveSession()
+    }
+
+    /// Two profiles side by side. One that is in view somewhere already comes forward.
+    func openApart(_ id: Profile.ID) {
+        guard let profile = profiles[id] else { return }
+        if let seen = windows.last(where: { $0.isInView && $0.isOf(id) }) { return seen.window.makeKeyAndOrderFront(nil) }
+        guard let away = windows.last(where: { $0.isOf(id) }) else { return _ = open(profile) }
+        let window = BrowserWindow(shell: away.shell, stage: away.stage)
+        away.window = window
+        connect(window)
+        prepare(away)
+        place(window, nil)
+        window.makeKeyAndOrderFront(nil)
+        away.shell.store.wakeActive()
+        away.stage.arrange(nil)
+        setFront(away.shell)
+        saveSession()
+    }
+
+    /// The one before or after this profile, for a swipe.
+    func neighbor(of window: BrowserWindow, _ step: Int) -> (profile: Profile, stage: StageView?)? {
+        guard !window.shell.space.isPrivate, !window.shell.isInSetup,
+            let index = profiles.all.firstIndex(where: { $0.id == window.shell.space.profile.id }),
+            profiles.all.indices.contains(index + step)
+        else { return nil }
+        let next = profiles.all[index + step]
+        return (next, windows.first { $0.window === window && $0.isOf(next.id) }?.stage)
+    }
+
+    /// A task there waits for an answer.
+    func needsAnswer(_ id: Profile.ID) -> Bool {
+        profileAIs[id]?.chats?.tasks.contains { $0.state == .needsAnswer } == true
+    }
+
+    // MARK: Opening something in another profile
+
+    /// Only for an address the person chose. The page they are on stays, and nothing of it goes along.
+    func open(_ url: URL, in id: Profile.ID, from shell: ShellModel, opensHere: (() -> Void)? = nil) {
+        guard let profile = profiles[id], let window = windows.first(where: { $0.shell === shell })?.window else { return }
+        show(id, in: window, from: .pointer)
+        guard let target = windows.last(where: { $0.isInView && $0.isOf(id) }) else { return }
+        let tab = target.shell.store.open(url, from: .pointer)
+        guard let opensHere else { return }
+        target.shell.notify(
+            Notice(
+                text: "Opened in \(profile.displayName)", lasts: 8,
+                action: (
+                    "Open Here",
+                    { [weak self, weak shell, weak target] in
+                        guard let self, let shell, let target else { return }
+                        // Back to where the person came from, as if it had never been there.
+                        target.shell.store.close(tab, from: .pointer)
+                        show(shell.space.profile.id, in: target.window, from: .pointer)
+                        opensHere()
+                    }
+                )))
+    }
+
+    /// A site that always opens in one profile, when the person opens it in another one.
+    /// - Returns: False when the address opens here.
+    func takesHome(_ url: URL, from shell: ShellModel, page: URL? = nil, opensHere: @escaping () -> Void) -> Bool {
+        guard hasSeveralProfiles, !shell.space.isPrivate, !shell.isBehind,
+            let home = profiles.home(of: url, in: shell.space.profile.id, from: page)
+        else { return false }
+        open(url, in: home.id, from: shell, opensHere: opensHere)
+        return true
+    }
+
+    func setHome(of site: String, _ id: Profile.ID?) {
+        profiles.setHome(of: site, id)
+        profileFile.save(profiles)
     }
 
     // MARK: Without a window
@@ -283,7 +452,7 @@ final class WindowCenter {
 
     /// Other windows with the same logins, the newest first.
     func windows(beside shell: ShellModel) -> [Open] {
-        windows.filter { $0.shell !== shell && $0.shell.space === shell.space }.reversed()
+        windows.filter { $0.isInView && $0.shell !== shell && $0.shell.space === shell.space }.reversed()
     }
 
     /// - Parameter target: Nil for a new window. All tabs of a window already have one.
@@ -298,7 +467,7 @@ final class WindowCenter {
     /// The window at a place on the screen, the one in front first.
     private func window(at point: CGPoint) -> Open? {
         for window in NSApp.orderedWindows where window.frame.contains(point) {
-            if let open = windows.first(where: { $0.window === window }) { return open }
+            if let open = windows.first(where: { $0.window === window && $0.isInView }) { return open }
         }
         return nil
     }
@@ -334,7 +503,7 @@ final class WindowCenter {
             _ = open(store, ai: ai, profile: shell.profile, frame: point == nil ? nil : frame)
         }
         ids.forEach { shell.center?.hands.didMove($0) }
-        if isLast { windows.first { $0.shell === shell }?.window.close() }
+        if isLast, let empty = windows.first(where: { $0.shell === shell }) { close(empty) }
     }
 
     // MARK: Profiles
@@ -394,7 +563,7 @@ final class WindowCenter {
         let mine = windows.filter { $0.shell.space.profile.id == id }
         // There has to be a window, or the app would quit.
         if mine.count == windows.count { open(profiles.first) }
-        for open in mine { open.window.close() }
+        for open in mine { close(open) }
         await space.engine.deleteProfile()
         await space.flush()
         spaces[id] = nil
@@ -434,7 +603,9 @@ final class WindowCenter {
             let tabs = store.tabs.saved(drafts: drafts, inputs: inputs)
             guard !tabs.all.isEmpty else { return nil }
             let frame = open.window.styleMask.contains(.fullScreen) ? nil : open.window.frame
-            return SavedWindow(profile: open.shell.space.profile.id, tabs: tabs, drafts: drafts, inputs: inputs, frame: frame)
+            return SavedWindow(
+                profile: open.shell.space.profile.id, tabs: tabs, drafts: drafts, inputs: inputs, frame: frame,
+                place: open.window.windowNumber, isAway: !open.isInView)
         }
         for profile in profiles.all { Unsent.keep(waiting[profile.id] ?? [], of: profile.id) }
         Unsent.leaveOldFolder(waiting)

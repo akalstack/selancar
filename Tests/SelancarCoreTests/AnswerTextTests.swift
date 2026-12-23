@@ -3,58 +3,40 @@ import Testing
 
 @testable import SelancarCore
 
-struct TextPaceTests {
-    /// Plays arrivals and returns, for every tick, how much was on screen and how old the oldest hidden character was.
-    private func play(_ arrivals: [(at: Double, text: String)], tick: Double = 1.0 / 30) -> (shown: [Int], oldest: Double) {
-        var pace = TextPace()
-        var waiting = arrivals[...]
-        var born: [Double] = []
-        var shown: [Int] = [], oldest = 0.0, time = 0.0
-        while time < (arrivals.last?.at ?? 0) + 1 {
-            while let next = waiting.first, next.at <= time {
-                pace.arrive(next.text, at: next.at)
-                born += next.text.map { _ in next.at }
-                waiting = waiting.dropFirst()
-            }
-            _ = pace.tick(at: time)
-            if pace.shown < born.count { oldest = max(oldest, time - born[pace.shown]) }
-            shown.append(pace.shown)
-            time += tick
-        }
-        #expect(!pace.isBehind)
-        return (shown, oldest)
+struct LinePaceTests {
+    @Test func `a burst of lines is spread out and never too late`() throws {
+        var pace = LinePace()
+        let due = pace.arrive(Array(0..<20), isLastFull: true, at: 10)
+        let times = try (0..<20).map { try #require(due[$0]) }
+        #expect(times == times.sorted() && times[0] == 10, "the first line does not wait")
+        #expect(Set(times).count > 15, "one after the other")
+        #expect(times[19] <= 10 + LinePace.longestWait + 0.0001)
+        // The next burst goes on after this one, and is on time too.
+        let next = try #require(pace.arrive([20], isLastFull: true, at: 10.1)[20])
+        #expect(next > times[19] - 0.0001 && next <= 10.1 + LinePace.longestWait + 0.0001)
     }
 
-    @Test func `a burst is spread out and never too late`() {
-        let burst = String(repeating: "wave ", count: 60)
-        let (shown, oldest) = play([(0, burst), (0.5, burst), (0.55, burst), (2, "end")])
-        #expect(oldest < 0.3)
-        let steps = zip(shown.dropFirst(), shown).map(-).filter { $0 > 0 }
-        #expect(steps.count > 12, "in small groups")
-        #expect(steps.max()! < 150, "no large jump")
+    @Test func `a line waits until it is full, but not for long`() {
+        var pace = LinePace()
+        #expect(pace.arrive([0], isLastFull: false, at: 0) == [0: LinePace.longestWait])
+        #expect(pace.arrive([0], isLastFull: false, at: 0.1) == [0: LinePace.longestWait], "more words do not delay it")
+        // The next line began, so this one is full.
+        let due = pace.arrive([0, 40], isLastFull: false, at: 0.15)
+        #expect(due == [0: 0.15, 40: 0.15 + LinePace.longestWait])
     }
 
-    @Test func `a slow answer is shown word by word`() {
-        let (shown, oldest) = play((0..<20).map { (Double($0) * 0.1, "word\($0) ") })
-        #expect(oldest < 0.3)
-        #expect(Set(shown).count > 15)
+    @Test func `a line that shows already takes its next words together`() {
+        var pace = LinePace()
+        _ = pace.arrive([0], isLastFull: false, at: 0)
+        #expect(pace.arrive([0], isLastFull: false, at: 1) == [0: 1 + LinePace.longestWait])
+        #expect(pace.arrive([0], isLastFull: false, at: 1.1) == [0: 1 + LinePace.longestWait])
     }
 
-    @Test func `a word waits for its end, but not for long`() {
-        var pace = TextPace()
-        pace.arrive("The surf", at: 0)
-        for time in [0.0, 0.05, 0.1] { _ = pace.tick(at: time) }
-        #expect(pace.shownText == "The ")
-        _ = pace.tick(at: 0.27)
-        #expect(pace.shownText == "The surf")
-    }
-
-    @Test func `the end shows everything`() {
-        var pace = TextPace(text: "Before ")
-        #expect(pace.shownText == "Before ")
-        pace.arrive(String(repeating: "word ", count: 500), at: 0)
-        pace.showAll()
-        #expect(!pace.isBehind)
+    @Test(arguments: [
+        ("The surf", "The "), ("The surf ", "The surf "), ("surf", ""), ("", ""), ("One.\nTwo", "One.\n"), ("波が来", "波が来"),
+        ("波は big", "波は "),
+    ]) func `a word waits for its end`(text: String, shown: String) {
+        #expect(text.wholeWords == shown)
     }
 }
 

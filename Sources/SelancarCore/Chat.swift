@@ -257,6 +257,13 @@ public struct Chat: Equatable, Sendable, Identifiable {
         entries.lazy.reversed().compactMap { if case .answer(let text) = $0.content { text } else { nil } }.first
     }
 
+    /// Where AI was last in a chat for which it opened pages. Its tab may be gone since.
+    public var lastPage: URL? {
+        let steps = entries.flatMap { if case .work(let group) = $0.content { group.steps } else { [WorkStep]() } }
+        guard steps.contains(where: { $0.action == .open }) else { return nil }
+        return steps.last { $0.page?.host() != nil }?.page
+    }
+
     static func title(for question: String) -> String {
         let line = question.split(whereSeparator: \.isNewline).first.map(String.init) ?? question
         return line.prefix(1).uppercased() + line.dropFirst()

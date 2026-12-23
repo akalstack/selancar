@@ -88,6 +88,8 @@ public protocol PageEngine: AnyObject {
     func didRenderCurrentSize() async
     func activity() async -> PageActivity
 
+    /// It plays on without a sound. Holds for every address the page goes to.
+    var isMuted: Bool { get set }
     /// 1 is the usual size.
     var zoom: Double { get set }
     /// Marks the next place with this text and scrolls there. After the last one it begins again.
@@ -120,6 +122,11 @@ public protocol PageEngineDelegate: AnyObject {
     func page(_ page: any PageEngine, didOpen newPage: any PageEngine, placement: LinkPlacement)
     /// The person clicked an ordinary link. True opens it in a tab of its own, as if the site had asked for one.
     func page(_ page: any PageEngine, opensApart url: URL) -> Bool
+    /// The person clicked a link. True opened it somewhere else, and the page stays. Never asked for a form, for an address a
+    /// page goes to by itself, or where AI works.
+    func page(_ page: any PageEngine, takesElsewhere url: URL) -> Bool
+    /// Other places for a link, for the menu of a right click on it.
+    func placesForLink(in page: any PageEngine) -> [(title: String, open: (URL) -> Void)]
     /// A script closed its own window, an extension closed the page, or a new page turned out to be only a download.
     func pageDidClose(_ page: any PageEngine)
     /// What Selancar adds to the menu of a right click on selected text.
@@ -246,4 +253,9 @@ public struct EngineWork {
 public protocol BrowserEngineDelegate: AnyObject {
     /// Something other than a page, such as an extension, opened a page.
     func engineDidOpen(_ page: any PageEngine, inBackground: Bool)
+}
+
+extension PageEngineDelegate {
+    public func page(_ page: any PageEngine, takesElsewhere url: URL) -> Bool { false }
+    public func placesForLink(in page: any PageEngine) -> [(title: String, open: (URL) -> Void)] { [] }
 }

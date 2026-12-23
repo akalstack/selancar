@@ -9,10 +9,18 @@ public struct SavedWindow: Equatable, Sendable, Codable {
     /// What else waits in the inputs. Nil in files of older versions.
     public var inputs: [TabID: SavedInput]?
     public var frame: CGRect?
+    /// Profiles that share a window have the same number. Nil in files of older versions, where each had its own.
+    public var place: Int?
+    /// Another profile was in view in that window.
+    public var isAway: Bool?
 
     public init(
-        profile: Profile.ID, tabs: TabList, drafts: [TabID: String] = [:], inputs: [TabID: SavedInput] = [:], frame: CGRect? = nil
+        profile: Profile.ID, tabs: TabList, drafts: [TabID: String] = [:], inputs: [TabID: SavedInput] = [:],
+        frame: CGRect? = nil,
+        place: Int? = nil, isAway: Bool = false
     ) {
+        self.place = place
+        self.isAway = isAway ? true : nil
         self.profile = profile
         self.tabs = tabs
         self.drafts = drafts
@@ -83,6 +91,22 @@ public struct SavedSession: Equatable, Sendable, Codable {
         // After a crash everything comes back, whatever was chosen: it was not closed on purpose.
         let kept = endedWell ? windows : self.windows.filter { !$0.tabs.all.isEmpty }
         return (kept, crashes, crashes >= 2 || (endedWell && choice == .newTab))
+    }
+}
+
+extension SavedSession {
+    /// What shared a window, the profile in view first.
+    public static func byWindow(_ windows: [SavedWindow]) -> [[SavedWindow]] {
+        var found: [[SavedWindow]] = [], numbers: [Int: Int] = [:]
+        for window in windows {
+            if let place = window.place, let index = numbers[place] {
+                if window.isAway == true { found[index].append(window) } else { found[index].insert(window, at: 0) }
+            } else {
+                if let place = window.place { numbers[place] = found.count }
+                found.append([window])
+            }
+        }
+        return found
     }
 }
 

@@ -250,7 +250,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if url.isFileURL, url.pathExtension.lowercased() == SavedPrompt.fileType {
                 (shell ?? center.front)?.read(action: url)
             } else {
-                store.open(url, from: .pointer)
+                let from = shell ?? center.front
+                let opensHere = { [weak store] in _ = store?.open(url, from: .pointer) }
+                if from.map({ center.takesHome(url, from: $0, opensHere: opensHere) }) != true { opensHere() }
             }
         }
     }

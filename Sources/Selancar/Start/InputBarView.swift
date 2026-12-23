@@ -174,6 +174,17 @@ final class InputBarView: SurfaceView {
         text.didChangeText()
     }
 
+    /// Nothing covers the words, and all of them are in view.
+    func isShowing(_ words: String) -> Bool {
+        !isHidden && text.alphaValue == 1 && text.string.trimmingCharacters(in: .whitespacesAndNewlines) == words
+            && text.textHeight <= textHeight
+    }
+
+    func empty() {
+        model?.text = ""
+        takeOver()
+    }
+
     func removeMention() {
         guard let range = mention?.range else { return }
         let place = NSRange(location: range.lowerBound, length: range.count)

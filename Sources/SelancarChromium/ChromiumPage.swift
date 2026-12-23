@@ -149,6 +149,11 @@ extension ChromiumPage {
         get { 1 }
         set {}
     }
+    /// Always heard, until the bridge can do it. See docs/DEFERRED.md.
+    var isMuted: Bool {
+        get { false }
+        set {}
+    }
     func find(_ text: String, forward: Bool) async -> FindResult { FindResult(isFound: false) }
     func endFind() {}
     func printPage() {}

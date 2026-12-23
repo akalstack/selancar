@@ -4,14 +4,18 @@ import SwiftUI
 
 /// The transcript of the tab in view. It fills the tab or it is the side panel: one surface that moves.
 ///
-/// Its lines are wrapped once, for the width where the movement ends. The first line keeps its left edge and
-/// the last line keeps its distance to the input, so the text travels with the surface.
+/// Its lines are wrapped once, for the width where the movement ends. The first line keeps its left edge, and the line at
+/// the top of the view stays there, so the text travels with the surface.
 final class ChatSurface: SurfaceView {
     private let shell: ShellModel
     private let paper = SurfaceView(fill: Theme.surface)
     private let transcript: HostView<AnyView>
     private let title: HostView<AnyView>
     private let actions: HostView<AnyView>
+    /// Its place belongs to the input and not to the text.
+    private let status: HostView<AnyView>
+    /// The transcript was laid out or scrolled.
+    var moved: (_ isByHand: Bool) -> Void = { _ in }
     /// The mouse went down in the transcript and is still down.
     private(set) var isPressed = false
 
@@ -21,8 +25,15 @@ final class ChatSurface: SurfaceView {
         transcript = host(TranscriptView(shell: shell, chats: chats))
         title = host(ChatTitle(shell: shell, chats: chats), isCalm: true)
         actions = host(ChatActions(shell: shell, chats: chats), isCalm: true)
+        status = host(ChatStatus(shell: shell, chats: chats), isCalm: true)
         super.init(fill: Theme.panel, border: Theme.hairline, radius: Theme.pageRadius, clips: true)
-        for view in [paper, transcript, title, actions] { addSubview(view) }
+        for view in [paper, transcript, status, title, actions] { addSubview(view) }
+        transcript.laidOut = { [unowned self] in
+            guard !isHidden, let chat = shell.shownChat else { return false }
+            let reading = shell.reading(of: chat)
+            reading.moved = { [weak self] in self?.moved($0) }
+            return reading.settle()
+        }
         setAccessibilityIdentifier(AIMark.prefix + "chat")
         setAccessibilityElement(true)
         setAccessibilityEnabled(true)
@@ -33,7 +44,9 @@ final class ChatSurface: SurfaceView {
     required init?(coder: NSCoder) { fatalError("Not used") }
 
     /// Read from the top: the name of the chat, what was said, then the buttons.
-    override func accessibilityChildren() -> [Any]? { NSAccessibility.unignoredChildren(from: [title, transcript, actions]) }
+    override func accessibilityChildren() -> [Any]? {
+        NSAccessibility.unignoredChildren(from: [title, transcript, status, actions])
+    }
 
     static func columnLeft(_ width: CGFloat) -> CGFloat { max(16, (width - TranscriptView.columnWidth) / 2) }
 
@@ -45,7 +58,7 @@ final class ChatSurface: SurfaceView {
             isHidden = layout.isListOpen || !layout.isAssistantOpen
             arrange(layout, from: layout, with: nil, isShown: !isHidden, fades: false, slides: slides)
             if !isHidden, let spring {
-                for view in [transcript, title, actions] { view.fadeIn(over: MotionToken.fade) }
+                for view in [transcript, status, title, actions] { view.fadeIn(over: MotionToken.fade) }
                 if slides { transcript.come(from: 24, with: spring) }
             }
             return
@@ -79,12 +92,20 @@ final class ChatSurface: SurfaceView {
         let isNewWidth = before.width != target.width && before.width > 0
         transcript.move(
             to: body, with: spring,
-            shift: isNewWidth
-                ? CGPoint(
-                    x: Self.columnLeft(before.width) - Self.columnLeft(target.width),
-                    // A short chat hangs from the top, a long one stands on the input.
-                    y: shell.chat?.isLong == true ? before.height - target.height : 0) : .zero)
+            shift: isNewWidth ? CGPoint(x: Self.columnLeft(before.width) - Self.columnLeft(target.width), y: 0) : .zero)
+        arrangeStatus(layout, with: spring)
         if isNewWidth, spring != nil, isShown { transcript.fadeIn(over: MotionToken.rewrap) }
+    }
+
+    /// Fixed just above the input, whatever the text does.
+    func arrangeStatus(_ layout: ShellLayout, with spring: LayerSpring?) {
+        guard layout.view != .start else { return }
+        let width = layout.chat().width, left = Self.columnLeft(width)
+        let height = ChatStatus.height(shell.shownChat)
+        let input = layout.input(height: shell.inputHeight)
+        let place = CGRect(
+            x: left, y: input.minY - layout.chat().minY - height, width: max(0, width - left * 2), height: height)
+        if spring == nil, status.frame != place { status.frame = place } else { status.move(to: place, with: spring) }
     }
 
     /// Between the input and its chat the surface looks like the paper below it, so it appears at once and

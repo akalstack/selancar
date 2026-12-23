@@ -4,8 +4,11 @@ import SwiftUI
 
 /// The main window. AppKit, so the shell controls the title bar and the order of keyboard shortcuts.
 final class BrowserWindow: NSWindow, NSWindowDelegate {
-    private let shell: ShellModel
-    let stage: StageView
+    /// The profile in view. The others of this window stay below it, see `WindowCenter.Open`.
+    private(set) var shell: ShellModel
+    private(set) var stage: StageView
+    /// From one profile to the next with two fingers on the sidebar.
+    let swipe = ProfileSwipe()
     private let root = RootView()
     var isSetupOpen: Bool { root.isCovered }
     private(set) var setup: SetupModel?
@@ -15,9 +18,10 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
     /// Called once, when it is gone for good.
     var closed: () -> Void = {}
 
-    init(shell: ShellModel) {
+    /// - Parameter stage: One that was in another window.
+    init(shell: ShellModel, stage known: StageView? = nil) {
         self.shell = shell
-        stage = StageView(shell: shell)
+        stage = known ?? StageView(shell: shell)
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: 1280, height: 820),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -33,16 +37,57 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
         showTitleBarSpace()
 
         contentView = root
+        known?.removeFromSuperview()
+        stage.isAway = false
         root.show(stage)
-        shell.extensions.anchor = { [weak self] id in
-            guard let self, stage.layout.visibleExtensions > 0 else { return nil }
-            let row = self.shell.extensions.row(places: stage.layout.visibleExtensions)
-            // One without a button of its own opens at the menu.
-            return (stage, stage.layout.extensionButton(at: row.shown.firstIndex { $0.id == id } ?? row.shown.count))
-        }
+        prepare(stage)
         clickMonitor = NSEvent.addLocalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
         ) { [weak self] event in self?.handleClick(event) ?? event }
+    }
+
+    private func prepare(_ stage: StageView) {
+        stage.shell.extensions.anchor = { [weak stage] id in
+            guard let stage, stage.layout.visibleExtensions > 0 else { return nil }
+            let row = stage.shell.extensions.row(places: stage.layout.visibleExtensions)
+            // One without a button of its own opens at the menu.
+            return (stage, stage.layout.extensionButton(at: row.shown.firstIndex { $0.id == id } ?? row.shown.count))
+        }
+    }
+
+    // MARK: Profiles
+
+    /// It waits below the one in view, with the place and the size it had.
+    func hold(_ other: StageView) {
+        other.isAway = true
+        prepare(other)
+        root.hold(other)
+    }
+
+    /// All in one step: the tabs, the page and the AI panel. What was typed and where the keyboard was comes back with it.
+    func show(_ next: StageView, from origin: ActionOrigin) {
+        guard next !== stage else { return }
+        shell.leaveView()
+        stage.lastResponder = responderToKeep
+        _ = makeFirstResponder(nil)
+        next.shell.isFullScreen = shell.isFullScreen
+        root.show(next)
+        stage.isAway = true
+        next.isAway = false
+        (shell, stage) = (next.shell, next)
+        if let last = next.lastResponder, last.window === self, !last.isHiddenOrHasHiddenAncestor, makeFirstResponder(last) {
+        } else {
+            shell.focusForView()
+        }
+        next.lastResponder = nil
+        shell.announce("Profile \(shell.space.profile.displayName)")
+    }
+
+    /// A text field has the text view of the window while it is used.
+    private var responderToKeep: NSView? {
+        guard let view = firstResponder as? NSView else { return nil }
+        if let editor = view as? NSText, editor.isFieldEditor { return editor.delegate as? NSView }
+        return view
     }
 
     /// An empty toolbar gives the title bar the height that centers the window buttons.
@@ -76,6 +121,7 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
 
     private func handleClick(_ event: NSEvent) -> NSEvent? {
         guard event.window === self else { return event }
+        if event.type == .scrollWheel, swipe.takes(event, in: self) { return nil }
         takeFromAI(event)
         guard event.type != .scrollWheel, event.type != .rightMouseDown else { return event }
         if event.type == .otherMouseDown {
@@ -278,8 +324,14 @@ final class RootView: NSView {
     func show(_ stage: NSView) {
         wantsLayer = true
         self.stage = stage
-        addSubview(stage)
+        // Above the other profiles and below setup.
+        if let cover { addSubview(stage, positioned: .below, relativeTo: cover) } else { addSubview(stage) }
         stage.frame = bounds
+    }
+
+    func hold(_ other: NSView) {
+        other.frame = bounds
+        addSubview(other, positioned: .below, relativeTo: stage)
     }
 
     override func setFrameSize(_ newSize: NSSize) {

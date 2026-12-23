@@ -105,6 +105,9 @@ final class LookSettings {
     private(set) var tidiesItself: Bool
     private(set) var memorySaving: MemorySaving
 
+    /// With several profiles the sidebar has a touch of the color of the one in view.
+    private(set) var tintsSidebar: Bool
+
     static let earlierChoices = [1, 3, 7, 30, 0]
 
     // Every window listens to these.
@@ -134,6 +137,12 @@ final class LookSettings {
         tidiesItself = store.bool(forKey: "tidiesItself")
         suggestsGroups = store.object(forKey: "suggestsGroups") as? Bool ?? true
         memorySaving = saved("memorySaving", .balanced)
+        tintsSidebar = store.object(forKey: "tintsSidebar") as? Bool ?? true
+    }
+
+    func setTintsSidebar(_ tints: Bool) {
+        tintsSidebar = tints
+        Preferences.store.set(tints, forKey: "tintsSidebar")
     }
 
     func set(_ tabs: TabLayout) {

@@ -62,6 +62,8 @@ final class WebKitPage: NSObject, PageEngine {
     private var status = 200
 
     var view: NSView { webView }
+    /// The person chose another place for a link in its menu.
+    fileprivate var nextLinkOpens: ((URL) -> Void)?
 
     init(configuration: WKWebViewConfiguration) {
         webView = PageWebView(frame: .zero, configuration: configuration)
@@ -114,6 +116,18 @@ final class WebKitPage: NSObject, PageEngine {
             webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         } else {
             webView.load(URLRequest(url: url))
+        }
+    }
+
+    /// WebKit has no public way that also holds for sounds a script makes. This is the one Safari uses. Without it the page is
+    /// heard, and says so.
+    var isMuted = false {
+        didSet {
+            guard isMuted != oldValue else { return }
+            let selector = NSSelectorFromString("_setPageMuted:")
+            guard webView.responds(to: selector), let method = webView.method(for: selector) else { return isMuted = false }
+            typealias Mute = @convention(c) (NSObject, Selector, UInt) -> Void
+            unsafeBitCast(method, to: Mute.self)(webView, selector, isMuted ? 1 : 0)
         }
     }
 
@@ -215,6 +229,20 @@ final class WebKitPage: NSObject, PageEngine {
     }
 }
 
+/// What a menu item does. The item keeps it.
+private final class MenuAction: NSObject {
+    private let run: () -> Void
+    private init(_ run: @escaping () -> Void) { self.run = run }
+    @objc private func choose() { run() }
+
+    static func item(_ title: String, _ run: @escaping () -> Void) -> NSMenuItem {
+        let action = MenuAction(run), item = NSMenuItem(title: title, action: #selector(choose), keyEquivalent: "")
+        item.target = action
+        item.representedObject = action
+        return item
+    }
+}
+
 /// Offers dragged links to the shell before the page gets them. Everything else goes to the page as usual.
 final class PageWebView: WKWebView {
     weak var page: WebKitPage?
@@ -227,8 +255,40 @@ final class PageWebView: WKWebView {
         return catcher.holdLink(url, over: page, at: sender.draggingLocation)
     }
 
+    /// When the person last pressed something in the page.
+    private(set) var lastPress: TimeInterval = 0
+    override func mouseDown(with event: NSEvent) {
+        lastPress = ProcessInfo.processInfo.systemUptime
+        super.mouseDown(with: event)
+    }
+    override func mouseUp(with event: NSEvent) {
+        lastPress = ProcessInfo.processInfo.systemUptime
+        super.mouseUp(with: event)
+    }
+    override func otherMouseUp(with event: NSEvent) {
+        lastPress = ProcessInfo.processInfo.systemUptime
+        super.otherMouseUp(with: event)
+    }
+    override func keyDown(with event: NSEvent) {
+        lastPress = ProcessInfo.processInfo.systemUptime
+        super.keyDown(with: event)
+    }
+
     override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
         super.willOpenMenu(menu, with: event)
+        if let page,
+            let known = menu.items.firstIndex(where: { $0.identifier?.rawValue == "WKMenuItemIdentifierOpenLinkInNewWindow" })
+        {
+            // Only WebKit knows the address. It is asked for a new window, and the link goes elsewhere on the way there.
+            let original = menu.items[known]
+            for place in (page.delegate?.placesForLink(in: page) ?? []).reversed() {
+                let item = MenuAction.item(place.title) { [weak page] in
+                    page?.nextLinkOpens = place.open
+                    if let action = original.action { NSApp.sendAction(action, to: original.target, from: original) }
+                }
+                menu.insertItem(item, at: known + 1)
+            }
+        }
         // WebKit offers Copy only when text is selected.
         guard let page, let copy = menu.items.firstIndex(where: { $0.identifier?.rawValue == "WKMenuItemIdentifierCopy" }),
             let items = page.delegate?.menuForSelection(in: page), !items.isEmpty
@@ -452,6 +512,12 @@ extension WebKitPage: WKNavigationDelegate {
         guard action.navigationType == .linkActivated, let url = action.request.url else {
             return await guarded(action) ? .allow : .cancel
         }
+        // A script can click a link too. Then nobody pressed anything just now.
+        let isByHand = ProcessInfo.processInfo.systemUptime - self.webView.lastPress < 1.5
+        if isByHand, guardian == nil, action.targetFrame?.isMainFrame != false, delegate?.page(self, takesElsewhere: url) == true
+        {
+            return .cancel
+        }
         let hasKey = !action.modifierFlags.isDisjoint(with: [.command, .option]) || action.buttonNumber == 4
         let isApart = !hasKey && action.targetFrame?.isMainFrame == true && delegate?.page(self, opensApart: url) == true
         guard hasKey || isApart else { return await guarded(action) ? .allow : .cancel }
@@ -484,6 +550,11 @@ extension WebKitPage: WKUIDelegate {
         _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
         for action: WKNavigationAction, windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
+        if let open = nextLinkOpens {
+            nextLinkOpens = nil
+            if let url = action.request.url { open(url) }
+            return nil
+        }
         // WebKit loads the address into the view returned here.
         let page = WebKitPage(configuration: configuration)
         page.guardian = guardian
