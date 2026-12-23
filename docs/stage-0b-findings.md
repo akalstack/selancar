@@ -27,7 +27,7 @@ Finished on 2026-12-23 for Apple silicon. Intel is [put off by the owner](DEFERR
 ## Conditions
 - Apple M4, 10 cores, 16 GB memory, macOS 27. Built and measured first with Chromium 159.0.8154.113, then moved to 160.0.8195.45. The motion and main-thread numbers come from 159, the engine check from 160.
 - Our build is a release build without link-time optimization and without speed profiles. It is slower than a released Chrome, so its numbers must not be compared with Chrome.
-- The display ran at 120 Hz in Stage 0B and at 60 Hz in Stage 0A. The motion results are therefore compared with WebKit measured again under the same conditions, not with the Stage 0A table.
+- The motion results come from a display at 60 Hz, as in Stage 0A. The screen was locked and other work was running, so they are compared with WebKit measured again under the same conditions, not with the Stage 0A table.
 
 ## The official, fully optimized build
 Not run here. It is what a released Selancar needs (`is_official_build = true`, which turns on link-time optimization and speed profiles on Mac).
