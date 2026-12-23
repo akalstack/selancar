@@ -11,7 +11,7 @@ extension ShellModel {
     var currentAI: AIChoice? {
         // A new tab is about its next chat, not about the one behind it.
         if view != .start, let ai = chat?.ai { return ai }
-        return tab?.input.ai ?? center?.defaultChoice
+        return self.input?.ai ?? center?.defaultChoice
     }
 
     var currentAIName: String {
@@ -79,7 +79,7 @@ extension ShellModel {
                 listModelChoices()
             }
         } else {
-            tab?.input.ai = choice
+            self.input?.ai = choice
             center.changeSettings { $0.defaultAi = choice }
             listModelChoices()
         }
@@ -150,8 +150,8 @@ extension ShellModel {
     var permission: Permission {
         if view != .start, let chat { return chat.fullAccess != nil ? .fullAccess : Permission(chat.mode) }
         // Given before the first question.
-        if tab?.input.fullAccessSites.isEmpty == false { return .fullAccess }
-        return Permission(tab?.input.mode ?? center?.settings?.defaultMode ?? .auto)
+        if self.input?.fullAccessSites.isEmpty == false { return .fullAccess }
+        return Permission(self.input?.mode ?? center?.settings?.defaultMode ?? .auto)
     }
 
     func pick(_ permission: Permission) {
@@ -162,15 +162,15 @@ extension ShellModel {
         if view != .start, let chat, let core = chats?.core {
             core.setMode(mode, for: chat.id)
         } else {
-            tab?.input.mode = mode
-            tab?.input.fullAccessSites = []
+            self.input?.mode = mode
+            self.input?.fullAccessSites = []
         }
         closePicker()
     }
 
     /// The sites this task already knows. The person takes some out or adds others.
     private func fullAccessDraft() -> FullAccessDraft {
-        var ids = tab?.input.sharedTabs ?? []
+        var ids = self.input?.sharedTabs ?? []
         if let chat { ids += chats?.tabs(of: chat.id).map { $0 } ?? [] }
         if let id = store.tabs.activeID { ids.insert(id, at: 0) }
         var sites: [String] = []
@@ -187,7 +187,7 @@ extension ShellModel {
         if view != .start, let chat, let core = chats?.core {
             core.giveFullAccess(sites, for: chat.id)
         } else {
-            tab?.input.fullAccessSites = sites
+            self.input?.fullAccessSites = sites
         }
         closePicker()
     }
@@ -214,7 +214,7 @@ extension ShellModel {
     }
 
     private func chooseFiles() {
-        guard let window = (stage as? NSView)?.window, let input = tab?.input else { return }
+        guard let window = (stage as? NSView)?.window, let input else { return }
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
@@ -226,7 +226,7 @@ extension ShellModel {
     }
 
     func add(files: [URL], to input: InputModel? = nil) {
-        guard let input = input ?? tab?.input else { return }
+        guard let input = input ?? self.input else { return }
         Task {
             var drafts: [Draft] = []
             for file in files.prefix(20) { if let draft = await Attachments.draft(of: file) { drafts.append(draft) } }
@@ -235,15 +235,15 @@ extension ShellModel {
     }
 
     func add(_ drafts: [Draft], to input: InputModel? = nil) {
-        guard center != nil, !drafts.isEmpty, let input = input ?? tab?.input else { return }
+        guard center != nil, !drafts.isEmpty, let input = input ?? self.input else { return }
         withAnimation(motion.morph(.entry)) { input.drafts += drafts }
         stage?.focusInput(selectingAll: false)
     }
 
-    func remove(_ draft: Draft) { withAnimation(motion.morph(.entry)) { tab?.input.drafts.removeAll { $0.id == draft.id } } }
+    func remove(_ draft: Draft) { withAnimation(motion.morph(.entry)) { self.input?.drafts.removeAll { $0.id == draft.id } } }
 
     private func addPicture() async {
-        guard let page = store.activePage, let input = tab?.input, let image = await page.engine.snapshot(),
+        guard let page = store.activePage, let input, let image = await page.engine.snapshot(),
             let data = await Picture.jpeg(image, width: 1600)
         else { return }
         var draft = Attachments.draft(ofPicture: data, name: "\(page.displayTitle).jpg")

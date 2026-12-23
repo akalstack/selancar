@@ -70,7 +70,7 @@ extension BrowserHands {
 
     /// Every tab in the windows of this profile. Which of them AI may read is decided by the gate, so all count as signed in here.
     private func findTabs(_ query: String) -> [TabFacts] {
-        let tabs = host.visible.flatMap { $0.store.tabs.tabs }.filter { $0.url != nil }
+        let tabs = host.visible.flatMap { $0.store.tabs.all }.filter { $0.url != nil }
         let words = query.lowercased().split(separator: " ")
         let fitting = tabs.filter { tab in
             let text = "\(tab.title) \(tab.url?.absoluteString ?? "")".lowercased()

@@ -40,7 +40,7 @@ extension AppTests {
             #expect(store.tabs.activeID == ids[1] && shell.isAssistantOpen)
             let before = stage.input.frame, place = chatPlace
             #expect(stage.hold(.tabs([ids[2], ids[0]]), at: place))
-            #expect(stage.input.aimedAt == "Add 2 tabs to the question" && stage.input.frame == before, "nothing jumps")
+            #expect(stage.input.aimedAt == "Let AI read 2 tabs" && stage.input.frame == before, "nothing jumps")
             shell.cancelHold?()
             #expect(stage.input.aimedAt == nil && input.sharedTabs.isEmpty && store.tabs.activeID == ids[2])
             stage.letGo(drops: true)

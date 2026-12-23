@@ -26,9 +26,18 @@ public struct TabSlot: Equatable, Sendable {
 ///
 /// Kept free of anything an engine knows: Chromium's own tab model can follow it, or lead it.
 public struct TabList: Equatable, Sendable {
-    private(set) var tree = TabTree() { didSet { tabs = tree.flat } }
-    /// Every tab in order, pinned ones first.
+    private(set) var tree = TabTree() {
+        didSet {
+            tabs = tree.flat
+            if !tree.aside.isEmpty || !aside.isEmpty { aside = tree.flatAside }
+        }
+    }
+    /// Every tab of the person in order, pinned ones first.
     public private(set) var tabs: [BrowserTab] = []
+    /// Tabs AI opened for its tasks. They are listed in their chat, and never in the list.
+    public private(set) var aside: [BrowserTab] = []
+    /// Saved before tasks had tabs of their own: those may still lie in the list.
+    public private(set) var isFromBeforeTasks = false
     public private(set) var activeID: TabID?
     private var recentlyClosed: [ClosedTabs] = []
 
@@ -49,7 +58,10 @@ public struct TabList: Equatable, Sendable {
     public var canReopen: Bool { !recentlyClosed.isEmpty }
     public var groups: [TabGroup] { tree.groups }
 
-    public subscript(id: TabID) -> BrowserTab? { tabs.first { $0.id == id } }
+    /// With the tabs of tasks.
+    public var all: [BrowserTab] { aside.isEmpty ? tabs : tabs + aside }
+
+    public subscript(id: TabID) -> BrowserTab? { tabs.first { $0.id == id } ?? aside.first { $0.id == id } }
     public subscript(group id: TabGroup.ID) -> TabGroup? { groups.first { $0.id == id } }
 
     public func tabs(in group: TabGroup.ID) -> [TabID] { tabs.filter { $0.groupID == group }.map(\.id) }
@@ -57,19 +69,22 @@ public struct TabList: Equatable, Sendable {
     // MARK: Opening and closing
 
     /// Adds a tab at the end, or next to its opener when a page opened it.
+    /// - Parameter task: The chat AI opens it for. Then it stays out of the list.
     @discardableResult
     public mutating func open(
-        url: URL?, title: String = "", opener: TabID? = nil, origin: TabOrigin? = nil, activate: Bool = true, at now: Date = .now
+        url: URL?, title: String = "", opener: TabID? = nil, origin: TabOrigin? = nil, task: String? = nil,
+        activate: Bool = true, at now: Date = .now
     ) -> TabID {
-        let tab = BrowserTab(id: TabID(), url: url, title: title, lastUsed: now, opener: opener, origin: origin)
-        insert(TabTree.Unit(tab), nextTo: opener)
+        var tab = BrowserTab(id: TabID(), url: url, title: title, lastUsed: now, opener: opener, origin: origin)
+        tab.task = task
+        if task == nil { insert(TabTree.Unit(tab), nextTo: opener) } else { tree.aside.append(TabTree.Unit(tab)) }
         if activate || activeID == nil { show(tab.id, at: now) }
         return tab.id
     }
 
     /// Several links opened from one page keep the order they were clicked in.
     private mutating func insert(_ unit: TabTree.Unit, nextTo opener: TabID?) {
-        guard let opener, let from = self[opener] else { return tree.items.append(.unit(unit)) }
+        guard let opener, let from = tabs.first(where: { $0.id == opener }) else { return tree.items.append(.unit(unit)) }
         func place(in units: [TabTree.Unit?]) -> Int {
             var next = (units.firstIndex { $0?.ids.contains(opener) ?? false } ?? -1) + 1
             while next < units.count, units[next]?.tabs[0].opener == opener { next += 1 }
@@ -88,11 +103,11 @@ public struct TabList: Equatable, Sendable {
 
     /// Closes several at once. They also come back together.
     public mutating func close(_ ids: [TabID], remembers: Bool = true) {
-        let gone = Set(ids).intersection(tabs.map(\.id))
+        let gone = Set(ids).intersection(all.map(\.id))
         guard !gone.isEmpty else { return }
         if remembers {
             recentlyClosed.append(
-                ClosedTabs(ids: tabs.map(\.id).filter(gone.contains), before: tree, active: activeID))
+                ClosedTabs(ids: all.map(\.id).filter(gone.contains), before: tree, active: activeID))
         }
         if recentlyClosed.count > Self.closedLimit { recentlyClosed.removeFirst() }
         let next = activeID.map { gone.contains($0) ? neighbor(ofClosing: $0, gone) : $0 } ?? nil
@@ -107,6 +122,8 @@ public struct TabList: Equatable, Sendable {
     private func neighbor(ofClosing id: TabID, _ gone: Set<TabID>) -> TabID? {
         if let unit = tree.unit(of: id), let mate = unit.ids.first(where: { !gone.contains($0) }) { return mate }
         if let opener = self[id]?.opener, self[opener] != nil, !gone.contains(opener) { return opener }
+        // From the page of a task back to the person's own.
+        if self[id]?.task != nil { return lastOwn(without: gone) }
         let visible = outline().tabs
         for order in [visible, tabs.map(\.id)] {
             guard let index = order.firstIndex(of: id) else { continue }
@@ -117,6 +134,12 @@ public struct TabList: Equatable, Sendable {
             }
         }
         return tabs.first { !gone.contains($0.id) }?.id
+    }
+
+    /// The person's tab that was in view last.
+    public var lastOwn: TabID? { lastOwn(without: []) }
+    private func lastOwn(without gone: Set<TabID>) -> TabID? {
+        tabs.filter { !gone.contains($0.id) }.max { $0.lastUsed < $1.lastUsed }?.id
     }
 
     /// Goes to the tab that would come after closing this one. An App stays in the list.
@@ -172,6 +195,7 @@ public struct TabList: Equatable, Sendable {
             return 0
         }
         let alone = TabTree.Unit(tab)
+        if old.aside.contains(where: { $0.ids.contains(id) }) { return tree.aside.append(alone) }
         if old.pinned.contains(where: { $0.ids.contains(id) }) {
             return tree.pinned.insert(alone, at: place(among: old.pinned.map(\.ids), now: tree.pinned.map(\.ids)))
         }
@@ -232,7 +256,7 @@ public struct TabList: Equatable, Sendable {
     /// Goes through what can be seen, also through the pages of a split view.
     public mutating func selectNeighbor(offset: Int) {
         let order = outline().tabs
-        guard let activeID, let index = order.firstIndex(of: activeID) else { return }
+        guard let activeID, let index = order.firstIndex(of: activeID) else { return lastOwn.map { show($0) } ?? () }
         let count = order.count
         show(order[((index + offset) % count + count) % count])
     }
@@ -251,6 +275,7 @@ public struct TabList: Equatable, Sendable {
     public mutating func move(_ id: TabID, to slot: TabSlot) { move([id], to: slot) }
 
     /// Moves tabs there together, in the order they have. A split view always moves as a whole.
+    /// A tab of a task is the person's own from then on.
     /// - Parameter keepsEmptyGroups: While dragging, a group that lost its last tab waits for it to come back.
     public mutating func move(_ ids: [TabID], to slot: TabSlot, keepsEmptyGroups: Bool = false) {
         let moving = Set(ids)
@@ -259,7 +284,10 @@ public struct TabList: Equatable, Sendable {
         next.mapUnits { unit in
             guard !moving.isDisjoint(with: unit.ids) else { return unit }
             var unit = unit
-            for index in unit.tabs.indices { unit.tabs[index].isEarlier = false }
+            for index in unit.tabs.indices {
+                unit.tabs[index].isEarlier = false
+                unit.tabs[index].task = nil
+            }
             units.append(unit)
             return nil
         }
@@ -365,6 +393,8 @@ public struct TabList: Equatable, Sendable {
             for index in unit.tabs.indices { unit.tabs[index] = now[unit.tabs[index].id] ?? unit.tabs[index] }
             return unit
         }
+        // A task may have opened something meanwhile.
+        next.aside = tree.aside
         tree = next
     }
 
@@ -380,15 +410,68 @@ public struct TabList: Equatable, Sendable {
         }
         next.removeEmptyGroups()
         let known = Set(old.tabs.map(\.id))
-        for tab in tabs where !known.contains(tab.id) { next.items.append(.unit(TabTree.Unit(tab))) }
+        // One that belonged to a task then goes back there.
+        let wasAside = Dictionary(uniqueKeysWithValues: old.aside.map { ($0.id, $0.task) })
+        next.aside = tree.aside
+        for var tab in tabs where !known.contains(tab.id) {
+            tab.task = wasAside[tab.id] ?? nil
+            if tab.task == nil { next.items.append(.unit(TabTree.Unit(tab))) } else { next.aside.append(TabTree.Unit(tab)) }
+        }
         tree = next
     }
+
+    // MARK: Tabs of tasks
+
+    public func tabs(ofTask task: String) -> [TabID] { aside.filter { $0.task == task }.map(\.id) }
+
+    /// Tabs that lie in the list belong to a task from now on. A split view goes along as a whole.
+    public mutating func setAside(_ ids: [TabID], for task: String) {
+        let moving = Set(ids)
+        var units: [TabTree.Unit] = []
+        var next = tree
+        next.mapUnits { unit in
+            guard !moving.isDisjoint(with: unit.ids) else { return unit }
+            var unit = unit
+            for index in unit.tabs.indices { unit.tabs[index].task = task }
+            units.append(unit)
+            return nil
+        }
+        next.removeEmptyGroups()
+        next.aside += units
+        if next != tree { tree = next }
+    }
+
+    /// The person wants to have them. They come beside the tab they were opened from, or at the end.
+    public mutating func keep(_ ids: [TabID]) {
+        let moving = Set(ids)
+        for var unit in tree.aside where !moving.isDisjoint(with: unit.ids) {
+            tree.aside.removeAll { $0.ids == unit.ids }
+            for index in unit.tabs.indices { unit.tabs[index].task = nil }
+            insert(unit, nextTo: unit.tabs.lazy.compactMap(\.opener).first)
+        }
+    }
+
+    /// Nothing lists these any more: AI is off, or their chat is gone. They become the person's, together in one group.
+    /// - Parameter name: What the chat of a task was called.
+    public mutating func keepAll(where isLost: (String) -> Bool = { _ in true }, name: (String) -> String) {
+        var tasks: [String] = []
+        for task in aside.compactMap(\.task) where isLost(task) && !tasks.contains(task) { tasks.append(task) }
+        for task in tasks {
+            let ids = tabs(ofTask: task)
+            move(ids, to: TabSlot(.list, .max))
+            if ids.count > 1 { group(ids, name: name(task)) }
+        }
+    }
+
+    /// Every task of an older version has its tabs now.
+    public mutating func didMoveTasks() { isFromBeforeTasks = false }
 
     // MARK: Groups
 
     /// Puts tabs into a new group where the first of them is.
     @discardableResult
     public mutating func group(_ ids: [TabID], name: String = "", color: TabGroup.Color? = nil) -> TabGroup.ID? {
+        move(aside.map(\.id).filter(Set(ids).contains), to: TabSlot(.list, .max))
         let ids = tabs.map(\.id).filter(Set(ids).contains)
         // Whoever groups tabs from Earlier uses them again.
         for id in ids where self[id]?.isEarlier == true { tree.update(id) { $0.isEarlier = false } }
@@ -477,6 +560,8 @@ public struct TabList: Equatable, Sendable {
     }
 
     private mutating func join(_ ids: [TabID], layout: SplitLayout, at place: TabID) {
+        // Beside a page of the person, the page of a task is theirs too.
+        if self[place]?.task != nil, ids.contains(where: { self[$0]?.task == nil }) { keep([place]) }
         let members = ids.compactMap { self[$0] }
         var layout = layout
         layout.lastActive = activeID.flatMap { layout.contains($0) ? $0 : nil }
@@ -562,9 +647,11 @@ public struct TabList: Equatable, Sendable {
     // MARK: From another window
 
     /// Tabs that were in another window, with the same identity. Pinned ones stay pinned, a split view stays together.
-    /// - Parameter activates: Shows the first one.
+    /// - Parameters:
+    ///   - activates: Shows the first one.
+    ///   - keepsTasks: The task moves, and its tabs with it. Otherwise the person moved them, and has them now.
     public mutating func take(
-        _ moved: [BrowserTab], split: SplitLayout? = nil, activates: Bool = true, at now: Date = .now
+        _ moved: [BrowserTab], split: SplitLayout? = nil, activates: Bool = true, keepsTasks: Bool = false, at now: Date = .now
     ) {
         let moved = moved.filter { self[$0.id] == nil }
         guard let first = moved.first else { return }
@@ -574,6 +661,11 @@ public struct TabList: Equatable, Sendable {
             tab.groupID = nil
             tab.isEarlier = false
             tab.opener = nil
+            if keepsTasks, tab.task != nil {
+                tree.aside.append(TabTree.Unit(tab))
+                continue
+            }
+            tab.task = nil
             tree.items.append(.unit(TabTree.Unit(tab)))
             if isPinned { setPinned(true, tab.id) }
         }
@@ -597,20 +689,25 @@ public struct TabList: Equatable, Sendable {
 
 /// What a restart needs. Stage 1B decides when it is written.
 extension TabList: Codable {
-    private enum CodingKeys: String, CodingKey { case tree, active }
+    private enum CodingKeys: String, CodingKey { case tree, active, aside }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         tree = try values.decode(TabTree.self, forKey: .tree)
+        let aside = try values.decodeIfPresent([TabTree.Unit].self, forKey: .aside)
+        isFromBeforeTasks = aside == nil
+        tree.aside = aside ?? []
         tabs = tree.flat
+        self.aside = tree.flatAside
         activeID = try values.decodeIfPresent(TabID.self, forKey: .active).flatMap { id in
-            tabs.contains { $0.id == id } ? id : nil
+            tree.unit(of: id) == nil ? nil : id
         }
     }
 
     public func encode(to encoder: any Encoder) throws {
         var values = encoder.container(keyedBy: CodingKeys.self)
         try values.encode(tree, forKey: .tree)
+        if !isFromBeforeTasks || !tree.aside.isEmpty { try values.encode(tree.aside, forKey: .aside) }
         try values.encodeIfPresent(activeID, forKey: .active)
     }
 }

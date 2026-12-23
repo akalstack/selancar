@@ -354,10 +354,12 @@ extension AppTests {
 
             try await ai.will(.say("Found it."))
             shell.ask("And now?")
+            // Closing the panel beside AI's page leads back to the person's own.
             shell.toggleAssistant(from: .keyboard)
-            try await until("the mark") { shell.chats?.marks.values.contains(.done) == true }
+            #expect(shell.store.tabs.activeID == mine && !shell.isAssistantOpen)
+            try await until("the news") { shell.agentBar?.text == "Done" }
             shell.agentBar?.run()
-            #expect(shell.isAssistantOpen && shell.chats?.marks.isEmpty == true)
+            #expect(shell.isAssistantOpen && shell.agentBar == nil && shell.sign == .rest)
             await finish()
         }
 
@@ -380,7 +382,7 @@ extension AppTests {
             #expect(shell.isAssistantOpen && chat.entries.first?.content == .question("Look around here"))
             _ = try await done(answering: "Allow once", "Allow for this task")
             #expect(shell.look.appearance == .light)
-            #expect(Set(shell.store.tabs.tabs.compactMap { $0.url?.path() }) == ["/links", "/page/3"])
+            #expect(Set(shell.store.tabs.all.compactMap { $0.url?.path() }) == ["/links", "/page/3"])
             #expect(try await ai.seen().contains("This saved prompt only works on 127.0.0.1:\(port)"))
 
             // The next question of the person is a normal one.
@@ -491,7 +493,7 @@ extension AppTests {
             await finish()
         }
 
-        @Test func `pages it opens stay behind the person, in one group`() async throws {
+        @Test func `pages it opens stay behind the person, and out of the list`() async throws {
             let mine = try await open("page/1")
             try await ai.will(
                 .call("open_page", ["url": ai.pages.appending(path: "page/2").absoluteString]), .call("read_page", [:]),
@@ -502,8 +504,8 @@ extension AppTests {
                 return !chat.isRunning
             }
             #expect(shell.store.tabs.activeID == mine)
-            try await until("the list of its tabs", seconds: 2) { chat.openedTabs.count == 2 }
-            #expect(Set(chat.openedTabs.map { shell.store.tabs[$0]?.groupID }).count == 1)
+            #expect(shell.chats?.openedTabs(of: chat.id).map { shell.store.tabs[$0]?.url?.lastPathComponent } == ["2", "3"])
+            #expect(!shell.store.tabs.tabs.contains { $0.task != nil } && shell.store.tabs.groups.isEmpty)
             await finish()
         }
     }

@@ -16,6 +16,9 @@ public struct ShellLayout: Equatable, Sendable {
     public static let sidebarWidth: CGFloat = 240
     public static let sidebarWidths: ClosedRange<CGFloat> = 180...400
     public static let assistantWidth: CGFloat = 348
+    public static let assistantWidths: ClosedRange<CGFloat> = 300...720
+    /// A page narrower than this is no use beside the panel, so the panel lies over it.
+    private static let smallestPage: CGFloat = 360
     public static let margin: CGFloat = 8
     /// What can be seen of a toolbar button. A click counts a little around it, up to the next button.
     public static let button: CGFloat = 28
@@ -49,6 +52,12 @@ public struct ShellLayout: Equatable, Sendable {
     public var toolbarButtons: Int
     public var hasSidebarButton: Bool
     public var isAssistantOpen: Bool
+    /// The list of all tasks, in the same place as the panel. It opens beside a new tab and a full chat too.
+    public var isListOpen: Bool
+    /// How wide the person made the panel.
+    public var assistantWidth: CGFloat
+    /// The closed AI button says what the tasks are doing, and is wider for some of it.
+    public var signWidth: CGFloat
     /// False when AI chat is off. The space of its button goes to the address bar.
     public var hasAssistant: Bool
     public var view: TabPlace.View
@@ -60,7 +69,8 @@ public struct ShellLayout: Equatable, Sendable {
     public init(
         window: CGSize, tabs: TabLayout = .vertical, isSidebarOpen: Bool, isSidebarPeeking: Bool = false,
         side: SidebarSide = .left, sidebarWidth: CGFloat = Self.sidebarWidth, tabSize: TabSize = .comfortable,
-        toolbarButtons: Int = 3, hasSidebarButton: Bool = true, isAssistantOpen: Bool, hasAssistant: Bool = true,
+        toolbarButtons: Int = 3, hasSidebarButton: Bool = true, isAssistantOpen: Bool, isListOpen: Bool = false,
+        assistantWidth: CGFloat = Self.assistantWidth, signWidth: CGFloat = Self.button, hasAssistant: Bool = true,
         view: TabPlace.View = .page, hasPage: Bool = true, isFullScreen: Bool = false,
         extensionCount: Int = 0
     ) {
@@ -75,7 +85,10 @@ public struct ShellLayout: Equatable, Sendable {
         self.tabSize = tabSize
         self.toolbarButtons = toolbarButtons
         self.hasSidebarButton = hasSidebarButton && tabs == .vertical
-        self.isAssistantOpen = isAssistantOpen && hasAssistant && view == .page
+        self.isAssistantOpen = (isAssistantOpen || isListOpen) && hasAssistant && view == .page
+        self.isListOpen = isListOpen && hasAssistant
+        self.assistantWidth = min(max(assistantWidth, Self.assistantWidths.lowerBound), Self.assistantWidths.upperBound)
+        self.signWidth = signWidth
         self.hasAssistant = hasAssistant
         self.view = view
         self.hasPage = hasPage
@@ -88,6 +101,13 @@ public struct ShellLayout: Equatable, Sendable {
     private var buttonTop: CGFloat { top + (Self.toolbarHeight - Self.button) / 2 }
     private var afterWindowButtons: CGFloat { isFullScreen ? Self.margin + Corner.gap : Self.windowButtons }
     private var left: CGFloat { isSidebarOpen && side == .left ? sidebarWidth : Self.margin }
+    /// Something is in the panel: a chat or the list.
+    public var hasPanel: Bool { isAssistantOpen || isListOpen }
+    /// In a narrow window the panel lies over the page, and nothing makes room for it.
+    public var isPanelFloating: Bool { hasPanel && besidePanel < Self.smallestPage }
+    private var isPanelBeside: Bool { hasPanel && !isPanelFloating }
+    /// What is left for the page.
+    private var besidePanel: CGFloat { assistantPanel.minX - Self.margin - left }
     private var right: CGFloat { window.width - (isSidebarOpen && side == .right ? sidebarWidth : Self.margin) }
 
     // MARK: Tabs
@@ -162,15 +182,15 @@ public struct ShellLayout: Equatable, Sendable {
         CGRect(
             x: left,
             y: top + Self.toolbarHeight,
-            width: max(0, right - left),
+            width: max(0, isPanelBeside && view != .page ? besidePanel : right - left),
             height: max(0, window.height - top - Self.toolbarHeight - Self.margin)
         )
     }
 
     public var page: CGRect {
         var page = card
-        if isAssistantOpen {
-            page.size.width = max(0, assistantPanel.minX - Self.margin - page.minX)
+        if view == .page, isPanelBeside {
+            page.size.width = max(0, besidePanel)
         } else if view == .chat, hasPage {
             // Beside the chat and out of sight, so its edge and the chat's edge move together.
             page.origin.x -= Self.margin
@@ -182,7 +202,7 @@ public struct ShellLayout: Equatable, Sendable {
     /// The size the page is laid out for. It is ready before the page slides in.
     public var pageRest: CGSize {
         guard view == .chat, hasPage else { return page.size }
-        return CGSize(width: max(0, assistantPanel.minX - Self.margin - card.minX), height: card.height)
+        return CGSize(width: besidePanel < Self.smallestPage ? max(0, right - left) : besidePanel, height: card.height)
     }
 
     // MARK: Toolbar
@@ -202,11 +222,18 @@ public struct ShellLayout: Equatable, Sendable {
     }
 
     /// In the corner of the side panel, also while the panel is closed: the same spot opens and closes it.
-    public var assistantButton: CGRect { Corner.topRight(of: assistantPanel, size: Self.button) }
+    public var assistantButton: CGRect {
+        var button = Corner.topRight(of: assistantPanel, size: Self.button)
+        guard !hasPanel else { return button }
+        button.origin.x -= signWidth - button.width
+        button.size.width = signWidth
+        return button
+    }
 
     /// Where the parts between the page and the AI button stop.
     private var toolbarEnd: CGFloat {
-        isAssistantOpen ? page.maxX : hasAssistant ? assistantButton.minX - 8 : right
+        // Under a panel that floats nothing moves.
+        isPanelBeside ? right - assistantPanel.width - Self.margin : hasAssistant ? assistantButton.minX - 8 : right
     }
 
     /// The address comes first. Extensions that do not fit beside it are left out.
@@ -231,7 +258,7 @@ public struct ShellLayout: Equatable, Sendable {
         let left = navigation.maxX + 8
         let right = visibleExtensions > 0 ? extensionButtons.minX - 8 : toolbarEnd
         let width = min(460, max(Self.smallestAddressBar, right - left))
-        let center = isAssistantOpen ? page.midX : card.midX
+        let center = isPanelBeside && view == .page ? page.midX : card.midX
         let x = min(max(center - width / 2, left), max(left, right - width))
         return CGRect(x: x, y: top + (Self.toolbarHeight - 34) / 2, width: width, height: 34)
     }
@@ -268,13 +295,40 @@ public struct ShellLayout: Equatable, Sendable {
     // MARK: Chat
 
     public var assistantPanel: CGRect {
-        let width = min(Self.assistantWidth, max(260, window.width * 0.42))
+        let width = min(assistantWidth, max(260, window.width * (assistantWidth > Self.assistantWidth ? 0.6 : 0.42)))
         return CGRect(
             x: right - width,
             y: top + Self.margin,
             width: width,
             height: max(0, window.height - top - Self.margin * 2)
         )
+    }
+
+    /// The edge of the panel that changes its width.
+    public var panelEdge: CGRect {
+        CGRect(
+            x: assistantPanel.minX - Self.margin + 1, y: top + Self.toolbarHeight, width: Self.margin - 2,
+            height: max(0, window.height - top - Self.toolbarHeight))
+    }
+
+    /// How wide the panel is when its edge is dragged to `x`.
+    public func assistantWidth(draggedTo x: CGFloat) -> CGFloat {
+        min(max(right - x, Self.assistantWidths.lowerBound), Self.assistantWidths.upperBound)
+    }
+
+    /// The list of all tasks. Closed, it waits outside the window, like the chat.
+    public func list(slidesOut: Bool = true) -> CGRect {
+        assistantPanel.offsetBy(dx: hasPanel || !slidesOut ? 0 : panelTravel, dy: 0)
+    }
+
+    /// The live picture of AI's page, above the input of a task: as wide as the input, in the shape of the page.
+    public func picture(aboveInput height: CGFloat = inputHeight) -> CGRect {
+        let input = input(height: height)
+        let shape = max(0.6, pageRest.width / max(pageRest.height, 1))
+        // The chat keeps most of a low window.
+        let width = min(input.width, assistantPanel.height * 0.36 * shape).rounded()
+        let size = CGSize(width: width, height: (width / shape).rounded())
+        return CGRect(x: input.midX - width / 2, y: input.minY - 10 - size.height, width: size.width, height: size.height)
     }
 
     /// The transcript: it fills the tab or it is the side panel. Closed, the panel waits outside the window.

@@ -157,7 +157,7 @@ final class Connectors {
 
 extension ShellModel {
     /// Of the chat in view, or for the one that begins with the next question.
-    var connectorIDs: [String] { (view != .start ? chat?.connectors : nil) ?? tab?.input.connectors ?? [] }
+    var connectorIDs: [String] { (view != .start ? chat?.connectors : nil) ?? self.input?.connectors ?? [] }
 
     /// Without those that were removed.
     var chosenConnectors: [ConnectorChoice] {
@@ -179,7 +179,7 @@ extension ShellModel {
             if view != .start, let chat, let core = chats?.core {
                 core.setConnectors(ids, for: chat.id)
             } else {
-                tab?.input.connectors = ids
+                self.input?.connectors = ids
             }
         }
     }

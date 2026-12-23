@@ -91,12 +91,12 @@ extension AppTests {
                 .say("The session moved to 7:00."))
             let id = try await add()
             routines.start(id)
-            try await until("it opens its page") { shell.store.tabs.tabs.count == tabs.count + 1 }
+            try await until("it opens its page") { shell.store.tabs.aside.count == 1 }
             #expect(shell.store.tabs.activeID == mine, "the tab in view stays")
-            try await until("its tab is in a group") { shell.store.tabs.groups.contains { $0.name == "Mail" } }
+            #expect(shell.store.tabs.tabs.map(\.id) == tabs, "and so does the list")
             try await until("it ends") { routines[id]?.runs.first?.state == .done }
             #expect(routines[id]?.runs.first?.result == "The session moved to 7:00.")
-            try await until("its tabs close") { shell.store.tabs.tabs.map(\.id) == tabs }
+            try await until("its tabs close") { shell.store.tabs.all.map(\.id) == tabs }
             #expect(shell.store.tabs.groups.isEmpty && shell.store.tabs.activeID == mine)
             #expect(!shell.store.tabs.canReopen, "a tab of a run does not come back with Cmd+Shift+T")
             #expect(shell.chats?.recentChats.isEmpty == true, "it is no chat of the person")

@@ -39,8 +39,26 @@ final class ChatSurface: SurfaceView {
 
     func arrange(_ layout: ShellLayout, from old: ShellLayout, with spring: LayerSpring?, fades: Bool, motion: MotionSettings) {
         let slides = motion.effects != .reduced
+        // The list lies in this place, or did. The surface does not move for that, only what is on it changes.
+        let wasList = old.isListOpen && old.view == .page
+        if layout.view == .page, layout.isListOpen || wasList {
+            isHidden = layout.isListOpen || !layout.isAssistantOpen
+            arrange(layout, from: layout, with: nil, isShown: !isHidden, fades: false, slides: slides)
+            if !isHidden, let spring {
+                for view in [transcript, title, actions] { view.fadeIn(over: MotionToken.fade) }
+                if slides { transcript.come(from: 24, with: spring) }
+            }
+            return
+        }
+        arrange(
+            layout, from: old, with: spring, isShown: layout.view == .chat || layout.isAssistantOpen, fades: fades,
+            slides: slides)
+    }
+
+    private func arrange(
+        _ layout: ShellLayout, from old: ShellLayout, with spring: LayerSpring?, isShown: Bool, fades: Bool, slides: Bool
+    ) {
         let target = layout.chat(slidesOut: slides)
-        let isShown = layout.view == .chat || layout.isAssistantOpen
         let before = frame.size
         if isShown || layout.view == .page { isHidden = isHidden && !isShown }
 
@@ -74,6 +92,11 @@ final class ChatSurface: SurfaceView {
     private func chatFade(_ layout: ShellLayout, _ spring: LayerSpring?) -> Double? {
         if layout.view == .start { return spring == nil ? nil : 0.18 }
         return layout.view == .page && spring == nil ? MotionToken.fade : nil
+    }
+
+    /// Where a point of the transcript is on the stage.
+    func onStage(_ point: CGPoint) -> CGPoint {
+        CGPoint(x: frame.minX + transcript.frame.minX + point.x, y: frame.minY + transcript.frame.minY + point.y)
     }
 
     /// The buttons at the top change between the panel and the full chat.

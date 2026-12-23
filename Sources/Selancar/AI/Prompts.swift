@@ -88,8 +88,8 @@ extension ShellModel {
     func run(_ prompt: SavedPrompt, from origin: ActionOrigin) {
         guard offeredPrompts.contains(prompt) else { return }
         // Another task goes on in its own chat.
+        showPagePanel(from: origin)
         if chat?.isRunning == true { newChat() }
-        if view == .page, !isAssistantOpen { toggleAssistant(from: origin) }
         ask(prompt.text, on: prompt.sites)
     }
 }

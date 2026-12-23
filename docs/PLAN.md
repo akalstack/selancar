@@ -69,9 +69,11 @@ Decided on 2026-12-23. The person chooses it during setup, and nothing is chosen
 - People who used Selancar before keep DuckDuckGo, which was built in until now.
 
 ### New tab
-- The logo, a short greeting, one large centered input with **Add tabs** and the choice of AI, up to three suggestions, and pinned Apps. No news, ads or lists of recent items; recent chats are in the chat history and the command bar.
+- The logo, one large centered input with **Add tabs** and the choice of AI, up to three suggestions, and pinned Apps. No news, ads or lists of recent items; recent chats are in the chat history and the command bar.
 - **Quiet glow:** a soft blue light under the input. It grows a little with focus and typing, and moves down with the input when a message is sent. Chosen by the owner on 2026-12-22.
-- **Greeting:** the logo font (Plus Jakarta Sans, medium) in two tones: a quiet grey-blue "Good evening." and a brighter "Where to?", white to light blue in the dark theme and navy to blue in the light theme. Setup titles use the same font. Buttons, tabs, menus and chat text stay in the Mac's system font. The font ships inside the app with its license. Chosen by the owner on 2026-12-22.
+- **No greeting.** "Good evening. Where to?" was removed by the owner on 2026-12-23. The page starts with the logo, a little larger than before and close above the input, and the two sit as one group slightly above the middle. The text inside the input says what can be typed.
+- **Below the input:** the row of sites first, then the suggestions, with clear space between them. With neither, nothing takes their place.
+- **Font:** titles in setup use the logo's font (Plus Jakarta Sans, medium). Buttons, tabs, menus and chat text stay in the Mac's system font. The font ships inside the app with its license.
 - Ready to type at once. The animation never delays typing.
 - **Suggestions** are made on the Mac with simple rules, from open tabs and recent chats. Nothing is sent to AI until one is chosen. With AI chat off, there are no AI suggestions.
 - The light is still when the window is not in front, on battery saving and with Reduce Motion.
@@ -81,7 +83,7 @@ Decided on 2026-12-23. The person chooses it during setup, and nothing is chosen
 - A quiet **Customize** button in the corner opens a panel on the right. Every change shows at once on the real new tab behind it, with **Undo** and **Back to the Original**.
 - **Background:** the quiet glow (default), plain, one of a small set of calm backgrounds made for Selancar, or the person's own picture.
 - **An own picture** is copied into the profile and stays on this Mac. It can be moved and made larger to fit. Selancar darkens or lightens it just enough, so text always keeps its contrast, and offers a theme in its colors.
-- **Parts:** logo, greeting, suggestions and the row of sites can each be shown or hidden. The greeting can use the person's name or their own words. The input always stays.
+- **Parts:** logo, suggestions and the row of sites can each be shown or hidden. The input always stays.
 - **Sites:** the pinned Apps, sites chosen by hand, or the ones visited most. Add, rename, sort by dragging and remove.
 - Each profile has its own. A private window always has its own plain look.
 - Still no news and no ads, and nothing is loaded from the internet for it. Ready within 100 ms with every background.
@@ -172,6 +174,11 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 | Language | The same as macOS (default), English or Bahasa Indonesia. More come later |
 
 - Switching layouts keeps every tab, group and pin, and takes effect at once: tabs glide from the sidebar to the top and back.
+- **Close button in a tab**, decided on 2026-12-23: a small quiet cross that belongs to the row, not a second box in it.
+  - It appears when the pointer is on the tab, as large as the site's icon and as far from the right edge as the icon is from the left. Its soft round background shows only when the pointer is on the cross itself.
+  - The place to click is larger than what is drawn, as high as the tab.
+  - The title does not jump or get new dots when it appears. It fades out softly below it.
+  - Every small button inside a row looks the same: groups, downloads, history, files in a message and lists.
 - Both tab layouts have the same features, including groups, pins, dragging and the Continue card.
 - **Address bar:** a faint background without a border at rest, a little brighter under the mouse. Open, it is a floating panel set apart by its shadow and a lighter surface, without a border (on dark pages only a faint white edge). The caret and the selected address are in the accent color. Only the bottom grows; size, position and text stay where they are. Return goes to the address, and no row looks chosen before an arrow key. The list shows open tabs and recent pages; commands appear when typed. "Not secure" and problems always show. In the light theme the background at rest is only a touch darker than what is around it, never a heavy grey block.
 - **Language**, decided on 2026-12-23: English and Indonesian first, as in Ramu.
@@ -1088,6 +1095,7 @@ Starts after Stage 4H, and before new surfaces are added in Stage 4I where possi
 
 - Every switch in the table of section 4, looked at in films and fixed
 - A page that changes its width together with the panel, the sidebar and a split view
+- The close button of a tab, and the other small buttons in rows
 - Every small window, menu and list looked at with short, long and very long content
 
 **Pass when:** each switch is right from the first frame in recorded films, by click, keyboard and AI, with tabs in the sidebar and on top, in one and two windows, also when done ten times quickly; the same chat does not move by a point between two tabs that share it; no frame shows a jump, a gap or an empty strip while a page changes its width, on light and heavy pages and also on a busy Mac; and no text is cut or covered at 760 by 480 points, at a large size, and with long names in English and Indonesian.
@@ -1095,6 +1103,7 @@ Starts after Stage 4H, and before new surfaces are added in Stage 4I where possi
 ### Stage 4P: Themes and your own new tab
 Starts after Stage 4H, which makes the light theme softer.
 
+- The new tab without its greeting, arranged again around the logo and the input. This comes first
 - Ready themes and the theme from an own color, for each profile
 - **Customize** on the new tab, with backgrounds, an own picture, parts and sites
 

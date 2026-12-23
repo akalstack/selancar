@@ -21,7 +21,7 @@ final class InputModel {
     /// Something waits in one of the inputs, or no longer does. The windows are saved then.
     static var anyChanged: () -> Void = {}
     /// In the side panel, AI may read the page beside it.
-    var includesPage = true
+    var includesPage: Bool
     /// Who answers and what it may do, chosen before the chat began.
     var ai: AIChoice?
     var mode: AIMode?
@@ -32,6 +32,8 @@ final class InputModel {
     private(set) var choice: Destination.Kind?
     /// The row below the input that the arrow keys are on.
     var row: Int?
+
+    init(includesPage: Bool = true) { self.includesPage = includesPage }
 
     /// Where Enter goes, first in the list, then what Tab offers.
     static func current(in destinations: [Destination], choice: Destination.Kind?) -> Destination? {
