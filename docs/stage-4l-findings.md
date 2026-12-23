@@ -10,6 +10,8 @@
 
 These are final. Apple's list of browsers will name them, and with another name or team the Keychain would not give out the key any more.
 
+- **Extensions of the first profile** are in `Application Support/Selancar/Chromium/Default/Extensions`, relative to `~/Library`. Apple's list has a field for it, so this folder is final too. The first profile keeps `Default` forever, and no other one ever gets it. Before 2026-12-23 it had a random name.
+- **A browser for macOS:** `Info.plist` registers `http` and `https`. In the version with Chromium a link of another app opened nothing before, because Chromium's own app delegate got it. `LinksFromOutside` takes links and files from macOS now. Tried with `open -a`, with Selancar closed and running: each address loaded in a tab of its own. A new window begins with the field for addresses.
 - Chromium's framework and helpers carry our name too, such as `com.akalstack.selancar.helper.renderer`. `scripts/chromium/bundle.sh` changes them before signing.
 - The key for cookies and passwords is in the login keychain as "Selancar Safe Storage". `scripts/check-keychain.sh` starts the signed app twice and looks whether a cookie is still readable.
 - The app has `LSUIElement` in its Info.plist since Stage 4C. Chromium took it for a helper because of that, did not find its files and ended at once. A small patch in `base/apple/foundation_util.mm` tells them apart.

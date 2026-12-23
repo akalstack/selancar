@@ -28,7 +28,20 @@ public struct ProfileList: Equatable, Sendable, Codable {
     /// Sites that always open in one profile, by their name.
     public private(set) var sites: [String: Profile.ID] = [:]
 
-    public init() { all = [Profile(name: "Personal", color: .blue)] }
+    /// The one Selancar started with, also after it was removed.
+    private let original: Profile.ID
+
+    public init() {
+        let first = Profile(name: "Personal", color: .blue)
+        all = [first]
+        original = first.id
+    }
+
+    /// Where Chromium keeps the sites and extensions of a profile, in the folder "Chromium". The first one never gets
+    /// another: Apple's list of browsers has its place.
+    public func engineFolder(of id: Profile.ID) -> String {
+        id == original ? "Default" : "Profile \(id.value.uuidString)"
+    }
 
     public var first: Profile { all[0] }
     public subscript(id: Profile.ID) -> Profile? { all.first { $0.id == id } }
@@ -86,8 +99,13 @@ public struct ProfileList: Equatable, Sendable, Codable {
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
-        all = try values.decode([Profile].self, forKey: .all)
+        let saved = try values.decode([Profile].self, forKey: .all)
+        guard let first = saved.first else {
+            self = ProfileList()
+            return
+        }
+        all = saved
+        original = try values.decodeIfPresent(Profile.ID.self, forKey: .original) ?? first.id
         sites = try values.decodeIfPresent([String: Profile.ID].self, forKey: .sites) ?? [:]
-        if all.isEmpty { self = ProfileList() }
     }
 }

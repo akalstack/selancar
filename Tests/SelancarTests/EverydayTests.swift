@@ -246,5 +246,27 @@ extension AppTests {
             second.windows.forEach { $0.window.orderOut(nil) }
             second.windows.forEach { $0.shell.shutDown() }
         }
+
+        @Test func `links and files of other apps are read, and no other kind of address`() {
+            func event(_ kind: Int, _ id: Int, _ items: [NSAppleEventDescriptor]) -> NSAppleEventDescriptor {
+                let event = NSAppleEventDescriptor(
+                    eventClass: AEEventClass(kind), eventID: AEEventID(id), targetDescriptor: nil, returnID: 0, transactionID: 0)
+                let list = NSAppleEventDescriptor.list()
+                for (index, item) in items.enumerated() { list.insert(item, at: index + 1) }
+                event.setParam(items.count == 1 ? items[0] : list, forKeyword: keyDirectObject)
+                return event
+            }
+            func links(_ texts: String...) -> [String] {
+                LinksFromOutside.urls(
+                    in: event(Int(kInternetEventClass), Int(kAEGetURL), texts.map { NSAppleEventDescriptor(string: $0) })
+                ).map(\.absoluteString)
+            }
+            #expect(links("https://tides.example/a?b=c") == ["https://tides.example/a?b=c"])
+            #expect(links("HTTP://tides.example/", "https://reef.example/").count == 2)
+            #expect(links("javascript:alert(1)", "chrome://settings", "chrome-extension://x/", "file:///etc/hosts").isEmpty)
+            let file = URL(filePath: "/tmp/a skill.selancaraction")
+            let files = event(Int(kCoreEventClass), Int(kAEOpenDocuments), [NSAppleEventDescriptor(fileURL: file)])
+            #expect(LinksFromOutside.urls(in: files).map(\.path) == [file.path])
+        }
     }
 }

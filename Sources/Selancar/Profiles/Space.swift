@@ -51,10 +51,6 @@ final class Space {
             folder: AppFolders.profile(profile.id))
     }
 
-    /// The name of the folder where Chromium keeps the data of sites. Tests have one profile, and find it again when they
-    /// start twice.
-    static func engineFolder(of id: Profile.ID) -> String { "Profile \(id.value.uuidString)" }
-
     /// Nothing of it is written anywhere. Bookmarks are the ones of the profile, because saving one is on purpose.
     static func makePrivate(from space: Space) -> Space {
         let engine = space.engine.privateSibling() ?? WebKitEngine(.memory)

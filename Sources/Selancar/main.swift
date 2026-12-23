@@ -12,13 +12,15 @@ if LaunchOptions.usesScratch {
 if ChromiumEngine.isBundled, !LaunchOptions.has("--webkit") {
     var delegate: AppDelegate?
     let folder = AppFolders.root.appending(path: "Chromium", directoryHint: .isDirectory)
-    // A test has a list of its own each time, but may start twice with the same data of sites.
-    let profile = LaunchOptions.usesScratch ? "Default" : Space.engineFolder(of: WindowCenter.firstProfile().id)
-    let code = ChromiumEngine.run(folder: folder, profile: profile, isTest: LaunchOptions.usesPretendKeychain) {
-        // Chromium keeps its own app delegate, for links and files from other apps.
+    let links = LinksFromOutside()
+    links.listen()
+    let code = ChromiumEngine.run(
+        folder: folder, profile: WindowCenter.firstEngineFolder(), isTest: LaunchOptions.usesPretendKeychain
+    ) {
         delegate = AppDelegate(engine: $0)
         $0.quitAsked = { delegate?.quit() }
         delegate?.start()
+        links.open = { delegate?.application(NSApp, open: $0) }
     }
     delegate?.cleanUp()
     exit(code)

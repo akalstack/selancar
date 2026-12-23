@@ -268,4 +268,18 @@ struct ProfileTests {
         let list = try JSONDecoder().decode(ProfileList.self, from: JSONEncoder().encode(old))
         #expect(list.all == old.all && list.sites.isEmpty)
     }
+
+    @Test func `the first profile keeps the folder Apple's list names, and no other one ever gets it`() throws {
+        var list = ProfileList()
+        let first = list.first.id, work = list.add(name: "Work").id
+        #expect(list.engineFolder(of: first) == "Default" && list.engineFolder(of: work) != "Default")
+        let folder = list.engineFolder(of: work)
+        list.remove(first)
+        let read = try JSONDecoder().decode(ProfileList.self, from: JSONEncoder().encode(list))
+        #expect(read.first.id == work && read.engineFolder(of: work) == folder)
+        struct Old: Encodable { let all: [Profile] }
+        let old = Old(all: [Profile(name: "Personal", color: .blue), Profile(name: "Work", color: .green)])
+        let before = try JSONDecoder().decode(ProfileList.self, from: JSONEncoder().encode(old))
+        #expect(before.all.map { before.engineFolder(of: $0.id) == "Default" } == [true, false])
+    }
 }
