@@ -431,7 +431,9 @@ A macro repeats clicks without AI, so it is instant, free and works with AI turn
 | By hand | Command bar, a button in the toolbar or a shortcut |
 | By AI or a routine | As one quick step inside a longer task |
 
-- **Steps:** click, type, choose, press a key, scroll, wait for something, open a page, hide something, and copy text.
+- **Any length:** one click, or a whole flow that opens pages, works through them, and closes the tabs it opened.
+- **Steps:** click, type, choose, press a key, scroll, wait for something, open or close a page, hide something, copy text, run another macro, and **Ask AI**.
+- **Blanks to fill in:** a macro can ask for values, such as a date or a search word. The person, AI or a routine fills them in, and it can give a result back.
 - **Only on its own sites,** and each site can be paused with one click. A small mark in the address bar shows that a macro is active there.
 - **Finds things the way people do:** by name and role first, then by place on the page. When a site changes, the macro stops and says so, and AI can offer a repair.
 - **Safe by itself:** one that runs without a click can never buy, send, post, delete, sign in or fill in passwords and cards. By hand, those steps ask first.
@@ -460,6 +462,20 @@ Taken from what works well in Ramu. Each is a card or a page the person can also
 
 - **Remember has its own switch** beside the other AI switches.
 - All of them go through the one gate. A page, a skill or a connector can never answer a question, fill in a private field or add a memory for the person.
+
+### Macros and AI together
+Decided on 2026-12-23. Fixed steps go to a macro, because it is fast, free and the same every time. Steps that need judgment go to AI.
+
+| Who leads | How it works | Example |
+|---|---|---|
+| AI | Sees the macros for the site, runs one that fits as a single step, and drives the rest itself | "Download last month's invoices": a macro opens the billing page, AI picks the right ones |
+| A macro | Runs its steps and hands one **Ask AI** step to AI, then goes on | Open the news page, let AI summarize it, save the result |
+| A routine | Starts a macro, AI, or both at a set time or on a page change | Every morning, collect the prices and have AI say what changed |
+
+- **When a macro gets stuck,** AI can finish that step if the task was started with AI, and then suggests a repair. Nothing in the macro changes without a yes.
+- **AI turns repetition into macros:** after it did the same steps several times, it offers to save them as one. That makes the next run quicker and uses less of the person's plan.
+- **Same limits:** a macro that AI or a routine runs goes through the same gate, with its own sites, and each important step asks. A page can never start one through AI.
+- **With AI off,** macros without an Ask AI step keep working. The others say that they need AI.
 
 **Later:** small pages and charts that AI builds in a tab, several AI helpers at once, and running macros on the phone.
 
@@ -782,6 +798,7 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 
 ### Stage 4E: Macros
 - Pointing, recording and asking AI, with all four ways to run
+- Whole flows with blanks and results, Ask AI steps, and AI and routines using macros
 - Ready macros in the Gallery, starting with YouTube's Skip button and cookie questions
 
 **Pass when:** a macro keeps working on test pages that change their layout, one that runs by itself cannot do an important action, and waiting macros add no measurable load.
