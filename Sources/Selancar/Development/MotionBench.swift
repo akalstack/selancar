@@ -107,7 +107,7 @@ final class MotionBench {
         window.pretendsToBeActive = true
         // SwiftUI ignores gestures while the app is not active, and a locked Mac never activates an app.
         // The class of NSApp depends on the engine, so its answer is replaced instead of overridden.
-        let isActive: @convention(block) (AnyObject) -> Bool = { _ in true }
+        let isActive: @convention(block) @Sendable (AnyObject) -> Bool = { _ in true }
         class_replaceMethod(
             type(of: NSApp), #selector(getter: NSApplication.isActive), imp_implementationWithBlock(isActive), "B@:")
         // Said out loud, or SwiftUI finds out during the first click and takes it as the one that activates.

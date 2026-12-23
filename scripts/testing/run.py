@@ -417,6 +417,15 @@ def swift_failure(test_id, events, log):
     return Failure(name, place, lines, swift_again(test_id), f"log: {os.path.relpath(log, ROOT)}")
 
 
+def races(log):
+    """Swift only warns when code of the main thread runs elsewhere, and the test goes on as if nothing was."""
+    if not os.path.exists(log):
+        return []
+    with open(log, errors="replace") as file:
+        found = [line.strip() for line in file if "data race detected" in line]
+    return [Failure("Code of the main thread ran on another one", lines=list(dict.fromkeys(found))[:5], again="make test", more=f"log: {os.path.relpath(log, ROOT)}")] if found else []
+
+
 def swift_filter(tests_map, groups, choice):
     if choice and choice.swift is not None:
         chosen = [t for t in choice.swift if tests_map.group_of(t[0]) in groups]
@@ -463,6 +472,7 @@ def run_swift(tests_map, groups, choice, scratch):
             results[-1].failures.append(Failure("The test process did not end well", lines=tail(log), again="make test ONLY=" + groups[-1]))
         elif not tests or any(result.count.startswith("0 ") for result in results):
             results[-1].failures.append(Failure("Nothing ran", lines=["No test fits. Is the name in scripts/testing/map.ini right?"]))
+    results[-1].failures += races(log)
     for old in sorted(glob.glob(os.path.join(LOGS, "pictures/*")))[:-5]:
         shutil.rmtree(old, ignore_errors=True)
     slow = sorted(((s, t) for t, s in tests.items()), reverse=True)[:10]

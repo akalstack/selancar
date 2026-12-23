@@ -110,6 +110,15 @@ class Reading(unittest.TestCase):
         self.assertEqual(failure.again, 'make test ONLY="TabsAndSplitTests/a page moves"')
 
 
+    def test_a_data_race_fails_the_run_although_swift_only_warns(self):
+        warning = "warning: data race detected: @MainActor function at Selancar/Theme.swift:122 was not called on the main thread"
+        with tempfile.NamedTemporaryFile("w", suffix=".log") as log:
+            self.assertEqual(run.races(log.name), [])
+            log.write(f"Test run started.\n{warning}\n{warning}\n")
+            log.flush()
+            self.assertEqual([failure.lines for failure in run.races(log.name)], [[warning]])
+
+
 class Remembering(unittest.TestCase):
     def test_the_same_code_is_the_same_in_every_terminal(self):
         known, path = run.fingerprint(), os.environ["PATH"]
