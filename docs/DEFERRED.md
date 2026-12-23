@@ -18,6 +18,7 @@ Things that could not be finished without the owner, another device or a paid ac
 - [ ] Test on a real Intel Mac
 - [ ] Try the Chromium version by hand for a while, on real sites and with real input methods. So far a program typed and clicked on local test pages, behind a locked screen
 - [ ] A Mac or build machine with at least 32 GB of memory for the official, fully optimized build. This Mac has too little
+- [ ] A real signature for the app with Chromium. Only then can its pretend keychain go, see Stage 3. Until then saved passwords and cookies are not protected, so no real accounts in it
 
 ## Stage 1
 - [ ] Use Selancar as the main browser for one week

@@ -66,8 +66,10 @@ Good to know:
 - Chromium notes the scroll position of a hidden page only every five seconds. This matters only for a tab that is put to sleep by hand right after scrolling.
 - Chromium's own estimate of the memory saved was 0 MB here, because it measures only every few minutes. Do not show it for young tabs.
 
+**Measured** without anyone asking for it: a hidden tab with 300 MB was put to sleep by Chromium itself after 37 minutes, and all processes together went from 495 MB to 169 MB. This was most likely **not** the timer below. The Mac was short of memory at that moment (a build ran beside it, and swap grew from 6 to 8 GB), and Chromium has a second rule for that: when macOS reports critical memory pressure, it unloads tabs that have been hidden for more than 10 minutes. The test did not record Chromium's reason.
+
 **Read** in the source, not measured:
-- Memory Saver has three levels: a hidden tab sleeps after 6, 4 or 2 hours. They match Light, Balanced and Maximum in the plan. The times are fixed in the source.
+- Memory Saver has three levels: a hidden tab sleeps after 6, 4 or 2 hours. They match Light, Balanced and Maximum in the plan. The times are fixed in the source, and a tab that is visited often is left out. **Nobody has seen this timer run out yet**: on this Mac the rule for low memory came first.
 - It also spares pages that play sound, are in a call, share the screen or are pinned, and a list of sites that stay awake.
 
 ## The main thread
@@ -126,6 +128,8 @@ Not proven: 120 Hz. The display ran at 60 Hz while it was locked.
 A script that AI runs counts as an action of the person, as in WebKit. Without that Chromium blocks new windows.
 
 ## Known gaps
+These are left for a thread of their own. What is known about how to close each one is in [the table below](#how-to-close-them).
+
 What the shell got for WebKit meanwhile and the bridge does not answer yet. Everything else of the app works, these just do nothing with Chromium. The table in [the Stage 1 findings](stage-1-findings.md#what-changes-with-chromium) says what Chromium should bring for each:
 - Find in page, zoom, printing, and coming back to the same place in the history after a restart (the tab itself comes back)
 - Downloads: Chromium handles them in its own way and not through our list
@@ -144,4 +148,27 @@ Other:
 - The bridge's own page control does not read frames from other sites
 - Dragging a link to the edge for split view works with WebKit only
 - Chromium still loads parts of Google's own features, such as its AI assistant extension. Stage 1 should turn off what Selancar does not use
+- Chromium's timer for Memory Saver was not seen running out, see [Sleeping tabs](#sleeping-tabs)
 - The app uses a pretend keychain (`--use-mock-keychain`) until it is signed. Saved passwords and cookies are therefore not protected yet. **This must go before anybody uses it with real accounts**
+
+### How to close them
+**Read** in the source of Chromium 160, none of it tried. Paths start at Chromium's `src/`. "Our window" is `SelancarWindow` in `chromium/selancar/bridge/browser_window.cc`. Every new call also needs a line in `selancar_bridge.h` and a new number there.
+
+| Gap | What to use | Good to know |
+|---|---|---|
+| Find in page | `find_in_page::FindTabHelper` of the page: `StartFinding`, `StopFinding`, `find_result()`. Results arrive through `FindResultObserver` | Chromium's own find bar is not needed. Our window returns none from `CreateFindBar` |
+| Zoom | `zoom::PageZoom::Zoom` for one step, `zoom::ZoomController::FromWebContents` for a number and to hear about changes | Chromium keeps the zoom of each site itself, so our own list must not set it again |
+| Printing | `printing::StartBasicPrint` in `chrome/browser/printing/print_view_manager_common.h` opens the print window of macOS | Chromium's preview is a page in a dialog. Our window is the host for such dialogs, but the preview was not tried |
+| History after a restart | Save: `sessions::ContentSerializedNavigationBuilder::FromNavigationEntry`, then `SerializedNavigationEntry::WriteToPickle`. Bring back: `ReadFromPickle`, `ToNavigationEntries`, then `NavigationController::Restore` before the first load | Fits `savedState` and `restore` in `PageEngine`. Each engine needs a mark of its own in the saved data, because it cannot read the other's |
+| Downloads | Watch `DownloadManager` and each `download::DownloadItem`: `Pause`, `Resume`, `Cancel`, `IsDangerous`, `ValidateDangerousDownload`. The place is chosen in `ChromeDownloadManagerDelegate`, where our `check_download` hook already is | Our window returns none from `GetDownloadBubbleUIController`, so Chromium shows nothing of its own. A dangerous file waits until someone answers, so the card for it must come with the list |
+| Other permissions | `NameOf` in `bridge/permission_prompt.cc` lists the kinds our card knows. All others are refused there | A new kind needs a name there, a case in `PagePermission` and a text on the card |
+| Notifications | The question works. Showing them goes through `NotificationPlatformBridge`, on the Mac in `chrome/browser/notifications/mac` | macOS ties them to the app that sends them, so test this with a signed app |
+| More profiles | `ProfileManager::CreateProfileAsync` with a folder for each | `Engine` in `bridge/engine.cc` holds one `profile_` and one window. Both must become one for each profile, and `create_window` must compare with the right one |
+| Private windows | `Profile::GetPrimaryOTRProfile` of the profile | Chromium has one private profile for each profile, shared by all its private windows. It must be destroyed when the last one closes, or its cookies stay |
+| Several windows | One `SelancarWindow` for each window of the shell, with the tabs moved between their `TabStripModel`s | Then extensions see several windows too |
+| Passwords: saving | `ManagePasswordsUIController` of the page: it knows when a password was sent, and has `SavePassword` and `NeverSavePassword` | Needs the real keychain first. Its bubble needs Chromium's own window, so our card must take its place |
+| Passwords, addresses and cards: filling | `ChromeAutofillClient` shows the suggestions through `AutofillSuggestionController` and `AutofillPopupView::Create` | This list is Chromium's own small window. Whether it opens over our page was not tried |
+| Extensions screen | `chrome://extensions` is a page and shows everything. For our own screen: `extensions::ExtensionRegistrar` with `EnableExtension`, `DisableExtension` and `UninstallExtension` | Installing from the store asks through `ExtensionInstallPrompt::GetDefaultShowDialogCallback`. That is the place for a hook to our card |
+| Sites that stay awake | The setting `performance_manager::user_tuning::prefs::kTabDiscardingExceptionsWithTime` | The list counts for the timer and for low memory |
+| Deleting pages from the history | `history::HistoryService::DeleteURLs` and `ExpireHistoryBetween` | Ours stays the one that is shown |
+| Pretend keychain | Remove `--use-mock-keychain` in `Sources/SelancarChromium/ChromiumEngine.swift` | Only with a real signature. Without one macOS asks again after every build. Cookies and passwords saved before cannot be read afterwards |
