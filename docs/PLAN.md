@@ -253,7 +253,7 @@ The input stays simple: **+**, the AI button, the permission button, and Send. W
 - Each chat keeps its mode, and new chats use the one from Settings. A stricter mode works at once, a looser one from the next step. AI can never change it.
 
 **While AI works**
-- A new message can be sent. It reaches AI at its next step, or waits until it is done if the person chooses.
+- A new message can be sent. It reaches AI at its next step, or waits until it is done if the person chooses. See "Send now, or when done" below.
 - Edit the last message, try again, or try again with another AI.
 - **Plan usage:** what is left of the Claude or Codex plan is shown in the AI menu when the provider reports it. At the limit, the chat says when it resets and offers another AI. It never switches by itself.
 - Long chats are shortened automatically so they can continue, with one line that says so.
@@ -269,6 +269,50 @@ One small list that works for 3 tabs or 300. It opens from **Add tabs**, or by t
 - **Too much for the AI:** when the tabs hold more than the chosen AI can read, the input says so before sending.
 - **No tabs open:** the button is hidden, since there is nothing to add.
 - **Narrow panel:** the buttons under the input shrink to icons one by one, and never wrap or push Send away.
+
+### The input
+Decided on 2026-12-23, after long text ran over the buttons and out of the box. It holds for the chat, the side panel and the new tab.
+
+**The text stays in its box**
+- The input grows with the text to about eight lines, and never beyond a third of the window. Then the text scrolls inside it, with a soft edge where more follows.
+- Text is never drawn over the buttons, the cards or outside the box. The line with the caret is always in view while typing, pasting, selecting and undoing.
+- The box grows upward, and the buttons under it stay where they are.
+- Pasting long text still makes a card (see Attachments). Shorter text goes into the input and shows its end, where the caret is.
+
+**Keys**
+
+| Key | What it does |
+|---|---|
+| Return | Sends. While AI works, sends now |
+| Shift-Return or Option-Return | A new line, always. Lists such as `-` and `1.` go on by themselves |
+| Command-Return | Sends. While AI works, sends when it is done |
+| Up arrow, in an empty input | Edits the last waiting message, or else brings back the last message sent |
+| Escape | Closes an open list first, then stops AI. It never deletes typed text in a chat |
+| Tab and Shift-Tab | Move to the buttons and back. On the new tab with text, they change where it goes |
+
+- **Return never sends half a word:** while an input method still composes, such as for Japanese or Chinese, Return belongs to it.
+- **Settings has "Return makes a new line"** for people who write long messages. Then Command-Return sends, and Shift-Command-Return sends when done.
+- The keys are listed with the other shortcuts, and the tooltip of Send shows them.
+
+**For everyone**
+- Every button in the input can be reached and used with the keyboard, has a name for VoiceOver, and shows a clear focus ring.
+- VoiceOver reads the input as a text field with its purpose, and says when a message was sent, waits, or was read by AI.
+- Spelling, dictation, emoji, text replacement, undo, and drag and drop of text work as in any Mac app. With larger text the box and the buttons grow with it.
+
+### Send now, or when done
+While AI works, a message can change its course or wait its turn. The app says **Send now** and **Send when done**, never "steer" or "queue".
+
+- **Send now** is what Return does. The message stands in the chat at once, with a quiet "AI reads this at its next step" until it did. AI does not start over, and what it has done stays.
+- **Send when done** puts the message in a small list right above the input, in the order it will be sent. The next one goes out when AI has finished.
+- **Each waiting message** can be edited, sent now, moved by dragging or deleted, with the mouse and the keyboard. More than three fold into "5 waiting", which opens the list.
+- **Send and Stop are both there** once something is typed while AI works. With an empty input only Stop is shown. Holding or right-clicking Send offers both ways. Buttons do not change places.
+- **Settings:** what Return does while AI works, **Send now** (default) or **Send when done**. Command-Return does the other.
+- **Pictures, files and tabs** can go with both ways. When an AI cannot take them in the middle of its work, the message waits, and says why.
+- **After Stop, an error or a plan limit** the waiting messages do not go out by themselves. The list says "Paused", with **Send** and **Delete all**.
+- **A waiting message is never an answer.** It does not answer a question from AI and does not approve an important step. While AI waits for an answer, the list waits too.
+- **Each message keeps its own choices,** such as AI, mode and added tabs, from when it was written. A stricter mode chosen later still applies to it. Full access is never carried over to a waiting message.
+- Waiting messages stay through a restart, paused, and belong to their chat. Private windows forget them.
+- A message glides from the input to the list, and from the list to its place in the chat. With Reduce Motion it fades.
 
 ### Attachments
 Files, pictures, text and parts of a page can be added to any chat, in the new tab and in the side panel.
@@ -1113,6 +1157,12 @@ Starts after Stage 4H, which makes the light theme softer.
 - Every input measured from the key to the screen, and everything that holds it back moved away from the main thread
 
 **Pass when:** in the release build, 99 of 100 letters show within two frames and none takes longer than 50 ms, in every input, with the amounts named under "Typing" in section 7, and a test fails when work for suggestions returns to the main thread.
+
+### Stage 4Q: The input, and messages while AI works
+- First, as part of Stage 4O: text that stays in its box, and the keys for a new line
+- The rest of "The input" and all of "Send now, or when done"
+
+**Pass when:** 500 lines typed or pasted stay inside the box in every size of window and panel, Return never sends while an input method composes, everything works with the keyboard alone and with VoiceOver, and with each AI a message sent now is read during the same task while waiting ones go out once each, in order, also after a restart, and never after Stop.
 
 ### Stage 4I: Peek, small windows, translation, video and draft preview
 - The five features as in section 2, each with its motion from section 4
