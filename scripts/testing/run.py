@@ -144,7 +144,7 @@ class Tests:
             with open(os.path.join(ROOT, path)) as file:
                 text = file.read()
             suite = None
-            for found in re.finditer(r"(?:struct|class|enum) (\w+Tests)\b|@Test[^\n]*?(?:\n[^\n]*?){0,4}?func (`[^`]+`|\w+)", text):
+            for found in re.finditer(r"(?:struct|class|enum) (\w+Tests)\b|@Test\b(?:(?!@Test\b).)*?\bfunc (`[^`]+`|\w+)", text, re.S):
                 if found[1]:
                     suite = found[1]
                 else:
@@ -610,7 +610,7 @@ def run_groups(tests_map, groups, choice, scratch, checks, is_all=False):
         # time in a new checkout builds everything.
         has_both = os.path.exists(os.path.join(ROOT, ".build/out/Products/Debug/SelancarTests.xctest"))
         parts = ["--product", "SelancarCoreTests"] if has_both and swift_version()[1] >= (6, 4) else ["--build-tests"]
-        built = build("rules", ["sh", "-c", 'scripts/core.sh --resolve && swift build --disable-keychain "$@"', "sh", *parts], "make test ONLY=rules")
+        built = build("rules", ["sh", "-c", 'scripts/core.sh --resolve && swift build --disable-keychain --jobs "$SELANCAR_JOBS" "$@"', "sh", *parts], "make test ONLY=rules")
         build_times += built.seconds
         if built.failures:
             return results + [built], build_times
@@ -626,7 +626,7 @@ def run_groups(tests_map, groups, choice, scratch, checks, is_all=False):
     app = [group for group in groups if group in APP_GROUPS]
     if app:
         check_mac()
-        built = build("app", ["sh", "-c", "scripts/core.sh && swift build --disable-keychain --build-tests"], "make check")
+        built = build("app", ["sh", "-c", "scripts/core.sh && swift build --disable-keychain --jobs \"$SELANCAR_JOBS\" --build-tests"], "make check")
         build_times += built.seconds
         if built.failures:
             return results + [built], build_times
@@ -712,6 +712,12 @@ def main():
     if asked.screen:
         with screen():
             return subprocess.run(asked.screen, cwd=ROOT).returncode
+
+    # Tests give way to what the person does. What measures, above, does not.
+    if "SELANCAR_GENTLE" not in os.environ:
+        gently = os.path.join(ROOT, "scripts/gently.sh")
+        sys.stdout.flush()
+        os.execv(gently, [gently, sys.executable, "-B", *sys.argv])
 
     start = time.time()
     choice, files, suggested, code = None, [], {}, None

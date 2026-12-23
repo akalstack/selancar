@@ -36,7 +36,7 @@ impl Other {
     }
 
     async fn until(&self, chat: &str, ready: impl Fn(&Chat) -> bool) -> Chat {
-        for _ in 0..1000 {
+        for _ in 0..3000 {
             let now = self.engine.chat(chat.into()).await.unwrap();
             if ready(&now) {
                 return now;
@@ -191,12 +191,11 @@ async fn profiles_share_the_room_for_routines() {
         others.iter().for_each(|o| o.engine.look_at_clock(None));
     };
     look();
-    let mut most = 0;
-    for _ in 0..40 {
-        most = most.max(all().await.iter().filter(|r| r.state == RunState::Running).count());
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
-    assert_eq!(most, 2);
+    let working = async || all().await.iter().filter(|r| r.state == RunState::Running).count();
+    eventually("two at work", async || working().await >= 2).await;
+    // A third one must not follow.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(working().await, 2);
     // Each that ends makes room, whosever turn it was, and all come to their one run.
     days.world.service.will((0..12).map(|_| Text("Nothing new.")));
     for info in days.world.engine.routines().await.unwrap() {
@@ -209,14 +208,11 @@ async fn profiles_share_the_room_for_routines() {
             }
         }
     }
-    for _ in 0..500 {
-        if all().await.len() == 5 && all().await.iter().all(|r| !r.state.is_open()) {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
-    let runs = all().await;
-    assert!(runs.len() == 5 && runs.iter().all(|r| !r.state.is_open()), "{runs:?}");
+    eventually("five runs that ended", async || {
+        let runs = all().await;
+        runs.len() == 5 && runs.iter().all(|r| !r.state.is_open())
+    })
+    .await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

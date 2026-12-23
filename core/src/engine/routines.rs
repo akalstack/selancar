@@ -32,7 +32,9 @@ impl Inner {
         loop {
             let changed = shared.routines.wake.notified();
             let Some(inner) = me.upgrade() else { return };
+            shared.routines.looks.0.fetch_add(1, Ordering::SeqCst);
             let next = inner.start_what_is_due();
+            shared.routines.looks.1.fetch_add(1, Ordering::SeqCst);
             drop(inner);
             match next {
                 None => changed.await,
@@ -668,6 +670,19 @@ impl Engine {
             routines.clock.moved(&zone);
         }
         routines.wake.notify_one();
+    }
+}
+
+impl Engine {
+    /// For tests, which must not guess how long it takes: how many looks at the clock have begun, and whether all of
+    /// them are done, with the pages they led to.
+    #[doc(hidden)]
+    pub fn looks_at_clock(&self) -> (usize, bool) {
+        let routines = &self.inner.shared.routines;
+        let done = routines.looks.1.load(Ordering::SeqCst);
+        let has_pages = !lock(&routines.looking).is_empty();
+        let begun = routines.looks.0.load(Ordering::SeqCst);
+        (begun, begun == done && !has_pages)
     }
 }
 

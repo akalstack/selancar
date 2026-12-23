@@ -19,8 +19,9 @@ extension AppTests {
             var left: [String] { items.filter { $0.object != nil }.map(\.name) }
 
             /// Movements, notices and what is saved a moment later hold on for a little.
+            /// A very busy Mac took more than 15 seconds once, so a leak takes 45 to be sure of.
             func isEmpty() async -> Bool {
-                for _ in 0..<150 where !left.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
+                for _ in 0..<450 where !left.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
                 return left.isEmpty
             }
         }

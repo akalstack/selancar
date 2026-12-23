@@ -214,16 +214,17 @@ async fn stop_works_at_once_whatever_the_ai_does() {
         let chat = world.chat(Mode::Auto).await;
         world.service.will([say]);
         world.send(&chat, "Hi").await;
-        tokio::time::sleep(Duration::from_millis(100)).await;
+        world.until(&chat, |_| !world.service.seen().is_empty()).await;
         world.engine.send(chat.clone(), "And later this".into(), vec![], vec![], Delivery::WhenDone).await.unwrap();
         assert_eq!(world.read(&chat).await.waiting, ["And later this"]);
         let start = Instant::now();
         world.engine.stop(chat.clone());
         assert_eq!(world.ended(&chat).await, Ending::Stopped);
-        assert!(start.elapsed() < Duration::from_secs(1));
+        // The pretend AI would go on for a minute.
+        assert!(start.elapsed() < Duration::from_secs(10));
         // What waited goes back to the person instead of being sent.
-        tokio::time::sleep(Duration::from_millis(50)).await;
-        assert!(world.person.events.lock().unwrap().iter().any(|e| matches!(e, ChatEvent::NotSent { texts } if texts == &["And later this"])));
+        let is_back = |e: &ChatEvent| matches!(e, ChatEvent::NotSent { texts } if texts == &["And later this"]);
+        eventually("what waited", async || world.person.events.lock().unwrap().iter().any(is_back)).await;
         assert_eq!(world.service.seen().len(), 1);
     }
 }

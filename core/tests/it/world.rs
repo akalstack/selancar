@@ -143,3 +143,12 @@ impl World {
         self.engine.activity(chat.into()).await.unwrap()
     }
 }
+
+/// Waits for what comes soon, however busy the computer is. Only a broken test waits to the end.
+pub async fn eventually(what: &str, is_true: impl AsyncFn() -> bool) {
+    let start = std::time::Instant::now();
+    while !is_true().await {
+        assert!(start.elapsed().as_secs() < 30, "it never came: {what}");
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+}

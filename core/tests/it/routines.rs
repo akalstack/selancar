@@ -82,16 +82,19 @@ impl Days {
     }
 
     pub async fn settle(&self) {
-        self.world.engine.look_at_clock(None);
-        tokio::time::sleep(Duration::from_millis(60)).await;
-        for _ in 0..1000 {
-            let all = self.world.engine.routines().await.unwrap();
-            if all.iter().flat_map(|r| &r.runs).all(|r| !r.state.is_open()) {
+        let engine = &self.world.engine;
+        let (before, _) = engine.looks_at_clock();
+        engine.look_at_clock(None);
+        let start = std::time::Instant::now();
+        loop {
+            let (now, is_done) = engine.looks_at_clock();
+            let all = engine.routines().await.unwrap();
+            if now > before && is_done && all.iter().flat_map(|r| &r.runs).all(|r| !r.state.is_open()) {
                 return;
             }
-            tokio::time::sleep(Duration::from_millis(10)).await;
+            assert!(start.elapsed().as_secs() < 30, "a run never ended: {all:?}");
+            tokio::time::sleep(Duration::from_millis(5)).await;
         }
-        panic!("a run never ended: {:?}", self.runs().await);
     }
 
     pub async fn info(&self) -> RoutineInfo {
@@ -100,7 +103,7 @@ impl Days {
 
     /// Waits for what a look at a page leads to, however busy the computer is.
     async fn comes(&self, ready: impl Fn(&RoutineInfo) -> bool) -> RoutineInfo {
-        for _ in 0..1000 {
+        for _ in 0..3000 {
             let info = self.info().await;
             if ready(&info) {
                 return info;
@@ -116,7 +119,7 @@ impl Days {
     }
 
     pub async fn until(&self, ready: impl Fn(&Run) -> bool) -> Run {
-        for _ in 0..1000 {
+        for _ in 0..3000 {
             if let Some(run) = self.runs().await.into_iter().next().filter(&ready) {
                 return run;
             }
@@ -225,7 +228,8 @@ async fn a_run_that_was_cut_off_starts_again_only_if_it_did_nothing() {
             })
             .await;
         // Written down before the power goes.
-        tokio::time::sleep(Duration::from_millis(400)).await;
+        let file = days.world.folder.path().join("ai/profiles/first/chats").join(&chat).join("chat.json");
+        eventually("the saved steps", async || std::fs::read_to_string(&file).is_ok_and(|t| t.matches("\"Done\"").count() >= count)).await;
         says(&days.world, 1);
         days.wall.show("2026-12-23T09:05");
         days.restart(gently).await;
@@ -254,8 +258,7 @@ async fn it_stops_after_three_failures_and_keeps_to_its_limits() {
     }
     let info = days.info().await;
     assert!(!info.routine.on && info.routine.paused_because.unwrap().contains("3 times") && info.next_at.is_none());
-    tokio::time::sleep(Duration::from_millis(60)).await;
-    assert!(days.world.person.news.lock().unwrap().iter().any(|n| matches!(n, RoutineNews::Paused { .. })));
+    eventually("the news", async || days.world.person.news.lock().unwrap().iter().any(|n| matches!(n, RoutineNews::Paused { .. }))).await;
     days.at("2026-12-04T09:00").await;
     assert_eq!(days.runs().await.len(), 3);
     // On again, what passed meanwhile is not made up for.
@@ -277,8 +280,8 @@ async fn it_stops_after_three_failures_and_keeps_to_its_limits() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_run_that_takes_too_long_ends_but_waiting_for_the_person_does_not_count() {
-    // A tenth of a second counts a minute.
-    let days = Days::with("2026-12-23T08:00", Pace { tick: Duration::from_millis(20), counts: 12 }).await;
+    // Three tenths of a second count a minute, so a run has three seconds. A busy computer needs some of them.
+    let days = Days::with("2026-12-23T08:00", Pace { tick: Duration::from_millis(20), counts: 4 }).await;
     days.world.browser.add("https://news.test/", page("News", vec![element(button(1, "Post"))]));
     let mut mine = plan(When::Click);
     mine.may_act = true;
@@ -298,11 +301,11 @@ async fn a_run_that_takes_too_long_ends_but_waiting_for_the_person_does_not_coun
     days.world.engine.run_routine(routine.id.clone()).await.unwrap();
     let chat = days.until(|r| r.state == RunState::Running).await.chat.unwrap();
     let open = days.world.until(&chat, |c| c.question.is_some()).await;
-    tokio::time::sleep(Duration::from_millis(1500)).await;
+    // Longer than a run may take: nothing must happen meanwhile.
+    tokio::time::sleep(Duration::from_millis(3500)).await;
     let question = open.question.unwrap();
     assert_eq!(question.choices, [Choice::AllowOnce, Choice::DontAllow], "nothing important is allowed for longer");
-    tokio::time::sleep(Duration::from_millis(60)).await;
-    assert!(days.world.person.news.lock().unwrap().iter().any(|n| matches!(n, RoutineNews::NeedsYou { .. })));
+    eventually("the news", async || days.world.person.news.lock().unwrap().iter().any(|n| matches!(n, RoutineNews::NeedsYou { .. }))).await;
     // Starting it twice does nothing.
     assert!(days.world.engine.run_routine(routine.id).await.is_err());
     assert!(days.world.engine.answer(chat, question.id, Choice::AllowOnce));
@@ -350,7 +353,10 @@ async fn a_page_is_looked_at_without_ai_until_it_changes() {
     days.comes(|info| info.note.as_ref().is_some_and(|note| note.contains("sign in"))).await;
     days.world.browser.state().pages.clear();
     for hour in 15..24 {
+        // The clock must not run ahead of the looks, or some are left out.
+        let looks = days.world.browser.log().len();
         days.at(&format!("2026-12-23T{hour}:10")).await;
+        days.comes(|info| !info.routine.on || days.world.browser.log().len() > looks).await;
     }
     days.comes(|info| !info.routine.on).await;
     assert_eq!(days.runs().await.len(), 1);

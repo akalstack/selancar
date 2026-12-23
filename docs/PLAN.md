@@ -174,6 +174,11 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 | Language | The same as macOS (default), English or Bahasa Indonesia. More come later |
 
 - Switching layouts keeps every tab, group and pin, and takes effect at once: tabs glide from the sidebar to the top and back.
+- **Close button in a tab**, decided on 2026-12-23: a small quiet cross that belongs to the row, not a second box in it.
+  - It appears when the pointer is on the tab, as large as the site's icon and as far from the right edge as the icon is from the left. Its soft round background shows only when the pointer is on the cross itself.
+  - The place to click is larger than what is drawn, as high as the tab.
+  - The title does not jump or get new dots when it appears. It fades out softly below it.
+  - Every small button inside a row looks the same: groups, downloads, history, files in a message and lists.
 - Both tab layouts have the same features, including groups, pins, dragging and the Continue card.
 - **Address bar:** a faint background without a border at rest, a little brighter under the mouse. Open, it is a floating panel set apart by its shadow and a lighter surface, without a border (on dark pages only a faint white edge). The caret and the selected address are in the accent color. Only the bottom grows; size, position and text stay where they are. Return goes to the address, and no row looks chosen before an arrow key. The list shows open tabs and recent pages; commands appear when typed. "Not secure" and problems always show. In the light theme the background at rest is only a touch darker than what is around it, never a heavy grey block.
 - **Language**, decided on 2026-12-23: English and Indonesian first, as in Ramu.
@@ -248,7 +253,7 @@ The input stays simple: **+**, the AI button, the permission button, and Send. W
 - Each chat keeps its mode, and new chats use the one from Settings. A stricter mode works at once, a looser one from the next step. AI can never change it.
 
 **While AI works**
-- A new message can be sent. It reaches AI at its next step, or waits until it is done if the person chooses.
+- A new message can be sent. It reaches AI at its next step, or waits until it is done if the person chooses. See "Send now, or when done" below.
 - Edit the last message, try again, or try again with another AI.
 - **Plan usage:** what is left of the Claude or Codex plan is shown in the AI menu when the provider reports it. At the limit, the chat says when it resets and offers another AI. It never switches by itself.
 - Long chats are shortened automatically so they can continue, with one line that says so.
@@ -264,6 +269,50 @@ One small list that works for 3 tabs or 300. It opens from **Add tabs**, or by t
 - **Too much for the AI:** when the tabs hold more than the chosen AI can read, the input says so before sending.
 - **No tabs open:** the button is hidden, since there is nothing to add.
 - **Narrow panel:** the buttons under the input shrink to icons one by one, and never wrap or push Send away.
+
+### The input
+Decided on 2026-12-23, after long text ran over the buttons and out of the box. It holds for the chat, the side panel and the new tab.
+
+**The text stays in its box**
+- The input grows with the text to about eight lines, and never beyond a third of the window. Then the text scrolls inside it, with a soft edge where more follows.
+- Text is never drawn over the buttons, the cards or outside the box. The line with the caret is always in view while typing, pasting, selecting and undoing.
+- The box grows upward, and the buttons under it stay where they are.
+- Pasting long text still makes a card (see Attachments). Shorter text goes into the input and shows its end, where the caret is.
+
+**Keys**
+
+| Key | What it does |
+|---|---|
+| Return | Sends. While AI works, sends now |
+| Shift-Return or Option-Return | A new line, always. Lists such as `-` and `1.` go on by themselves |
+| Command-Return | Sends. While AI works, sends when it is done |
+| Up arrow, in an empty input | Edits the last waiting message, or else brings back the last message sent |
+| Escape | Closes an open list first, then stops AI. It never deletes typed text in a chat |
+| Tab and Shift-Tab | Move to the buttons and back. On the new tab with text, they change where it goes |
+
+- **Return never sends half a word:** while an input method still composes, such as for Japanese or Chinese, Return belongs to it.
+- **Settings has "Return makes a new line"** for people who write long messages. Then Command-Return sends, and Shift-Command-Return sends when done.
+- The keys are listed with the other shortcuts, and the tooltip of Send shows them.
+
+**For everyone**
+- Every button in the input can be reached and used with the keyboard, has a name for VoiceOver, and shows a clear focus ring.
+- VoiceOver reads the input as a text field with its purpose, and says when a message was sent, waits, or was read by AI.
+- Spelling, dictation, emoji, text replacement, undo, and drag and drop of text work as in any Mac app. With larger text the box and the buttons grow with it.
+
+### Send now, or when done
+While AI works, a message can change its course or wait its turn. The app says **Send now** and **Send when done**, never "steer" or "queue".
+
+- **Send now** is what Return does. The message stands in the chat at once, with a quiet "AI reads this at its next step" until it did. AI does not start over, and what it has done stays.
+- **Send when done** puts the message in a small list right above the input, in the order it will be sent. The next one goes out when AI has finished.
+- **Each waiting message** can be edited, sent now, moved by dragging or deleted, with the mouse and the keyboard. More than three fold into "5 waiting", which opens the list.
+- **Send and Stop are both there** once something is typed while AI works. With an empty input only Stop is shown. Holding or right-clicking Send offers both ways. Buttons do not change places.
+- **Settings:** what Return does while AI works, **Send now** (default) or **Send when done**. Command-Return does the other.
+- **Pictures, files and tabs** can go with both ways. When an AI cannot take them in the middle of its work, the message waits, and says why.
+- **After Stop, an error or a plan limit** the waiting messages do not go out by themselves. The list says "Paused", with **Send** and **Delete all**.
+- **A waiting message is never an answer.** It does not answer a question from AI and does not approve an important step. While AI waits for an answer, the list waits too.
+- **Each message keeps its own choices,** such as AI, mode and added tabs, from when it was written. A stricter mode chosen later still applies to it. Full access is never carried over to a waiting message.
+- Waiting messages stay through a restart, paused, and belong to their chat. Private windows forget them.
+- A message glides from the input to the list, and from the list to its place in the chat. With Reduce Motion it fades.
 
 ### Attachments
 Files, pictures, text and parts of a page can be added to any chat, in the new tab and in the side panel.
@@ -395,6 +444,19 @@ Chosen by the owner on 2026-12-23. One place for all of AI's work, on the right,
 - **The list:** needs an answer first, then working, then done and other past chats, with search. It is the chat history too, so there is only one list. An order made by dragging stays for running tasks.
 - **Open a task:** its chat takes the panel, with the live picture of the page AI is using above the input. The person's own page stays open beside it.
 - **Open the page:** a click on the picture shows the real page with the chat beside it, to watch or take over. Closing the panel or choosing a tab leads back to the person's own page.
+- **A click on a task always opens its chat,** decided on 2026-12-23, also when its page was already opened with **Show page**. What is beside it follows from what is in view:
+
+  | In view when the task is clicked | What happens |
+  |---|---|
+  | The person's own page | It stays. The chat opens beside it |
+  | A page of the same task | The page stays, at the same place. The chat opens beside it |
+  | A page of another task | The page this task is on now takes its place, with its chat beside it. Without a page, the person's own page comes back |
+  | A full chat | The task opens in full too |
+  | It is open already | Nothing moves. The input gets the keyboard |
+
+  - **Open in Full** is in the row's menu and at the top of the chat. **Show page** leads back to the page with the chat beside it.
+  - The chat comes back as it was left: its scroll position and typed text. The open task is marked in the list when the list opens again.
+  - When the page was closed meanwhile, the chat still opens and offers **Open page again**.
 - **Tabs of a task:** a line such as "3 tabs" in its chat lists them, so nothing AI opened is hidden. **Keep as tab,** or dragging one to the tab list, makes it the person's own. Taking over a page keeps it too.
 - **Give AI a tab:** drag it onto the panel or a task, the same as with `@`. It shows first that AI will be able to read it.
 - **Room:** the panel can be made wider, up to the full transcript. In a narrow window it lies over the page. Its width is remembered.
@@ -1083,13 +1145,14 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 - The sidebar edge and the address bar in the light theme
 - Switching profiles in the same window, by swipe, shortcut or letter, with the tint, the dot, and opening links and sites in another profile
 
-**Pass when:** the button and the list are right with no task, one and ten tasks, also with several windows and profiles, with tabs on top and with a hidden sidebar, the tab list never changes because of a task, every drag can be canceled and also done by keyboard, no tab AI opened is missing from its task, an answer moves into the chat as one thing, while AI writes no line already shown moves by even a point, from the first word to the copy button, also with steps, tables, code and a narrow panel, the live picture adds no measurable load while hidden and opens the right page, no tab opened by AI makes a sound by itself, and pictures before and after show a softer light theme with text still at 4.5:1 and Increase Contrast still clear. Switching profiles keeps every tab, typed text and running task as it was, a shortcut shows the other profile within 100 ms, a swipe can turn back at any point, no cookie, chat or history crosses over, and no page or AI can open something in another profile by itself.
+**Pass when:** the button and the list are right with no task, one and ten tasks, also with several windows and profiles, with tabs on top and with a hidden sidebar, the tab list never changes because of a task, every drag can be canceled and also done by keyboard, no tab AI opened is missing from its task, an answer moves into the chat as one thing, while AI writes no line already shown moves by even a point, from the first word to the copy button, also with steps, tables, code and a narrow panel, the live picture adds no measurable load while hidden and opens the right page, a click on a task opens its chat from every view in the table under "Tasks", no tab opened by AI makes a sound by itself, and pictures before and after show a softer light theme with text still at 4.5:1 and Increase Contrast still clear. Switching profiles keeps every tab, typed text and running task as it was, a shortcut shows the other profile within 100 ms, a swipe can turn back at any point, no cookie, chat or history crosses over, and no page or AI can open something in another profile by itself.
 
 ### Stage 4N: Switching, and nothing cut off
 Starts after Stage 4H, and before new surfaces are added in Stage 4I where possible.
 
 - Every switch in the table of section 4, looked at in films and fixed
 - A page that changes its width together with the panel, the sidebar and a split view
+- The close button of a tab, and the other small buttons in rows
 - Every small window, menu and list looked at with short, long and very long content
 
 **Pass when:** each switch is right from the first frame in recorded films, by click, keyboard and AI, with tabs in the sidebar and on top, in one and two windows, also when done ten times quickly; the same chat does not move by a point between two tabs that share it; no frame shows a jump, a gap or an empty strip while a page changes its width, on light and heavy pages and also on a busy Mac; and no text is cut or covered at 760 by 480 points, at a large size, and with long names in English and Indonesian.
@@ -1107,6 +1170,12 @@ Starts after Stage 4H, which makes the light theme softer.
 - Every input measured from the key to the screen, and everything that holds it back moved away from the main thread
 
 **Pass when:** in the release build, 99 of 100 letters show within two frames and none takes longer than 50 ms, in every input, with the amounts named under "Typing" in section 7, and a test fails when work for suggestions returns to the main thread.
+
+### Stage 4Q: The input, and messages while AI works
+- First, as part of Stage 4O: text that stays in its box, and the keys for a new line
+- The rest of "The input" and all of "Send now, or when done"
+
+**Pass when:** 500 lines typed or pasted stay inside the box in every size of window and panel, Return never sends while an input method composes, everything works with the keyboard alone and with VoiceOver, and with each AI a message sent now is read during the same task while waiting ones go out once each, in order, also after a restart, and never after Stop.
 
 ### Stage 4I: Peek, small windows, translation, video and draft preview
 - The five features as in section 2, each with its motion from section 4
