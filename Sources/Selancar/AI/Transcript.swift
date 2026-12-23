@@ -178,11 +178,25 @@ nonisolated struct Transcript: Sendable {
             switch question.kind {
             case .approval: .approval
             case .skill(let before, let after): .skill(old: before?.words, new: after.words)
+            case .words(let before, let after): .words(old: before, new: after)
+            case .ask(_, let many): many ? .questions : .question
+            case .yourTurn: .yourTurn
+            case .private(_, let field, let site, let isKnown):
+                .privateEntry(PrivateField(label: field, site: site, isKnown: isKnown))
+            case .connector(let name, let address, let about, let signIn, let reviewed):
+                .connector(
+                    ConnectorWords(
+                        name: name, address: address, about: about, needsKey: signIn == .key, isReviewed: reviewed))
             }
         let request = ChatRequest(
             kind, question.title, detail: question.details.joined(separator: "\n"),
-            options: question.choices.map { Self.title($0, of: question.kind) }, tab: question.tab)
+            options: Self.options(of: question), tab: question.tab)
         entries.append(ChatEntry(id: id("question " + question.id), content: .request(request)))
+    }
+
+    private static func options(of question: CoreQuestion) -> [String] {
+        if case .ask(let options, _) = question.kind { return options }
+        return question.choices.map { title($0, of: question.kind) }
     }
 
     private mutating func id(_ name: String) -> Int {
@@ -263,6 +277,19 @@ nonisolated struct Transcript: Sendable {
                     .approval, title, detail: answered[name]?.details ?? "", options: [], answer: Self.title(choice),
                     tab: answered[name]?.tab)
                 result.append(ChatEntry(id: id(name), content: .request(request)))
+            case .asked(let question, let answer):
+                close(true)
+                // The card goes on as the answer, so what was chosen can move out of it.
+                if let closed = lastClosed, closed.question.title == question, ids[name] == nil {
+                    ids[name] = closed.entry
+                    lastClosed = nil
+                }
+                result.append(
+                    ChatEntry(
+                        id: id(name), content: .request(ChatRequest(.question, question, options: [], answer: answer))))
+            case .table(let table):
+                close(true)
+                result.append(ChatEntry(id: id("table " + table.id), content: .table(table.shown)))
             case .notice(let notice):
                 close(true)
                 result.append(ChatEntry(id: id(name), content: .notice(Self.words(notice))))
@@ -285,7 +312,10 @@ nonisolated struct Transcript: Sendable {
         }
         switch step.kind {
         case .skill: return .usedSkill(step.title)
-        case .organize, .setting, .create, .remove:
+        case .person: return .notice(step.title)
+        case .note where !step.canUndo && step.state == .done && step.after == nil:
+            return step.url.flatMap { $0.hasPrefix("note:") ? .usedNote(path: String($0.dropFirst(5))) : nil }
+        case .organize, .setting, .create, .remove, .note:
             return .change(
                 BrowserChange(
                     step: step.id, title: step.title, before: step.before, after: step.after, canUndo: step.canUndo,
@@ -319,7 +349,7 @@ nonisolated struct Transcript: Sendable {
             case .scroll: .scroll
             case .find: step.url == nil ? .look : .find
             case .look: .look
-            case .show, .organize, .setting, .create, .remove, .connector, .skill: .look
+            case .show, .organize, .setting, .create, .remove, .connector, .skill, .note, .person: .look
             }
         var result = WorkStep(
             id: id, action: action, subject: step.title, page: step.url.flatMap(URL.init(string:)),
@@ -366,6 +396,9 @@ nonisolated struct Transcript: Sendable {
         if case .skill(let before, _) = kind {
             return choice == .dontAllow ? before == nil ? "Don’t add" : "Don’t change" : before == nil ? "Add" : "Change"
         }
+        if case .words(let before, _) = kind {
+            return choice == .dontAllow ? before == nil ? "Don’t save" : "Don’t change" : before == nil ? "Save" : "Change"
+        }
         return switch choice {
         case .allowOnce: "Allow once"
         case .alwaysOnThisSite: "Always on this site"
@@ -406,5 +439,27 @@ nonisolated struct Transcript: Sendable {
 extension CoreMessage {
     nonisolated var text: String {
         parts.compactMap { if case .text(let text) = $0 { text } else { nil } }.joined(separator: "\n\n")
+    }
+}
+
+extension Table {
+    /// Only addresses of the web can be opened from it.
+    nonisolated var shown: ResultTable {
+        ResultTable(
+            id: id, title: title, columns: columns,
+            rows: rows.map { row in
+                row.cells.map { cell in
+                    let source = cell.source.flatMap(URL.init(string:))
+                    return ResultTable.Cell(cell.text, source: ["https", "http"].contains(source?.scheme) ? source : nil)
+                }
+            })
+    }
+}
+
+extension ResultTable {
+    nonisolated var core: Table {
+        Table(
+            id: id, title: title, columns: columns,
+            rows: rows.map { TableRow(cells: $0.map { TableCell(text: $0.text, source: $0.source?.absoluteString) }) })
     }
 }

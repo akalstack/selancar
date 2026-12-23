@@ -32,11 +32,12 @@ struct RoutineEditor: View {
                     PromptField("Name", text: $draft.plan.title, prompt: "Morning news", at: .trailing)
                     PromptField(
                         "Task", text: $draft.plan.task,
-                        prompt: plan.skill == nil ? "What AI should do each time" : "Anything else, if you like",
+                        prompt: plan.justRemind
+                            ? "What you want to be reminded of" : plan.skill == nil ? "What AI should do each time" : "Anything else, if you like",
                         axis: .vertical, at: .topTrailing
                     )
                     .lineLimit(2...8)
-                    if !routines.skills.isEmpty || plan.skill != nil {
+                    if !plan.justRemind, !routines.skills.isEmpty || plan.skill != nil {
                         Picker("Skill", selection: skill) {
                             Text("None").tag(nil as String?)
                             ForEach(routines.skills, id: \.id) { Text($0.skill.title).tag($0.id as String?) }
@@ -48,9 +49,13 @@ struct RoutineEditor: View {
                 }
                 when
                 if asksToGoOn { question }
-                sites
-                if !routines.connectors.isEmpty { connectors }
-                limits
+                // A reminder is only words and a time.
+                if !plan.justRemind {
+                    sites
+                    if routines.hasNotes || plan.notes { notes }
+                    if !routines.connectors.isEmpty { connectors }
+                    limits
+                }
             }
             .formStyle(.grouped).scrollContentBackground(.hidden)
             // It stays where it is and only pales, so nothing jumps when the fields are filled in.
@@ -126,10 +131,11 @@ struct RoutineEditor: View {
     // MARK: When
 
     private enum Kind: CaseIterable {
-        case click, days, every, pageChange
+        case click, once, days, every, pageChange
         var title: String {
             switch self {
             case .click: "Only when I start it"
+            case .once: "Once"
             case .days: "At a time"
             case .every: "Again and again"
             case .pageChange: "When a page changes"
@@ -141,14 +147,17 @@ struct RoutineEditor: View {
         Binding {
             switch plan.when {
             case .click: .click
+            case .once: .once
             case .days: .days
             case .every: .every
             case .pageChange: .pageChange
             }
         } set: { next in
+            if next != .once { draft.plan.justRemind = false }
             draft.plan.when =
                 switch next {
                 case .click: .click
+                case .once: .once(at: UInt64(Self.nextHour.timeIntervalSince1970))
                 case .days: .days(days: Data(1...7), at: 9 * 60)
                 case .every: .every(minutes: 120)
                 case .pageChange:
@@ -162,6 +171,18 @@ struct RoutineEditor: View {
             Picker("Runs", selection: kind) { ForEach(Kind.allCases, id: \.self) { Text($0.title).tag($0) } }
             switch plan.when {
             case .click: EmptyView()
+            case .once(let at):
+                DatePicker(
+                    "Time",
+                    selection: Binding {
+                        Date(timeIntervalSince1970: TimeInterval(at))
+                    } set: {
+                        draft.plan.when = .once(at: UInt64(max(0, $0.timeIntervalSince1970)))
+                    }, in: Date.now..., displayedComponents: [.date, .hourAndMinute])
+                Toggle(isOn: $draft.plan.justRemind) {
+                    Text("Only remind me")
+                    Text("You get a notification, and AI does nothing").font(.caption).foregroundStyle(Theme.quiet)
+                }
             case .days(let days, let at):
                 LabeledContent("Days") { DayPicker(days: days) { draft.plan.when = .days(days: $0, at: at) } }
                 DatePicker(
@@ -198,6 +219,12 @@ struct RoutineEditor: View {
                 Text("Looking does not use AI. It only starts when something changed.").modifier(SettingsFooter())
             }
         }
+    }
+
+    /// The next full hour that is not almost here.
+    private static var nextHour: Date {
+        let hour = 3600.0
+        return Date(timeIntervalSince1970: ((Date.now.timeIntervalSince1970 + 600) / hour).rounded(.up) * hour)
     }
 
     /// A day without a change of the clocks, so every time exists.
@@ -238,6 +265,15 @@ struct RoutineEditor: View {
             ) { goesOn = $0 }
         } footer: {
             Text("Otherwise it only runs while Selancar is open. You can change this in Settings.").modifier(SettingsFooter())
+        }
+    }
+
+    private var notes: some View {
+        Section {
+            Toggle(isOn: $draft.plan.notes) {
+                Text("May read your notes")
+                Text("From the folder you chose in Settings").font(.caption).foregroundStyle(Theme.quiet)
+            }
         }
     }
 
@@ -339,6 +375,7 @@ struct RoutineEditor: View {
     static func often(_ plan: RoutinePlan, aWeek: Int, countsForPlan: String?) -> String? {
         let counts = countsForPlan.map { " They count toward your \($0) plan." } ?? ""
         switch plan.when {
+        case .once: return plan.justRemind ? "It does not use AI." : countsForPlan.map { "It counts toward your \($0) plan." }
         case .click: return countsForPlan.map { "Each run counts toward your \($0) plan." }
         case .pageChange: return "At most \(aWeek) runs a week, only when the page changed.\(counts)"
         default: return (aWeek == 1 ? "1 run a week." : "Up to \(aWeek) runs a week.") + counts

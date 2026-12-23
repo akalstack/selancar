@@ -126,6 +126,10 @@ enum Rehearsal {
             }
         // What the person answers on a card, by the words on the button.
         case "answer": if let chat = shell.chat { shell.chats?.answer(value, for: chat.id) }
+        // The person's turn is over: "turn:done" or "turn:no".
+        case "turn": if let chat = shell.chat { shell.chats?.core?.turnDone(value == "done", for: chat.id) }
+        case "remember": _ = await shell.center?.memory.add(value)
+        case "notes": await shell.center?.memory.setNotes(NotesFolder(path: value, maySave: true))
         case "watch": if let chat = shell.chat { shell.chats?.watch(chat.id) }
         case "used": if let id = shell.store.tabs.activeID { shell.chats?.personUsed(id) }
         case "fold": if let id = shell.store.tabs.groups.first?.id { shell.toggleFold(id, from: .pointer) }

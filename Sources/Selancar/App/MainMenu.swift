@@ -90,7 +90,7 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
                 command(name, in: menu)
             }
             menu.addItem(.separator())
-            for name in [BrowserCommand.back, .forward, .reload] { command(name, in: menu) }
+            for name in [BrowserCommand.back, .forward, .reload, .pageProblems] { command(name, in: menu) }
             menu.addItem(.separator())
             for name in [BrowserCommand.zoomIn, .zoomOut, .actualSize] { command(name, in: menu) }
             menu.addItem(.separator())

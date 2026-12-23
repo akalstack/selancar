@@ -27,6 +27,18 @@ enum PageScript {
     /// Covers what must not be in a picture, and takes the covers away again.
     static let cover = call("$.cover(); return '';")
     static let uncover = call("$.uncover(); return '';")
+    /// The person's turn. What fields hold now is remembered, so what the person types can be told from it later. It
+    /// answers with the words they typed as soon as there are new ones, because the page may go on to another one. Those
+    /// in password fields are never among them.
+    static let turn = call("$.know(JSON.parse(words)); return JSON.stringify(await $.turn());")
+    /// What the person typed meanwhile stays between them and the page, for as long as the page is there.
+    static let takeBack = call("$.know(JSON.parse(words)); $.takeBack(); return JSON.stringify($.told());")
+    /// Words the person typed on the page before this one.
+    static let know = call("$.know(JSON.parse(words)); return '';")
+    /// Puts something private into a field. It is hidden from everything here from then on.
+    static let fillPrivately = call(
+        "return await $.act(JSON.parse(ids), JSON.parse(expected), async ([e]) => $.typePrivately(e, text));")
+    static let problems = call("return JSON.stringify($.problems());")
     /// Waits until the page has stopped changing, but not for long.
     static let settle = call("await $.settle(quiet, limit); return '';")
     static let selection = call("return $.selection();")
@@ -51,8 +63,35 @@ enum PageScript {
             return e;
           };
 
+          // What the person typed while it was their turn. Pages like to say it again elsewhere.
+          const mine = new WeakSet(), now = new Map(), typed = new Set(), heard = new Set(), secrets = new Set();
+          let before = null, wasTurn = false, isBack = false, all = null, news = false;
+          /// The longest first, so nothing is left of one that begins like another.
+          const words = () => all ??= [...new Set([...heard, ...typed, ...secrets, ...[...now.values()].flatMap(linesOf)])].sort((a, b) => b.length - a.length);
+          const linesOf = text => [text, ...text.split('\n')].map(l => l.replace(/\s+/g, ' ').trim()).filter(l => l.length > 3);
+          const hide = text => {
+            for (const word of words()) if (text.includes(word)) text = text.split(word).join('(typed by the person)');
+            return text;
+          };
+          /// An address often holds what was typed as well. What is left of it leads to the same site.
+          const hideIn = address => {
+            if (!address || !words().length) return address;
+            const says = text => {
+              let plain = text;
+              try { plain = decodeURIComponent(text.replace(/\+/g, ' ')); } catch {}
+              return hide(plain) !== plain || hide(text) !== text;
+            };
+            try {
+              const url = new URL(address);
+              if (says(url.search)) url.search = '';
+              if (says(url.hash)) url.hash = '';
+              if (!says(url.href)) return url.href === new URL(address).href ? address : url.href;
+              return url.origin === 'null' ? url.protocol : url.origin + '/';
+            } catch { return says(address) ? '' : address; }
+          };
+
           const clean = (text, max) => {
-            const short = (text || '').replace(/\s+/g, ' ').trim();
+            const short = hide((text || '').replace(/\s+/g, ' ').trim());
             return short.length > max ? short.slice(0, max - 1) + '…' : short;
           };
           const windowOf = e => e.ownerDocument.defaultView || window;
@@ -146,6 +185,7 @@ enum PageScript {
           const valueOf = e => {
             if (e.type === 'password') passwords.add(e);
             if (isSecret(e)) return e.value ? '(filled in)' : '';
+            if (mine.has(e)) return '(filled in by the person)';
             const role = roleOf(e);
             if (e.tagName === 'SELECT') {
               const now = e.selectedOptions[0] ? clean(e.selectedOptions[0].text, 60) : '';
@@ -187,7 +227,7 @@ enum PageScript {
             // Without a real address the page itself sends the form, and nobody can tell where.
             const isScripted = !isReal || !form.getAttribute('action') && !e.getAttribute('formaction');
             return {
-              actionURL: action, isGet: method === 'get' && !isScripted,
+              actionURL: hideIn(action), isGet: method === 'get' && !isScripted,
               fields: all.filter(isField).slice(0, 60).map(f => { if (f.type === 'password') passwords.add(f); return fieldFacts(f); })
             };
           };
@@ -203,9 +243,9 @@ enum PageScript {
           const factsOf = e => {
             if (e.type === 'password') passwords.add(e);
             const role = roleOf(e), link = e.closest('a[href]');
-            const href = link ? link.href : null;
+            const href = link ? hideIn(link.href) : null;
             const isSubmit = (e.tagName === 'BUTTON' && e.type === 'submit' || e.tagName === 'INPUT' && ['submit', 'image'].includes(e.type)) && !!e.form;
-            const frame = e.ownerDocument !== document ? e.ownerDocument.location.href : null;
+            const frame = e.ownerDocument !== document ? hideIn(e.ownerDocument.location.href) : null;
             // Links and tabs need no form around them. For buttons and fields it matters what is sent with them.
             const form = role === 'link' ? null : formOf(e);
             let path = '';
@@ -224,10 +264,11 @@ enum PageScript {
           const inline = new Set(['inline', 'inline-block', 'contents', 'inline-flex', 'ruby']);
 
           const read = () => {
+            remember();
             const parts = [];
             let words = '', size = 0, count = 0, isFull = false;
             const flush = () => {
-              const text = words.replace(/\s+/g, ' ').trim();
+              const text = hide(words.replace(/\s+/g, ' ').trim());
               words = '';
               if (text) { size += text.length; parts.push({ text }); }
               if (size > 400000 || count > 3000) isFull = true;
@@ -276,7 +317,7 @@ enum PageScript {
             if (document.body) walk(document.body);
             flush();
             if (isFull) parts.push({ text: '(The page is longer. The rest was left out.)' });
-            return { url: location.href, title: document.title, parts, signsIn: signsIn() };
+            return { url: hideIn(location.href), title: hide(document.title), parts, signsIn: signsIn() };
           };
 
           /// Whether the page's own store looks like someone signed in. Only names are looked at.
@@ -295,12 +336,12 @@ enum PageScript {
             if (typeof a !== 'object' || typeof b !== 'object') return a === b;
             return [...new Set([...Object.keys(a), ...Object.keys(b)])].every(key => same(a[key], b[key]));
           };
-          const report = ids => ({ url: location.href, title: document.title, signsIn: signsIn(), elements: ids.map(id => factsOf(element(id))) });
+          const report = ids => ({ url: hideIn(location.href), title: hide(document.title), signsIn: signsIn(), elements: ids.map(id => factsOf(element(id))) });
 
           /// Compares and acts in one go, so nothing can change in between.
           const act = async (ids, expected, action) => {
             const elements = ids.map(element);
-            if (location.href !== expected.url || !same(elements.map(factsOf), expected.elements)) return 'changed';
+            if (hideIn(location.href) !== expected.url || !same(elements.map(factsOf), expected.elements)) return 'changed';
             for (const e of elements) if (e.disabled || e.getAttribute('aria-disabled') === 'true') return 'disabled';
             return (await action(elements)) || 'done';
           };
@@ -322,6 +363,16 @@ enum PageScript {
 
           const type = (e, text) => {
             if (isSecret(e)) throw new Error('secret');
+            put(e, text);
+          };
+          const typePrivately = (e, text) => {
+            if (!isField(e) || e.type === 'file') return 'no option';
+            mine.add(e);
+            wasTurn = true;
+            put(e, text);
+            remember();
+          };
+          const put = (e, text) => {
             e.focus({ preventScroll: true });
             if (isEditor(e)) {
               const range = document.createRange();
@@ -469,15 +520,140 @@ enum PageScript {
           let covers = [];
           const cover = () => {
             uncover();
-            for (const e of document.querySelectorAll('input, textarea')) {
+            remember();
+            for (const e of fields()) {
               if (e.type === 'password') passwords.add(e);
-              if (!isSecret(e) || !e.value) continue;
+              if (!mine.has(e) && (!isSecret(e) || !e.value)) continue;
               covers.push([e, e.getAttribute('style')]);
+              // A list, a box or a picture shows what was chosen in other ways than with letters.
+              if (mine.has(e)) e.style.setProperty('opacity', '0', 'important');
               e.style.setProperty('color', 'transparent', 'important');
               e.style.setProperty('-webkit-text-fill-color', 'transparent', 'important');
               e.style.setProperty('text-shadow', 'none', 'important');
               e.style.setProperty('-webkit-text-security', 'disc', 'important');
             }
+            if (!wasTurn) return;
+            const veil = e => {
+              covers.push([e, e.getAttribute('style')]);
+              e.style.setProperty('visibility', 'hidden', 'important');
+            };
+            for (const root of roots()) {
+              // Nobody can look into a frame of another site, so nobody knows what was typed there.
+              for (const frame of root.querySelectorAll('iframe, frame')) {
+                let inside = null;
+                try { inside = frame.contentDocument; } catch {}
+                if (!inside) veil(frame);
+              }
+              const walker = (root.ownerDocument || root).createTreeWalker(root, NodeFilter.SHOW_TEXT), echoes = [];
+              while (walker.nextNode()) {
+                const text = walker.currentNode.data.replace(/\s+/g, ' ');
+                if (hide(text) !== text && walker.currentNode.parentElement) echoes.push(walker.currentNode.parentElement);
+              }
+              echoes.forEach(veil);
+            }
+          };
+
+          // MARK: The person's turn
+
+          /// The page, what is inside of it, and frames of the same site.
+          const roots = () => {
+            const all = [document];
+            for (let i = 0; i < all.length && all.length < 200; i++) {
+              for (const e of all[i].querySelectorAll('*')) {
+                if (e.shadowRoot) all.push(e.shadowRoot);
+                if (e.tagName === 'IFRAME' || e.tagName === 'FRAME') { try { if (e.contentDocument) all.push(e.contentDocument); } catch {} }
+              }
+            }
+            return all;
+          };
+          const fields = () => roots().flatMap(root => [...root.querySelectorAll('input, textarea, select, [contenteditable]')]).filter(isField);
+          const held = e => e.type === 'checkbox' || e.type === 'radio' ? String(e.checked) : isEditor(e) ? e.innerText : e.type === 'file' ? String(e.files.length) : e.value || '';
+          const hasWords = e => isEditor(e) || e.matches('textarea, input') && !['checkbox', 'radio', 'file', 'range', 'color'].includes(e.type);
+          /// Words the page may repeat. Very short ones are in everything.
+          const remember = () => {
+            if (!wasTurn) return;
+            for (const e of fields()) {
+              if (!mine.has(e) || !hasWords(e)) continue;
+              const text = held(e);
+              if (e.type === 'password' || passwords.has(e)) {
+                if (text.length > 3 && !secrets.has(text)) { secrets.add(text); all = null; }
+                continue;
+              }
+              const old = now.get(e) ?? '';
+              if (old === text) continue;
+              // A page empties its fields when it has sent them. Its words still count.
+              if (!(text && (text.startsWith(old) || old.startsWith(text)))) linesOf(old).forEach(l => typed.add(l));
+              now.set(e, text);
+              all = null;
+              news = true;
+            }
+          };
+          // Fields come and go while a person signs in, so they are looked at while something is typed as well.
+          const listen = () => {
+            for (const root of roots()) {
+              if (root === document || root.nodeType === 9) {
+                root.addEventListener('input', note, true);
+                root.addEventListener('change', note, true);
+              }
+            }
+          };
+          const note = event => {
+            const e = event.composedPath?.()[0] || event.target;
+            if (!before || !e?.matches) return;
+            const field = isField(e) ? e : e.closest?.('[contenteditable]');
+            if (!field) return;
+            mine.add(field);
+            remember();
+            tell?.();
+          };
+          let tell = null;
+          const know = words => {
+            for (const word of words) if (!heard.has(word)) { heard.add(word); all = null; }
+            if (words.length) wasTurn = true;
+          };
+          /// Pages do not repeat passwords, so those stay here.
+          const told = () => ({ page: String(performance.timeOrigin), words: [...new Set([...typed, ...[...now.values()].flatMap(linesOf)])].filter(w => !secrets.has(w)).slice(0, 400) });
+          const turn = async () => {
+            if (!before) {
+              before = new Map(fields().map(e => [e, held(e)]));
+              wasTurn = true;
+              isBack = false;
+              listen();
+            }
+            if (!news) await new Promise(done => { tell = done; setTimeout(done, 15000); });
+            tell = null;
+            news = false;
+            return told();
+          };
+          const takeBack = () => {
+            // Another page than the one that was handed over: whatever is filled in there may be the person's.
+            if (!before && isBack) return;
+            isBack = true;
+            for (const e of fields()) {
+              const old = before ? before.get(e) : e.type === 'checkbox' || e.type === 'radio' || e.tagName === 'SELECT' ? held(e) : '';
+              if (held(e) !== (old ?? '')) mine.add(e);
+            }
+            before = null;
+            wasTurn = true;
+            remember();
+          };
+
+          // MARK: What is wrong
+
+          const problems = () => {
+            const found = [], add = (kind, what, detail) => { if (found.length < 40) found.push({ kind, what: clean(what, 200), detail: clean(detail, 200) }); };
+            const about = performance.getEntriesByType('navigation')[0];
+            if (about?.responseStatus >= 400) add('page', hideIn(location.href), String(about.responseStatus));
+            if (!navigator.onLine) add('offline', '', '');
+            for (const e of performance.getEntriesByType('resource')) if (e.responseStatus >= 400) add('request', hideIn(e.name), String(e.responseStatus));
+            for (const e of document.images) if (e.currentSrc && e.complete && !e.naturalWidth) add('picture', e.currentSrc, e.alt);
+            for (const e of document.querySelectorAll('link[rel~=stylesheet][href]')) if (!e.sheet && !e.disabled) add('style', e.href, '');
+            for (const e of globalThis.selancarTrouble || []) add(e.kind, e.what, e.detail);
+            if (!navigator.cookieEnabled) add('cookies', '', '');
+            const text = document.body?.innerText.trim() ?? '';
+            if (!text && !document.querySelector('img, canvas, video, svg, iframe')) add('empty', '', '');
+            const seen = new Set();
+            return found.filter(f => { const key = f.kind + f.what; return !seen.has(key) && seen.add(key); });
           };
           const uncover = () => {
             for (const [e, style] of covers) if (style === null) e.removeAttribute('style'); else e.setAttribute('style', style);
@@ -489,7 +665,7 @@ enum PageScript {
           let kept = null;
           const selection = () => {
             const e = document.activeElement;
-            if (e && e.matches('textarea, input') && !isSecret(e)) {
+            if (e && e.matches('textarea, input') && !isSecret(e) && !mine.has(e)) {
               try {
                 if (e.selectionStart !== e.selectionEnd) {
                   kept = { field: e, from: e.selectionStart, to: e.selectionEnd };
@@ -528,6 +704,7 @@ enum PageScript {
 
           return {
             read, factsOf: report, act, press, type, pressReturn, choose, upload, element, reveal, find, scroll, settle, cover, uncover,
+            turn, takeBack, know, told, typePrivately, problems,
             selection, replaceSelection, revealText, clickText
           };
         })();

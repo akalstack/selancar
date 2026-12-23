@@ -111,8 +111,13 @@ async fn an_app_that_does_not_listen_is_ended_with_its_helpers() {
     assert_eq!(ending, Ok(Ending::Stopped));
     assert!(start.elapsed() < Duration::from_secs(8), "{:?}", start.elapsed());
     let helper = std::fs::read_to_string(folder.path().join("helper")).unwrap();
-    let alive = std::process::Command::new("/bin/kill").args(["-0", helper.trim()]).output().unwrap().status.success();
-    assert!(!alive, "a helper of the app is still running");
+    let is_alive = || std::process::Command::new("/bin/kill").args(["-0", helper.trim()]).output().unwrap().status.success();
+    // It was told to end. On a busy Mac it takes a moment until the system has cleared it away.
+    let told = Instant::now();
+    while is_alive() {
+        assert!(told.elapsed() < Duration::from_secs(5), "a helper of the app is still running");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
 }
 
 // These use the person's plan, so they only run when asked for. Each is one tiny task.

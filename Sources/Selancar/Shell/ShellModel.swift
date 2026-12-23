@@ -783,7 +783,7 @@ final class ShellModel {
         case .movePageDown: movedPage(.bottom) != nil
         case .widenPage, .narrowPage, .equalPages: split != nil
         case .find, .findNext, .findPrevious, .printPage: page != nil && page?.failure == nil
-        case .zoomIn, .zoomOut, .actualSize, .clearSiteData: page?.url?.host() != nil
+        case .zoomIn, .zoomOut, .actualSize, .clearSiteData, .pageProblems: page?.url?.host() != nil
         case .toggleBookmark: page?.url.map(History.remembers) == true
         case .moveToNewWindow: windows?.canMove(chosenTabs, from: self) == true
         case .sleepTab: !sleepable.isEmpty
@@ -872,6 +872,7 @@ final class ShellModel {
         case .sleepTab: sleep(sleepable)
         case .sleepOtherTabs: sleep(SleepPlan.others(in: store.tabs, loaded: store.loaded))
         case .clearSiteData: clearSiteData()
+        case .pageProblems: showPageProblems()
         case .clearData: openSettings(.privacy)
         case .importData: openImport()
         case .checkUpdates:

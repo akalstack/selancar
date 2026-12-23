@@ -184,9 +184,13 @@ final class CoreChats {
         }
         controller.models[id]?.isScrolledBack = false
         let isRunning = transcripts[id]?.isWorking == true
-        if isRunning, transcripts[id]?.question != nil {
+        if isRunning, let open = transcripts[id]?.question {
+            // What is typed while AI asks something is the answer.
+            if case .ask = open.kind, question.drafts.isEmpty, question.skill == nil, question.tabs.isEmpty {
+                return answerInWords(question.text, for: id)
+            }
             // Words instead of a yes: not like this, but in another way.
-            answer(.dontAllow, for: id)
+            refuse(id)
         }
         let names = question.tabs.compactMap { host.tab($0)?.displayTitle }
         if !isRunning {
@@ -293,8 +297,64 @@ final class CoreChats {
         _ = center.engine?.answer(chat: core, question: question.id, choice: choice)
     }
 
+    private func refuse(_ id: ChatID) {
+        switch transcripts[id]?.question?.kind {
+        case .approval, .skill, .words: answer(.dontAllow, for: id)
+        case .ask, .yourTurn, .private, .connector: turnDone(false, for: id)
+        case nil: break
+        }
+    }
+
+    /// The person's own words, or the options they chose.
+    func answerInWords(_ words: String, for id: ChatID) {
+        guard let core = coreIDs[id], let question = transcripts[id]?.question, !words.trimmed.isEmpty else { return }
+        _ = center.engine?.answerInWords(chat: core, question: question.id, words: words)
+    }
+
+    /// The person did what the card asks for, or could not.
+    func turnDone(_ isDone: Bool, for id: ChatID, note: String? = nil) {
+        guard let core = coreIDs[id], let question = transcripts[id]?.question else { return }
+        _ = center.engine?.turnDone(chat: core, question: question.id, done: isDone, note: note)
+    }
+
+    /// Straight from the card into the page.
+    /// - Returns: Why it did not work. The card stays open then.
+    func fillPrivately(_ text: String, for id: ChatID) async -> String? {
+        guard let question = transcripts[id]?.question, case .private(let element, _, let site, _) = question.kind,
+            let tab = question.tab.flatMap(TabID.init(text:))
+        else { return "The page changed. Press Cancel and ask again." }
+        do {
+            try await hands.fillPrivately(text, element: element, in: tab, site: site)
+            if transcripts[id]?.question?.id == question.id { turnDone(true, for: id) }
+            return nil
+        } catch BrowserError.NotPossible(let reason) {
+            return reason
+        } catch { return "The page changed. Press Cancel and ask again." }
+    }
+
+    /// Adds it, signs in and tests it. What does not work is not kept.
+    /// - Returns: Why it did not work.
+    func setUpConnector(key: String, for id: ChatID) async -> String? {
+        guard let question = transcripts[id]?.question,
+            case .connector(let name, let address, _, _, _) = question.kind
+        else { return nil }
+        switch await center.connectors.setUp(name: name, address: address, key: key) {
+        case .failure(let problem): return problem.words
+        case .success(let connector):
+            guard transcripts[id]?.question?.id == question.id else {
+                center.connectors.remove(connector.id)
+                return nil
+            }
+            setConnectors((controller.models[id]?.connectors ?? []) + [connector.id], for: id)
+            let count = connector.tools.count
+            turnDone(true, for: id, note: count == 1 ? "It has 1 tool." : "It has \(count) tools.")
+            return nil
+        }
+    }
+
     /// - Parameter title: As it stands on the button.
     func answer(_ title: String, for id: ChatID) {
+        if case .ask = transcripts[id]?.question?.kind { return answerInWords(title, for: id) }
         guard let question = transcripts[id]?.question,
             let choice = question.choices.first(where: { Transcript.title($0, of: question.kind) == title })
         else { return }
@@ -446,6 +506,30 @@ final class CoreChats {
         }
     }
 
+    // MARK: News and notes
+
+    func tellsWhenDone(_ id: ChatID) -> Bool { coreIDs[id].map(hands.telling.contains) ?? false }
+
+    func setTellsWhenDone(_ isOn: Bool, for id: ChatID) {
+        guard let core = coreIDs[id] else { return }
+        if isOn {
+            hands.telling.insert(core)
+            Task { await News.ask() }
+        } else {
+            hands.telling.remove(core)
+        }
+    }
+
+    func openNote(_ path: String) {
+        Task { [host, controller] in
+            defer { keep(host, controller) }
+            guard let file = (try? await center.engine?.noteFile(path: path)) ?? nil else {
+                return host.notify(Notice(text: "This note is not there any more"))
+            }
+            NSWorkspace.shared.open(URL(filePath: file))
+        }
+    }
+
     func question(of id: ChatID) -> CoreQuestion? { transcripts[id]?.question }
     func isRunning(_ id: ChatID) -> Bool { transcripts[id]?.isWorking ?? false }
 
@@ -463,12 +547,14 @@ final class CoreChats {
             case .ended(_, let ending):
                 isOver = true
                 hands.didEnd(core)
-                controller.didEnd(id, ending)
+                controller.didEnd(id, ending, tellsAlways: hands.telling.remove(core) != nil)
                 if controller.isOfRoutine(id) { hands.closeTabs(ofRun: core) }
             case .question(let question): controller.didAsk(id, question)
             // The answer may be one that Settings lists.
             case .questionClosed: center.readRules()
-            case .stepChanged(_, let step) where step.kind == .create && step.state != .running: center.shared.skills.readAgain()
+            case .stepChanged(_, let step) where step.kind == .create && step.state != .running:
+                center.shared.skills.readAgain()
+                center.memory.readAgain()
             default: break
             }
         }

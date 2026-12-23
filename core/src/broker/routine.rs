@@ -1,7 +1,7 @@
 //! An AI may suggest a routine. The person reads all of it on a card, and only their yes makes one. There is
 //! no tool that changes, starts or removes a routine, or that gives one a site later.
 
-use super::wish::own_step;
+use super::wish::{Undo, own_step};
 use super::*;
 use crate::routines::RoutinePlan;
 
@@ -20,7 +20,7 @@ impl ChatState {
         };
         let mut step = own_step(StepKind::Create, format!("Made the routine {}", tools::clip(&plan.title, 60)));
         let sites = if plan.sites.is_empty() { "It may open no websites".to_owned() } else { format!("Only on {}", plan.sites.join(", ")) };
-        let details = vec![plan.title.clone(), plan.when_words(), sites, format!("Task: {}", plan.task)];
+        let details = vec![plan.title.clone(), self.shared.routines.when_words(&plan), sites, format!("Task: {}", plan.task)];
         let card = Card { title: "Make this routine?".into(), details, ..Default::default() };
         if let Err(no) = self.may(&mut step, Level::Selancar, vec![Need::Review], card).await {
             return no;
@@ -28,12 +28,14 @@ impl ChatState {
         if !self.shared.common.settings().routines_on {
             return self.did(step, Err("Routines were turned off meanwhile.".into()), None);
         }
-        let made = self.shared.routines.add(plan).map(|routine| {
+        let made = self.shared.routines.add(plan);
+        let undo = made.as_ref().ok().map(|r| Undo::RoutineMade { id: r.id.clone() });
+        let made = made.map(|routine| {
             format!(
                 "The routine is made. It runs: {}. It only opens and reads pages. The person finds it on the Routines page, where they can change it, choose connectors, or let it press buttons.",
-                routine.plan.when_words()
+                self.shared.routines.when_words(&routine.plan)
             )
         });
-        self.did(step, made, None)
+        self.did(step, made, undo)
     }
 }

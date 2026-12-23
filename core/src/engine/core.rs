@@ -14,6 +14,9 @@ pub struct AiSettings {
     /// Holds back every routine that would start by itself.
     #[uniffi(default = false)]
     pub routines_paused: bool,
+    /// AI may remember things about the person.
+    #[uniffi(default = true)]
+    pub memory_on: bool,
     pub default_ai: Option<AiChoice>,
     /// Full access is not here, because it can only be given to one task.
     pub default_mode: Mode,
@@ -152,6 +155,7 @@ impl Core {
                 events,
                 connectors,
                 routines,
+                notes: Default::default(),
             });
             let inner = Arc::new_cyclic(|me| Inner {
                 shared,
@@ -329,6 +333,7 @@ impl Core {
             connectors_on: s.connectors_on,
             routines_on: s.routines_on,
             routines_paused: s.routines_paused,
+            memory_on: s.memory_on,
             default_ai: s.default_ai,
             default_mode: s.default_mode,
             search_site: s.search_site,
@@ -342,7 +347,7 @@ impl Core {
             let (on, connectors_on, routines_on) = (new.ai_on, new.connectors_on, new.routines_on);
             house.common.change(|s| {
                 (s.ai_on, s.browsing_on, s.connectors_on) = (new.ai_on, new.browsing_on, new.connectors_on);
-                (s.routines_on, s.routines_paused) = (new.routines_on, new.routines_paused);
+                (s.routines_on, s.routines_paused, s.memory_on) = (new.routines_on, new.routines_paused, new.memory_on);
                 (s.default_ai, s.default_mode, s.search_site) = (new.default_ai, new.default_mode, new.search_site);
             });
             for profile in house.profiles() {

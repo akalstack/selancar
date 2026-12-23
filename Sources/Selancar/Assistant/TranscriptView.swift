@@ -156,7 +156,10 @@ private struct EntryView: View, Equatable {
             AnswerView(
                 text: text, isGrowing: isGrowing, background: shell.view == .page ? Theme.panel : Theme.surface,
                 open: { shell.openFromChat($0) })
-        case .request(let request): RequestCard(request: request) { chats.answer($0, for: chat.id) }
+        case .request(let request): RequestCard(request: request, actions: chats.actions(of: request, in: chat.id, shell))
+        case .table(let table):
+            ResultTableView(
+                table: table, open: { shell.openFromChat($0) }, copy: { shell.copy(table) }, save: { shell.save(table) })
         case .done(let action): ActionRow(action: action)
         case .problem(let text): ProblemRow(text: text)
         case .stopped:
@@ -172,6 +175,14 @@ private struct EntryView: View, Equatable {
         case .change(let change):
             ChangeRow(change: change) { chats.core?.undo(change.step, in: chat.id) }
         case .notice(let text): Text(text).font(.system(size: 12)).foregroundStyle(Theme.quiet)
+        case .usedNote(let path):
+            Button {
+                chats.core?.openNote(path)
+            } label: {
+                Label("Read the note \(path)", systemImage: "note.text").font(.system(size: 13)).foregroundStyle(Theme.quiet)
+                    .lineLimit(2).contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle(scale: 0.985)).help("Open the note")
         case .usedSkill(let text):
             Label(text, systemImage: BrowserCommand.showSkills.symbol).font(.system(size: 13)).foregroundStyle(Theme.quiet)
                 .lineLimit(2).accessibilityElement(children: .combine)

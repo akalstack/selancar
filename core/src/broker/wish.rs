@@ -32,15 +32,10 @@ impl ChatState {
         let check = Check { level, needs };
         step.important = gate::is_important(&check.needs);
         let verdict = lock(&self.gate).check(&check, &self.shared.rules(), &[], now());
-        let refused = |step: &mut Step| {
-            (step.state, step.ended_at) = (StepState::NotAllowed, Some(now()));
-            self.put_step(step);
-            self.save();
-        };
         match verdict {
             Verdict::Allow => Ok(()),
             Verdict::Deny(why) => {
-                refused(step);
+                self.refused(step);
                 Err(Reply::error(why))
             }
             Verdict::Ask { needs, choices } => {
@@ -50,10 +45,30 @@ impl ChatState {
                     step.state = StepState::Running;
                     return Ok(());
                 }
-                refused(step);
+                self.refused(step);
                 Err(Reply::error(SAID_NO))
             }
         }
+    }
+
+    /// For what never needs a yes here, because it has another card or none.
+    pub(super) fn may_ask(self: &Arc<Self>, step: &mut Step, level: Level) -> Result<(), Reply> {
+        let fence = lock(&self.gate).fence.clone();
+        let needs = fence.map(|f| Need::Never(f.words())).into_iter().collect();
+        let verdict = lock(&self.gate).check(&Check { level, needs }, &self.shared.rules(), &[], now());
+        match verdict {
+            Verdict::Deny(why) => {
+                self.refused(step);
+                Err(Reply::error(why))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn refused(self: &Arc<Self>, step: &mut Step) {
+        (step.state, step.ended_at) = (StepState::NotAllowed, Some(now()));
+        self.put_step(step);
+        self.save();
     }
 
     /// Writes down how it went. `undo` is for `undo_own`.
@@ -82,6 +97,16 @@ impl ChatState {
         match undo {
             Undo::SkillMade { id } => self.shared.common.skills.remove(&id),
             Undo::SkillChanged { id, version } => self.shared.common.skills.bring_back(&id, version).map(drop),
+            Undo::MemoryMade { text } => self.book().remove(&text),
+            Undo::MemoryChanged { new, old } => self.book().change(&new, &old).map(drop),
+            Undo::RoutineMade { id } => match self.shared.routines.change(|b| b.all.retain(|k| k.routine.id != id)) {
+                Ok(()) => {
+                    self.shared.routines.wake.notify_one();
+                    Ok(())
+                }
+                Err(e) => Err(e.to_string()),
+            },
+            Undo::NoteSaved { path, before, after } => self.undo_note(&path, before.as_deref(), &after),
         }
     }
 }
@@ -93,4 +118,8 @@ pub(super) const OWN: &str = "core:";
 pub(super) enum Undo {
     SkillMade { id: String },
     SkillChanged { id: String, version: u32 },
+    MemoryMade { text: String },
+    MemoryChanged { new: String, old: String },
+    RoutineMade { id: String },
+    NoteSaved { path: String, before: Option<String>, after: String },
 }

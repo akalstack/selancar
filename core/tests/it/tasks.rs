@@ -475,7 +475,7 @@ async fn read_only_and_browsing_off_leave_only_reading_tools() {
     let chat = world.chat(Mode::ReadOnly).await;
     world.send(&chat, "Hi").await;
     world.ended(&chat).await;
-    assert_eq!(tool_names(&world.service.seen()[0]), ["list_tabs", "read_page", "find_in_page", "scroll"]);
+    assert_eq!(tool_names(&world.service.seen()[0]), ["list_tabs", "read_page", "find_in_page", "scroll", "ask_person", "your_turn", "more_tools", "use_tool"]);
 
     let mut settings = world.engine.core().settings().await.unwrap();
     settings.browsing_on = false;
@@ -500,7 +500,7 @@ async fn small_models_get_short_lists_and_short_pages() {
     world.send(&chat, "What is it?").await;
     assert_eq!(world.ended(&chat).await, Ending::Done);
     let seen = world.service.seen();
-    assert!(tool_names(&seen[0]).len() <= 9);
+    assert!(tool_names(&seen[0]).len() <= 11);
     assert!(all_text(&seen[1]).contains("Read part 2 for more") && !all_text(&seen[1]).contains("Line 399"));
     assert!(seen.iter().all(|s| s.to_string().len() < 8_000 * 4));
 }

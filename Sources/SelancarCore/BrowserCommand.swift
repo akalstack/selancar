@@ -9,7 +9,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     case newWindow, newPrivateWindow, closeWindow, toggleFullScreen
     case toggleBookmark, showBookmarks, showHistory, showDownloads
     case find, findNext, findPrevious, zoomIn, zoomOut, actualSize, printPage
-    case moveToNewWindow, sleepTab, sleepOtherTabs, clearSiteData, clearData, importData, checkUpdates
+    case moveToNewWindow, sleepTab, sleepOtherTabs, pageProblems, clearSiteData, clearData, importData, checkUpdates
     case settings, setup
     case toggleAssistant, toggleFullChat, newChat, stopAnswer, explainSelection, rewriteSelection
     case showRoutines, newRoutine, routineFromChat
@@ -84,6 +84,8 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .moveToNewWindow: ("Move Tab to New Window", "macwindow.on.rectangle", nil, "detach separate")
         case .sleepTab: ("Sleep Tab", "moon", nil, "memory unload suspend")
         case .sleepOtherTabs: ("Sleep Other Tabs", "moon.zzz", nil, "memory unload suspend free")
+        case .pageProblems:
+            ("What Is Wrong with This Page…", "stethoscope", nil, "error broken problem fix not working load console network")
         case .clearSiteData: ("Clear Data of This Site", "eraser", nil, "cookies storage delete sign out")
         case .clearData:
             ("Clear Browsing Data…", "trash", Shortcut("delete", [.shift, .command]), "history cookies delete privacy")
@@ -147,7 +149,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
             .split
         case .openAddress, .back, .forward, .reload, .copyAddress, .toggleBookmark, .find, .findNext, .findPrevious, .zoomIn,
             .zoomOut,
-            .actualSize, .printPage, .clearSiteData:
+            .actualSize, .printPage, .clearSiteData, .pageProblems:
             .page
         case .showBookmarks, .showHistory, .showDownloads, .clearData, .importData: .library
         case .newWindow, .newPrivateWindow, .closeWindow, .toggleFullScreen, .openCommands, .toggleSidebar, .switchSidebarSide,

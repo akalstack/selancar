@@ -1,7 +1,7 @@
 //! What an AI sees: a few tools with short descriptions, and pages as text with numbers to point at.
 
 use crate::actions::*;
-use crate::broker::SkillChange;
+use crate::broker::{Remind, SkillChange};
 use crate::routines::RoutinePlan;
 use crate::routines::time::When;
 use crate::skills::SkillText;
@@ -23,10 +23,15 @@ pub struct ToolSet {
     pub routines: bool,
     /// The person has skills that an AI may choose.
     pub skills: bool,
+    /// Memory is on in Settings.
+    pub memory: bool,
+    /// The person connected a notes folder.
+    pub notes: bool,
 }
 
 impl ToolSet {
-    pub const ALL: Self = Self { browsing: true, acting: true, small: false, pictures: true, connectors: true, routines: true, skills: true };
+    pub const ALL: Self =
+        Self { browsing: true, acting: true, small: false, pictures: true, connectors: true, routines: true, skills: true, memory: true, notes: true };
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -36,7 +41,64 @@ pub struct Tool {
     pub schema: Value,
 }
 
+/// Tools that are only described when an AI asks for them, so that a chat does not carry all of them along.
+pub const GROUPS: [(&str, &str); 5] = [
+    ("browser", "group, close, pin, move and split tabs, bookmarks, Selancar's settings, remove things, extensions"),
+    ("make", "reminders, routines, skills, set up a connector"),
+    ("results", "tables with sources, save a file, read a download, tell the person when it is done"),
+    ("memory", "remember things about the person, past chats, the person's notes"),
+    ("page", "a field that only the person fills in, such as a password, and what is wrong with a page"),
+];
+
+fn group_of(tool: &str) -> Option<&'static str> {
+    Some(match tool {
+        "organize_tabs" | "save_bookmark" | "change_setting" | "remove" | "install_extension" => "browser",
+        "make_routine" | "remind" | "save_skill" | "change_skill" | "set_up_connector" => "make",
+        "collect" | "save_result" | "read_download" | "tell_when_done" => "results",
+        "remember" | "find_chats" | "find_notes" | "read_note" | "save_note" => "memory",
+        "private_entry" | "page_problems" => "page",
+        _ => return None,
+    })
+}
+
+/// What an AI gets from the start.
 pub fn tools(set: ToolSet) -> Vec<Tool> {
+    let (later, mut now): (Vec<_>, Vec<_>) = all_tools(set).into_iter().partition(|t| group_of(t.name).is_some());
+    let groups: Vec<_> = GROUPS.iter().filter(|(name, _)| later.iter().any(|t| group_of(t.name) == Some(name))).collect();
+    if !groups.is_empty() {
+        let names: Vec<_> = groups.iter().map(|(name, _)| *name).collect();
+        let words: Vec<_> = groups.iter().map(|(name, about)| format!("{name}: {about}.")).collect();
+        let object =
+            |properties: Value, required: &[&str]| json!({"type": "object", "properties": properties, "required": required, "additionalProperties": false});
+        now.push(Tool {
+            name: "more_tools",
+            description: "Lists more tools with what they take, for use_tool.",
+            schema: object(json!({"group": {"type": "string", "enum": names, "description": words.join(" ")}}), &["group"]),
+        });
+        now.push(Tool {
+            name: "use_tool",
+            description: "Uses one of the tools that more_tools listed.",
+            schema: json!({"type": "object", "properties": {
+                "tool": {"type": "string", "description": "Its name."},
+                "arguments": {"type": "object", "description": "What it takes.", "additionalProperties": true}
+            }, "required": ["tool"], "additionalProperties": false}),
+        });
+    }
+    now
+}
+
+/// The tools of one group, as text for the AI. Nil when there is no such group here.
+pub fn describe_group(set: ToolSet, group: &str) -> Option<String> {
+    let of_group: Vec<_> = all_tools(set).into_iter().filter(|t| group_of(t.name) == Some(group)).collect();
+    let line = |t: &Tool| format!("{}: {}\n  arguments: {}", t.name, t.description, t.schema["properties"]);
+    let needed = |t: &Tool| match t.schema["required"].as_array().filter(|r| !r.is_empty()) {
+        Some(names) => format!("\n  needed: {}", names.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", ")),
+        None => String::new(),
+    };
+    (!of_group.is_empty()).then(|| of_group.iter().map(|t| line(t) + &needed(t)).collect::<Vec<_>>().join("\n"))
+}
+
+fn all_tools(set: ToolSet) -> Vec<Tool> {
     let tab = json!({"type": "integer", "description": "Number of the tab. Leave out for the current one."});
     let element = json!({"type": "integer", "description": "The number in [brackets] from the page text."});
     let text = |d: &str| json!({"type": "string", "description": d});
@@ -127,6 +189,22 @@ pub fn tools(set: ToolSet) -> Vec<Tool> {
             ),
         ),
         (
+            (false, false, true),
+            "ask_person",
+            "Asks the person a question and waits. Only when you cannot go on without their answer.",
+            object(
+                json!({"question": text("One question."), "options": {"type": "array", "items": {"type": "string"}, "description": "Short answers to choose from. They can also write their own."},
+                "many": {"type": "boolean", "description": "More than one may be chosen."}}),
+                &["question"],
+            ),
+        ),
+        (
+            (true, false, true),
+            "your_turn",
+            "Hands a tab to the person, for signing in, a code or a captcha, and waits until they are done. You see nothing of it.",
+            object(json!({"task": text("What they should do there, in a few words."), "tab": tab}), &["task"]),
+        ),
+        (
             (false, true, false),
             "organize_tabs",
             "Closes, groups, pins, unpins, moves or splits tabs. The person can undo it.",
@@ -190,6 +268,94 @@ pub fn tools(set: ToolSet) -> Vec<Tool> {
             object(json!({"id": text("The id.")}), &["id"]),
         ),
         (
+            (true, false, false),
+            "private_entry",
+            "Asks the person for something private that a field of the page needs, such as a password. It goes into the field and never to you.",
+            object(json!({"element": element, "tab": tab}), &["element"]),
+        ),
+        (
+            (false, false, false),
+            "page_problems",
+            "Tells what went wrong in a tab: errors, and files or requests that failed. Say it in plain words, with a fix the person can use.",
+            object(json!({"tab": tab}), &[]),
+        ),
+        (
+            (false, true, false),
+            "set_up_connector",
+            "Fills in a new connector for the person: an MCP server on the web, with its official address. They read it, sign in and approve.",
+            object(
+                json!({"name": text("Its name."), "address": text("The server's full address, from its maker's own pages."), "about": text("One sentence: what it can do."),
+                "needs_key": {"type": "boolean", "description": "It wants a key instead of a sign-in."}}),
+                &["name", "address"],
+            ),
+        ),
+        (
+            (false, true, false),
+            "remind",
+            "Reminds the person once, with a notification. Only when they ask for it.",
+            object(
+                json!({"text": text("What to say then."), "minutes": {"type": "integer", "description": "From now."}, "at": text("Or a time on their clock, such as 2027-03-01 09:00.")}),
+                &["text"],
+            ),
+        ),
+        (
+            (false, false, false),
+            "collect",
+            "Shows the person a table that they can copy or save. Give the page each row came from.",
+            object(
+                json!({"title": text("A short title."), "columns": {"type": "array", "items": {"type": "string"}},
+                "rows": {"type": "array", "items": object(json!({
+                    "values": {"type": "array", "items": {"type": ["string", "number"]}, "description": "One for each column."},
+                    "source": text("The address of the page."),
+                    "sources": {"type": "array", "items": {"type": "string"}, "description": "One for each value, when they come from several pages."}}), &["values"])}}),
+                &["columns", "rows"],
+            ),
+        ),
+        (
+            (false, true, false),
+            "save_result",
+            "Saves a file into Downloads. Without text it saves the last table of this chat.",
+            object(
+                json!({"name": text("The file's name."), "format": {"type": "string", "enum": ["markdown", "csv", "pdf"]}, "text": text("What it holds. Markdown for pdf.")}),
+                &["name", "format"],
+            ),
+        ),
+        (
+            (false, true, false),
+            "read_download",
+            "Reads a PDF, a table or a text file from Downloads.",
+            object(json!({"name": text("The file's name."), "part": {"type": "integer", "description": "Which part of a long file, from 1."}}), &["name"]),
+        ),
+        ((false, false, false), "tell_when_done", "Notifies the person when you have ended. Only when they ask for it.", object(json!({}), &[])),
+        (
+            (false, true, false),
+            "remember",
+            "Remembers one lasting thing about the person for later chats, such as their size or how they like answers. Only what they told you.",
+            object(json!({"text": text("One fact, short."), "instead_of": text("The whole line of a memory that this replaces.")}), &["text"]),
+        ),
+        ((false, true, false), "find_chats", "Searches the person's past chats.", object(json!({"query": text("Words to look for.")}), &["query"])),
+        (
+            (false, false, false),
+            "find_notes",
+            "Searches the person's own notes. Open only those that fit.",
+            object(json!({"query": text("Words to look for. Empty lists the newest.")}), &["query"]),
+        ),
+        (
+            (false, false, false),
+            "read_note",
+            "Reads one note.",
+            object(
+                json!({"note": text("Its path, as find_notes gave it."), "part": {"type": "integer", "description": "Which part of a long note, from 1."}}),
+                &["note"],
+            ),
+        ),
+        (
+            (false, true, false),
+            "save_note",
+            "Suggests a new note, or a changed one. The person sees the difference first.",
+            object(json!({"note": text("Its path, such as Trips/Rome.md."), "text": text("All of the note as it should be.")}), &["note", "text"]),
+        ),
+        (
             (false, true, false),
             "make_routine",
             "Suggests a task that runs again by itself. The person reads it first. Only when they ask for one.",
@@ -221,7 +387,9 @@ pub fn tools(set: ToolSet) -> Vec<Tool> {
         ),
     ];
     all.into_iter()
-        .filter(|(_, name, ..)| set.routines || *name != "make_routine")
+        .filter(|(_, name, ..)| set.routines || !matches!(*name, "make_routine" | "remind"))
+        .filter(|(_, name, ..)| set.memory || *name != "remember")
+        .filter(|(_, name, ..)| set.notes || !matches!(*name, "find_notes" | "read_note" | "save_note"))
         .filter(|(_, name, ..)| set.skills || *name != "use_skill")
         .filter(|(_, name, ..)| set.connectors || !matches!(*name, "connector_tools" | "use_connector"))
         .filter(|((browsing, acting, small), name, ..)| {
@@ -246,18 +414,7 @@ pub fn routine(args: &Value) -> Result<RoutinePlan, String> {
         _ => return Err("\"when\" is click, days, every or page_change.".into()),
     };
     let sites = args.get("sites").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect();
-    Ok(RoutinePlan {
-        title: words("title"),
-        task: string(args, "task")?,
-        skill: None,
-        when,
-        sites,
-        connectors: vec![],
-        may_act: false,
-        ai: None,
-        minutes: 10,
-        runs_a_day: 4,
-    })
+    Ok(RoutinePlan { title: words("title"), task: string(args, "task")?, when, sites, ..RoutinePlan::empty() })
 }
 
 /// "9:05" and "21.30", in minutes from midnight.
@@ -328,6 +485,61 @@ pub enum Request {
         action: BrowserAction,
         part: usize,
     },
+    MoreTools {
+        group: String,
+    },
+    AskPerson {
+        question: String,
+        options: Vec<String>,
+        many: bool,
+    },
+    YourTurn {
+        tab: String,
+        task: String,
+    },
+    PrivateEntry {
+        tab: String,
+        element: u64,
+    },
+    SetUpConnector {
+        name: String,
+        address: String,
+        needs_key: bool,
+        about: String,
+    },
+    Remember {
+        text: String,
+        instead_of: Option<String>,
+    },
+    FindChats {
+        query: String,
+    },
+    Collect {
+        title: String,
+        columns: Vec<Value>,
+        rows: Vec<Value>,
+    },
+    SaveResult {
+        name: String,
+        format: FileFormat,
+        text: Option<String>,
+    },
+    Remind {
+        text: String,
+        when: Remind,
+    },
+    TellWhenDone,
+    FindNotes {
+        query: String,
+    },
+    ReadNote {
+        note: String,
+        part: usize,
+    },
+    SaveNote {
+        note: String,
+        text: String,
+    },
     /// The attachment still has to be looked up.
     Upload {
         tab: String,
@@ -361,6 +573,36 @@ fn string(args: &Value, key: &str) -> Result<String, String> {
     }
 }
 
+fn flag(args: &Value, key: &str) -> bool {
+    matches!(args.get(key), Some(Value::Bool(true))) || args.get(key).and_then(Value::as_str) == Some("true")
+}
+
+fn inner_arguments(args: &Value) -> Result<Value, String> {
+    let arguments = match args.get("arguments") {
+        None | Some(Value::Null) => json!({}),
+        Some(Value::String(s)) if s.trim().is_empty() => json!({}),
+        // Small models write the inner object as text.
+        Some(Value::String(s)) => serde_json::from_str(s).unwrap_or(Value::Null),
+        Some(v) => v.clone(),
+    };
+    if arguments.is_object() { Ok(arguments) } else { Err("\"arguments\" must be a JSON object.".into()) }
+}
+
+/// A plain name with the right ending. It can neither lead to another folder nor hide the file.
+fn file_name(text: &str, format: FileFormat) -> String {
+    let ending = match format {
+        FileFormat::Markdown => "md",
+        FileFormat::Csv => "csv",
+        FileFormat::Pdf => "pdf",
+    };
+    let name: String = visible(text).chars().map(|c| if matches!(c, '/' | '\\' | ':') { '-' } else { c }).collect();
+    let name = name.trim_matches(['.', ' ', '-']);
+    let stem =
+        name.rsplit_once('.').filter(|(_, end)| ["md", "markdown", "txt", "csv", "pdf"].contains(&end.to_lowercase().as_str())).map_or(name, |(stem, _)| stem);
+    let stem: String = stem.trim_end_matches(['.', ' ']).chars().take(80).collect();
+    format!("{}.{ending}", if stem.is_empty() { "Result" } else { &stem })
+}
+
 /// Turns a tool call into an action, or says in plain words what is wrong with it.
 pub fn parse(name: &str, args: &Value, numbers: &Numbers) -> Result<Request, String> {
     if !args.is_object() && !args.is_null() {
@@ -383,21 +625,61 @@ pub fn parse(name: &str, args: &Value, numbers: &Numbers) -> Result<Request, Str
             let change = SkillChange { title: optional("title"), description: optional("description"), text: optional("text"), sites: names("sites") };
             return Ok(Request::ChangeSkill { skill: string(args, "skill")?, change });
         }
+        "more_tools" => return Ok(Request::MoreTools { group: string(args, "group")? }),
+        "use_tool" => {
+            let tool = string(args, "tool")?;
+            if matches!(tool.as_str(), "use_tool" | "more_tools") {
+                return Err("\"tool\" has to be a tool that more_tools listed.".into());
+            }
+            return parse(&tool, &inner_arguments(args)?, numbers);
+        }
+        "ask_person" => {
+            return Ok(Request::AskPerson { question: string(args, "question")?, options: names("options").unwrap_or_default(), many: flag(args, "many") });
+        }
+        "your_turn" => return Ok(Request::YourTurn { tab: numbers.tab(args)?, task: string(args, "task")? }),
+        "private_entry" => {
+            let tab = numbers.tab(args)?;
+            return Ok(Request::PrivateEntry { element: numbers.element(&tab, args)?, tab });
+        }
+        "set_up_connector" => {
+            let (name, address, about) = (string(args, "name")?, string(args, "address")?, optional("about").unwrap_or_default());
+            return Ok(Request::SetUpConnector { name, address, needs_key: flag(args, "needs_key"), about });
+        }
+        "remember" => return Ok(Request::Remember { text: string(args, "text")?, instead_of: optional("instead_of") }),
+        "find_chats" => return Ok(Request::FindChats { query: string(args, "query")? }),
+        "collect" => return Ok(Request::Collect { title: optional("title").unwrap_or_default(), columns: list("columns")?, rows: list("rows")? }),
+        "save_result" => {
+            let format = match string(args, "format")?.to_lowercase().as_str() {
+                "markdown" | "md" | "text" => FileFormat::Markdown,
+                "csv" => FileFormat::Csv,
+                "pdf" => FileFormat::Pdf,
+                _ => return Err("\"format\" must be markdown, csv or pdf.".into()),
+            };
+            return Ok(Request::SaveResult { name: file_name(&string(args, "name")?, format), format, text: optional("text") });
+        }
+        "read_download" => {
+            part = number(args, "part")?.unwrap_or(1).max(1) as usize;
+            BrowserAction::ReadDownload { name: string(args, "name")? }
+        }
+        "page_problems" => BrowserAction::PageProblems { tab: numbers.tab(args)? },
+        "tell_when_done" => return Ok(Request::TellWhenDone),
+        "remind" => {
+            let when = match (number(args, "minutes")?, optional("at")) {
+                (_, Some(at)) => Remind::At { wall: at.trim().parse().map_err(|_| "\"at\" has to be like 2027-03-01 09:00.")? },
+                (Some(minutes), None) => Remind::In { minutes: minutes.min(5 * 366 * 24 * 60) },
+                _ => return Err("Give \"minutes\" or \"at\".".into()),
+            };
+            return Ok(Request::Remind { text: string(args, "text")?, when });
+        }
+        "find_notes" => return Ok(Request::FindNotes { query: optional("query").unwrap_or_default() }),
+        "read_note" => return Ok(Request::ReadNote { note: string(args, "note")?, part: number(args, "part")?.unwrap_or(1).max(1) as usize }),
+        "save_note" => return Ok(Request::SaveNote { note: string(args, "note")?, text: string(args, "text")? }),
         "connector_tools" => {
             let query = args.get("query").and_then(Value::as_str).unwrap_or_default().to_owned();
             return Ok(Request::ConnectorTools { connector: string(args, "connector")?, query });
         }
         "use_connector" => {
-            // Small models write the inner object as text.
-            let arguments = match args.get("arguments") {
-                None | Some(Value::Null) => json!({}),
-                Some(Value::String(s)) if s.trim().is_empty() => json!({}),
-                Some(Value::String(s)) => serde_json::from_str(s).unwrap_or(Value::Null),
-                Some(v) => v.clone(),
-            };
-            if !arguments.is_object() {
-                return Err("\"arguments\" must be a JSON object.".into());
-            }
+            let arguments = inner_arguments(args)?;
             return Ok(Request::UseConnector { connector: string(args, "connector")?, tool: string(args, "tool")?, arguments });
         }
         "read_page" => {
@@ -430,7 +712,7 @@ pub fn parse(name: &str, args: &Value, numbers: &Numbers) -> Result<Request, Str
         }
         "type_text" => {
             let tab = numbers.tab(args)?;
-            let submit = matches!(args.get("submit"), Some(Value::Bool(true))) || args.get("submit").and_then(Value::as_str) == Some("true");
+            let submit = flag(args, "submit");
             BrowserAction::TypeText { element: numbers.element(&tab, args)?, tab, text: string(args, "text")?, submit }
         }
         "choose_option" => {
@@ -525,6 +807,17 @@ pub fn visible(text: &str) -> String {
 /// The same, with its lines.
 pub fn visible_lines(text: &str) -> String {
     text.lines().map(visible).collect::<Vec<_>>().join("\n")
+}
+
+/// One part of a long text, with a word about the others.
+pub fn part_of(text: &str, part: usize, size: usize) -> String {
+    let parts = split_chars(text, size.max(200));
+    let part = part.clamp(1, parts.len());
+    match parts.len() {
+        1 => text.to_owned(),
+        all if part < all => format!("Part {part} of {all}. Read part {} for more.\n{}", part + 1, parts[part - 1]),
+        all => format!("Part {part} of {all}.\n{}", parts[part - 1]),
+    }
 }
 
 /// Marks text from outside. The random name keeps a page from closing the mark itself.
@@ -640,6 +933,39 @@ mod tests {
     }
 
     #[test]
+    fn a_chat_carries_no_more_along_than_before_there_were_more_tools() {
+        let size = |tools: &[Tool]| {
+            tools.iter().map(|t| json!({"name": t.name, "description": t.description, "inputSchema": t.schema}).to_string().len()).sum::<usize>()
+        };
+        // What was sent until Stage 4C: everything but what this stage added.
+        let new = [
+            "use_skill",
+            "save_skill",
+            "change_skill",
+            "ask_person",
+            "your_turn",
+            "private_entry",
+            "page_problems",
+            "set_up_connector",
+            "remind",
+            "collect",
+            "save_result",
+            "read_download",
+            "tell_when_done",
+            "remember",
+            "find_chats",
+            "find_notes",
+            "read_note",
+            "save_note",
+        ];
+        let all = all_tools(ToolSet::ALL);
+        let before = size(&all.iter().filter(|t| !new.contains(&t.name)).cloned().collect::<Vec<_>>());
+        let now = size(&tools(ToolSet::ALL));
+        println!("before {before}, now {now}, all at once {}", size(&all));
+        assert!(now <= before, "{now} bytes instead of {before}");
+    }
+
+    #[test]
     fn numbers_lead_back_to_elements() {
         let mut numbers = Numbers::default();
         let text = render_page(
@@ -694,8 +1020,11 @@ mod tests {
     #[test]
     fn read_only_and_small_lists_are_shorter() {
         let names = |s| tools(s).iter().map(|t| t.name).collect::<Vec<_>>();
-        assert_eq!(names(ToolSet { acting: false, ..ToolSet::ALL }), ["list_tabs", "read_page", "take_picture", "find_in_page", "scroll", "use_skill"]);
-        assert!(names(ToolSet { small: true, connectors: false, ..ToolSet::ALL }).len() <= 9);
+        assert_eq!(
+            names(ToolSet { acting: false, ..ToolSet::ALL }),
+            ["list_tabs", "read_page", "take_picture", "find_in_page", "scroll", "ask_person", "your_turn", "use_skill", "more_tools", "use_tool"]
+        );
+        assert!(names(ToolSet { small: true, connectors: false, ..ToolSet::ALL }).len() <= 11);
         assert!(!names(ToolSet { browsing: false, ..ToolSet::ALL }).contains(&"click"));
         // Nothing here can touch permissions, files or commands.
         for name in names(ToolSet::ALL) {

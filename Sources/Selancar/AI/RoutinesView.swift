@@ -157,6 +157,7 @@ extension When {
     var symbol: String {
         switch self {
         case .click: "hand.tap"
+        case .once: "bell"
         case .days, .every: "clock"
         case .pageChange: "eye"
         }
@@ -263,6 +264,12 @@ private struct RoutineDetails: View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 7) {
             fact("Runs", routines.whenWords(plan))
             if let often = often { fact("How often", often) }
+            if !plan.justRemind { more }
+        }
+    }
+
+    @ViewBuilder private var more: some View {
+        Group {
             fact("Sites", plan.sites.isEmpty ? "None" : plan.sites.joined(separator: ", "))
             fact("May", plan.mayAct ? "Read, press and type there" : "Only read there")
             if !plan.connectors.isEmpty {
@@ -270,6 +277,7 @@ private struct RoutineDetails: View {
                     "Connectors",
                     plan.connectors.map { routines.name(ofConnector: $0) ?? "One that was removed" }.joined(separator: ", "))
             }
+            if plan.notes { fact("Notes", "May read them") }
             fact("AI", routines.name(of: plan.ai))
         }
     }

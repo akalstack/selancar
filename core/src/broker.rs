@@ -19,10 +19,14 @@ use std::time::{Duration, Instant};
 use tokio::sync::{mpsc, oneshot, watch};
 
 mod connect;
+mod keep;
+mod notes;
+mod person;
 mod routine;
 mod skill;
 mod wish;
 
+pub use keep::Remind;
 pub use skill::SkillChange;
 
 /// A lock that goes on after a panic elsewhere, because one broken chat must not stop the others.
@@ -63,6 +67,7 @@ pub struct Shared {
     pub events: mpsc::UnboundedSender<(String, ChatEvent)>,
     pub connectors: Hub,
     pub routines: Routines,
+    pub notes: crate::notes::Notes,
 }
 
 impl Shared {
@@ -86,9 +91,19 @@ pub struct Running {
     pub steer: mpsc::UnboundedSender<String>,
 }
 
+/// How a card was answered. Which of them a card takes depends on its kind, see `answer`.
+#[derive(Debug)]
+enum Reaction {
+    Choice(Choice),
+    Words(String),
+    /// The person, or the app after what they did, says how it went.
+    Done(Option<String>),
+    CouldNot(Option<String>),
+}
+
 struct OpenQuestion {
     question: Question,
-    answer: oneshot::Sender<Choice>,
+    answer: oneshot::Sender<Reaction>,
     /// Asked for a page and not for a step, so it may outlive the answer.
     by_page: bool,
 }
@@ -108,6 +123,8 @@ pub struct ChatState {
     just_allowed: Mutex<Option<(Instant, Vec<Need>)>>,
     /// Skills for a site that the AI heard about already.
     told_skills: Mutex<std::collections::HashSet<String>>,
+    /// The memories the AI of this chat was given.
+    told_memory: Mutex<Option<String>>,
     /// Calls of one chat go one after the other, so there is one question at a time.
     turn: tokio::sync::Mutex<()>,
     saving: Mutex<()>,
@@ -180,6 +197,7 @@ impl ChatState {
             question: Mutex::default(),
             just_allowed: Mutex::default(),
             told_skills: Mutex::default(),
+            told_memory: Mutex::default(),
             turn: tokio::sync::Mutex::default(),
             saving: Mutex::default(),
             save_waits: AtomicBool::new(false),
@@ -196,6 +214,8 @@ impl ChatState {
             connectors: !self.connectors().is_empty(),
             routines: self.may_make_routines(),
             skills: self.has_skills(),
+            memory: self.shared.common.settings().memory_on,
+            notes: self.has_notes(),
             ..tools::ToolSet::ALL
         }
     }
@@ -246,7 +266,32 @@ impl ChatState {
         if !question.as_ref().is_some_and(|q| q.question.id == id && q.question.choices.contains(&choice)) {
             return false;
         }
-        question.take().is_some_and(|q| q.answer.send(choice).is_ok())
+        question.take().is_some_and(|q| q.answer.send(Reaction::Choice(choice)).is_ok())
+    }
+
+    /// The person's own words for a question of the AI. No other card can be answered in this way.
+    pub fn answer_in_words(&self, id: &str, words: String) -> bool {
+        self.react(id, |kind| matches!(kind, QuestionKind::Ask { .. }) && !words.trim().is_empty(), Reaction::Words(words.clone()))
+    }
+
+    /// The person did their part, or could not. `note` comes from the app and may go to the AI.
+    pub fn turn_done(&self, id: &str, done: bool, note: Option<String>) -> bool {
+        let reaction = if done { Reaction::Done(note) } else { Reaction::CouldNot(note) };
+        let fits = |kind: &QuestionKind| match kind {
+            QuestionKind::YourTurn | QuestionKind::Private { .. } | QuestionKind::Connector { .. } => true,
+            // Words answer it. Without any, the person only closes it.
+            QuestionKind::Ask { .. } => !done,
+            _ => false,
+        };
+        self.react(id, fits, reaction)
+    }
+
+    fn react(&self, id: &str, fits: impl Fn(&QuestionKind) -> bool, reaction: Reaction) -> bool {
+        let mut question = lock(&self.question);
+        if !question.as_ref().is_some_and(|q| q.question.id == id && fits(&q.question.kind)) {
+            return false;
+        }
+        question.take().is_some_and(|q| q.answer.send(reaction).is_ok())
     }
 
     fn message_id(&self) -> String {
@@ -358,6 +403,23 @@ impl ChatState {
             Ok(Request::UseSkill { skill, file }) => return self.use_skill(&skill, file.as_deref()).await,
             Ok(Request::SaveSkill(text)) => return self.save_skill(*text).await,
             Ok(Request::ChangeSkill { skill, change }) => return self.change_skill(&skill, change).await,
+            Ok(Request::MoreTools { group }) => return self.more_tools(&group),
+            Ok(Request::AskPerson { question, options, many }) => return self.ask_person(&question, &options, many).await,
+            Ok(Request::YourTurn { tab, task }) => return self.your_turn(tab, &task).await,
+            Ok(Request::PrivateEntry { tab, element }) => return self.private_entry(tab, element).await,
+            Ok(Request::SetUpConnector { name, address, needs_key, about }) => return self.set_up_connector(&name, &address, needs_key, &about).await,
+            Ok(Request::Remember { text, instead_of }) => return self.remember(&text, instead_of.as_deref()).await,
+            Ok(Request::FindChats { query }) => return self.find_chats(&query).await,
+            Ok(Request::Collect { title, columns, rows }) => return self.collect(&title, &columns, &rows),
+            Ok(Request::Remind { text, when }) => return self.remind(&text, when).await,
+            Ok(Request::TellWhenDone) => return self.tell_when_done().await,
+            Ok(Request::FindNotes { query }) => return self.find_notes(&query).await,
+            Ok(Request::ReadNote { note, part }) => return self.read_note(&note, part).await,
+            Ok(Request::SaveNote { note, text }) => return self.save_note(&note, &text).await,
+            Ok(Request::SaveResult { name, format, text }) => match self.file_text(format, text) {
+                Ok(text) => (BrowserAction::SaveFile { name, format, text }, 1),
+                Err(why) => return Reply::mistake(why),
+            },
             Ok(Request::Do { action, part }) => (action, part),
             Ok(Request::Upload { tab, element, attachment }) => match self.attachment(&attachment) {
                 Some((path, name)) => (BrowserAction::Upload { tab, element, path, name }, 1),
@@ -489,17 +551,23 @@ impl ChatState {
     }
 
     async fn ask_card(self: &Arc<Self>, card: Card, needs: &[Need], choices: Vec<Choice>) -> bool {
+        let title = card.title.clone();
+        let Reaction::Choice(choice) = self.open_card(card, needs, choices).await else { return false };
+        let yes = self.shared.change_settings(|s| lock(&self.gate).answer(needs, choice, &mut s.rules));
+        self.add_part(MessagePart::Answered { title, choice: choice.into() });
+        yes
+    }
+
+    async fn open_card(self: &Arc<Self>, card: Card, needs: &[Need], choices: Vec<Choice>) -> Reaction {
         let Card { title, details, site, tab, by_page, kind } = card;
-        let question = Question { id: random_id(12), title: title.clone(), details, site, tab, choices, important: gate::is_important(needs), kind };
+        let question = Question { id: random_id(12), title, details, site, tab, choices, important: gate::is_important(needs), kind };
         let (answer, answered) = oneshot::channel();
         *lock(&self.question) = Some(OpenQuestion { question: question.clone(), answer, by_page });
         self.status(Status::WaitingForPerson);
         self.emit(ChatEvent::Question { question: question.clone() });
-        let choice = answered.await.unwrap_or(Choice::DontAllow);
+        let reaction = answered.await.unwrap_or(Reaction::Choice(Choice::DontAllow));
         self.emit(ChatEvent::QuestionClosed { id: question.id });
-        let yes = self.shared.change_settings(|s| lock(&self.gate).answer(needs, choice, &mut s.rules));
-        self.add_part(MessagePart::Answered { title, choice: choice.into() });
-        yes
+        reaction
     }
 
     pub fn close_question(&self) {
@@ -577,6 +645,21 @@ impl ChatState {
     }
 
     fn describe(&self, action: &BrowserAction, outcome: &Outcome, part: usize) -> Reply {
+        match action {
+            BrowserAction::ReadDownload { name } => {
+                let lines: Vec<&str> = outcome.page.iter().filter_map(|p| if let PagePart::Text { text } = p { Some(text.as_str()) } else { None }).collect();
+                let text = tools::part_of(&tools::visible_lines(&lines.join("\n")), part, self.part_chars.load(Ordering::Relaxed) as usize);
+                return Reply { text: tools::untrusted(&format!("the file {name}"), &text), ..Default::default() };
+            }
+            BrowserAction::PageProblems { .. } => {
+                let line = |f: &Found| tools::clip(&tools::visible(&format!("{}: {} {}", f.title, f.key, f.detail)), 400);
+                let lines: Vec<String> = outcome.found.iter().take(40).map(line).collect();
+                let text =
+                    if lines.is_empty() { "Selancar found no errors and no failed requests.".into() } else { tools::untrusted("the page", &lines.join("\n")) };
+                return Reply { text, ..Default::default() };
+            }
+            _ => {}
+        }
         let mut text = Vec::new();
         if let Some(note) = &outcome.note {
             text.push(tools::untrusted("the browser", &tools::clip(&tools::visible(note), 400)));
@@ -734,6 +817,11 @@ fn new_step(action: &BrowserAction, facts: &Facts) -> Step {
             },
         ),
         A::InstallExtension { .. } => (StepKind::Create, "Installed an extension".into()),
+        A::SaveFile { name, .. } => (StepKind::Create, format!("Saved {} to Downloads", tools::clip(name, 60))),
+        A::ReadDownload { name } => (StepKind::Read, format!("Read the file {}", tools::clip(&tools::visible(name), 60))),
+        A::PageProblems { .. } => (StepKind::Look, format!("Checked what is wrong with {page}")),
+        // These have a card or a line of their own.
+        A::HandOver { .. } | A::TakeBack { .. } | A::TellWhenDone => (StepKind::Person, "Waited for you".into()),
     };
     Step {
         id: random_id(12),

@@ -16,10 +16,13 @@ pub mod engine;
 pub mod gallery;
 pub mod gate;
 pub mod httpd;
+pub mod notebook;
+pub mod notes;
 pub mod routines;
 pub mod site;
 pub mod skills;
 pub mod store;
+pub mod table;
 pub mod tools;
 pub mod words;
 

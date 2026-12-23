@@ -128,7 +128,9 @@ impl Browser for Pretend {
         let state = self.state();
         let mut facts = Facts::default();
         let (tab, elements) = match &action {
-            A::ReadPage { tab } | A::TakePicture { tab } | A::FindInPage { tab, .. } | A::Scroll { tab, .. } | A::GoBack { tab } => (Some(tab), vec![]),
+            A::ReadPage { tab } | A::TakePicture { tab } | A::FindInPage { tab, .. } | A::Scroll { tab, .. } | A::GoBack { tab } | A::PageProblems { tab } => {
+                (Some(tab), vec![])
+            }
             A::OpenAddress { tab, .. } | A::Search { tab, .. } => (tab.as_ref(), vec![]),
             A::Click { tab, element } | A::TypeText { tab, element, .. } | A::Choose { tab, element, .. } | A::Upload { tab, element, .. } => {
                 (Some(tab), vec![*element])
@@ -162,6 +164,11 @@ impl Browser for Pretend {
 
     async fn perform(&self, chat: String, action: BrowserAction, expected: Facts) -> Result<Outcome, BrowserError> {
         use BrowserAction as A;
+        if let A::HandOver { tab } | A::TakeBack { tab } = &action {
+            let word = if matches!(action, A::HandOver { .. }) { "hand over" } else { "take back" };
+            self.state().log.push(format!("{word} {tab}"));
+            return Ok(Outcome::default());
+        }
         if let Some(tab) = &expected.tab {
             let now = self.facts(chat.clone(), action.clone()).await?;
             if now.tab.map(|t| t.url).as_ref() != Some(&tab.url) || now.elements != expected.elements {
@@ -214,6 +221,16 @@ impl Browser for Pretend {
                 state.log.push("find history".into());
                 out.found = vec![Found { title: "Clinic 4711".into(), key: "https://clinic.test".into(), detail: String::new() }];
             }
+            A::SaveFile { name, text, .. } => {
+                state.log.push(format!("save {name}: {text}"));
+                out.undo = Some(format!("{name}="));
+            }
+            A::ReadDownload { name } => {
+                state.log.push(format!("read {name}"));
+                out.page = vec![text(&"One line of the file.\n".repeat(20))];
+            }
+            A::PageProblems { .. } => out.found = vec![Found { title: "Error".into(), key: "cart is not defined".into(), detail: "shop.js".into() }],
+            A::TellWhenDone => state.log.push("tell when done".into()),
             A::FindSettings { .. } => {
                 out.found = state.settings.iter().map(|(k, v)| Found { title: k.clone(), key: k.clone(), detail: v.clone() }).collect();
             }

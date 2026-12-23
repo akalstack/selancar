@@ -70,7 +70,10 @@ extension BrowserHands {
             return words.isEmpty || words.contains { text.contains($0) }
         }
         return fitting.prefix(300).map {
-            TabFacts(id: $0.id.text, url: $0.url?.absoluteString ?? "", title: $0.displayTitle, signedIn: true, private: false)
+            let isBusy = turns[$0.id]?.isOpen == true
+            return TabFacts(
+                id: $0.id.text, url: isBusy ? Self.site(of: $0.url) : shown($0.url, in: $0.id),
+                title: isBusy ? "" : shown($0.displayTitle, in: $0.id), signedIn: true, private: false)
         }
     }
 

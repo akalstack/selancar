@@ -167,7 +167,7 @@ struct FullAccessDraft: Equatable {
 
 /// What the "+" button offers.
 enum Addition: CaseIterable {
-    case files, picture, tabs, connectors
+    case files, picture, tabs, connectors, notes
 
     var title: String {
         switch self {
@@ -175,6 +175,7 @@ enum Addition: CaseIterable {
         case .picture: "Picture of this page"
         case .tabs: "Tabs…"
         case .connectors: "Connectors…"
+        case .notes: "Notes folder…"
         }
     }
 
@@ -184,6 +185,7 @@ enum Addition: CaseIterable {
         case .picture: "camera.viewfinder"
         case .tabs: "square.on.square"
         case .connectors: "powerplug"
+        case .notes: "note.text"
         }
     }
 }

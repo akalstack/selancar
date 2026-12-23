@@ -74,6 +74,7 @@ final class AICenter {
     private(set) var rules: ProfileRules?
     @ObservationIgnored private var rulesWork: Task<Void, Never>?
     @ObservationIgnored private(set) var connectors: Connectors!
+    @ObservationIgnored private(set) var memory: Memory!
     @ObservationIgnored private(set) var routines: Routines!
     /// Why the core could not be opened.
     private(set) var failure: String?
@@ -83,6 +84,7 @@ final class AICenter {
         self.host = host
         hands = BrowserHands(host: host, center: self)
         connectors = Connectors(center: self, host: host)
+        memory = Memory(center: self, host: host)
         routines = Routines(center: self, host: host)
     }
 
@@ -108,6 +110,7 @@ final class AICenter {
             let engine = try await core.profile(id: host.id, browser: CoreBrowser(hands!), listener: ears)
             rules = try? await engine.rules()
             await connectors.read(engine)
+            await memory.read(engine)
             await routines.read(engine)
             return engine
         }

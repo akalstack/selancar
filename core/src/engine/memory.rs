@@ -1,0 +1,75 @@
+//! What AI remembers about the person, and the notes folder, as the app shows them. Both belong to one profile.
+
+use super::*;
+use crate::notebook::Notebook;
+use crate::notes::Notes;
+use crate::store::NotesFolder;
+use std::path::Path;
+
+impl Inner {
+    fn notebook(&self) -> Notebook {
+        Notebook::new(self.shared.store.folder())
+    }
+}
+
+#[uniffi::export]
+impl Engine {
+    /// As they stand in the file, oldest first.
+    pub async fn memories(&self) -> Result<Vec<String>> {
+        self.on_disk(|inner| Ok(inner.notebook().all())).await
+    }
+
+    pub async fn add_memory(&self, text: String) -> Result<String> {
+        self.on_disk(move |inner| inner.notebook().add(&text).map_err(other)).await
+    }
+
+    pub async fn change_memory(&self, old: String, new: String) -> Result<String> {
+        self.on_disk(move |inner| inner.notebook().change(&old, &new).map_err(other)).await
+    }
+
+    pub async fn forget_memory(&self, text: String) -> Result<()> {
+        self.on_disk(move |inner| inner.notebook().remove(&text).map_err(other)).await
+    }
+
+    /// The file they are in, for "Show in Finder". It is made when there is none yet.
+    pub async fn memory_file(&self) -> Result<String> {
+        self.on_disk(|inner| {
+            let book = inner.notebook();
+            book.begin().map_err(other)?;
+            Ok(book.file().to_string_lossy().into_owned())
+        })
+        .await
+    }
+
+    pub async fn notes_folder(&self) -> Result<Option<NotesFolder>> {
+        self.on_disk(|inner| Ok(lock(&inner.shared.settings).notes.clone())).await
+    }
+
+    /// Nil disconnects it. No file is touched either way.
+    pub async fn set_notes_folder(&self, folder: Option<NotesFolder>) -> Result<()> {
+        self.on_disk(move |inner| {
+            if let Some(folder) = &folder {
+                let path = std::fs::canonicalize(&folder.path).ok().filter(|p| p.is_dir()).ok_or_else(|| other("This folder cannot be opened."))?;
+                let home = std::env::var_os("HOME").and_then(|h| std::fs::canonicalize(h).ok());
+                let own = std::fs::canonicalize(inner.shared.store.folder()).ok();
+                // All of a person's files are not their notes.
+                if [home, own].iter().flatten().any(|inside: &std::path::PathBuf| inside.starts_with(&path)) || path == Path::new("/") {
+                    return Err(other("Choose the folder that holds your notes, and not one that holds everything."));
+                }
+            }
+            inner.shared.change_settings(|s| s.notes = folder);
+            Ok(())
+        })
+        .await
+    }
+
+    /// Where a note is on the disk, for opening it. Nil when it is gone.
+    pub async fn note_file(&self, path: String) -> Result<Option<String>> {
+        self.on_disk(move |inner| {
+            let folder = lock(&inner.shared.settings).notes.clone();
+            let root = folder.and_then(|f| std::fs::canonicalize(f.path).ok());
+            Ok(root.and_then(|root| Notes::place(&root, &path)).map(|p| p.to_string_lossy().into_owned()))
+        })
+        .await
+    }
+}

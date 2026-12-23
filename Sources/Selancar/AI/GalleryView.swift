@@ -132,16 +132,13 @@ private struct GalleryPage: View {
 
     private func open(_ item: GalleryItem) {
         switch item.what {
-        case .skill(let skill):
+        case .skill:
             let mine = skills.added(item)
             if let mine, !skills.hasUpdate(item) {
                 skills.chosenID = mine.id
                 return shell.showSkills()
             }
-            skills.problem = nil
-            skills.review = Skills.Review(
-                draft: SkillDraft(skill: skill, source: .gallery(id: item.id, version: item.version), leftOut: [], warnings: []),
-                item: item, old: mine)
+            skills.look(at: item)
         case .connector: connector = item
         case .macro: break
         }

@@ -16,14 +16,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 /// Another profile beside the one of `world`.
-struct Other {
-    engine: Arc<Engine>,
+pub struct Other {
+    pub engine: Arc<Engine>,
     browser: Arc<Pretend>,
     person: Arc<Person>,
 }
 
 impl Other {
-    async fn open(world: &World, id: &str) -> Self {
+    pub async fn open(world: &World, id: &str) -> Self {
         let (browser, person) = (Arc::new(Pretend::default()), Arc::new(Person::default()));
         let engine = world.engine.core().clone().profile(id.into(), browser.clone(), person.clone()).await.unwrap();
         let _ = browser.engine.set(Arc::downgrade(&engine));
@@ -35,7 +35,7 @@ impl Other {
         self.engine.routines().await.unwrap().into_iter().flat_map(|r| r.runs).collect()
     }
 
-    async fn until(&self, chat: &str, ready: impl Fn(&Chat) -> bool) -> Chat {
+    pub async fn until(&self, chat: &str, ready: impl Fn(&Chat) -> bool) -> Chat {
         for _ in 0..1000 {
             let now = self.engine.chat(chat.into()).await.unwrap();
             if ready(&now) {

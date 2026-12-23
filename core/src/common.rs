@@ -2,11 +2,14 @@
 //!
 //! Chats, allowed sites, connectors and routines are not here. They belong to a profile, see `engine.rs`.
 
+use crate::api::api_address;
 use crate::broker::lock;
+use crate::chat::{AiChoice, AiKind};
 use crate::connectors;
 use crate::engine::KeyStorage;
 use crate::gallery::Shelf;
 use crate::now;
+use crate::site;
 use crate::skills::Skills;
 use crate::store::{CommonSettings, Settings, Store, read_json, valid_id, write_json};
 use serde::{Deserialize, Serialize};
@@ -79,6 +82,13 @@ impl Common {
         // Failing to save must not stop a chat. The choice holds until Selancar quits.
         let _ = write_json(&self.root.join("shared.json"), &*settings);
         result
+    }
+
+    /// Whether what this AI reads stays on this computer or in the person's own network.
+    pub fn is_local(&self, ai: &AiChoice) -> bool {
+        let settings = lock(&self.settings);
+        let api = settings.apis.iter().find(|a| ai.kind == AiKind::Api && Some(&a.id) == ai.connection.as_ref());
+        api.and_then(|a| api_address(&a.address).ok()).is_some_and(|u| site::place_of(&u) != site::Place::Internet)
     }
 
     pub fn browsing_on(&self) -> bool {

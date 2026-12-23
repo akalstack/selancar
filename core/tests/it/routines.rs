@@ -138,6 +138,7 @@ pub fn plan(when: When) -> RoutinePlan {
         ai: None,
         minutes: 10,
         runs_a_day: 4,
+        ..RoutinePlan::empty()
     }
 }
 

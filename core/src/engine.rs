@@ -26,6 +26,7 @@ use std::time::Duration;
 use tokio::sync::{Notify, mpsc};
 
 mod core;
+mod memory;
 mod routines;
 mod skills;
 
@@ -408,6 +409,17 @@ impl Engine {
         self.opened(&chat).is_some_and(|s| s.state.answer(&question, choice))
     }
 
+    /// The person's own words for a question of the AI.
+    pub fn answer_in_words(&self, chat: String, question: String, words: String) -> bool {
+        self.opened(&chat).is_some_and(|s| s.state.answer_in_words(&question, words))
+    }
+
+    /// Ends a card on which the person had something to do. `note` says how it went and may go to the AI, so nothing
+    /// private belongs in it.
+    pub fn turn_done(&self, chat: String, question: String, done: bool, note: Option<String>) -> bool {
+        self.opened(&chat).is_some_and(|s| s.state.turn_done(&question, done, note))
+    }
+
     // The AI and the permission of a chat
 
     /// Changes the AI from the next answer on.
@@ -427,16 +439,7 @@ impl Engine {
         self.on_disk(move |inner| {
             let session = inner.session(&chat)?;
             let record = lock(&session.state.record);
-            let settings = inner.shared.common.settings();
-            let local = |ai: &AiChoice| {
-                ai.kind == AiKind::Api
-                    && settings
-                        .apis
-                        .iter()
-                        .find(|a| Some(&a.id) == ai.connection.as_ref())
-                        .and_then(|a| api_address(&a.address).ok())
-                        .is_some_and(|u| site::place_of(&u) != site::Place::Internet)
-            };
+            let local = |ai: &AiChoice| inner.shared.common.is_local(ai);
             Ok(!record.messages.is_empty() && !local(&ai) && record.messages.iter().filter_map(|m| m.ai.as_ref()).all(local))
         })
         .await
@@ -947,9 +950,10 @@ impl Inner {
     async fn try_answer(&self, session: &Session, text: String, attachments: Vec<Attachment>, work: &mut Work) -> std::result::Result<Ending, Problem> {
         let ai = lock(&session.state.record).ai.clone();
         let connectors: Vec<String> = session.state.connectors().into_iter().map(|c| c.name).collect();
+        let (memory, has_notes) = (session.state.memory_for_ai(), session.state.has_notes());
         let system = {
             let record = lock(&session.state.record);
-            routines::system_of(&connectors, &self.shared.common.skills.offered(&self.shared.profile), &record)
+            routines::system_of(&connectors, &self.shared.common.skills.offered(&self.shared.profile), &memory, has_notes, &record)
         };
         let with = (ai.clone(), system.clone());
         let mut files = vec![];

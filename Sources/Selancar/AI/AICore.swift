@@ -103,6 +103,7 @@ final class AICore {
     private func take(_ ai: AIFeatures, _ settings: inout AiSettings) {
         settings.browsingOn = ai.isOn(.browsing)
         settings.connectorsOn = ai.isOn(.connectors)
+        settings.memoryOn = ai.isOn(.memory)
         settings.routinesOn = ai.isOn(.routines) && hasRoutines
     }
 

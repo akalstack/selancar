@@ -61,8 +61,12 @@ final class Skills {
             ?? URL(filePath: #filePath).appending(path: "../../../../gallery/gallery.json").standardized
     }
 
+    /// For tests: a list on this Mac, signed with a key that lives as long as the test.
+    static var practice: GalleryPlace?
+
     /// Nil until there is a public place for it. Then nothing is ever fetched.
     static var place: GalleryPlace? {
+        if let practice { return practice }
         let info = Bundle.main.infoDictionary ?? [:]
         let address = LaunchOptions.value(after: "--gallery") ?? info["SelancarGalleryAddress"] as? String ?? ""
         let key = LaunchOptions.value(after: "--gallery-key") ?? info["SelancarGalleryKey"] as? String ?? ""
@@ -283,6 +287,15 @@ final class Skills {
             } catch { galleryProblem = AICenter.words(error) }
         }
         await shared.leave(visit)
+    }
+
+    /// The whole text of a skill, and what is new when it is here already. Nothing is added by looking.
+    func look(at item: GalleryItem) {
+        guard case .skill(let skill) = item.what else { return }
+        problem = nil
+        review = Review(
+            draft: SkillDraft(skill: skill, source: .gallery(id: item.id, version: item.version), leftOut: [], warnings: []),
+            item: item, old: added(item))
     }
 
     static var galleryWorksWithoutAI: Bool { Preferences.load("galleryWithoutAI", false) }

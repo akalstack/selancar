@@ -24,6 +24,7 @@ public final class WebKitEngine: BrowserEngine {
         configuration.preferences.isElementFullscreenEnabled = true
         // Without a browser name some sites send a reduced page.
         configuration.applicationNameForUserAgent = "Version/26.0 Safari/605.1.15"
+        TroubleWatch.install(in: configuration.userContentController)
         IconWatch.install(in: configuration.userContentController)
     }
 
@@ -268,6 +269,27 @@ final class PageWebView: WKWebView {
     override func concludeDragOperation(_ sender: (any NSDraggingInfo)?) {
         page?.linkCatcher?.releaseLink()
         super.concludeDragOperation(sender)
+    }
+}
+
+/// Keeps what goes wrong in a page from its first moment, for whoever asks later what is wrong with it. Nothing of it
+/// leaves the page before that.
+private enum TroubleWatch {
+    static func install(in controller: WKUserContentController) {
+        let script = """
+            if (!globalThis.selancarTrouble) {
+              const kept = globalThis.selancarTrouble = [];
+              const add = (kind, what, detail) => { if (kept.length < 30) kept.push({ kind, what: String(what || ''), detail: String(detail || '') }); };
+              addEventListener('error', e => {
+                if (e.target && e.target !== window) add('file', e.target.src || e.target.href, e.target.tagName.toLowerCase());
+                else add('error', e.message, [e.filename, e.lineno].filter(Boolean).join(':'));
+              }, true);
+              addEventListener('unhandledrejection', e => add('error', e.reason?.message || e.reason, ''));
+              addEventListener('securitypolicyviolation', e => add('blocked', e.blockedURI, e.effectiveDirective));
+            }
+            """
+        controller.addUserScript(
+            WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .selancar))
     }
 }
 

@@ -107,6 +107,12 @@ struct ChatMenuButton: View {
                 isNaming = true
             }
             Button("What AI Did…") { showsActivity = true }
+            if chat.isRunning, let core = chats.core {
+                let isOn = core.tellsWhenDone(chat.id)
+                Button(isOn ? "Don’t Tell Me When It Is Done" : "Tell Me When It Is Done") {
+                    core.setTellsWhenDone(!isOn, for: chat.id)
+                }
+            }
             Button("Undo All Changes") {
                 Task {
                     let count = await chats.core?.undoAll(chat.id) ?? 0

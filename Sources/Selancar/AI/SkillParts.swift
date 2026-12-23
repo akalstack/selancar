@@ -9,6 +9,7 @@ struct SkillCompare: View {
     let new: SkillWords
     /// In a chat there is less room, so a long text scrolls inside.
     var maxHeight: CGFloat = 260
+    var label: String?
     @State private var height: CGFloat = 0
 
     var body: some View {
@@ -39,7 +40,7 @@ struct SkillCompare: View {
             .scrollBounceBehavior(.basedOnSize)
             .frame(height: min(maxHeight, max(height, 36)))
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.field))
-            .accessibilityLabel(old == nil ? "The text of the skill" : "Old and new text")
+            .accessibilityLabel(label ?? (old == nil ? "The text of the skill" : "Old and new text"))
             if !new.files.isEmpty {
                 Text(
                     "With \(new.files.count == 1 ? "1 more text" : "\(new.files.count) more texts"): \(new.files.joined(separator: ", "))"

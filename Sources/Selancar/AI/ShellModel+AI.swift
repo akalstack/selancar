@@ -1,6 +1,7 @@
 import AppKit
 import SelancarAI
 import SelancarCore
+import SelancarEngine
 import SwiftUI
 
 /// The choices beside the input: who answers, what it may do, and what the question comes with.
@@ -200,6 +201,8 @@ extension ShellModel {
         case .picture: center != nil && view == .page && store.activePage != nil
         case .tabs: hasPages
         case .connectors: center != nil && ai.isOn(.connectors)
+        // Once it is there, Settings has the rest.
+        case .notes: center != nil && !space.isPrivate && center?.memory.notes == nil
         }
     }
 
@@ -210,6 +213,7 @@ extension ShellModel {
         case .picture: Task { await addPicture() }
         case .tabs: Task { togglePicker(.tabs) }
         case .connectors: Task { togglePicker(.connectors) }
+        case .notes: Task { await center?.memory.chooseNotes() }
         }
     }
 
@@ -243,12 +247,23 @@ extension ShellModel {
     func remove(_ draft: Draft) { withAnimation(motion.morph(.entry)) { tab?.input.drafts.removeAll { $0.id == draft.id } } }
 
     private func addPicture() async {
-        guard let page = store.activePage, let input = tab?.input, let image = await page.engine.snapshot(),
+        guard let page = store.activePage, let input = tab?.input, let image = await pictureForChat(page),
             let data = await Picture.jpeg(image, width: 1600)
         else { return }
         var draft = Attachments.draft(ofPicture: data, name: "\(page.displayTitle).jpg")
         draft.mime = "image/jpeg"
         add([draft], to: input)
+    }
+
+    /// Passwords, and what was typed while it was the person's turn, are never in it.
+    private func pictureForChat(_ page: PageModel) async -> CGImage? {
+        guard let id = tab?.id, let actions = page.engine as? any PageActions & PageEngine, let hands = center?.hands else {
+            return await page.engine.snapshot()
+        }
+        do { return try await hands.covered(id, actions) } catch {
+            notify(Notice(text: "This page cannot be shown as a picture right now"))
+            return nil
+        }
     }
 
     /// Said on a card before it is sent: this model cannot see pictures.

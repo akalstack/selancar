@@ -54,6 +54,12 @@ final class BrowserHands {
     private weak var openCenter: AICenter?
     private var chats: ChatController? { host.chats }
     let signIns = SignIns()
+    /// Tabs the person works in while AI waits, and what they typed there. It is only in memory, and only to hide it.
+    var turns: [TabID: PersonsTurn] = [:]
+    /// Chats that tell the person when they are done, also when Selancar is in front.
+    var telling: Set<String> = []
+    /// Files that a chat saved, or that the person chose for it.
+    var ownFiles: [String: Set<String>] = [:]
     private(set) var works: [String: AgentWork] = [:]
     /// How to take a change back. Only for this run: later the tabs are not the same any more.
     private var undos: [String: () -> Bool] = [:]
@@ -129,14 +135,16 @@ final class BrowserHands {
 
     /// From the first step in a tab until ten seconds after the last one, unless the person took over.
     func holds(_ tab: TabID, for chat: String) -> Bool {
-        guard let work = works[chat], work.touched.contains(tab), work.watches[tab] != nil, let chats, !chats.isPaused(chat)
+        guard let work = works[chat], work.touched.contains(tab), work.watches[tab] != nil, turns[tab]?.isOpen != true, let chats,
+            !chats.isPaused(chat)
         else { return false }
         return chats.isWorking(chat) || Date.now.timeIntervalSince(work.lastAction) < 10
     }
 
     /// The task that uses this tab right now.
     func chat(using tab: TabID) -> String? {
-        works.first { $0.value.current == tab && $0.value.touched.contains(tab) && chats?.isWorking($0.key) == true }?.key
+        guard turns[tab]?.isOpen != true else { return nil }
+        return works.first { $0.value.current == tab && $0.value.touched.contains(tab) && chats?.isWorking($0.key) == true }?.key
     }
 
     func change(_ chat: String, _ body: (inout AgentWork) -> Void) {
@@ -165,6 +173,7 @@ final class BrowserHands {
     }
 
     func didClose(_ tab: TabID) {
+        turns.removeValue(forKey: tab)?.stop()
         for chat in works.keys {
             works[chat]?.opened.removeAll { $0 == tab }
             works[chat]?.watches[tab] = nil
@@ -176,6 +185,7 @@ final class BrowserHands {
 
     /// The task is over. Its pages stay guarded for ten more seconds, then they are ordinary pages again.
     func didEnd(_ chat: String) {
+        endTurns(of: chat)
         guard let work = works[chat] else { return }
         for tab in work.watches.keys { rest(tab) }
         Task {
@@ -208,6 +218,8 @@ final class BrowserHands {
     func forget(_ chat: String) {
         for tab in Array(works[chat]?.watches.keys ?? [:].keys) { release(tab, of: chat) }
         works[chat] = nil
+        telling.remove(chat)
+        ownFiles[chat] = nil
     }
 
     private func release(_ tab: TabID, of chat: String) {
@@ -280,7 +292,7 @@ final class BrowserHands {
 
     // MARK: Facts
 
-    private func page(_ tab: TabID) throws -> any PageActions & PageEngine {
+    func page(_ tab: TabID) throws -> any PageActions & PageEngine {
         guard let model = host.model(tab) else { throw BrowserError.TabIsClosed }
         guard let page = model.page?.engine as? any PageActions & PageEngine else {
             throw BrowserError.NotPossible(reason: "This page is not loaded.")
@@ -288,7 +300,7 @@ final class BrowserHands {
         return page
     }
 
-    private func id(_ text: String) throws -> TabID {
+    func id(_ text: String) throws -> TabID {
         guard let id = TabID(text: text), host.tab(id) != nil else { throw BrowserError.TabIsClosed }
         return id
     }
@@ -297,28 +309,35 @@ final class BrowserHands {
     func tabFacts(_ id: TabID, _ said: PageReader.Page? = nil) async throws -> TabFacts {
         guard let tab = host.tab(id) else { throw BrowserError.TabIsClosed }
         let engine = host.model(id)?.page?.engine
+        if turns[id]?.isOpen == true {
+            // Which site it is may be known. Everything else is between the person and the page.
+            return TabFacts(id: id.text, url: Self.site(of: tab.url), title: "", signedIn: true, private: false)
+        }
         guard let page = engine as? any PageActions, let url = page.documentURL else {
             let url = tab.url
             return TabFacts(
-                id: id.text, url: url?.absoluteString ?? "", title: tab.title,
+                id: id.text, url: shown(url, in: id), title: shown(tab.title, in: id),
                 signedIn: await url.async { await signIns.isSignedIn($0, in: engine) } ?? false, private: false)
         }
         var said = said
         // Without its word, a site counts as one where the person is signed in.
         if said == nil, !works.values.contains(where: { $0.watches[id]?.isStanding == true }) {
+            await know(id, page)
             said = try? await page.run(PageScript.facts, ["ids": "[]"]).async { try await PageReader.page($0) }
         }
         let now = said.flatMap { URL(string: $0.url) } ?? url
         return TabFacts(
-            id: id.text, url: said?.url ?? url.absoluteString, title: said?.title ?? tab.title,
+            id: id.text, url: said?.url ?? shown(url, in: id), title: said?.title ?? shown(tab.title, in: id),
             signedIn: await signIns.isSignedIn(now, in: engine, pageSaysSo: said?.signsIn ?? true), private: false)
     }
 
     /// - Parameter elements: They come back in the same order.
     private func facts(_ tab: String, elements: [UInt64] = []) async throws -> Facts {
         let id = try id(tab)
+        try mayLook(id)
         guard !elements.isEmpty else { return Facts(tab: try await tabFacts(id), targetSignedIn: false) }
         let page = try page(id)
+        await know(id, page)
         let json: String?
         do { json = try await page.run(PageScript.facts, ["ids": PageReader.list(elements)]) } catch { throw Self.explain(error) }
         guard let json else { throw BrowserError.PageChanged }
@@ -373,9 +392,14 @@ final class BrowserHands {
             facts.setting = SettingFacts(
                 key: item.key, title: item.title, value: item.get(), newValue: new, protected: item.isProtected)
             return facts
+        case .handOver(let tab), .takeBack(let tab): return Facts(tab: try await tabFacts(id(tab)), targetSignedIn: false)
+        case .pageProblems(let tab): return try await self.facts(tab)
+        case .readDownload(let name):
+            guard let file = download(named: name) else { throw BrowserError.NotFound(what: "that file in the downloads") }
+            return Facts(tab: nil, targetSignedIn: false, ownFile: isOwn(file, of: chat))
         case .remove(let kind, let ids): return Facts(targetSignedIn: false, changes: removals(kind, ids))
         case .findTabs, .findHistory, .findBookmarks, .findDownloads, .findSettings, .show, .showTab, .closeTabs, .groupTabs,
-            .pinTabs, .moveTabs, .splitTabs, .saveBookmark, .installExtension:
+            .pinTabs, .moveTabs, .splitTabs, .saveBookmark, .installExtension, .saveFile, .tellWhenDone:
             return Facts(targetSignedIn: false)
         }
         facts.targetUrl = target?.absoluteString
@@ -414,6 +438,15 @@ final class BrowserHands {
         default: break
         }
         switch action {
+        case .handOver(let tab): return try await handOver(id(tab), chat)
+        case .takeBack(let tab): return try await takeBack(id(tab))
+        case .pageProblems(let tab): return try await problems(id(tab), expected, chat)
+        case .saveFile(let name, let format, let text): return try await save(name, format, text, for: chat)
+        case .readDownload(let name): return try await readDownload(name)
+        case .tellWhenDone:
+            telling.insert(chat)
+            Task { await News.ask() }
+            return Outcome()
         case .readPage(let tab): return try await read(id(tab), expected, chat)
         case .takePicture(let tab): return try await takePicture(id(tab), expected, chat)
         case .findInPage(let tab, let text): return try await find(text, id(tab), expected, chat)
@@ -467,8 +500,9 @@ final class BrowserHands {
     }
 
     /// The page has to be loaded and awake, and AI is there from now on.
-    private func enter(_ tab: TabID, _ chat: String) async throws -> (page: any PageActions & PageEngine, watch: PageWatch) {
+    func enter(_ tab: TabID, _ chat: String) async throws -> (page: any PageActions & PageEngine, watch: PageWatch) {
         try check(chat)
+        try mayLook(tab)
         if let store = host.shell(of: tab)?.store, store.models[tab]?.page == nil, let url = store.tabs[tab]?.url {
             store.load(url, in: tab)
         }
@@ -478,11 +512,13 @@ final class BrowserHands {
         wake(tab)
         chats?.showPlace(of: chat)
         try await waitUntilLoaded(tab, watch)
+        try mayLook(tab)
+        await know(tab, page)
         return (page, watch)
     }
 
     /// Some pages never stop loading. What is there after a while is enough.
-    private func waitUntilLoaded(_ tab: TabID, _ watch: PageWatch) async throws {
+    func waitUntilLoaded(_ tab: TabID, _ watch: PageWatch) async throws {
         let start = ContinuousClock.now
         while true {
             guard let model = host.model(tab)?.page else { throw BrowserError.TabIsClosed }
@@ -500,18 +536,18 @@ final class BrowserHands {
         }
     }
 
-    private func settle(_ page: any PageActions, quiet: Int = 200, limit: Int = 1200) async {
+    func settle(_ page: any PageActions, quiet: Int = 200, limit: Int = 1200) async {
         _ = try? await page.run(PageScript.settle, ["quiet": quiet, "limit": limit])
     }
 
-    private func outcome(_ tab: TabID, _ watch: PageWatch, note: String? = nil) async throws -> Outcome {
+    func outcome(_ tab: TabID, _ watch: PageWatch, note: String? = nil) async throws -> Outcome {
         change(watch.chat) { $0.lastAction = .now }
         let notes = [note, watch.takeMessages()].compactMap { $0 }.joined(separator: " ")
         return Outcome(tab: try await tabFacts(tab), note: notes.isEmpty ? nil : notes)
     }
 
     /// The site the person allowed is not the one that is there now.
-    private func compare(_ expected: Facts, _ url: String) throws {
+    func compare(_ expected: Facts, _ url: String) throws {
         guard let old = expected.tab.flatMap({ URL(string: $0.url) }) else { return }
         if let now = URL(string: url), now.siteName == old.siteName || old.absoluteString == "about:blank" { return }
         throw BrowserError.PageChanged
@@ -531,13 +567,10 @@ final class BrowserHands {
     private func takePicture(_ tab: TabID, _ expected: Facts, _ chat: String) async throws -> Outcome {
         let (page, watch) = try await enter(tab, chat)
         await settle(page)
-        guard (try? await page.run(PageScript.cover, [:])) != nil else { throw BrowserError.PageChanged }
-        await page.didRenderCurrentSize()
-        let image = await page.snapshot()
-        _ = try? await page.run(PageScript.uncover, [:])
-        guard let image, let data = await Picture.jpeg(image, width: 1280) else {
+        guard let image = try await covered(tab, page), let data = await Picture.jpeg(image, width: 1280) else {
             throw BrowserError.NotPossible(reason: "This page cannot be shown as a picture.")
         }
+        try mayLook(tab)
         var outcome = try await outcome(tab, watch)
         try compare(expected, outcome.tab?.url ?? "")
         outcome.picture = data

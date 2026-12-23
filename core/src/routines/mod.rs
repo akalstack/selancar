@@ -10,6 +10,7 @@ use crate::chat::AiChoice;
 use crate::store::{read_json, write_json};
 use crate::tools::{clip, visible, visible_lines};
 use crate::{random_id, site};
+use jiff::tz::TimeZone;
 use page::Snapshot;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -42,6 +43,14 @@ pub struct RoutinePlan {
     /// How long one run may take. Waiting for the person does not count.
     pub minutes: u32,
     pub runs_a_day: u32,
+    /// Whether it may read the notes folder of the profile.
+    #[serde(default)]
+    #[uniffi(default)]
+    pub notes: bool,
+    /// No AI works. The person only gets `task` as a notification.
+    #[serde(default)]
+    #[uniffi(default)]
+    pub just_remind: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
@@ -158,6 +167,24 @@ const MOST_ROUTINES: usize = 200;
 const DAY: u64 = 86_400;
 
 impl RoutinePlan {
+    /// The usual limits, and nothing it may do.
+    pub fn empty() -> Self {
+        Self {
+            title: String::new(),
+            task: String::new(),
+            skill: None,
+            when: When::Click,
+            sites: vec![],
+            connectors: vec![],
+            may_act: false,
+            ai: None,
+            minutes: 10,
+            runs_a_day: 4,
+            notes: false,
+            just_remind: false,
+        }
+    }
+
     /// Puts a plan in order, or says what is wrong with it. Everything that makes one comes through here.
     pub fn checked(mut self) -> Result<Self, String> {
         self.title = clip(visible(&self.title).split_whitespace().collect::<Vec<_>>().join(" ").trim(), 80);
@@ -182,7 +209,7 @@ impl RoutinePlan {
             return Err("Choose at most 50 sites.".into());
         }
         match &mut self.when {
-            When::Click => {}
+            When::Click | When::Once { .. } => {}
             When::Days { days, at } => {
                 days.retain(|d| (1..=7).contains(d));
                 days.sort_unstable();
@@ -207,6 +234,14 @@ impl RoutinePlan {
                 *words = clip(visible(words).trim(), 200);
             }
         }
+        if self.just_remind {
+            // Nothing works then, so nothing has to be allowed.
+            if self.task.is_empty() {
+                return Err("Say what to remind you of.".into());
+            }
+            self = Self { title: self.title, task: self.task, when: self.when, just_remind: true, ..Self::empty() };
+            sites.clear();
+        }
         self.sites = sites;
         self.connectors.dedup();
         self.minutes = self.minutes.clamp(1, MOST_MINUTES);
@@ -218,13 +253,14 @@ impl RoutinePlan {
         let most = 7 * self.runs_a_day;
         match &self.when {
             When::Click => 0,
+            When::Once { .. } => 1,
             When::Days { days, .. } => days.len() as u32,
             When::Every { minutes } | When::PageChange { minutes, .. } => (7 * 24 * 60 / minutes.max(&1)).min(most),
         }
     }
 
     /// As it stands on the card and in the list: "Every Monday and Friday at 09:00".
-    pub fn when_words(&self) -> String {
+    pub fn when_words(&self, zone: &TimeZone) -> String {
         const NAMES: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
         let length = |m: u32| match m {
             60 => "hour".to_owned(),
@@ -235,6 +271,7 @@ impl RoutinePlan {
         };
         match &self.when {
             When::Click => "When you start it".into(),
+            When::Once { at } => time::wall(*at, zone).strftime("Once, on %A, %-d %B %Y at %H:%M").to_string(),
             When::Days { days, at } => {
                 let named: Vec<_> = days.iter().filter_map(|d| NAMES.get(usize::from(*d).wrapping_sub(1)).copied()).collect();
                 let days = match days.as_slice() {
@@ -408,15 +445,31 @@ impl Routines {
         }
     }
 
+    /// Puts a plan in order. One that runs once has to lie ahead.
+    pub fn checked(&self, plan: RoutinePlan) -> Result<RoutinePlan, String> {
+        let plan = plan.checked()?;
+        match plan.when {
+            When::Once { at } if at <= self.now() => Err("This time has passed already.".into()),
+            When::Once { at } if at > self.now() + 5 * 366 * DAY => Err("This is too far ahead.".into()),
+            _ => Ok(plan),
+        }
+    }
+
+    pub fn when_words(&self, plan: &RoutinePlan) -> String {
+        plan.when_words(&self.clock.zone())
+    }
+
     /// A new one, from now on.
     pub fn add(&self, plan: RoutinePlan) -> Result<Routine, String> {
-        let plan = plan.checked()?;
+        let plan = self.checked(plan)?;
         let now = self.now();
         let routine = Routine { id: random_id(16), plan, on: true, paused_because: None, created_at: now };
         let progress = time::begin(now, &self.clock.zone());
         let kept = Kept { routine: routine.clone(), progress, failures: 0, failed_looks: 0, page: None, note: None, runs: vec![] };
         let added = self
             .change(|book| {
+                // Reminders that had their day.
+                book.all.retain(|k| !(k.routine.plan.just_remind && !k.routine.on && now > k.progress.at + 7 * DAY));
                 let fits = book.all.len() < MOST_ROUTINES;
                 if fits {
                     book.all.push(kept);
@@ -476,6 +529,7 @@ mod tests {
             ai: None,
             minutes: 10,
             runs_a_day: 4,
+            ..RoutinePlan::empty()
         }
     }
 
@@ -505,7 +559,7 @@ mod tests {
 
     #[test]
     fn the_words_say_when_and_how_often() {
-        let words = |when| plan(when).when_words();
+        let words = |when| plan(when).when_words(&TimeZone::UTC);
         assert_eq!(words(When::Days { days: vec![1, 2, 3, 4, 5], at: 545 }), "Every weekday at 09:05");
         assert_eq!(words(When::Days { days: vec![1, 3, 5], at: 0 }), "Every Monday, Wednesday and Friday at 00:00");
         assert_eq!(words(When::Every { minutes: 60 }), "Every hour");

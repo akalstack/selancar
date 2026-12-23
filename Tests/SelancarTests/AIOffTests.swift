@@ -212,7 +212,9 @@ extension AppTests {
         }
 
         private static func speaksOfAI(_ text: String) -> Bool {
-            text.split { !$0.isLetter }.contains { ["AI", "Chat", "Chats", "Assistant", "Ask", "ask"].contains($0) }
+            text.split { !$0.isLetter }.contains {
+                ["AI", "Chat", "Chats", "Assistant", "Ask", "ask", "Skill", "Skills", "Gallery"].contains($0)
+            }
         }
 
         private static func titles(in menu: NSMenu) -> [String] {

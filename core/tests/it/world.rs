@@ -34,7 +34,10 @@ impl ChatListener for Person {
                 && let Some(engine) = self.engine.get().and_then(Weak::upgrade)
             {
                 let choice = if question.choices.contains(&choice) { choice } else { Choice::AllowOnce };
-                engine.answer(chat.clone(), question.id.clone(), choice);
+                // A card that asks for more than a yes: the person closes it.
+                if !engine.answer(chat.clone(), question.id.clone(), choice) {
+                    engine.turn_done(chat.clone(), question.id.clone(), false, None);
+                }
             }
         }
         self.events.lock().unwrap().extend(events);
