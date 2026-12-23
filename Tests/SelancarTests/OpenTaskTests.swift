@@ -43,6 +43,14 @@ extension AppTests {
         /// The tabs of the person, in their order.
         private var own: [TabID] { store.tabs.tabs.map(\.id) }
 
+        /// As VoiceOver does. It answers with a yes or no, which `perform` would take for an object.
+        private func press(_ element: NSObject?) {
+            typealias Press = @convention(c) (NSObject, Selector) -> Bool
+            let name = #selector(NSView.accessibilityPerformPress)
+            guard let element, let code = element.method(for: name) else { return }
+            _ = unsafeBitCast(code, to: Press.self)(element, name)
+        }
+
         enum Way: CaseIterable { case pointer, keyboard, menuBar }
 
         /// The way a person does it.
@@ -52,7 +60,7 @@ extension AppTests {
             case .pointer:
                 shell.openList(from: .pointer)
                 try await until("the row \(title)", at: place) { row(title) != nil }
-                _ = row(title)?.perform(#selector(NSView.accessibilityPerformPress))
+                press(row(title))
             case .keyboard:
                 shell.openList(from: .keyboard)
                 shell.taskSearch.query = title
@@ -182,6 +190,7 @@ extension AppTests {
             let (id, page) = task("Alder")
             try await click(id)
             shell.showPage(ofTask: try #require(page), from: .pointer)
+            let before = own.count
             for _ in 0..<2 {
                 shell.perform(.toggleFullChat, from: .keyboard)
                 #expect(shell.view == .chat && shell.chatID == id && !shell.isShowingTask)
@@ -189,7 +198,7 @@ extension AppTests {
                 shell.perform(.toggleFullChat, from: .keyboard)
                 try await until("the page") { store.activeID == page && shell.isAssistantOpen }
             }
-            #expect(own.count == 2, "it uses the same full chat again: \(own)")
+            #expect(own.count == before + 1, "it uses the same full chat again: \(own)")
             await shell.profile.end()
         }
 
@@ -298,7 +307,7 @@ extension AppTests {
                 return AccessibilityTree(chat).items.first { $0.name.hasPrefix("Muted") }?.object
             }
             try await until("the mark") { button != nil }
-            _ = button?.perform(#selector(NSView.accessibilityPerformPress))
+            press(button)
             try await until("the sound") { !store.isMuted(page) && button == nil }
             await shell.profile.end()
         }

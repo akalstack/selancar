@@ -57,7 +57,7 @@ final class StageView: NSView, ShellStage {
 
         func host(_ view: some View, isCalm: Bool = false) -> HostView<AnyView> { .of(view, motion, isCalm: isCalm) }
         background = host(ChromeBackground())
-        sidebar = host(SidebarSurface())
+        sidebar = host(SidebarSurface(shell: shell))
         sidebarEdge = SurfaceEdge(of: .sidebar, shell: shell)
         tabs = TabListView(shell: shell)
         ghost = GhostView(shell: shell)
@@ -114,6 +114,33 @@ final class StageView: NSView, ShellStage {
 
     override var isFlipped: Bool { true }
 
+    // MARK: Another profile is in view
+
+    /// Nothing of it draws, plays or can be clicked. Only the pages AI works on go on, as they do behind every page.
+    var isAway = false {
+        didSet {
+            guard isAway != oldValue else { return }
+            let parts = subviews.filter { $0 !== backstage }
+            setAccessibilityHidden(isAway)
+            if isAway {
+                deck.endAll()
+                hiddenParts = Set(parts.filter(\.isHidden).map(ObjectIdentifier.init))
+                parts.forEach { $0.isHidden = true }
+            } else {
+                parts.forEach { $0.isHidden = hiddenParts.contains(ObjectIdentifier($0)) }
+                hiddenParts = []
+                arrange(nil)
+                chat?.arrangeStatus(layout, with: nil)
+                arrangePicture(from: layout, with: nil)
+            }
+        }
+    }
+    private var hiddenParts: Set<ObjectIdentifier> = []
+    /// Where the keyboard was.
+    weak var lastResponder: NSView?
+
+    override func hitTest(_ point: NSPoint) -> NSView? { isAway ? nil : super.hitTest(point) }
+
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         guard newSize != layout.window else { return }
@@ -137,6 +164,7 @@ final class StageView: NSView, ShellStage {
     }
 
     private func tasksChanged(from width: CGFloat) {
+        guard !isAway else { return observeTasks() }
         if shell.sign.width != width, !shell.hasPanel {
             arrange(motion.layerSpring(.makeRoom))
         } else {
@@ -211,6 +239,8 @@ final class StageView: NSView, ShellStage {
     func arrange(_ spring: LayerSpring?) { arrange(spring, isLive: false) }
 
     private func arrange(_ spring: LayerSpring?, isLive: Bool) {
+        // It is arranged once, when it comes back.
+        guard !isAway else { return }
         let old = layout
         layout = shell.layout(in: bounds.size)
         generation += 1
@@ -456,24 +486,28 @@ final class StageView: NSView, ShellStage {
     // MARK: Keyboard
 
     func focusInput(selectingAll: Bool) {
+        guard !isAway else { return }
         input.isHidden = false
         window?.makeFirstResponder(input.text)
         if selectingAll { input.text.selectAll(nil) } else { input.text.moveToEndOfDocument(nil) }
     }
 
     func focusPage() {
+        guard !isAway else { return }
         if shell.view == .page, let page = shell.store.activePage { page.engine.focus() } else { releaseFocus() }
     }
 
     func focusTabs() {
+        guard !isAway else { return }
         tabs.isHidden = false
         window?.makeFirstResponder(tabs)
     }
 
-    func releaseFocus() { window?.makeFirstResponder(nil) }
+    func releaseFocus() { if !isAway { window?.makeFirstResponder(nil) } }
 
     /// The list grows out of the corner that touches the input.
     func focusTasks() {
+        guard !isAway else { return }
         list?.isHidden = false
         list?.focus()
     }
@@ -556,7 +590,7 @@ final class StageView: NSView, ShellStage {
     /// For measuring: how far the transcript is scrolled.
     var transcriptOffset: CGFloat { chat?.scrollOffset ?? 0 }
 
-    var isWindowVisible: Bool { window?.occlusionState.contains(.visible) ?? false }
+    var isWindowVisible: Bool { !isAway && window?.occlusionState.contains(.visible) ?? false }
 
     var isSelectingTranscript: Bool {
         guard let chat, let responder = window?.firstResponder as? NSView, responder.isDescendant(of: chat) else { return false }

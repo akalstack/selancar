@@ -138,6 +138,9 @@ final class BrowserStore {
     /// AI works in the tab that opens another one. The new one then stays behind.
     @ObservationIgnored var selectionMenu: () -> [NSMenuItem] = { [] }
     @ObservationIgnored var keepsBehind: (TabID) -> Bool = { _ in false }
+    /// A site can belong to another profile.
+    @ObservationIgnored var takesElsewhere: (TabID, URL) -> Bool = { _, _ in false }
+    @ObservationIgnored var placesForLink: () -> [(title: String, open: (URL) -> Void)] = { [] }
     @ObservationIgnored var didOpen: (TabID, _ opener: TabID) -> Void = { _, _ in }
     /// A link asked for split view.
     @ObservationIgnored var openBeside: (TabID, _ page: TabID) -> Void = { _, _ in }
@@ -783,6 +786,12 @@ extension BrowserStore: PageEngineDelegate {
         guard let id = id(of: page), let home = tabs[id]?.home, let here = page.state.url else { return false }
         return url.host() != nil && here.isSameSite(as: home) && !url.isSameSite(as: home)
     }
+
+    func page(_ page: any PageEngine, takesElsewhere url: URL) -> Bool {
+        guard let id = id(of: page), !needsPage(id) else { return false }
+        return takesElsewhere(id, url)
+    }
+    func placesForLink(in page: any PageEngine) -> [(title: String, open: (URL) -> Void)] { placesForLink() }
 
     func menuForSelection(in page: any PageEngine) -> [NSMenuItem] {
         id(of: page) == tabs.activeID ? selectionMenu() : []

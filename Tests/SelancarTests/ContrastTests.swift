@@ -45,6 +45,15 @@ import Testing
             ("tab pointed at over black", over(dark, Theme.hover)), ("selected tab", over(bright, Theme.selected)),
             ("selected tab over black", over(dark, Theme.selected)),
         ]
+            + TabGroup.Color.allCases.flatMap { color in
+                [("white", bright), ("black", dark)].flatMap { name, glass in
+                    let tinted = over(glass, Theme.tint(color))
+                    return [
+                        ("a \(color) sidebar over \(name)", tinted),
+                        ("selected tab on a \(color) sidebar over \(name)", over(tinted, Theme.selected)),
+                    ]
+                }
+            }
     }
 
     @Test(arguments: [false, true], [false, true])

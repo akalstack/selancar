@@ -81,6 +81,9 @@ enum Theme {
         }
     }
 
+    /// A touch of it on the sidebar. Text on it stays as easy to read.
+    static func tint(_ color: TabGroup.Color) -> Color { group(color).opacity(0.08) }
+
     static let sidebarRadius: CGFloat = 14
     /// Toolbar buttons follow the corners of the sidebar and the side panel.
     static let buttonRadius = Corner.radius(in: sidebarRadius)

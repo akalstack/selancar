@@ -14,6 +14,13 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     case toggleAssistant, showTasks, toggleFullChat, newChat, stopAnswer, explainSelection, rewriteSelection
     case widenPanel, narrowPanel
     case showRoutines, newRoutine, routineFromChat
+    case profile1, profile2, profile3, profile4, profile5, profile6, profile7, profile8, profile9
+
+    /// The profiles in their order.
+    public static let profiles: [BrowserCommand] = [
+        .profile1, .profile2, .profile3, .profile4, .profile5, .profile6, .profile7, .profile8, .profile9,
+    ]
+    public var profileNumber: Int? { Self.profiles.firstIndex(of: self) }
 
     private var facts: (title: String, symbol: String, shortcut: Shortcut?, words: String) {
         switch self {
@@ -112,6 +119,11 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .showRoutines: ("Show Routines", "clock.arrow.circlepath", nil, "ai schedule automation repeat past runs")
         case .newRoutine: ("New Routine…", "clock.badge.checkmark", nil, "ai schedule automation repeat every day watch page")
         case .routineFromChat: ("Make a Routine of This Chat…", "repeat", nil, "ai schedule automation repeat task")
+        case .profile1, .profile2, .profile3, .profile4, .profile5, .profile6, .profile7, .profile8, .profile9:
+            (
+                "Switch to Profile \(profileNumber! + 1)", "person.crop.square", Shortcut("\(profileNumber! + 1)", .control),
+                "work personal account"
+            )
         }
     }
 
@@ -156,7 +168,8 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .showBookmarks, .showHistory, .showDownloads, .clearData, .importData: .library
         case .newWindow, .newPrivateWindow, .closeWindow, .toggleFullScreen, .openCommands, .toggleSidebar, .switchSidebarSide,
             .widenSidebar, .narrowSidebar,
-            .toggleTabLayout, .toggleTabSize, .settings, .setup, .checkUpdates:
+            .toggleTabLayout, .toggleTabSize, .settings, .setup, .checkUpdates, .profile1, .profile2, .profile3, .profile4,
+            .profile5, .profile6, .profile7, .profile8, .profile9:
             .window
         case .toggleAssistant, .showTasks, .widenPanel, .narrowPanel, .toggleFullChat, .newChat, .stopAnswer,
             .explainSelection, .rewriteSelection,

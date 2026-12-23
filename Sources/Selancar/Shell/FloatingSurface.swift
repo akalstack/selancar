@@ -15,6 +15,7 @@ enum SurfaceMaterial {
 /// The tabs lie on it as a surface of their own. Inside the glass, macOS renders all of it again for every change,
 /// and a dragged tab followed the pointer only every 53 ms.
 struct SidebarSurface: View {
+    let shell: ShellModel
     @Environment(MotionSettings.self) private var motion
     @Environment(\.colorScheme) private var scheme
 
@@ -32,6 +33,13 @@ struct SidebarSurface: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.sidebarRadius, style: .continuous)
         surface(shape).background { if isSoft { SoftShadow(shape: shape) } }
+            .overlay { if let tint { shape.fill(tint) } }
+    }
+
+    /// Says which profile this is, when there are several.
+    private var tint: Color? {
+        guard shell.look.tintsSidebar, !shell.space.isPrivate, shell.windows?.hasSeveralProfiles == true else { return nil }
+        return Theme.tint(shell.space.profile.color)
     }
 
     @ViewBuilder private func surface(_ shape: RoundedRectangle) -> some View {

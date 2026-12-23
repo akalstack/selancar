@@ -262,6 +262,22 @@ struct ProfileSettings: View {
                     }
                 }
             }
+            if center.hasSeveralProfiles {
+                Toggle(
+                    "Tint the sidebar", isOn: Binding(get: { center.look.tintsSidebar }, set: { center.look.setTintsSidebar($0) })
+                )
+                // Sites are added in the menu of a tab. Here they can be looked through and changed.
+                ForEach(center.profiles.sites.keys.sorted(), id: \.self) { site in
+                    Picker(
+                        "Always open \(site) in",
+                        selection: Binding(get: { center.profiles.sites[site] }, set: { center.setHome(of: site, $0) })
+                    ) {
+                        ForEach(center.profiles.all) { profile in Text(profile.displayName).tag(Profile.ID?.some(profile.id)) }
+                        Divider()
+                        Text("The profile in view").tag(Profile.ID?.none)
+                    }
+                }
+            }
             LabeledContent("") {
                 Button("Add Profile") { center.addProfile(center.hasSeveralProfiles ? "" : "Work") }
             }

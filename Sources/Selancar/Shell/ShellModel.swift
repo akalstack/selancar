@@ -152,6 +152,20 @@ final class ShellModel {
         store.selectionMenu = { [unowned self] in selectionMenu() }
         store.keepsBehind = { [unowned self] tab in center?.hands.chat(using: tab) != nil }
         store.didOpen = { [unowned self] in center?.hands.pageOpened($0, from: $1) }
+        store.takesElsewhere = { [unowned self] tab, url in
+            windows?.takesHome(
+                url, from: self, page: self.store.tabs[tab]?.url,
+                opensHere: { [weak self] in self?.store.open(url, opener: tab, from: .pointer) }) == true
+        }
+        store.placesForLink = { [unowned self] in
+            guard let windows, !space.isPrivate else { return [] }
+            return windows.otherProfiles(than: space).map { profile in
+                (
+                    "Open Link in \(profile.displayName)",
+                    { [weak self] in if let self { windows.open($0, in: profile.id, from: self) } }
+                )
+            }
+        }
         store.askPermission = { [unowned self] in await ask($0, $1, $2) }
         store.needsPage = { [unowned self] id in
             chats?.model(of: id)?.isRunning == true || chats?.presences[id] != nil || center?.hands.chat(using: id) != nil
@@ -307,6 +321,14 @@ final class ShellModel {
         center?.hands.viewChanged()
         // The view went along with AI. The keyboard stays with the person.
         if chats?.isFollowing != true { focusForView() }
+    }
+
+    /// Another profile comes into view in this window. Everything that is only open for a moment closes.
+    func leaveView() {
+        cancelHold?()
+        if bar.isOpen { shutBar(from: .keyboard) }
+        picker.close()
+        isPeeking = false
     }
 
     func focusForView() {
@@ -635,7 +657,7 @@ final class ShellModel {
         sources.pages = ((isFound ? found.pages : []) + library.recent).filter { $0.url != store.activePage?.url }
         sources.bookmarks = isFound ? found.bookmarks : []
         sources.profiles = windows?.otherProfiles(than: space) ?? []
-        sources.commands = BrowserCommand.allCases.filter { $0 != .openCommands && isAvailable($0) }
+        sources.commands = BrowserCommand.allCases.filter { $0 != .openCommands && $0.profileNumber == nil && isAvailable($0) }
         sources.groups = store.tabs.groups.filter { $0.id != store.tabs.active?.groupID }
         sources.settings = SettingsPlace.allCases.filter { $0 != .ai || !ai.features.isAllOff }
         sources.chats = chats?.recentChats.filter { $0.id != chat?.id }.map { ($0.id, $0.title) } ?? []
@@ -695,7 +717,7 @@ final class ShellModel {
             openSettings(place)
         case .switchProfile(let id):
             closeBar(from: origin)
-            windows?.show(id)
+            windows?.show(id, from: origin)
         }
     }
 
@@ -709,8 +731,17 @@ final class ShellModel {
         }
     }
 
-    private func load(_ url: URL, from origin: ActionOrigin) {
+    /// - Parameter staysHere: The person said so, although the site has another profile.
+    private func load(_ url: URL, staysHere: Bool = false, from origin: ActionOrigin) {
         guard let tab else { return }
+        let page = view == .page ? tab.page?.url : nil
+        if !staysHere, let windows,
+            windows.takesHome(
+                url, from: self, page: page,
+                opensHere: { [weak self] in self?.load(url, staysHere: true, from: .pointer) })
+        {
+            return tab.input.clear()
+        }
         let begins = view == .start
         if begins {
             chats?.detach(tab.id)
@@ -816,6 +847,8 @@ final class ShellModel {
         case .sleepOtherTabs: !SleepPlan.others(in: store.tabs, loaded: store.loaded).isEmpty
         case .newWindow, .newPrivateWindow: windows != nil
         case .checkUpdates: windows?.updates.isAvailable == true
+        case .profile1, .profile2, .profile3, .profile4, .profile5, .profile6, .profile7, .profile8, .profile9:
+            windows.map { $0.hasSeveralProfiles && $0.profiles.all.indices.contains(command.profileNumber!) } ?? false
         case .switchSidebarSide: look.tabs == .vertical
         case .widenSidebar: look.tabs == .vertical && isSidebarOpen && look.sidebarWidth < ShellLayout.sidebarWidths.upperBound
         case .narrowSidebar: look.tabs == .vertical && isSidebarOpen && look.sidebarWidth > ShellLayout.sidebarWidths.lowerBound
@@ -909,6 +942,8 @@ final class ShellModel {
             openSettings(.updates)
             windows?.updates.check()
         case .newWindow: windows?.open(space.isPrivate ? nil : space.profile)
+        case .profile1, .profile2, .profile3, .profile4, .profile5, .profile6, .profile7, .profile8, .profile9:
+            if let windows { windows.show(windows.profiles.all[command.profileNumber!].id, from: origin) }
         case .newPrivateWindow: windows?.openPrivate(from: space)
         case .closeWindow: closeWindow()
         case .toggleFullScreen: toggleFullScreen()
