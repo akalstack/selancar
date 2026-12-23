@@ -120,8 +120,8 @@ extension AppTests {
             #expect(shell.isAssistantOpen)
             _ = try await done(answering: "Allow once")
             #expect(shell.look.appearance == .light)
-            #expect(!shell.store.tabs.tabs.contains { $0.url?.path() == "/page/2" })
-            #expect(shell.store.tabs.tabs.contains { $0.url?.path() == "/page/3" })
+            #expect(!shell.store.tabs.all.contains { $0.url?.path() == "/page/2" })
+            #expect(shell.store.tabs.all.contains { $0.url?.path() == "/page/3" })
 
             // The next question of the person is a normal one.
             try await ai.will(.call("change_setting", ["setting": "theme", "value": "dark"]), .say("Dark."))
