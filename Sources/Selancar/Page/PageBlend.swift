@@ -42,7 +42,7 @@ final class PageBlend {
         let activity = Task { await page.activity().isPlayingMedia }, hold = Task { await page.holdPlace() }
         let image = await page.snapshot()
         let plays = await activity.value
-        await hold.value
+        let edge = await hold.value
         // It may have turned around meanwhile, and then nothing has to change.
         guard !Task.isCancelled, wanted != page.view.frame.size else { return }
         let old = CGRect(origin: .zero, size: page.view.frame.size)
@@ -65,6 +65,7 @@ final class PageBlend {
             above.layer?.backgroundColor = ground.cgColor
         }
         above.show(image, size: old.size)
+        if page.ground != nil { above.goOn(image, from: min(edge ?? old.width, old.width)) }
         pictures.insert(above, at: 0)
         pictures.append(below)
         resize(page, wanted)
@@ -86,13 +87,21 @@ final class PageBlend {
 
 /// What is being read stays at the same height when the lines wrap anew.
 extension PageEngine {
-    fileprivate func holdPlace() async { _ = try? await (self as? any PageActions)?.run(Self.hold, [:]) }
+    /// - Returns: How wide the page is without its scroll bar.
+    fileprivate func holdPlace() async -> CGFloat? {
+        guard let width = try? await (self as? any PageActions)?.run(Self.hold, [:]), let width = Double(width) else {
+            return nil
+        }
+        // The page counts in its own points, which its zoom makes larger.
+        return width * view.frame.width
+    }
     fileprivate func keepPlace() async { _ = try? await (self as? any PageActions)?.run(Self.keep, [:]) }
 
     /// Remembers a word in the upper part of the view, and what scrolls it. Not in what stands still, such as a header.
     private static var hold: String {
         """
         globalThis.selancarPlace = null;
+        const wide = String(document.documentElement.clientWidth / innerWidth);
         for (const part of [0.25, 0.35, 0.15, 0.5, 0.65]) {
           const range = document.caretRangeFromPoint(innerWidth / 2, innerHeight * part);
           if (!range || range.startContainer.nodeType !== Node.TEXT_NODE) continue;
@@ -105,11 +114,11 @@ extension PageEngine {
           if (stands) continue;
           scroller ??= document.scrollingElement;
           // At its beginning a page stays at its beginning.
-          if (!scroller || scroller.scrollTop < 1) return '';
+          if (!scroller || scroller.scrollTop < 1) return wide;
           globalThis.selancarPlace = { range, scroller, top: range.getBoundingClientRect().top, width: innerWidth, height: innerHeight };
-          return '';
+          return wide;
         }
-        return '';
+        return wide;
         """
     }
 
@@ -154,6 +163,41 @@ final class SnapshotView: NSView {
         still.frame = CGRect(origin: .zero, size: size ?? bounds.size)
         still.layer?.contents = image
         isHidden = false
+    }
+
+    /// What reaches the right edge of the page goes on beyond it, such as the bar at its top. Words do not: they are thinner
+    /// than what counts here.
+    fileprivate func goOn(_ image: CGImage, from edge: CGFloat) {
+        guard bounds.width > still.frame.width, still.frame.width > 0,
+            let colors = Self.colors(of: image, at: edge / still.frame.width)
+        else { return }
+        let more = NSView(frame: CGRect(x: edge, y: 0, width: bounds.width - edge, height: still.frame.height))
+        more.wantsLayer = true
+        more.layer?.contentsGravity = .resize
+        more.layer?.contents = colors
+        addSubview(more)
+    }
+
+    /// One column. Each color is the one in the middle of its neighbors, above and below.
+    private static func colors(of image: CGImage, at place: CGFloat) -> CGImage? {
+        let height = min(500, image.height), reach = 6
+        var bytes = [UInt8](repeating: 0, count: height * 4)
+        guard height > 0, image.width > 2,
+            let column = image.cropping(
+                to: CGRect(x: max(0, Int(CGFloat(image.width) * place) - 2), y: 0, width: 1, height: image.height)),
+            let space = CGColorSpace(name: CGColorSpace.sRGB),
+            let paper = CGContext(
+                data: &bytes, width: 1, height: height, bitsPerComponent: 8, bytesPerRow: 4, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        paper.interpolationQuality = .none
+        paper.draw(column, in: CGRect(x: 0, y: 0, width: 1, height: height))
+        let drawn = bytes
+        for y in 0..<height {
+            let near = max(0, y - reach)...min(height - 1, y + reach)
+            for part in 0..<4 { bytes[y * 4 + part] = near.map { drawn[$0 * 4 + part] }.sorted()[near.count / 2] }
+        }
+        return paper.makeImage()
     }
 
     func fadeOut(over duration: Double = MotionToken.pageCrossfade, then done: @escaping () -> Void = {}) {

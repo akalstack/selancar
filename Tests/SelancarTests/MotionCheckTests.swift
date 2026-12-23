@@ -75,6 +75,36 @@ extension AppTests {
             try await expectRest()
         }
 
+        @Test func `what the hand drags follows at once, without a picture over the page`() async throws {
+            let others = [await page("bay"), await page("cove")]
+            await pageAndChat()
+            func drag(_ name: String, _ widths: [CGFloat], _ step: (CGFloat) -> Void, end: () -> Void) async throws {
+                for width in widths {
+                    step(width)
+                    #expect(animations().filter { $0.name.contains("selancar") }.map(\.name) == [], "\(name) at \(width)")
+                    #expect(all(SnapshotView.self).filter { !$0.isHidden }.isEmpty, "\(name) at \(width)")
+                    #expect(all(PageHostView.self).filter { !$0.isHidden && $0.isBlending }.isEmpty, "\(name) at \(width)")
+                    try await Task.sleep(for: .milliseconds(8))
+                }
+                end()
+                try await until("the pages to have their size") { !all(PageHostView.self).contains { $0.isBlending } }
+                await window.rest()
+                #expect(all(SnapshotView.self).filter { !$0.isHidden }.isEmpty, "\(name)")
+                for host in all(PageHostView.self) where !host.isHidden {
+                    let page = try #require(host.subviews.first { $0 === store.activePage?.engine.view } ?? host.subviews.first)
+                    #expect(abs(page.frame.width - host.frame.width) < 1, "\(name)")
+                }
+            }
+            try await drag("panel", [380, 410, 450, 430], shell.resizePanel) { shell.finishPanel() }
+            #expect(layout.assistantPanel.width == 430)
+            try await drag("sidebar", [210, 225, 236, 230], shell.resizeSidebar) { shell.finishSidebar() }
+            #expect(layout.sidebarWidth == 230)
+            shell.openSideBySide(others, from: .keyboard)
+            await window.rest()
+            let (divider, line) = try #require(shell.split?.dividers(in: window.stage.pageArea).first)
+            try await drag("pages", [20, 60, -30, -50], { shell.drag(divider, to: line.midX + $0) }, end: shell.finishResizing)
+        }
+
         @Test func `a window can close in the middle of a movement`() async throws {
             await pageAndChat()
             let page = try #require(store.activePage?.engine.view)

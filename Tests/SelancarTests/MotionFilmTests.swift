@@ -1,5 +1,7 @@
 import AppKit
 import SelancarCore
+import SelancarEngine
+import SelancarWebKit
 import Testing
 
 @testable import Selancar
@@ -46,6 +48,85 @@ extension AppTests {
             #expect(moving > 40)
         }
 
+        /// Pages as they are out there, in the system's engine. A page that changes its size shows only what it showed before
+        /// or shows afterwards.
+        @Test(arguments: ["fixed", "centered", "wide", "dark", "typing"])
+        func `a real page changes its size without a flash`(_ kind: String) async throws {
+            let (shell, window) = testWindow(engine: WebKitEngine())
+            defer { window.close() }
+            shell.motion.override(.full)
+            shell.ai.set(.all)
+            let id = shell.store.open(PretendAI.shared.pages.appending(path: "tall"), from: .keyboard)
+            try await until("the page") { shell.store.models[id]?.page?.engine.state.isLoading == false }
+            let page = try #require(shell.store.models[id]?.page?.engine as? any PageActions)
+            let style =
+                switch kind {
+                case "fixed": "header { position: fixed; top: 0; left: 0; right: 0; height: 56px; background: #246 }"
+                case "centered": "main { width: 480px; margin: 0 auto; background: #dde }"
+                case "wide": "main { width: 1700px; background: linear-gradient(90deg, #cde, #89a) }"
+                case "dark": "body { background: #111; color: #ddd }"
+                default: "textarea { width: 60%; height: 300px }"
+                }
+            _ = try await page.run(
+                """
+                document.head.innerHTML = `<style>body { margin: 0; font: 16px sans-serif } ${style}</style>`;
+                const words = i => `Wave ${i} breaks on the reef. `.repeat(14);
+                document.body.innerHTML = `<header></header><main><textarea>Tide</textarea>`
+                    + Array.from({ length: 90 }, (_, i) => `<p>${words(i)}</p>`).join('') + `</main>`;
+                if (style.includes('textarea')) document.querySelector('textarea').focus(); else scrollTo(0, 700);
+                return '';
+                """, ["style": style])
+            await window.rest()
+            for _ in 0..<2 {
+                for (name, move) in [
+                    ("panel", { shell.toggleAssistant(from: .pointer) }), ("sidebar", { shell.toggleSidebar(from: .pointer) }),
+                ] {
+                    let film = try await Film.take(of: window, seconds: 0.7, move).coarse(5)
+                    #expect(film.pictures.count > 12)
+                    // With the sidebar the white margin beside a centered text glides past, which is no flash.
+                    if kind != "centered" || name == "panel" {
+                        #expect(film.flashes(tolerance: 0.25) == [], "\(kind), \(name)")
+                    }
+                    await window.rest()
+                }
+            }
+        }
+
+        /// Pressed again halfway, everything goes back from where it is.
+        @Test func `every movement can be turned around on its way`() async throws {
+            let others = [await page("bay"), await page("cove")]
+            await pageAndChat()
+            /// Where each surface is on the screen now.
+            func places() -> [ObjectIdentifier: CGRect] {
+                CATransaction.flush()
+                let shown = window.stage.subviews.filter { !$0.isHidden && $0.alphaValue > 0 }
+                return Dictionary(
+                    uniqueKeysWithValues: shown.compactMap { view in
+                        view.layer?.presentation().map { (ObjectIdentifier(view), $0.frame) }
+                    })
+            }
+            for move in Move.allCases {
+                let start = layout
+                move.there(shell, others)
+                try await Task.sleep(for: .milliseconds(80))
+                let before = places()
+                move.back(shell)
+                for (view, now) in places() {
+                    guard let old = before[view] else { continue }
+                    let jump = max(abs(now.midX - old.midX), abs(now.midY - old.midY))
+                    // Another tab is simply there, see below.
+                    #expect(jump < 60 || move == .newTab, "\(move): \(old) to \(now)")
+                }
+                await window.rest()
+                // Without the new page or the pages beside each other, another one can be in view.
+                #expect(layout == start || move == .split || move == .newTab, "\(move)")
+                func running() -> [String] {
+                    animations().filter { $1.repeatCount > 0 || $1.beginTime + $1.duration > CACurrentMediaTime() }.map(\.name)
+                }
+                try await until("nothing to move after \(move)", sees: running) { running().isEmpty }
+            }
+        }
+
         // MARK: Switching
 
         @Test(arguments: TabLayout.allCases) func `another tab is there at once`(_ layout: TabLayout) async throws {
@@ -68,10 +149,16 @@ extension AppTests {
             await window.rest()
             tabs["new"] = store.openNewTab(from: .keyboard)
             await window.rest()
+            let sleeper = await page("shoal")
+            tabs["asleep"] = sleeper
+            store.select(tabs["reef"]!, from: .keyboard)
+            await window.rest()
 
             for to in [
-                "reef", "bay", "cove", "split", "dune", "full", "reef", "new", "list", "cove", "full", "new", "dune", "bay",
+                "asleep", "full", "asleep", "reef", "bay", "cove", "split", "dune", "full", "reef", "new", "list", "cove", "full",
+                "new", "dune", "bay",
             ] {
+                if to == "asleep" { #expect(await store.sleep([sleeper]).count == 1) }
                 let before = self.layout.view == .page ? self.layout.page : .null
                 let film = try await Film.take(of: window, seconds: 0.25) { store.select(tabs[to]!, from: .pointer) }
                 // The mark in the list glides, and the old page stays until the new one is drawn.

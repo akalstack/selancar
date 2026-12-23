@@ -414,6 +414,37 @@ extension AppTests {
             #expect(try end() <= free - ChatStatus.line, "the newest words are above the input")
         }
 
+        @Test(arguments: Place.allCases, [NSAppearance.Name.aqua, .darkAqua])
+        func `nothing of the chat shows behind the input, below it or behind the line with the arrow`(
+            _ place: Place, _ look: NSAppearance.Name
+        ) async throws {
+            var chat = try await begin(place)
+            window.appearance = NSAppearance(named: look)
+            chat.apply(.text(String(repeating: "Paddle out along the channel and wait past the break. ", count: 400)), at: .now)
+            chat.finish(at: .now)
+            chats.put(chat)
+            await window.rest()
+            let lists = reading.texts.values.compactMap { $0.view?.enclosingScrollView }
+            let scroll = try #require(lists.first)
+            func picture(_ y: CGFloat) async throws -> Film {
+                scroll.contentView.scroll(to: CGPoint(x: 0, y: y))
+                scroll.reflectScrolledClipView(scroll.contentView)
+                await window.rest()
+                #expect(reading.hasMore)
+                return try #require(Film.now(of: window))
+            }
+            let one = try await picture(300), other = try await picture(309)
+            let input = stage.layout.input(height: shell.inputHeight)
+            func changed(_ part: CGRect) -> CGRect {
+                one.area(in: part) { Film.difference(one.pictures[0].squares[$0], other.pictures[0].squares[$0]) > 0.02 }.frame
+            }
+            let below = CGRect(
+                x: input.minX, y: input.minY - ChatStatus.line, width: input.width, height: stage.bounds.maxY - input.minY + 40)
+            #expect(changed(below) == .null)
+            #expect(
+                changed(CGRect(x: input.minX, y: input.minY - 200, width: input.width, height: 120)) != .null, "it does scroll")
+        }
+
         // MARK: Keeping up
 
         @Test func `after the arrow it keeps up by half a page, until the person scrolls`() async throws {
