@@ -54,7 +54,7 @@ What was built, what was chosen, and what was not tested. The plan is [section 2
 
 On 2026-12-23 the owner decided to bring everything to main first and to test afterwards. The last test runs were ended, and `make test-all` was not run on this code.
 
-**Passed before the merge with Stage 4D:** the rules (260), the AI core (180), the groups `movement` (18, with the answer that stays in place, at full width and in the panel, and the moving messages) and `ai` (23), and the contrast test with the tint of every profile color. After that merge everything was only compiled, with the tests, and linted.
+**Passed before the merges with Stage 4D, the new test setup and the typing work:** the rules (260), the AI core (180), the groups `movement` (18, with the answer that stays in place, at full width and in the panel, and the moving messages) and `ai` (23), and the contrast test with the tint of every profile color. After those merges everything was only compiled, with the tests, and linted.
 
 **Known to fail:**
 - `OpenTaskTests/the task lists a silent tab with the usual mark, which turns the sound on` ended the whole test process with signal 11, without a crash report. Most likely it is what the work on the test setup found: SwiftUI on macOS 27 can ask a text field for its own name without end while something comes in, see "Tests" in [DEFERRED](DEFERRED.md#tests). The test looked while the list opened. It now waits until nothing moves, **but was not run since**. If it still fails, a handler with a stack of its own (`sigaltstack`) shows the place
@@ -63,6 +63,7 @@ On 2026-12-23 the owner decided to bring everything to main first and to test af
 **Never run:**
 - `ProfileSwitchTests`: all 12, so nothing about switching profiles has passed a test, also not the 100 ms. It was only looked at and filmed, in WebKit
 - The two last tests of `OpenTaskTests` (sound), and "Open in Full and Show page lead back and forth" since its count was corrected
+- The input after the typing work, with messages that move out of it. `CalmAnswerTests` covers it
 - The cards of Stage 4D with the moving answer. `PersonTests` and `AccessibilityTests` read those cards
 - Moving a profile with Chromium pages to another window (`BrowserStore.attach`), and everything else here with Chromium
 

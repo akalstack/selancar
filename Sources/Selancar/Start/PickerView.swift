@@ -110,11 +110,13 @@ struct PickerSearch: View {
                 .focused($isFocused)
                 .autocorrectionDisabled()
                 .onSubmit {
-                    shell.pick(picker.selection)
+                    picker.search.whenReady { shell.pick(picker.selection) }
                     isFocused = true
                 }
                 .onKeyPress(keys: [.downArrow, .upArrow], phases: [.down, .repeat]) { press in
-                    picker.move(by: press.key == .downArrow ? 1 : -1)
+                    if Composing.isActive { return .ignored }
+                    let step = press.key == .downArrow ? 1 : -1
+                    picker.search.whenReady { picker.move(by: step) }
                     return .handled
                 }
                 .onExitCommand { shell.closePicker() }
@@ -196,7 +198,7 @@ private struct TabRows: View {
                         scroll.scrollTo(picker.rows[selection].id)
                     }
                 }
-                .onChange(of: picker.query) { if let first = picker.rows.first { scroll.scrollTo(first.id, anchor: .top) } }
+                .onChange(of: picker.rows.first?.id) { _, first in if let first { scroll.scrollTo(first, anchor: .top) } }
             }
         }
     }

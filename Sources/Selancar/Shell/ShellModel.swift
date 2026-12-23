@@ -71,6 +71,12 @@ final class ShellModel {
     /// Scrolls the tab list.
     let list = ListScroller()
     let bar = CommandBarModel()
+    /// The rows below the input of a new tab.
+    let startSearch = RowSearch([])
+    /// What rows are made of, until something in it changes.
+    @ObservationIgnored var rowsKnown: CommandBar.Sources?
+    /// Where Return goes from the new tab, for what shows it. It follows the text a frame later.
+    var inputKind: Destination.Kind?
     /// The list of tabs or of AIs beside the input.
     let picker = PickerModel()
     let tidy = Tidy()
@@ -87,7 +93,7 @@ final class ShellModel {
     /// Pages that come into view next glide to their places instead of being there at once.
     @ObservationIgnored var arrival: LayerSpring?
     @ObservationIgnored private var lastID: TabID?
-    @ObservationIgnored private var usage = Preferences.load("usage", CommandUsage())
+    @ObservationIgnored var usage = Preferences.load("usage", CommandUsage())
     /// AI, which all windows of the profile share.
     let profile: ProfileAI
     /// Nobody else has it: a private window, or a test.
@@ -308,6 +314,7 @@ final class ShellModel {
 
     /// Switching tabs is instant, also halfway through a movement. The keyboard goes where the person works next.
     private func tabCameIntoView() {
+        rowsKnown = nil
         if bar.isOpen { shutBar(from: .keyboard) }
         picker.close()
         if find.isOpen { closeFind(returnsKeyboard: false) }
@@ -381,7 +388,9 @@ final class ShellModel {
     /// AI was turned on or off, or one of its parts.
     func aiChanged() {
         stage?.arrange(motion.layerSpring(.slide))
-        bar.rowsAtRest = []
+        bar.rowsAtRest = [:]
+        rowsKnown = nil
+        lookAgain()
         didChangeAI()
     }
 
@@ -543,19 +552,13 @@ final class ShellModel {
         return InputModel.current(in: destinations(for: input.text), choice: isForAI ? .ask : input.choice)
     }
 
-    /// Open tabs and commands that match, below the input of a new tab.
-    var inputRows: [CommandBarItem] {
-        guard view == .start, !picker.isOpen, let input = tab?.input, !input.text.isEmpty, input.sharedTabs.isEmpty,
-            input.drafts.isEmpty
-        else {
-            return []
-        }
-        return items(for: input.text, mode: .address, destinations: []).prefix(4).map { $0 }
-    }
-
     func submitInput() {
         guard let tab else { return }
         if view == .start {
+            // Without a chosen row, Return is about the text alone and waits for nothing.
+            if tab.input.row != nil || startSearch.hasKeysWaiting, !startSearch.isReady {
+                return startSearch.whenReady { [unowned self] in submitInput() }
+            }
             let rows = inputRows
             if let row = tab.input.row, rows.indices.contains(row) { return run(rows[row].action, from: .keyboard) }
             if let destination = inputDestination { go(to: destination, from: .keyboard) }
@@ -627,16 +630,14 @@ final class ShellModel {
         let address = view == .page ? store.activePage?.url?.absoluteString ?? "" : ""
         withAnimation(origin == .keyboard ? nil : motion.move(.commandBar)) {
             bar.prepare(mode, text: mode == .address ? address : "")
+            bar.search.show(bar.rowsAtRest[mode] ?? [])
             bar.isOpen = true
         }
+        bar.edited = { [unowned self] in barEdited() }
+        rowsKnown = nil
+        lookForBar()
+        bar.show(barDestination?.kind)
         withAnimation(origin == .keyboard ? nil : motion.morph(.commandBar)) { bar.progress = 1 }
-    }
-
-    /// The first rows of the bar, made while nothing else happens.
-    func readyBar() {
-        bar.becameReady = { [weak self] in self?.readyBar() }
-        guard bar.isAtRest, view == .page else { return }
-        bar.rowsAtRest = barItems
     }
 
     func closeBar(from origin: ActionOrigin) {
@@ -646,37 +647,38 @@ final class ShellModel {
     }
 
     private func shutBar(from origin: ActionOrigin) {
+        bar.search.stop()
         withAnimation(origin == .keyboard ? nil : motion.move(.commandBar)) { bar.isOpen = false }
         withAnimation(origin == .keyboard ? nil : motion.morph(.commandBar)) { bar.progress = 0 }
         bar.rest()
     }
 
-    func items(for query: String, mode: CommandBarMode, destinations: [Destination]) -> [CommandBarItem] {
-        let order = Dictionary(uniqueKeysWithValues: store.recentIDs.enumerated().map { ($1, $0) })
-        let others = store.tabs.tabs.filter { $0.id != store.tabs.activeID && $0.url != nil }
-        var sources = CommandBar.Sources()
-        sources.tabs = others.sorted { order[$0.id, default: .max] < order[$1.id, default: .max] }
-        let library = space.library, found = library.matches
-        let isFound = found.query == query.trimmingCharacters(in: .whitespacesAndNewlines) || !query.isEmpty
-        sources.pages = ((isFound ? found.pages : []) + library.recent).filter { $0.url != store.activePage?.url }
-        sources.bookmarks = isFound ? found.bookmarks : []
-        sources.profiles = windows?.otherProfiles(than: space) ?? []
-        sources.commands = BrowserCommand.allCases.filter { $0 != .openCommands && $0.profileNumber == nil && isAvailable($0) }
-        sources.groups = store.tabs.groups.filter { $0.id != store.tabs.active?.groupID }
-        sources.settings = SettingsPlace.allCases.filter { $0 != .ai || !ai.features.isAllOff }
-        sources.chats = chats?.recentChats.filter { $0.id != chat?.id }.map { ($0.id, $0.title) } ?? []
-        sources.skills = offeredSkills
-        sources.offersRoutines = hasRoutines
-        sources.shortcuts = look.shortcuts
-        sources.usage = usage
-        return CommandBar.items(query: query, mode: mode, destinations: destinations, from: sources)
+    /// The text of the bar is another one.
+    private func barEdited() {
+        bar.show(barDestination?.kind)
+        lookForBar()
     }
 
-    var barItems: [CommandBarItem] { items(for: bar.query, mode: bar.mode, destinations: barDestinations) }
-    var barDestinations: [Destination] { destinations(for: bar.query) }
+    /// Arrow keys are about the rows for what is typed now. Tab is not, but it keeps its place among them.
+    func pressInBar(_ key: KeyEquivalent) {
+        if key == .tab, !bar.search.hasKeysWaiting { return bar.cycle(destinations(for: bar.text)) }
+        bar.search.whenReady { [weak self] in
+            guard let self else { return }
+            switch key {
+            case .tab: bar.cycle(destinations(for: bar.text))
+            case .upArrow: bar.moveSelection(by: -1, count: barItems.count)
+            default: bar.moveSelection(by: 1, count: barItems.count)
+            }
+        }
+    }
+
     var barDestination: Destination? { InputModel.current(in: destinations(for: bar.text), choice: bar.choice) }
 
     func submitBar(from origin: ActionOrigin) {
+        // Without a chosen row, Return is about the text alone and waits for nothing.
+        if bar.selection != nil || bar.search.hasKeysWaiting, !bar.search.isReady {
+            return bar.search.whenReady { [weak self] in self?.submitBar(from: origin) }
+        }
         let items = barItems
         if let index = bar.selection, items.indices.contains(index) {
             run(items[index].action, from: origin)
@@ -992,8 +994,14 @@ final class CommandBarModel {
     /// While it rests, the stage shows the address itself.
     @ObservationIgnored var restChanged: (Bool) -> Void = { _ in }
     /// Built and out of sight while it rests, so opening only has to change what is different.
-    fileprivate(set) var rowsAtRest: [CommandBarItem] = []
-    @ObservationIgnored fileprivate var becameReady: () -> Void = {}
+    @ObservationIgnored var rowsAtRest: [CommandBarMode: [CommandBarItem]] = [:]
+    let search = ShellModel.RowSearch([])
+    /// Where Return goes, for what shows it.
+    private(set) var kind: Destination.Kind?
+    /// The person changed the text.
+    @ObservationIgnored fileprivate var edited: () -> Void = {}
+    @ObservationIgnored private var isPreparing = false
+    @ObservationIgnored var becameReady: () -> Void = {}
     /// A list that opens under a pointer at rest was not pointed at.
     @ObservationIgnored private(set) var pointerAtOpening = CGPoint.zero
     @ObservationIgnored private var closings = 0
@@ -1004,14 +1012,18 @@ final class CommandBarModel {
     private(set) var choice: Destination.Kind?
     var text = "" {
         didSet {
-            guard text != oldValue else { return }
-            isEdited = true
-            selection = mode == .commands ? 0 : nil
-            if text.isEmpty { choice = nil }
+            guard text != oldValue, !isPreparing else { return }
+            if !isEdited { isEdited = true }
+            let first = mode == .commands ? 0 : nil
+            if selection != first { selection = first }
+            if text.isEmpty, choice != nil { choice = nil }
+            edited()
         }
     }
 
     var query: String { isEdited ? text : "" }
+
+    fileprivate func show(_ next: Destination.Kind?) { if kind != next { kind = next } }
 
     fileprivate func rest() {
         closings += 1
@@ -1019,6 +1031,7 @@ final class CommandBarModel {
             try? await Task.sleep(for: .milliseconds(700))
             guard !isOpen, closings == self.closings else { return }
             prepare(.address, text: "")
+            search.show(rowsAtRest[.address] ?? [])
             isAtRest = true
             becameReady()
         }
@@ -1028,7 +1041,9 @@ final class CommandBarModel {
         isAtRest = false
         pointerAtOpening = NSEvent.mouseLocation
         self.mode = mode
+        isPreparing = true
         self.text = text
+        isPreparing = false
         isEdited = false
         selection = mode == .commands ? 0 : nil
         choice = nil
@@ -1038,6 +1053,7 @@ final class CommandBarModel {
         guard let current = InputModel.current(in: destinations, choice: choice), let index = destinations.firstIndex(of: current)
         else { return }
         choice = destinations[(index + 1) % destinations.count].kind
+        show(choice)
         selection = nil
     }
 

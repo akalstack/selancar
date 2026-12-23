@@ -70,8 +70,12 @@ extension TabList {
     public var units: [[BrowserTab]] {
         var units: [[BrowserTab]] = []
         var seen: Set<TabID> = []
+        let all = all, splits = splitPanes
         for tab in all where !seen.contains(tab.id) {
-            let ids = split(of: tab.id)?.panes ?? [tab.id]
+            guard let ids = splits[tab.id] else {
+                units.append([tab])
+                continue
+            }
             seen.formUnion(ids)
             units.append(all.filter { ids.contains($0.id) })
         }

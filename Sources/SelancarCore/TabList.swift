@@ -520,6 +520,18 @@ public struct TabList: Equatable, Sendable {
     // MARK: Split view
 
     /// The split view this tab is in.
+    /// The pages of every split view, by each of its tabs. For all tabs at once: `split(of:)` goes through the whole list.
+    var splitPanes: [TabID: [TabID]] {
+        var found: [TabID: [TabID]] = [:]
+        func add(_ units: [TabTree.Unit]) {
+            for unit in units { if let panes = unit.split?.panes { for id in unit.ids { found[id] = panes } } }
+        }
+        add(tree.pinned)
+        for item in tree.items { add(item.units) }
+        add(tree.aside)
+        return found
+    }
+
     public func split(of id: TabID?) -> SplitLayout? { id.flatMap { tree.unit(of: $0)?.split } }
 
     /// Puts tabs side by side where the first of them is. They must be two to four.

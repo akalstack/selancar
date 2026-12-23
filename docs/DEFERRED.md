@@ -78,6 +78,15 @@ What was built and tried is in [the findings](stage-3-findings.md), and the step
 - [x] Remove the pretend keychain when the app with Chromium is signed. Done on 2026-12-23. Only tests still use it
 - [ ] Decide who watches Chromium's security releases, and a machine that can build them within 72 hours
 
+## Stage 4O
+Tests and measurements were stopped by the owner on 2026-12-23, to run once everything is on main. What was run before and what was not is in [the findings](stage-4o-findings.md#not-tested-and-not-measured).
+
+- [ ] Run the tests of the typing work, first `make test ONLY=InputBoxTests`, `ONLY=TypingTests` and `ONLY=SkillTests`, then `make test-all`
+- [ ] Measure again on a calm Mac with `make typing`, `ARGS=--much` and `ARGS="--much --busy"`, in the release build and in `make dev`. Movements too, with `make bench`
+- [ ] Type a Japanese or Chinese word, dictate, and listen with VoiceOver, in the address bar, a new tab and a chat. Only composing was tested, by a program
+- [ ] The search in the password settings still filters while the list is drawn. It is fast with a few hundred passwords and was not measured with thousands
+- [ ] The Library builds up to 200 rows after a letter, and the list of tasks sorts all chats twice for each. Look here first if the search in bookmarks, history or tasks is late on a busy Mac
+
 ## Stage 4: smoothness, accessibility, battery
 What was changed and measured is in [the findings](stage-4-findings.md).
 

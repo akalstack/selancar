@@ -177,7 +177,8 @@ struct TaskList: View {
                 }
                 .padding(.horizontal, 6)
                 .padding(.bottom, shell.view == .page ? shell.inputHeight + 24 : 10)
-                .animation(motion.move(.entry), value: board.items.map(\.id))
+                // While somebody types, what is found is there at once, as in every other list.
+                .animation(search.query.isEmpty ? motion.move(.entry) : nil, value: board.items.map(\.id))
             }
             .onChange(of: search.selection) { if let id = search.selection { scroll.scrollTo(id) } }
         }

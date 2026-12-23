@@ -6,6 +6,7 @@ import SwiftUI
 /// same text the whole way.
 final class InputBarView: SurfaceView {
     let text = InputTextView.make()
+    private let box: InputScrollView
     private let shell: ShellModel
     private let leading: HostView<AnyView>
     private let trailing: HostView<AnyView>
@@ -18,9 +19,9 @@ final class InputBarView: SurfaceView {
     private var isFocused = false { didSet { tellEnergy() } }
     private var model: InputModel?
     private var layout: ShellLayout?
-    private var textHeight: CGFloat = 18
+    /// Of all the text, also what does not fit.
+    private var fullHeight: CGFloat = InputTextView.lineHeight
 
-    private static let mostText: CGFloat = 20 * 7
     private static let trailingWidth: CGFloat = 150
     private static let textLeft: CGFloat = 17
     /// The buttons sit in the corners of the input. Without AI there is one line, and the button fills more of it.
@@ -32,6 +33,7 @@ final class InputBarView: SurfaceView {
 
     init(shell: ShellModel) {
         self.shell = shell
+        box = InputScrollView(text)
         func host(_ view: some View) -> HostView<AnyView> { .of(view, shell.motion, isCalm: true) }
         leading = host(InputPills(shell: shell))
         trailing = host(InputActions(shell: shell))
@@ -40,17 +42,22 @@ final class InputBarView: SurfaceView {
         drop = host(DropHint(model: dropModel))
         super.init(fill: Theme.input, border: Theme.hairline, radius: Theme.inputRadius)
         for view in [rows, cards, leading, trailing] { addSubview(view) }
-        addSubview(text)
+        addSubview(box)
         addSubview(drop)
         drop.alphaValue = 0
         text.changed = { [unowned self] in
+            isTyping = true
             model?.text = text.string
+            isTyping = false
+            shell.lookForStart()
             measure()
             tellEnergy()
+            followTyping()
         }
         text.cursorMoved = { [unowned self] in shell.mention(mention) }
         text.focusChanged = { [unowned self] in isFocused = $0 }
         text.command = { [unowned self] in handle($0) }
+        text.sendWhenDone = { [unowned self] in sendWhenDone() }
         // Files, pictures and long texts become cards.
         text.takesFiles = { [unowned shell] in shell.center != nil && shell.ai.isOn(.chat) }
         text.tookFiles = { [unowned shell] in shell.add($0) }
@@ -77,6 +84,7 @@ final class InputBarView: SurfaceView {
     /// The text view is where text is typed. The model follows it, and only a change from elsewhere, such as
     /// sending or another tab, is written back.
     private func observe() {
+        isObserving = true
         withObservationTracking {
             takeOver()
             describe()
@@ -86,10 +94,31 @@ final class InputBarView: SurfaceView {
             hasCards =
                 shell.ai.isOn(.chat) && (!shell.sharedTabs.isEmpty || input?.drafts.isEmpty == false || input?.skill != nil)
         } onChange: { [weak self] in
-            Task { @MainActor in
-                self?.observe()
-                self?.place(with: nil)
+            // It says so on the thread that changes something, and that is the main thread.
+            MainActor.assumeIsolated {
+                self?.isObserving = false
+                guard self?.isTyping == false else { return }
+                Task {
+                    self?.observe()
+                    self?.shell.lookForStart()
+                    self?.place(with: nil)
+                }
             }
+        }
+    }
+
+    /// The letter comes from here, so nothing has to be written back, and what depends on it follows a frame later.
+    private var isTyping = false
+    private var isObserving = false
+    private var isFollowing = false
+
+    private func followTyping() {
+        guard !isFollowing else { return }
+        isFollowing = true
+        Task {
+            await Frame.isOnScreen()
+            isFollowing = false
+            if !isObserving { observe() }
         }
     }
 
@@ -105,6 +134,7 @@ final class InputBarView: SurfaceView {
         if text.string != wanted, !text.hasMarkedText() {
             text.string = wanted
             measure()
+            text.showCursor()
             tellEnergy()
         }
     }
@@ -117,8 +147,9 @@ final class InputBarView: SurfaceView {
                 ? "Give AI a new task" : shell.chat == nil ? "Ask about this page" : "Reply")
             : shell.ai.isOn(.chat) ? "Search, open a site or ask" : "Search or open a site"
         text.setAccessibilityLabel(asks ? "Message to AI" : text.placeholder)
-        let destination = asks ? nil : shell.inputDestination
-        let help = destination.map { "Return: \($0.kind.title). Tab changes it." } ?? ""
+        let kind = asks ? nil : shell.inputDestination?.kind
+        if shell.inputKind != kind { shell.inputKind = kind }
+        let help = kind.map { "Return: \($0.title). Tab changes it." } ?? ""
         text.setAccessibilityHelp(help)
         // In a chat this is an AI item like any other.
         setAccessibilityIdentifier(asks ? AIMark.prefix + "input" : "input.surface")
@@ -146,7 +177,7 @@ final class InputBarView: SurfaceView {
     /// Nothing covers the words, and all of them are in view.
     func isShowing(_ words: String) -> Bool {
         !isHidden && text.alphaValue == 1 && text.string.trimmingCharacters(in: .whitespacesAndNewlines) == words
-            && text.textHeight <= Self.mostText
+            && text.textHeight <= textHeight
     }
 
     func empty() {
@@ -177,15 +208,31 @@ final class InputBarView: SurfaceView {
         return true
     }
 
+    private static let forLists: Set<Selector> = [
+        #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertTab(_:)), #selector(NSResponder.moveDown(_:)),
+        #selector(NSResponder.moveUp(_:)), #selector(NSResponder.cancelOperation(_:)),
+    ]
+
     private func handle(_ selector: Selector) -> Bool {
+        if shell.picker.isOpen || shell.picker.search.hasKeysWaiting || !shell.picker.search.isReady,
+            Self.forLists.contains(selector), !shell.picker.search.isReady
+        {
+            // The list is about to be there, or to go. Then it is known who the key is for.
+            shell.picker.search.whenReady { [weak self] in _ = self?.handle(selector) }
+            return true
+        }
         if shell.picker.isOpen, handleForPicker(selector) { return true }
+        let isUp = selector == #selector(NSResponder.moveUp(_:))
+        if isUp || selector == #selector(NSResponder.moveDown(_:)), !shell.startSearch.isReady {
+            shell.startSearch.whenReady { [weak self] in
+                guard let self else { return }
+                model?.moveRow(by: isUp ? -1 : 1, count: shell.inputRows.count)
+            }
+            return true
+        }
         let count = shell.inputRows.count
         switch selector {
         case #selector(NSResponder.insertNewline(_:)): shell.submitInput()
-        // Option-Return.
-        case #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:))
-        where shell.view != .start && shell.chat?.isRunning == true:
-            shell.ask(text.string, waits: true)
         case #selector(NSResponder.cancelOperation(_:)): shell.escapeInput()
         case #selector(NSResponder.insertTab(_:)) where shell.view == .start && !text.string.isEmpty:
             model?.cycle(shell.destinations(for: text.string))
@@ -200,13 +247,27 @@ final class InputBarView: SurfaceView {
         return true
     }
 
+    private func sendWhenDone() {
+        if shell.view != .start, shell.chat?.isRunning == true {
+            shell.ask(text.string, waits: true)
+        } else {
+            shell.submitInput()
+        }
+    }
+
     // MARK: Layout
 
+    /// About eight lines, and the whole input never takes more than a third of the window. Two lines always fit.
+    private var textHeight: CGFloat {
+        let line = InputTextView.lineHeight
+        let room = (layout?.window.height ?? 0) / 3 - (inputHeight(ofText: line))
+        return min(fullHeight, line * 8, max(line * 2, room + line).rounded(.down))
+    }
+
     private func measure() {
-        let height = min(text.textHeight, Self.mostText)
-        guard height != textHeight else { return }
-        textHeight = height
-        tellHeight()
+        let old = textHeight
+        fullHeight = text.textHeight
+        if textHeight != old { tellHeight() }
     }
 
     private func tellHeight() {
@@ -221,9 +282,11 @@ final class InputBarView: SurfaceView {
 
     private var cardsHeight: CGFloat { hasCards ? SharedTabs.height + 8 : 0 }
 
-    private var inputHeight: CGFloat {
+    private var inputHeight: CGFloat { inputHeight(ofText: textHeight) }
+
+    private func inputHeight(ofText height: CGFloat) -> CGFloat {
         let line = hasAI ? ShellLayout.inputHeight : ShellLayout.plainInputHeight
-        return line + max(0, textHeight - InputTextView.lineHeight) + cardsHeight
+        return line + max(0, height - InputTextView.lineHeight) + cardsHeight
     }
 
     func arrange(_ layout: ShellLayout, with spring: LayerSpring?, fades: Bool) {
@@ -239,6 +302,12 @@ final class InputBarView: SurfaceView {
 
     private func place(with spring: LayerSpring?, moves: Bool = false) {
         guard let layout else { return }
+        let width = layout.input().width, room = max(40, width - Self.textLeft - (hasAI ? 14 : Self.trailingWidth))
+        let boxWidth = room + InputTextView.side * 2
+        if box.frame.width != boxWidth {
+            box.setFrameSize(CGSize(width: boxWidth, height: box.frame.height))
+            fullHeight = text.textHeight
+        }
         if shell.inputHeight != inputHeight { shell.inputHeight = inputHeight }
         let rowCount = shell.inputRows.count
         let extra = rowCount == 0 ? 0 : CGFloat(rowCount) * InputRows.rowHeight + InputRows.padding
@@ -252,10 +321,14 @@ final class InputBarView: SurfaceView {
         // With AI the text has a line of its own above the buttons, without it they share one.
         let button = Self.button(hasAI: hasAI)
         let row = CGRect(x: 0, y: inputHeight - button.height - button.gap, width: target.width, height: button.height)
-        let textFrame = CGRect(
-            x: Self.textLeft, y: hasAI ? 16 + cardsHeight : (inputHeight - textHeight) / 2,
-            width: max(40, target.width - Self.textLeft - (hasAI ? 14 : Self.trailingWidth)), height: textHeight)
-        if text.frame != textFrame { text.frame = textFrame }
+        let boxFrame = CGRect(
+            x: Self.textLeft - InputTextView.side, y: hasAI ? 16 + cardsHeight : (inputHeight - textHeight) / 2,
+            width: boxWidth, height: textHeight)
+        if box.frame != boxFrame {
+            let isOther = box.frame.size != boxFrame.size
+            box.frame = boxFrame
+            if isOther { text.showCursor() }
+        }
         cards.isHidden = !hasCards
         cards.fill(CGRect(x: 10, y: 10, width: max(0, target.width - 20), height: SharedTabs.height))
         leading.isHidden = !hasAI
@@ -278,7 +351,7 @@ final class InputBarView: SurfaceView {
         if let next { dropModel.drop = next }
         let isAimedAt = next != nil
         drop.fade(to: isAimedAt ? 1 : 0, over: MotionToken.fade)
-        for view in [text, leading, trailing, cards, rows] { view.fade(to: isAimedAt ? 0 : 1, over: MotionToken.fade) }
+        for view in [box, leading, trailing, cards, rows] { view.fade(to: isAimedAt ? 0 : 1, over: MotionToken.fade) }
         if isAimedAt { energyChanged(1) } else { tellEnergy() }
     }
     /// For tests.
@@ -286,7 +359,7 @@ final class InputBarView: SurfaceView {
 
     override func mouseDown(with event: NSEvent) { window?.makeFirstResponder(text) }
     override func resetCursorRects() {
-        addCursorRect(CGRect(x: 0, y: 0, width: bounds.width, height: text.frame.maxY), cursor: .iBeam)
+        addCursorRect(CGRect(x: 0, y: 0, width: bounds.width, height: box.frame.maxY), cursor: .iBeam)
     }
 }
 
@@ -569,8 +642,8 @@ private struct InputActions: View {
         HStack(spacing: 8) {
             Spacer(minLength: 0)
             if shell.view == .start {
-                if let destination = shell.inputDestination {
-                    DestinationPill(kind: destination.kind, height: button.height, radius: button.radius) { shell.submitInput() }
+                if let kind = shell.inputKind {
+                    DestinationPill(kind: kind, height: button.height, radius: button.radius) { shell.submitInput() }
                 } else {
                     // Nothing to send yet, so it stays quiet.
                     Text((shell.ai.isOn(.chat) ? Destination.Kind.ask : .search).title)
@@ -623,7 +696,7 @@ private struct SendButton: View {
 
     var body: some View {
         let _ = WorkCount.built("SendButton")
-        let hasText = !(shell.input?.text.isEmpty ?? true)
+        let hasText = !(shell.input?.isEmpty ?? true)
         // A new question interrupts the answer, so with text in the input it sends.
         let stops = shell.chat?.isRunning == true && !hasText
         let isActive = hasText || stops
@@ -664,6 +737,7 @@ private struct InputRows: View {
                     shell: shell, item: item, isSelected: index == selected,
                     radius: Corner.radius(in: Theme.inputRadius, gap: Self.padding)
                 ) { shell.run(item.action, from: .pointer) }
+                .equatable()
                 .frame(height: Self.rowHeight)
             }
         }

@@ -36,7 +36,7 @@ enum LaunchOptions {
     }
 
     private static var isMeasuring: Bool {
-        ["--bench", "--steps", "--check-engine", "--watch-memory-saver", "--time-start"].contains(where: has)
+        ["--bench", "--type-bench", "--steps", "--check-engine", "--watch-memory-saver", "--time-start"].contains(where: has)
     }
 
     static var skipsSetup: Bool { isMeasuring && !has("--setup") }
@@ -55,7 +55,7 @@ enum LaunchOptions {
             if let dataFolder { (home.folder, home.isTemporary) = (dataFolder.appending(path: "AI"), false) }
             return home
         }
-        if has("--demo") || has("--bench") { return nil }
+        if has("--demo") || has("--bench") || has("--type-bench") { return nil }
         // An update starts the app without options, so the test build of scripts/try-update.sh carries this one with it.
         if AppFolders.isTestBuild, let api = Bundle.main.object(forInfoDictionaryKey: "SelancarTestAI") as? String {
             var home = AICenter.Home.temporary(api: api)

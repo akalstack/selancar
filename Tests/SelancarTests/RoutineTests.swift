@@ -241,13 +241,16 @@ extension AppTests {
             #expect(!shell.hasRoutines && !shell.isAvailable(.showRoutines) && !shell.isAvailable(.newRoutine))
             shell.openBar(.address, from: .keyboard)
             shell.bar.text = "every day at 9 read example.com"
+            try await until("the rows") { shell.bar.search.isReady }
             #expect(!shell.barItems.contains { if case .makeRoutine = $0.action { true } else { false } })
             await #expect(throws: BrowserError.self) { try await shell.center!.hands.look(at: ai.pages.absoluteString) }
             try await until("the core knows") { (try? await shell.center?.shared.core?.settings().routinesOn) == false }
             routines.start(id)
             try await until("it says why") { routines.problem?.text.contains("Settings") == true }
             shell.ai.set(.routines, true)
-            #expect(shell.barItems.first?.action == .makeRoutine("every day at 9 read example.com"))
+            try await until("the routine is offered again") {
+                shell.barItems.first?.action == .makeRoutine("every day at 9 read example.com")
+            }
             shell.closeBar(from: .keyboard)
             #expect(routines[id]?.routine.on == true, "it is kept as it was")
             await finish()

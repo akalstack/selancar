@@ -301,7 +301,9 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
     /// Browser shortcuts come before the page, so a site cannot take them.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if handleShortcut(event) { return true }
-        if NSApp.mainMenu?.performKeyEquivalent(with: event) == true { return true }
+        // The menu bar asks about every command it has. A plain letter, which a page hands on too, is none of them.
+        let isPlain = event.modifierFlags.isDisjoint(with: [.command, .control, .function])
+        if !isPlain, NSApp.mainMenu?.performKeyEquivalent(with: event) == true { return true }
         return super.performKeyEquivalent(with: event)
     }
 }

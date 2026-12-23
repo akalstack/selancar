@@ -21,6 +21,7 @@ public struct SkillItem: Identifiable, Hashable, Sendable {
         let fitting = all.filter { $0.fits(url) }
         let query = query.trimmingCharacters(in: .whitespaces)
         guard !query.isEmpty else { return fitting.filter { !$0.sites.isEmpty } + fitting.filter(\.sites.isEmpty) }
+        SearchCount.began("skills")
         return fitting.enumerated()
             .compactMap { index, skill -> (Int, Int, SkillItem)? in
                 [skill.title, skill.name].compactMap { CommandBar.score($0, query) }.max().map { (index, $0, skill) }

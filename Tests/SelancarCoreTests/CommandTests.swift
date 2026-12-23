@@ -53,6 +53,14 @@ struct CommandSearchTests {
         #expect(CommandBar.items(query: "", mode: .commands, destinations: [], from: sources).first?.detail == "⌃⌘5")
     }
 
+    @Test(arguments: [3, 40, 2000]) func `a bookmark that is in two folders is found once, however many there are`(count: Int) {
+        let pages = (0..<count).map { Bookmark("Wave \($0)", url: URL(string: "https://wave.example/\($0)")!) }
+        let copies = pages.map { Bookmark($0.title, url: $0.url!) }
+        let all = Bookmarks([Bookmark(folder: "One", pages), Bookmark(folder: "Two", copies)]).found
+        let found = CommandBar.bookmarks(for: "wave", in: all)
+        #expect(found.map(\.bookmark.url) == pages.prefix(10).map(\.url))
+    }
+
     @Test func `typos`() {
         #expect(CommandBar.typos("reload", "reload") == 0 && CommandBar.typos("relaod", "reload") == 1)
         #expect(CommandBar.typos("abc", "") == 3 && CommandBar.typos("kitten", "sitting") == 3)

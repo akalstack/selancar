@@ -254,8 +254,7 @@ struct ProfileSettings: View {
                     }
                     .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
                     .accessibilityLabel("Color of \(profile.displayName)")
-                    TextField("Name", text: Binding(get: { profile.name }, set: { name in change(profile) { $0.name = name } }))
-                        .labelsHidden().multilineTextAlignment(.leading)
+                    ProfileName(name: profile.name) { name in change(profile) { $0.name = name } }
                     Button("Open") { center.show(profile.id) }.accessibilityLabel("Open \(profile.displayName)")
                     if center.hasSeveralProfiles {
                         Button("Delete…") { removed = profile }.accessibilityLabel("Delete \(profile.displayName)")
@@ -306,4 +305,25 @@ struct ProfileSettings: View {
         body(&profile)
         center.update(profile)
     }
+}
+
+/// The name of a profile stands in every window and in a file, so it is changed after typing and not with every letter.
+private struct ProfileName: View {
+    let name: String
+    let change: (String) -> Void
+    @State private var text = ""
+
+    var body: some View {
+        TextField("Name", text: $text)
+            .labelsHidden().multilineTextAlignment(.leading)
+            .onChange(of: name, initial: true) { _, name in if text != name { text = name } }
+            .task(id: text) {
+                try? await Task.sleep(for: .milliseconds(300))
+                if !Task.isCancelled { save() }
+            }
+            .onSubmit(save)
+            .onDisappear(perform: save)
+    }
+
+    private func save() { if text != name { change(text) } }
 }

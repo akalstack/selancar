@@ -105,7 +105,12 @@ public enum EnterRouting {
         "i", "i'm", "i've", "my", "me", "we", "our", "saya", "aku", "gue", "gw", "kami", "kita",
     ]
 
+    private static let longText = 2000
+
     static func isForAI(_ text: String) -> Bool {
+        // This runs with every letter. The first lines of a long text say enough.
+        let isLong = text.utf8.count > longText
+        if isLong, isForAI(String(text.prefix(longText / 4))) { return true }
         let lowered = text.lowercased().replacingOccurrences(of: "’", with: "'")
         guard !usesSearchSyntax(lowered) else { return false }
         let endsAsQuestion = lowered.hasSuffix("?")

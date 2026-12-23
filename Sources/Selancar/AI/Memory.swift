@@ -198,7 +198,8 @@ struct MemoryPage: View {
     @ViewBuilder private func row(_ text: String) -> some View {
         if edited == text {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                TextField("Memory", text: $words, axis: .vertical).textFieldStyle(.plain).font(.system(size: 13)).lineLimit(1...6)
+                TextField("Memory", text: $words, axis: .vertical).makesNewLines().textFieldStyle(.plain).font(.system(size: 13))
+                    .lineLimit(1...6)
                     .focused($isEditing).onSubmit(save).onExitCommand { edited = nil }
                 Button("Cancel") { edited = nil }
                 Button("Save", action: save).disabled(words.trimmed.isEmpty)

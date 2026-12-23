@@ -19,6 +19,15 @@ Stage 4D: skills, the Gallery, and more tools for AI and people.
 - Routines can run once, also only to remind you, and AI can tell you when a long task is done
 - Notifications no longer show the words of a question
 
+Stage 4O: typing.
+
+- Letters no longer wait for suggestions. The address bar, the command bar, a new tab, the tab and skill lists and the Library search beside what you type, and older rows stay until there are new ones
+- Return, Tab and the arrow keys are always about what you typed last, also when you are faster than the list
+- Typing in the address bar no longer ends the app when many bookmarks fit
+- Long text stays in the box of the input. It grows to about eight lines and at most a third of the window, then scrolls inside, and the line you type in is always in view
+- Shift-Return and Option-Return always make a new line, also where a question is edited. Command-Return now does what Option-Return did: the message goes when AI is done
+- Return finishes a word of a Japanese or Chinese keyboard and does not send half of it
+
 Stage 4H: your pages on the left, AI on the right.
 
 - The AI button at the top right says what your tasks do: how many work, that one **Needs you**, or a small dot for one that ended
@@ -139,7 +148,7 @@ Stage 2A: chat with a real AI.
 - AI starts with the first question. Chats are kept on this Mac, and keys in the Keychain
 - The page beside the chat and other tabs can be shared, or left out. Files, pictures and long texts are added by dragging, pasting or with the + button
 - Explain, rewrite or ask about selected text. Only the selection goes to AI
-- A question can be edited, asked again, or given to another AI. Messages sent while AI works are read at its next step, or with Option-Return when it is done
+- A question can be edited, asked again, or given to another AI. Messages sent while AI works are read at its next step, or with Command-Return when it is done
 - Settings: add a model and test it, a default AI and permission for new chats, sites that are always allowed, and deleting all chats
 
 Stage 1A: tabs and layout.

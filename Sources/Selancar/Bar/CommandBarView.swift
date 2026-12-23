@@ -45,7 +45,7 @@ struct CommandBarView: View {
     }
 
     private func surface(_ layout: ShellLayout) -> some View {
-        let items = bar.isAtRest ? bar.rowsAtRest : shell.barItems
+        let items = shell.barItems
         let open = Self.openFrame(in: layout, mode: bar.mode, rows: items.count)
         return MorphSurface(
             progress: bar.progress, closed: layout.addressBar, open: open,
@@ -133,22 +133,18 @@ struct CommandBarView: View {
                     .focused($isFocused)
                     .autocorrectionDisabled()
                     .onSubmit { shell.submitBar(from: .keyboard) }
-                    .onChange(of: bar.query) { shell.space.library.look(for: bar.query) }
-                    .onKeyPress(.downArrow) {
-                        bar.moveSelection(by: 1, count: items.count); return .handled
-                    }
-                    .onKeyPress(.upArrow) {
-                        bar.moveSelection(by: -1, count: items.count); return .handled
-                    }
-                    .onKeyPress(.tab) {
-                        bar.cycle(shell.destinations(for: bar.text)); return .handled
+                    .onKeyPress(keys: [.downArrow, .upArrow, .tab], phases: [.down, .repeat]) { press in
+                        // An input method uses them to choose a word.
+                        if Composing.isActive { return .ignored }
+                        shell.pressInBar(press.key)
+                        return .handled
                     }
                     .onExitCommand { shell.closeBar(from: .keyboard) }
                     .accessibilityLabel(isAddress ? "Address and search" : "Commands")
-                    .accessibilityHint(shell.barDestination.map { "Return: \($0.kind.title). Tab changes it." } ?? "")
-                if bar.isEdited, bar.selection == nil, let destination = shell.barDestination {
+                    .accessibilityHint(bar.kind.map { "Return: \($0.title). Tab changes it." } ?? "")
+                if bar.isEdited, bar.selection == nil, let kind = bar.kind {
                     DestinationPill(
-                        kind: destination.kind, height: button, radius: Corner.radius(in: radius, gap: buttonGap)
+                        kind: kind, height: button, radius: Corner.radius(in: radius, gap: buttonGap)
                     ) { shell.submitBar(from: .pointer) }
                 }
             }
@@ -162,6 +158,7 @@ struct CommandBarView: View {
                 ) {
                     shell.run(item.action, from: .pointer)
                 }
+                .equatable()
                 .frame(height: Self.rowHeight)
             }
             // Results change with every letter, so they switch at once. Only the surface resizes.
@@ -172,20 +169,20 @@ struct CommandBarView: View {
 
     @ViewBuilder
     private func rows(_ items: [CommandBarItem], @ViewBuilder row: @escaping (Int, CommandBarItem) -> some View) -> some View {
-        let list = VStack(spacing: 0) { ForEach(Array(items.enumerated()), id: \.element.id) { index, item in row(index, item) } }
-            .padding(Self.padding)
+        let list = ForEach(Array(items.enumerated()), id: \.element.id) { index, item in row(index, item) }
         if items.count > CommandBar.visible {
             ScrollViewReader { scroll in
-                ScrollView { list }
+                // Only the rows in view are built.
+                ScrollView { LazyVStack(spacing: 0) { list }.padding(Self.padding) }
                     .scrollIndicators(.never)
                     .frame(height: (CGFloat(CommandBar.visible) + 0.5) * Self.rowHeight + Self.padding * 2)
                     .onChange(of: bar.selection) { _, index in
                         if let index, items.indices.contains(index) { scroll.scrollTo(items[index].id) }
                     }
-                    .onChange(of: bar.text) { if let first = items.first { scroll.scrollTo(first.id, anchor: .top) } }
+                    .onChange(of: items.first?.id) { _, first in if let first { scroll.scrollTo(first, anchor: .top) } }
             }
         } else {
-            list
+            VStack(spacing: 0) { list }.padding(Self.padding)
         }
     }
 
@@ -201,7 +198,12 @@ private struct StillStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { configuration.label }
 }
 
-struct CommandBarRow: View {
+struct CommandBarRow: View, Equatable {
+    /// What a click does follows from the item.
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.item == b.item && a.isSelected == b.isSelected && a.radius == b.radius
+    }
+
     let shell: ShellModel
     let item: CommandBarItem
     let isSelected: Bool

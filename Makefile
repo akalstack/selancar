@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help core core-check dev build test test-all check lint format bench memory idle try-update release demo clean
+.PHONY: help core core-check dev build test test-all check lint format bench typing memory idle try-update release demo clean
 
 TESTS := python3 -B scripts/testing/run.py
 
@@ -36,6 +36,9 @@ format: ## Fix the code style
 
 bench: build ## Play every movement and measure the frame timing
 	@$(TESTS) --screen scripts/bench.sh full release --metronome
+
+typing: build ## Type in every input with much made-up data and measure each letter. More: ARGS=--busy
+	@$(TESTS) --screen scripts/typing.sh typing --much $(ARGS)
 
 memory: ## Measure how much memory 100 sleeping tabs give back. Needs build/Selancar.app
 	@$(TESTS) --screen sh scripts/memory.sh
