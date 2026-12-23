@@ -56,6 +56,18 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 - The choice is made on the Mac with simple rules. Nothing is sent to AI while typing.
 - With AI chat turned off, Ask AI is gone and only Open and Search remain.
 
+### Search engine
+Decided on 2026-12-23. The person chooses it during setup, and nothing is chosen for them.
+
+- **Choices:** Google, DuckDuckGo, Bing, Brave Search, Ecosia and Startpage, each with its icon and one plain line about it. In a new order for each person, and no engine pays for a place.
+- **Another one** can be added in Settings with a name and its search address.
+- **One choice for everything:** the command bar, the new tab, search for selected text, and searches by AI.
+- **For each profile.** A new profile starts with the choice of the first one. A private window uses the one of its profile.
+- **Changing it** works at once, in Settings, from the command bar, or by asking AI, with Undo.
+- **Nothing is sent while typing.** The search engine gets the words only after Enter.
+- A website or extension cannot change it without a clear yes.
+- People who used Selancar before keep DuckDuckGo, which was built in until now.
+
 ### New tab
 - The logo, a short greeting, one large centered input with **Add tabs** and the choice of AI, up to three suggestions, and pinned Apps. No news, ads or lists of recent items; recent chats are in the chat history and the command bar.
 - **Quiet glow:** a soft blue light under the input. It grows a little with focus and typing, and moves down with the input when a message is sent. Chosen by the owner on 2026-12-22.
@@ -655,10 +667,11 @@ Decided on 2026-12-23 for version 1. Work and personal use stay apart for AI as 
 1. **Welcome:** the two drops of the logo glide in, circle each other and settle into the S.
 2. **Import:** choose a browser and what to bring (below).
 3. **AI:** **All AI features**, **Choose what I want** or **No AI**. A small picture of the window changes with the choice, so the AI button visibly comes and goes.
-4. **Look:** vertical or horizontal tabs, and light, dark or automatic.
-5. **Ready:** the setup screen opens into the real window, ending on the new tab input.
+4. **Search:** choose the search engine. None is selected at first, and this is the one step that needs an answer.
+5. **Look:** vertical or horizontal tabs, and light, dark or automatic.
+6. **Ready:** the setup screen opens into the real window, ending on the new tab input.
 
-- One choice per screen, under a minute in total. Every step can be skipped, and clicking ahead never waits for an animation.
+- One choice per screen, under a minute in total. Every step except Search can be skipped, and clicking ahead never waits for an animation. Leaving setup early goes to Search first, then opens the window.
 - **Skipping uses the defaults:** all AI features on, vertical tabs and automatic light or dark. Skipping Import brings nothing over, because reading another browser needs the person's permission.
 - In the AI step, **All AI features** is already selected.
 - With Reduce Motion, screens fade instead of moving.
@@ -1026,6 +1039,13 @@ Needs the Chromium version. Comes before Stage 4J.
 - Import Again from Chrome for people who use Google Password Manager
 
 **Pass when:** Bitwarden saves, fills in and unlocks with Touch ID as in Chrome, only the chosen place ever asks to save and none does when it is off, lookalike addresses and hidden frames get nothing, no password is found in logs, crash reports or anything AI can read, and Apple Passwords passes against a pretend helper, then against the real one once Apple has added Selancar.
+
+### Stage 4M: Search engine
+Small, and starts after Stage 4C.
+
+- The step in setup, the setting for each profile, adding another engine, and all searches using it
+
+**Pass when:** a new person cannot end setup without choosing, also with the keyboard only and VoiceOver, every search goes to the chosen engine also after a restart and in each profile, words with spaces, signs and other scripts arrive whole, and nothing is sent before Enter.
 
 ### Stage 4J: Sign in for AI
 Starts when Selancar uses its own Chromium with saved passwords and a real signature, see Stage 0B and Stage 3.
