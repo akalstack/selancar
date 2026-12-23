@@ -36,7 +36,13 @@ extension EngineCheck {
     }
 
     func checkWindowShowsPage(_ name: String) async {
-        let contrast = await contrastInWindow(), isFine = contrast ?? 0 > 2
+        var contrast = await contrastInWindow()
+        // The page can be loaded a moment before its first picture is on the screen.
+        for _ in 0..<20 where (contrast ?? 0) <= 2 {
+            await pause(0.1)
+            contrast = await contrastInWindow()
+        }
+        let isFine = contrast ?? 0 > 2
         if !isFine, !CGPreflightScreenCaptureAccess(), !drawsInOurProcess {
             return skip(name, "macOS shows it only with permission to record the screen, or with --in-process-gpu")
         }

@@ -14,13 +14,44 @@ public final class WebKitEngine: BrowserEngine {
     private let configuration: WKWebViewConfiguration
     private var data: WKWebsiteDataStore { configuration.websiteDataStore }
 
-    public init(_ storage: Storage = .memory) {
+    /// What the private windows of a profile share, for as long as one of them is open.
+    private final class PrivateData {
+        let store = WKWebsiteDataStore.nonPersistent()
+        var windows: Set<ObjectIdentifier> = []
+        var isGone = false
+    }
+    /// Of the private windows that belong to this engine.
+    private var privateData: PrivateData?
+    /// Of the private window this engine is for.
+    private var shared: PrivateData?
+
+    public convenience init(_ storage: Storage = .memory) {
+        switch storage {
+        case .memory: self.init(keepingIn: .nonPersistent())
+        case .profile(let id): self.init(keepingIn: WKWebsiteDataStore(forIdentifier: id))
+        }
+    }
+
+    public func privateSibling() -> (any BrowserEngine)? {
+        let shared = privateData.flatMap { $0.isGone ? nil : $0 } ?? PrivateData()
+        privateData = shared
+        let engine = WebKitEngine(keepingIn: shared.store)
+        engine.shared = shared
+        return engine
+    }
+
+    public func attach(to window: NSWindow) { shared?.windows.insert(ObjectIdentifier(window)) }
+
+    /// Gone with the last window, also when something still holds on to it.
+    public func detach(from window: NSWindow) {
+        guard let shared, shared.windows.remove(ObjectIdentifier(window)) != nil, shared.windows.isEmpty else { return }
+        shared.isGone = true
+        Task { await shared.store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) }
+    }
+
+    private init(keepingIn data: WKWebsiteDataStore) {
         configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore =
-            switch storage {
-            case .memory: .nonPersistent()
-            case .profile(let id): WKWebsiteDataStore(forIdentifier: id)
-            }
+        configuration.websiteDataStore = data
         configuration.preferences.isElementFullscreenEnabled = true
         // Without a browser name some sites send a reduced page.
         configuration.applicationNameForUserAgent = "Version/26.0 Safari/605.1.15"
