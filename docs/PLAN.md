@@ -8,7 +8,7 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 
 | Topic | Decision | Status |
 |---|---|---|
-| Platforms | Mac first (Apple silicon and Intel), then Windows, then Linux | Decided |
+| Platforms | Mac with Apple silicon first, all of it complete. Then Intel Macs, Windows and Linux (changed 2026-12-23) | Decided |
 | Phone app | Companion to the desktop browser, after Mac 1.0 and before Windows | Decided |
 | Phone connection | Works like Ramu Link | Decided |
 | License | GPL-3.0 | Decided |
@@ -37,7 +37,7 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 
 ### Command bar (command palette)
 - **Cmd+T** opens a new tab with it in the center, **Cmd+L** for the current address, and **Cmd+Shift+P** with commands first. It is the same bar each time.
-- **Finds:** open tabs, history, bookmarks, settings, extensions, connected devices and saved AI prompts.
+- **Finds:** open tabs, history, bookmarks, settings, extensions, connected devices, skills and macros.
 - **Runs commands:** such as pin tab, split view, move tab to a group, switch profile, clear site data, send to device or change the tab layout.
 - **Asks AI:** see "Where Enter goes" below.
 - Tolerates typos, puts often-used results first, and shows each command's shortcut.
@@ -119,7 +119,7 @@ Several tabs side by side in one window, such as a document beside a video, or s
 - Ask across tabs you select with `@`
 - Summarize a page, and explain or rewrite selected text
 - Choose Claude Code, Codex, OpenCode, a local model or your own API for each chat
-- Saved prompts for things you ask often
+- **Skills** for things you ask often, and **Macros** for clicks you repeat (details below)
 - **Navigate the current page:** scroll, find a section, open links, go back
 - **Browse for you:** search, open tabs, compare several sites and report back with links
 - **Act on a page:** click, type and fill in forms, asking first for important steps
@@ -385,15 +385,93 @@ A routine is an AI task that runs by itself. Same name and idea as in Ramu.
 - **Only when needed:** without a routine that runs by itself, or with AI off, Command-Q ends Selancar as usual.
 - **An answer is needed:** the notification or the icon opens the card.
 
+### Skills
+Decided on 2026-12-23. A skill teaches AI how to do one thing well, such as "write replies in my style" or "compare flats the way I do". Skills replace the names "saved prompt" and "App action", so there is one word to learn.
+
+| Word | What it is | Needs AI |
+|---|---|---|
+| **Skill** | Instructions for AI, with the sites it is for | Yes |
+| **Macro** | Exact clicks and steps that Selancar repeats | No |
+| **Routine** | When something runs by itself: a time, a page change or a click | Usually |
+
+A skill can use a macro, and a routine can run either.
+
+- **Use:** type `/` or the skill's name in the bar or a chat, or choose it beside an App. AI also picks a fitting skill by itself and says which one it used. This can be turned off for each skill.
+- **Create:** write it, save a finished chat as a skill, or ask AI for one. AI only suggests. The person sees the whole text and adds it.
+- **Change:** the person edits it, or tells AI what to improve. A changed skill shows old and new side by side, and earlier versions can come back.
+- **Format:** the open Agent Skills format (a folder with `SKILL.md`), so skills made for other AI apps can be added. Selancar's own details, such as sites, go into its `metadata` field.
+- **No programs:** Selancar never runs scripts that come with a skill, and says so when one has them.
+- **A skill gives no permission.** The gate, the sites and the approval cards stay the same. What the format calls `allowed-tools` is ignored.
+- **Every AI can use them,** including local models. Only names and descriptions are sent until a skill is needed.
+
+### Gallery
+One place in Selancar to find skills, macros and connectors. Dia has a Skills Gallery where people copy a prompt. Ours adds with one click and shows everything first.
+
+- **Name:** Gallery. It opens from the sidebar menu, the command bar and the `/` list.
+- **No marketplace server.** The Gallery is a reviewed list in a public repository of akalstack, signed like our updates. No accounts, payments or ratings in version 1.
+- **Works offline:** a small starter set comes with the app.
+- **Before adding:** the full text, the maker, the sites and what it may do. Updates to an added item show what changed and wait for a yes.
+- **From elsewhere:** a file, a folder or a GitHub address can be added too, marked "Not reviewed".
+- **Share:** save as a file. Sending something to the Gallery is a pull request, once the repository is public.
+
+### Macros
+A macro repeats clicks without AI, so it is instant, free and works with AI turned off. Example: press **Skip** on YouTube as soon as the button is there.
+
+**Making one**
+- **Point at it:** "Click this whenever it appears", from the menu of a button on the page
+- **Record:** do the steps once. Selancar writes them down as a readable list
+- **Ask AI:** AI looks at the page and suggests one. It is tried once on the page before it is saved
+
+**When it runs**
+
+| Way | Example |
+|---|---|
+| When something appears | Press Skip, close a newsletter box, refuse optional cookies |
+| When a page opens | Switch to the wide view, open the transcript |
+| By hand | Command bar, a button in the toolbar or a shortcut |
+| By AI or a routine | As one quick step inside a longer task |
+
+- **Steps:** click, type, choose, press a key, scroll, wait for something, open a page, hide something, and copy text.
+- **Only on its own sites,** and each site can be paused with one click. A small mark in the address bar shows that a macro is active there.
+- **Finds things the way people do:** by name and role first, then by place on the page. When a site changes, the macro stops and says so, and AI can offer a repair.
+- **Safe by itself:** one that runs without a click can never buy, send, post, delete, sign in or fill in passwords and cards. By hand, those steps ask first.
+- **Never wild:** at most a few runs a minute on a page, and it stops after repeated failures. Off in private windows unless the person turns it on.
+- **Light:** a page without a macro has nothing added to it, and a waiting macro costs almost no processor time.
+- **Presses what the site offers.** Selancar's own macros use buttons a person could press. They do not speed up, hide or block ads. Ad blockers are extensions.
+- **Real clicks need our Chromium.** Some sites, probably YouTube too, ignore clicks made by a script.
+
+### Tools for AI and people
+Taken from what works well in Ramu. Each is a card or a page the person can also use without AI.
+
+| Tool | What it does |
+|---|---|
+| Ask | AI asks a question with choices, instead of guessing |
+| Your turn | "Sign in here, then press Done." AI waits, sees nothing that is typed, and goes on afterwards |
+| Private entry | A masked field for a key or code. It goes to the Keychain or the page, never to the AI |
+| Set up a connector | AI finds it, explains it, fills in the form and tests it. The person approves and signs in |
+| Remember | Short notes for each profile, such as a delivery address style or a favorite airline. Each one is visible, can be edited or forgotten, and is never made from a page's text without a yes |
+| Find in past chats | "What was the hotel we looked at last week?" |
+| Collect into a table | From several pages, with a link to where each value came from. Copy it or save it as CSV |
+| Save a result | As Markdown, CSV or PDF, only into Downloads |
+| Read a download | A PDF, a table or a text file the person chose or just downloaded |
+| Tell me when it is done | A notification for a long task |
+| Remind me | A routine that runs once |
+| What is wrong with this page? | Reads the page's errors and failed requests, explains them in plain words and offers a fix, such as clearing the site's data |
+
+- **Remember has its own switch** beside the other AI switches.
+- All of them go through the one gate. A page, a skill or a connector can never answer a question, fill in a private field or add a memory for the person.
+
+**Later:** small pages and charts that AI builds in a tab, several AI helpers at once, and running macros on the phone.
+
 ### Profiles and AI
 Decided on 2026-12-23 for version 1. Work and personal use stay apart for AI as well.
 
 | Each profile has its own | Shared by all profiles |
 |---|---|
 | Chats and unsent messages | AI apps, API keys, local models and favorites |
-| Sites where AI may act | App actions and saved prompts |
+| Sites where AI may act | Skills and macros, each with a switch for every profile |
 | Connectors and their sign-ins | The switches that turn AI on or off |
-| Routines and their past runs | |
+| Routines and their past runs, and what AI remembers | |
 
 - AI sees only the tabs, history and chats of its own profile, also through the tools for organizing.
 - What exists already goes to the first profile.
@@ -456,7 +534,7 @@ Decided on 2026-12-23 for version 1. Work and personal use stay apart for AI as 
 - Needs a server to store the encrypted data, so its cost and limits must be decided first.
 
 ### Later, not in version 1
-- Connectors and Routines (Stage 4B)
+- Intel Macs
 - Routines that run while the computer is off
 - Selancar Sync, our own encrypted sync between devices
 - Netflix-style protected video (Widevine)
@@ -594,7 +672,7 @@ As in Ramu, the chat has tools for the browser itself, not only for web pages. T
 | Find | Search open tabs, history, bookmarks, downloads and settings | Runs when asked. History needs a one-time yes |
 | Organize | Open, group, pin, move and close tabs; save bookmarks; split view | Runs at once, with Undo |
 | Change settings | Theme, tab layout, shortcuts, search engine | Runs at once, shows old and new value, with Undo |
-| Create | Routines, App actions, saved prompts | Shows a card to review first |
+| Create | Routines, skills, macros, notes to remember | Shows a card to review first |
 | Devices | Send a tab to the phone, continue a task on the computer | Runs when asked |
 | Remove or install | Delete bookmarks or history, clear site data, install or remove extensions, add connectors | Always asks, and lists exactly what will change |
 | Show | Open the right page or setting and point to it | Runs at once |
@@ -630,7 +708,7 @@ Each stage ends with a check. Since 2026-12-23 work goes on to the next stage wh
 **Pass when:** motion meets the target on this Mac and you approve the feel.
 
 ### Stage 0B: Engine
-- Build unmodified Chromium on this Mac for Apple silicon and Intel
+- Build unmodified Chromium on this Mac for Apple silicon. Intel is deferred since 2026-12-23
 - Show a real Chromium tab inside the Swift window through the bridge
 - Test extensions with uBlock Origin Lite and one extension that uses tabs
 - Test that Selancar can read, scroll and click a page, with no AI yet
@@ -682,8 +760,6 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 - Signed and notarized downloads, automatic updates, website and contributor guide
 - Name and trademark check, and the contributor agreement ready
 - Import from Safari, Firefox, Arc and Dia
-- Tested on a real Intel Mac
-
 **Pass when:** a new user can install, import from their old browser and update without help.
 
 ### Stage 4: Version 1.0 for Mac
@@ -696,6 +772,19 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 - AI in several windows at once, with chats, allowed sites, connectors and routines for each profile
 
 **Pass when:** routines run for two weeks without a missed or repeated run, and hostile test pages cannot get private data sent out or skip an approval.
+
+### Stage 4D: Skills, Gallery and tools
+- Skills, with saved prompts and App actions moved over
+- The Gallery with its starter set, and adding from a file, folder or address
+- The tools for AI and people listed in section 2
+
+**Pass when:** a skill made for another AI app works here, AI and the person can both make and change one, and a hostile skill, page or connector cannot get a permission, a private value or a memory.
+
+### Stage 4E: Macros
+- Pointing, recording and asking AI, with all four ways to run
+- Ready macros in the Gallery, starting with YouTube's Skip button and cookie questions
+
+**Pass when:** a macro keeps working on test pages that change their layout, one that runs by itself cannot do an important action, and waiting macros add no measurable load.
 
 ### Stage 5: Phone app
 Starts after version 1.0 for Mac.
@@ -842,13 +931,13 @@ A change that makes a target worse is fixed or removed before release.
 | H.264 and AAC are patented | Extra licensing questions for public downloads | Check before the beta |
 | Limited disk space here | Both Chromium builds may not fit at once | About 107 GB is free on the external drive, so Stage 0B builds one architecture at a time |
 | This Mac has 16 GB of memory | Full builds take hours and slow the Mac down | Build overnight; consider a separate build machine before the beta |
-| Intel Macs are being phased out | Fewer users and harder testing | Keep support while Chromium does; test on real hardware |
+| Intel Macs are being phased out | Fewer users and harder testing | Deferred. Shared code stays free of parts that only work on Apple silicon |
 | Protected video needs Google's approval | Some streaming services will not work | Leave out of version 1 and say so clearly |
 
 ## 9. What we need
 
 - **For Stage 0B:** about 107 GB is free on the external drive, so it builds one architecture at a time
-- **Before the beta:** an Intel Mac for testing, and an Apple Developer account for signing
+- **Before the beta:** a Mac with Apple silicon that never had Selancar, for a first install. The Apple Developer account is there
 - **From you:** a short recording of the Duet animations you like
 
 ## 10. License and paid plan

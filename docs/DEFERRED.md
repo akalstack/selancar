@@ -93,6 +93,9 @@ What was built and tried is in [the findings](stage-4b-findings.md).
 - [ ] An iPhone and an Android phone for testing, and the store accounts
 - [ ] The link service's own Cloudflare account and address
 
+## Intel Macs
+**Deferred by the owner on 2026-12-23.** Apple silicon first, all of it complete. The points about Intel in the stages above wait for this too. Everyday builds make only the Apple silicon version.
+
 ## Stage 6
 **Deferred as a whole by the owner on 2026-12-23.** No Windows or Linux builds, interface or build machines until the owner says so. Shared code still stays free of Mac-only parts where that costs nothing extra.
 
