@@ -256,7 +256,9 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 
 - **Order:** the row with the window buttons, back, forward, the address bar and the AI button is on top. The tabs are below it, right above the page. So the toolbar is in the same place as with tabs in the sidebar, and changing the layout moves only the tabs.
 - **One bar for all tabs:** a quiet field as wide as the page, 34 points high, with the tabs in it. The open tab is raised in it: 28 points high, lighter, with a soft edge that also shows in dark. The other tabs are quieter text with a thin line between them, and a soft background under the pointer.
-- **Not stretched:** a tab is up to about 210 points wide. Icon and name start at the left, as in the sidebar, so they stay where they are when a tab opens or closes. The **+** follows the last tab.
+- **Tabs fill the bar,** changed by the owner on 2026-12-23: they share its whole width equally and follow the window. Icon and name stand together in the middle of the tab. The close button appears at the left, and in a narrow tab it takes the place of the icon, so the name does not move.
+- **When tabs are closed one after the other with the pointer,** the others keep their width until the pointer leaves the bar, so the next close button is under it.
+- **The first row:** back, forward and reload in one round group, the address in the middle, **+** and the AI button in another round group. The bar and its open tab are fully round.
 - **Many tabs** shrink together, down to the icon. The open tab keeps its name and its close button. When even icons do not fit, the bar scrolls with a soft edge, and the open tab always comes into view.
 - **Pinned tabs** are icons at the start. **A group** has a thin line below its tabs in its color, with its name before the first one. Folded, only the name and the number stay.
 - **The AI panel** stands beside all of it at full height, as with the sidebar. The toolbar and the tabs become narrower together with the page.
@@ -268,6 +270,7 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
   - The title does not jump or get new dots when it appears. It fades out softly below it.
   - Every small button inside a row looks the same: groups, downloads, history, files in a message and lists.
 - Both tab layouts have the same features, including groups, pins, dragging and the Continue card.
+- **Width of the address bar,** decided on 2026-12-23: it follows the window, in both layouts. It takes about half of the row above the page, at most 900 points. In a small window it takes what the buttons leave. It changes smoothly with the window, the sidebar and the AI panel, and stays in the middle.
 - **Address bar:** a faint background without a border at rest, a little brighter under the mouse. Open, it is a floating panel set apart by its shadow and a lighter surface, without a border (on dark pages only a faint white edge). The caret and the selected address are in the accent color. Only the bottom grows; size, position and text stay where they are. Return goes to the address, and no row looks chosen before an arrow key. The list shows open tabs and recent pages; commands appear when typed. "Not secure" and problems always show. In the light theme the background at rest is only a touch darker than what is around it, never a heavy grey block.
 - **Language**, decided on 2026-12-23: English and Indonesian first, as in Ramu.
   - Everything Selancar says is in both: windows, menus, setup, notifications, the names VoiceOver reads, approval cards, ready skills and macros, and errors of the AI core. The website follows when it goes online.
