@@ -310,7 +310,7 @@ Decided on 2026-12-23. Some things are easier to see than to read. There are two
 - **No code, no web page inside, and no private fields.** Passwords, cards and codes are only asked for with Private entry. Pictures load through Selancar, without cookies, and not from addresses AI made up.
 - **Limits** for size, depth and number of parts, so a card cannot slow the app down. It shows who made it when that was a connector or another AI app.
 
-**Look and motion:** a card has its full size before it appears, so the text around it does not jump. It fades in softly, and values change in place. A choice folds the card into one line with the answer. Every card works by keyboard and with VoiceOver, and can be copied as text.
+**Look and motion:** a card has its full size before it appears, so the text around it does not jump. It fades in softly, and values change in place. **An answer becomes a message,** decided on 2026-12-23: choosing an answer or typing one moves it out of the card or the input into the chat as the person's own bubble, one thing that moves instead of one that vanishes and another that appears. The question stays above it as text. Approval cards are different: they fold into what was done, such as "Sent", because a yes goes to Selancar and is not a message to AI. Every card works by keyboard and with VoiceOver, and can be copied as text.
 
 ### Watch the AI, or keep browsing
 AI works in its own tabs without getting in the way. The person can watch at any time.
@@ -700,6 +700,8 @@ This is the main thing that should make Selancar feel special.
 | Open or close a tab | Neighbours make room, then settle |
 | First start | The logo's drops settle into the S, then setup opens into the window |
 | Send from a new tab | The input glides from the center to the bottom, and the transcript appears above it |
+| Send a message | The text leaves the input and becomes the person's bubble in the chat. The input is empty and ready at once |
+| Answer a question | The chosen answer lifts out of the card, travels to its place and becomes the person's bubble, while the other choices fade and the question stays. A typed answer does the same from the input |
 | AI opens a page | The page slides in while the transcript becomes the side panel |
 | Open AI | The panel slides in from the right while the page makes room, like the sidebar on the left |
 | Focus the address bar | It expands into the command bar |
@@ -716,13 +718,14 @@ This is the main thing that should make Selancar feel special.
 | Translate a page | The words in view fade to the new language in place. Nothing scrolls or jumps |
 | Floating video | The video glides from its place in the page to the corner, and back into its place |
 | Draft preview | The card grows from the chat's line, and folds into "Sent" when it is done |
-| Result card | It fades in at its full size, values change in place, and a choice folds it into one line |
+| Result card | It fades in at its full size, and values change in place |
 | Buy card | It grows from the chat's line, and folds into what was bought and the total |
 | Sign in for AI | The filled field gets a short soft highlight |
 | AI is browsing | Its own pointer glides to each target, and the target highlights before the click |
 
 **Rules**
 - Every animation can be interrupted and reversed from where it is.
+- **A moving answer never delays anything:** it is sent at the click or at Return, before the movement, which takes about a third of a second and less from the keyboard. If its place is out of view, or the text is long, it fades in instead. With Reduce Motion it always fades.
 - Keyboard actions feel instant. Escape closes a Peek at once.
 - A page inside a moving panel or window is laid out once, at its final size. Only its finished picture moves.
 - The web page is not laid out again on every frame.
@@ -944,6 +947,7 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 
 ### Stage 4H: Tasks on the new tab, calmer AI tabs, and a softer light theme
 - The row of tasks that need an answer, are working or have just finished
+- Sent messages and chosen answers that move into the chat
 - The Tasks section in the sidebar, with dragging to move it, to show more or fewer, to sort, and to add a tab
 - A task as one line, its chat with a live picture of the page, and AI's tabs muted from the start
 - The sidebar edge and the address bar in the light theme
