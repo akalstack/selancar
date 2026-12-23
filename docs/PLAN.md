@@ -37,7 +37,7 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 - Automatic updates
 
 ### Command bar (command palette)
-- **Cmd+T** opens a new tab with it in the center, **Cmd+L** for the current address, and **Cmd+Shift+P** with commands first. It is the same bar each time.
+- **Cmd+T** opens a new tab with it in the center, **Cmd+L** changes the address where it stands, and **Cmd+Shift+P** opens the command window over the page. They find the same things in the same way.
 - **Finds:** open tabs, history, bookmarks, settings, extensions, connected devices, skills and macros.
 - **Runs commands:** such as pin tab, split view, move tab to a group, switch profile, clear site data, send to device or change the tab layout.
 - **Asks AI:** see "Where Enter goes" below.
@@ -55,6 +55,15 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 - The bar always shows **Open**, **Search** or **Ask AI** before Enter is pressed, and **Tab** switches between them.
 - The choice is made on the Mac with simple rules. Nothing is sent to AI while typing.
 - With AI chat turned off, Ask AI is gone and only Open and Search remain.
+
+**The command window**, decided on 2026-12-23
+
+- **Cmd+Shift+P** opens it in the middle of the window, over the page, the chat or a new tab. It no longer grows out of the address bar, because a command is not about the address. Cmd+L and a click on the address stay in the address bar.
+- **One look:** the same box, text size and corners as the input of a new tab, with the list below it in the same surface. The page behind it gets a little darker and stays readable. It is not blurred and does not move.
+- **Its place:** centered across the window, with its top edge at about a fifth of the height. The top edge stays there while the list gets longer or shorter, so what is typed never moves. In a small window it keeps its distance to the edges, and the list scrolls.
+- **Before anything is typed** it shows a few commands that fit now: often used ones, and those for this page. Rows have an icon, a name and their shortcut, in short groups.
+- **From the keyboard** it is there at once, and the first letter is never lost. Escape, a click beside it or the same shortcut closes it, and the keyboard goes back to where it was.
+- What happens after Return is in section 4, "Where the command goes".
 
 ### Search engine
 Decided on 2026-12-23. The person chooses it during setup, and nothing is chosen for them.
@@ -855,7 +864,8 @@ This is the main thing that should make Selancar feel special.
 | Answer a question | The chosen answer lifts out of the card, travels to its place and becomes the person's bubble, while the other choices fade and the question stays. A typed answer does the same from the input |
 | AI opens a page | The page slides in while the transcript becomes the side panel |
 | Open AI | The panel slides in from the right while the page makes room, like the sidebar on the left |
-| Focus the address bar | It expands into the command bar |
+| Click the address | It can be typed in where it stands, and the list opens below it |
+| Send from the command window or a new tab | The box travels to where the work goes on, see "Where the command goes" |
 | Drag a tab | It follows the pointer exactly and keeps its speed when released |
 | AI is working | The two drops circle beside one status line that changes in place, then settle into the S |
 | AI is answering | The question glides near the top once. Then new lines fade in below it at an even pace, and nothing already on screen moves |
@@ -891,6 +901,23 @@ Going to something that is already open is not opening it. It shows at once, fin
 - **One step:** page, chat, address bar, tab list and input never change one after the other, and no old or empty content flashes in between.
 - **Fast switching** through many tabs shows only the last one. Nothing queues up.
 - What was typed, selected or scrolled stays with its tab and chat.
+
+**Where the command goes**, decided on 2026-12-23
+
+After Return, the movement shows where to look next.
+
+| What was chosen | What moves |
+|---|---|
+| An address or a search | The box shrinks and glides up into the address bar, and its text becomes the address. The line for loading starts there |
+| Ask AI, over a page | The words leave the box and become the person's bubble in the AI panel, which slides in at the same time. The box fades |
+| Ask AI, in a new tab | The input glides to the bottom, as before |
+| Ask AI, in a full chat | The words become the next bubble there |
+| An open tab, a chat or a task that exists | The box closes, and that is there at once. The highlight in the list glides |
+| A command, such as pin tab | The box closes at once, and the change itself is what moves |
+
+- **Nothing waits for it.** The page loads, the question is sent and the command runs at Return. The movement lies on top, takes about a quarter of a second, and typing or clicking goes on at once in the new place. The next action ends it.
+- If a page is ready sooner, it shows sooner.
+- If the target is not in view, such as a hidden address bar, the box fades where it is. With Reduce Motion it always fades.
 
 **The page changes its width**, decided on 2026-12-23
 
@@ -1210,6 +1237,14 @@ Starts after Stage 4H, which makes the light theme softer.
 - The rest of "The input" and all of "Send now, or when done"
 
 **Pass when:** 500 lines typed or pasted stay inside the box in every size of window and panel, Return never sends while an input method composes, everything works with the keyboard alone and with VoiceOver, and with each AI a message sent now is read during the same task while waiting ones go out once each, in order, also after a restart, and never after Stop.
+
+### Stage 4T: The command window
+Starts after Stage 4Q, because it uses the same input.
+
+- The command window in the middle, and its first list
+- The movement from the command window and the new tab to the address bar, the AI panel or the chat
+
+**Pass when:** in the release build, the window is there and takes letters in the next frame after the shortcut, and no letter typed right after it is lost; its input does not move by a point while the list changes; films of every row in "Where the command goes" show one movement without a jump or a doubled text, over light and dark pages, with tabs in the sidebar and on top, and at 760 by 480 points; loading and sending start as early as without the movement; and ten quick commands leave nothing on screen.
 
 ### Stage 4S: Everything through Chromium's own parts
 Starts after Stage 4L and comes before other work on the bridge. Closes the [known gaps](stage-0b-findings.md#known-gaps), so that Chromium can become the usual engine.
