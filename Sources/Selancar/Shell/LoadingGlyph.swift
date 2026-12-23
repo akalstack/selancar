@@ -61,11 +61,12 @@ private struct LoadingRing: NSViewRepresentable {
     func updateNSView(_ view: RingView, context: Context) { view.show(isLoading: isLoading, progress: progress, spring: spring) }
 }
 
-private final class RingView: NSView {
-    static let leaving = 0.7
+final class RingView: SeenView {
+    fileprivate static let leaving = 0.7
     private static let turn = 1.2
     private let ring = CAShapeLayer()
     private var isLoading = false
+    private var turns = false { didSet { if turns != oldValue { play() } } }
 
     init() {
         super.init(frame: .zero)
@@ -100,19 +101,26 @@ private final class RingView: NSView {
 
     func show(isLoading: Bool, progress: Double, spring: LayerSpring?) {
         set("strokeEnd", to: isLoading ? max(0.14, min(progress, 0.96)) : 1, with: spring)
+        // It turns until it is gone, or a ring that closes would jump back to where it began.
+        turns = spring != nil && (isLoading || turns)
         guard isLoading != self.isLoading else { return }
         self.isLoading = isLoading
         set("opacity", to: isLoading ? 1 : 0, with: spring)
         if spring != nil { set("transform.scale", to: isLoading ? 1 : 1.3, with: spring) }
-        if isLoading, spring != nil, ring.animation(forKey: "turn") == nil {
-            let turn = CABasicAnimation(keyPath: "transform.rotation.z")
-            turn.fillMode = .backwards
-            turn.byValue = 2 * Double.pi
-            turn.duration = Self.turn
-            turn.repeatCount = .infinity
-            turn.isRemovedOnCompletion = false
-            ring.add(turn, forKey: "turn")
-        }
+    }
+
+    /// For tests.
+    var isTurning: Bool { ring.animation(forKey: "turn") != nil }
+
+    override func play() {
+        guard turns, isSeen else { return ring.removeAnimation(forKey: "turn") }
+        guard !isTurning else { return }
+        let turn = CABasicAnimation(keyPath: "transform.rotation.z")
+        turn.fillMode = .backwards
+        turn.byValue = 2 * Double.pi
+        turn.duration = Self.turn
+        turn.repeatCount = .infinity
+        ring.add(turn, forKey: "turn")
     }
 
     private func set(_ keyPath: String, to value: Double, with spring: LayerSpring?) {

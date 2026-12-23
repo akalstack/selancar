@@ -69,6 +69,31 @@ final class HostView<Content: View>: NSHostingView<Content>, CatchesUp {
         if isBehind { needsLayout = true }
     }
 
+    /// macOS does not say that the pointer left what is hidden. A button would come back lit, wherever the pointer is then.
+    override func viewDidHide() {
+        super.viewDidHide()
+        forgetPointer()
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        super.mouseEntered(with: event)
+        if !isOnTop(at: event.locationInWindow) { forgetPointer() }
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        isOnTop(at: event.locationInWindow) ? super.mouseMoved(with: event) : forgetPointer()
+    }
+
+    private func forgetPointer() {
+        for area in trackingAreas {
+            let left = NSEvent.enterExitEvent(
+                with: .mouseExited, location: CGPoint(x: -1000, y: -1000), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window?.windowNumber ?? 0, context: nil,
+                eventNumber: 0, trackingNumber: unsafeBitCast(area, to: Int.self), userData: nil)
+            if let left { (area.owner as? NSResponder)?.mouseExited(with: left) }
+        }
+    }
+
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("Not used") }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool {

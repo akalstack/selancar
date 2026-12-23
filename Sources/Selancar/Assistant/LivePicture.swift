@@ -21,6 +21,8 @@ final class LivePicture: SurfaceView {
     private var pageSize: CGSize = .zero
     private let edge = SurfaceView(border: Theme.hairline, radius: LivePicture.radius)
 
+    private var watch: PointerWatch?
+
     init(shell: ShellModel) {
         self.shell = shell
         sign = .of(ExpandSign(), shell.motion)
@@ -32,8 +34,7 @@ final class LivePicture: SurfaceView {
         for view in [lens, still, edge, sign] { addSubview(view) }
         sign.alphaValue = 0
         isHidden = true
-        addTrackingArea(
-            NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
+        watch = PointerWatch(self) { [unowned self] in sign.fade(to: $0 ? 1 : 0, over: MotionToken.fade) }
         setAccessibilityElement(true)
         setAccessibilityEnabled(true)
         setAccessibilityRole(.button)
@@ -138,8 +139,6 @@ final class LivePicture: SurfaceView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
     override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
-    override func mouseEntered(with event: NSEvent) { sign.fade(to: 1, over: MotionToken.fade) }
-    override func mouseExited(with event: NSEvent) { sign.fade(to: 0, over: MotionToken.fade) }
     override func mouseDown(with event: NSEvent) {}
     override func mouseUp(with event: NSEvent) {
         if bounds.contains(convert(event.locationInWindow, from: nil)) { open(from: .pointer) }

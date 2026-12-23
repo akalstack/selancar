@@ -85,7 +85,8 @@ extension AppTests {
                 try send(.leftMouseUp, at: middle, number)
             }
             var hits = 0
-            for _ in 0..<40 where hits < times {
+            // Ends as soon as all are there. A busy Mac may count them late, but a lost one never comes.
+            for _ in 0..<400 where hits < times {
                 try await Task.sleep(for: .milliseconds(25))
                 hits = (Int(try await page.run(read, [:]) ?? "") ?? 0) - first
             }

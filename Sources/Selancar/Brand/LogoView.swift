@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// The two drops of the logo as layers. Core Animation moves them, so motion costs the app nothing.
-final class LogoLayerView: NSView {
+final class LogoLayerView: SeenView {
     enum Motion: Equatable {
         case still
         /// Plays once: the drops glide together, turn upright, go slightly too far and settle into the S.
@@ -16,8 +16,15 @@ final class LogoLayerView: NSView {
     private let turn = CALayer()
     private let lower = CAGradientLayer()
     private let upper = CAGradientLayer()
-    var motion = Motion.still { didSet { if motion != oldValue { play() } } }
-    var isReduced = false { didSet { if isReduced != oldValue { play() } } }
+    var motion = Motion.still { didSet { if motion != oldValue { motionChanged(from: oldValue) } } }
+    var isReduced = false {
+        didSet {
+            guard isReduced != oldValue else { return }
+            // Turned on in the middle: a pulse takes the place of the turning, or the other way round.
+            stop()
+            play()
+        }
+    }
     /// How often the sway repeats before the drops rest.
     static let swells: Float = 2
 
@@ -82,44 +89,62 @@ final class LogoLayerView: NSView {
 
     // MARK: Motion
 
-    /// Nothing plays in a window that nobody can see or that is not in use.
+    /// The sway begins once for each time somebody comes to it, in a window that is in use. It then runs out, also when they go
+    /// to another window: stopped halfway, the logo would jump.
+    private var isOwed = false
+
     override func viewDidMoveToWindow() {
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: nil)
+        if let window {
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(becameKey), name: NSWindow.didBecomeKeyNotification, object: window)
+        }
+        isOwed = true
         super.viewDidMoveToWindow()
-        NotificationCenter.default.removeObserver(self)
-        guard let window else { return stop() }
-        for name in [
-            NSWindow.didChangeOcclusionStateNotification, NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification,
-        ] {
-            NotificationCenter.default.addObserver(self, selector: #selector(windowChanged), name: name, object: window)
-        }
-        play()
     }
 
-    override func viewDidHide() { stop() }
-    override func viewDidUnhide() { play() }
-
-    @objc private func windowChanged() {
-        guard let window else { return }
-        let isSeen = window.occlusionState.contains(.visible)
-        switch motion {
-        case .sway: if !IdleMotion.isAllowed(in: window) { stop() } else if turn.animation(forKey: "sway") == nil { play() }
-        case .working: if !isSeen { stop() } else if turn.animation(forKey: "working") == nil { play() }
-        case .still, .settle: break
-        }
+    override func viewDidUnhide() {
+        isOwed = true
+        super.viewDidUnhide()
     }
+
+    @objc private func becameKey() { if motion == .sway { play() } }
 
     private func stop() { for part in [turn, lower, upper] { part.removeAllAnimations() } }
 
-    private func play() {
-        let wasWorking = turn.animation(forKey: "working") != nil && !isReduced
-        let angle = wasWorking ? turn.presentation()?.value(forKeyPath: "transform.rotation.z") as? Double : nil
-        stop()
-        guard window != nil, !isHiddenOrHasHiddenAncestor else { return }
+    /// For tests.
+    var isPlaying: Bool { turn.animationKeys()?.isEmpty == false }
+
+    private func motionChanged(from old: Motion) {
+        isOwed = true
+        // The words beside it fade already. It goes on meanwhile.
+        if old == .sway, motion == .still, isSeen { return }
+        play()
+    }
+
+    override func play() {
+        guard isSeen else { return stop() }
         switch motion {
-        case .still: if let angle { finishTurn(from: angle) }
-        case .settle: isReduced ? appear() : settle()
-        case .sway: if !isReduced, IdleMotion.isAllowed(in: window) { sway() }
-        case .working: isReduced ? pulse() : work()
+        case .still:
+            let isWorking = turn.animation(forKey: "working") != nil && !isReduced
+            let angle = isWorking ? turn.presentation()?.value(forKeyPath: "transform.rotation.z") as? Double : nil
+            stop()
+            if let angle { finishTurn(from: angle) }
+        case .settle:
+            guard isOwed else { return }
+            isOwed = false
+            stop()
+            isReduced ? appear() : settle()
+        case .sway:
+            if isReduced { return stop() }
+            guard isOwed, turn.animation(forKey: "sway") == nil, IdleMotion.isAllowed(in: window) else { return }
+            isOwed = false
+            stop()
+            sway()
+        case .working:
+            guard turn.animation(forKey: "working") == nil else { return }
+            stop()
+            isReduced ? pulse() : work()
         }
     }
 

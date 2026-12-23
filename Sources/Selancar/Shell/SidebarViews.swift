@@ -105,14 +105,16 @@ final class SurfaceEdge: NSView {
     let line = ResizeHandle()
     private var grip: CGFloat = 0
     private var isDragging = false
+    private var watch: PointerWatch?
 
     init(of surface: Surface, shell: ShellModel) {
         self.surface = surface
         self.shell = shell
         super.init(frame: .zero)
         addSubview(line)
-        addTrackingArea(
-            NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
+        watch = PointerWatch(self) { [unowned self] isOver in
+            if isOver || !isDragging { line.fade(to: isOver ? 1 : 0, over: MotionToken.fade) }
+        }
         setAccessibilityElement(true)
         setAccessibilityEnabled(true)
         setAccessibilityRole(.splitter)
@@ -142,9 +144,6 @@ final class SurfaceEdge: NSView {
         case .panel: shell.stepPanel(by: distance)
         }
     }
-
-    override func mouseEntered(with event: NSEvent) { line.fade(to: 1, over: MotionToken.fade) }
-    override func mouseExited(with event: NSEvent) { if !isDragging { line.fade(to: 0, over: MotionToken.fade) } }
 
     private func position(_ event: NSEvent) -> CGFloat { superview?.convert(event.locationInWindow, from: nil).x ?? 0 }
     private var layoutNow: ShellLayout? { (superview as? StageView)?.layout }

@@ -66,7 +66,15 @@ final class GlowView: NSView {
         isResting = layout.view != .start
     }
 
-    private var isResting = true { didSet { if isResting != oldValue { breathe() } } }
+    private var isResting = true {
+        didSet {
+            guard isResting != oldValue else { return }
+            isOwed = !isResting
+            breathe()
+        }
+    }
+    /// It breathes once for each new tab, and then runs out. Stopped halfway, its light would jump.
+    private var isOwed = false
 
     /// Another tab is in view, and its light is there at once, also when the keyboard only now goes to its input.
     func jump() {
@@ -94,7 +102,7 @@ final class GlowView: NSView {
         super.viewDidMoveToWindow()
         guard let window else { return }
         for name in [
-            NSWindow.didChangeOcclusionStateNotification, NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification,
+            NSWindow.didChangeOcclusionStateNotification, NSWindow.didBecomeKeyNotification,
         ] {
             NotificationCenter.default.addObserver(self, selector: #selector(windowChanged), name: name, object: window)
         }
@@ -105,8 +113,11 @@ final class GlowView: NSView {
     /// A slow breath on a new tab in front. It rests after two, like the logo.
     private func breathe() {
         guard let layer = light.layer else { return }
-        guard !isResting, !isReduced, IdleMotion.isAllowed(in: window) else { return layer.removeAnimation(forKey: "breath") }
-        guard layer.animation(forKey: "breath") == nil else { return }
+        guard !isReduced, window?.occlusionState.contains(.visible) == true else {
+            return layer.removeAnimation(forKey: "breath")
+        }
+        guard isOwed, IdleMotion.isAllowed(in: window), layer.animation(forKey: "breath") == nil else { return }
+        isOwed = false
         let breath = CAKeyframeAnimation(keyPath: "transform.scale.y")
         breath.fillMode = .backwards
         breath.values = [1, 1.09, 1]

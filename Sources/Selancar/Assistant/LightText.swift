@@ -23,7 +23,7 @@ struct LightText: NSViewRepresentable {
     }
 }
 
-final class LightTextView: NSView {
+final class LightTextView: SeenView {
     private static let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)
     private static let lightWidth: CGFloat = 120
 
@@ -126,25 +126,12 @@ final class LightTextView: NSView {
 
     // MARK: The light
 
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        play()
-    }
-    override func viewDidHide() {
-        super.viewDidHide()
-        play()
-    }
-    override func viewDidUnhide() {
-        super.viewDidUnhide()
-        play()
-    }
-
     /// For tests, and for the rule that only one thing moves for each task.
     var isMoving: Bool { light.animation(forKey: "light") != nil }
 
-    private func play() {
+    override func play() {
         light.removeAnimation(forKey: "light")
-        guard isLit, window != nil, !isHiddenOrHasHiddenAncestor, bounds.width > 0 else { return }
+        guard isLit, isSeen, bounds.width > 0 else { return }
         let start = -Self.lightWidth / 2, end = bounds.width + Self.lightWidth / 2
         let pass = CAKeyframeAnimation(keyPath: "position.x")
         pass.fillMode = .backwards

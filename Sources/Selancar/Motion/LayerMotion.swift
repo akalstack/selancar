@@ -16,6 +16,7 @@ struct LayerSpring {
         animation.stiffness = stiffness
         animation.damping = damping
         animation.duration = animation.settlingDuration
+        animation.fillMode = .backwards
         return animation
     }
 

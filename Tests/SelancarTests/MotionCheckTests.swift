@@ -7,124 +7,18 @@ import Testing
 
 @testable import Selancar
 
-/// Every movement of the window, judged by pictures of it: nothing flashes, nothing shows its end before its beginning, and
-/// what was open already is there at once. The list of them is in docs/motion-check.md.
+/// Movements that are stopped, turned around or not seen, and what lights up below the pointer. The list of all movements is
+/// in docs/motion-check.md.
 extension AppTests {
-    @Suite struct MotionCheckTests {
-        private let shell: ShellModel
-        private let window: BrowserWindow
-        private let engine = PaintedEngine()
-        private var store: BrowserStore { shell.store }
-        private var layout: ShellLayout { window.stage.layout }
+    @Suite struct MotionCheckTests: MotionRoom {
+        let shell: ShellModel
+        let window: BrowserWindow
 
         init() {
-            Preferences.useScratch()
-            (shell, window) = testWindow(engine: engine)
-            shell.motion.override(.full)
-            shell.ai.set(.all)
+            (shell, window) = Self.room()
         }
 
-        private func page(_ name: String) async -> TabID {
-            let id = store.open(URL(string: "https://\(name).example/\(name)")!, from: .keyboard)
-            await window.rest()
-            return id
-        }
-
-        private func chat(_ question: String) -> Chat {
-            var chat = Chat(question: question, at: .now)
-            let lines = (0..<30).map { String(repeating: "\(question) \($0) ", count: 3 + ($0 * question.utf8.count * 7) % 23) }
-            chat.apply(.text(lines.joined(separator: "\n\n")), at: .now)
-            chat.finish(at: .now)
-            shell.chats!.put(chat)
-            return chat
-        }
-
-        /// A page beside a chat.
-        private func pageAndChat() async {
-            _ = await page("reef")
-            shell.openChat(chat("Alpha").id, from: .keyboard)
-            await window.rest()
-        }
-
-        private func all<View: NSView>(_ type: View.Type, in view: NSView? = nil) -> [View] {
-            let view = view ?? window.contentView!
-            return ((view as? View).map { [$0] } ?? []) + view.subviews.flatMap { all(type, in: $0) }
-        }
-
-        private var host: PageHostView { all(PageHostView.self).first { !$0.isHidden }! }
-
-        /// Everything that moves in the window now.
-        private func animations(_ layer: CALayer? = nil) -> [(name: String, animation: CAAnimation)] {
-            guard let layer = layer ?? window.contentView?.layer, !layer.isHidden else { return [] }
-            let owner = layer.delegate.map { String(describing: type(of: $0)) } ?? "\(type(of: layer))"
-            return (layer.animationKeys() ?? []).compactMap { key in layer.animation(forKey: key).map { ("\(owner) \(key)", $0) }
-            }
-                + (layer.sublayers ?? []).flatMap { animations($0) }
-        }
-
-        private enum Move: String, CaseIterable {
-            case panel, panelByKeyboard, sidebar, split, address, commands, find, newTab, list
-
-            func there(_ shell: ShellModel, _ others: [TabID]) {
-                switch self {
-                case .panel: shell.toggleAssistant(from: .pointer)
-                case .panelByKeyboard: shell.toggleAssistant(from: .keyboard)
-                case .sidebar: shell.toggleSidebar(from: .pointer)
-                case .split: shell.openSideBySide(others, from: .pointer)
-                case .address: shell.openBar(.address, from: .pointer)
-                case .commands: shell.openBar(.commands, from: .pointer)
-                case .find: shell.openFind()
-                case .newTab: _ = shell.store.openNewTab(from: .pointer)
-                case .list: shell.openList(from: .pointer)
-                }
-            }
-
-            func back(_ shell: ShellModel) {
-                switch self {
-                case .panel: shell.toggleAssistant(from: .pointer)
-                case .panelByKeyboard: shell.toggleAssistant(from: .keyboard)
-                case .sidebar: shell.toggleSidebar(from: .pointer)
-                case .split: shell.perform(.separatePages, from: .pointer)
-                case .address, .commands: shell.closeBar(from: .pointer)
-                case .find: shell.closeFind()
-                case .newTab: shell.closeTabs([shell.store.activeID!], from: .pointer)
-                case .list: shell.closeList(from: .pointer)
-                }
-            }
-        }
-
-        // MARK: Nothing flashes
-
-        /// Nothing gets darker or lighter than it was before and will be after. And since the window server can draw a moment just
-        /// before an animation begins, about once in twenty times, each one shows its beginning then and not its end.
-        @Test(arguments: TabLayout.allCases) func `no movement flashes`(
-            _ tabs: TabLayout
-        ) async throws {
-            shell.look.set(tabs)
-            let others = [await page("bay"), await page("cove")]
-            await pageAndChat()
-            var moving = 0
-            func look(_ name: String, _ move: () -> Void) async throws {
-                let film = try await Film.take(of: window, seconds: 0.45) {
-                    move()
-                    for (owner, animation) in animations() {
-                        moving += 1
-                        #expect(animation.fillMode == .backwards || animation.fillMode == .both, "\(name): \(owner)")
-                    }
-                }.coarse(5)
-                #expect(film.pictures.count > 12, "\(name)")
-                #expect(film.flashes(tolerance: 0.25) == [], "\(name)")
-                await window.rest()
-            }
-            for move in Move.allCases {
-                try await look("\(move)") { move.there(shell, others) }
-                try await look("\(move), back") { move.back(shell) }
-            }
-            shell.openSideBySide(others, from: .keyboard)
-            await window.rest()
-            try await look("a page of two closes") { shell.closeTabs([others[1]], from: .pointer) }
-            #expect(moving > 40)
-        }
+        // MARK: On the way
 
         @Test func `the tabs do not lie over the address on their way to the top`() async throws {
             _ = await page("reef")
@@ -135,35 +29,6 @@ extension AppTests {
             #expect(window.stage.tabs.layer?.presentation()?.opacity ?? 1 < 0.05)
             await window.rest()
             #expect(window.stage.tabs.layer?.presentation()?.opacity == 1)
-        }
-
-        // MARK: Switching
-
-        @Test func `another tab is there at once`() async throws {
-            let same = chat("Alpha")
-            var tabs: [String: TabID] = [:]
-            for (name, chat) in [("reef", same), ("bay", same), ("cove", chat("Beta"))] {
-                tabs[name] = await page(name)
-                shell.openChat(chat.id, from: .keyboard)
-                await window.rest()
-            }
-            tabs["dune"] = await page("dune")
-            tabs["full"] = store.openNewTab(from: .keyboard)
-            shell.openChat(chat("Gamma").id, from: .keyboard)
-            await window.rest()
-            tabs["new"] = store.openNewTab(from: .keyboard)
-            await window.rest()
-
-            let way = ["reef", "bay", "cove", "dune", "full", "reef", "new", "cove", "full", "new", "dune", "bay"]
-            for (from, to) in zip([tabs["new"]!] + way.map { tabs[$0]! }, way) {
-                #expect(store.activeID == from)
-                let before = layout.view == .page ? layout.page : .null
-                let film = try await Film.take(of: window, seconds: 0.3) { store.select(tabs[to]!, from: .pointer) }
-                // The mark in the list glides, and the old page stays until the new one is drawn.
-                let hidden = [window.stage.tabs.frame, before, layout.view == .page ? layout.page : .null]
-                #expect(film.between(without: hidden.map { $0.insetBy(dx: -8, dy: -8) }) == [], "to \(to)")
-                await window.rest()
-            }
         }
 
         // MARK: The page changes its size
@@ -245,6 +110,122 @@ extension AppTests {
             try await until("the page to be drawn") { try! await abs(top() - before) < 30 }
             let after = try await top()
             #expect(abs(after - before) < 30, "from \(before) to \(after)")
+        }
+
+        // MARK: Movements without an end
+
+        @Test func `what moves without an end stops when nobody sees it`() async throws {
+            let room = NSView(frame: CGRect(x: 0, y: 0, width: 200, height: 60))
+            let light = LightTextView(), ring = RingView(), logo = LogoLayerView()
+            window.contentView?.addSubview(room)
+            defer { room.removeFromSuperview() }
+            for view in [light, ring, logo] {
+                room.addSubview(view)
+                view.frame = CGRect(x: 0, y: 0, width: 40, height: 20)
+            }
+            light.show("Thinking", time: "")
+            light.isLit = true
+            ring.show(isLoading: true, progress: 0.3, spring: shell.motion.layerSpring(.loading))
+            logo.motion = .working
+            room.layoutSubtreeIfNeeded()
+            try await until("the window to be seen") { window.occlusionState.contains(.visible) }
+            func moving() -> [Bool] { [light.isMoving, ring.isTurning, logo.isPlaying] }
+            try await until("all to move", sees: moving) { moving() == [true, true, true] }
+
+            room.isHidden = true
+            #expect(moving() == [false, false, false], "hidden")
+            room.isHidden = false
+            #expect(moving() == [true, true, true], "in view again")
+
+            for isSeen in [false, true] {
+                window.pretendsToBeSeen = isSeen
+                #expect(moving() == [isSeen, isSeen, isSeen], "another window covers it: \(!isSeen)")
+            }
+
+            // Reduce Motion while they run.
+            light.isLit = false
+            ring.show(isLoading: true, progress: 0.4, spring: nil)
+            #expect(!light.isMoving && !ring.isTurning)
+        }
+
+        // MARK: The light below the pointer
+
+        /// Everything that looks different now, as rectangles.
+        private func differences(from before: Film) throws -> [CGRect] {
+            let now = try #require(Film.now(of: window))
+            var groups: [CGRect] = []
+            for index in 0..<now.columns * now.rows
+            where Film.difference(now.pictures[0].squares[index], before.pictures[0].squares[index]) > 0.012 {
+                var square = CGRect(x: index % now.columns * 8, y: index / now.columns * 8, width: 8, height: 8)
+                while let near = groups.firstIndex(where: { $0.insetBy(dx: -9, dy: -9).intersects(square) }) {
+                    square = square.union(groups.remove(at: near))
+                }
+                groups.append(square)
+            }
+            return groups
+        }
+
+        @Test func `what was lit when it went away comes back dark`() async throws {
+            await pageAndChat()
+            window.pretendsToBeActive = true
+            window.makeFirstResponder(nil)
+            let pointer = Pointer(in: window)
+            func button(_ label: String) throws -> CGPoint {
+                let spot = try #require(
+                    all(SpotView.self).first { $0.label.text == label && !$0.isHiddenOrHasHiddenAncestor },
+                    "\(all(SpotView.self).map(\.label.text))")
+                let place = spot.convert(spot.bounds, to: window.stage)
+                return CGPoint(x: place.midX, y: place.midY)
+            }
+            // They are hidden from the keyboard while the pointer rests on one of their buttons.
+            for (move, point) in [
+                (Move.panelByKeyboard, try button("Open in Full")), (.panelByKeyboard, try button("Add")),
+                (.sidebar, CGPoint(x: layout.sidebar.midX, y: 110)),
+            ] {
+                pointer.move(to: nil)
+                await window.rest()
+                let dark = try #require(Film.now(of: window))
+                pointer.move(to: point)
+                await window.rest()
+                let lit = try differences(from: dark)
+                #expect(!lit.isEmpty, "\(move) \(point) lights up")
+                move.there(shell, [])
+                await window.rest()
+                pointer.move(to: nil)
+                await window.rest()
+                move.back(shell)
+                await window.rest()
+                // Not the text cursor.
+                let left = try differences(from: dark).filter { $0.width > 8 }
+                #expect(left == [], "\(move) \(point)")
+            }
+        }
+
+        /// In a narrow window the panel lies over the address, and both would light up at once.
+        @Test(arguments: [1200, 760]) func `only what the pointer is on lights up`(_ width: Double) async throws {
+            window.setContentSize(CGSize(width: width, height: width == 760 ? 480 : 800))
+            _ = await page("bay")
+            await pageAndChat()
+            window.pretendsToBeActive = true
+            window.makeFirstResponder(nil)
+            await window.rest()
+            let pointer = Pointer(in: window), dark = try #require(Film.now(of: window))
+            let buttons = all(SpotView.self).filter { !$0.isHiddenOrHasHiddenAncestor }.map {
+                $0.convert(CGPoint(x: $0.bounds.midX, y: $0.bounds.midY), to: window.stage)
+            }
+            // Over the whole address, on the first tab, and on the page.
+            let rest = stride(from: layout.addressBar.minX + 8, to: width, by: 24).map {
+                CGPoint(x: $0, y: layout.addressBar.midY)
+            }
+            var lit = 0
+            for point in buttons + rest + [CGPoint(x: 100, y: 70), CGPoint(x: 300, y: 300)] {
+                pointer.move(to: point)
+                await window.rest(quiet: .milliseconds(40))
+                let lights = try differences(from: dark).filter { $0.width > 8 && $0.width < width - 32 }
+                lit += lights.count
+                #expect(lights.allSatisfy { $0.insetBy(dx: -12, dy: -12).contains(point) }, "\(point): \(lights)")
+            }
+            #expect(lit > 10, "the pointer lights things up at all")
         }
 
         // MARK: Reduce Motion

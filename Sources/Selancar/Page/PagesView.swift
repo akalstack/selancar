@@ -220,13 +220,15 @@ final class DividerView: NSView {
     }
     let line = ResizeHandle()
     private var grip: CGFloat = 0
+    private var watch: PointerWatch?
 
     init(shell: ShellModel) {
         self.shell = shell
         super.init(frame: .zero)
         addSubview(line)
-        addTrackingArea(
-            NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
+        watch = PointerWatch(self) { [unowned self] isOver in
+            if isOver || NSEvent.pressedMouseButtons == 0 { line.fade(to: isOver ? 1 : 0, over: MotionToken.fade) }
+        }
         setAccessibilityElement(true)
         setAccessibilityEnabled(true)
         setAccessibilityRole(.splitter)
@@ -254,10 +256,6 @@ final class DividerView: NSView {
 
     override var mouseDownCanMoveWindow: Bool { false }
     override func resetCursorRects() { addCursorRect(bounds, cursor: divider.isVertical ? .resizeLeftRight : .resizeUpDown) }
-    override func mouseEntered(with event: NSEvent) { line.fade(to: 1, over: MotionToken.fade) }
-    override func mouseExited(with event: NSEvent) {
-        if NSEvent.pressedMouseButtons == 0 { line.fade(to: 0, over: MotionToken.fade) }
-    }
 
     private func position(_ event: NSEvent) -> CGFloat {
         let point = superview?.convert(event.locationInWindow, from: nil) ?? .zero

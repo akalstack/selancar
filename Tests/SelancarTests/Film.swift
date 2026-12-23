@@ -116,6 +116,14 @@ nonisolated struct Film {
         return Film(pictures: await camera.value, columns: columns, rows: rows)
     }
 
+    /// One picture of how it is now.
+    @MainActor static func now(of window: NSWindow) -> Film? {
+        let columns = Int(window.frame.width / 8), rows = Int(window.frame.height / 8)
+        return Camera.picture(of: window.windowNumber).flatMap { squares(of: $0, columns, rows) }.map {
+            Film(pictures: [Picture(time: 0, squares: $0)], columns: columns, rows: rows)
+        }
+    }
+
     private nonisolated static func squares(of picture: CGImage, _ columns: Int, _ rows: Int) -> [SIMD4<Float>]? {
         var bytes = [UInt8](repeating: 0, count: columns * rows * 4)
         guard

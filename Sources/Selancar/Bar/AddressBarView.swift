@@ -18,6 +18,7 @@ final class AddressBarView: SurfaceView {
         }
     }
     private var isPressed = false
+    private var watch: PointerWatch?
 
     init(shell: ShellModel) {
         self.shell = shell
@@ -25,8 +26,8 @@ final class AddressBarView: SurfaceView {
         super.init(fill: Theme.bar, border: Theme.hairline, radius: Self.radius, clips: true)
         showsBorder = .withContrast
         addSubview(button)
-        addTrackingArea(
-            NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
+        // Hidden, it does not know that the pointer left. The bar in its place looks as it did.
+        watch = PointerWatch(self) { [unowned self] in if $0 || !isHidden { isHovering = $0 } }
         setAccessibilityElement(true)
         setAccessibilityEnabled(true)
         setAccessibilityRole(.button)
@@ -68,13 +69,11 @@ final class AddressBarView: SurfaceView {
     }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { false }
     override var mouseDownCanMoveWindow: Bool { false }
-    override func mouseEntered(with event: NSEvent) { isHovering = true }
-    // Hidden, it does not know. The bar in its place looks as it did.
-    override func mouseExited(with event: NSEvent) { if !isHidden { isHovering = false } }
 
     func lookForPointer() {
         guard let window, !shell.bar.isOpen else { return }
-        let isInside = bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
+        let place = window.mouseLocationOutsideOfEventStream
+        let isInside = bounds.contains(convert(place, from: nil)) && isOnTop(at: place)
         isHovering = isInside && window.isVisible && NSApp.isActive
     }
     override func mouseDown(with event: NSEvent) { isPressed = true }

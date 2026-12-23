@@ -350,6 +350,7 @@ struct SitePanelView: View {
 final class SiteButton: SurfaceView {
     private let shell: ShellModel
     private var isHovering = false { didSet { if isHovering != oldValue { look() } } }
+    private var watch: PointerWatch?
     var isChosen = false { didSet { if isChosen != oldValue { look() } } }
 
     init(shell: ShellModel) {
@@ -358,8 +359,7 @@ final class SiteButton: SurfaceView {
         let spot = SpotView(HoverLabels.Label(text: "About this site"))
         spot.autoresizingMask = [.width, .height]
         addSubview(spot)
-        addTrackingArea(
-            NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
+        watch = PointerWatch(self) { [unowned self] in isHovering = $0 }
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityLabel("About this site")
@@ -369,8 +369,6 @@ final class SiteButton: SurfaceView {
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { false }
     override var mouseDownCanMoveWindow: Bool { false }
-    override func mouseEntered(with event: NSEvent) { isHovering = true }
-    override func mouseExited(with event: NSEvent) { isHovering = false }
     override func mouseDown(with event: NSEvent) {}
     override func mouseUp(with event: NSEvent) {
         if bounds.contains(convert(event.locationInWindow, from: nil)) { shell.toggleSitePanel(from: .pointer) }
