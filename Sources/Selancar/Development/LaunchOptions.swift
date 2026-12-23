@@ -51,6 +51,12 @@ enum LaunchOptions {
             return home
         }
         if has("--demo") || has("--bench") { return nil }
+        // An update starts the app without options, so the test build of scripts/try-update.sh carries this one with it.
+        if AppFolders.isTestBuild, let api = Bundle.main.object(forInfoDictionaryKey: "SelancarTestAI") as? String {
+            var home = AICenter.Home.temporary(api: api)
+            (home.folder, home.isTemporary) = (AppFolders.root.appending(path: "AI"), false)
+            return home
+        }
         // Runs that leave nothing behind also keep no chats. Tests and test data never see the person's.
         if AppFolders.usesScratch || AppFolders.isTestBuild || dataFolder != nil { return has("--ai") ? .temporary() : nil }
         return .ofThePerson

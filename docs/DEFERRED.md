@@ -100,7 +100,6 @@ What was built and tried is in [the findings](stage-4c-findings.md).
 - [ ] Look at the icon in your own menu bar, in light, dark and tinted, while a routine works and while one waits for an answer
 - [ ] Turn on **Open at login** in the installed app and log in once. No window and no Dock icon should appear
 - [ ] Log out and shut down once with only the icon there. Nothing should hold it up
-- [ ] Run `make try-update` once in a Terminal of your own. It was cut off by a restart of the Mac
 - [ ] Two weeks with **Keep routines running after I quit**, with the Mac asleep at night
 - [ ] When Chromium is the engine: the four points under "What Chromium needs for the same"
 

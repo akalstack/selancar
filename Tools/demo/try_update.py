@@ -22,8 +22,12 @@ TOOLS = next(Path(".build/artifacts").glob("*/Sparkle/bin"))
 source = Path(os.environ.get("SELANCAR_APP") or "build/Selancar.app")
 has_chromium = (source / "Contents/Frameworks/Chromium Framework.framework").exists()
 only_first_day = "--first-day" in sys.argv
+only_routines = "--routines" in sys.argv
 places = [part for part in sys.argv[1:] if not part.startswith("--")]
 pictures = Path(places[0]) if places else None
+# macOS starts the new version, and passes on that an app should quit, only for programs of the login session.
+if subprocess.run(["launchctl", "managername"], capture_output=True, text=True).stdout.strip() != "Aqua":
+    sys.exit("This runs outside of the login session, where no app can be updated. Start it in Terminal instead.")
 work = Path(tempfile.mkdtemp(prefix="selancar-update-"))
 site = work / "site"
 if pictures:
@@ -42,6 +46,9 @@ class Done(Exception):
 
 class Server(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
+        # The pretend AI of the test app. It is not there, and that is no question for an update.
+        if self.path.startswith("/ai"):
+            return self.send_error(404)
         requests.append((self.path, dict(self.headers)))
         if self.path.startswith("/page/"):
             data, kind = f"<title>Page {self.path[6:]}</title><h1>Page {self.path[6:]}</h1>".encode(), "text/html"
@@ -81,7 +88,7 @@ def make(number, build, folder):
     facts = app / "Contents/Info.plist"
     data = plistlib.loads(facts.read_bytes())
     data.update(CFBundleIdentifier=ID, CFBundleShortVersionString=number, CFBundleVersion=str(build),
-                SUFeedURL=f"{address}/appcast.xml", SUPublicEDKey=public)
+                SUFeedURL=f"{address}/appcast.xml", SUPublicEDKey=public, SelancarTestAI=f"{address}/ai")
     facts.write_bytes(plistlib.dumps(data))
     run("scripts/sign.sh", app)
     return app
@@ -94,8 +101,8 @@ def publish(key):
         env={**os.environ, "CFFIXED_USER_HOME": str(work)})
 
 
-def processes():
-    found = subprocess.run(["pgrep", "-f", str(work / "app")], capture_output=True, text=True).stdout.split()
+def processes(part="app"):
+    found = subprocess.run(["pgrep", "-f", str(work / part)], capture_output=True, text=True).stdout.split()
     return [int(pid) for pid in found]
 
 
@@ -165,10 +172,48 @@ def first_day():
     saved = (LEFT[0] / "session.json").read_text().replace("\\/", "/")
     check("the page is back", f"{address}/page/first" in saved, saved[:300])
     check("the groups from Arc are back", len(json.loads(saved)) > 0 and "Work" in saved and "Weekend" in saved, saved[:300])
-    run("osascript", "-e", f'quit app id "{ID}"')
-    until(lambda: not processes(), 10)
+    quit_from_outside()
     said = play(f"wait:2;{picture('day-10-after.png')}quit", 30)
     check("setup does not come again", subprocess.run(["defaults", "read", ID, "hasSeenSetup"], capture_output=True, text=True).stdout.strip() == "1")
+
+
+def kind():
+    """How macOS lists the app: "Foreground" with windows and a Dock icon, "UIElement" with only the menu bar icon."""
+    for pid in processes("app/.*/MacOS/Selancar"):
+        said = subprocess.run(["lsappinfo", "info", str(pid)], capture_output=True, text=True).stdout
+        if ' type="' in said:
+            return said.split(' type="')[1].split('"')[0]
+    return "nothing runs"
+
+
+def quit_from_outside():
+    """As another app asks for it."""
+    said = subprocess.run(["osascript", "-e", f'quit app id "{ID}"'], capture_output=True, text=True).stderr
+    check("another app can end it", until(lambda: not processes(), 10), said)
+    stop()
+
+
+def with_routines():
+    """An update still gets in when Selancar stays after quitting."""
+    routine = "wait:2;ai:all;wait:1;routine:Morning mail|days|example.com|Read the mail;keep:on;wait:1;"
+    print("An update gets in although routines go on after quitting")
+    fresh()
+    said = play(f"{routine}open:{address}/page/one;wait:1;updateWait:40;updateNow;wait:20", 90)
+    check("restarting from the window puts it in place", until(lambda: version(app) == "0.2.0", 20), said)
+    check("it opened again with its windows", until(lambda: kind() == "Foreground", 20), kind())
+    quit_from_outside()
+
+    print("An update gets in while only the icon is there")
+    fresh()
+    run("defaults", "write", ID, "toldBackground", "-bool", "YES")
+    process = start(f"{routine}updateWait:40;leave;wait:40")
+    check("Selancar stays with only the icon", until(lambda: kind() == "UIElement", 60), kind())
+    check("it takes its place by itself", until(lambda: version(app) == "0.2.0", 80), f"{version(app)}, {kind()}")
+    check("it came back with only the icon", until(lambda: kind() == "UIElement", 20), kind())
+    left = [path for path in LEFT[0].glob("AI/profiles/*/routines.json") if "Morning mail" in path.read_text()]
+    check("the routine is still there", left)
+    quit_from_outside()
+    process.wait()
 
 
 def is_whole():
@@ -197,9 +242,13 @@ try:
     feed = (site / "appcast.xml").read_bytes()
     check("the feed is signed", b"sparkle-signatures" in feed or b"edSignature" in feed)
 
-    if not has_chromium:
+    if not has_chromium and not only_routines:
         first_day()
     if only_first_day:
+        raise Done
+    if not has_chromium:
+        with_routines()
+    if only_routines:
         raise Done
     print("A becomes B by itself")
     fresh()

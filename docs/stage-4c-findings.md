@@ -82,11 +82,10 @@ Only WebKit was tried. With Chromium inside, these need a look:
 - Background, in the real app: start at login with a missed run, logout with a window, with an open sheet, with the note open and with only the icon, another app that quits Selancar, and a process killed in the middle of a run. It ran again once.
 - One small real task with Claude Code went through: it read a page and pressed one button.
 - **Open at login** was registered with macOS once, for a build with a test name, and taken out again. Nothing of it is left on this Mac.
+- **Real updates** with `scripts/try-update.sh`, also with **Keep routines running after I quit** on. From a window the new version opens with its windows. With only the icon there, it goes in by itself, comes back as only the icon, and the routine is still there. Another app can still end Selancar. The script failed on this Mac for some hours on 2026-12-23, with builds from before the changes to quitting too: after a crash of the login session, commands ran outside of it, and macOS starts and ends no app from there. It now says so.
 
 **Only partly tested**
 - **The film and the last pictures** were made by the app from its own windows, because the Mac was locked and screen recording was not allowed in that session. They show no menu bar and nothing of other apps. The icon itself was pictured earlier.
 - **A tab with only a chat** does not come back as a tab after the background, unless words are unsent. That is the rule for every restart. The chat is in the list.
 - A real login, logout, shutdown, sleep and fast user switching. The events were played to the app, because the Mac was not to be restarted.
-- An update that arrives in the background. The waiting and the way back were tested with a pretend update.
-- `scripts/try-update.sh`. With a window, the app found an update, installed it and came back with its page. Then the Mac restarted in the middle of the rest. Afterwards commands ran outside of the person's login session, and there no build finds an update, also not the one from before this stage.
 - The icon in a real menu bar. The screen was locked, so its menu was photographed, but not the icon beside others.
