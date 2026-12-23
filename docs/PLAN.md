@@ -485,6 +485,26 @@ Decided on 2026-12-23. Fixed steps go to a macro, because it is fast, free and t
 - **Same limits:** a macro that AI or a routine runs goes through the same gate, with its own sites, and each important step asks. A page can never start one through AI.
 - **With AI off,** macros without an Ask AI step keep working. The others say that they need AI.
 
+### Other AI apps can use Selancar
+Decided on 2026-12-23. Claude Code in a terminal, Codex, OpenCode, Ramu and other apps on this Mac can work in the person's real browser, through the open MCP standard.
+
+- **Off until the person connects an app.** One click in Settings adds Selancar to a known app, after showing what will be changed. For others there is a text to copy.
+- **Each app is asked about once:** its name, the profile it may use, and its permission mode, with **Ask before acting** chosen first. It can be paused or removed at any time.
+- **Its own tab group,** in the background, with the same marks, **Watch**, **Stop** and take over as Selancar's own AI. It sees other tabs only when the person shares them.
+- **The same gate and cards.** An outside app has no way around them, cannot change its own permission, and never gets passwords, cookies, private fields or private windows.
+- **Only from this Mac.** Nothing listens on the network, and another program cannot pretend to be a connected app.
+- **Selancar's tools for it:** reading, moving and acting on pages, and running the person's skills and macros. Settings, chats and notes are not included.
+
+### Replay
+Decided on 2026-12-23. After a task, the person can look at what AI did, step by step, with a small picture of the page for each step.
+
+- **Where:** a **Replay** button at the end of a task, in past chats, in the runs of a routine, and for other AI apps.
+- **Shows:** the picture with a mark where AI clicked or typed, the action in plain words, the site, and which cards were answered. Play it, or go step by step with the arrow keys.
+- **Useful next steps:** open the page again, make a macro from these steps, or write down what went wrong.
+- **Kept only on this Mac,** apart for each profile, and never sent to an AI or anybody else. Password, card and private fields are covered before a picture is saved.
+- **Never in private windows.** One switch turns pictures off. They are removed after 14 days or when they reach a size limit, and with the chat they belong to.
+- **Light:** taken in the background, so the task does not get slower.
+
 **Later:** small pages and charts that AI builds in a tab, several AI helpers at once, and running macros on the phone.
 
 ### Profiles and AI
@@ -817,6 +837,12 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 - The check for missing texts, and a short guide for adding a language
 
 **Pass when:** every screen was looked at in Indonesian without cut-off or English text, the gate passes its tests in both languages, and a made-up third language works by adding one file.
+
+### Stage 4G: Other AI apps, and Replay
+- The way in for other AI apps on this Mac, with connecting, pausing and removing them
+- Replay for chats, routines and other AI apps
+
+**Pass when:** Claude Code in a terminal finishes a task in Selancar with the same cards, a program that was not connected gets nothing, hostile pages cannot use this way in, and no covered field can be read in a replay.
 
 ### Stage 5: Phone app
 Starts after version 1.0 for Mac.
