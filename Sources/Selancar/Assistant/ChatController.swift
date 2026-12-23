@@ -29,8 +29,6 @@ final class ChatModel: Identifiable {
     var connectors: [String] = []
     /// The person took over.
     private(set) var isPaused = false
-    /// Tabs AI opened for this chat that are still there.
-    var openedTabs: [TabID] = []
     /// Messages that go out when AI is done.
     private(set) var waiting: [String] = []
 
@@ -215,6 +213,59 @@ final class ChatController {
     /// Tabs came or went in one of the windows.
     func tabsChanged() { takeOverOwners() }
 
+    // MARK: Tabs of tasks
+
+    /// What a tab says that it belongs to: the name the chat has on the disk.
+    func task(of chat: ChatID) -> String { core?.core(chat) ?? chat.rawValue }
+    func chat(ofTask task: String) -> ChatID? {
+        if let core { return core.app(task) }
+        let id = ChatID(task)
+        return models[id] == nil ? nil : id
+    }
+
+    /// Tabs AI opened for this chat that nobody took over, in their order.
+    func openedTabs(of chat: ChatID) -> [TabID] {
+        let task = task(of: chat)
+        return host.shells.flatMap { $0.store.tabs.tabs(ofTask: task) }
+    }
+
+    /// After a start, tabs of tasks find their chats again. Without its chat nothing would list a tab, so it becomes the
+    /// person's.
+    func takeTabs(in shell: ShellModel) {
+        guard core?.hasLoaded != false, !shell.store.tabs.aside.isEmpty else { return }
+        for tab in shell.store.tabs.aside {
+            if let id = tab.task.flatMap(chat(ofTask:)), owners[tab.id] == nil { book.attach(tab.id, to: id) }
+        }
+        keepLost(in: shell) { self.chat(ofTask: $0) == nil }
+        takeOverOwners()
+    }
+
+    /// AI chat goes away, and its lists with it. No tab gets lost.
+    func leaveTabs(in shell: ShellModel) { keepLost(in: shell) { _ in true } }
+
+    private func keepLost(in shell: ShellModel, _ isLost: (String) -> Bool) {
+        guard shell.store.tabs.aside.contains(where: { $0.task.map(isLost) ?? true }) else { return }
+        shell.store.arrange { list in
+            list.keepAll(where: isLost) { task in self.chat(ofTask: task).map(self.shortName) ?? "From AI" }
+        }
+    }
+
+    /// The person has it from now on. Its chat stays with it.
+    func keepTabs(_ tabs: [TabID], from origin: ActionOrigin) {
+        for shell in host.visible {
+            let mine = tabs.filter { shell.store.tabs[$0]?.task != nil }
+            if !mine.isEmpty { shell.store.arrange(from: origin) { $0.keep(mine) } }
+        }
+    }
+
+    /// The groups AI made of tabs have little room for a name.
+    func shortName(of id: ChatID) -> String {
+        let title = models[id]?.title ?? "AI"
+        guard title.count > 24 else { return title }
+        let words = title.prefix(24).split(separator: " ")
+        return words.dropLast(words.count > 1 ? 1 : 0).joined(separator: " ")
+    }
+
     // MARK: What was typed and not sent
 
     private struct Left {
@@ -311,12 +362,17 @@ final class ChatController {
 
     func delete(_ id: ChatID) {
         stop(id)
+        let task = task(of: id)
+        for shell in host.shells { keepLost(in: shell) { $0 == task } }
         core?.delete(id)
         forget(id)
     }
 
     /// Nothing here knows it any more.
     func forget(_ id: ChatID) {
+        // Its tabs stay open.
+        let task = task(of: id)
+        for shell in host.shells { keepLost(in: shell) { $0 == task } }
         book.remove(id)
         models[id] = nil
         unsent[id] = nil
@@ -500,12 +556,13 @@ private final class TabTools: AssistantTools {
             shell.didAddPage(to: tab)
         } else {
             // The person's own page stays. The new one opens beside it and shares the chat.
-            let isInView = store.tabs.activeID == tab
-            let next = store.open(url, activate: false, opener: tab, from: .pointer)
+            let isInView = store.tabs.activeID == tab, isWatching = store.tabs[tab]?.task != nil
+            let next = store.open(url, activate: false, opener: tab, task: controller.task(of: chat), from: .pointer)
             store.models[next]?.isPanelOpen = true
             controller.attach(next, to: chat)
             tab = next
-            if isInView, shell.allowsSwitch { store.select(next, from: .pointer) }
+            // Beside a page of the person it stays behind. After that the view goes along with AI.
+            if isInView, isWatching, shell.allowsSwitch { store.select(next, from: .pointer) }
         }
         try await waitUntilLoaded()
         await keepPicture()
@@ -515,7 +572,7 @@ private final class TabTools: AssistantTools {
     func openInBackground(_ url: URL) async throws {
         try check()
         guard let store = shell?.store else { return }
-        let next = store.open(url, activate: false, opener: tab, from: .pointer)
+        let next = store.open(url, activate: false, opener: tab, task: controller.task(of: chat), from: .pointer)
         store.models[next]?.isPanelOpen = true
         controller.attach(next, to: chat)
         try await Task.sleep(for: .milliseconds(400))

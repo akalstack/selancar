@@ -203,13 +203,14 @@ final class BrowserStore {
 
     // MARK: Opening
 
+    /// - Parameter task: The chat AI opens it for.
     @discardableResult
     func open(
-        _ url: URL, activate: Bool = true, opener: TabID? = nil, from origin: ActionOrigin,
+        _ url: URL, activate: Bool = true, opener: TabID? = nil, task: String? = nil, from origin: ActionOrigin,
         prepare: (TabID, any PageEngine) -> Void = { _, _ in }
     ) -> TabID {
         let page = engine.makePage()
-        let id = add(page, url: url, opener: opener, activate: activate, from: origin)
+        let id = add(page, url: url, opener: opener, task: task, activate: activate, from: origin)
         prepare(id, page)
         page.load(url)
         didLoad(url, in: id)
@@ -283,7 +284,7 @@ final class BrowserStore {
 
     /// The tabs an action on this one is about, in the order of the list.
     func targets(for id: TabID) -> [TabID] { inOrder(selection.targets(for: id, in: outline)) }
-    func inOrder(_ ids: some Collection<TabID>) -> [TabID] { tabs.tabs.map(\.id).filter(ids.contains) }
+    func inOrder(_ ids: some Collection<TabID>) -> [TabID] { tabs.all.map(\.id).filter(ids.contains) }
 
     /// What comes into view has an address and no page yet. That is every page of a split view.
     func wakeActive() {
@@ -305,7 +306,7 @@ final class BrowserStore {
     func restore(_ window: SavedWindow, states: [TabID: Data]) {
         tabs = window.tabs
         self.states = states
-        for tab in tabs.tabs {
+        for tab in tabs.all {
             let model = TabModel(id: tab.id, place: tab.url == nil ? .newTab : .page)
             model.hasPicture = states[tab.id] != nil
             if let draft = window.drafts[tab.id] { model.input.text = draft }
@@ -334,13 +335,14 @@ final class BrowserStore {
     }
 
     private func add(
-        _ page: any PageEngine, url: URL?, opener: TabID?, source: TabOrigin? = nil, activate: Bool, from origin: ActionOrigin
+        _ page: any PageEngine, url: URL?, opener: TabID?, source: TabOrigin? = nil, task: String? = nil, activate: Bool,
+        from origin: ActionOrigin
     ) -> TabID {
         page.delegate = self
         page.linkCatcher = linkCatcher
         let model = PageModel(engine: page)
         let id = change(.neighbors, from: origin, glides: activate) {
-            let id = tabs.open(url: url, title: model.title, opener: opener, origin: source, activate: activate)
+            let id = tabs.open(url: url, title: model.title, opener: opener, origin: source, task: task, activate: activate)
             models[id] = TabModel(id: id, place: .page, page: model)
             return id
         }
@@ -388,10 +390,11 @@ final class BrowserStore {
 
     /// The first one comes into view.
     /// - Parameter activates: Otherwise they come in behind, at the end of the list.
-    func take(_ moving: Moving, activates: Bool = true) {
+    /// - Parameter keepsTasks: The tasks of these tabs move along. Otherwise the person has them now.
+    func take(_ moving: Moving, activates: Bool = true, keepsTasks: Bool = false) {
         let before = tabs.activeID
         change(.neighbors, from: .keyboard, glides: false) {
-            tabs.take(moving.tabs, split: moving.split, activates: activates)
+            tabs.take(moving.tabs, split: moving.split, activates: activates, keepsTasks: keepsTasks)
             for (id, old) in moving.models {
                 // A new one, so that nothing of the old window holds on to the page.
                 let model = TabModel(id: id, place: old.place, page: old.page, input: old.input)
@@ -589,7 +592,7 @@ final class BrowserStore {
 
     private func tellEngine() {
         engine.arrange(
-            tabs.tabs.compactMap { models[$0.id]?.page?.engine }, pinnedCount: pinnedPages,
+            tabs.all.compactMap { models[$0.id]?.page?.engine }, pinnedCount: pinnedPages,
             active: activePage?.engine)
     }
 

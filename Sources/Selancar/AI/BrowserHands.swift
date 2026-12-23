@@ -29,7 +29,6 @@ struct AgentWork {
     var asked: TabID?
     /// Tabs AI opened for it, in their order.
     var opened: [TabID] = []
-    var group: TabGroup.ID?
     /// Where AI is now.
     var current: TabID?
     /// The view follows AI.
@@ -101,11 +100,8 @@ final class BrowserHands {
             }
             willMove(tabs, from: shell)
             let moving = shell.store.giveAway(tabs)
-            next.store.take(moving, activates: false)
+            next.store.take(moving, activates: false, keepsTasks: true)
             works[chat]?.place = next
-            var group: TabGroup.ID?
-            next.store.arrange { group = $0.group(tabs, name: chats?.shortName(of: chat) ?? "") }
-            works[chat]?.group = group
             tabs.forEach(didMove)
         }
     }
@@ -185,13 +181,13 @@ final class BrowserHands {
         }
     }
 
-    /// A run of a routine is over, and its tabs go with it. One that the person looks at or pinned stays.
+    /// A run of a routine is over, and its tabs go with it. One that the person looks at or kept stays.
     func closeTabs(ofRun chat: String) {
         guard let work = works[chat] else { return }
         forget(chat)
         for shell in host.shells {
             let store = shell.store
-            let done = work.opened.filter { store.tabs[$0].map { !$0.isPinned && !$0.isApp } == true && !isShown($0, in: store) }
+            let done = work.opened.filter { store.tabs[$0]?.task != nil && !isShown($0, in: store) }
             if !done.isEmpty { store.close(done, from: .pointer, remembers: false) }
         }
         rememberTabs()
@@ -398,7 +394,7 @@ final class BrowserHands {
         let mine = Set(
             works.values.flatMap(\.opened)
                 + works.values.compactMap { $0.home }.filter { host.model($0)?.place.isFromChat == true })
-        return host.allTabs.contains { !mine.contains($0.id) && $0.url?.siteName == url.siteName }
+        return host.allTabs.contains { $0.task == nil && !mine.contains($0.id) && $0.url?.siteName == url.siteName }
     }
 
     // MARK: Doing
@@ -604,7 +600,7 @@ final class BrowserHands {
         return try await outcome(tab, watch, note: watch.isAsking ? "The page waits for the person's answer." : nil)
     }
 
-    /// The first page of a chat that fills its tab opens beside it. All others open behind, in the group of the task.
+    /// The first page of a chat that fills its tab opens beside it. All others open behind, and are listed in the task.
     private func openTab(_ url: URL, for chat: String, in store: BrowserStore) -> TabID {
         change(chat) { _ in }
         let guarded: (TabID, any PageEngine) -> Void = { [self] tab, engine in
@@ -620,7 +616,8 @@ final class BrowserHands {
         }
         let from = works[chat]?.current ?? works[chat]?.home
         let tab = store.open(
-            url, activate: false, opener: from.flatMap { store.tabs[$0] == nil ? nil : $0 }, from: .pointer, prepare: guarded)
+            url, activate: false, opener: from.flatMap { store.tabs[$0] == nil ? nil : $0 }, task: chat, from: .pointer,
+            prepare: guarded)
         join(tab, chat)
         return tab
     }
@@ -635,20 +632,8 @@ final class BrowserHands {
         guard let store = host.shell(of: tab)?.store else { return }
         store.models[tab]?.isPanelOpen = true
         if chats?.isRunOfRoutine(chat) == true { rememberTabs() }
-        if let group = works[chat]?.group, store.tabs[group: group] != nil {
-            store.arrange { $0.add([tab], to: group) }
-        } else {
-            var ids = [tab]
-            // A tab that began with this chat belongs to it as well. The person's own page stays where it is.
-            if let home = works[chat]?.home, let first = store.tabs[home], store.models[home]?.place.isFromChat == true,
-                first.groupID == nil, !first.isPinned
-            {
-                ids.insert(home, at: 0)
-            }
-            var group: TabGroup.ID?
-            store.arrange { group = $0.group(ids, name: chats?.shortName(of: chat) ?? "") }
-            works[chat]?.group = group
-        }
+        // A page opened it, and did not know for whom.
+        if store.tabs[tab]?.task == nil { store.arrange { $0.setAside([tab], for: chat) } }
     }
 
     /// A page of AI opened a new tab by itself. It stays behind.

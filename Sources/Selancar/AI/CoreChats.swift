@@ -106,14 +106,47 @@ final class CoreChats {
             controller.models[id]?.ai = summary.ai
         }
         hasLoaded = true
-        for shell in host.visible { returnUnsent(in: shell) }
+        for shell in host.visible {
+            controller.takeTabs(in: shell)
+            returnUnsent(in: shell)
+        }
+        await moveOldTabs(engine, all.map(\.id))
     }
-    private var hasLoaded = false
+    private(set) var hasLoaded = false
+
+    /// Before tasks had tabs of their own, what AI opened lay in the list, in a group. The chats still know which these
+    /// were. One the person pinned or looks at stays theirs.
+    private func moveOldTabs(_ engine: Engine, _ chats: [String]) async {
+        let old = host.visible.filter { $0.store.tabs.isFromBeforeTasks }
+        guard !old.isEmpty else { return }
+        for core in chats {
+            // Nothing is left to look for.
+            guard old.contains(where: { !$0.store.tabs.regular.isEmpty }) else { break }
+            guard let chat = try? await engine.chat(chat: core) else { continue }
+            let ids = Set(chat.aiTabs.compactMap(TabID.init(text:)))
+            guard !ids.isEmpty else { continue }
+            for shell in old {
+                let store = shell.store
+                let mine = store.tabs.regular.filter { ids.contains($0.id) && $0.id != store.tabs.activeID }
+                guard !mine.isEmpty else { continue }
+                let groups = Set(mine.compactMap(\.groupID))
+                store.arrange(from: .keyboard) { list in
+                    list.setAside(mine.map(\.id), for: core)
+                    // A group of one tab was only there because of the task.
+                    for group in groups where list.tabs(in: group).count == 1 { list.ungroup(group) }
+                }
+            }
+        }
+        for shell in old {
+            shell.store.arrange(from: .keyboard) { $0.didMoveTasks() }
+            controller.takeTabs(in: shell)
+        }
+    }
 
     /// After a restart, a message that was not sent goes back to its chat.
     func returnUnsent(in shell: ShellModel) {
         guard hasLoaded else { return }
-        for tab in shell.store.tabs.tabs {
+        for tab in shell.store.tabs.all {
             guard let model = shell.store.models[tab.id], let core = model.input.returnsTo else { continue }
             model.input.returnsTo = nil
             guard let id = appIDs[core], controller.owners[tab.id] == nil, !controller.owners.values.contains(id) else {
@@ -254,14 +287,6 @@ final class CoreChats {
             question.text.split(whereSeparator: \.isNewline).first.map(String.init) ?? question.drafts.first?.name ?? "Chat"
         let title = line.prefix(1).uppercased() + line.dropFirst()
         return title.count > 60 ? title.prefix(59) + "…" : title
-    }
-
-    /// The group of the task has little room.
-    func shortName(of core: String) -> String {
-        let title = app(core).flatMap { controller.models[$0]?.title } ?? "AI"
-        guard title.count > 24 else { return title }
-        let words = title.prefix(24).split(separator: " ")
-        return words.dropLast(words.count > 1 ? 1 : 0).joined(separator: " ")
     }
 
     // MARK: While it works
@@ -489,8 +514,6 @@ final class CoreChats {
             if model.mode != chat.mode { model.mode = chat.mode }
             if model.fullAccess != chat.fullAccess { model.fullAccess = chat.fullAccess }
             if model.connectors != chat.connectors { model.connectors = chat.connectors }
-            let tabs = chat.aiTabs.compactMap(TabID.init(text:))
-            if model.openedTabs != tabs { model.openedTabs = tabs }
         }
         // While words arrive, the events are newer than this.
         if !chat.working, transcripts[id]?.isWorking == false, transcripts[id]?.isExpecting == false {

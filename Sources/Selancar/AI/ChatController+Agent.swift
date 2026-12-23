@@ -9,13 +9,13 @@ extension ChatController {
 
     func isWorking(_ chat: String) -> Bool { core?.isWorking(chat) ?? false }
     func isPaused(_ chat: String) -> Bool { core?.isPaused(chat) ?? false }
-    func shortName(of chat: String) -> String { core?.shortName(of: chat) ?? "" }
 
     func isRunOfRoutine(_ chat: String) -> Bool { core?.app(chat).map(isOfRoutine) ?? false }
 
     func home(of chat: String) -> TabID? {
         guard let id = core?.app(chat) else { return nil }
-        return host.allTabs.first { owners[$0.id] == id }?.id
+        let mine = host.allTabs.filter { owners[$0.id] == id }
+        return (mine.first { $0.task == nil } ?? mine.first)?.id
     }
 
     func attach(_ tab: TabID, toCore chat: String) { if let id = core?.app(chat) { attach(tab, to: id) } }
@@ -62,10 +62,11 @@ extension ChatController {
         stopWatching()
     }
 
-    /// The person clicked or typed on a page. AI stops there at once and waits.
+    /// The person clicked or typed on a page. AI stops there at once and waits, and the page is theirs.
     func personUsed(_ tab: TabID) {
         guard let core, let hands, let chat = hands.chat(using: tab) else { return }
         hands.signIns.personUsed(host.model(tab)?.page?.url)
+        keepTabs([tab], from: .pointer)
         core.pause(chat)
     }
 
@@ -93,9 +94,9 @@ extension ChatController {
         marks.first { owners[$0.key] == id && $0.value != .done && host.model($0.key)?.page != nil }?.key
     }
 
-    /// Tabs the person used, pinned or looks at are not among them.
+    /// Tabs the person kept or looks at are not among them.
     func closableTabs(of chat: ChatModel) -> [TabID] {
-        chat.openedTabs.filter { host.tab($0)?.isPinned == false && !host.isActive($0) }
+        openedTabs(of: chat.id).filter { !host.isActive($0) }
     }
 
     /// The most important mark in a folded group.

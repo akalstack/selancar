@@ -114,8 +114,11 @@ struct ChatMenuButton: View {
                         Notice(text: count == 0 ? "Nothing to undo" : count == 1 ? "1 change undone" : "\(count) changes undone"))
                 }
             }
-            if !chat.openedTabs.isEmpty {
-                Button("Close \(chat.openedTabs.count) Tabs AI Opened") { shell.closeTabs(chat.openedTabs, from: .pointer) }
+            let opened = chats.openedTabs(of: chat.id)
+            if !opened.isEmpty {
+                Button(opened.count == 1 ? "Close the Tab AI Opened" : "Close \(opened.count) Tabs AI Opened") {
+                    shell.closeTabs(opened, from: .pointer)
+                }
             }
             Divider()
             Button("Delete Chat…", role: .destructive) { isDeleting = true }

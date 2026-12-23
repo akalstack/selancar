@@ -78,10 +78,10 @@ public struct SavedSession: Equatable, Sendable, Codable {
                 window.drafts = [:]
                 window.inputs = nil
             }
-            return window.tabs.tabs.isEmpty ? nil : window
+            return window.tabs.all.isEmpty ? nil : window
         }
         // After a crash everything comes back, whatever was chosen: it was not closed on purpose.
-        let kept = endedWell ? windows : self.windows.filter { !$0.tabs.tabs.isEmpty }
+        let kept = endedWell ? windows : self.windows.filter { !$0.tabs.all.isEmpty }
         return (kept, crashes, crashes >= 2 || (endedWell && choice == .newTab))
     }
 }
@@ -96,7 +96,7 @@ extension TabList {
         return next
     }
 
-    mutating func keepOnlyPinned() { close(regular.map(\.id), remembers: false) }
+    mutating func keepOnlyPinned() { close((regular + aside).map(\.id), remembers: false) }
 }
 
 extension TabID {

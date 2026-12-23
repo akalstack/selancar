@@ -90,7 +90,7 @@ final class WindowCenter {
         for window in next.windows {
             guard let profile = profiles[window.profile] else { continue }
             let space = space(of: profile)
-            let states = await space.archive.states(of: window.tabs.tabs.map(\.id))
+            let states = await space.archive.states(of: window.tabs.all.map(\.id))
             // Read before anything is saved again, or their copies would look like nobody's.
             var files: [TabID: [Draft]] = [:]
             for (id, input) in window.inputs ?? [:] { files[id] = await Unsent.drafts(of: input, in: profile.id) }
@@ -99,7 +99,7 @@ final class WindowCenter {
         if windows.isEmpty { open(profiles.first) }
         // What belongs to tabs that are gone.
         for (id, space) in spaces {
-            let kept = Set(windows.filter { $0.shell.space.profile.id == id }.flatMap { $0.shell.store.tabs.tabs.map(\.id) })
+            let kept = Set(windows.filter { $0.shell.space.profile.id == id }.flatMap { $0.shell.store.tabs.all.map(\.id) })
             await space.archive.forgetAll(except: kept)
         }
         if saved.windows.isEmpty == false, !saved.endedWell {
@@ -282,7 +282,7 @@ final class WindowCenter {
             ids.allSatisfy({ shell.store.tabs[$0]?.url != nil || shell.store.models[$0]?.place.view == .chat })
         else { return false }
         if let target { return target.shell !== shell && target.shell.space === shell.space }
-        return ids.count < shell.store.tabs.tabs.count
+        return shell.store.tabs.tabs.contains { !ids.contains($0.id) }
     }
 
     /// The window at a place on the screen, the one in front first.
@@ -307,7 +307,7 @@ final class WindowCenter {
     /// - Parameter point: Where on the screen the tabs were let go.
     func move(_ ids: [TabID], from shell: ShellModel, to target: Open? = nil, at point: CGPoint? = nil) {
         guard canMove(ids, from: shell, to: target) else { return }
-        let isLast = ids.count == shell.store.tabs.tabs.count
+        let isLast = shell.store.tabs.tabs.allSatisfy { ids.contains($0.id) }
         shell.center?.hands.willMove(ids, from: shell)
         let moving = shell.store.giveAway(ids)
         if let target {
@@ -419,7 +419,7 @@ final class WindowCenter {
                 waiting[open.shell.space.profile.id, default: []] += model.input.drafts
             }
             let tabs = store.tabs.saved(drafts: drafts, inputs: inputs)
-            guard !tabs.tabs.isEmpty else { return nil }
+            guard !tabs.all.isEmpty else { return nil }
             let frame = open.window.styleMask.contains(.fullScreen) ? nil : open.window.frame
             return SavedWindow(profile: open.shell.space.profile.id, tabs: tabs, drafts: drafts, inputs: inputs, frame: frame)
         }
