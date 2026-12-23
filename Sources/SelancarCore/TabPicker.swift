@@ -30,6 +30,7 @@ public enum TabPicker {
         ]
         let query = query.trimmingCharacters(in: .whitespaces)
         guard query.isEmpty else {
+            SearchCount.began("tabs")
             return parts.flatMap(\.1).enumerated()
                 .compactMap { index, tab -> (Int, Int, Row)? in
                     let row = row(tab)

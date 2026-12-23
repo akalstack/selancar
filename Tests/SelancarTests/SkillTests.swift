@@ -74,8 +74,11 @@ extension AppTests {
             let skill = try await add("Look around", "Name three things that are here.")
             shell.store.openNewTab(from: .keyboard)
             shell.tab?.input.text = "/look"
+            SearchCount.start()
             shell.mention(Mention(in: "/look", cursor: 5))
-            #expect(shell.picker.kind == .skills && shell.picker.skills.first?.id == skill.id)
+            try await until("the skill") { shell.picker.kind == .skills }
+            #expect(SearchCount.stop().isEmpty, "searched beside the main thread")
+            #expect(shell.picker.skills.first?.id == skill.id)
             shell.pick(0)
             #expect(shell.tab?.input.skill?.id == skill.id && !shell.picker.isOpen)
             shell.tab?.input.text = ""
@@ -95,6 +98,7 @@ extension AppTests {
             shell.showSkills = { shown += 1 }
             shell.store.openNewTab(from: .keyboard)
             shell.mention(Mention(in: "/", cursor: 1))
+            try await until("the skills") { shell.picker.kind == .skills }
             #expect(shell.picker.skills.count > 5 && shell.picker.skills.allSatisfy(\.sites.isEmpty))
             shell.pick(shell.picker.skills.count)
             #expect(shown == 1 && shell.tab?.input.skill == nil)
@@ -108,7 +112,7 @@ extension AppTests {
             #expect(!shell.offeredSkills.contains { $0.id == skill.id }, "Not on a new tab")
             try await open("links")
             #expect(shell.offeredSkills.first?.id == skill.id)
-            #expect(shell.items(for: "look", mode: .commands, destinations: []).first?.action == .useSkill(skill.item))
+            #expect(await shell.items(for: "look", mode: .commands).first?.action == .useSkill(skill.item))
             let port = ai.pages.port!
             try await ai.will(
                 .call("read_page", [:]), .call("open_page", ["url": "http://localhost:\(port)/page/2"]),

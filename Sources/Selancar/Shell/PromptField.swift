@@ -47,6 +47,11 @@ struct PromptField: View {
     }
 }
 
+/// A word that an input method has not finished, such as one in Japanese. All keys are for it then.
+enum Composing {
+    static var isActive: Bool { (NSApp.currentEvent?.window?.firstResponder as? NSTextView)?.hasMarkedText() == true }
+}
+
 extension View {
     /// Shift-Return and Option-Return make a new line in a field of several lines, as in the input of a chat.
     func makesNewLines() -> some View {

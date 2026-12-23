@@ -46,9 +46,13 @@ final class InputBarView: SurfaceView {
         addSubview(drop)
         drop.alphaValue = 0
         text.changed = { [unowned self] in
+            isTyping = true
             model?.text = text.string
+            isTyping = false
+            shell.lookForStart()
             measure()
             tellEnergy()
+            followTyping()
         }
         text.cursorMoved = { [unowned self] in shell.mention(mention) }
         text.focusChanged = { [unowned self] in isFocused = $0 }
@@ -80,6 +84,7 @@ final class InputBarView: SurfaceView {
     /// The text view is where text is typed. The model follows it, and only a change from elsewhere, such as
     /// sending or another tab, is written back.
     private func observe() {
+        isObserving = true
         withObservationTracking {
             takeOver()
             describe()
@@ -89,10 +94,31 @@ final class InputBarView: SurfaceView {
             hasCards =
                 shell.ai.isOn(.chat) && (!shell.sharedTabs.isEmpty || input?.drafts.isEmpty == false || input?.skill != nil)
         } onChange: { [weak self] in
-            Task { @MainActor in
-                self?.observe()
-                self?.place(with: nil)
+            // It says so on the thread that changes something, and that is the main thread.
+            MainActor.assumeIsolated {
+                self?.isObserving = false
+                guard self?.isTyping == false else { return }
+                Task {
+                    self?.observe()
+                    self?.shell.lookForStart()
+                    self?.place(with: nil)
+                }
             }
+        }
+    }
+
+    /// The letter comes from here, so nothing has to be written back, and what depends on it follows a frame later.
+    private var isTyping = false
+    private var isObserving = false
+    private var isFollowing = false
+
+    private func followTyping() {
+        guard !isFollowing else { return }
+        isFollowing = true
+        Task {
+            await Frame.isOnScreen()
+            isFollowing = false
+            if !isObserving { observe() }
         }
     }
 
@@ -121,8 +147,9 @@ final class InputBarView: SurfaceView {
                 ? "Give AI a new task" : shell.chat == nil ? "Ask about this page" : "Reply")
             : shell.ai.isOn(.chat) ? "Search, open a site or ask" : "Search or open a site"
         text.setAccessibilityLabel(asks ? "Message to AI" : text.placeholder)
-        let destination = asks ? nil : shell.inputDestination
-        let help = destination.map { "Return: \($0.kind.title). Tab changes it." } ?? ""
+        let kind = asks ? nil : shell.inputDestination?.kind
+        if shell.inputKind != kind { shell.inputKind = kind }
+        let help = kind.map { "Return: \($0.title). Tab changes it." } ?? ""
         text.setAccessibilityHelp(help)
         // In a chat this is an AI item like any other.
         setAccessibilityIdentifier(asks ? AIMark.prefix + "input" : "input.surface")
@@ -170,8 +197,28 @@ final class InputBarView: SurfaceView {
         return true
     }
 
+    private static let forLists: Set<Selector> = [
+        #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertTab(_:)), #selector(NSResponder.moveDown(_:)),
+        #selector(NSResponder.moveUp(_:)), #selector(NSResponder.cancelOperation(_:)),
+    ]
+
     private func handle(_ selector: Selector) -> Bool {
+        if shell.picker.isOpen || shell.picker.search.hasKeysWaiting || !shell.picker.search.isReady,
+            Self.forLists.contains(selector), !shell.picker.search.isReady
+        {
+            // The list is about to be there, or to go. Then it is known who the key is for.
+            shell.picker.search.whenReady { [weak self] in _ = self?.handle(selector) }
+            return true
+        }
         if shell.picker.isOpen, handleForPicker(selector) { return true }
+        let isUp = selector == #selector(NSResponder.moveUp(_:))
+        if isUp || selector == #selector(NSResponder.moveDown(_:)), !shell.startSearch.isReady {
+            shell.startSearch.whenReady { [weak self] in
+                guard let self else { return }
+                model?.moveRow(by: isUp ? -1 : 1, count: shell.inputRows.count)
+            }
+            return true
+        }
         let count = shell.inputRows.count
         switch selector {
         case #selector(NSResponder.insertNewline(_:)): shell.submitInput()
@@ -584,8 +631,8 @@ private struct InputActions: View {
         HStack(spacing: 8) {
             Spacer(minLength: 0)
             if shell.view == .start {
-                if let destination = shell.inputDestination {
-                    DestinationPill(kind: destination.kind, height: button.height, radius: button.radius) { shell.submitInput() }
+                if let kind = shell.inputKind {
+                    DestinationPill(kind: kind, height: button.height, radius: button.radius) { shell.submitInput() }
                 } else {
                     // Nothing to send yet, so it stays quiet.
                     Text((shell.ai.isOn(.chat) ? Destination.Kind.ask : .search).title)
@@ -638,7 +685,7 @@ private struct SendButton: View {
 
     var body: some View {
         let _ = WorkCount.built("SendButton")
-        let hasText = !(shell.input?.text.isEmpty ?? true)
+        let hasText = !(shell.input?.isEmpty ?? true)
         // A new question interrupts the answer, so with text in the input it sends.
         let stops = shell.chat?.isRunning == true && !hasText
         let isActive = hasText || stops
@@ -679,6 +726,7 @@ private struct InputRows: View {
                     shell: shell, item: item, isSelected: index == selected,
                     radius: Corner.radius(in: Theme.inputRadius, gap: Self.padding)
                 ) { shell.run(item.action, from: .pointer) }
+                .equatable()
                 .frame(height: Self.rowHeight)
             }
         }

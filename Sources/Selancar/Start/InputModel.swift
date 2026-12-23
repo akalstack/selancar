@@ -8,10 +8,13 @@ final class InputModel {
         didSet {
             guard text != oldValue else { return }
             row = nil
+            if text.isEmpty != isEmpty { isEmpty = text.isEmpty }
             if text.isEmpty { choice = nil }
             Self.anyChanged()
         }
     }
+    /// Views follow this and not the text, or each letter would build them again.
+    private(set) var isEmpty = true
     /// Open tabs the next question comes with, in the order they were added.
     var sharedTabs: [TabID] = [] { didSet { if sharedTabs != oldValue { Self.anyChanged() } } }
     /// What AI follows for the next question. The person may add words, or send it as it is.

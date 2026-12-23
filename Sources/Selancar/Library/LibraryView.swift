@@ -20,7 +20,7 @@ enum LibraryPage: Hashable {
 struct LibraryView: View {
     let shell: ShellModel
     @State private var page: LibraryPage
-    @State private var query = ""
+    @State private var search = LibrarySearch()
     @State private var edited: Bookmark?
 
     init(shell: ShellModel, start: LibraryPage) {
@@ -42,25 +42,47 @@ struct LibraryView: View {
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
                 Spacer(minLength: 0)
-                PromptField("Search", text: $query, prompt: "Search", inset: 7).textFieldStyle(.roundedBorder).frame(
-                    maxWidth: 220
-                )
-                .accessibilityLabel("Search \(page.title)")
+                LibraryField(search: search, name: page.title)
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
             switch page {
-            case .history: HistoryList(shell: shell, query: query)
-            case .bookmarks, .bookmark: BookmarkList(shell: shell, query: query, edited: $edited)
-            case .downloads: DownloadList(shell: shell, query: query)
+            case .history: HistoryList(shell: shell, search: search)
+            case .bookmarks, .bookmark: BookmarkList(shell: shell, search: search, edited: $edited)
+            case .downloads: DownloadList(shell: shell, search: search)
             }
         }
         .frame(minWidth: 480, idealWidth: 680, maxWidth: .infinity, minHeight: 360, idealHeight: 560, maxHeight: .infinity)
         .background(Theme.surface)
         .buttonStyle(.quiet)
         .tint(Theme.accent)
-        .onChange(of: page) { query = "" }
+        .onChange(of: page) { search.text = "" }
         .sheet(item: $edited) { BookmarkForm(shelf: shell.space.library.shelf, bookmark: $0) }
     }
+}
+
+/// What is typed in the search field. Only the field and `Follows` read it, so a letter builds nothing else.
+@Observable
+private final class LibrarySearch {
+    var text = ""
+}
+
+private struct LibraryField: View {
+    let search: LibrarySearch
+    let name: String
+
+    var body: some View {
+        PromptField("Search", text: Bindable(search).text, prompt: "Search", inset: 7).textFieldStyle(.roundedBorder)
+            .frame(maxWidth: 220)
+            .accessibilityLabel("Search \(name)")
+    }
+}
+
+/// Tells a list what is typed, now and after every letter.
+private struct Follows: View {
+    let search: LibrarySearch
+    let ask: (String) -> Void
+
+    var body: some View { Color.clear.onChange(of: search.text, initial: true) { _, text in ask(text) } }
 }
 
 extension ShellModel {
@@ -121,27 +143,37 @@ private struct Foot<Content: View>: View {
 
 private struct HistoryList: View {
     let shell: ShellModel
-    let query: String
-    @State private var entries: [HistoryEntry] = []
+    let search: LibrarySearch
+    @State private var found = LiveSearch<Question, Rows>(Rows())
     @State private var chosen: Set<URL> = []
     @State private var limit = 200
-    @State private var isRead = false
 
     private struct Question: Equatable {
         let query: String, limit: Int, version: Int
     }
 
+    nonisolated private struct Rows: Equatable, Sendable {
+        var query = ""
+        var days: [HistoryDay] = []
+        var count = 0
+        var isRead = false
+    }
+
     private var library: Library { shell.space.library }
 
     var body: some View {
+        let _ = WorkCount.built("HistoryList")
+        let rows = found.found
         Group {
             if shell.space.isPrivate {
                 Empty(text: "A private window keeps no history.")
-            } else if entries.isEmpty {
-                Empty(text: !isRead ? "" : query.isEmpty ? "Pages you open appear here." : "No page matches “\(query)”.")
+            } else if rows.days.isEmpty {
+                Empty(
+                    text: !rows.isRead
+                        ? "" : rows.query.isEmpty ? "Pages you open appear here." : "No page matches “\(rows.query)”.")
             } else {
                 List(selection: $chosen) {
-                    ForEach(HistoryDay.days(entries)) { day in
+                    ForEach(rows.days) { day in
                         Section(Self.name(day.day)) {
                             ForEach(day.entries) { entry in
                                 SiteRow(
@@ -150,7 +182,9 @@ private struct HistoryList: View {
                                 )
                                 .tag(entry.url)
                                 // More of it, when the end comes into view.
-                                .onAppear { if entry.id == entries.last?.id, entries.count >= limit { limit += 200 } }
+                                .onAppear {
+                                    if entry.id == rows.days.last?.entries.last?.id, rows.count >= limit { limit += 200 }
+                                }
                             }
                         }
                     }
@@ -178,15 +212,21 @@ private struct HistoryList: View {
                 }
             }
         }
-        .task(id: Question(query: query, limit: limit, version: library.version)) {
-            // Typing goes on, so a moment passes before it searches.
-            if isRead, !query.isEmpty { try? await Task.sleep(for: .milliseconds(80)) }
-            guard !Task.isCancelled else { return }
-            let found = await library.history.pages(matching: query, limit: limit)
-            guard !Task.isCancelled else { return }
-            entries = found
-            chosen.formIntersection(found.map(\.url))
-            isRead = true
+        .background { Follows(search: search) { ask($0) } }
+        .onChange(of: limit) { ask(search.text) }
+        .onChange(of: library.version) { ask(search.text) }
+        .onChange(of: rows) { _, rows in
+            if !chosen.isEmpty { chosen.formIntersection(rows.days.flatMap(\.entries).map(\.url)) }
+        }
+    }
+
+    private func ask(_ query: String) {
+        let limit = limit
+        found.ask(Question(query: query, limit: limit, version: library.version)) { [history = library.history] in
+            {
+                let pages = await history.pages(matching: query, limit: limit)
+                return Task.isCancelled ? nil : Rows(query: query, days: HistoryDay.days(pages), count: pages.count, isRead: true)
+            }
         }
     }
 
@@ -204,13 +244,16 @@ private struct HistoryList: View {
 
 private struct BookmarkList: View {
     let shell: ShellModel
-    let query: String
+    let search: LibrarySearch
     @Binding var edited: Bookmark?
+    /// Nil while nothing is searched.
+    @State private var found = LiveSearch<String, [Bookmark]?>(nil)
     @State private var chosen: Set<Bookmark.ID> = []
 
     private var shelf: BookmarkShelf { shell.space.library.shelf }
 
     var body: some View {
+        let _ = WorkCount.built("BookmarkList")
         let bookmarks = shelf.bookmarks
         if bookmarks.isEmpty {
             Empty(
@@ -218,12 +261,14 @@ private struct BookmarkList: View {
                     "Pages you bookmark appear here. \(shell.look.shortcuts[.toggleBookmark]?.label ?? "") adds the one in view.")
         } else {
             List(selection: $chosen) {
-                if query.isEmpty {
-                    OutlineGroup(bookmarks.items, children: \.inside) { row($0) }
+                if let found = found.found {
+                    ForEach(found) { row($0) }
                 } else {
-                    ForEach(CommandBar.bookmarks(for: query, in: bookmarks.found), id: \.bookmark.id) { row($0.bookmark) }
+                    OutlineGroup(bookmarks.items, children: \.inside) { row($0) }
                 }
             }
+            .background { Follows(search: search) { ask($0) } }
+            .onChange(of: bookmarks) { ask(search.text, again: true) }
             .scrollContentBackground(.hidden)
             .onDeleteCommand { delete(chosen) }
             .contextMenu(forSelectionType: Bookmark.ID.self) { ids in
@@ -258,6 +303,16 @@ private struct BookmarkList: View {
             Spacer()
             Button("Edit…") { edited = chosen.first.flatMap { bookmarks[$0] } }.disabled(chosen.count != 1)
             Button("Delete") { delete(chosen) }.disabled(chosen.isEmpty)
+        }
+    }
+
+    private func ask(_ query: String, again: Bool = false) {
+        guard !query.isEmpty else { return found.clear() }
+        found.ask(query, again: again) { [bookmarks = shelf.bookmarks] in
+            {
+                let fits = CommandBar.bookmarks(for: query, in: bookmarks.found)
+                return Task.isCancelled ? nil : .some(fits.map(\.bookmark))
+            }
         }
     }
 
@@ -369,12 +424,13 @@ private struct BookmarkForm: View {
 
 private struct DownloadList: View {
     let shell: ShellModel
-    let query: String
+    let search: LibrarySearch
     @State private var chosen: Set<UUID> = []
 
     private var center: DownloadCenter { shell.space.downloads }
 
     var body: some View {
+        let query = search.text
         let list = center.list.all.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
         if list.isEmpty {
             Empty(text: query.isEmpty ? "Files you download appear here." : "No file matches “\(query)”.")

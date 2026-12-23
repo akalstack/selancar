@@ -53,6 +53,7 @@ extension AppTests {
             shell.openBar(.commands, from: .keyboard)
             for query in ["", "ai", "chat", "ask", "routine", "every day at 9 read the news"] {
                 shell.bar.text = query
+                try? await until("the commands for “\(query)”") { shell.bar.search.isReady }
                 found["commands for “\(query)”"] = shell.barItems.compactMap { item in
                     switch item.action {
                     case .run(let command): command.feature == nil ? nil : command.title
@@ -129,14 +130,15 @@ extension AppTests {
             for (place, items) in await aiItems() { #expect(items.isEmpty, "\(place): \(items)") }
         }
 
-        @Test func `Return in the untouched address bar goes to the address, not to a row`() async {
+        @Test func `Return in the untouched address bar goes to the address, not to a row`() async throws {
             let address = URL(string: "https://example.com/here")!
             shell.store.open(URL(string: "https://other.com")!, from: .keyboard)
             shell.store.open(address, from: .keyboard)
             await window.rest()
             let id = shell.store.tabs.activeID
             shell.openBar(.address, from: .keyboard)
-            #expect(shell.bar.selection == nil && !shell.barItems.isEmpty)
+            try await until("the first rows") { !shell.barItems.isEmpty }
+            #expect(shell.bar.selection == nil)
             #expect(shell.barDestination == .open(address))
             shell.submitBar(from: .keyboard)
             #expect(shell.store.tabs.activeID == id && shell.store.activePage?.engine.state.url == address)
