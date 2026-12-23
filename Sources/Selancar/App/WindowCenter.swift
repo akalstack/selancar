@@ -44,8 +44,7 @@ final class WindowCenter {
     /// The profiles and what was open are still being read.
     private(set) var isLoading = true
 
-    /// Shows the first profile, when there is one. It knows only one profile so far. The others and private windows get
-    /// an engine of their own, so nothing of them mixes.
+    /// Shows the profile that was the first one at the start. The others get an engine of their own, so nothing mixes.
     @ObservationIgnored var engine: (any BrowserEngine)?
     /// Not the first one any more when that is removed: the next profile must not move while the app runs.
     @ObservationIgnored private lazy var engineProfile = profiles.first.id
@@ -63,6 +62,17 @@ final class WindowCenter {
     @ObservationIgnored var prepare: (Open) -> Void = { _ in }
 
     // MARK: Start
+
+    /// Chromium starts with a profile, before anything else is read. The first start makes the list.
+    static func firstProfile() -> Profile {
+        let file = AppFolders.root.appending(path: "profiles.json")
+        if let saved = try? JSONDecoder().decode(ProfileList.self, from: Data(contentsOf: file)) { return saved.first }
+        let new = ProfileList()
+        try? FileManager.default.createDirectory(at: AppFolders.root, withIntermediateDirectories: true)
+        // A broken one is put aside later, by who reads all of it.
+        if !FileManager.default.fileExists(atPath: file.path) { try? JSONEncoder().encode(new).write(to: file, options: .atomic) }
+        return new.first
+    }
 
     /// Reads everything first, then opens what was open.
     /// - Parameter behind: Opens nothing. What was open stays saved until somebody wants it.
@@ -115,7 +125,8 @@ final class WindowCenter {
 
     func space(of profile: Profile) -> Space {
         if let space = spaces[profile.id] { return space }
-        let space = Space.make(profile, engine: profile.id == engineProfile ? engine : nil)
+        let space = Space.make(
+            profile, engine: profile.id == engineProfile ? engine : engine?.sibling(folder: Space.engineFolder(of: profile.id)))
         spaces[profile.id] = space
         return space
     }
@@ -384,7 +395,7 @@ final class WindowCenter {
         // There has to be a window, or the app would quit.
         if mine.count == windows.count { open(profiles.first) }
         for open in mine { open.window.close() }
-        await space.engine.clearData(since: nil)
+        await space.engine.deleteProfile()
         await space.flush()
         spaces[id] = nil
         let folder = AppFolders.profile(id)

@@ -16,6 +16,13 @@ blocker="${AD_BLOCKER:-${CHROMIUM_ROOT:-/Volumes/Drive/DeveloperData/selancar-ch
 [ -d "$blocker" ] && set -- --ad-blocker "$blocker" "$@"
 # Chromium stops drawing a window that others cover, which happens to a check behind a locked screen.
 set -- --disable-backgrounding-occluded-windows "$@"
+# Made-up sites, for what depends on the name of one. "insecure.example" is not on this Mac, so it counts as plain http.
+set -- "--host-resolver-rules=MAP *.example 127.0.0.1" "$@"
 arch -"${ENGINE_ARCH:-arm64}" "${APP:-build/Selancar.app}"/Contents/MacOS/Selancar --check-engine "build/check/$name.json" \
   --pages http://127.0.0.1:${CHECK_PORT:-8126} --user-data-dir="$profile" --tab-extension "$PWD/Tools/demo/extension" "$@" 2>"build/check/$name.log"
+# Every password of the check ends like this. None may be in what the app or Chromium writes down.
+if grep -q -- "-made-up-secret" "build/check/$name.log" "build/check/$name.json"; then
+  echo "a password is in the log or the report"
+  exit 1
+fi
 ! grep -q '"isFine" : false' "build/check/$name.json"

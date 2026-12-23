@@ -55,7 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             showMenu()
             if let window = center.windows.last(where: { $0.shell === shell })?.window {
                 shell.store.attach(to: window)
-                shell.extensions.attach()
+                shell.extensions.attach(to: window)
             }
         }
         // Not from inside the main queue: a question may open, and what is saved on the way out needs that queue.

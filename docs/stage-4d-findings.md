@@ -103,7 +103,7 @@ Small local models get a list of at most 11 tools.
 | First search in 5,000 notes, with nothing read before | 0.28 s |
 | Every search after it | 0.07 s |
 
-**Movements,** 43 of them in a release build, while other work ran on this Mac: 7,192 frames, 156 missed. The app was never without a frame for the transcript and its cards longer than 25 ms. 51 of 53 checks passed. **The list has all tabs** expects a number from before pages of AI moved out of the tab list. **The end of a long answer is in view** failed once in the measurement. In a picture of the same answer in the same build, the end is in view, so the measurement probably looks too early. There is no recording of the frames, because it needs a permission to record the screen, and no measurement of main at the same time to compare with.
+**Movements,** 43 of them in a release build, while other work ran on this Mac: 7,192 frames, 156 missed. While an answer grows, the longest block is 23 ms, and with a hundred steps 25 ms. 53 of 55 checks passed. **The list has all tabs** expects a number from before pages of AI moved out of the tab list. **The end of a long answer is in view** failed once in the measurement. In a picture of the same answer in the same build, the end is in view, so the measurement probably looks too early. There is no recording of the frames, because it needs a permission to record the screen, and no measurement of main at the same time to compare with.
 
 A release build of the core on this Mac (Apple silicon, 16 GB). It works on the core's own threads, so the window never waits for it.
 

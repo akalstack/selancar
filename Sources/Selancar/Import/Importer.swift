@@ -42,7 +42,7 @@ final class Importer {
             await take(data)
             if await Self.holdsPasswords(file) { leftover = file }
         case .failure(.passwords):
-            state = .problem("This file holds passwords. They come later, with a safe place to keep them.")
+            state = .problem("This file holds passwords. Settings > Passwords can import it.")
         case .failure(.notKnown):
             state = .problem("There are no bookmarks or history in this file.")
         }

@@ -1,0 +1,16 @@
+diff --git a/chrome/browser/app_controller_mac.mm b/chrome/browser/app_controller_mac.mm
+index 4772cd2202..37cabc4bd5 100644
+--- a/chrome/browser/app_controller_mac.mm
++++ b/chrome/browser/app_controller_mac.mm
+@@ -2308,6 +2308,11 @@ - (void)setLastProfile:(Profile*)profile {
+   if (_lastProfile == nullptr)
+     return;
+ 
++  // Selancar has a menu bar of its own, where Chromium's bookmarks and history
++  // have no place.
++  if (!bookmarkItem)
++    return;
++
+   auto& entry = _profileBookmarkMenuBridgeMap[profile->GetPath()];
+   if (!entry || !entry->GetProfile()) {
+     // This creates a deep copy, but only the first 3 items in the root menu

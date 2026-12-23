@@ -31,11 +31,16 @@ namespace selancar {
 // The page inside a popup, from the press of the button until it closes.
 class ExtensionPopup : public extensions::ExtensionView {
  public:
-  ExtensionPopup(const std::string& id,
+  ExtensionPopup(SelancarWindowID window,
+                 const std::string& id,
                  std::unique_ptr<extensions::ExtensionViewHost> host,
                  ShowPopupCallback callback,
                  base::OnceClosure closed)
-      : id_(id), host_(std::move(host)), callback_(std::move(callback)), closed_(std::move(closed)) {
+      : window_(window),
+        id_(id),
+        host_(std::move(host)),
+        callback_(std::move(callback)),
+        closed_(std::move(closed)) {
     host_->set_view(this);
     // Handles window.close() in the popup.
     host_->SetCloseHandler(base::BindOnce(&ExtensionPopup::OnCloseAsked, base::Unretained(this)));
@@ -49,7 +54,7 @@ class ExtensionPopup : public extensions::ExtensionView {
   ~ExtensionPopup() override {
     const SelancarClient& client = Engine::Get().client();
     if (is_open_) {
-      client.popup_closed(client.context);
+      client.popup_closed(client.context, window_);
     }
     if (callback_) {
       std::move(callback_).Run(nullptr);
@@ -66,7 +71,7 @@ class ExtensionPopup : public extensions::ExtensionView {
     size_ = size;
     if (is_open_) {
       const SelancarClient& client = Engine::Get().client();
-      client.popup_resized(client.context, size_.width(), size_.height());
+      client.popup_resized(client.context, window_, size_.width(), size_.height());
     }
   }
 
@@ -83,7 +88,7 @@ class ExtensionPopup : public extensions::ExtensionView {
     }
     is_open_ = true;
     const SelancarClient& client = Engine::Get().client();
-    client.popup_opened(client.context, id_.c_str(), native::Hand(GetNativeView()),
+    client.popup_opened(client.context, window_, id_.c_str(), native::Hand(GetNativeView()),
                         size_.width(), size_.height());
     // The frame that loaded can be another one than the first, and sizes from before it is in a
     // window do not count.
@@ -107,6 +112,7 @@ class ExtensionPopup : public extensions::ExtensionView {
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, std::move(closed_));
   }
 
+  const SelancarWindowID window_;
   const std::string id_;
   std::unique_ptr<extensions::ExtensionViewHost> host_;
   ShowPopupCallback callback_;
@@ -150,7 +156,8 @@ class ActionDelegate : public ExtensionActionDelegate {
 
 }  // namespace
 
-ExtensionButtons::ExtensionButtons(BrowserWindowInterface* browser) : browser_(browser) {
+ExtensionButtons::ExtensionButtons(BrowserWindowInterface* browser, SelancarWindowID window)
+    : browser_(browser), window_(window) {
   model_ = std::make_unique<ExtensionsToolbarViewModel>(
       this, browser, ToolbarActionsModel::Get(browser->GetProfile()));
   registration_ = std::make_unique<ui::ScopedUnownedUserData<ExtensionsContainer>>(
@@ -167,7 +174,7 @@ ExtensionButtons::~ExtensionButtons() {
 
 void ExtensionButtons::Visit(SelancarExtensionVisitor visitor, void* context) {
   content::WebContents* contents = browser_->GetTabStripModel()->GetActiveWebContents();
-  auto* window = Engine::Get().window();
+  SelancarWindow* window = Engine::Get().WindowFor(window_);
   if (!contents || !window) {
     return;
   }
@@ -205,7 +212,7 @@ void ExtensionButtons::ShowPopup(const std::string& id,
                                  ShowPopupCallback callback) {
   HideActivePopup();
   popup_ = std::make_unique<ExtensionPopup>(
-      id, std::move(host), std::move(callback),
+      window_, id, std::move(host), std::move(callback),
       base::BindOnce(&ExtensionButtons::HideActivePopup, base::Unretained(this)));
 }
 
@@ -233,7 +240,7 @@ bool ExtensionButtons::CanShowToolbarActionPopupForAPICall(const ToolbarActionsM
 }
 
 void ExtensionButtons::Changed() {
-  Engine::Get().ExtensionsChanged();
+  Engine::Get().ExtensionsChanged(window_);
 }
 
 void ExtensionButtons::OnActionsInitialized() { Changed(); }

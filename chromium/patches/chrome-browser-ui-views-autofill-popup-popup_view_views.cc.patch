@@ -1,0 +1,22 @@
+diff --git a/chrome/browser/ui/views/autofill/popup/popup_view_views.cc b/chrome/browser/ui/views/autofill/popup/popup_view_views.cc
+index f08f00ac88..19e7919371 100644
+--- a/chrome/browser/ui/views/autofill/popup/popup_view_views.cc
++++ b/chrome/browser/ui/views/autofill/popup/popup_view_views.cc
+@@ -85,6 +85,7 @@
+ #include "components/user_education/common/feature_promo/feature_promo_controller.h"
+ #include "content/public/browser/browser_accessibility_state.h"
+ #include "content/public/browser/web_contents.h"
++#include "selancar/hooks.h"
+ #include "third_party/blink/public/common/input/web_input_event.h"
+ #include "ui/accessibility/ax_node_data.h"
+ #include "ui/base/l10n/l10n_util.h"
+@@ -1923,6 +1924,9 @@ base::WeakPtr<AutofillPopupView> AutofillPopupView::Create(
+     std::optional<const AutofillPopupView::SearchBarConfig> search_bar_config,
+     std::optional<const AutofillPopupView::TabbedPaneConfig> tabbed_pane_config,
+     std::optional<const AutofillPopupView::SubPopupConfig> sub_popup_config) {
++  if (const auto create = selancar::GetHooks().create_suggestions) {
++    return create(controller);
++  }
+   if (!controller || !CanShowRootPopup(*controller)) {
+     return nullptr;
+   }

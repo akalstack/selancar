@@ -210,7 +210,8 @@ public enum ToolbarButton: String, CaseIterable, Sendable, Identifiable {
 
 /// A place in Settings that the command bar can open.
 public enum SettingsPlace: String, CaseIterable, Sendable {
-    case tabs, sidebar, earlier, sleep, privacy, permissions, profiles, start, downloads, importing, appearance, toolbar,
+    case tabs, sidebar, earlier, sleep, privacy, permissions, passwords, profiles, start, downloads, importing, appearance,
+        toolbar,
         shortcuts, motion, updates, ai
 
     public var title: String {
@@ -221,6 +222,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable {
         case .sleep: "Memory Saving"
         case .privacy: "Clear Browsing Data"
         case .permissions: "Site Permissions"
+        case .passwords: "Passwords"
         case .profiles: "Profiles"
         case .start: "When Selancar Starts"
         case .downloads: "Downloads Folder"
@@ -242,6 +244,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable {
         case .sleep: "sleeping tabs ram awake unload"
         case .privacy: "history cookies delete site data"
         case .permissions: "camera microphone location notifications allow block"
+        case .passwords: "keychain apple bitwarden login sign in autofill touch id import"
         case .profiles: "work personal account"
         case .start: "launch restore session last tabs"
         case .downloads: "save files ask where"

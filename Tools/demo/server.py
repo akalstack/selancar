@@ -189,7 +189,27 @@ BROKEN = """<!doctype html><meta charset=utf-8><title>Broken shop</title>""" + S
 <script>fetch('/nothing.json'); undefinedShop.open()</script>"""
 
 
+def login(password="", form=""):
+    """Signing in with made-up names. The styles hide a field or the whole form."""
+    return f"""<!doctype html><meta charset=utf-8><title>Sign in</title>{STYLE}<h1>Sign in</h1>
+<form method=post action=/signed-in style="{form}"><p><input id=user name=user autocomplete=username aria-label=Username></p>
+<p><input id=pass name=pass type=password autocomplete=current-password aria-label=Password style="{password}"></p>
+<button>Sign in</button></form>"""
+
+
+LOGINS = {"/login": login(), "/login/unseen": login("opacity:0"), "/login/nothing": login("", "opacity:0.01"),
+          "/login/outside": login("position:absolute;left:-900px"), "/login/tiny": login("width:1px;height:1px;padding:0;border:0"),
+          "/signed-in": "<!doctype html><title>Signed in</title><h1>Welcome back</h1>"}
+
+
 class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        self.send_response(303)
+        self.send_header("Location", "/signed-in")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_GET(self):
         path = self.path.split("?")[0]
         if path.startswith("/page/"):
@@ -219,6 +239,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send(TIDES)
         elif path == "/waves":
             self.send(WAVES)
+        elif path in LOGINS:
+            self.send(LOGINS[path])
+        elif path == "/login/frame":
+            port = self.server.server_address[1]
+            self.send(f"<!doctype html><title>Frame</title><h1>Another site</h1>"
+                      f"<iframe width=500 height=400 src='http://tides.localhost:{port}/login'></iframe>")
         elif path in MORE:
             self.send(MORE[path], "session=1; HttpOnly" if path == "/mail" else None)
         elif path == "/account":

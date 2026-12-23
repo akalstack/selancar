@@ -1,7 +1,7 @@
 import SelancarCore
 import SwiftUI
 
-/// In the corner over the page: find, and what a site asks for.
+/// In the corner over the page: find, what a site asks for, and saving a password.
 struct PageTools: View {
     let shell: ShellModel
     private static let width: CGFloat = 340
@@ -11,8 +11,12 @@ struct PageTools: View {
     /// Where it takes clicks.
     static func frame(in layout: ShellLayout, shell: ShellModel) -> CGRect {
         let hasFind = shell.find.isOpen && shell.view == .page, hasQuestion = shell.question != nil
-        guard hasFind || hasQuestion else { return .zero }
-        let height = (hasFind ? findHeight : 0) + (hasQuestion ? questionHeight : 0) + (hasFind && hasQuestion ? 8 : 0)
+        let asked = shell.passwordQuestion?.question
+        let heights = [
+            hasFind ? findHeight : nil, hasQuestion ? questionHeight : nil, asked.map(PasswordCard.height),
+        ].compactMap { $0 }
+        guard !heights.isEmpty else { return .zero }
+        let height = heights.reduce(0, +) + CGFloat(heights.count - 1) * 8
         let width = min(width, layout.page.width - 24)
         return CGRect(x: layout.page.maxX - 12 - width, y: layout.page.minY + 12, width: width, height: height)
     }
@@ -29,6 +33,10 @@ struct PageTools: View {
                 if let question = shell.question {
                     QuestionCard(shell: shell, question: question).frame(height: Self.questionHeight).id(question.id)
                         .transition(enters)
+                }
+                if let (page, question) = shell.passwordQuestion {
+                    PasswordCard(shell: shell, page: page, question: question).frame(height: PasswordCard.height(question))
+                        .id(question.id).transition(enters)
                 }
             }
             .frame(width: width)
