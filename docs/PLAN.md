@@ -799,9 +799,10 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 ### Stage 4E: Macros
 - Pointing, recording and asking AI, with all four ways to run
 - Whole flows with blanks and results, Ask AI steps, and AI and routines using macros
+- AI finishes a stuck step and suggests a repair, and offers to save repeated work as a macro
 - Ready macros in the Gallery, starting with YouTube's Skip button and cookie questions
 
-**Pass when:** a macro keeps working on test pages that change their layout, one that runs by itself cannot do an important action, and waiting macros add no measurable load.
+**Pass when:** a macro keeps working on test pages that change their layout, one that runs by itself cannot do an important action, waiting macros add no measurable load, a repair or a suggested macro never changes anything without a yes, and a repeated task is quicker and sends less to AI once it is a macro.
 
 ### Stage 5: Phone app
 Starts after version 1.0 for Mac.
