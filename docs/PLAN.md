@@ -1421,6 +1421,8 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 **Pass when:** the button and the list are right with no task, one and ten tasks, also with several windows and profiles, with tabs on top and with a hidden sidebar, the tab list never changes because of a task, every drag can be canceled and also done by keyboard, no tab AI opened is missing from its task, an answer moves into the chat as one thing, while AI writes no line already shown moves by even a point, from the first word to the copy button, also with steps, tables, code and a narrow panel, the live picture adds no measurable load while hidden and opens the right page, a click on a task opens its chat from every view in the table under "Tasks", no tab opened by AI makes a sound by itself, and pictures before and after show a softer light theme with text still at 4.5:1 and Increase Contrast still clear. Switching profiles keeps every tab, typed text and running task as it was, a shortcut shows the other profile within 100 ms, a swipe can turn back at any point, no cookie, chat or history crosses over, and no page or AI can open something in another profile by itself.
 
 ### Stage 4N: Switching, and nothing cut off
+**Moved forward and made wider by the owner on 2026-12-24:** every movement of the app is checked on film and every fault fixed, not only switching. It comes before Chromium becomes the usual engine, and what touches a page is checked once more after that. The list is in `docs/motion-check.md`.
+
 Starts after Stage 4H, and before new surfaces are added in Stage 4I where possible.
 
 - Every switch in the table of section 4, looked at in films and fixed
