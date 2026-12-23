@@ -349,7 +349,7 @@ enum Rehearsal {
         // As if the window of another app lay over all of it.
         case "cover":
             let over = NSWindow(
-                contentRect: window.frame.insetBy(dx: -20, dy: -20), styleMask: [], backing: .buffered, defer: false)
+                contentRect: window.frame.insetBy(dx: -40, dy: -40), styleMask: [], backing: .buffered, defer: false)
             over.isReleasedWhenClosed = false
             over.backgroundColor = .gray
             over.level = .floating
@@ -386,6 +386,7 @@ enum Rehearsal {
             if !value.isEmpty { background.setOpensAtLogin(value == "on") }
             print("login \(background.login) \(background.loginProblem ?? "")")
         case "pauseRoutines": shell.windows?.pauseRoutines(value != "off")
+        case "film": Camera.start(in: value, frame: window.screen?.frame ?? window.frame)
         case "shotIcon": shell.windows?.background.shoot(value)
         case "quit":
             quit()
@@ -402,6 +403,8 @@ enum Rehearsal {
         shot.arguments = ["-x", "-o", "-l\(window)", path]
         try? shot.run()
         while shot.isRunning { await pause(0.02) }
+        // Without permission to record the screen, or while it is locked.
+        if shot.terminationStatus != 0 { Camera.save(Camera.picture(of: window), to: path) }
     }
 
     private static func buttons(in view: NSView) -> [NSButton] {

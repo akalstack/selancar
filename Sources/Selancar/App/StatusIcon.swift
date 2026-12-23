@@ -93,6 +93,9 @@ final class StatusIcon: NSObject, NSMenuDelegate {
                     shot.arguments = ["-x", "-o", "-l\(window.windowNumber)", "\(path)-\(name).png"]
                     try? shot.run()
                     shot.waitUntilExit()
+                    if shot.terminationStatus != 0 {
+                        Camera.save(Camera.picture(of: window.windowNumber), to: "\(path)-\(name).png")
+                    }
                 }
                 self?.menu.cancelTracking()
             }

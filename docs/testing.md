@@ -146,6 +146,8 @@ make demo &   # local test pages
 make dev ARGS='--scratch --steps "open:http://127.0.0.1:8124;wait:1;shot:/tmp/page.png;quit"'
 ```
 
+`film:<folder>` saves ten pictures a second of all windows of the app. Pictures and films also work without permission to record the screen and while it is locked, then without the menu bar.
+
 `python3 Tools/demo/browsers.py <folder>` makes up browsers to import from, and `--browsers <folder>` points the app at them.
 
 ## Measure it

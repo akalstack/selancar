@@ -84,6 +84,8 @@ Only WebKit was tried. With Chromium inside, these need a look:
 - **Open at login** was registered with macOS once, for a build with a test name, and taken out again. Nothing of it is left on this Mac.
 
 **Only partly tested**
+- **The film and the last pictures** were made by the app from its own windows, because the Mac was locked and screen recording was not allowed in that session. They show no menu bar and nothing of other apps. The icon itself was pictured earlier.
+- **A tab with only a chat** does not come back as a tab after the background, unless words are unsent. That is the rule for every restart. The chat is in the list.
 - A real login, logout, shutdown, sleep and fast user switching. The events were played to the app, because the Mac was not to be restarted.
 - An update that arrives in the background. The waiting and the way back were tested with a pretend update.
 - `scripts/try-update.sh`. With a window, the app found an update, installed it and came back with its page. Then the Mac restarted in the middle of the rest. Afterwards commands ran outside of the person's login session, and there no build finds an update, also not the one from before this stage.
