@@ -21,6 +21,8 @@ Stage 4D: skills, the Gallery, and more tools for AI and people.
 
 Stage 4O: typing.
 
+- Letters no longer wait for suggestions. The address bar, the command bar, a new tab, the tab and skill lists and the Library search beside what you type, and older rows stay until there are new ones
+- Return, Tab and the arrow keys are always about what you typed last, also when you are faster than the list
 - Typing in the address bar no longer ends the app when many bookmarks fit
 - Long text stays in the box of the input. It grows to about eight lines and at most a third of the window, then scrolls inside, and the line you type in is always in view
 - Shift-Return and Option-Return always make a new line, also where a question is edited. Command-Return now does what Option-Return did: the message goes when AI is done
