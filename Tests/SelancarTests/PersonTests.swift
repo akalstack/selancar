@@ -236,7 +236,12 @@ extension AppTests {
                         ],
                     ]),
                 .call("use_tool", ["tool": "save_result", "arguments": ["name": "Waves", "format": "csv"]]),
-                .call("use_tool", ["tool": "save_result", "arguments": ["name": "Report", "format": "pdf", "text": "# Tides\n\nHigh at **nine**."]]),
+                .call(
+                    "use_tool",
+                    [
+                        "tool": "save_result",
+                        "arguments": ["name": "Report", "format": "pdf", "text": "# Tides\n\nHigh at **nine**."],
+                    ]),
                 .call("use_tool", ["tool": "read_download", "arguments": ["name": "Report.pdf"]]), .say("Saved."))
             try await until("the end, with a yes for each card") {
                 if let card, let yes = card.options.first { shell.chats?.answer(yes, for: shell.chat!.id) }
@@ -251,7 +256,8 @@ extension AppTests {
             #expect(pdf.string?.contains("High at nine.") == true)
             #expect(try await ai.seen().contains("Page 1\\nTides"), "AI reads what it saved")
             #expect(try await shell.chats?.core?.undoAll(chat.id) ?? 0 == 2)
-            #expect(files.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) } && shell.space.downloads.list.all.isEmpty)
+            #expect(
+                files.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) } && shell.space.downloads.list.all.isEmpty)
             await finish()
         }
 
@@ -262,12 +268,14 @@ extension AppTests {
             let page = try page
             // Each one once, with the words that say the most about it.
             let expected = [
-                "A part that makes the page work did not load", "A picture did not load", "Something the page asked for did not come",
+                "A part that makes the page work did not load", "A picture did not load",
+                "Something the page asked for did not come",
                 "The page has a mistake in its code",
             ]
             try await until("all of it, each once") { await PageProblem.all(of: page).map(\.title).sorted() == expected }
             try await ask(
-                "What is wrong?", .call("use_tool", ["tool": "page_problems", "arguments": [String: Any]()]), .say("A script fails."))
+                "What is wrong?", .call("use_tool", ["tool": "page_problems", "arguments": [String: Any]()]),
+                .say("A script fails."))
             try await ended()
             #expect(try await ai.seen().contains("undefinedShop"))
             try await open("page/1")
@@ -292,7 +300,8 @@ extension AppTests {
             let folder = home.folder.deletingLastPathComponent().appending(path: "notes-\(UUID().uuidString)")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: folder) }
-            try "Doctor on Friday, the code is 4417".write(to: folder.appending(path: "Health.md"), atomically: true, encoding: .utf8)
+            try "Doctor on Friday, the code is 4417".write(
+                to: folder.appending(path: "Health.md"), atomically: true, encoding: .utf8)
             _ = try await shell.center?.open()
             let memory = try #require(shell.center?.memory)
             await memory.setNotes(NotesFolder(path: folder.path, maySave: false))
@@ -322,7 +331,8 @@ extension AppTests {
             let field = PrivateField(label: "Card number", site: "shop.test", isKnown: false)
             let entry = await look("private", ChatRequest(.privateEntry(field), "Fill in a private field", options: []))
             #expect(entry.has("Button", "Fill In") && entry.has("Button", "Cancel"), "\(entry.description)")
-            let words = ConnectorWords(name: "Maps", address: "https://maps.test/mcp", about: "", needsKey: true, isReviewed: false)
+            let words = ConnectorWords(
+                name: "Maps", address: "https://maps.test/mcp", about: "", needsKey: true, isReviewed: false)
             let connector = await look("connector", ChatRequest(.connector(words), "Set up this connector?", options: []))
             #expect(connector.has("Button", "Set Up") && connector.has("Button", "Not Now"), "\(connector.description)")
             let ask = await look("ask", ChatRequest(.question, "Which day?", options: ["Monday", "Friday"]))

@@ -393,7 +393,8 @@ final class CoreChats {
     func tryAgain(_ id: ChatID, with ai: AiChoice? = nil) {
         guard let core = coreIDs[id], let question = transcripts[id]?.lastQuestion else {
             // It never got to the core, so it is asked anew.
-            guard let entry = controller.book[id]?.entries.last(where: { if case .question = $0.content { true } else { false } }),
+            guard
+                let entry = controller.book[id]?.entries.last(where: { if case .question = $0.content { true } else { false } }),
                 case .question(let text) = entry.content
             else { return }
             let skill = center.shared.skills.items(in: host.id).first { $0.title == entry.skill }

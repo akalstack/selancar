@@ -53,7 +53,9 @@ struct RequestCard: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(
-                    request.answer == nil ? Theme.accent.opacity(0.5) : Theme.hairline, lineWidth: request.answer == nil ? 1.5 : 1))
+                    request.answer == nil ? Theme.accent.opacity(0.5) : Theme.hairline, lineWidth: request.answer == nil ? 1.5 : 1
+                )
+            )
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Selancar asks: \(request.text)")
         }
@@ -320,7 +322,9 @@ private struct ConnectorContent: View {
         }
         if words.needsKey {
             PromptField("Key", text: $key, prompt: "Key from the service", isSecret: true, inset: 10)
-                .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.ink).onSubmit(setUp).accessibilityLabel("Key")
+                .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.ink).onSubmit(setUp).accessibilityLabel(
+                    "Key"
+                )
                 .padding(.horizontal, 10).frame(height: 32)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.input).strokeBorder(Theme.hairline))
         }
@@ -330,7 +334,8 @@ private struct ConnectorContent: View {
                     ? "Setting it up. If it asks you to sign in, that is in a tab of its own."
                     : words.needsKey
                         ? "The key goes to the Mac’s Keychain. AI does not see it."
-                        : "If it needs a sign-in, its own page opens in a tab."), isWarning: problem != nil)
+                        : "If it needs a sign-in, its own page opens in a tab."),
+            isWarning: problem != nil)
         CardButtons {
             ChoiceButton(title: "Set Up", isMain: true, action: setUp).disabled(isBusy || words.needsKey && key.isEmpty)
                 .opacity(isBusy || words.needsKey && key.isEmpty ? 0.5 : 1)

@@ -33,7 +33,8 @@ struct RoutineEditor: View {
                     PromptField(
                         "Task", text: $draft.plan.task,
                         prompt: plan.justRemind
-                            ? "What you want to be reminded of" : plan.skill == nil ? "What AI should do each time" : "Anything else, if you like",
+                            ? "What you want to be reminded of"
+                            : plan.skill == nil ? "What AI should do each time" : "Anything else, if you like",
                         axis: .vertical, at: .topTrailing
                     )
                     .lineLimit(2...8)

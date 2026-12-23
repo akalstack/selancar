@@ -124,7 +124,11 @@ final class Connectors {
             problems[id] = AICenter.words(error)
             if problems[id]?.contains("client ID") == true { needApp.insert(id) }
         }
-        if let tab { Task { [host] in defer { keep(host) }; await closeReturn(tab) } }
+        if let tab {
+            Task { [host] in
+                defer { keep(host) }; await closeReturn(tab)
+            }
+        }
         return problems[id] == nil
     }
 

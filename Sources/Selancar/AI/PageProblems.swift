@@ -38,14 +38,16 @@ struct PageProblem: Identifiable, Equatable {
         case "error": (title, advice) = ("The page has a mistake in its code", detail)
         case "cookies":
             (title, advice) = ("Cookies are off for this site", "Signing in does not work without them.")
-        case "empty": (title, advice) = ("The page is empty", "Load it again. If that does not help, clear what the site has saved.")
+        case "empty":
+            (title, advice) = ("The page is empty", "Load it again. If that does not help, clear what the site has saved.")
         default: return nil
         }
     }
 
     init(_ failure: PageState.Failure) {
         switch failure {
-        case .couldNotLoad(let url, let reason): (title, what, advice) = ("The page did not load", url?.absoluteString ?? "", reason)
+        case .couldNotLoad(let url, let reason):
+            (title, what, advice) = ("The page did not load", url?.absoluteString ?? "", reason)
         case .crashed: (title, what, advice) = ("The page stopped working", "", "Load it again.")
         }
     }

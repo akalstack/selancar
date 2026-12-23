@@ -132,7 +132,8 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     /// The AI it belongs to. With that turned off, the command does not exist.
     public var feature: AIFeature? {
         switch self {
-        case .toggleAssistant, .showTasks, .widenPanel, .narrowPanel, .toggleFullChat, .newChat, .stopAnswer, .showSkills, .newSkill,
+        case .toggleAssistant, .showTasks, .widenPanel, .narrowPanel, .toggleFullChat, .newChat, .stopAnswer, .showSkills,
+            .newSkill,
             .skillFromChat:
             .chat
         case .explainSelection, .rewriteSelection: .writing

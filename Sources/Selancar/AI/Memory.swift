@@ -162,7 +162,9 @@ struct MemoryPage: View {
             HStack(spacing: 8) {
                 PromptField("New memory", text: $new, prompt: "I am vegetarian", inset: 10)
                     .textFieldStyle(.plain).font(.system(size: 13)).padding(.horizontal, 10).frame(height: 30)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.input).strokeBorder(Theme.hairline))
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.input).strokeBorder(Theme.hairline)
+                    )
                     .onSubmit(add)
                 Button("Add", action: add).disabled(new.trimmed.isEmpty)
             }

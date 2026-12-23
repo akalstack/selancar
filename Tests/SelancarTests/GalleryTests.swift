@@ -41,9 +41,12 @@ extension AppTests {
 
         private var skills: Skills { shell.skills! }
 
-        private func publish(_ number: Int, version: Int, text: String, signedBy signer: Curve25519.Signing.PrivateKey? = nil) throws {
+        private func publish(_ number: Int, version: Int, text: String, signedBy signer: Curve25519.Signing.PrivateKey? = nil)
+            throws
+        {
             let item: [String: Any] = [
-                "id": "tide-notes", "kind": "skill", "version": version, "title": "Tide notes", "description": "Writes down tides.",
+                "id": "tide-notes", "kind": "skill", "version": version, "title": "Tide notes",
+                "description": "Writes down tides.",
                 "maker": "Harbor club", "category": "Daily life", "license": "MIT", "text": text,
             ]
             let list = try JSONSerialization.data(withJSONObject: ["number": number, "items": [item]])
