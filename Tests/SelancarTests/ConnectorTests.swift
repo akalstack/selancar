@@ -34,13 +34,17 @@ extension AppTests {
             #expect(shell.connectorIDs.isEmpty && shell.connectorChoices.map(\.id) == [connector.id])
             try await PretendAI.shared.will(.say("Hello."), .say("Hello again."))
             shell.ask("Hi")
-            try await until("answered") { shell.chat?.isRunning == false }
+            try await until("answered") {
+                shell.chat?.entries.contains { $0.content == .answer("Hello.") } == true && shell.chat?.isRunning == false
+            }
             #expect(try await !PretendAI.shared.seen().contains("use_connector"), "the AI does not even hear of it")
 
             shell.toggle(shell.connectorChoices[0])
             #expect(shell.connectorIDs == [connector.id])
             shell.ask("And now?")
-            try await until("answered") { shell.chat?.isRunning == false }
+            try await until("answered") {
+                shell.chat?.entries.contains { $0.content == .answer("Hello again.") } == true && shell.chat?.isRunning == false
+            }
             #expect(try await PretendAI.shared.seen().contains("use_connector"))
             shell.store.openNewTab(from: .keyboard)
             #expect(shell.connectorIDs.isEmpty, "another chat begins without")
