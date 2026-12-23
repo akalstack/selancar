@@ -6,6 +6,7 @@ import SwiftUI
 /// same text the whole way.
 final class InputBarView: SurfaceView {
     let text = InputTextView.make()
+    private let box: InputScrollView
     private let shell: ShellModel
     private let leading: HostView<AnyView>
     private let trailing: HostView<AnyView>
@@ -18,7 +19,8 @@ final class InputBarView: SurfaceView {
     private var isFocused = false { didSet { tellEnergy() } }
     private var model: InputModel?
     private var layout: ShellLayout?
-    private var textHeight: CGFloat = 18
+    /// Of all the text, also what does not fit.
+    private var fullHeight: CGFloat = InputTextView.lineHeight
 
     private static let trailingWidth: CGFloat = 150
     private static let textLeft: CGFloat = 17
@@ -31,6 +33,7 @@ final class InputBarView: SurfaceView {
 
     init(shell: ShellModel) {
         self.shell = shell
+        box = InputScrollView(text)
         func host(_ view: some View) -> HostView<AnyView> { .of(view, shell.motion, isCalm: true) }
         leading = host(InputPills(shell: shell))
         trailing = host(InputActions(shell: shell))
@@ -39,7 +42,7 @@ final class InputBarView: SurfaceView {
         drop = host(DropHint(model: dropModel))
         super.init(fill: Theme.input, border: Theme.hairline, radius: Theme.inputRadius)
         for view in [rows, cards, leading, trailing] { addSubview(view) }
-        addSubview(text)
+        addSubview(box)
         addSubview(drop)
         drop.alphaValue = 0
         text.changed = { [unowned self] in
@@ -50,6 +53,7 @@ final class InputBarView: SurfaceView {
         text.cursorMoved = { [unowned self] in shell.mention(mention) }
         text.focusChanged = { [unowned self] in isFocused = $0 }
         text.command = { [unowned self] in handle($0) }
+        text.sendWhenDone = { [unowned self] in sendWhenDone() }
         // Files, pictures and long texts become cards.
         text.takesFiles = { [unowned shell] in shell.center != nil && shell.ai.isOn(.chat) }
         text.tookFiles = { [unowned shell] in shell.add($0) }
@@ -104,6 +108,7 @@ final class InputBarView: SurfaceView {
         if text.string != wanted, !text.hasMarkedText() {
             text.string = wanted
             measure()
+            text.showCursor()
             tellEnergy()
         }
     }
@@ -170,10 +175,6 @@ final class InputBarView: SurfaceView {
         let count = shell.inputRows.count
         switch selector {
         case #selector(NSResponder.insertNewline(_:)): shell.submitInput()
-        // Option-Return.
-        case #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:))
-        where shell.view != .start && shell.chat?.isRunning == true:
-            shell.ask(text.string, waits: true)
         case #selector(NSResponder.cancelOperation(_:)): shell.escapeInput()
         case #selector(NSResponder.insertTab(_:)) where shell.view == .start && !text.string.isEmpty:
             model?.cycle(shell.destinations(for: text.string))
@@ -188,13 +189,27 @@ final class InputBarView: SurfaceView {
         return true
     }
 
+    private func sendWhenDone() {
+        if shell.view != .start, shell.chat?.isRunning == true {
+            shell.ask(text.string, waits: true)
+        } else {
+            shell.submitInput()
+        }
+    }
+
     // MARK: Layout
 
+    /// About eight lines, and the whole input never takes more than a third of the window. Two lines always fit.
+    private var textHeight: CGFloat {
+        let line = InputTextView.lineHeight
+        let room = (layout?.window.height ?? 0) / 3 - (inputHeight(ofText: line))
+        return min(fullHeight, line * 8, max(line * 2, room + line).rounded(.down))
+    }
+
     private func measure() {
-        let height = min(text.textHeight, 20 * 7)
-        guard height != textHeight else { return }
-        textHeight = height
-        tellHeight()
+        let old = textHeight
+        fullHeight = text.textHeight
+        if textHeight != old { tellHeight() }
     }
 
     private func tellHeight() {
@@ -209,9 +224,11 @@ final class InputBarView: SurfaceView {
 
     private var cardsHeight: CGFloat { hasCards ? SharedTabs.height + 8 : 0 }
 
-    private var inputHeight: CGFloat {
+    private var inputHeight: CGFloat { inputHeight(ofText: textHeight) }
+
+    private func inputHeight(ofText height: CGFloat) -> CGFloat {
         let line = hasAI ? ShellLayout.inputHeight : ShellLayout.plainInputHeight
-        return line + max(0, textHeight - InputTextView.lineHeight) + cardsHeight
+        return line + max(0, height - InputTextView.lineHeight) + cardsHeight
     }
 
     func arrange(_ layout: ShellLayout, with spring: LayerSpring?, fades: Bool) {
@@ -227,6 +244,12 @@ final class InputBarView: SurfaceView {
 
     private func place(with spring: LayerSpring?, moves: Bool = false) {
         guard let layout else { return }
+        let width = layout.input().width, room = max(40, width - Self.textLeft - (hasAI ? 14 : Self.trailingWidth))
+        let boxWidth = room + InputTextView.side * 2
+        if box.frame.width != boxWidth {
+            box.setFrameSize(CGSize(width: boxWidth, height: box.frame.height))
+            fullHeight = text.textHeight
+        }
         if shell.inputHeight != inputHeight { shell.inputHeight = inputHeight }
         let rowCount = shell.inputRows.count
         let extra = rowCount == 0 ? 0 : CGFloat(rowCount) * InputRows.rowHeight + InputRows.padding
@@ -240,10 +263,14 @@ final class InputBarView: SurfaceView {
         // With AI the text has a line of its own above the buttons, without it they share one.
         let button = Self.button(hasAI: hasAI)
         let row = CGRect(x: 0, y: inputHeight - button.height - button.gap, width: target.width, height: button.height)
-        let textFrame = CGRect(
-            x: Self.textLeft, y: hasAI ? 16 + cardsHeight : (inputHeight - textHeight) / 2,
-            width: max(40, target.width - Self.textLeft - (hasAI ? 14 : Self.trailingWidth)), height: textHeight)
-        if text.frame != textFrame { text.frame = textFrame }
+        let boxFrame = CGRect(
+            x: Self.textLeft - InputTextView.side, y: hasAI ? 16 + cardsHeight : (inputHeight - textHeight) / 2,
+            width: boxWidth, height: textHeight)
+        if box.frame != boxFrame {
+            let isOther = box.frame.size != boxFrame.size
+            box.frame = boxFrame
+            if isOther { text.showCursor() }
+        }
         cards.isHidden = !hasCards
         cards.fill(CGRect(x: 10, y: 10, width: max(0, target.width - 20), height: SharedTabs.height))
         leading.isHidden = !hasAI
@@ -266,7 +293,7 @@ final class InputBarView: SurfaceView {
         if let next { dropModel.drop = next }
         let isAimedAt = next != nil
         drop.fade(to: isAimedAt ? 1 : 0, over: MotionToken.fade)
-        for view in [text, leading, trailing, cards, rows] { view.fade(to: isAimedAt ? 0 : 1, over: MotionToken.fade) }
+        for view in [box, leading, trailing, cards, rows] { view.fade(to: isAimedAt ? 0 : 1, over: MotionToken.fade) }
         if isAimedAt { energyChanged(1) } else { tellEnergy() }
     }
     /// For tests.
@@ -274,7 +301,7 @@ final class InputBarView: SurfaceView {
 
     override func mouseDown(with event: NSEvent) { window?.makeFirstResponder(text) }
     override func resetCursorRects() {
-        addCursorRect(CGRect(x: 0, y: 0, width: bounds.width, height: text.frame.maxY), cursor: .iBeam)
+        addCursorRect(CGRect(x: 0, y: 0, width: bounds.width, height: box.frame.maxY), cursor: .iBeam)
     }
 }
 

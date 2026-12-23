@@ -33,7 +33,7 @@ struct PromptField: View {
             if isSecret {
                 SecureField(title, text: $text, prompt: Text(verbatim: ""))
             } else if axis == .vertical {
-                TextField(title, text: $text, prompt: Text(verbatim: ""), axis: .vertical)
+                TextField(title, text: $text, prompt: Text(verbatim: ""), axis: .vertical).makesNewLines()
             } else {
                 TextField(title, text: $text, prompt: Text(verbatim: ""))
             }
@@ -43,6 +43,19 @@ struct PromptField: View {
                 Text(prompt).foregroundStyle(Theme.quiet).lineLimit(1).padding(.horizontal, inset)
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
+        }
+    }
+}
+
+extension View {
+    /// Shift-Return and Option-Return make a new line in a field of several lines, as in the input of a chat.
+    func makesNewLines() -> some View {
+        onKeyPress(keys: [.return], phases: .down) { press in
+            guard !press.modifiers.isDisjoint(with: [.shift, .option]), press.modifiers.isDisjoint(with: [.command, .control]),
+                let editor = NSApp.currentEvent?.window?.firstResponder as? NSTextView, !editor.hasMarkedText()
+            else { return .ignored }
+            editor.insertNewlineIgnoringFieldEditor(nil)
+            return .handled
         }
     }
 }

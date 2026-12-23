@@ -277,15 +277,16 @@ private struct QuestionRow: View {
             TextField("Question", text: Binding(get: { draft ?? "" }, set: { draft = $0 }), axis: .vertical).accessibilityLabel(
                 "Your question"
             )
-            .textFieldStyle(.plain).font(.system(size: 14)).foregroundStyle(Theme.ink).lineLimit(1...10)
+            .textFieldStyle(.plain).font(.system(size: 14)).foregroundStyle(Theme.ink).lineLimit(1...8)
             .focused($isWriting)
+            .makesNewLines()
             .onSubmit(send)
             .onExitCommand { draft = nil }
             .padding(.horizontal, 14).padding(.vertical, 9)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.bubble))
             HStack(spacing: 8) {
                 ChoiceButton(title: "Cancel", isMain: false) { draft = nil }
-                ChoiceButton(title: "Send", isMain: true, action: send)
+                ChoiceButton(title: "Send", isMain: true, action: send).keyboardShortcut(.return, modifiers: .command)
             }
         }
     }
