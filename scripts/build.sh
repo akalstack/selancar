@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds build/Selancar.app.
-#   scripts/build.sh            release, Apple silicon and Intel
-#   scripts/build.sh --debug    debug, this Mac only
+#   scripts/build.sh                release, for Apple silicon
+#   scripts/build.sh --universal    release, for Intel too
+#   scripts/build.sh --debug        debug, this Mac only
 # Everything is written inside the project folder.
 #
 # scripts/release.sh and scripts/try-update.sh set these. Without them the app is for this Mac only and never looks for
@@ -12,7 +13,10 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-scripts/core.sh
+archs=arm64
+core=
+if [ "${1:-}" = "--universal" ]; then archs="arm64 x86_64"; core=--universal; fi
+scripts/core.sh $core
 app=build/Selancar.app
 if [ "${1:-}" = "--debug" ]; then
   swift build --disable-keychain --product Selancar
@@ -20,15 +24,13 @@ if [ "${1:-}" = "--debug" ]; then
   binary="$built/Selancar"
 else
   # One architecture at a time, then joined. This needs less memory than building both at once.
-  # SELANCAR_ARCHS=arm64 builds only for this Mac, which is enough to measure.
-  for arch in ${SELANCAR_ARCHS:-arm64 x86_64}; do
+  for arch in $archs; do
     swift build --disable-keychain -c release --product Selancar --arch "$arch" --scratch-path ".build/release-$arch"
   done
   built="$(swift build -c release --arch arm64 --scratch-path .build/release-arm64 --show-bin-path)"
-  binary=.build/Selancar-universal
-  if [ "${SELANCAR_ARCHS:-}" = arm64 ]; then
-    binary="$built/Selancar"
-  else
+  binary="$built/Selancar"
+  if [ "$archs" != arm64 ]; then
+    binary=.build/Selancar-universal
     lipo -create -output "$binary" "$built/Selancar" \
       "$(swift build -c release --arch x86_64 --scratch-path .build/release-x86_64 --show-bin-path)/Selancar"
   fi

@@ -16,15 +16,7 @@ extension AppTests {
         private var input: InputModel { shell.tab!.input }
 
         init() {
-            Preferences.useScratch()
-            _ = NSApplication.shared
-            let motion = MotionSettings()
-            motion.override(.reduced)
-            shell = ShellModel(
-                store: BrowserStore(engine: BlankEngine(), motion: motion), motion: motion, aiHome: .temporary(api: nil))
-            window = BrowserWindow(shell: shell)
-            window.setContentSize(CGSize(width: 1200, height: 800))
-            window.orderFrontRegardless()
+            (shell, window) = testWindow(ai: .temporary(api: nil))
             shell.ai.set(.all)
         }
 
@@ -68,9 +60,8 @@ extension AppTests {
         @Test func `a tab held over the AI button opens the side panel`() async throws {
             let ids = open(2)
             stage.hold(.tabs([ids[1]]), at: inWindow(stage.layout.assistantButton.center))
-            let end = ContinuousClock.now + .seconds(5)
-            while !shell.isAssistantOpen, ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(20)) }
-            #expect(shell.isAssistantOpen && store.tabs.activeID == ids[0])
+            try await until("the panel") { shell.isAssistantOpen }
+            #expect(store.tabs.activeID == ids[0])
             stage.hold(.tabs([ids[1]]), at: chatPlace)
             stage.letGo(drops: true)
             #expect(input.sharedTabs == [ids[1]])
@@ -79,7 +70,7 @@ extension AppTests {
         @Test func `links and texts from elsewhere become words, long texts and files become cards`() async throws {
             _ = open(1)
             shell.toggleAssistant(from: .keyboard)
-            let board = NSPasteboard(name: .init("selancar.test.drag"))
+            let board = NSPasteboard.withUniqueName()
             defer { board.releaseGlobally() }
             func drop(_ fill: () -> Void) -> Bool {
                 board.clearContents()
@@ -98,8 +89,7 @@ extension AppTests {
             try Data("Hello".utf8).write(to: file)
             defer { try? FileManager.default.removeItem(at: file) }
             #expect(drop { board.writeObjects([file as NSURL]) })
-            let end = ContinuousClock.now + .seconds(5)
-            while input.drafts.count < 2, ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(20)) }
+            try await until("the card of the file") { input.drafts.count == 2 }
             #expect(input.drafts.last?.name == "selancar-drop.txt")
 
             // Beside the chat it is not ours.

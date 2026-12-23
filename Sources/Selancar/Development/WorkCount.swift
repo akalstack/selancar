@@ -16,7 +16,7 @@ enum WorkCount {
     }
 
     private(set) static var isOn = false
-    private static var sum = Sum()
+    private(set) static var sum = Sum()
     private static var didDraw = false
     private static var observer: CFRunLoopObserver?
 

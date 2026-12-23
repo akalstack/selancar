@@ -117,7 +117,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The last thing before the app is gone.
     func cleanUp() {
-        if LaunchOptions.usesScratch { Preferences.forgetScratch() }
         AppFolders.removeScratch()
     }
 

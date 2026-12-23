@@ -16,15 +16,7 @@ extension AppTests {
         private let ai = PretendAI.shared
 
         init() {
-            Preferences.useScratch()
-            _ = NSApplication.shared
-            let motion = MotionSettings()
-            motion.override(.reduced)
-            shell = ShellModel(
-                store: BrowserStore(engine: WebKitEngine(), motion: motion), motion: motion, aiHome: .temporary(api: ai.api))
-            window = BrowserWindow(shell: shell)
-            window.setContentSize(CGSize(width: 1200, height: 800))
-            window.orderFrontRegardless()
+            (shell, window) = testWindow(engine: WebKitEngine(), ai: .temporary(api: ai.api))
             shell.ai.set(.all)
         }
 
@@ -52,15 +44,8 @@ extension AppTests {
 
         private func until(_ what: Comment, _ isTrue: () async -> Bool, at place: SourceLocation = #_sourceLocation) async throws
         {
-            let end = ContinuousClock.now + .seconds(12)
-            while await !isTrue() {
-                if ContinuousClock.now > end {
-                    Issue.record(
-                        "\(what). \(routines.all) \(shell.chats?.models.values.map(\.entries) ?? [])", sourceLocation: place)
-                    throw CancellationError()
-                }
-                try await Task.sleep(for: .milliseconds(20))
-            }
+            try await SelancarTests.until(
+                what, sees: { (routines.all, shell.chats?.models.values.map(\.entries) ?? []) }, at: place, isTrue)
         }
 
         private func add(_ change: (inout RoutinePlan) -> Void = { _ in }) async throws -> String {
@@ -142,7 +127,7 @@ extension AppTests {
 
         @Test func `the window and the editor can be used by ear and by keyboard`() async throws {
             func window(_ place: String) async -> AccessibilityTree {
-                await .checkWindow(place, RoutinesView(shell: shell).environment(shell.motion), wait: 0.6)
+                await .checkWindow(place, RoutinesView(shell: shell).environment(shell.motion))
             }
             _ = try await shell.center?.open()
             #expect(await window("routines, none").has("Button", "New Routine…"))

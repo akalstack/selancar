@@ -30,7 +30,7 @@ extension AppTests {
         private func page(_ id: TabID) -> BlankPage? { store.models[id]?.page?.engine as? BlankPage }
 
         /// News of pages arrive a moment later.
-        private func settle() async { try? await Task.sleep(for: .milliseconds(60)) }
+        private func settle() async { await window.rest(quiet: .milliseconds(60)) }
 
         // MARK: Sleeping
 
@@ -163,8 +163,8 @@ extension AppTests {
             #expect(first.shell.chats != nil && first.shell.chats === second.shell.chats)
             #expect(hidden.shell.chats == nil && hidden.shell.profile !== first.shell.profile)
             second.window.close()
-            try await Task.sleep(for: .milliseconds(200))
-            #expect(center.windows.count == 2 && first.shell.chats != nil)
+            try await until("the window to go") { center.windows.count == 2 }
+            #expect(first.shell.chats != nil)
             await center.prepareToQuit()
             for open in center.windows {
                 open.window.orderOut(nil)

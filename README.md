@@ -8,7 +8,7 @@ Selancar is at an early stage. The native interface, the everyday browser and th
 
 ## Run it
 
-You need macOS 14 or later, Xcode with Swift 6.2 or later, and Rust for the AI part ([rustup.rs](https://rustup.rs), then `rustup target add aarch64-apple-darwin x86_64-apple-darwin`).
+You need a Mac with Apple silicon, macOS 14 or later, Xcode with Swift 6.2 or later, and Rust for the AI part ([rustup.rs](https://rustup.rs)). Intel may follow.
 
 ```sh
 git clone git@github.com:akalstack/selancar.git
@@ -23,10 +23,10 @@ This shows pages with WebKit. The app can also run on our own Chromium, which ta
 | Command | What it does |
 | --- | --- |
 | `make dev` | Build from source and run |
-| `make build` | Build `build/Selancar.app` for Apple silicon and Intel |
-| `make test` | Run the unit tests |
+| `make build` | Build `build/Selancar.app` for Apple silicon |
+| `make test` | Test what your change touches ([more](docs/testing.md)) |
+| `make test-all` | Test everything, once before a push |
 | `make check` | Compile, and check that the layers stay apart |
-| `make core-check` | Style, lint and tests of the AI core |
 | `make lint`, `make format` | Check or fix the code style |
 | `make bench` | Play every movement and measure the frame timing |
 | `make memory` | Measure how much memory 100 sleeping tabs give back |

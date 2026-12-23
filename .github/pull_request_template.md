@@ -4,6 +4,6 @@
 
 ## How it was checked
 
-- [ ] `make test`, `make check` and `make lint` pass
+- [ ] `make test-all` passes
 - [ ] Motion changes: interrupted halfway, tried with Reduce Motion, measured with `make bench`
 - [ ] No code copied from GPL or AGPL projects

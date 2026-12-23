@@ -1,9 +1,21 @@
 #!/bin/sh
 # Quick check: compiles the app for this Mac and keeps the layers apart.
+#   scripts/check.sh             both
+#   scripts/check.sh --layers    only the layers, without compiling
+#   scripts/check.sh --scripts   the scripts, and that every test belongs to a group
 set -eu
 cd "$(dirname "$0")/.."
 
 fail() { echo "error: $1" >&2; exit 1; }
+if [ "${1:-}" = "--scripts" ]; then
+  for script in scripts/*.sh scripts/*/*.sh core/scripts/*.sh; do sh -n "$script"; done
+  # Compiles in memory only, so nothing is written beside them.
+  for script in scripts/*.py scripts/*/*.py Tools/demo/*.py; do
+    python3 -c 'import sys; compile(open(sys.argv[1]).read(), sys.argv[1], "exec")' "$script"
+  done
+  python3 -B scripts/testing/run.py --check-map
+  exec python3 -B scripts/testing/test_run.py
+fi
 if grep -rln "import WebKit" Sources | grep -v "^Sources/SelancarWebKit/"; then
   fail "Only SelancarWebKit may import WebKit."
 fi
@@ -19,5 +31,6 @@ fi
 if grep -rlE "import (AppKit|SwiftUI|WebKit)" Sources/SelancarCore; then
   fail "SelancarCore must stay free of interface frameworks."
 fi
+[ "${1:-}" = "--layers" ] && exit 0
 scripts/core.sh
 swift build --disable-keychain

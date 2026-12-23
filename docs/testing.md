@@ -1,0 +1,173 @@
+# Testing
+
+[AGENTS.md](../AGENTS.md) says which test to run when. This page is about how it works, how to write a test, and what to do when one fails.
+
+- [What there is](#what-there-is)
+- [How tests are chosen](#how-tests-are-chosen)
+- [What a run does](#what-a-run-does)
+- [Write a test](#write-a-test)
+- [Look at it](#look-at-it)
+- [Measure it](#measure-it)
+- [A test that fails now and then](#a-test-that-fails-now-and-then)
+- [Where the ideas come from](#where-the-ideas-come-from)
+
+## What there is
+
+| Group | What it tests | How |
+| --- | --- | --- |
+| `rules` | Tabs, groups, addresses, files, import | `SelancarCore` alone, without the app |
+| `window` | Everything a person can reach, names for VoiceOver, contrast, AI that is off, memory that is given back | The real window, with pages that show nothing |
+| `movement` | How much is built and laid out while something moves | The real window, and it counts work instead of time |
+| `ai` | Chats, approvals, routines, connectors, several windows and profiles, pages that give orders | The real window, WebKit, the core, and a pretend AI |
+| `core` | The AI core: the gate, hostile pages, AI apps, connectors, routines. Its style and lint too | Rust, with a pretend browser and a pretend model |
+| `engine` | Loading, typing, tabs, crashes | A built app, only by name |
+| `updates` | A test app that updates itself, also with a wrong signature | A built app, only by name |
+
+`make test-all` runs all but the last two, with the style, the layers and the scripts. Tests of the installed AI apps are in `core`, and are skipped where an app is not installed.
+
+## How tests are chosen
+
+`make test` takes the files that differ from origin/main, with those not committed, and looks each up in [`scripts/testing/map.ini`](../scripts/testing/map.ini). The longest match counts. A changed test runs only its own group. **What is not in the map runs everything**, and so do `Package.swift`, the `Makefile`, the interface of the engine and the scripts for building and testing.
+
+The map is a choice for quick work, so it may miss something far away. That is what `make test-all` before a push is for.
+
+The groups of `scripts/testing/map.ini` are files, so a new test file or a new folder in `Sources/` has to be added. The check for that runs with every `make test`.
+
+## What a run does
+
+1. Style of the changed files, the layers, and the scripts, side by side.
+2. `rules`, which need only a small part of the build. When they fail, the app is not built.
+3. Builds, one after the other, because two at once need too much memory.
+4. The AI core and the window tests, side by side. Window tests run one at a time, all in one process.
+
+**One screen.** Window tests, measurements and the engine check take a lock that all checkouts on the Mac share. Another one waits up to 20 minutes and says for whom (`SELANCAR_TEST_WAIT` in seconds). macOS gives the lock back when a process is gone, also after a crash.
+
+**Nothing hangs.** A window test ends after two minutes. Any other is ended, with all it started, when nothing was heard of it for three minutes.
+
+**Nothing stays.** Each run has a temporary folder of its own for files, settings and chats, which is removed at the end. What a killed run left is removed by the next one. The pretend AI and the pages take a free port, and end with the test.
+
+**A run that passed is remembered** by `make test-all`, for a hash of all files but words, the versions of Swift, Rust, macOS and the installed AI apps. The same code in another checkout counts too. `make test-all FORCE=1` runs it anyway. A run that failed, was only a part, or had files change meanwhile is never remembered.
+
+Logs, pictures and the ten slowest tests are in `.build/test/`.
+
+## Write a test
+
+Put it as low as it can be: a rule into `SelancarCore`, what the AI may do into `core/`, and only what needs a window into `Tests/SelancarTests`.
+
+### A rule
+
+```swift
+import Testing
+
+@testable import SelancarCore
+
+struct TabPickerTests {
+    @Test(arguments: [("boards", ["Boards"]), ("zzz", [])])
+    func `a search looks at names`(query: String, found: [String]) {
+        #expect(rows(tabs, query: query).map(\.title) == found)
+    }
+}
+```
+
+Several inputs for one rule are `arguments`, so each fails by itself. Time is a parameter: `sweep(olderThan:now:)`.
+
+### A window with made-up tabs
+
+`testWindow()`, `until` and `rest` are in `Tests/SelancarTests/AppTests.swift`. Everything with a window goes into `AppTests`, or it would run at the same time as the others.
+
+```swift
+import AppKit
+import SelancarCore
+import Testing
+
+@testable import Selancar
+
+extension AppTests {
+    @Suite struct ExampleTests {
+        private let shell: ShellModel, window: BrowserWindow
+
+        init() { (shell, window) = testWindow() }
+
+        @Test func `a tab opened with the keyboard is in view`() async throws {
+            let id = shell.store.open(URL(string: "https://site.example/")!, from: .keyboard)
+            await window.rest()
+            #expect(shell.store.tabs.activeID == id)
+        }
+    }
+}
+```
+
+`BlankPage` stands for a page: `store.models[id]?.page?.engine as? BlankPage` can be given a title, sound or unsent text.
+
+### A pretend AI on a local page
+
+```swift
+init() {
+    (shell, window) = testWindow(engine: WebKitEngine(), ai: .temporary(api: PretendAI.shared.api))
+    shell.ai.set(.all)
+}
+
+@Test func `it answers`() async throws {
+    try await PretendAI.shared.will(.say("Yes."))
+    shell.ask("Is it?")
+    try await until("the end") { shell.chat?.isRunning == false }
+    #expect(shell.chat?.entries.last?.content == .answer("Yes."))
+    await shell.profile.end()
+}
+```
+
+`will(.call("click", ["element": "Buy"]), …)` makes it use tools, and `seen()` is everything it was sent. The pages of `Tools/demo/server.py` are at `PretendAI.shared.pages`: a shop, a form, a mail that gives orders.
+
+### In the AI core
+
+`core/tests/it/world.rs` is a pretend browser, person and model. `core/tests/it/routines.rs` has a clock you control:
+
+```rust
+let days = Days::new("2026-12-01T08:00").await;
+days.add(When::Daily { minute: 9 * 60 }).await;
+days.at("2026-12-01T09:00").await;
+```
+
+### Rules for all of them
+
+- See it fail first. Take the fix out, run the test, put the fix back.
+- One reason to fail. The name says what is true, not what is called.
+- Wait for a condition. `seconds:` of `until` is only how long a broken test takes, so be generous. A fixed time is right in one case: to show that something does **not** happen. Say so beside it.
+- `try #require` for what may be missing. A crash ends the process, and all tests after it do not run.
+- Close what you open: `finish()` in the AI tests, `prepareToQuit()` for a `WindowCenter`.
+- Count work instead of time. Times depend on what else the Mac does.
+
+## Look at it
+
+The app can play steps and take a picture of itself. All steps are in `Sources/Selancar/Development/Rehearsal.swift`.
+
+```sh
+make demo &   # local test pages
+make dev ARGS='--scratch --steps "open:http://127.0.0.1:8124;wait:1;shot:/tmp/page.png;quit"'
+```
+
+`python3 Tools/demo/browsers.py <folder>` makes up browsers to import from, and `--browsers <folder>` points the app at them.
+
+## Measure it
+
+| Command | What |
+| --- | --- |
+| `make bench` | Every movement, frame by frame. Before and after a change, on the same Mac |
+| `make idle` | What an idle window uses, about six minutes |
+| `make memory` | What 100 sleeping tabs give back |
+
+## A test that fails now and then
+
+It is a bug, in the test or in the app. Run it alone, then its group. Look for a fixed time, for something left by the test before it, and for a value read before it is there. The usual cure is `until`.
+
+If it cannot be found soon, the test goes into `[quarantine]` in `scripts/testing/map.ini`, with the reason and the date. It still runs and is still reported, but does not fail the run. Such a run is not remembered as passed. **The list is empty, and should stay that way.**
+
+## Where the ideas come from
+
+Only ideas were taken, no code.
+
+- [Swift Testing](https://github.com/swiftlang/swift-testing/tree/main/Sources/Testing/Testing.docc): time limits, one test at a time only where something is shared, arguments instead of loops, and its event stream as what the runner reads.
+- [cargo-nextest](https://nexte.st): say which test is slow or hangs and end it with everything it started. Its retries were left out on purpose, because they hide a flaky test.
+- [Firefox](https://github.com/mozilla-firefox/firefox/blob/main/AGENTS.md): `mach test --auto` chooses by what changed, and long output goes to a file instead of being run twice.
+- [Chromium](https://github.com/chromium/chromium/blob/main/docs/testing/on_disabling_tests.md): a test that is switched off needs a reason and somebody who brings it back.
+- [Ghostty](https://github.com/ghostty-org/ghostty/blob/main/AGENTS.md) and [CodexBar](https://github.com/steipete/CodexBar/blob/main/AGENTS.md): a short AGENTS.md with commands first, and one test by name while working.

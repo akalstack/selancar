@@ -1,0 +1,795 @@
+#!/usr/bin/env python3
+"""Runs the tests that a change needs, or all of them, and says shortly how it went.
+
+    run.py                    what the change touches, compared with origin/main, with files that are not committed
+    run.py --only NAME        a group, a test file, or a part of a test's name
+    run.py --all              everything, once before a push. Remembers when exactly this code has passed
+    run.py --plan             only says what it would run
+    run.py --check-map        fails when a test file or a source folder is missing in map.ini
+    run.py --screen COMMAND   runs a command that needs the screen for itself, such as a measurement
+
+Which tests belong to which files is in map.ini. How to use all this is in docs/testing.md.
+"""
+import argparse
+import configparser
+import datetime
+import difflib
+import fcntl
+import fnmatch
+import glob
+import hashlib
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
+LOGS = os.path.join(ROOT, ".build/test")
+# The same for all checkouts of this person, and never the temporary folder of one terminal.
+SHARED = f"/tmp/selancar-tests-{os.getuid()}"
+# A test that says nothing for so long hangs. Tests with a window have a limit of their own that is shorter.
+SILENCE = int(os.environ.get("SELANCAR_TEST_SILENCE", "180"))
+WAIT = int(os.environ.get("SELANCAR_TEST_WAIT", "1200"))
+SWIFT_GROUPS = ("rules", "window", "movement", "ai")
+APP_GROUPS = ("window", "movement", "ai")
+# Changes no test can see. Everything else counts for "this code has passed".
+WORDS_ONLY = ("docs/", "website/", ".github/ISSUE_TEMPLATE/")
+
+
+class Problem(Exception):
+    """Something that is not a failed test, such as a name nobody knows."""
+
+
+def say(text=""):
+    print(text, flush=True)
+
+
+def git(*args):
+    done = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
+    return done.stdout if done.returncode == 0 else None
+
+
+def plural(count, word):
+    return f"{count} {word}" + ("" if count == 1 else "s")
+
+
+# ---------------------------------------------------------------- Map
+
+
+class Map:
+    def __init__(self, path=None, root=ROOT):
+        self.root = root
+        read = configparser.ConfigParser(delimiters=("=",), comment_prefixes=("#",), interpolation=None)
+        read.optionxform = str
+        with open(path or os.path.join(os.path.dirname(__file__), "map.ini")) as file:
+            read.read_file(file)
+        self.groups = {name: value.split() for name, value in read["groups"].items()}
+        self.named = dict(read["only by name"])
+        self.changes = {path: value.split() for path, value in read["changes"].items()}
+        self.quarantine = dict(read["quarantine"])
+
+    def files(self, group):
+        """The test files of a group, as paths."""
+        found = []
+        for name in self.groups[group]:
+            if "/" in name:
+                kind = "*.rs" if name.startswith("core/") else "*.swift"
+                folder = name[:-2] if name.startswith("core/") else f"Tests/{name[:-2]}"
+                found += glob.glob(os.path.join(self.root, folder, kind))
+            else:
+                found += glob.glob(os.path.join(self.root, "Tests/*", name + ".swift"))
+        return sorted(os.path.relpath(path, self.root) for path in found)
+
+    def group_of(self, path):
+        return next((group for group in self.groups if path in self.files(group)), None)
+
+    def needs(self, path):
+        """The groups a changed file needs, the ones to suggest, and why."""
+        if path.startswith("Tests/"):
+            group = self.group_of(path)
+            # A helper is used by any of them.
+            return ([group], [], "a test itself") if group else (list(APP_GROUPS), [], "a helper of the window tests")
+        if path.endswith(".md"):
+            return [], [], "only words"
+        match = max((key for key in self.changes if path == key or key.endswith("/") and path.startswith(key)), key=len, default=None)
+        if match is None:
+            return list(self.groups), [], "used by everything"
+        names = self.changes[match]
+        groups = list(self.groups) if "everything" in names else [name for name in names if name in self.groups]
+        return groups, [name for name in names if name in self.named], match
+
+    def problems(self):
+        found = []
+        known = set(self.groups) | set(self.named) | {"everything", "nothing"}
+        for path, names in self.changes.items():
+            found += [f"[changes] {path} names the group {name}, which is not there" for name in names if name not in known]
+            if not os.path.exists(os.path.join(self.root, path)):
+                found.append(f"[changes] {path} is gone")
+        for group, names in self.groups.items():
+            for name in names:
+                if "/" not in name and not glob.glob(os.path.join(self.root, "Tests/*", name + ".swift")):
+                    found.append(f"[groups] {group} names {name}, which is gone")
+        tests = glob.glob(os.path.join(self.root, "Tests/*/*.swift"))
+        for path in sorted(tests):
+            path = os.path.relpath(path, self.root)
+            count = sum(path in self.files(group) for group in self.groups)
+            if count > 1:
+                found.append(f"[groups] {path} is in more than one group")
+            with open(os.path.join(self.root, path)) as file:
+                if count == 0 and "@Test" in file.read():
+                    found.append(f"[groups] {path} belongs to no group, so nothing would run it")
+        folders = glob.glob(os.path.join(self.root, "Sources/*/")) + glob.glob(os.path.join(self.root, "Sources/Selancar/*/"))
+        for folder in sorted(folders):
+            folder = os.path.relpath(folder, self.root) + "/"
+            if folder not in self.changes:
+                found.append(f"[changes] {folder} is missing")
+        return found
+
+
+# ---------------------------------------------------------------- What tests there are
+
+
+class Tests:
+    """The names of all tests, read from their files, so a name can be checked before anything is built."""
+
+    def __init__(self, tests_map):
+        self.swift, self.rust = [], []
+        for path in sorted(glob.glob(os.path.join(ROOT, "Tests/*/*.swift"))):
+            path = os.path.relpath(path, ROOT)
+            with open(os.path.join(ROOT, path)) as file:
+                text = file.read()
+            suite = None
+            for found in re.finditer(r"(?:struct|class|enum) (\w+Tests)\b|@Test[^\n]*?(?:\n[^\n]*?){0,4}?func (`[^`]+`|\w+)", text):
+                if found[1]:
+                    suite = found[1]
+                else:
+                    self.swift.append((path, suite or os.path.basename(path)[:-6], found[2].strip("`")))
+        for path in sorted(glob.glob(os.path.join(ROOT, "core/tests/it/*.rs")) + glob.glob(os.path.join(ROOT, "core/src/**/*.rs"), recursive=True)):
+            path = os.path.relpath(path, ROOT)
+            with open(os.path.join(ROOT, path)) as file:
+                text = file.read()
+            inside = path.split("core/tests/it/")[-1] if "/it/" in path else path.split("core/src/")[-1]
+            module = "::".join(part for part in inside[:-3].split("/") if part != "mod")
+            if "/it/" not in path and not module.endswith("tests"):
+                module += "::tests"
+            for found in re.finditer(r"#\[(?:tokio::)?test[^\]]*\][^\n]*\n(?:\s*#[^\n]*\n)*\s*(?:async )?fn (\w+)", text):
+                self.rust.append((path, module, found[1]))
+        self.map = tests_map
+
+    def find(self, name):
+        """What a name stands for: groups, or single tests."""
+        if name in self.map.groups:
+            return Choice([name])
+        if name in self.map.named:
+            return Choice([], named=[name])
+        plain = name.replace("`", "").strip()
+        swift = [t for t in self.swift if plain in (t[1], os.path.basename(t[0])[:-6])]
+        rust = [t for t in self.rust if plain == t[1] or t[1].startswith(plain + "::") or t[1] == plain + "::tests"]
+        if not swift and not rust:
+            low = plain.lower()
+            swift = [t for t in self.swift if low in f"{t[1]}/{t[2]}".lower()]
+            low = low.replace(" ", "_")
+            rust = [t for t in self.rust if low in f"{t[1]}::{t[2]}".lower()]
+        if not swift and not rust:
+            names = [*self.map.groups, *self.map.named, *{t[1] for t in self.swift}, *{t[1].split("::")[0] for t in self.rust}]
+            near = difflib.get_close_matches(plain, names, 3, 0.4)
+            raise Problem(f"No test is called {name}." + (f" Did you mean {' or '.join(near)}?" if near else ""))
+        groups = []
+        for path, _, _ in swift:
+            group = self.map.group_of(path)
+            if group is None:
+                raise Problem(f"{path} belongs to no group. Add it to scripts/testing/map.ini.")
+            groups.append(group)
+        groups += ["core"] if rust else []
+        return Choice([group for group in self.map.groups if group in groups], swift=swift, rust=rust)
+
+
+class Choice:
+    def __init__(self, groups, named=(), swift=None, rust=None):
+        self.groups, self.named, self.swift, self.rust = groups, list(named), swift, rust
+        self.is_part = swift is not None or rust is not None
+
+
+# ---------------------------------------------------------------- Locks
+
+
+class Lock:
+    """Only one at a time on this Mac. macOS takes it back by itself when the process is gone, however that ended."""
+
+    def __init__(self, path, what):
+        self.path, self.what, self.file = path, what, None
+
+    def __enter__(self):
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        self.file = open(self.path, "a+")
+        start, said = time.time(), False
+        while True:
+            try:
+                fcntl.flock(self.file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                self.file.seek(0)
+                holder = self.file.read().strip() or "somebody"
+                if not said:
+                    say(f"… waiting for {self.what}. In use by {holder}. Gives up after {WAIT // 60} minutes.")
+                    said = True
+                if time.time() - start > WAIT:
+                    raise Problem(f"{self.what} was in use for {WAIT // 60} minutes, by {holder}. Look whether that still works, then run this again.")
+                time.sleep(0.5)
+        self.file.truncate(0)
+        self.file.write(f"process {os.getpid()} in {ROOT}, since {datetime.datetime.now():%H:%M}")
+        self.file.flush()
+        return self
+
+    def __exit__(self, *_):
+        self.file.truncate(0)
+        self.file.close()
+
+
+def screen():
+    return Lock(f"{SHARED}/screen.lock", "the screen")
+
+
+# ---------------------------------------------------------------- Running programs
+
+running = set()
+
+
+def stop_all(*_):
+    for process in list(running):
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+
+def program(command, log, silence=SILENCE, env=None, beat=None):
+    """Runs it with everything it says in a log. Ends it, and all it started, after a long silence.
+
+    beat: another file that shows it is alive.
+    Returns how it ended, or None when it was silent for too long."""
+    with open(log, "ab") as out:
+        process = subprocess.Popen(
+            command, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
+            env={**os.environ, **(env or {})})
+    running.add(process)
+
+    def size():
+        return sum(os.path.getsize(path) for path in (log, beat) if path and os.path.exists(path))
+
+    last, since = size(), time.time()
+    try:
+        while True:
+            try:
+                return process.wait(0.2)
+            except subprocess.TimeoutExpired:
+                now = size()
+                if now != last:
+                    last, since = now, time.time()
+                elif time.time() - since > silence:
+                    return None
+    finally:
+        # Also helpers that stayed behind.
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+        process.wait()
+        running.discard(process)
+
+
+def fresh(name):
+    path = os.path.join(LOGS, name)
+    if os.path.exists(path):
+        os.remove(path)
+    return path
+
+
+# ---------------------------------------------------------------- Results
+
+
+class Failure:
+    def __init__(self, name, place="", lines=(), again="", more=""):
+        self.name, self.place, self.lines, self.again, self.more = name, place, list(lines), again, more
+
+
+class Result:
+    def __init__(self, name, count="", seconds=0.0, failures=(), log="", note=""):
+        self.name, self.count, self.seconds, self.failures = name, count, seconds, list(failures)
+        self.log, self.note = log, note
+
+    def show(self):
+        mark = "FAILED" if self.failures else "ok"
+        say(f"{mark:<7}{self.name:<9} {self.count:<22}{self.seconds:7.1f} s{'  ' + self.note if self.note else ''}")
+
+
+def tail(log, lines=25):
+    with open(log, errors="replace") as file:
+        return [line.rstrip() for line in file.readlines()[-lines:]]
+
+
+def compiler_errors(log):
+    """The errors of Swift and Rust with their place. Without any, the last lines."""
+    with open(log, errors="replace") as file:
+        lines = [line.rstrip() for line in file]
+    found = []
+    for index, line in enumerate(lines):
+        if re.search(r"\.swift:\d+:\d+: error:", line):
+            found.append(line.replace(ROOT + "/", ""))
+        elif re.match(r"(error|Diff)[\[: ]", line):
+            found += [line] + [l for l in lines[index + 1 : index + 3] if "-->" in l]
+    return list(dict.fromkeys(found))[:20] or tail(log)
+
+
+def simple(name, command, again, count="", env=None):
+    """A check that is fine when it says nothing bad."""
+    start, log = time.time(), fresh(f"{name}.log")
+    code = program(command, log, silence=900, env=env)
+    failures = []
+    if code != 0:
+        failures = [Failure(name if code is not None else f"{name} hangs", lines=compiler_errors(log), again=again)]
+    return Result(name, count, time.time() - start, failures, log)
+
+
+# ---------------------------------------------------------------- Swift
+
+
+def swift_version():
+    text = subprocess.run(["swift", "--version"], capture_output=True, text=True).stdout
+    found = re.search(r"Swift version (\d+)\.(\d+)", text)
+    return text.strip(), (int(found[1]), int(found[2])) if found else (0, 0)
+
+
+def swift_again(test_id):
+    found = re.match(r"\w+\.(?:AppTests/)?(?:(\w+)/)?`?([^`(]+)", test_id or "")
+    return f'make test ONLY="{found[1]}/{found[2]}"' if found and found[1] else "make test"
+
+
+def read_events(path):
+    """What Swift Testing wrote about a run: tests with their time, failures by test, those without an end, and whether it ended."""
+    started, tests, failures, ended = {}, {}, {}, False
+    if not os.path.exists(path):
+        return tests, failures, [], False
+    with open(path, errors="replace") as file:
+        for line in file:
+            try:
+                record = json.loads(line)
+            except ValueError:
+                continue
+            if record.get("kind") != "event":
+                continue
+            event = record["payload"]
+            kind, name = event["kind"], event.get("testID")
+            is_test = bool(name) and ".swift:" in name
+            if kind == "testStarted" and is_test:
+                started[name] = event["instant"]["absolute"]
+            elif kind in ("testEnded", "testSkipped") and name in started:
+                tests[name] = event["instant"]["absolute"] - started.pop(name)
+            elif kind == "issueRecorded":
+                issue = event.get("issue", {})
+                if issue.get("isKnown") or issue.get("isFailure") is False or issue.get("severity") == "warning":
+                    continue
+                failures.setdefault(name or "somewhere", []).append(event)
+            elif kind == "runEnded":
+                ended = True
+    return tests, failures, list(started), ended
+
+
+def swift_failure(test_id, events, log):
+    lines, place = [], ""
+    for event in events[:6]:
+        at = event.get("issue", {}).get("sourceLocation") or {}
+        where = f"{at.get('filePath', '').replace(ROOT + '/', '')}:{at.get('line', '')}" if at else ""
+        place = place or where
+        texts = [message["text"] for message in event.get("messages", [])]
+        lines.append(f"{where}  {texts[0] if texts else 'failed'}")
+        lines += [f"    {text}"[:600] for text in texts[1:7]]
+    if len(events) > 6:
+        lines.append(f"and {len(events) - 6} more")
+    name = re.sub(r"^\w+\.(AppTests/)?|/[\w+]+\.swift:.*$", "", test_id).replace("`", "")
+    return Failure(name, place, lines, swift_again(test_id), f"log: {os.path.relpath(log, ROOT)}")
+
+
+def swift_filter(tests_map, groups, choice):
+    if choice and choice.swift is not None:
+        chosen = [t for t in choice.swift if tests_map.group_of(t[0]) in groups]
+        whole = {t[1] for t in chosen if all(o in chosen for o in choice.all if o[1] == t[1])}
+        parts = {f"/{re.escape(suite)}/|\\.{re.escape(suite)}/" for suite in whole}
+        parts |= {f"{re.escape(t[1])}/`?{re.escape(t[2])}`?\\(" for t in chosen if t[1] not in whole}
+        return "|".join(sorted(parts))
+    if groups == ["rules"]:
+        return "^SelancarCoreTests\\."
+    names = [name for group in groups for name in tests_map.groups[group] if "/" not in name]
+    return f"/({'|'.join(names)})\\.swift:"
+
+
+def run_swift(tests_map, groups, choice, scratch):
+    name = "rules" if groups == ["rules"] else "app"
+    log, events = fresh(f"{name}.log"), fresh(f"{name}.jsonl")
+    # Those of the last runs stay, so that running a test again does not take away what there was to see.
+    pictures = os.path.join(LOGS, "pictures", f"{datetime.datetime.now():%m%d-%H%M%S}")
+    os.makedirs(pictures, exist_ok=True)
+    start = time.time()
+    code = program(
+        ["swift", "test", "--skip-build", "--disable-keychain", "--filter", swift_filter(tests_map, groups, choice),
+         "--event-stream-output-path", events],
+        log, beat=events, env={"TMPDIR": scratch + "/", "SELANCAR_TEST_PICTURES": pictures})
+    took = time.time() - start
+    tests, failures, unfinished, ended = read_events(events)
+    results = []
+    for group in groups:
+        files = {os.path.basename(path) for path in tests_map.files(group)}
+        mine = {t: s for t, s in tests.items() if re.search(r"/([\w+]+\.swift):", t)[1] in files}
+        bad = [swift_failure(t, e, log) for t, e in failures.items() if t != "somewhere" and re.search(r"([\w+]+\.swift):|$", t)[1] in files]
+        for test in unfinished:
+            if re.search(r"/([\w+]+\.swift):", test)[1] in files:
+                why = f"It hangs: nothing happened for {SILENCE} s." if code is None else "The test process ended in the middle of it, so the tests after it did not run."
+                bad.append(Failure(swift_failure(test, [], log).name, lines=[why, *tail(log, 6)], again=swift_again(test), more=f"log: {os.path.relpath(log, ROOT)}"))
+        results.append(Result(group, plural(len(mine), "test"), sum(mine.values()) if len(groups) > 1 else took, bad, log))
+    for failure in [f for result in results for f in result.failures]:
+        picture = os.path.join(pictures, re.sub(r"\W+", "-", failure.place.split("/")[-1]) + ".png")
+        if failure.place and os.path.exists(picture):
+            failure.more += f"\n    picture: {os.path.relpath(picture, ROOT)}"
+    if not any(result.failures for result in results):
+        # Never call something fine that did not run or did not end well.
+        if code != 0 or not ended:
+            results[-1].failures.append(Failure("The test process did not end well", lines=tail(log), again="make test ONLY=" + groups[-1]))
+        elif not tests or any(result.count.startswith("0 ") for result in results):
+            results[-1].failures.append(Failure("Nothing ran", lines=["No test fits. Is the name in scripts/testing/map.ini right?"]))
+    for old in sorted(glob.glob(os.path.join(LOGS, "pictures/*")))[:-5]:
+        shutil.rmtree(old, ignore_errors=True)
+    slow = sorted(((s, t) for t, s in tests.items()), reverse=True)[:10]
+    with open(os.path.join(LOGS, f"{name}-slowest.txt"), "w") as file:
+        file.writelines(f"{seconds:7.1f} s  {test}\n" for seconds, test in slow)
+    return results
+
+
+def check_mac():
+    """Window tests mean nothing on a Mac that cannot show a window or does not know its person. Says so, once."""
+    if subprocess.run(["id", "-un"], capture_output=True, text=True).stdout.strip().isdigit():
+        raise Problem("macOS does not know who is logged in (its directory service does not answer), and web pages cannot load. Restart the Mac. The window tests did not run.")
+    if subprocess.run(["pgrep", "-x", "WindowServer"], capture_output=True).returncode != 0:
+        raise Problem("There is no window server, so no window can open. The window tests did not run.")
+
+
+# ---------------------------------------------------------------- AI core
+
+
+def run_core(choice):
+    """Its tests. They are built already."""
+    start, log = time.time(), fresh("core.log")
+    names = []
+    if choice and choice.rust is not None:
+        names = ["--", "--exact", *[f"{module}::{test}" for _, module, test in choice.rust]]
+    code = program(["scripts/core.sh", "--test", *names], log)
+    with open(log, errors="replace") as file:
+        text = file.read()
+    done = re.findall(r"^test (\S+) \.\.\. (ok|FAILED|ignored)", text, re.M)
+    failures = []
+    for test in [name for name, end in done if end == "FAILED"]:
+        said = re.search(rf"^---- {re.escape(test)} stdout ----\n(.*?)(?=^---- |^failures:|\Z)", text, re.M | re.S)
+        lines = [line for line in (said[1] if said else "").splitlines() if line.strip() and "RUST_BACKTRACE" not in line][:14]
+        place = re.search(r"panicked at ([\w/.]+:\d+)", "\n".join(lines))
+        short = test.replace("::tests::", "::")
+        failures.append(Failure(test, f"core/{place[1]}" if place else "", lines, f'make test ONLY="{test}"', f"log: {os.path.relpath(log, ROOT)}"))
+    count = sum(end != "ignored" for _, end in done)
+    if not failures and code is None:
+        failures = [Failure("A test of the AI core hangs", lines=tail(log, 12), again="make test ONLY=core")]
+    elif not failures and (code != 0 or count == 0):
+        failures = [Failure("The tests of the AI core did not run", lines=compiler_errors(log), again="make test ONLY=core")]
+    return Result("core", plural(count, "test"), time.time() - start, failures, log)
+
+
+# ---------------------------------------------------------------- Has this code passed already?
+
+
+def code_files():
+    listed = (git("ls-files", "-co", "--exclude-standard") or "").splitlines()
+    return sorted({path for path in listed if not path.endswith(".md") and not path.startswith(WORDS_ONLY)})
+
+
+def fingerprint():
+    """Of all sources, the tools that build them, this macOS, and the AI apps some tests use."""
+    whole = hashlib.sha256()
+    for path in code_files():
+        full = os.path.join(ROOT, path)
+        if os.path.isfile(full):
+            with open(full, "rb") as file:
+                whole.update(f"{path}\0{os.access(full, os.X_OK)}\0{hashlib.sha256(file.read()).hexdigest()}\n".encode())
+    rust = subprocess.run(["scripts/core.sh", "--version"], cwd=ROOT, capture_output=True, text=True).stdout
+    macos = subprocess.run(["sw_vers"], capture_output=True, text=True).stdout
+    apps = [os.path.realpath(shutil.which(name) or "") for name in ("claude", "codex", "opencode")]
+    whole.update("\n".join([swift_version()[0], rust, macos, os.uname().machine, *apps]).encode())
+    return whole.hexdigest()[:32]
+
+
+def passed_file(code):
+    # Shared by all worktrees of this clone.
+    return os.path.join(os.path.abspath(os.path.join(ROOT, (git("rev-parse", "--git-common-dir") or ".git").strip())), "selancar-tests-passed", code)
+
+
+# ---------------------------------------------------------------- What to run
+
+
+def changed_files():
+    base = (git("merge-base", "origin/main", "HEAD") or "").strip()
+    if not base:
+        raise Problem("There is no origin/main to compare with. Run: git fetch origin main, or make test-all")
+    changed = (git("diff", "--name-only", "--no-renames", base) or "").splitlines()
+    return sorted({*changed, *(git("ls-files", "-o", "--exclude-standard") or "").splitlines()})
+
+
+def choose(tests_map):
+    """The groups for the change, with the reason for each."""
+    reasons, suggested = {}, {}
+    files = changed_files()
+    for path in files:
+        groups, named, why = tests_map.needs(path)
+        for group in groups:
+            reasons.setdefault(group, []).append(path)
+        for name in named:
+            suggested.setdefault(name, path)
+    return files, reasons, suggested
+
+
+def short_list(paths):
+    return paths[0] + (f" and {len(paths) - 1} more" if len(paths) > 1 else "")
+
+
+# ---------------------------------------------------------------- Main
+
+
+def side_by_side(jobs):
+    """Runs them at the same time. Shows each as it ends, and gives the results back in order."""
+    results, problems = [None] * len(jobs), []
+
+    def work(index, job):
+        try:
+            made = job()
+            results[index] = made if isinstance(made, list) else [made]
+            for result in results[index]:
+                result.show()
+        except Exception as problem:  # shown by the main thread
+            problems.append(problem)
+
+    threads = [threading.Thread(target=work, args=pair, daemon=True) for pair in enumerate(jobs)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    if problems:
+        raise problems[0]
+    return [result for made in results for result in made]
+
+
+def quick_checks(is_all, files):
+    swift = [path for path in files if path.endswith(".swift") and os.path.exists(os.path.join(ROOT, path))]
+    lint = ["swift", "format", "lint", "--strict", "--recursive"]
+    jobs = []
+    if is_all:
+        jobs.append(lambda: simple("lint", [*lint, "Sources", "Tests", "Tools", "Package.swift"], "make format, then look at what is left", "all files"))
+    elif swift:
+        jobs.append(lambda: simple("lint", [*lint, *swift], "make format, then look at what is left", plural(len(swift), "file")))
+    jobs.append(lambda: simple("layers", ["scripts/check.sh", "--layers"], "scripts/check.sh --layers"))
+    jobs.append(lambda: simple("scripts", ["scripts/check.sh", "--scripts"], "scripts/check.sh --scripts"))
+    return jobs
+
+
+def build(name, command, again):
+    result = simple(f"build {name}", command, again)
+    if result.failures:
+        result.show()
+    return result
+
+
+def run_groups(tests_map, groups, choice, scratch, checks, is_all=False):
+    """Quick things first. Stops where going on would say nothing new."""
+    results = []
+
+    def failed():
+        return any(result.failures for result in results)
+
+    if checks:
+        results += side_by_side(checks)
+        if not is_all and [result.name for result in results if result.failures] == ["lint"]:
+            # Style is no reason to wait for what the tests say. It still fails at the end.
+            before, results = results, []
+            more, took = run_groups(tests_map, groups, choice, scratch, [], is_all)
+            return before + more, took
+    build_times = 0.0
+    if "rules" in groups and not failed():
+        # Without the app, that is much less to build.
+        parts = ["--product", "SelancarCoreTests"] if swift_version()[1] >= (6, 4) else ["--build-tests"]
+        built = build("rules", ["sh", "-c", 'scripts/core.sh --resolve && swift build --disable-keychain "$@"', "sh", *parts], "make test ONLY=rules")
+        build_times += built.seconds
+        if built.failures:
+            return results + [built], build_times
+        results += side_by_side([lambda: run_swift(tests_map, ["rules"], choice, scratch)])
+    if failed():
+        return results, build_times
+    if "core" in groups:
+        steps = ["--test-build"] if choice and choice.is_part else ["--lint"]
+        built = build("core", ["scripts/core.sh", *steps], "make test ONLY=core")
+        build_times += built.seconds
+        if built.failures:
+            return results + [built], build_times
+    app = [group for group in groups if group in APP_GROUPS]
+    if app:
+        check_mac()
+        built = build("app", ["sh", "-c", "scripts/core.sh && swift build --disable-keychain --build-tests"], "make check")
+        build_times += built.seconds
+        if built.failures:
+            return results + [built], build_times
+    jobs = [lambda: run_core(choice)] if "core" in groups else []
+    if app:
+
+        def windows():
+            with screen():
+                return run_swift(tests_map, app, choice, scratch)
+
+        jobs.append(windows)
+    return results + (side_by_side(jobs) if jobs else []), build_times
+
+
+def run_named(name):
+    if name == "updates":
+        result = simple(name, ["scripts/try-update.sh"], "make test ONLY=updates")
+    else:
+        app = next((a for a in ("build/chromium-arm64/Selancar.app", "build/Selancar.app") if os.path.isdir(os.path.join(ROOT, a))), None)
+        if not app:
+            raise Problem("The engine is checked in a built app. Run make build first.")
+        built = datetime.datetime.fromtimestamp(os.path.getmtime(os.path.join(ROOT, app, "Contents/MacOS/Selancar")))
+        say(f"Checks {app} as it was built on {built:%Y-%m-%d at %H:%M}")
+        check_mac()
+        with screen():
+            result = simple(name, ["scripts/check-engine.sh", "engine"], "make test ONLY=engine", env={"APP": app, "CHECK_PORT": str(free_port())})
+    result.show()
+    return [result]
+
+
+def free_port():
+    import socket
+
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def report(results, quarantine, start):
+    failures = [(result, failure) for result in results for failure in result.failures]
+    real = [pair for pair in failures if pair[1].name.split("(")[0] not in quarantine]
+    for _, failure in failures:
+        if failure.name.split("(")[0] in quarantine:
+            say(f"\nKNOWN TO FAIL NOW AND THEN  {failure.name}: {quarantine[failure.name.split('(')[0]]}")
+            continue
+        say(f"\nFAILED  {failure.name}")
+        for line in failure.lines:
+            say(f"    {line}")
+        if failure.again:
+            say(f"    again: {failure.again}")
+        if failure.more:
+            say(f"    {failure.more}")
+    say()
+    return not real
+
+
+def clean_leftovers():
+    """Folders of runs that were killed."""
+    for folder in glob.glob(f"{SHARED}/run-*"):
+        try:
+            os.kill(int(folder.rsplit("-", 1)[1]), 0)
+        except (ProcessLookupError, ValueError):
+            shutil.rmtree(folder, ignore_errors=True)
+        except PermissionError:
+            pass
+
+
+def main():
+    options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    options.add_argument("--only")
+    options.add_argument("--all", action="store_true")
+    options.add_argument("--force", action="store_true", help="also when exactly this code has passed already")
+    options.add_argument("--plan", action="store_true")
+    options.add_argument("--check-map", action="store_true")
+    options.add_argument("--screen", nargs=argparse.REMAINDER)
+    asked = options.parse_args()
+    tests_map = Map()
+    if asked.check_map:
+        problems = tests_map.problems()
+        for problem in problems:
+            say(f"error: scripts/testing/map.ini: {problem}")
+        return 1 if problems else 0
+    if asked.screen:
+        with screen():
+            return subprocess.run(asked.screen, cwd=ROOT).returncode
+
+    start = time.time()
+    choice, files, suggested, code = None, [], {}, None
+    if asked.only:
+        tests = Tests(tests_map)
+        choice = tests.find(asked.only)
+        choice.all = tests.swift
+        groups = choice.groups
+        if choice.is_part:
+            count = len(choice.swift or []) + len(choice.rust or [])
+            say(f"Only {asked.only}: {plural(count, 'test')} in {', '.join(groups)}")
+    elif asked.all:
+        groups = list(tests_map.groups)
+        code = fingerprint()
+        known = passed_file(code)
+        if os.path.exists(known) and not asked.force and not asked.plan:
+            with open(known) as file:
+                say(f"Exactly this code already passed everything: {file.read().strip()}\nNothing to run. To run it again anyway: make test-all FORCE=1")
+            return 0
+        say("Everything")
+    else:
+        files, reasons, suggested = choose(tests_map)
+        groups = [group for group in tests_map.groups if group in reasons]
+        say(f"{plural(len(files), 'file')} changed since origin/main")
+        for group in groups:
+            say(f"  {group:<9} because of {short_list(reasons[group])}")
+        left = [group for group in tests_map.groups if group not in groups]
+        if left:
+            say(f"  not needed: {', '.join(left)}")
+    if asked.plan:
+        return 0
+
+    os.makedirs(LOGS, exist_ok=True)
+    clean_leftovers()
+    scratch = f"{SHARED}/run-{os.getpid()}"
+    os.makedirs(scratch)
+    try:
+        with Lock(os.path.join(LOGS, "run.lock"), "the tests of this checkout"):
+            if choice and choice.named:
+                results, built = run_named(choice.named[0]), 0.0
+            else:
+                checks = quick_checks(asked.all, files) if files or asked.all else []
+                results, built = run_groups(tests_map, groups, choice, scratch, checks, asked.all)
+    finally:
+        stop_all()
+        shutil.rmtree(scratch, ignore_errors=True)
+
+    is_fine = report(results, tests_map.quarantine, start)
+    took = f"{time.time() - start:.0f} s" + (f", {built:.0f} of them building" if built >= 1 else "")
+    skipped = [group for group in groups if group not in {result.name for result in results}] if not choice or not choice.named else []
+    if not is_fine:
+        say(f"FAILED in {took}." + (f" Not run because of that: {', '.join(skipped)}." if skipped else ""))
+        return 1
+    if asked.all:
+        if any(result.failures for result in results):
+            say(f"Passed in {took}, but a quarantined test failed, so this is not remembered.")
+        elif fingerprint() != code:
+            say(f"Passed in {took}, but files changed meanwhile. Run it again for the code as it is now.")
+            return 1
+        else:
+            os.makedirs(os.path.dirname(known), exist_ok=True)
+            with open(known, "w") as file:
+                file.write(f"on {datetime.datetime.now():%Y-%m-%d at %H:%M}, in {took}")
+            say(f"Everything passed in {took}. This exact code can be pushed.")
+        return 0
+    say(f"Passed in {took}." + ("" if not groups and not asked.only else " Before a push, run make test-all once."))
+    for name, path in suggested.items():
+        say(f"Not tested here: {path} also needs make test ONLY={name} ({tests_map.named[name]}).")
+    return 0
+
+
+def ended(number, _):
+    stop_all()
+    shutil.rmtree(f"{SHARED}/run-{os.getpid()}", ignore_errors=True)
+    os._exit(128 + number)
+
+
+if __name__ == "__main__":
+    os.chdir(ROOT)
+    for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, ended)
+    try:
+        sys.exit(main())
+    except Problem as problem:
+        say(f"error: {problem}")
+        sys.exit(2)

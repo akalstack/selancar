@@ -72,7 +72,8 @@ if [ -n "${SELANCAR_APP:-}" ] && [ "$dry" = yes ]; then
   done
   scripts/sign.sh "$work/Selancar.app"
 else
-  scripts/build.sh
+  # Our Chromium for Intel needs the app for Intel too. It is not made for now.
+  if [ "${SELANCAR_CHROMIUM:-}" = x64 ]; then scripts/build.sh --universal; else scripts/build.sh; fi
   built=build/Selancar.app
   if [ -n "${SELANCAR_CHROMIUM:-}" ]; then
     # It works with a home folder of its own, where the signing identity is not found. So signing comes after it.

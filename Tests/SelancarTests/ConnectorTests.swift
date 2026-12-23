@@ -15,22 +15,8 @@ extension AppTests {
         private let log = URL.temporaryDirectory.appending(path: "connector-\(UUID().uuidString).log")
 
         init() {
-            Preferences.useScratch()
-            _ = NSApplication.shared
-            let motion = MotionSettings()
-            motion.override(.reduced)
-            shell = ShellModel(
-                store: BrowserStore(engine: BlankEngine(), motion: motion), motion: motion,
-                aiHome: .temporary(api: PretendAI.shared.api))
-            window = BrowserWindow(shell: shell)
-            window.setContentSize(CGSize(width: 1200, height: 800))
-            window.orderFrontRegardless()
+            (shell, window) = testWindow(ai: .temporary(api: PretendAI.shared.api))
             shell.ai.set(.all)
-        }
-
-        private func wait(_ what: Comment, until isTrue: () -> Bool) async {
-            for _ in 0..<400 where !isTrue() { try? await Task.sleep(for: .milliseconds(20)) }
-            #expect(isTrue(), what)
         }
 
         private func add() async throws -> Connector {
@@ -39,7 +25,7 @@ extension AppTests {
             let command = "python3 '\(script.standardized.path)' --log '\(log.path)'"
             let new = try #require(try await connectors.understand(command).first)
             let id = try await connectors.add(new)
-            await wait("it is tested by itself") { connectors.work.isEmpty && connectors[id]?.tools.isEmpty == false }
+            try await until("it is tested by itself") { connectors.work.isEmpty && connectors[id]?.tools.isEmpty == false }
             return try #require(connectors[id])
         }
 
@@ -48,13 +34,13 @@ extension AppTests {
             #expect(shell.connectorIDs.isEmpty && shell.connectorChoices.map(\.id) == [connector.id])
             try await PretendAI.shared.will(.say("Hello."), .say("Hello again."))
             shell.ask("Hi")
-            await wait("answered") { shell.chat?.isRunning == false }
+            try await until("answered") { shell.chat?.isRunning == false }
             #expect(try await !PretendAI.shared.seen().contains("use_connector"), "the AI does not even hear of it")
 
             shell.toggle(shell.connectorChoices[0])
             #expect(shell.connectorIDs == [connector.id])
             shell.ask("And now?")
-            await wait("answered") { shell.chat?.isRunning == false }
+            try await until("answered") { shell.chat?.isRunning == false }
             #expect(try await PretendAI.shared.seen().contains("use_connector"))
             shell.store.openNewTab(from: .keyboard)
             #expect(shell.connectorIDs.isEmpty, "another chat begins without")
@@ -79,9 +65,9 @@ extension AppTests {
             let task: [String: Any] = ["connector": connector.name, "tool": "add_task", "arguments": ["title": "Wax"]]
             try await PretendAI.shared.will(.call("use_connector", task), .say("Added."))
             shell.ask("Add a task")
-            await wait("it asks") { shell.chat?.needsAnswer == true }
+            try await until("it asks") { shell.chat?.needsAnswer == true }
             shell.chats?.answer("Don’t allow", for: try #require(shell.chat).id)
-            await wait("answered") { shell.chat?.isRunning == false }
+            try await until("answered") { shell.chat?.isRunning == false }
             #expect(!FileManager.default.fileExists(atPath: log.path), "the connector never ran it")
         }
 

@@ -15,15 +15,8 @@ extension AppTests {
         private var stage: StageView { window.stage }
 
         init() {
-            Preferences.useScratch()
-            _ = NSApplication.shared
-            let motion = MotionSettings()
-            motion.override(.reduced)
-            shell = ShellModel(store: BrowserStore(engine: BlankEngine(), motion: motion), motion: motion)
-            window = BrowserWindow(shell: shell)
+            (shell, window) = testWindow()
             menu = MainMenu(shell: shell)
-            window.setContentSize(CGSize(width: 1200, height: 800))
-            window.orderFrontRegardless()
         }
 
         @discardableResult
@@ -122,28 +115,31 @@ extension AppTests {
             #expect(!shell.isInSplit && stage.pages.split == nil)
         }
 
-        @Test func `the keyboard moves and resizes pages, and closing one leaves the rest`() {
+        @Test func `the keyboard moves and resizes pages, and closing one leaves the rest`() throws {
             let ids = open(3)
             shell.openSideBySide(ids, from: .keyboard)
             #expect(stage.pages.split?.panes == ids)
             shell.perform(.movePageLeft, from: .keyboard)
             #expect(shell.split?.panes == [ids[0], ids[2], ids[1]])
-            let before = stage.pages.split!.frames(in: stage.layout.page)[ids[2]]!.width
+            func width() throws -> CGFloat {
+                try #require(stage.pages.split?.frames(in: stage.layout.page)[ids[2]]).width
+            }
+            let before = try width()
             shell.perform(.widenPage, from: .keyboard)
-            #expect(stage.pages.split!.frames(in: stage.layout.page)[ids[2]]!.width > before)
+            #expect(try width() > before)
             shell.closeTabs([ids[1]], from: .pointer)
             #expect(stage.pages.split?.panes == [ids[0], ids[2]])
             shell.perform(.closeTab, from: .keyboard)
             #expect(stage.pages.split == nil && store.tabs.activeID == ids[0])
         }
 
-        @Test func `where the pages do not fit, only the active one shows and nothing is lost`() {
+        @Test func `where the pages do not fit, only the active one shows and nothing is lost`() throws {
             let ids = open(4)
             shell.openSideBySide(ids, from: .keyboard)
             #expect(stage.pages.split?.panes.count == 4)
             window.setContentSize(CGSize(width: 760, height: 480))
             stage.frame = window.contentView!.bounds
-            let fits = store.tabs.split(of: ids[0])!.fits(in: stage.layout.page.size)
+            let fits = try #require(store.tabs.split(of: ids[0])).fits(in: stage.layout.page.size)
             #expect((stage.pages.split != nil) == fits)
             #expect(store.tabs.split(of: ids[0])?.panes.count == 4)
         }
@@ -185,7 +181,7 @@ extension AppTests {
 
         @Test func `a long list follows the tab in view, and another row size does not move it`() async throws {
             let ids = open(60)
-            func settle() async { try? await Task.sleep(for: .seconds(0.3)) }
+            func settle() async { await window.rest() }
             func find(in view: NSView) -> NSScrollView? {
                 view as? NSScrollView ?? view.subviews.lazy.compactMap { find(in: $0) }.first
             }
@@ -196,10 +192,9 @@ extension AppTests {
                 let frame = TabArea.arrangement(for: shell).frames(store.outline).tabs[id]
                 return frame.map { $0.midY + shell.list.slide - scroll.contentView.bounds.minY }
             }
-            // On a busy Mac the list takes longer to be drawn.
-            for _ in 0..<30 where scroll.contentView.bounds.minY <= 0 { await settle() }
+            try await until("the last tab, opened below") { scroll.contentView.bounds.minY > 0 }
+            await settle()
             let height = scroll.contentView.bounds.height
-            #expect(scroll.contentView.bounds.minY > 0, "the last tab was opened below")
             store.select(ids[0], from: .keyboard)
             await settle()
             #expect(try (0...height).contains(#require(place(of: ids[0]))))
@@ -219,8 +214,9 @@ extension AppTests {
                 await settle()
                 #expect(abs(try #require(place(of: ids[40])) - before) < 1.5, "\(size)")
             }
-            for _ in 0..<30 where shell.list.slide != 0 { await settle() }
-            #expect(shell.list.slide == 0 && shell.list.room == 0, "at rest it is scrolled, not shifted")
+            // At rest it is scrolled, not shifted.
+            try await until("the end of the shift") { shell.list.slide == 0 && shell.list.room == 0 }
+            await settle()
             #expect(abs(try #require(place(of: ids[40])) - before) < 1.5)
         }
 
@@ -243,17 +239,16 @@ extension AppTests {
 
         // MARK: Sidebar
 
-        @Test func `a hidden sidebar slides out over the page and nothing makes room`() async {
+        @Test func `a hidden sidebar slides out over the page and nothing makes room`() async throws {
             open(1)
             shell.perform(.toggleSidebar, from: .keyboard)
             #expect(!shell.isSidebarOpen && LookSettings().hidesSidebar)
             let page = stage.layout.page
             stage.pointer(at: CGPoint(x: 1, y: 300))
-            try? await Task.sleep(for: .milliseconds(300))
-            #expect(shell.isPeeking && stage.layout.page == page && !stage.sidebar.isHidden)
+            try await until("the sidebar") { shell.isPeeking && !stage.sidebar.isHidden }
+            #expect(stage.layout.page == page)
             stage.pointer(at: page.center)
-            try? await Task.sleep(for: .milliseconds(600))
-            #expect(!shell.isPeeking && stage.sidebar.isHidden)
+            try await until("it to go away") { !shell.isPeeking && stage.sidebar.isHidden }
             shell.perform(.switchSidebarSide, from: .keyboard)
             shell.perform(.toggleSidebar, from: .keyboard)
             #expect(stage.layout.sidebar.minX > stage.layout.page.maxX)

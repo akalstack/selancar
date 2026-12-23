@@ -32,9 +32,8 @@ As of 2026-12-23, on an Apple silicon Mac:
 Rust is needed once. The normal way is [rustup.rs](https://rustup.rs), then:
 
 ```sh
-rustup target add aarch64-apple-darwin x86_64-apple-darwin
-core/scripts/check.sh          # style, lint and all tests, about half a minute
-core/scripts/build-apple.sh    # the Swift module, for Apple silicon and Intel
+make test ONLY=core            # style, lint and all tests. One part: make test ONLY=routines
+core/scripts/build-apple.sh    # the Swift module, for Apple silicon. --universal for Intel too
 core/scripts/build-apple.sh --fast   # only for this Mac, not optimized
 cd core/examples/swift && swift run Example   # a small program outside of the app
 ```

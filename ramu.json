@@ -5,7 +5,7 @@
     "id": "swift",
     "dev": "make dev",
     "build": "make build",
-    "test": "make test",
-    "quickCheck": "make check"
+    "test": "make test-all",
+    "quickCheck": "make test"
   }
 }

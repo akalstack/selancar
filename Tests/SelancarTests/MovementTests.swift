@@ -35,15 +35,15 @@ extension AppTests {
             return ids
         }
 
-        /// Long enough for every movement, and for what is caught up with out of sight.
-        private func rest() async { try? await Task.sleep(for: .milliseconds(1700)) }
+        /// Until every movement ended, and what is caught up with out of sight 0.4 seconds later.
+        private func rest(quiet: Duration = .milliseconds(600)) async { await window.rest(quiet: quiet) }
 
         /// What one movement costs, from the click to the last frame.
-        private func work(_ move: () -> Void) async -> WorkCount.Sum {
+        private func work(quiet: Duration = .milliseconds(600), _ move: () -> Void) async -> WorkCount.Sum {
             WorkCount.start()
             _ = WorkCount.take()
             move()
-            await rest()
+            await rest(quiet: quiet)
             WorkCount.stop()
             return WorkCount.take()
         }
@@ -104,7 +104,8 @@ extension AppTests {
             await rest()
             let stage = try #require(shell.stage as? StageView)
             let chat = try #require(stage.chatArea)
-            let board = NSPasteboard(name: .init("selancar.test.drag"))
+            let board = NSPasteboard.withUniqueName()
+            defer { board.releaseGlobally() }
             board.clearContents()
             board.setString("A line", forType: .string)
             func drag(_ step: Int) -> PretendDrag {
@@ -121,7 +122,7 @@ extension AppTests {
         @Test func `nothing is worked out in a window where nothing happens`() async {
             _ = await open(4)
             await rest()
-            let sum = await work {}
+            let sum = await work(quiet: .seconds(2)) {}
             #expect(sum.allViews == 0 && sum.allLayouts == 0, "\(sum)")
         }
     }

@@ -15,15 +15,7 @@ extension AppTests {
         private let ai = PretendAI.shared
 
         init() {
-            Preferences.useScratch()
-            _ = NSApplication.shared
-            let motion = MotionSettings()
-            motion.override(.reduced)
-            shell = ShellModel(
-                store: BrowserStore(engine: WebKitEngine(), motion: motion), motion: motion, aiHome: .temporary(api: ai.api))
-            window = BrowserWindow(shell: shell)
-            window.setContentSize(CGSize(width: 1200, height: 800))
-            window.orderFrontRegardless()
+            (shell, window) = testWindow(engine: WebKitEngine(), ai: .temporary(api: ai.api))
             shell.ai.set(.all)
         }
 
@@ -33,18 +25,10 @@ extension AppTests {
         private var core: Selancar.CoreChats { shell.chats!.core! }
 
         private func until(
-            _ what: String, seconds: Double = 12, _ isTrue: () async -> Bool, at place: SourceLocation = #_sourceLocation
+            _ what: Comment, seconds: Double = 12, _ isTrue: () async -> Bool, at place: SourceLocation = #_sourceLocation
         ) async throws {
-            let end = ContinuousClock.now + .seconds(seconds)
-            while await !isTrue() {
-                if ContinuousClock.now > end {
-                    Issue.record(
-                        "Waited in vain: \(what). Last entries: \(shell.chat?.entries.suffix(3).map(\.content) ?? [])",
-                        sourceLocation: place)
-                    throw CancellationError()
-                }
-                try await Task.sleep(for: .milliseconds(20))
-            }
+            try await SelancarTests.until(
+                what, seconds: seconds, sees: { shell.chat?.entries.suffix(3).map(\.content) ?? [] }, at: place, isTrue)
         }
 
         private func open(_ path: String) async throws -> TabID {

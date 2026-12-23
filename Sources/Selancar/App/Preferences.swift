@@ -9,18 +9,16 @@ enum Preferences {
     /// The benchmark and the tests begin with nothing chosen, and never touch what the person chose.
     static func useScratch() {
         AppFolders.usesScratch = true
-        let name = "com.akalstack.selancar.scratch.\(ProcessInfo.processInfo.processIdentifier)"
-        store = UserDefaults(suiteName: name)!
-        store.removePersistentDomain(forName: name)
+        try? FileManager.default.createDirectory(at: AppFolders.root, withIntermediateDirectories: true)
+        // A path instead of a name keeps the file there. Every run left one behind in the person's Library otherwise.
+        let file = AppFolders.root.appending(path: "Preferences").path
+        store = UserDefaults(suiteName: file)!
+        store.removePersistentDomain(forName: file)
     }
 
     /// Choices that belong to a folder of test data. They stay for the next run with it.
     static func use(_ folder: URL) {
         store = UserDefaults(suiteName: "com.akalstack.selancar.data.\(folder.standardizedFileURL.path.fingerprint)")!
-    }
-
-    static func forgetScratch() {
-        store.removePersistentDomain(forName: "com.akalstack.selancar.scratch.\(ProcessInfo.processInfo.processIdentifier)")
     }
 
     /// Small values that are saved as a whole.

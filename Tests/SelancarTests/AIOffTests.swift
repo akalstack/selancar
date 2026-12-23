@@ -15,18 +15,9 @@ extension AppTests {
         private let menu: MainMenu
 
         init() {
-            Preferences.useScratch()
-            _ = NSApplication.shared
-            let motion = MotionSettings()
-            motion.override(.reduced)
-            shell = ShellModel(
-                store: BrowserStore(engine: BlankEngine(), motion: motion), motion: motion,
-                aiHome: .temporary(api: PretendAI.shared.api))
-            window = BrowserWindow(shell: shell)
+            (shell, window) = testWindow(ai: .temporary(api: PretendAI.shared.api))
             menu = MainMenu(shell: shell)
             shell.openSetup = { [weak window] in window?.showSetup() }
-            window.setContentSize(CGSize(width: 1200, height: 800))
-            window.orderFrontRegardless()
             // SwiftUI describes its views only once an assistive app is there.
             NSApp.accessibilitySetValue(true, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
         }
@@ -74,7 +65,7 @@ extension AppTests {
             }
             shell.closeBar(from: .keyboard)
             shell.look.set(TabLayout.horizontal)
-            try? await Task.sleep(for: .milliseconds(800))
+            await window.rest()
             await look("tabs on top")
             shell.look.set(TabLayout.vertical)
 
@@ -111,13 +102,16 @@ extension AppTests {
             try await PretendAI.shared.will(.endless)
             shell.ai.set(.all)
             shell.ask("Show me how waves form")
-            try? await Task.sleep(for: .milliseconds(200))
+            // Before that, the core may not know the question yet, and there would be nothing to keep.
+            try await until("the first words") {
+                shell.chat?.entries.contains { if case .answer(let text) = $0.content { !text.isEmpty } else { false } } == true
+            }
             #expect(shell.chat?.isRunning == true && shell.view == .chat)
             shell.ai.set(.none)
             #expect(shell.view == .start && shell.chats == nil)
             for (place, items) in await aiItems() { #expect(items.isEmpty, "\(place): \(items)") }
             shell.ai.set(.all)
-            for _ in 0..<200 where shell.chats?.recentChats.isEmpty != false { try? await Task.sleep(for: .milliseconds(20)) }
+            try await until("the chat that was kept") { shell.chats?.recentChats.isEmpty == false }
             #expect(shell.chats?.recentChats.first?.title == "Show me how waves form", "the chat was kept")
             #expect(shell.chats?.recentChats.first?.isRunning == false, "and does not go on by itself")
         }
@@ -139,7 +133,7 @@ extension AppTests {
             let address = URL(string: "https://example.com/here")!
             shell.store.open(URL(string: "https://other.com")!, from: .keyboard)
             shell.store.open(address, from: .keyboard)
-            try? await Task.sleep(for: .milliseconds(100))
+            await window.rest()
             let id = shell.store.tabs.activeID
             shell.openBar(.address, from: .keyboard)
             #expect(shell.bar.selection == nil && !shell.barItems.isEmpty)

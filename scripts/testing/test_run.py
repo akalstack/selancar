@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Tests of the test runner itself. Runs with make test, in about a second."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import run
+
+NAME = "SelancarTests.AppTests/TabsAndSplitTests/`a page moves`()/TabsAndSplitTests.swift:78:10"
+
+
+def event(kind, test=None, at=1.0, **more):
+    return json.dumps({"kind": "event", "payload": {"kind": kind, "testID": test, "instant": {"absolute": at}, "messages": [], **more}})
+
+
+class Choosing(unittest.TestCase):
+    map = run.Map()
+
+    def needs(self, path):
+        return self.map.needs(path)[0]
+
+    def test_what_nobody_knows_runs_everything(self):
+        for path in ["Package.swift", "Makefile", "scripts/core.sh", "scripts/testing/run.py", "new/folder.txt", "Sources/New/File.swift"]:
+            self.assertEqual(self.needs(path), list(self.map.groups), path)
+
+    def test_the_longest_match_counts(self):
+        self.assertEqual(self.needs("Sources/SelancarCore/TabList.swift"), ["rules", "window", "movement", "ai"])
+        self.assertEqual(self.needs("Sources/SelancarCore/Import/ZipFile.swift"), ["rules", "window"])
+
+    def test_a_test_needs_itself_and_a_helper_all_who_use_it(self):
+        self.assertEqual(self.needs("Tests/SelancarTests/MovementTests.swift"), ["movement"])
+        self.assertEqual(self.needs("Tests/SelancarCoreTests/TabListTests.swift"), ["rules"])
+        self.assertEqual(self.needs("Tests/SelancarTests/PretendAI.swift"), ["window", "movement", "ai"])
+
+    def test_words_need_nothing(self):
+        self.assertEqual(self.needs("README.md"), [])
+        self.assertEqual(self.needs("docs/PLAN.md"), [])
+
+    def test_a_built_app_is_only_suggested(self):
+        groups, suggested, _ = self.map.needs("scripts/sign.sh")
+        self.assertEqual((groups, suggested), ([], ["updates"]))
+
+    def test_the_check_finds_what_is_missing(self):
+        with tempfile.TemporaryDirectory() as root:
+            for path in ["Tests/SelancarTests/NewTests.swift", "Sources/Selancar/New/View.swift"]:
+                os.makedirs(os.path.dirname(os.path.join(root, path)))
+                with open(os.path.join(root, path), "w") as file:
+                    file.write("@Test func works() {}")
+            problems = "\n".join(run.Map(root=root).problems())
+        self.assertIn("NewTests.swift belongs to no group", problems)
+        self.assertIn("Sources/Selancar/New/ is missing", problems)
+        self.assertIn("MovementTests, which is gone", problems)
+
+
+class Names(unittest.TestCase):
+    tests = run.Tests(run.Map())
+
+    def test_a_name_can_be_a_group_a_file_or_words(self):
+        self.assertEqual(self.tests.find("window").groups, ["window"])
+        self.assertEqual(self.tests.find("RoutineTests").groups, ["ai"])
+        self.assertEqual(self.tests.find("hostile").groups, ["core"])
+        self.assertEqual(self.tests.find("updates").named, ["updates"])
+        one = self.tests.find("TabsAndSplitTests/a page moves by its handle")
+        self.assertEqual((one.groups, len(one.swift)), (["window"], 1))
+
+    def test_a_wrong_name_fails_and_gives_an_idea(self):
+        with self.assertRaisesRegex(run.Problem, "RoutineTests"):
+            self.tests.find("RoutinTest")
+
+
+class Reading(unittest.TestCase):
+    def read(self, *lines):
+        with tempfile.NamedTemporaryFile("w", suffix=".jsonl") as file:
+            file.write("\n".join(lines) + "\n")
+            file.flush()
+            return run.read_events(file.name)
+
+    def test_a_good_run(self):
+        tests, failures, unfinished, ended = self.read(event("testStarted", NAME, 1), event("testEnded", NAME, 3), event("runEnded"))
+        self.assertEqual((tests, failures, unfinished, ended), ({NAME: 2}, {}, [], True))
+
+    def test_a_process_that_died_leaves_its_test_open(self):
+        _, _, unfinished, ended = self.read(event("testStarted", NAME, 1), '{"cut')
+        self.assertEqual((unfinished, ended), ([NAME], False))
+
+    def test_a_failure_says_where_what_and_how_to_run_it_again(self):
+        place = {"filePath": run.ROOT + "/Tests/SelancarTests/TabsAndSplitTests.swift", "line": 80}
+        issue = json.loads(event("issueRecorded", NAME, issue={"isFailure": True, "sourceLocation": place}))["payload"]
+        issue["messages"] = [{"text": "Expectation failed: a == b"}, {"text": "a → 1"}]
+        failure = run.swift_failure(NAME, [issue], os.path.join(run.LOGS, "app.log"))
+        self.assertEqual(failure.name, "TabsAndSplitTests/a page moves()")
+        self.assertEqual(failure.place, "Tests/SelancarTests/TabsAndSplitTests.swift:80")
+        self.assertIn("a → 1", "\n".join(failure.lines))
+        self.assertEqual(failure.again, 'make test ONLY="TabsAndSplitTests/a page moves"')
+
+
+class Programs(unittest.TestCase):
+    def test_one_that_hangs_is_ended_with_all_it_started(self):
+        with tempfile.NamedTemporaryFile() as log:
+            start = time.time()
+            self.assertIsNone(run.program(["sh", "-c", "sleep 61.7 & echo started; wait"], log.name, silence=0.5))
+            self.assertLess(time.time() - start, 10)
+            left = lambda: subprocess.run(["pgrep", "-f", "sleep 61.7"], capture_output=True).returncode == 0
+            while left() and time.time() - start < 10:
+                time.sleep(0.05)
+            self.assertFalse(left())
+
+    def test_how_it_ended_is_kept(self):
+        with tempfile.NamedTemporaryFile() as log:
+            self.assertEqual(run.program(["sh", "-c", "exit 3"], log.name), 3)
+
+    def test_a_lock_is_free_again_when_its_process_was_killed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "lock")
+            code = f"import sys,time;sys.path.insert(0,{os.path.dirname(run.__file__)!r});import run;run.Lock({path!r},'it').__enter__();print('has',flush=True);time.sleep(60)"
+            other = subprocess.Popen([sys.executable, "-B", "-c", code], stdout=subprocess.PIPE, text=True)
+            self.assertEqual(other.stdout.readline().strip(), "has")
+            other.kill()
+            other.wait()
+            other.stdout.close()
+            start = time.time()
+            with run.Lock(path, "it"):
+                self.assertLess(time.time() - start, 5)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=0)

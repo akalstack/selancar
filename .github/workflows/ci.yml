@@ -20,15 +20,22 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: swift --version
-      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt --target aarch64-apple-darwin,x86_64-apple-darwin
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
       - uses: actions/cache@v5
         with:
           path: |
             ~/.cargo/registry
             core/target
           key: core-${{ runner.os }}-${{ hashFiles('core/Cargo.lock') }}
-      - run: make lint
-      - run: make core-check
-      - run: make core
-      - run: make check
-      - run: make test
+          restore-keys: core-${{ runner.os }}-
+      # The same command as on a Mac. A pull request gets everything, because one run costs the same minutes to set up.
+      - run: make test-all
+      # What failed, with its log and a picture of the window.
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-logs
+          path: |
+            .build/test/*.log
+            .build/test/pictures
+          retention-days: 7

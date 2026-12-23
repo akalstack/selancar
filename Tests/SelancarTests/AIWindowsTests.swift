@@ -26,15 +26,9 @@ extension AppTests {
 
         private func until(_ what: Comment, _ isTrue: () async -> Bool, at place: SourceLocation = #_sourceLocation) async throws
         {
-            let end = ContinuousClock.now + .seconds(12)
-            while await !isTrue() {
-                if ContinuousClock.now > end {
-                    let chats = center.profileAIs.values.flatMap { $0.chats?.models.values.map(\.entries) ?? [] }
-                    Issue.record("\(what). \(chats)", sourceLocation: place)
-                    throw CancellationError()
-                }
-                try await Task.sleep(for: .milliseconds(20))
-            }
+            try await SelancarTests.until(
+                what, sees: { center.profileAIs.values.flatMap { $0.chats?.models.values.map(\.entries) ?? [] } }, at: place,
+                isTrue)
         }
 
         private func finish() async {
@@ -235,8 +229,7 @@ extension AppTests {
                     == "Its tabs, history, bookmarks, sign-ins, chats and routines are gone for good. Downloaded files stay.")
             await center.remove(profile.id)
             #expect(center.profiles[profile.id] == nil && center.windows.count == 1 && center.profileAIs[profile.id] == nil)
-            try await Task.sleep(for: .milliseconds(500))
-            #expect(!FileManager.default.fileExists(atPath: folder.path))
+            try await until("its folder to go") { !FileManager.default.fileExists(atPath: folder.path) }
             // The other one does not notice.
             try await ai.will(.say("Still here."))
             first.ask("Are you there?")

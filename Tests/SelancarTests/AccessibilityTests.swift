@@ -109,6 +109,23 @@ extension AccessibilityTree {
         }
     }
 
+    /// Some controls of macOS give an object as their value, with another address each time.
+    private var shape: String { description.replacing(/0x[0-9a-f]+/, with: "") }
+
+    /// Once the tree stays the same for a while, so nothing is still on its way in or out.
+    static func settled(_ view: NSView) async -> AccessibilityTree {
+        let end = ContinuousClock.now + .seconds(10)
+        var tree = AccessibilityTree(view), since = ContinuousClock.now
+        while ContinuousClock.now < end, tree.items.isEmpty || ContinuousClock.now - since < .milliseconds(150) {
+            try? await Task.sleep(for: .milliseconds(30))
+            view.layoutSubtreeIfNeeded()
+            let next = AccessibilityTree(view)
+            if next.shape != tree.shape { since = .now }
+            tree = next
+        }
+        return tree
+    }
+
     func write(_ place: String) {
         guard let folder = ProcessInfo.processInfo.environment["SELANCAR_TREES"] else { return }
         try? description.write(toFile: "\(folder)/\(place).txt", atomically: true, encoding: .utf8)
@@ -121,7 +138,7 @@ extension AccessibilityTree {
 
     /// A page that has a window of its own in the app.
     @discardableResult
-    static func checkWindow(_ place: String, _ view: some View, wait: Double = 0.25) async -> AccessibilityTree {
+    static func checkWindow(_ place: String, _ view: some View) async -> AccessibilityTree {
         listen()
         let host = NSHostingView(rootView: view)
         let panel = NSWindow(
@@ -129,9 +146,7 @@ extension AccessibilityTree {
         panel.isReleasedWhenClosed = false
         panel.contentView = host
         panel.orderFront(nil)
-        try? await Task.sleep(for: .seconds(wait))
-        host.layoutSubtreeIfNeeded()
-        let tree = AccessibilityTree(host)
+        let tree = await settled(host)
         tree.write(place)
         tree.check(place)
         panel.close()
@@ -146,22 +161,12 @@ extension AppTests {
         private var store: BrowserStore { shell.store }
 
         init() {
-            Preferences.useScratch()
-            _ = NSApplication.shared
-            let motion = MotionSettings()
-            motion.override(.reduced)
-            shell = ShellModel(store: BrowserStore(engine: BlankEngine(), motion: motion), motion: motion)
-            window = BrowserWindow(shell: shell)
-            window.setContentSize(CGSize(width: 1200, height: 800))
-            window.orderFrontRegardless()
+            (shell, window) = testWindow()
             AccessibilityTree.listen()
         }
 
         private func tree(_ place: String, of view: NSView? = nil) async -> AccessibilityTree {
-            try? await Task.sleep(for: .milliseconds(250))
-            let view = view ?? window.contentView!
-            view.layoutSubtreeIfNeeded()
-            let tree = AccessibilityTree(view)
+            let tree = await AccessibilityTree.settled(view ?? window.contentView!)
             tree.write(place)
             return tree
         }
@@ -195,7 +200,7 @@ extension AppTests {
             Task { _ = await store.page(page, asksFor: [.camera, .microphone], site: URL(string: "https://meet.example/")!) }
             check(await tree("permission"), "permission")
             shell.look.set(TabLayout.horizontal)
-            try? await Task.sleep(for: .milliseconds(600))
+            await window.rest()
             check(await tree("tabs on top"), "tabs on top")
             shell.look.set(TabLayout.vertical)
         }
@@ -237,13 +242,13 @@ extension AppTests {
             #expect(list.description.contains("tides.pdf") && list.has("Button", "Stop Download"), "\(list)")
             #expect(list.description.contains("The connection was lost"), "\(list)")
             _ = open(1)
-            try? await Task.sleep(for: .milliseconds(500))
+            await window.rest()
             #expect(await tree("toolbar with a download").has("Button", "Downloads"))
 
             shell.openFind()
             shell.find.text = "wave"
             shell.findNext(forward: true)
-            try? await Task.sleep(for: .milliseconds(500))
+            await window.rest()
             let find = await tree("find with results")
             #expect(find.description.contains("1 of 3"), "\(find)")
         }
@@ -266,7 +271,7 @@ extension AppTests {
             }
             for tabs in [TabLayout.vertical, .horizontal] {
                 shell.look.set(tabs)
-                try? await Task.sleep(for: .milliseconds(700))
+                await window.rest()
                 checkPlaces(await tree("small \(tabs)"), "tabs \(tabs)")
                 shell.toggleAssistant(from: .keyboard)
                 checkPlaces(await tree("small \(tabs) with the panel"), "tabs \(tabs) with the panel")

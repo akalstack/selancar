@@ -42,14 +42,14 @@ scripts/release.sh
 ### Checklist
 
 - [ ] The newest **Chromium security release** is in it (see below), once Selancar runs on Chromium
-- [ ] `make build`, `make test`, `make check`, `make lint` and `scripts/try-update.sh` pass on the commit
+- [ ] `make build`, `make test-all` and `make try-update` pass on the commit
 - [ ] CHANGELOG names the version and says what changed in plain words
 - [ ] `docs/DEFERRED.md` and "What does not work yet" on the website are still true
 - [ ] `website/privacy.html` still lists every connection the app makes
 - [ ] `scripts/release.sh` ends without an error
 - [ ] The dmg opens on **another Mac**, downloaded with a browser, without a warning from macOS
 - [ ] The version before updates to it, with its tabs back. Try it with the real feed at a test address first
-- [ ] An Apple silicon Mac and an Intel Mac both start it
+- [ ] A Mac with Apple silicon starts it. Intel may follow, and needs a real Intel Mac to try it on first
 - [ ] Upload the dmg and `.delta` files **first**, and `appcast.xml` last. Otherwise the feed names files that do not exist yet
 - [ ] Tag the commit, and keep the dmg for the next release
 
@@ -73,19 +73,19 @@ The release and update parts were built with it in mind. `SELANCAR_CHROMIUM=arm6
 
 | | With WebKit | With Chromium |
 | --- | --- | --- |
-| App on disk | 29 MB, one app for both kinds of Mac | 593 MB for **one** kind of Mac |
+| App on disk | 29 MB, when it was for both kinds of Mac | 593 MB for Apple silicon |
 | Download | 14 MB | 152 MB |
 | Making the dmg | seconds | 1 min 20 s |
 | Small update, only our own part changed a little | small | 6 KB, made in 4 s |
 
 Measured on 23 December 2026 on an M4 with a build that is not the fully optimized one. How big the small update to a **new Chromium** is has not been measured.
 
-- **Two apps instead of one.** One app for both would be a download of about 300 MB. So `arm64` and `x64` are packed on their own, each with its own feed address, such as `appcast-arm64.xml` and `appcast-x64.xml`. The website has to offer both. An Apple silicon Mac that got the Intel one would run it slowly for ever.
+- **Only for Apple silicon.** Intel may follow. It would then be an app of its own with its own feed address, such as `appcast-x64.xml`, because one app for both would be a download of about 300 MB.
 - **Updating works.** An app with Chromium inside was updated by `scripts/try-update.sh` on this Mac, and came back with its tabs.
 - **Signing.** `scripts/sign.sh` signs everything nested by itself, helper apps too. The helpers that draw pages and graphics need the right to make machine code while they run. It is in `Resources/Entitlements/`, under the names of the helpers. If they are renamed, for example to "Selancar Helper", rename those files too, or pages will probably stay blank. **Not tried with a real certificate.**
 - **The pretend keychain has to go.** The Chromium app is started with `--use-mock-keychain` until it is signed. With a real signature that has to be removed first, or passwords and cookies are not protected.
 - **Room while updating.** Sparkle unpacks the new app beside the old one. For a moment that takes about 1.4 GB.
-- **Memory of older versions.** `generate_appcast` unpacks every older dmg to make small updates. Three older versions of both kinds need about 5 GB in the temporary folder.
+- **Memory of older versions.** `generate_appcast` unpacks every older dmg to make small updates. Three older versions, still for both kinds of Mac, needed about 5 GB in the temporary folder.
 - **Rights for hardware.** Chromium also asks for Bluetooth, USB and printing. Add them to `Selancar.entitlements` only when the interface has a card to ask the person for them.
 
 ## How updates work in the app

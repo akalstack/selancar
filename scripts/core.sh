@@ -1,9 +1,15 @@
 #!/bin/sh
 # Builds the AI core (core/) for Swift when it changed since the last time. Every make command runs this first.
-#   scripts/core.sh           for Apple silicon and Intel
-#   scripts/core.sh --fast    only this Mac and not optimized, for work on the core itself
-#   scripts/core.sh --check   style, lint and tests of the core instead
-#   scripts/core.sh --test    only its tests, all or those with a name
+#   scripts/core.sh              for Apple silicon
+#   scripts/core.sh --universal  for Intel too. Only "make build UNIVERSAL=1" needs that
+#   scripts/core.sh --fast       not optimized, for work on the core itself
+#   scripts/core.sh --resolve    only when there is no build at all: enough for tests that do not use the core
+# or works on the core itself:
+#   scripts/core.sh --check      style, lint and all its tests
+#   scripts/core.sh --lint       style and lint, and builds the tests without running them
+#   scripts/core.sh --test-build only builds the tests
+#   scripts/core.sh --test       runs its tests, all or those with a name
+#   scripts/core.sh --version    of Rust
 #
 # Needs Rust from https://rustup.rs. Rust in another place is found with
 #   git config selancar.rust <folder with rustup/ and cargo/>
@@ -20,15 +26,28 @@ else
   export PATH="$PATH:$HOME/.cargo/bin"
 fi
 
-if [ "${1:-}" = "--check" ]; then exec core/scripts/check.sh; fi
-if [ "${1:-}" = "--test" ]; then
-  shift
-  cd core
-  exec cargo test "$@"
-fi
+# The same for tests and for the app. With another value, cargo would build everything again each time.
+export MACOSX_DEPLOYMENT_TARGET=14.0
+export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
 
-# SELANCAR_CORE=fast does the same as --fast for every make command.
-flavor="${SELANCAR_CORE:-universal}"; [ "${1:-}" = "--fast" ] && flavor=fast
+lint() {
+  cargo fmt --check
+  cargo clippy --all-targets -- -D warnings
+}
+case "${1:-}" in
+--check) cd core; lint; exec cargo test ;;
+--lint) cd core; lint; exec cargo test --no-run ;;
+--test-build) cd core; exec cargo test --no-run ;;
+--test) shift; cd core; exec cargo test --no-fail-fast "$@" ;;
+--version) exec rustc --version ;;
+esac
+
+# SELANCAR_CORE=fast or universal does the same for every make command.
+flavor="${SELANCAR_CORE:-silicon}"
+case "${1:-}" in
+--fast) flavor=fast ;;
+--universal) flavor=universal ;;
+esac
 made=core/SelancarAI/SelancarAIFFI.xcframework
 swift=core/SelancarAI/Sources/SelancarAI/SelancarAI.swift
 stamp=$made/built-from
@@ -39,6 +58,8 @@ finish() {
   ls -d .build/artifacts/*/Sparkle >/dev/null 2>&1 || swift package --disable-keychain resolve
   exit 0
 }
+
+if [ "${1:-}" = "--resolve" ] && [ -f "$swift" ] && [ -d "$made" ]; then finish; fi
 
 source="$(cat core/Cargo.toml core/Cargo.lock core/uniffi.toml core/scripts/build-apple.sh $(find core/src -type f | LC_ALL=C sort) | shasum -a 256 | cut -c1-24)"
 if [ -f "$swift" ] && [ -f "$stamp" ]; then
@@ -60,7 +81,7 @@ command -v cargo >/dev/null || {
   exit 1
 }
 echo "Building the AI core. This happens once, and again when core/ changes."
-if [ "$flavor" = fast ]; then core/scripts/build-apple.sh --fast; else core/scripts/build-apple.sh; fi
+core/scripts/build-apple.sh "--$flavor"
 echo "$source $flavor" >"$stamp"
 
 if [ -n "$rust" ]; then

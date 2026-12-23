@@ -1,8 +1,9 @@
 #!/bin/sh
 # Builds the core for Swift: core/SelancarAI/SelancarAIFFI.xcframework and its Swift file.
 #
-#   scripts/build-apple.sh          for Apple silicon and Intel, as in the app
-#   scripts/build-apple.sh --fast   only for this Mac and not optimized, for trying things out
+#   scripts/build-apple.sh              for Apple silicon, as in the app
+#   scripts/build-apple.sh --universal  for Intel too
+#   scripts/build-apple.sh --fast       only for this Mac and not optimized, for trying things out
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -17,12 +18,14 @@ if [ "${1:-}" = "--fast" ]; then
 	cargo build --lib
 	cp "$target/debug/libselancar_ai.a" "$out/libselancar_ai.a"
 else
-	for arch in aarch64 x86_64; do
+	archs=aarch64
+	[ "${1:-}" = "--universal" ] && archs="aarch64 x86_64"
+	set --
+	for arch in $archs; do
 		cargo build --lib --release --target "$arch-apple-darwin"
+		set -- "$@" "$target/$arch-apple-darwin/release/libselancar_ai.a"
 	done
-	lipo -create -output "$out/libselancar_ai.a" \
-		"$target/aarch64-apple-darwin/release/libselancar_ai.a" \
-		"$target/x86_64-apple-darwin/release/libselancar_ai.a"
+	lipo -create -output "$out/libselancar_ai.a" "$@"
 fi
 
 bindgen() { cargo run --quiet --features bindgen --bin uniffi-bindgen -- "$@"; }

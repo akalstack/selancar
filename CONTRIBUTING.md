@@ -12,11 +12,13 @@ Very welcome now:
 
 ## Build it
 
-You need macOS 14 or later, Xcode with Swift 6.2 or later, and Rust.
+You need a Mac with Apple silicon, macOS 14 or later, Xcode with Swift 6.2 or later, and Rust.
 
-1. Install Rust once from [rustup.rs](https://rustup.rs), then `rustup target add aarch64-apple-darwin x86_64-apple-darwin`
+1. Install Rust once from [rustup.rs](https://rustup.rs)
 2. `git clone https://github.com/akalstack/selancar.git && cd selancar`
 3. `make dev`
+
+Intel may follow. `make build UNIVERSAL=1` makes an app for both kinds of Mac, after `rustup target add x86_64-apple-darwin`, but nobody tries it for now.
 
 The first build takes a few minutes. You do not need an Apple Developer account or our Chromium build: pages show with WebKit, which comes with macOS. [docs/chromium.md](docs/chromium.md) is for working on the engine.
 
@@ -53,25 +55,12 @@ A layer never knows the one above it. `make check` fails when one reaches around
 ## Test it
 
 ```sh
-make test ONLY=RoutineTests   # while you work: only the part you changed
-make core-test ONLY=profiles  # the same for the AI core
-
-make test         # all tests of the app, a few minutes
-make check        # compile, and check that the layers stay apart
-make lint         # code style. make format fixes most of it
-make core-check   # style, lint and tests of the AI core, when you changed core/
-make try-update   # when you touched updates, signing or scripts/build.sh
+make test ONLY=RoutineTests   # while you work: only the part you change
+make test                     # what your change touches, compared with origin/main
+make test-all                 # everything, once, on the exact code you are about to push
 ```
 
-- **While you work, run only the tests of the part you change. Run everything once, on the exact code you are about to push,** and again only when something changed since, such as a merge.
-- A fix in `SelancarCore` comes with a test.
-- **Look at it too,** in the light and the dark theme. The app can play steps and take a picture of itself:
-  ```sh
-  make demo &   # local test pages
-  make dev ARGS='--scratch --steps "open:http://127.0.0.1:8124;wait:1;shot:/tmp/page.png;quit"'
-  ```
-  All steps are listed in `Sources/Selancar/Development/Rehearsal.swift`.
-- **Never test with real browser data.** `python3 Tools/demo/browsers.py <folder>` makes up browsers to import from. `--browsers <folder>` points the app at them.
+A fix comes with a test that fails without it. [docs/testing.md](docs/testing.md) says how tests are chosen, has one to copy for each kind, and shows how to take pictures of the app. **Never test with real browser data.** Working with an AI agent? It reads [AGENTS.md](AGENTS.md).
 
 ## Pull requests we will welcome
 
