@@ -14,6 +14,8 @@ trap 'kill $server 2>/dev/null || true; rm -rf "$profile"' EXIT INT TERM
 # uBlock Origin Lite, unpacked. Left out when it is not there.
 blocker="${AD_BLOCKER:-${CHROMIUM_ROOT:-/Volumes/Drive/DeveloperData/selancar-chromium}/extensions/ubol}"
 [ -d "$blocker" ] && set -- --ad-blocker "$blocker" "$@"
+# Chromium stops drawing a window that others cover, which happens to a check behind a locked screen.
+set -- --disable-backgrounding-occluded-windows "$@"
 arch -"${ENGINE_ARCH:-arm64}" "${APP:-build/Selancar.app}"/Contents/MacOS/Selancar --check-engine "build/check/$name.json" \
   --pages http://127.0.0.1:${CHECK_PORT:-8126} --user-data-dir="$profile" --tab-extension "$PWD/Tools/demo/extension" "$@" 2>"build/check/$name.log"
 ! grep -q '"isFine" : false' "build/check/$name.json"

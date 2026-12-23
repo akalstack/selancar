@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/chrome_browser_application_mac.mm b/chrome/browser/chrome_browser_application_mac.mm
-index bf09ca8ff0..469cc3067f 100644
+index f21cdbd36b..6e0c5e394e 100644
 --- a/chrome/browser/chrome_browser_application_mac.mm
 +++ b/chrome/browser/chrome_browser_application_mac.mm
-@@ -26,6 +26,7 @@
+@@ -21,6 +21,7 @@
  #include "content/public/browser/native_event_processor_observer_mac.h"
  #include "content/public/browser/scoped_accessibility_mode.h"
  #include "content/public/common/content_features.h"
@@ -10,7 +10,7 @@ index bf09ca8ff0..469cc3067f 100644
  #include "ui/accessibility/ax_mode.h"
  #include "ui/base/cocoa/accessibility_focus_overrider.h"
  
-@@ -316,6 +317,10 @@ - (void)_customizeFileMenuIfNeeded {
+@@ -246,6 +247,10 @@ - (void)_customizeFileMenuIfNeeded {
  // NSApplication event loop, so final post- MessageLoop::Run() work is done
  // before exiting.
  - (void)terminate:(id)sender {

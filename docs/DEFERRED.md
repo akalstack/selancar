@@ -15,9 +15,11 @@ Things that could not be finished without the owner, another device or a paid ac
 - [x] Measure again on a calm Mac. Done on 2026-12-23, see [the findings](stage-4-findings.md#smoothness)
 
 ## Stage 0B
+- [ ] **The Chromium build for Intel. Deferred by the owner on 2026-12-23: Apple silicon first, all of it complete.** It ran for about an hour with version 160.0.8195.45, without an error, and got through 42,000 of 120,000 steps. The begun build (4.4 GB) is kept in `out/x64` and can be deleted at any time. To go on, with nothing else heavy running: `JOBS=4 scripts/chromium/build.sh x64`, then `make build`, `scripts/chromium/bundle.sh x64`, and `ENGINE_ARCH=x86_64 APP=build/chromium-x64/Selancar.app scripts/check-engine.sh intel` for the check under Rosetta. A newer version of Chromium starts it from the beginning
 - [ ] Test on a real Intel Mac
 - [ ] Try the Chromium version by hand for a while, on real sites and with real input methods. So far a program typed and clicked on local test pages, behind a locked screen
 - [ ] A Mac or build machine with at least 32 GB of memory for the official, fully optimized build. This Mac has too little
+- [ ] A real signature for the app with Chromium. Only then can its pretend keychain go, see Stage 3. Until then saved passwords and cookies are not protected, so no real accounts in it
 
 ## Stage 1
 - [ ] Use Selancar as the main browser for one week
@@ -92,6 +94,9 @@ What was built and tried is in [the findings](stage-4b-findings.md).
 - [ ] The phone app's license
 - [ ] An iPhone and an Android phone for testing, and the store accounts
 - [ ] The link service's own Cloudflare account and address
+
+## Intel Macs
+**Deferred by the owner on 2026-12-23.** Apple silicon first, all of it complete. The points about Intel in the stages above wait for this too. Everyday builds make only the Apple silicon version.
 
 ## Stage 6
 **Deferred as a whole by the owner on 2026-12-23.** No Windows or Linux builds, interface or build machines until the owner says so. Shared code still stays free of Mac-only parts where that costs nothing extra.

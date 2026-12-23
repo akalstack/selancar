@@ -180,7 +180,8 @@ typedef struct SelancarEngine {
   void (*cookies_list)(const char* host, SelancarTextDone done, void* context);
 
   void (*page_snapshot)(SelancarPageID page, SelancarImageDone done, void* context);
-  // Calls back once a frame with the view's present size has been handed to the screen.
+  // Calls back once a frame with the view's present size has been handed to the screen, and after a
+  // second at the latest: a page in a covered window does not draw.
   void (*page_did_render)(SelancarPageID page, SelancarDone done, void* context);
 
   // Why a page should be left alone, asked before the interface puts its tab away.

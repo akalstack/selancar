@@ -2,17 +2,10 @@ import AppKit
 
 extension EngineCheck {
     /// Looks at the window itself. An engine can have a fine picture of its page that never reaches the window.
-    /// - Returns: How much the brightness varies in the page area. An empty one has a single color.
-    func contrastInWindow() async -> Double {
-        let file = FileManager.default.temporaryDirectory.appending(
-            path: "selancar-window-\(ProcessInfo.processInfo.processIdentifier).png")
-        defer { try? FileManager.default.removeItem(at: file) }
-        let shot = Process()
-        shot.executableURL = URL(filePath: "/usr/sbin/screencapture")
-        shot.arguments = ["-x", "-o", "-l\(window.windowNumber)", file.path]
-        try? shot.run()
-        while shot.isRunning { await pause(0.02) }
-        guard let picture = NSImage(contentsOf: file)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return 0 }
+    /// - Returns: How much the brightness varies in the page area. An empty one has a single color. Nothing without a
+    ///   picture.
+    private func contrastInWindow() async -> Double? {
+        guard let picture = CGPreflightScreenCaptureAccess() ? await screenshot() : ownPicture() else { return nil }
         let view = page.engine.view, area = view.convert(view.bounds, to: nil)
         let scale = CGFloat(picture.width) / window.frame.width
         let part = CGRect(
@@ -25,14 +18,45 @@ extension EngineCheck {
             let context = CGContext(
                 data: &gray, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side,
                 space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
-        else { return 0 }
+        else { return nil }
         context.draw(cropped, in: CGRect(x: 0, y: 0, width: side, height: side))
         let mean = gray.reduce(0) { $0 + Double($1) } / Double(gray.count)
         return (gray.reduce(0) { $0 + pow(Double($1) - mean, 2) } / Double(gray.count)).squareRoot()
     }
 
     func checkWindowShowsPage(_ name: String) async {
-        let contrast = await contrastInWindow()
-        check(name, contrast > 2, String(format: "contrast %.1f", contrast))
+        let contrast = await contrastInWindow(), isFine = contrast ?? 0 > 2
+        if !isFine, !CGPreflightScreenCaptureAccess(), !drawsInOurProcess {
+            return skip(name, "macOS shows it only with permission to record the screen, or with --in-process-gpu")
+        }
+        check(name, isFine, contrast.map { String(format: "contrast %.1f", $0) } ?? "no picture of the window")
+    }
+
+    /// WebKit keeps the layers of a page in our process. Chromium's come from its GPU process.
+    private var drawsInOurProcess: Bool {
+        "\(type(of: store.space.engine))".hasPrefix("WebKit") || LaunchOptions.has("--in-process-gpu")
+    }
+
+    /// What is on the screen, from every process. Needs permission to record the screen.
+    private func screenshot() async -> CGImage? {
+        let file = FileManager.default.temporaryDirectory.appending(
+            path: "selancar-window-\(ProcessInfo.processInfo.processIdentifier).png")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let shot = Process()
+        shot.executableURL = URL(filePath: "/usr/sbin/screencapture")
+        shot.arguments = ["-x", "-o", "-l\(window.windowNumber)", file.path]
+        try? shot.run()
+        while shot.isRunning { await pause(0.02) }
+        return NSImage(contentsOf: file)?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+    }
+
+    /// Our window without any permission. macOS leaves out the layers that another process draws. Swift no longer offers
+    /// the call, so it is looked up by name.
+    private func ownPicture() -> CGImage? {
+        typealias Call = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        guard let call = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return nil }
+        let options = CGWindowListOption.optionIncludingWindow.rawValue
+        let details = CGWindowImageOption.boundsIgnoreFraming.rawValue
+        return unsafeBitCast(call, to: Call.self)(.null, options, UInt32(window.windowNumber), details)?.takeRetainedValue()
     }
 }

@@ -11,6 +11,7 @@
 class BrowserWindow;
 class BrowserWindowInterface;
 class ChromeBrowserMainExtraParts;
+class ExclusiveAccessContext;
 class GURL;
 
 namespace content {
@@ -26,6 +27,8 @@ namespace selancar {
 struct Hooks {
   // Returns null when Chromium should make its own window, as it does for pop-ups and DevTools.
   BrowserWindow* (*create_window)(BrowserWindowInterface* browser) = nullptr;
+  // Handles pages that ask for full screen in a window made by `create_window`.
+  std::unique_ptr<ExclusiveAccessContext> (*create_fullscreen)(BrowserWindow* window) = nullptr;
   std::unique_ptr<ChromeBrowserMainExtraParts> (*create_main_parts)() = nullptr;
   // Asked when macOS or the person ends the app. False when the interface wants to save something
   // first. It then ends the app itself.

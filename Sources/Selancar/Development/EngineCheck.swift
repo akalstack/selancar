@@ -27,6 +27,7 @@ final class EngineCheck {
     private let output: URL
     let pages: URL
     private var report: Report
+    private var skipped = 0
 
     static func start(shell: ShellModel, window: BrowserWindow, output: URL, pages: URL) {
         let check = EngineCheck(shell: shell, window: window, output: output, pages: pages)
@@ -315,7 +316,8 @@ final class EngineCheck {
         let fast = await Self.rates(of: hidden)
         check(
             "a controlled hidden page runs at full speed",
-            normal.timers > 0 && fast.timers * 10 >= normal.timers * 9 && fast.frames * 10 >= normal.frames * 9,
+            // The page sets 25 timers a second. The one in view stands still in a covered window, so it alone says little.
+            fast.timers >= 23 && fast.frames >= max(50, normal.frames * 9 / 10),
             "\(fast.timers) timers and \(fast.frames) frames a second")
         check(
             "it is laid out like the page that is shown", says().last == "\(Int(personPage.engine.view.frame.width))",
@@ -605,6 +607,14 @@ final class EngineCheck {
         fflush(stdout)
     }
 
+    /// A check that cannot be made here. It counts neither as passed nor as failed.
+    func skip(_ name: String, _ reason: String) {
+        report.notes["not checked: \(name)"] = reason
+        skipped += 1
+        print("SKIPPED ", name, "(\(reason))")
+        fflush(stdout)
+    }
+
     private func measure(_ name: String, since start: Double) {
         report.milliseconds[name] = (CACurrentMediaTime() - start) * 1000
     }
@@ -658,7 +668,8 @@ final class EngineCheck {
 
     private func save() {
         let failed = report.checks.count { !$0.isFine }
-        print("\(report.checks.count - failed) of \(report.checks.count) checks passed")
+        let rest = skipped > 0 ? ", \(skipped) not checked" : ""
+        print("\(report.checks.count - failed) of \(report.checks.count) checks passed\(rest)")
         fflush(stdout)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

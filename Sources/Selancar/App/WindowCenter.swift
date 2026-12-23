@@ -47,7 +47,8 @@ final class WindowCenter {
     /// Not the first one any more when that is removed: the next profile must not move while the app runs.
     @ObservationIgnored private lazy var engineProfile = profiles.first.id
     /// Asks, saves everything and ends the app.
-    @ObservationIgnored var quit: () -> Void = { NSApp.terminate(nil) }
+    /// Never inside a task: macOS waits there until everything is saved, and saving needs the main thread's tasks.
+    @ObservationIgnored var quit: () -> Void = { RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } } }
     @ObservationIgnored var lastClosed: () -> Void = {}
 
     /// The menu bar follows the window in front.
