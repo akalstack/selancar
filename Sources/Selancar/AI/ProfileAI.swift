@@ -70,6 +70,7 @@ final class ProfileAI {
             center?.hands.move(from: hidden, to: shell)
             hidden.shutDown()
         }
+        chats?.takeTabs(in: shell)
         chats?.tabsChanged()
         chats?.core?.returnUnsent(in: shell)
     }
@@ -85,6 +86,8 @@ final class ProfileAI {
         members.removeAll { $0.shell == nil || $0.shell === shell }
         guard let chats else { return }
         center?.hands.move(from: shell, to: nil)
+        for chat in center?.hands.tasks(only: shell) ?? [] { if let id = chats.core?.app(chat) { chats.stop(id) } }
+        if keepsUnsent { for (id, input) in shell.taskInputs { chats.keepUnsent(input, of: id) } }
         for (id, model) in shell.store.models {
             if keepsUnsent { chats.keepUnsent(model) }
             chats.core?.didClose(id)
@@ -99,7 +102,8 @@ final class ProfileAI {
     }
     func model(_ tab: TabID) -> TabModel? { shell(of: tab)?.store.models[tab] }
     func tab(_ tab: TabID) -> BrowserTab? { shell(of: tab)?.store.tabs[tab] }
-    var allTabs: [BrowserTab] { shells.flatMap { $0.store.tabs.tabs } }
+    /// Also the ones AI opened for its tasks.
+    var allTabs: [BrowserTab] { shells.flatMap { $0.store.tabs.all } }
     /// In view in its window.
     func isActive(_ tab: TabID) -> Bool { shells.contains { $0.store.tabs.activeID == tab } }
 
@@ -124,7 +128,7 @@ final class ProfileAI {
 
     /// Nothing works there any more.
     func tidyBehind() {
-        guard let hidden = behind, hidden.store.tabs.tabs.allSatisfy({ $0.url == nil }) else { return }
+        guard let hidden = behind, hidden.store.tabs.all.allSatisfy({ $0.url == nil }) else { return }
         behind = nil
         hidden.shutDown()
     }
@@ -171,6 +175,7 @@ final class ProfileAI {
         } else if !ai.isOn(.chat), let chats {
             for shell in visible { shell.picker.close() }
             chats.stopAll()
+            for shell in shells { chats.leaveTabs(in: shell) }
             for tab in allTabs { chats.detach(tab.id) }
             keptChats = chats.core == nil ? chats.book : ChatBook()
             if let center {

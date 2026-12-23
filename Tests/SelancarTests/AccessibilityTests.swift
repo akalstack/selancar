@@ -365,8 +365,8 @@ extension AppTests {
         }
 
         @Test func `every AI mark has a symbol and words of its own`() {
-            let marks = [AgentMark.working, .needsAnswer, .paused, .done]
-            #expect(Set(marks.map(\.symbol)).count == 4 && Set(marks.map(\.label)).count == 4)
+            let marks = [AgentMark.working, .needsAnswer, .paused]
+            #expect(Set(marks.map(\.symbol)).count == 3 && Set(marks.map(\.label)).count == 3)
             #expect(marks.allSatisfy { NSImage(systemSymbolName: $0.symbol, accessibilityDescription: nil) != nil })
         }
 

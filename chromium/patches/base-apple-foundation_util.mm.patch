@@ -1,0 +1,16 @@
+diff --git a/base/apple/foundation_util.mm b/base/apple/foundation_util.mm
+index 2c5fd95379..70e1a49b50 100644
+--- a/base/apple/foundation_util.mm
++++ b/base/apple/foundation_util.mm
+@@ -101,7 +101,10 @@ bool IsBackgroundOnlyProcess() {
+   // Info.plist to access its LSUIElement property.
+   @autoreleasepool {
+     NSDictionary* info_dictionary = [apple::MainBundle() infoDictionary];
+-    return [info_dictionary[@"LSUIElement"] boolValue] != NO;
++    // Selancar: the app itself has this property too, so that it can start as
++    // an icon in the menu bar. Only the app names a product folder.
++    return [info_dictionary[@"LSUIElement"] boolValue] != NO &&
++           !info_dictionary[@"CrProductDirName"];
+   }
+ }
+ 

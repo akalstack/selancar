@@ -92,6 +92,8 @@ final class LookSettings {
     private(set) var appearance: Appearance
     private(set) var side: SidebarSide
     private(set) var sidebarWidth: CGFloat
+    /// The AI panel's.
+    private(set) var panelWidth: CGFloat
     /// Hidden, it slides out over the page when the pointer reaches the edge.
     private(set) var hidesSidebar: Bool
     private(set) var toolbar: Set<ToolbarButton>
@@ -123,6 +125,7 @@ final class LookSettings {
         tabSize = saved("tabSize", .comfortable)
         appearance = saved("appearance", .automatic)
         side = saved("sidebarSide", .left)
+        panelWidth = store.object(forKey: "panelWidth") as? Double ?? ShellLayout.assistantWidth
         sidebarWidth = store.object(forKey: "sidebarWidth") as? Double ?? ShellLayout.sidebarWidth
         hidesSidebar = store.bool(forKey: "hidesSidebar")
         toolbar = store.stringArray(forKey: "toolbar").map { Set($0.compactMap(ToolbarButton.init)) } ?? ToolbarButton.defaults
@@ -161,6 +164,11 @@ final class LookSettings {
     }
 
     /// While the edge is dragged it is not saved with every step.
+    func setPanelWidth(_ width: CGFloat, saves: Bool = true) {
+        panelWidth = width
+        if saves { Preferences.store.set(Double(width), forKey: "panelWidth") }
+    }
+
     func setSidebarWidth(_ width: CGFloat, saves: Bool = true) {
         sidebarWidth = width
         if saves { Preferences.store.set(Double(width), forKey: "sidebarWidth") }

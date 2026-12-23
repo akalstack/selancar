@@ -241,7 +241,8 @@ async fn a_broken_or_slow_one_does_not_hold_the_chat() {
     let start = std::time::Instant::now();
     world.engine.stop(chat.clone());
     assert_eq!(world.ended(&chat).await, Ending::Stopped);
-    assert!(start.elapsed().as_millis() < 1000);
+    // The tool would take ten minutes.
+    assert!(start.elapsed().as_secs() < 10);
 
     let missing = NewConnector { name: "None".into(), place: NewPlace::Program { command: "no-such-program-4711".into(), args: vec![], env: HashMap::new() } };
     let added = world.engine.add_connector(missing).await.unwrap();

@@ -75,14 +75,17 @@ final class PeekWatch: NSResponder {
     }
 }
 
-/// Changes the width of the sidebar. A double click brings back the usual one.
-final class SidebarEdge: NSView {
+/// Changes the width of the sidebar or of the AI panel. A double click brings back the usual one.
+final class SurfaceEdge: NSView {
+    enum Surface { case sidebar, panel }
+    private let surface: Surface
     private let shell: ShellModel
     private let line = SurfaceView(fill: Theme.accent.opacity(0.8), radius: 1.5)
     private var grip: CGFloat = 0
     private var isDragging = false
 
-    init(shell: ShellModel) {
+    init(of surface: Surface, shell: ShellModel) {
+        self.surface = surface
         self.shell = shell
         super.init(frame: .zero)
         line.alphaValue = 0
@@ -92,7 +95,8 @@ final class SidebarEdge: NSView {
         setAccessibilityElement(true)
         setAccessibilityEnabled(true)
         setAccessibilityRole(.splitter)
-        setAccessibilityLabel("Width of the sidebar")
+        setAccessibilityLabel(surface == .sidebar ? "Width of the sidebar" : "Width of the AI panel")
+        if surface == .panel { setAccessibilityIdentifier(AIMark.prefix + "width") }
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
@@ -105,9 +109,17 @@ final class SidebarEdge: NSView {
         line.frame = CGRect(x: bounds.midX - 1.5, y: bounds.midY - 26, width: 3, height: 44)
     }
 
-    override func accessibilityValue() -> Any? { "\(Int(shell.look.sidebarWidth)) points" }
-    override func accessibilityPerformIncrement() -> Bool { shell.stepSidebar(by: 20); return true }
-    override func accessibilityPerformDecrement() -> Bool { shell.stepSidebar(by: -20); return true }
+    override func accessibilityValue() -> Any? {
+        "\(Int(surface == .sidebar ? shell.look.sidebarWidth : shell.look.panelWidth)) points"
+    }
+    override func accessibilityPerformIncrement() -> Bool { step(20); return true }
+    override func accessibilityPerformDecrement() -> Bool { step(-20); return true }
+    private func step(_ distance: CGFloat) {
+        switch surface {
+        case .sidebar: shell.stepSidebar(by: distance)
+        case .panel: shell.stepPanel(by: distance)
+        }
+    }
 
     override func mouseEntered(with event: NSEvent) { line.fade(to: 1, over: MotionToken.fade) }
     override func mouseExited(with event: NSEvent) { if !isDragging { line.fade(to: 0, over: MotionToken.fade) } }
@@ -116,21 +128,34 @@ final class SidebarEdge: NSView {
     private var layoutNow: ShellLayout? { (superview as? StageView)?.layout }
 
     override func mouseDown(with event: NSEvent) {
-        if event.clickCount == 2 { return shell.finishSidebar(at: ShellLayout.sidebarWidth) }
-        guard let sidebar = layoutNow?.sidebar else { return }
-        grip = position(event) - (shell.look.side == .left ? sidebar.maxX : sidebar.minX)
+        guard let layout = layoutNow else { return }
+        switch surface {
+        case .sidebar:
+            if event.clickCount == 2 { return shell.finishSidebar(at: ShellLayout.sidebarWidth) }
+            grip = position(event) - (shell.look.side == .left ? layout.sidebar.maxX : layout.sidebar.minX)
+        case .panel:
+            if event.clickCount == 2 { return shell.finishPanel(at: ShellLayout.assistantWidth) }
+            grip = position(event) - layout.assistantPanel.minX
+        }
     }
 
     override func mouseDragged(with event: NSEvent) {
         guard let layout = layoutNow else { return }
         isDragging = true
-        shell.resizeSidebar(to: layout.sidebarWidth(draggedTo: position(event) - grip))
+        let x = position(event) - grip
+        switch surface {
+        case .sidebar: shell.resizeSidebar(to: layout.sidebarWidth(draggedTo: x))
+        case .panel: shell.resizePanel(to: layout.assistantWidth(draggedTo: x))
+        }
     }
 
     override func mouseUp(with event: NSEvent) {
         guard isDragging else { return }
         isDragging = false
-        shell.finishSidebar()
+        switch surface {
+        case .sidebar: shell.finishSidebar()
+        case .panel: shell.finishPanel()
+        }
         if !bounds.contains(convert(event.locationInWindow, from: nil)) { line.fade(to: 0, over: MotionToken.fade) }
     }
 }

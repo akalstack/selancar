@@ -66,14 +66,14 @@ public enum SleepPlan {
 }
 
 extension TabList {
-    /// Every item of the list with its tabs: one, or the pages of a split view.
+    /// Every item of the list with its tabs: one, or the pages of a split view. The tabs of tasks come last.
     public var units: [[BrowserTab]] {
         var units: [[BrowserTab]] = []
         var seen: Set<TabID> = []
-        for tab in tabs where !seen.contains(tab.id) {
+        for tab in all where !seen.contains(tab.id) {
             let ids = split(of: tab.id)?.panes ?? [tab.id]
             seen.formUnion(ids)
-            units.append(tabs.filter { ids.contains($0.id) })
+            units.append(all.filter { ids.contains($0.id) })
         }
         return units
     }

@@ -9,14 +9,13 @@ struct AgentMarkView: View {
     var body: some View {
         Group {
             if DisplayNeeds.shared.differentiatesWithoutColor || DisplayNeeds.shared.increasesContrast {
-                // Four symbols that cannot be taken for each other.
+                // Three symbols that cannot be taken for each other.
                 Image(systemName: mark.symbol).resizable().scaledToFit().fontWeight(.bold).foregroundStyle(Theme.accent)
             } else {
                 switch mark {
                 case .working: LogoView(motion: .working)
                 case .paused: LogoView(motion: .still).opacity(0.75)
                 case .needsAnswer: Circle().fill(Theme.accent).padding(size * 0.14)
-                case .done: Circle().strokeBorder(Theme.accent, lineWidth: 2).padding(size * 0.14)
                 }
             }
         }
@@ -40,23 +39,20 @@ struct AgentFrame: View {
 extension ShellModel {
     /// The words at the bottom of a page that AI has.
     var agentBar: (text: String, button: String, run: () -> Void)? {
-        guard view == .page, let id = store.activeID, let mark = chats?.marks[id], let chat, chats?.core != nil else {
+        guard view == .page, let id = store.activeID, let chats, chats.core != nil, let chat = chats.model(of: id) else {
             return nil
+        }
+        // Beside its open chat the card says it already.
+        let isRead = isAssistantOpen && chatID == chat.id
+        guard let mark = chats.marks[id] else {
+            return chat.hasNews && !isRead ? ("Done", "See result", { [weak self] in self?.showPagePanel(from: .pointer) }) : nil
         }
         switch mark {
         case .working: return ("Watching AI", "Stop", { [weak self] in self?.chats?.stop(chat.id) })
         case .paused: return ("Paused. You’re in control", "Let AI continue", { [weak self] in self?.chats?.core?.goOn(chat.id) })
-        // Beside an open chat the card says it already.
-        case .needsAnswer where tab?.isPanelOpen == false: return ("Needs you", "Show me", { [weak self] in self?.showChat() })
-        case .done where tab?.isPanelOpen == false: return ("Done", "See result", { [weak self] in self?.showChat() })
-        case .needsAnswer, .done: return nil
+        case .needsAnswer:
+            return isRead ? nil : ("Needs you", "Show me", { [weak self] in self?.showPagePanel(from: .pointer) })
         }
-    }
-
-    private func showChat() {
-        guard view == .page, tab?.isPanelOpen == false else { return }
-        toggleAssistant(from: .pointer)
-        chats?.sawResult(in: self)
     }
 }
 
@@ -120,8 +116,11 @@ struct ChatMenuButton: View {
                         Notice(text: count == 0 ? "Nothing to undo" : count == 1 ? "1 change undone" : "\(count) changes undone"))
                 }
             }
-            if !chat.openedTabs.isEmpty {
-                Button("Close \(chat.openedTabs.count) Tabs AI Opened") { shell.closeTabs(chat.openedTabs, from: .pointer) }
+            let opened = chats.openedTabs(of: chat.id)
+            if !opened.isEmpty {
+                Button(opened.count == 1 ? "Close the Tab AI Opened" : "Close \(opened.count) Tabs AI Opened") {
+                    shell.closeTabs(opened, from: .pointer)
+                }
             }
             Divider()
             Button("Delete Chat…", role: .destructive) { isDeleting = true }

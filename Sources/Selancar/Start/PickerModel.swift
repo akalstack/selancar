@@ -90,9 +90,9 @@ extension ShellModel {
     var hasPages: Bool { store.tabs.tabs.contains { $0.url != nil } }
 
     /// The tabs that go with the next question. One that was closed meanwhile is left out.
-    var sharedTabs: [BrowserTab] { tab?.input.sharedTabs.compactMap { store.tabs[$0] } ?? [] }
+    var sharedTabs: [BrowserTab] { self.input?.sharedTabs.compactMap { store.tabs[$0] } ?? [] }
 
-    func isShared(_ id: TabID) -> Bool { tab?.input.sharedTabs.contains(id) == true }
+    func isShared(_ id: TabID) -> Bool { self.input?.sharedTabs.contains(id) == true }
 
     // MARK: Opening
 
@@ -199,7 +199,7 @@ extension ShellModel {
 
     /// The list stays open, so several can be added.
     func toggleShared(_ id: TabID) {
-        guard let input = tab?.input else { return }
+        guard let input else { return }
         withAnimation(motion.morph(.entry)) {
             if let index = input.sharedTabs.firstIndex(of: id) {
                 input.sharedTabs.remove(at: index)
@@ -209,7 +209,7 @@ extension ShellModel {
         }
     }
 
-    func removeShared() { withAnimation(motion.morph(.entry)) { tab?.input.sharedTabs = [] } }
+    func removeShared() { withAnimation(motion.morph(.entry)) { self.input?.sharedTabs = [] } }
 
     /// Return, or a click on a row.
     func pick(_ index: Int) {
@@ -225,7 +225,7 @@ extension ShellModel {
             picker.close()
             stage?.removeMention()
             guard let skill else { return showSkills() }
-            withAnimation(motion.morph(.entry)) { tab?.input.skill = skill }
+            withAnimation(motion.morph(.entry)) { self.input?.skill = skill }
         case .providers where picker.models.indices.contains(index): pick(picker.models[index])
         case .permission: pick(Permission.allCases[index])
         case .add where picker.additions.indices.contains(index): add(picker.additions[index])

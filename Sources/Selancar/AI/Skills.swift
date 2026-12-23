@@ -350,8 +350,8 @@ extension ShellModel {
     func use(_ skill: SkillItem, from origin: ActionOrigin) {
         guard offeredSkills.contains(skill) else { return }
         // Another task goes on in its own chat.
+        showPagePanel(from: origin)
         if chat?.isRunning == true { newChat() }
-        if view == .page, !isAssistantOpen { toggleAssistant(from: origin) }
         ask("", following: skill)
     }
 

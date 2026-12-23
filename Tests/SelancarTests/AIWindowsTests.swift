@@ -155,7 +155,7 @@ extension AppTests {
             routines.start(id)
             try await until("its page") { !tabs().isEmpty }
             let open = center.open(nil).shell
-            #expect(open.store.tabs.tabs.contains { $0.url?.path() == "/mail" } && host.shells.count == 1)
+            #expect(open.store.tabs.aside.contains { $0.url?.path() == "/mail" } && host.shells.count == 1)
             #expect(open.view == .start, "it comes in behind")
             routines.stop(id)
             try await until("it stops") { routines[id]?.runs.first?.state == .stopped }

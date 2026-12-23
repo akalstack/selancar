@@ -1,0 +1,28 @@
+diff --git a/chrome/browser/extensions/api/messaging/launch_context_posix.cc b/chrome/browser/extensions/api/messaging/launch_context_posix.cc
+index 686da41336..19846c2a25 100644
+--- a/chrome/browser/extensions/api/messaging/launch_context_posix.cc
++++ b/chrome/browser/extensions/api/messaging/launch_context_posix.cc
+@@ -44,6 +44,23 @@ base::FilePath LaunchContext::FindManifest(const std::string& host_name,
+   base::FilePath result;
+   if (allow_user_level_hosts) {
+     result = FindManifestInDir(chrome::DIR_USER_NATIVE_MESSAGING, host_name);
++#if BUILDFLAG(IS_MAC)
++    // Selancar: apps write this file only for the browsers they know. Finding
++    // it starts nothing yet: its allowed_origins still has to name the
++    // extension.
++    base::FilePath support;
++    if (result.empty() &&
++        base::PathService::Get(base::DIR_APP_DATA, &support)) {
++      for (const char* browser : {"Google/Chrome", "Chromium"}) {
++        const base::FilePath path = support.Append(browser)
++                                        .Append("NativeMessagingHosts")
++                                        .Append(host_name + ".json");
++        if (base::PathExists(path)) {
++          return path;
++        }
++      }
++    }
++#endif
+   }
+   if (result.empty()) {
+     result = FindManifestInDir(chrome::DIR_NATIVE_MESSAGING, host_name);

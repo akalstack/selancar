@@ -76,7 +76,7 @@ extension ShellModel {
             else { return }
             var draft = Attachments.draft(ofText: selection.text)
             if draft.size > Attachments.limit { draft.problem = "Too long" }
-            if !tab.isPanelOpen { toggleAssistant(from: .pointer) }
+            showPagePanel(from: .pointer)
             body(self, draft, selection, tab.id)
         }
     }

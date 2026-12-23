@@ -17,6 +17,8 @@ scripts/chromium/patch.sh          # puts our files and patches into it
 scripts/chromium/build.sh arm64    # or x64; JOBS=6 for more compilers at once, when the Mac does nothing else
 make build                         # the app itself, for both architectures
 scripts/chromium/bundle.sh arm64   # joins them: build/chromium-arm64/Selancar.app
+# or, with our signature, so that the Keychain and saved passwords work:
+SELANCAR_SIGN_TIME=none scripts/with-signature.sh scripts/chromium/bundle.sh arm64
 open build/chromium-arm64/Selancar.app
 ```
 

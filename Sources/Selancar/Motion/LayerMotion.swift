@@ -53,6 +53,24 @@ extension NSView {
         add(spring, "position", from: NSValue(point: CGPoint(x: 0, y: distance)), to: NSValue(point: .zero), on: layer)
     }
 
+    /// The same from the side.
+    func come(from distance: CGFloat, with spring: LayerSpring) {
+        guard let layer else { return }
+        add(spring, "position", from: NSValue(point: CGPoint(x: distance, y: 0)), to: NSValue(point: .zero), on: layer)
+    }
+
+    /// The view is already in its place, at its full size. On screen it begins as large as `start` and grows from there, or
+    /// shrinks, without being laid out again.
+    /// - Parameter radius: How round its corners look at the beginning.
+    func grow(from start: CGRect, radius: CGFloat, with spring: LayerSpring) {
+        guard let layer, frame.width > 0, start.width > 0 else { return }
+        let scale = start.width / frame.width
+        add(spring, "transform.scale", from: scale - 1, to: 0, on: layer)
+        let distance = CGPoint(x: start.minX - frame.minX, y: start.minY - frame.minY)
+        add(spring, "position", from: NSValue(point: distance), to: NSValue(point: .zero), on: layer)
+        add(spring, "cornerRadius", from: radius / scale - layer.cornerRadius, to: 0, on: layer)
+    }
+
     /// Something in this view just appeared. It grows out of `point` and fades in, without being laid out again.
     func pop(from scale: CGFloat, at point: CGPoint, with spring: LayerSpring?, fade: Double) {
         guard let layer else { return }

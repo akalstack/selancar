@@ -15,7 +15,7 @@ final class StageView: NSView, ShellStage {
     private let dragArea = WindowDragView()
     let backstage = NSView()
     let sidebar: NSView
-    private let sidebarEdge: SidebarEdge
+    private let sidebarEdge: SurfaceEdge
     let tabs: TabListView
     private let sidebarButton: NSView
     private let navigation: HostView<AnyView>
@@ -37,6 +37,13 @@ final class StageView: NSView, ShellStage {
     /// Both exist only while AI chat is on.
     private(set) var chat: ChatSurface?
     private(set) var assistantButton: NSView?
+    private(set) var list: TaskListSurface?
+    private(set) var picture: LivePicture?
+    private var panelEdge: SurfaceEdge?
+    /// Under a panel that lies over the page.
+    private let panelShadow = PanelShadow(fill: Theme.panel, border: Theme.hairline, radius: Theme.sidebarRadius)
+    /// The page that was in view before this one.
+    private var pageBefore: TabID?
 
     /// Goes up with every movement, so what comes after one can tell that another has begun.
     private var warming: Task<Void, Never>?
@@ -51,7 +58,7 @@ final class StageView: NSView, ShellStage {
         func host(_ view: some View, isCalm: Bool = false) -> HostView<AnyView> { .of(view, motion, isCalm: isCalm) }
         background = host(ChromeBackground())
         sidebar = host(SidebarSurface())
-        sidebarEdge = SidebarEdge(shell: shell)
+        sidebarEdge = SurfaceEdge(of: .sidebar, shell: shell)
         tabs = TabListView(shell: shell)
         ghost = GhostView(shell: shell)
         notice = host(NoticeArea(shell: shell))
@@ -74,7 +81,8 @@ final class StageView: NSView, ShellStage {
         // The sidebar and its tabs lie above the pages, because a hidden sidebar slides out over them.
         backstage.setAccessibilityHidden(true)
         for view in [
-            backstage, background, dragArea, navigation, address, extensions, paper, pages, glow, start, input, sidebar,
+            backstage, background, dragArea, navigation, address, extensions, paper, pages, panelShadow, glow, start, input,
+            sidebar,
             sidebarEdge,
             sidebarButton,
             tabs,
@@ -96,8 +104,10 @@ final class StageView: NSView, ShellStage {
         shell.bar.restChanged = { [unowned self] in address.isHidden = !$0 }
         registerForDraggedTypes(Self.chatTypes)
         input.energyChanged = { [glow] in glow.energy = $0 }
+        panelShadow.isHidden = true
         shell.stage = self
         arrange(nil)
+        observeTasks()
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
@@ -109,6 +119,84 @@ final class StageView: NSView, ShellStage {
         guard newSize != layout.window else { return }
         shell.windowWidth = newSize.width
         arrange(nil)
+    }
+
+    // MARK: What the tasks do
+
+    /// The AI button gets wider and narrower, and the live picture comes and goes, at any time.
+    private func observeTasks() {
+        let before = shell.sign.width
+        withObservationTracking {
+            _ = shell.sign.width
+            _ = shell.pictured
+            _ = shell.inputHeight
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.tasksChanged(from: before) }
+        }
+    }
+
+    private func tasksChanged(from width: CGFloat) {
+        if shell.sign.width != width, !shell.hasPanel {
+            arrange(motion.layerSpring(.makeRoom))
+        } else {
+            arrangePicture(from: layout, with: motion.layerSpring(.entry))
+        }
+        observeTasks()
+    }
+
+    /// Above the input of a task, or beside the row of the list that the pointer rests on.
+    private func arrangePicture(from old: ShellLayout, grows: Bool = false, with spring: LayerSpring?) {
+        guard let picture else { return }
+        let above = layout.picture(aboveInput: shell.inputHeight)
+        var frame = above
+        if shell.isListOpen {
+            let row = shell.hoveredTask.flatMap { list?.rows.frames[$0] }
+            let height = (300 / above.width * above.height).rounded()
+            let middle = layout.assistantPanel.minY + (row?.midY ?? 0)
+            frame = CGRect(
+                x: layout.assistantPanel.minX - 312,
+                y: min(max(middle - height / 2, layout.card.minY + 8), layout.card.maxY - height - 8), width: 300, height: height)
+        }
+        let wanted = shell.pictured
+        let room = wanted != nil && !shell.isListOpen ? above.height + 10 : 0
+        if shell.pictureHeight != room { shell.pictureHeight = room }
+        guard let wanted else {
+            guard !picture.isHidden else { return }
+            guard let spring, motion.effects != .reduced, old.hasPanel, !layout.hasPanel else {
+                // The page it showed is in its own place now, or its work is over.
+                if spring == nil || picture.tab == shell.store.activeID { return picture.hide() }
+                return leave(picture)
+            }
+            // It goes out with the panel.
+            return picture.move(
+                to: picture.frame.offsetBy(dx: layout.chat().minX - layout.assistantPanel.minX, dy: 0), with: spring)
+        }
+        let isNew = picture.isHidden || picture.tab != wanted
+        if isNew { picture.stopMoving() }
+        picture.show(wanted, at: layout.pageRest)
+        picture.isHidden = false
+        picture.alphaValue = 1
+        guard isNew else { return picture.move(to: frame, with: spring) }
+        if let spring, grows, motion.effects != .reduced {
+            // The page that was in view becomes the picture of it.
+            picture.frame = frame
+            picture.grow(from: layout.page, radius: Theme.pageRadius, with: spring)
+        } else if let spring, !old.hasPanel, motion.effects != .reduced {
+            picture.frame = frame.offsetBy(dx: old.chat().minX - layout.assistantPanel.minX, dy: 0)
+            picture.move(to: frame, with: spring)
+        } else {
+            picture.frame = frame
+            picture.fadeIn(over: MotionToken.fade)
+        }
+    }
+
+    private func leave(_ picture: LivePicture) {
+        let tab = picture.tab
+        picture.fade(to: 0, over: MotionToken.fade)
+        Task { [weak self, weak picture] in
+            try? await Task.sleep(for: .seconds(MotionToken.fade))
+            if let self, let picture, shell.pictured == nil, picture.tab == tab { picture.hide() }
+        }
     }
 
     // MARK: Arranging
@@ -130,6 +218,8 @@ final class StageView: NSView, ShellStage {
         pages.fill(bounds)
         makeOrRemoveChat(spring)
 
+        panelEdge?.isHidden = !layout.hasPanel
+        panelEdge?.fill(layout.panelEdge)
         sidebar.isHidden = false
         sidebarEdge.isHidden = !layout.isSidebarShown
         sidebarEdge.fill(layout.sidebarEdge)
@@ -154,8 +244,21 @@ final class StageView: NSView, ShellStage {
         paper.move(to: layout.card, with: spring)
         paper.isHidden = !(layout.view == .start || (layout.view == .chat && !layout.hasPage))
         arrangeStart(from: old, with: spring)
-        arrangePages(isLive ? .live : spring.map { .spring($0) } ?? .none)
+        // From the live picture to the page itself, and back.
+        let active = layout.view == .page ? shell.store.activeID : nil
+        let grows =
+            spring != nil && motion.effects != .reduced && picture?.isLive == true && picture?.isHidden == false
+            && picture?.tab == active
+        if grows, let spring, let picture {
+            pages.arrange(layout, growing: picture.frameOnScreen, with: spring)
+        } else {
+            arrangePages(isLive ? .live : spring.map { .spring($0) } ?? .none)
+        }
         chat?.arrange(layout, from: old, with: spring, fades: fades, motion: motion)
+        list?.arrange(layout, from: old, trades: tradesPanel(old), with: spring, motion: motion)
+        arrangePicture(from: old, grows: pageBefore != nil && pageBefore == shell.pictured && pageBefore != active, with: spring)
+        pageBefore = active
+        arrangeShadow(from: old, with: spring)
         input.arrange(layout, with: spring, fades: fades)
         glow.isReduced = motion.effects == .reduced
         glow.arrange(layout, input: layout.input(height: shell.inputHeight), with: spring)
@@ -181,7 +284,10 @@ final class StageView: NSView, ShellStage {
         sidebar.isHidden = !layout.isSidebarShown
         tabs.isHidden = layout.tabs == .vertical && !layout.isSidebarShown
         start.isHidden = layout.view != .start
-        chat?.isHidden = layout.view == .start || (layout.view == .page && !layout.isAssistantOpen)
+        chat?.isHidden = layout.view == .start || (layout.view == .page && (!layout.isAssistantOpen || layout.isListOpen))
+        list?.isHidden = !layout.isListOpen
+        if let picture, shell.pictured == nil, !picture.isHidden, !layout.hasPanel { picture.hide() }
+        panelShadow.isHidden = !layout.isPanelFloating
         input.isHidden = layout.view == .page && !layout.isAssistantOpen
         if holder.item == nil, !isFollowingHand { pages.rest() }
         if layout.view == .page, shell.bar.rowsAtRest.isEmpty { warmUp() }
@@ -196,6 +302,28 @@ final class StageView: NSView, ShellStage {
             self?.shell.readyBar()
         }
     }
+
+    /// The chat and the list are in the same place, before and now, so one takes over from the other.
+    private func tradesPanel(_ old: ShellLayout) -> Bool {
+        old.isListOpen != layout.isListOpen && old.isAssistantOpen && layout.isAssistantOpen
+    }
+
+    private func arrangeShadow(from old: ShellLayout, with spring: LayerSpring?) {
+        guard layout.isPanelFloating || old.isPanelFloating || !panelShadow.isHidden else { return }
+        if layout.isPanelFloating {
+            if panelShadow.isHidden {
+                panelShadow.frame = old.hasPanel ? layout.assistantPanel : old.list()
+                panelShadow.isHidden = false
+            }
+            panelShadow.fade(to: 1, over: nil)
+        }
+        panelShadow.move(to: layout.hasPanel ? layout.assistantPanel : layout.list(), with: spring)
+        if !layout.isPanelFloating { panelShadow.fade(to: 0, over: spring == nil ? nil : MotionToken.dissolve) }
+    }
+
+    /// The row of the list of tasks under a point.
+    func task(at point: CGPoint) -> ChatID? { list?.task(at: point) }
+    func aim(atTask id: ChatID?) { if let rows = list?.rows, rows.aimedAt != id { rows.aimedAt = id } }
 
     // MARK: Pages
 
@@ -274,6 +402,16 @@ final class StageView: NSView, ShellStage {
             let surface = ChatSurface(shell: shell, chats: chats)
             chat = surface
             addSubview(surface, positioned: .below, relativeTo: glow)
+            let list = TaskListSurface(shell: shell, chats: chats)
+            self.list = list
+            list.frame = layout.list()
+            addSubview(list, positioned: .above, relativeTo: surface)
+            let picture = LivePicture(shell: shell)
+            self.picture = picture
+            addSubview(picture, positioned: .above, relativeTo: input)
+            let edge = SurfaceEdge(of: .panel, shell: shell)
+            panelEdge = edge
+            addSubview(edge, positioned: .above, relativeTo: picture)
             surface.frame = layout.chat()
             surface.alphaValue = 0
 
@@ -285,6 +423,10 @@ final class StageView: NSView, ShellStage {
             if spring != nil { button.fadeIn(over: MotionToken.fade) }
         } else if shell.chats == nil, let chat {
             self.chat = nil
+            picture?.hide()
+            for view in [list, picture, panelEdge] as [NSView?] { view?.removeFromSuperview() }
+            (list, picture, panelEdge) = (nil, nil, nil)
+            panelShadow.isHidden = true
             let button = assistantButton
             assistantButton = nil
             guard let spring, !chat.isHidden else {
@@ -323,6 +465,11 @@ final class StageView: NSView, ShellStage {
     func releaseFocus() { window?.makeFirstResponder(nil) }
 
     /// The list grows out of the corner that touches the input.
+    func focusTasks() {
+        list?.isHidden = false
+        list?.focus()
+    }
+
     func showPicker() {
         let frame = PickerView.frame(in: layout, shell: shell)
         let goesUp = frame.midY < layout.input(height: shell.inputHeight).midY
@@ -356,6 +503,17 @@ final class StageView: NSView, ShellStage {
 
 extension View {
     func stageEnvironment(_ motion: MotionSettings) -> some View { environment(motion).tint(Theme.accent) }
+}
+
+/// Only for a panel that lies over the page. The panel itself cuts off what is outside of it, also a shadow.
+final class PanelShadow: SurfaceView {
+    override func updateLayer() {
+        super.updateLayer()
+        layer?.shadowColor = NSColor(Theme.shadow).cgColor
+        layer?.shadowOpacity = 0.22
+        layer?.shadowRadius = 22
+        layer?.shadowOffset = CGSize(width: -4, height: 6)
+    }
 }
 
 /// Empty toolbar space moves the window, as in any Mac app.

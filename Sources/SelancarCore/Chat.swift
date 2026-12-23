@@ -362,15 +362,19 @@ public struct ChatBook: Equatable, Sendable {
     public var recent: [Chat] { chats.sorted { $0.updatedAt > $1.updatedAt } }
 
     /// Continues the chat of the tab, or starts one there.
+    /// - Parameter tab: Nil for a task that has none.
+    /// - Parameter chat: One that goes on without the tab.
     @discardableResult
-    public mutating func ask(_ question: String, sharing tabs: [String] = [], in tab: TabID, at date: Date = .now) -> ChatID {
-        if let id = owners[tab], let index = chats.firstIndex(where: { $0.id == id }) {
+    public mutating func ask(
+        _ question: String, sharing tabs: [String] = [], in tab: TabID?, of chat: ChatID? = nil, at date: Date = .now
+    ) -> ChatID {
+        if let id = chat ?? tab.flatMap({ owners[$0] }), let index = chats.firstIndex(where: { $0.id == id }) {
             chats[index].ask(question, sharing: tabs, at: date)
             return id
         }
         let chat = Chat(question: question, sharing: tabs, at: date)
         chats.append(chat)
-        owners[tab] = chat.id
+        if let tab { owners[tab] = chat.id }
         return chat.id
     }
 

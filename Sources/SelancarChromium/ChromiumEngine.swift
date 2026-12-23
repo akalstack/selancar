@@ -239,8 +239,10 @@ extension ChromiumEngine {
 
     /// Runs the whole app on Chromium's main loop and returns its exit code. `ready` comes once, when
     /// pages can be opened. Nothing may touch `NSApplication.shared` before: Chromium needs its own.
-    /// - Parameter folder: For the profile, unless the app was started with --user-data-dir.
-    public static func run(folder: URL, ready: @escaping (ChromiumEngine) -> Void) -> Int32 {
+    /// - Parameters:
+    ///   - folder: For the profile, unless the app was started with --user-data-dir.
+    ///   - isTest: Its data is made up or thrown away, so it never touches the Keychain.
+    public static func run(folder: URL, isTest: Bool, ready: @escaping (ChromiumEngine) -> Void) -> Int32 {
         guard let library, let handle = dlopen(library, RTLD_NOW | RTLD_LOCAL | RTLD_FIRST),
             let main = dlsym(handle, "SelancarMain"), let table = dlsym(handle, "SelancarGetEngine")
         else {
@@ -253,9 +255,9 @@ extension ChromiumEngine {
         let session = Session(
             table: unsafeBitCast(table, to: (@convention(c) () -> UnsafePointer<SelancarEngine>?).self), ready: ready)
         var client = session.client()
-        // The keychain asks again after every build that is only signed for this Mac. Stage 3 signs properly
-        // and must remove this: until then saved passwords and cookies are not protected by the keychain.
-        var added = ["--use-mock-keychain"]
+        // Cookies and passwords are locked with a key in the Keychain. macOS gives it only to an app with our signature,
+        // so it asks in one that is signed for this Mac only.
+        var added = isTest ? ["--use-mock-keychain"] : []
         if !CommandLine.arguments.contains(where: { $0.hasPrefix("--user-data-dir") }) {
             added.append("--user-data-dir=\(folder.path(percentEncoded: false))")
         }

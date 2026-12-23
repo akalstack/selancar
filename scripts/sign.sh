@@ -3,6 +3,9 @@
 #   scripts/sign.sh build/Selancar.app
 # Without SELANCAR_SIGN_IDENTITY it is only signed for this Mac.
 #
+# scripts/with-signature.sh sets that and SELANCAR_SIGN_KEYCHAIN, where the certificate is.
+# SELANCAR_SIGN_TIME=none leaves out Apple's time stamp, for builds that stay on this Mac.
+#
 # It finds nested apps, frameworks and programs by itself, so Chromium's framework and helper apps need nothing new here.
 # A part that needs special rights gets them from Resources/Entitlements/<its name>.entitlements.
 set -eu
@@ -16,7 +19,8 @@ sign() {
   set -- "$1" --force --sign "$identity"
   # Notarization asks for the hardened runtime and a time. Neither works without a real identity.
   if [ "$identity" != - ]; then
-    set -- "$@" --options runtime --timestamp
+    set -- "$@" --options runtime "--timestamp${SELANCAR_SIGN_TIME:+=$SELANCAR_SIGN_TIME}"
+    if [ -n "${SELANCAR_SIGN_KEYCHAIN:-}" ]; then set -- "$@" --keychain "$SELANCAR_SIGN_KEYCHAIN"; fi
     if [ -f "$rights" ]; then set -- "$@" --entitlements "$rights"; fi
   fi
   part="$1"; shift

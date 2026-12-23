@@ -90,7 +90,7 @@ watch_space() {
 guarded() {
   check_space "$CONTINUE_ABOVE"
   # Its own process group, so that pausing and stopping reach every compiler it started.
-  /usr/bin/perl -e 'setpgrp(0, 0); exec @ARGV or die' caffeinate -i nice -n 15 "$@" &
+  /usr/bin/perl -e 'setpgrp(0, 0); exec @ARGV or die' caffeinate -i nice -n 15 taskpolicy -c utility "$@" &
   job=$!
   # Its own process group too, so that it outlives a stop of the script and can end the compilers.
   set -m; watch_space $job & watcher=$!; set +m

@@ -41,6 +41,30 @@ enum Rehearsal {
         return others.first { $0.sheetParent != nil } ?? others.first
     }
 
+    @discardableResult
+    private static func pretend(_ kind: String, _ index: Int, _ shell: ShellModel) -> ChatID {
+        let titles = [
+            "Compare the three boards", "Find a train to the coast", "Book a table for four", "Tide times for Saturday",
+            "Collect prices for wax", "Summarize the forecast", "What is a point break?", "Plan three days by the sea",
+        ]
+        let words = [
+            "Reading 3 pages", "Comparing times", "Waits for your answer", "Reading the forecast", "Reading Board shapes",
+        ]
+        let date = Date.now.addingTimeInterval(Double(index) * -4000)
+        var chat = Chat(question: titles[index % titles.count], at: date)
+        switch kind {
+        case "working": chat.apply(.status(words[index % words.count]), at: date)
+        case "asks":
+            chat.request(ChatRequest(.question, "Which time suits you?", options: ["19:00", "20:30"]), at: date)
+        default:
+            chat.apply(.text("The answer to this one."), at: date)
+            chat.finish(at: date)
+        }
+        shell.chats?.put(chat)
+        if kind == "news" { shell.chats?.models[chat.id]?.setNews(true) }
+        return chat.id
+    }
+
     private static func play(_ name: String, _ value: String, _ shell: ShellModel, _ window: BrowserWindow) async {
         let numbers = value.split(separator: ",").compactMap { Double($0) }
         switch name {
@@ -130,6 +154,28 @@ enum Rehearsal {
         case "turn": if let chat = shell.chat { shell.chats?.core?.turnDone(value == "done", for: chat.id) }
         case "remember": _ = await shell.center?.memory.add(value)
         case "notes": await shell.center?.memory.setNotes(NotesFolder(path: value, maySave: true))
+        // Chats that are only made up: "chats:working,working,asks,news,past"
+        case "chats":
+            for (index, kind) in value.split(separator: ",").enumerated() { pretend(String(kind), index, shell) }
+        // A made-up task that is on this page: "task:http://…"
+        case "task":
+            guard let chats = shell.chats, let url = URL(string: value) else { return }
+            let id = pretend("working", 4, shell)
+            let tab = shell.store.open(url, activate: false, task: chats.task(of: id), from: .pointer)
+            chats.attach(tab, to: id)
+            chats.setPlace(tab, of: id)
+            shell.openChat(id, from: .pointer)
+        case "button": shell.pressAssistantButton()
+        case "openTask":
+            if let task = shell.chats?.tasks.first(where: { $0.title == value }) { shell.openChat(task.id, from: .pointer) }
+        // Over a row of the list of tasks, counted from its top.
+        case "hoverTask":
+            let frames = window.stage.list?.rows.frames.sorted { $0.value.minY < $1.value.minY } ?? []
+            if let n = Int(value), frames.indices.contains(n - 1) { shell.hoveredTask = frames[n - 1].key }
+        case "picture": _ = window.stage.picture?.accessibilityPerformPress()
+        case "growPicture": if let tab = window.stage.picture?.tab { shell.showPage(ofTask: tab, from: .pointer) }
+        case "myPage": shell.showOwnPage(from: .pointer)
+        case "panel": shell.finishPanel(at: CGFloat(Double(value) ?? 348))
         case "watch": if let chat = shell.chat { shell.chats?.watch(chat.id) }
         case "used": if let id = shell.store.tabs.activeID { shell.chats?.personUsed(id) }
         case "fold": if let id = shell.store.tabs.groups.first?.id { shell.toggleFold(id, from: .pointer) }

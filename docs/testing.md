@@ -42,6 +42,8 @@ The groups of `scripts/testing/map.ini` are files, so a new test file or a new f
 
 **One screen.** Window tests, measurements and the engine check take a lock that all checkouts on the Mac share. Another one waits up to 20 minutes and says for whom (`SELANCAR_TEST_WAIT` in seconds). macOS gives the lock back when a process is gone, also after a crash.
 
+**You go first.** Builds and tests run at a lower priority than the apps you use, and take half the jobs while another checkout builds (`scripts/gently.sh`). `make bench`, `idle`, `memory` and the app of `make dev` do not.
+
 **Nothing hangs.** A window test ends after two minutes. Any other is ended, with all it started, when nothing was heard of it for three minutes.
 
 **Nothing stays.** Each run has a temporary folder of its own for files, settings and chats, which is removed at the end. What a killed run left is removed by the next one. The pretend AI and the pages take a free port, and end with the test.
@@ -124,7 +126,7 @@ init() {
 
 ```rust
 let days = Days::new("2026-12-01T08:00").await;
-days.add(When::Daily { minute: 9 * 60 }).await;
+days.add(daily(9 * 60)).await;
 days.at("2026-12-01T09:00").await;
 ```
 

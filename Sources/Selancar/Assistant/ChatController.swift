@@ -29,11 +29,13 @@ final class ChatModel: Identifiable {
     var connectors: [String] = []
     /// The person took over.
     private(set) var isPaused = false
-    /// Tabs AI opened for this chat that are still there.
-    var openedTabs: [TabID] = []
+    /// It ended, and nobody has looked at it since.
+    private(set) var hasNews = false
+    private(set) var updatedAt = Date.now
     /// Messages that go out when AI is done.
     private(set) var waiting: [String] = []
 
+    func setNews(_ hasNews: Bool) { if self.hasNews != hasNews { self.hasNews = hasNews } }
     func setPaused(_ isPaused: Bool) { if self.isPaused != isPaused { self.isPaused = isPaused } }
 
     /// The answer that is appearing.
@@ -56,6 +58,9 @@ final class ChatModel: Identifiable {
         if liveSteps != live { liveSteps = live }
         if startedAt != chat.startedAt { startedAt = chat.startedAt }
         if isRunning != chat.isRunning { isRunning = chat.isRunning }
+        // The list sorts by it once the work is over.
+        if !chat.isRunning, updatedAt != chat.updatedAt { updatedAt = chat.updatedAt }
+        if chat.isRunning, hasNews { hasNews = false }
         if waiting != chat.waiting { waiting = chat.waiting }
         let needsAnswer = chat.openRequest != nil
         if self.needsAnswer != needsAnswer { self.needsAnswer = needsAnswer }
@@ -137,6 +142,10 @@ final class ChatController {
     @ObservationIgnored unowned let host: ProfileAI
     /// The real AI. Without it the demo answers, in development and tests.
     @ObservationIgnored private(set) var core: CoreChats?
+    /// Where AI is in each running chat, when that is a page.
+    private(set) var places: [ChatID: TabID] = [:]
+    /// How the person dragged running tasks.
+    var taskOrder: [ChatID] = []
     /// The chat whose work the view follows.
     var watchedID: ChatID?
     /// Rewritten text can go back to where it was selected.
@@ -192,6 +201,26 @@ final class ChatController {
         takeOverOwners()
     }
 
+    /// The tab begins something new. What it had goes on without it, and stands in the list of tasks.
+    func release(_ tab: TabID) {
+        guard book.chatID(of: tab) != nil else { return }
+        book.detach(tab)
+        takeOverOwners()
+    }
+
+    func setPlace(_ tab: TabID?, of id: ChatID) { if places[id] != tab { places[id] = tab } }
+
+    /// Every task and chat of the person. A run of a routine is among them while it works.
+    var tasks: [TaskItem] {
+        let runs = models.values.filter { $0.isRunning && !recentIDs.contains($0.id) }.sorted { $0.startedAt < $1.startedAt }
+        return (runs + recentIDs.compactMap { models[$0] }).map { chat in
+            let state: TaskItem.State =
+                chat.needsAnswer
+                ? .needsAnswer : chat.isPaused ? .paused : chat.isRunning ? .working : chat.hasNews ? .news : .past
+            return TaskItem(id: chat.id, title: chat.title, state: state, updatedAt: chat.updatedAt)
+        }
+    }
+
     /// Chats of routines. Their runs stand on the Routines page, not among the person's own chats.
     @ObservationIgnored private var ofRoutines: Set<ChatID> = []
 
@@ -215,6 +244,61 @@ final class ChatController {
     /// Tabs came or went in one of the windows.
     func tabsChanged() { takeOverOwners() }
 
+    // MARK: Tabs of tasks
+
+    /// What a tab says that it belongs to: the name the chat has on the disk.
+    func task(of chat: ChatID) -> String { core?.core(chat) ?? chat.rawValue }
+    func chat(ofTask task: String) -> ChatID? {
+        if let core { return core.app(task) }
+        let id = ChatID(task)
+        return models[id] == nil ? nil : id
+    }
+
+    /// Tabs AI opened for this chat that nobody took over, in their order.
+    func openedTabs(of chat: ChatID) -> [TabID] {
+        let task = task(of: chat)
+        return host.shells.flatMap { $0.store.tabs.tabs(ofTask: task) }
+    }
+
+    /// After a start, tabs of tasks find their chats again. Without its chat nothing would list a tab, so it becomes the
+    /// person's.
+    func takeTabs(in shell: ShellModel) {
+        guard core?.hasLoaded != false, !shell.store.tabs.aside.isEmpty else { return }
+        for tab in shell.store.tabs.aside {
+            if let id = tab.task.flatMap(chat(ofTask:)), owners[tab.id] == nil { book.attach(tab.id, to: id) }
+        }
+        keepLost(in: shell) { self.chat(ofTask: $0) == nil }
+        takeOverOwners()
+    }
+
+    /// AI chat goes away, and its lists with it. No tab gets lost.
+    func leaveTabs(in shell: ShellModel) { keepLost(in: shell) { _ in true } }
+
+    private func keepLost(in shell: ShellModel, _ isLost: (String) -> Bool) {
+        guard shell.store.tabs.aside.contains(where: { $0.task.map(isLost) ?? true }) else { return }
+        shell.store.arrange { list in
+            list.keepAll(where: isLost) { task in self.chat(ofTask: task).map(self.shortName) ?? "From AI" }
+        }
+    }
+
+    /// The person has it from now on. Its chat stays with it.
+    func keepTabs(_ tabs: [TabID], from origin: ActionOrigin) {
+        for shell in host.visible {
+            let mine = tabs.filter { shell.store.tabs[$0]?.task != nil }
+            guard !mine.isEmpty else { continue }
+            shell.store.arrange(from: origin) { $0.keep(mine) }
+            shell.settlePanel()
+        }
+    }
+
+    /// The groups AI made of tabs have little room for a name.
+    func shortName(of id: ChatID) -> String {
+        let title = models[id]?.title ?? "AI"
+        guard title.count > 24 else { return title }
+        let words = title.prefix(24).split(separator: " ")
+        return words.dropLast(words.count > 1 ? 1 : 0).joined(separator: " ")
+    }
+
     // MARK: What was typed and not sent
 
     private struct Left {
@@ -225,8 +309,12 @@ final class ChatController {
 
     /// Its window closes. What waits in the input comes back with the chat.
     func keepUnsent(_ model: TabModel) {
-        guard let id = owners[model.id], !model.input.text.isEmpty || !model.input.drafts.isEmpty else { return }
-        unsent[id] = Left(text: model.input.text, drafts: model.input.drafts)
+        if let id = owners[model.id] { keepUnsent(model.input, of: id) }
+    }
+
+    func keepUnsent(_ input: InputModel, of id: ChatID) {
+        guard !input.text.isEmpty || !input.drafts.isEmpty else { return }
+        unsent[id] = Left(text: input.text, drafts: input.drafts)
     }
 
     func returnUnsent(of id: ChatID, to input: InputModel) {
@@ -252,11 +340,22 @@ final class ChatController {
         }
     }
 
+    /// A task that has no tab of the person: a new one, or one that is open in the panel.
+    func ask(_ question: Question, of chat: ChatID?, from shell: ShellModel) -> ChatID {
+        if let core { return core.ask(question, in: nil, of: chat, from: shell) }
+        return ask(question.text, sharing: question.tabs.compactMap(host.tab), in: nil, of: chat, near: shell.store.activeID)
+    }
+
     /// The demo answers.
-    private func ask(_ question: String, sharing shared: [BrowserTab], in tab: TabID) {
-        if let waiting = book.chatID(of: tab), answers[waiting] != nil { return answer(question, for: waiting) }
-        if let running = book.chatID(of: tab) { end(running) }
-        let id = book.ask(question, sharing: shared.map(\.displayTitle), in: tab)
+    @discardableResult
+    private func ask(
+        _ question: String, sharing shared: [BrowserTab], in tab: TabID?, of chat: ChatID? = nil, near place: TabID? = nil
+    ) -> ChatID {
+        let known = chat ?? tab.flatMap(book.chatID(of:))
+        if let known, answers[known] != nil { answer(question, for: known); return known }
+        if let known { end(known) }
+        let id = book.ask(question, sharing: shared.map(\.displayTitle), in: tab, of: known)
+        guard let tab = tab ?? place else { return id }
         if models[id] == nil { models[id] = ChatModel(book[id]!) }
         models[id]?.isScrolledBack = false
         refresh(id)
@@ -284,8 +383,11 @@ final class ChatController {
             self.runs[id] = nil
             self.book.update(id) { $0.finish(failure: failure, at: .now) }
             self.refresh(id)
+            if !self.isLookedAt(id) { self.models[id]?.setNews(true) }
+            self.setPlace(nil, of: id)
             self.hidePointers(of: id)
         }
+        return id
     }
 
     func stop(_ id: ChatID) {
@@ -311,14 +413,21 @@ final class ChatController {
 
     func delete(_ id: ChatID) {
         stop(id)
+        let task = task(of: id)
+        for shell in host.shells { keepLost(in: shell) { $0 == task } }
         core?.delete(id)
         forget(id)
     }
 
     /// Nothing here knows it any more.
     func forget(_ id: ChatID) {
+        // Its tabs stay open.
+        let task = task(of: id)
+        for shell in host.shells { keepLost(in: shell) { $0 == task } }
         book.remove(id)
         models[id] = nil
+        places[id] = nil
+        for shell in host.visible { shell.chatIsGone(id) }
         unsent[id] = nil
         ofRoutines.remove(id)
         takeOverOwners()
@@ -331,6 +440,7 @@ final class ChatController {
         runs[id] = nil
         answers.removeValue(forKey: id)?.resume(throwing: CancellationError())
         flush(id)
+        setPlace(nil, of: id)
         hidePointers(of: id)
     }
 
@@ -369,8 +479,7 @@ final class ChatController {
 
     func isLookedAt(_ id: ChatID) -> Bool {
         host.visible.contains { shell in
-            guard let tab = shell.store.tabs.activeID, owners[tab] == id else { return false }
-            return (shell.view == .chat || shell.isAssistantOpen) && shell.isWindowVisible
+            shell.chatID == id && (shell.view == .chat || shell.isAssistantOpen) && shell.isWindowVisible
         }
     }
 
@@ -498,14 +607,17 @@ private final class TabTools: AssistantTools {
             store.load(url, in: tab)
             model.place.addPage()
             shell.didAddPage(to: tab)
+            controller.setPlace(tab, of: chat)
         } else {
             // The person's own page stays. The new one opens beside it and shares the chat.
-            let isInView = store.tabs.activeID == tab
-            let next = store.open(url, activate: false, opener: tab, from: .pointer)
+            let isInView = store.tabs.activeID == tab, isWatching = store.tabs[tab]?.task != nil
+            let next = store.open(url, activate: false, opener: tab, task: controller.task(of: chat), from: .pointer)
             store.models[next]?.isPanelOpen = true
             controller.attach(next, to: chat)
             tab = next
-            if isInView, shell.allowsSwitch { store.select(next, from: .pointer) }
+            controller.setPlace(next, of: chat)
+            // Beside a page of the person it stays behind. After that the view goes along with AI.
+            if isInView, isWatching, shell.allowsSwitch { store.select(next, from: .pointer) }
         }
         try await waitUntilLoaded()
         await keepPicture()
@@ -515,7 +627,7 @@ private final class TabTools: AssistantTools {
     func openInBackground(_ url: URL) async throws {
         try check()
         guard let store = shell?.store else { return }
-        let next = store.open(url, activate: false, opener: tab, from: .pointer)
+        let next = store.open(url, activate: false, opener: tab, task: controller.task(of: chat), from: .pointer)
         store.models[next]?.isPanelOpen = true
         controller.attach(next, to: chat)
         try await Task.sleep(for: .milliseconds(400))

@@ -27,6 +27,8 @@ public struct BrowserTab: Identifiable, Equatable, Sendable, Codable {
     var opener: TabID?
     /// What that page was, for suggesting a group.
     public internal(set) var origin: TabOrigin?
+    /// The chat AI opened it for. It is listed there and not among the person's tabs. Nil for a tab of the person.
+    public internal(set) var task: String?
 
     public var isApp: Bool { home != nil }
 }
@@ -57,6 +59,9 @@ public struct TabGroup: Identifiable, Equatable, Sendable, Codable {
 /// The tab list as it really is: pinned things, then loose tabs and groups. What belongs together cannot
 /// come apart, because it is stored together.
 struct TabTree: Equatable, Sendable, Codable {
+    /// `aside` is saved beside the tree, so a file without it is known to be from before there was one.
+    private enum CodingKeys: String, CodingKey { case pinned, items }
+
     /// One item of the list: a tab, or several in split view.
     struct Unit: Equatable, Sendable, Codable {
         var tabs: [BrowserTab]
@@ -111,8 +116,22 @@ struct TabTree: Equatable, Sendable, Codable {
 
     var pinned: [Unit] = []
     var items: [Item] = []
+    /// What AI opened for its tasks. No list shows it.
+    var aside: [Unit] = []
 
-    /// Every tab in the order of the list, with its section and group written on it.
+    /// The tabs of tasks, in the order they were opened.
+    var flatAside: [BrowserTab] {
+        aside.flatMap(\.tabs).map {
+            var tab = $0
+            tab.isPinned = false
+            tab.groupID = nil
+            tab.home = nil
+            tab.isEarlier = false
+            return tab
+        }
+    }
+
+    /// Every tab of the person in the order of the list, with its section and group written on it.
     var flat: [BrowserTab] {
         var result: [BrowserTab] = []
         func add(_ units: [Unit], isPinned: Bool, group: TabGroup.ID?) {
@@ -121,6 +140,7 @@ struct TabTree: Equatable, Sendable, Codable {
                 tab.groupID = group
                 if !isPinned { tab.home = nil }
                 if isPinned { tab.isEarlier = false }
+                tab.task = nil
                 result.append(tab)
             }
         }
@@ -133,11 +153,13 @@ struct TabTree: Equatable, Sendable, Codable {
 
     func unit(of id: TabID) -> Unit? {
         pinned.first { $0.ids.contains(id) } ?? items.lazy.flatMap(\.units).first { $0.ids.contains(id) }
+            ?? aside.first { $0.ids.contains(id) }
     }
 
     /// Changes every unit in place. Nil takes it out.
     mutating func mapUnits(_ body: (Unit) -> Unit?) {
         pinned = pinned.compactMap(body)
+        aside = aside.compactMap(body)
         items = items.compactMap { item in
             switch item {
             case .unit(let unit): body(unit).map(Item.unit)
