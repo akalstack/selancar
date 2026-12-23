@@ -124,7 +124,7 @@ init() {
 
 ```rust
 let days = Days::new("2026-12-01T08:00").await;
-days.add(When::Daily { minute: 9 * 60 }).await;
+days.add(daily(9 * 60)).await;
 days.at("2026-12-01T09:00").await;
 ```
 
