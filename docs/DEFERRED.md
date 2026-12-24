@@ -58,7 +58,7 @@ Can go on without the owner, in a later part of Stage 1:
 
 ## Stage 2
 - [ ] Confirm that each AI provider's terms allow using its installed app and login this way. What they say is in [ai-core.md](ai-core.md#what-the-providers-terms-say). Codex and OpenCode look allowed. **Claude Code is unclear**: ask Anthropic before a public release. Meanwhile it is built in and works
-- [ ] **Grok Build, Antigravity and Muse**, wanted since 2026-12-24: sign in to each once and try a real task. Muse Code and Grok Build (`grok`) are not installed on this Mac. Ask Meta whether a Muse plan may be used through Selancar. Google's terms allow it for Antigravity, and those of Grok Build, still on Cursor's page, say nothing about it
+- [ ] **Grok Build, Antigravity and Muse**, wanted since 2026-12-24: sign in to each once and try a real task. Muse Code and Grok Build (`grok`) are not installed on this Mac. Muse Code itself is used, and Meta's login is for Muse Code only, so ask Meta whether a plan may be used through Selancar. Google's terms allow it for Antigravity, and those of Grok Build, still on Cursor's page, say nothing about it
 - [ ] A real task with Codex. The plan's limit is used up until 2027-01-05. It passed with a pretend model
 - [ ] A real task with OpenCode. Its free models were at their limit or did not answer. It passed with a pretend model
 - [ ] A real task with a local model. Ollama is installed but has no model, and none was to be downloaded. LM Studio is not installed. Both passed against a pretend server
