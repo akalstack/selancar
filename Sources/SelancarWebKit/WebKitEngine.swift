@@ -103,7 +103,7 @@ public final class WebKitEngine: BrowserEngine {
     public static func removeProfile(_ id: UUID) async { try? await WKWebsiteDataStore.remove(forIdentifier: id) }
 }
 
-final class WebKitPage: NSObject, PageEngine {
+final class WebKitPage: NSObject, ReaderPage {
     let webView: PageWebView
     private var observations: [NSKeyValueObservation] = []
     private var faviconTask: Task<Void, Never>?
@@ -175,6 +175,11 @@ final class WebKitPage: NSObject, PageEngine {
         } else {
             webView.load(URLRequest(url: url))
         }
+    }
+
+    func show(html: String, as url: URL) {
+        begin(url)
+        webView.loadHTMLString(html, baseURL: url)
     }
 
     /// WebKit has no public way that also holds for sounds a script makes. This is the one Safari uses. Without it the page is

@@ -562,6 +562,22 @@ enum Rehearsal {
                     print("  floating", window.className, window.frame, window.title)
                 }
             }
+        // "reader" opens or leaves it, "reader:panel", "reader:paper", "reader:always", "reader:next", "reader:say"
+        case "reader":
+            switch value {
+            case "": shell.perform(.readerView, from: .keyboard)
+            case "panel": shell.toggleReaderPanel()
+            case "paper": shell.readerLook.colors = .paper
+            case "always": shell.setAlwaysReadsHere(true)
+            default:
+                guard let page = shell.store.activePage, let actions = page.engine as? any PageActions else { return }
+                let script =
+                    value == "next"
+                    ? "document.querySelector('footer a')?.click(); return ''"
+                    : "return [document.URL, scrollY, document.querySelectorAll('main p').length, getComputedStyle(document.documentElement).backgroundColor, [...document.images].map(i => i.naturalWidth), document.body.dataset.ran ?? 'no script'].join(' ')"
+                let said = try? await actions.run(script, [:])
+                print("  reader", shell.isReading, "can", shell.canRead, "back", shell.canGoBack, said ?? "")
+            }
         case "print":
             print(
                 "view \(shell.view), tabs \(shell.store.tabs.tabs.count), panel \(shell.isAssistantOpen), list \(shell.isListOpen), focus",

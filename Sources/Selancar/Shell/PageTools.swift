@@ -13,7 +13,7 @@ struct PageTools: View {
         let asked = shell.passwordQuestion?.question
         let height = max(0, layout.page.height - 24)
         let heights = [
-            hasFind ? findHeight : nil, question.map(QuestionCard.height),
+            hasFind ? findHeight : nil, shell.showsReaderPanel ? ReaderCard.height : nil, question.map(QuestionCard.height),
             shell.shareQuestion.map { _ in ShareCard.height },
             shell.playbackOfferInView.map(PlaybackCard.height), asked.map(PasswordCard.height),
             shell.applePairing.map(AppleCodeCard.height),
@@ -33,6 +33,9 @@ struct PageTools: View {
             VStack(spacing: 8) {
                 if shell.find.isOpen, shell.view == .page {
                     FindBar(shell: shell).frame(height: Self.findHeight).transition(enters)
+                }
+                if shell.showsReaderPanel {
+                    ReaderCard(shell: shell).frame(height: ReaderCard.height).transition(enters)
                 }
                 if let question = shell.question {
                     QuestionCard(shell: shell, question: question).frame(height: QuestionCard.height(question)).id(question.id)

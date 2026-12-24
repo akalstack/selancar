@@ -42,6 +42,12 @@ enum Preferences {
 }
 
 extension Preferences {
+    /// How articles look in the reader view.
+    static var reader: ReaderLook {
+        get { store.data(forKey: "reader").flatMap { try? JSONDecoder().decode(ReaderLook.self, from: $0) } ?? ReaderLook() }
+        set { store.set(try? JSONEncoder().encode(newValue), forKey: "reader") }
+    }
+
     static var startChoice: StartChoice {
         get { store.string(forKey: "start").flatMap(StartChoice.init) ?? .lastTabs }
         set { store.set(newValue.rawValue, forKey: "start") }

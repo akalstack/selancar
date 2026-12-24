@@ -49,6 +49,7 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
 
   void Focus();
   void Load(const GURL& url);
+  void Show(const std::string& html, const GURL& url);
   void GoBack();
   void GoForward();
   void Reload();

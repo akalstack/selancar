@@ -50,12 +50,31 @@ final class PageModel {
     /// What stands behind the suggestions, when they come from Apple Passwords.
     @ObservationIgnored var appleOffer: AppleOffer?
 
-    init(engine: any PageEngine) {
+    /// The page this one shows the article of. It waits, as it was, until the reader is left.
+    @ObservationIgnored let origin: PageModel?
+    /// Whether the page is an article. Nil while nobody has looked.
+    var isArticle: Bool?
+    /// The address the person closed the reader on. It does not open there again by itself.
+    @ObservationIgnored var closedReaderOn: URL?
+    /// The address where somebody looked for an article.
+    @ObservationIgnored var lookedAt: URL?
+    @ObservationIgnored var isOpeningReader = false
+    /// The page itself, for whatever is about where the tab is: its history, its state, its memory.
+    var itself: PageModel { origin ?? self }
+
+    init(engine: any PageEngine, origin: PageModel? = nil) {
         self.engine = engine
+        self.origin = origin
         refresh()
     }
 
     func refresh() {
+        // The reader is no other place. It has the name, the icon and the address of its page.
+        if let origin {
+            (url, title, favicon) = (origin.url, origin.title, origin.favicon)
+            (canGoBack, progress) = (true, 1)
+            return
+        }
         let state = engine.state
         if url != state.url { url = state.url }
         if title != state.title { title = state.title }
@@ -326,7 +345,7 @@ final class BrowserStore {
     }
 
     /// The active tab, and the ones beside it in a split view.
-    private func isInView(_ id: TabID) -> Bool {
+    func isInView(_ id: TabID) -> Bool {
         guard let active = tabs.activeID else { return false }
         return id == active || tabs.split(of: active)?.panes.contains(id) == true
     }
@@ -338,6 +357,7 @@ final class BrowserStore {
             recentIDs.removeAll { $0 == id || tabs[$0] == nil }
             recentIDs.insert(id, at: 0)
         }
+        for (id, model) in models where isInView(id) { if let page = model.page, page.origin == nil { lookForArticle(id, page) } }
         viewChanged()
     }
 
@@ -396,6 +416,7 @@ final class BrowserStore {
     /// - Parameter prepare: Runs before the page loads.
     func load(_ url: URL, in id: TabID, fresh: Bool = false, prepare: (any PageEngine) -> Void = { _ in }) {
         guard let model = models[id] else { return }
+        closeReader(id)
         if fresh { removePage(of: id) }
         if model.page == nil {
             put(makePage(for: url, isProtected: space.playback?.isProtected(url) == true), in: model)
@@ -499,6 +520,7 @@ final class BrowserStore {
     func goForward(_ page: PageModel) { step(page, isBack: false) }
 
     private func step(_ page: PageModel, isBack: Bool) {
+        if page.origin != nil, let id = id(of: page.engine) { return closeReader(id, byHand: true) }
         if isBack ? page.engine.state.canGoBack : page.engine.state.canGoForward {
             return isBack ? page.engine.goBack() : page.engine.goForward()
         }
@@ -580,9 +602,26 @@ final class BrowserStore {
         if let window { engine.detach(from: window) }
     }
 
+    // MARK: Reader view
+
+    /// Puts the reader in the place of its page, or the page back in its own. Nothing is loaded for that.
+    func change(_ model: TabModel, to page: PageModel, ends old: (any PageEngine)? = nil) {
+        page.engine.delegate = self
+        page.engine.linkCatcher = linkCatcher
+        model.page = page
+        page.refresh()
+        if let old {
+            old.delegate = nil
+            old.close()
+        }
+        tellEngine()
+        if isInView(model.id) { didChangeView() }
+    }
+
     private func end(_ page: PageModel) {
         page.engine.delegate = nil
         page.engine.close()
+        if let origin = page.origin { end(origin) }
     }
 
     private func add(
@@ -882,6 +921,7 @@ final class BrowserStore {
     func sleep(_ ids: [TabID]) async -> (count: Int, memory: Int) {
         var count = 0, memory = 0
         for id in ids where mayRest(id) {
+            closeReader(id)
             guard let page = models[id]?.page else { continue }
             let activity = await page.engine.activity()
             guard !activity.isBusy else { continue }
@@ -954,7 +994,8 @@ final class BrowserStore {
 
     /// So a crash does not lose where someone was.
     func rememberState(of id: TabID) {
-        guard !space.isPrivate, let page = models[id]?.page, page.failure == nil, let state = page.engine.savedState() else {
+        guard !space.isPrivate, let page = models[id]?.page?.itself, page.failure == nil, let state = page.engine.savedState()
+        else {
             return
         }
         Task { await space.archive.keep(state: state, of: id) }
@@ -964,7 +1005,7 @@ final class BrowserStore {
     func rememberAllStates() async {
         guard !space.isPrivate else { return }
         for (id, model) in models {
-            if let state = model.page?.engine.savedState() { await space.archive.keep(state: state, of: id) }
+            if let state = model.page?.itself.engine.savedState() { await space.archive.keep(state: state, of: id) }
         }
     }
 
@@ -994,6 +1035,10 @@ final class BrowserStore {
         self.changed = []
         for id in changed {
             guard let model = models[id], let page = model.page else { continue }
+            if page.origin != nil {
+                readerChanged(id, page)
+                continue
+            }
             let hadFailed = page.trouble != nil, wasHanging = page.isHanging
             page.refresh()
             if wasHanging != page.isHanging { didHang() }
@@ -1010,6 +1055,7 @@ final class BrowserStore {
                 tabs.update(id, url: page.url, title: page.title)
             }
             if hadFailed != (page.trouble != nil), isInView(id) { didChangeView() }
+            lookForArticle(id, page)
         }
     }
 
@@ -1072,7 +1118,14 @@ extension BrowserStore: PageEngineDelegate {
     }
 
     func page(_ page: any PageEngine, takesElsewhere url: URL) -> Bool {
-        guard let id = id(of: page), !needsPage(id) else { return false }
+        guard let id = id(of: page) else { return false }
+        // The next page of an article, or any other link in it, is for the page itself, with its history.
+        if models[id]?.page?.origin != nil {
+            closeReader(id)
+            models[id]?.page?.engine.load(url)
+            return true
+        }
+        guard !needsPage(id) else { return false }
         if takesElsewhere(id, url) { return true }
         // A link to another site leaves protected playback, in the same tab.
         guard space.playback != nil, let player = models[id]?.page?.player,

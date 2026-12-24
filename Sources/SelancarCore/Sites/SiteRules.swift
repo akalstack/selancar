@@ -81,6 +81,8 @@ public struct SiteRules: Equatable, Sendable, Codable {
     public private(set) var awake: [String] = []
     /// By the site as in `permissions`. Nil in older files.
     private var chosenDevices: [String: [SiteDevice.Kind: SiteDevice]]?
+    /// Hosts whose articles always open in the reader view. Nil in older files.
+    private var readerSites: [String]?
     /// An engine that remembers the zoom itself has taken over what is listed here. The list stays as it was, for the
     /// engine that does not. Nil is no: older files do not have it.
     private var isZoomTaken: Bool?
@@ -180,6 +182,14 @@ public struct SiteRules: Equatable, Sendable, Codable {
         let site = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
         if !awake.contains(site) { awake = (awake + [site]).sorted() }
         return true
+    }
+
+    public var alwaysRead: [String] { readerSites ?? [] }
+    public func alwaysReads(_ url: URL?) -> Bool { (url?.host()?.lowercased()).map(alwaysRead.contains) ?? false }
+    public mutating func setAlwaysReads(_ reads: Bool, _ url: URL) {
+        guard let host = url.host()?.lowercased() else { return }
+        let others = alwaysRead.filter { $0 != host }
+        readerSites = reads ? (others + [host]).sorted() : others
     }
 
     public mutating func allowSleep(_ site: String) { awake.removeAll { $0 == site } }

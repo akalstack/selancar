@@ -586,6 +586,9 @@ final class BrowserHands {
         return Outcome(tab: try await tabFacts(tab), note: notes.isEmpty ? nil : notes)
     }
 
+    /// AI may read in the reader view. What it does, it does on the page itself.
+    private func leaveReader(_ tab: TabID) { host.shell(of: tab)?.store.closeReader(tab) }
+
     /// The site the person allowed is not the one that is there now.
     func compare(_ expected: Facts, _ url: String) throws {
         guard let old = expected.tab.flatMap({ URL(string: $0.url) }) else { return }
@@ -692,6 +695,7 @@ final class BrowserHands {
             tab = given
             let now = try await tabFacts(given)
             guard now.url == expected.tab?.url else { throw BrowserError.PageChanged }
+            leaveReader(given)
             let page = try page(given)
             watch(given, page, for: chat).allowed = [url]
             page.load(url)
@@ -766,6 +770,7 @@ final class BrowserHands {
     private var news: [TabID: TabID] = [:]
 
     private func goBack(_ tab: TabID, _ expected: Facts, _ chat: String) async throws -> Outcome {
+        leaveReader(tab)
         let (page, watch) = try await enter(tab, chat)
         guard let back = page.previousURL, back.absoluteString == expected.targetUrl else { throw BrowserError.PageChanged }
         watch.allowed = [back]
@@ -795,6 +800,7 @@ final class BrowserHands {
         _ chat: String
     ) async throws -> Outcome {
         try check(chat)
+        leaveReader(tab)
         let page = try page(tab)
         let watch = watch(tab, page, for: chat)
         watch.allowed = expected.elements.flatMap { [$0.href, $0.form?.actionUrl] }.compactMap { $0 }.compactMap(

@@ -184,6 +184,8 @@ const SelancarEngine kTable = {
     .page_focus = [](SelancarPageID id) { WithPage(id, [](Page& page) { page.Focus(); }); },
     .page_load = [](SelancarPageID id,
                     const char* url) { WithPage(id, [&](Page& page) { page.Load(GURL(url)); }); },
+    .page_show = [](SelancarPageID id, const char* html,
+                    const char* url) { WithPage(id, [&](Page& page) { page.Show(html, GURL(url)); }); },
     .page_back = [](SelancarPageID id) { WithPage(id, [](Page& page) { page.GoBack(); }); },
     .page_forward = [](SelancarPageID id) { WithPage(id, [](Page& page) { page.GoForward(); }); },
     .page_reload = [](SelancarPageID id) { WithPage(id, [](Page& page) { page.Reload(); }); },

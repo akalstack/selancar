@@ -440,6 +440,9 @@ typedef struct SelancarEngine {
   void* (*page_view)(SelancarPageID page);
   void (*page_focus)(SelancarPageID page);
   void (*page_load)(SelancarPageID page, const char* url);
+  // Shows this document of the interface, as the page at `url`: relative addresses, cookies of pictures and what the page
+  // believes to be its address are from there. At most 1 MB.
+  void (*page_show)(SelancarPageID page, const char* html, const char* url);
   void (*page_back)(SelancarPageID page);
   void (*page_forward)(SelancarPageID page);
   void (*page_reload)(SelancarPageID page);

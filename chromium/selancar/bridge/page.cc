@@ -7,6 +7,7 @@
 #include <optional>
 #include <utility>
 
+#include "base/base64.h"
 #include "base/functional/bind.h"
 #include "base/no_destructor.h"
 #include "base/json/json_writer.h"
@@ -115,6 +116,16 @@ void Page::Load(const GURL& url) {
   content::NavigationController::LoadURLParams params(url);
   params.transition_type =
       ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED | ui::PAGE_TRANSITION_FROM_ADDRESS_BAR);
+  contents()->GetController().LoadURLWithParams(params);
+}
+
+void Page::Show(const std::string& html, const GURL& url) {
+  content::NavigationController::LoadURLParams params(
+      GURL(base::StrCat({"data:text/html;charset=utf-8;base64,", base::Base64Encode(html)})));
+  params.load_type = content::NavigationController::LOAD_TYPE_DATA;
+  params.base_url_for_data_url = url;
+  params.virtual_url_for_data_url = url;
+  params.transition_type = ui::PAGE_TRANSITION_AUTO_TOPLEVEL;
   contents()->GetController().LoadURLWithParams(params);
 }
 

@@ -177,6 +177,7 @@ final class StageView: NSView, ShellStage {
         arrange(nil)
         observeTasks()
         shell.space.look.changed.listen(self) { [unowned self] in
+            shell.store.restyleReaders()
             glow.isPlain = isGlowOff
         }
     }

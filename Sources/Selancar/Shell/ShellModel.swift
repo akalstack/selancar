@@ -144,6 +144,8 @@ final class ShellModel {
     var keptTabWidth: CGFloat?
     var notice: Notice?
     @ObservationIgnored var notices = 0
+    var isReaderPanelOpen = false
+    var readerChoice = Preferences.reader
     /// A tab or a page is held. Escape puts it back.
     @ObservationIgnored var cancelHold: (() -> Void)?
     /// Pages that come into view next glide to their places instead of being there at once.
@@ -1070,6 +1072,7 @@ final class ShellModel {
         case .skillFromChat: canMakeSkillOfChat
         case .showGallery: false
         case .showPlayer: !media.rows.isEmpty
+        case .readerView: canRead
         case .explainSelection, .rewriteSelection: canUseSelection
         case .closeOtherTabs: !otherTabs.isEmpty
         case .nextTab, .previousTab: store.tabs.tabs.count > 1
@@ -1222,6 +1225,7 @@ final class ShellModel {
         case .skillFromChat: makeSkillOfChat()
         case .showGallery: openGallery()
         case .showPlayer: media.focus()
+        case .readerView: toggleReader()
         }
     }
 

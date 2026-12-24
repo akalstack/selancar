@@ -3,7 +3,7 @@ import CSelancarBridge
 import SelancarEngine
 
 /// A tab in Chromium. Before its first address, and after it closed, there is only an empty view.
-final class ChromiumPage: PageEngine {
+final class ChromiumPage: ReaderPage {
     let view: NSView
     private(set) var state = PageState()
     weak var delegate: (any PageEngineDelegate)?
@@ -21,6 +21,8 @@ final class ChromiumPage: PageEngine {
 
     /// Until Chromium has made the page.
     var firstURL: String?
+    /// What it shows instead of an address, see `show`.
+    private var waiting: (html: String, url: URL)?
     /// The history it begins with, from an earlier run.
     var firstState: Data?
     private var shownZoom = 1.0
@@ -52,6 +54,8 @@ final class ChromiumPage: PageEngine {
         self.window = window
         if isInUse { control() }
         if isMuted { bridge.page_mute(id, true) }
+        if let waiting { bridge.page_show(id, waiting.html, waiting.url.absoluteString) }
+        waiting = nil
         guard let pointer = bridge.page_view(id) else { return }
         let page = Unmanaged<NSView>.fromOpaque(pointer).takeUnretainedValue()
         page.frame = view.bounds
@@ -129,6 +133,18 @@ final class ChromiumPage: PageEngine {
             engine.open(self)
         } else {
             bridge.page_load(id, url.absoluteString)
+        }
+    }
+
+    func show(html: String, as url: URL) {
+        state.url = url
+        state.failure = nil
+        if id == 0 {
+            firstURL = "about:blank"
+            waiting = (html, url)
+            engine.open(self)
+        } else {
+            bridge.page_show(id, html, url.absoluteString)
         }
     }
 

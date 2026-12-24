@@ -10,6 +10,7 @@ final class AddressBarView: SurfaceView {
     static let height = ShellLayout.addressHeight
     private let shell: ShellModel
     let button: SiteButton
+    private let reader: HostView<AnyView>
     private var isHovering = false {
         didSet {
             guard isHovering != oldValue else { return }
@@ -23,9 +24,11 @@ final class AddressBarView: SurfaceView {
     init(shell: ShellModel) {
         self.shell = shell
         button = SiteButton(shell: shell)
+        reader = .of(ReaderButtons(shell: shell).keepingPeopleSafe(), shell.motion, shell.space.look, isCalm: true)
         super.init(fill: Theme.bar, border: Theme.hairline, radius: Self.radius, clips: true)
         showsBorder = .withContrast
         addSubview(button)
+        addSubview(reader)
         // Hidden, it does not know that the pointer left. The bar in its place looks as it did.
         watch = PointerWatch(self) { [unowned self] in if $0 || !isHidden { isHovering = $0 } }
         setAccessibilityElement(true)
@@ -40,13 +43,21 @@ final class AddressBarView: SurfaceView {
     /// The icon goes where the name of the site puts it.
     private func followName() {
         withObservationTracking {
-            _ = shell.addressStart(in: bounds.width)
+            _ = (shell.addressStart(in: bounds.width), ReaderButtons.width(shell))
         } onChange: { [weak self] in
             Task { @MainActor in self?.nameChanged() }
         }
     }
 
+    private func placeReader(in width: CGFloat) {
+        let wide = ReaderButtons.width(shell)
+        // A very small bar has only room for the name.
+        reader.isHidden = wide == 0 || shell.addressStart(in: width) < wide + 4
+        reader.frame = CGRect(x: width - wide - 2, y: 0, width: wide, height: Self.height)
+    }
+
     private func nameChanged() {
+        placeReader(in: bounds.width)
         button.move(to: shell.siteButton(in: bounds.width), with: nil)
         followName()
     }
@@ -57,13 +68,15 @@ final class AddressBarView: SurfaceView {
         fade(to: layout.view == .start ? 0 : 1, over: spring == nil ? nil : MotionToken.fade)
         button.move(to: shell.siteButton(in: target.width), with: spring)
         button.isHidden = layout.view == .start
+        placeReader(in: target.width)
     }
 
     // MARK: Using it
 
     /// Everything opens the address, only the icon of the site has a use of its own.
     override func hitTest(_ point: NSPoint) -> NSView? {
-        guard super.hitTest(point) != nil, alphaValue > 0 else { return nil }
+        guard let found = super.hitTest(point), alphaValue > 0 else { return nil }
+        if shell.canRead, reader.frame.contains(convert(point, from: superview)) { return found }
         let isOnIcon = shell.currentSite != nil && button.frame.contains(convert(point, from: superview))
         return isOnIcon ? button : self
     }
