@@ -179,17 +179,17 @@ final class Passwords {
     }
 
     /// Clipboard managers leave it out, and it is gone after a while.
-    func copy(_ login: SavedLogin) async {
-        guard let password = await password(of: login) else { return }
-        let board = NSPasteboard.general
-        board.clearContents()
-        board.setString(password.value, forType: .string)
+    /// - Returns: Whether it is there now.
+    func copy(_ login: SavedLogin) async -> Bool {
+        guard let password = await password(of: login), Clipboard.take(password.value) else { return false }
+        let board = Clipboard.board
         board.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
         let count = board.changeCount
         Task {
             try? await Task.sleep(for: .seconds(60))
             if board.changeCount == count { board.clearContents() }
         }
+        return true
     }
 
     /// - Returns: What went wrong.

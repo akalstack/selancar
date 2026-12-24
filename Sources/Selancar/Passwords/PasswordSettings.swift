@@ -196,7 +196,6 @@ private struct LoginRow: View {
     let press: () -> Void
     let edit: () -> Void
     @State private var password: Secret?
-    @State private var isCopied = false
     @State private var isAsking = false
 
     private var site: String { URL(string: login.site)?.siteName ?? login.site }
@@ -231,17 +230,14 @@ private struct LoginRow: View {
                         if password != nil { return password = nil }
                         Task { password = await passwords.password(of: login) }
                     }
-                    Button(isCopied ? "Copied" : "Copy") {
-                        Task {
-                            await passwords.copy(login)
-                            isCopied = true
-                        }
+                    Copying(copy: { await passwords.copy(login) }) { isCopied, press in
+                        Button(action: press) { CopyWords(title: "Copy", isCopied: isCopied) }
                     }
                     Button("Edit…", action: edit)
                     Button("Delete…") { isAsking = true }
                 }
                 .padding(.leading, 30)
-                .onDisappear { (password, isCopied) = (nil, false) }
+                .onDisappear { password = nil }
             }
         }
         .confirmationDialog("Delete the password for \(site)?", isPresented: $isAsking) {

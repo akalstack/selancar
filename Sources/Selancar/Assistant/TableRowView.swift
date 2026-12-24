@@ -6,7 +6,7 @@ import SwiftUI
 struct ResultTableView: View {
     let table: ResultTable
     let open: (URL) -> Void
-    let copy: () -> Void
+    let copy: () -> Bool
     let save: () -> Void
     @State private var showsAll = false
     private static let shortest = 12
@@ -46,7 +46,9 @@ struct ResultTableView: View {
                         showsAll.toggle()
                     }
                 }
-                ChoiceButton(title: "Copy", isMain: false, action: copy)
+                Copying(copy: copy) { isCopied, press in
+                    ChoiceButton(title: "Copy", isMain: false, isCopied: isCopied, action: press)
+                }
                 ChoiceButton(title: "Save as CSV", isMain: false, action: save)
             }
         }

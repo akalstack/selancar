@@ -25,16 +25,19 @@ extension EnvironmentValues {
     /// It lies on a card. What can be clicked or typed in there is lighter than the card, and elsewhere a little darker than
     /// the sheet.
     @Entry var isOnCard = false
+    /// It lies on a small card over the page, which is as light as anything can be. There the ground is made of the ink.
+    @Entry var isFloating = false
 }
 
 /// Below something to click or to type in, one step away from what it lies on.
 struct QuietField: View {
     var radius: CGFloat = Theme.buttonRadius
     @Environment(\.isOnCard) private var isOnCard
+    @Environment(\.isFloating) private var isFloating
 
     var body: some View {
         let shape = Rounded(radius)
-        shape.fill(isOnCard ? Theme.highlight : Theme.field)
+        shape.fill(isFloating ? Theme.ink.opacity(0.07) : isOnCard ? Theme.highlight : Theme.field)
         if DisplayNeeds.shared.increasesContrast { shape.strokeBorder(Theme.hairline) }
     }
 }
@@ -98,6 +101,8 @@ struct IconButton: View {
     var size: CGFloat = ShellLayout.button
     var iconSize: CGFloat = 14
     var radius: CGFloat?
+    /// It just worked: a check instead of the symbol.
+    var isDone = false
     /// How far around the drawn button a click still counts.
     var reach = ShellLayout.buttonReach
     let action: () -> Void
@@ -115,7 +120,8 @@ struct IconButton: View {
         let _ = WorkCount.built("IconButton")
         let radius = radius ?? min(Theme.buttonRadius, size * 0.36)
         Button(action: action) {
-            Sign(symbol)
+            Sign(symbol).opacity(isDone ? 0 : 1)
+                .overlay { if isDone { Sign("checkmark").transition(.opacity) } }
                 .font(.system(size: iconSize, weight: iconSize < 13 ? .medium : .regular))
                 .foregroundStyle(tone)
                 .frame(width: size, height: size)

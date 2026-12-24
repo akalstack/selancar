@@ -122,7 +122,7 @@ final class LargeDiagramView: NSView {
         top.rootView = AnyView(
             LargeDiagramBar(
                 model: model, zoom: { [weak self] in self?.zoom(by: $0) }, fit: { [weak self] in self?.fit(animated: true) },
-                copy: { [weak self] in self?.copyPicture() }, save: { [weak self] in self?.save($0) },
+                copy: { [weak self] in self?.copyPicture() ?? false }, save: { [weak self] in self?.save($0) },
                 showText: { [weak self] in self?.toggleText() }, close: { [weak self] in self?.close() }
             ).stageEnvironment(motion, shell.space.look))
         bottom.rootView = AnyView(LargeDiagramFoot(model: model).stageEnvironment(motion, shell.space.look))
@@ -277,14 +277,12 @@ final class LargeDiagramView: NSView {
 
     private var painter: DiagramPainter { DiagramPainter(picture: canvas.picture, colors: liveColors) }
 
-    private func copyPicture() {
-        guard let png = painter.png(effectiveAppearance) else { return }
+    private func copyPicture() -> Bool {
+        guard let png = painter.png(effectiveAppearance) else { return false }
         let item = NSPasteboardItem()
         item.setData(png, forType: .png)
         if let pdf = painter.pdf(effectiveAppearance) { item.setData(pdf, forType: .pdf) }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.writeObjects([item])
-        shell.notify(Notice(text: "Copied"))
+        return Clipboard.take(item)
     }
 
     enum Kind: String, CaseIterable { case png = "Picture", svg = "SVG", pdf = "PDF" }
@@ -362,7 +360,7 @@ private struct LargeDiagramBar: View {
     let model: LargeDiagramModel
     let zoom: (CGFloat) -> Void
     let fit: () -> Void
-    let copy: () -> Void
+    let copy: () -> Bool
     let save: (LargeDiagramView.Kind) -> Void
     let showText: () -> Void
     let close: () -> Void
@@ -388,7 +386,7 @@ private struct LargeDiagramBar: View {
             IconButton(
                 symbol: model.showsText ? "point.3.connected.trianglepath.dotted" : "text.alignleft",
                 label: model.showsText ? "Show the diagram" : "Show its text", action: showText)
-            IconButton(symbol: "square.on.square", label: "Copy as a picture", action: copy)
+            CopyButton(label: "Copy as a picture", copy: copy)
             Menu {
                 ForEach(LargeDiagramView.Kind.allCases, id: \.self) { kind in Button("Save as \(kind.rawValue)") { save(kind) } }
             } label: {

@@ -89,12 +89,6 @@ extension ShellModel {
 
     // MARK: Tables of a chat
 
-    func copy(_ table: ResultTable) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(table.tabbed, forType: .string)
-        notify(Notice(text: "Copied"))
-    }
-
     func save(_ table: ResultTable) {
         let downloads = space.downloads
         Task {

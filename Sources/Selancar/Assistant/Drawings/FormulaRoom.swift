@@ -173,8 +173,8 @@ final class FormulaBox: AnswerBox {
     }
 
     @objc private func copyFormula() {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(source, forType: .string)
+        guard Clipboard.take(source) else { return }
+        (window as? BrowserWindow)?.shell.notify(Notice(text: "Copied"))
     }
 
     private final class Canvas: NSView {

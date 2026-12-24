@@ -600,11 +600,6 @@ final class ChatController {
         waiting.resume(returning: text)
     }
 
-    func copy(_ text: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-    }
-
     // MARK: Pictures
 
     struct StepID: Hashable {

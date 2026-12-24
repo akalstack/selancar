@@ -92,6 +92,8 @@ SF Symbols at 14 points, regular, in a quieter ink. The pointer brings the full 
 | Reached by keyboard | A ring in the accent color. A click never brings it |
 | Off | A quarter of the ink |
 
+A button that copies turns its symbol into a check for two seconds (`CopyButton`), or its words into "Copied" in the same width (`Copying` with `CopyWords`), and only when the clipboard took it.
+
 ## Movement
 
 The names are in `Motion.swift`, see [motion-check.md](motion-check.md). Going to another tab, chat or profile is instant. What opens, closes or makes room uses a spring. A change of color takes 0.12 s or less.

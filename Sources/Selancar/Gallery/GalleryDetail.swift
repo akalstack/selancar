@@ -115,8 +115,7 @@ struct GalleryDetail: View {
     }
 
     private func copy(_ text: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+        if Clipboard.take(text) { shell.notify(Notice(text: "Copied")) }
     }
 
     // MARK: Facts

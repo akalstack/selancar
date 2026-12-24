@@ -15,7 +15,6 @@ struct AIAppRow: View {
     @State private var key = ""
     @State private var isTrying = false
     @State private var problem: String?
-    @State private var hasCopied = false
     @State private var code = ""
     @State private var codeProblem: String?
     @State private var gaveCode = false
@@ -78,21 +77,21 @@ struct AIAppRow: View {
         case .install(let page):
             press("How to Install", "How to install \(provider.title)") { NSWorkspace.shared.open(page) }
         case .copy(let command):
-            press(hasCopied ? "Copied" : "Copy Command", "Copy the command \(command)") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(command, forType: .string)
-                hasCopied = true
-            }
-            .task(id: hasCopied) {
-                guard hasCopied, (try? await Task.sleep(for: .seconds(2))) != nil else { return }
-                hasCopied = false
+            Copying(copy: { Clipboard.take(command) }) { isCopied, copy in
+                press(
+                    CopyWords(title: "Copy Command", isCopied: isCopied), isCopied ? "Copied" : "Copy the command \(command)",
+                    copy)
             }
         }
     }
 
     /// With the keyboard too: Tab goes there, and Space presses it.
     private func press(_ title: String, _ label: String, _ action: @escaping () -> Void) -> some View {
-        Text(title).words(12).foregroundStyle(Theme.accent).lineLimit(1).fixedSize()
+        press(Text(title), label, action)
+    }
+
+    private func press(_ title: some View, _ label: String, _ action: @escaping () -> Void) -> some View {
+        title.words(12).foregroundStyle(Theme.accent).lineLimit(1).fixedSize()
             .padding(.horizontal, 4).frame(minHeight: 22)
             .pressable(radius: 6, reach: 1, action: action)
             .accessibilityRepresentation { Button(label, action: action) }

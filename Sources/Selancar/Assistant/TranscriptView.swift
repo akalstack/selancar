@@ -159,12 +159,10 @@ private struct WaysOn: View {
                 LogoView().frame(width: 16, height: 16).padding(.leading, 5).transition(.opacity).accessibilityHidden(true)
             }
             if isOver, let answer = turn.answer {
-                IconButton(symbol: "square.on.square", label: "Copy the answer", size: 24, iconSize: 11, reach: 0) {
-                    chats.copy(answer)
-                }
-                // The newest one shows it. Above, it waits for the pointer.
-                .animation(motion.fade) { $0.opacity(isNewest || isHovering ? 1 : 0) }
-                .transition(.opacity)
+                CopyButton(label: "Copy the answer", size: 24, iconSize: 11, reach: 0) { Clipboard.take(answer) }
+                    // The newest one shows it. Above, it waits for the pointer.
+                    .animation(motion.fade) { $0.opacity(isNewest || isHovering ? 1 : 0) }
+                    .transition(.opacity)
             }
             if isNewest, isOver, chats.replaces[chat.id] != nil, turn.entries.last?.isAnswer == true {
                 ChoiceButton(title: "Replace the text", isMain: false) { shell.replaceSelection(in: chat.id) }
@@ -242,7 +240,8 @@ private struct EntryView: View, Equatable {
                 landing: CardLanding(flights: shell.flights, key: FlightKey(chat: chat.id, entry: entry.id)))
         case .table(let table):
             ResultTableView(
-                table: table, open: { shell.openFromChat($0) }, copy: { shell.copy(table) }, save: { shell.save(table) })
+                table: table, open: { shell.openFromChat($0) }, copy: { Clipboard.take(table.tabbed) },
+                save: { shell.save(table) })
         case .done(let action): ActionRow(action: action)
         case .problem(let text): ProblemRow(text: text)
         case .stopped:

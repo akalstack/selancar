@@ -105,9 +105,7 @@ extension ShellModel {
 
     func copyAddress(of id: TabID) {
         guard let url = store.models[id]?.page?.url ?? store.tabs[id]?.url else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(url.absoluteString, forType: .string)
-        announce("Address copied")
+        if Clipboard.take(url.absoluteString) { notify(Notice(text: "Copied")) }
     }
 
     // MARK: AI

@@ -431,12 +431,14 @@ private struct MoreButton: View {
 struct ChoiceButton: View {
     let title: String
     let isMain: Bool
+    /// Nil for one that does not copy.
+    var isCopied: Bool?
     let action: () -> Void
     @State private var isHovering = false
 
     var body: some View {
         Button(action: action) {
-            Text(title).words(13, .medium)
+            Group { if let isCopied { CopyWords(title: title, isCopied: isCopied) } else { Text(title) } }.words(13, .medium)
                 .foregroundStyle(isMain ? Theme.onAccent : Theme.ink)
                 .padding(.horizontal, 12).frame(height: 30)
                 .background(Rounded(8).fill(isMain ? Theme.accent : isHovering ? Theme.hover : Theme.field))

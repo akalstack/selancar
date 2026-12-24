@@ -106,8 +106,11 @@ final class CodeBox: AnswerBox {
         text.wraps = wraps
         head.name = "Code"
         head.rootView = AnyView(
-            CodeHeader(model: model, copy: { [weak self] in self?.copyAll() }, wrap: { [weak self] in self?.toggleWrap() })
-                .stageEnvironment(motion, look))
+            CodeHeader(
+                model: model, copy: { [weak self] in self.map { Clipboard.take($0.words) } ?? false },
+                wrap: { [weak self] in self?.toggleWrap() }
+            )
+            .stageEnvironment(motion, look))
         scroll.documentView = text
         addSubview(scroll)
         addSubview(head)
@@ -268,12 +271,6 @@ final class CodeBox: AnswerBox {
 
     // MARK: Buttons
 
-    private func copyAll() {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(words, forType: .string)
-        model.wasCopied()
-    }
-
     func toggleWrap() {
         model.wraps.toggle()
         text.wraps = model.wraps
@@ -314,22 +311,11 @@ private final class CodeBoxModel {
     var wraps = false
     /// A line does not fit.
     var isLong = false
-    private(set) var isCopied = false
-    @ObservationIgnored private var forgetting: Task<Void, Never>?
-
-    func wasCopied() {
-        isCopied = true
-        forgetting?.cancel()
-        forgetting = Task {
-            try? await Task.sleep(for: .seconds(1.6))
-            if !Task.isCancelled { isCopied = false }
-        }
-    }
 }
 
 private struct CodeHeader: View {
     let model: CodeBoxModel
-    let copy: () -> Void
+    let copy: () -> Bool
     let wrap: () -> Void
 
     var body: some View {
@@ -342,9 +328,7 @@ private struct CodeHeader: View {
                     label: model.wraps ? "Keep each line in one row" : "Wrap long lines", size: 24, iconSize: 11, reach: 0,
                     action: wrap)
             }
-            IconButton(
-                symbol: model.isCopied ? "checkmark" : "square.on.square", label: model.isCopied ? "Copied" : "Copy the code",
-                size: 24, iconSize: 11, reach: 0, action: copy)
+            CopyButton(label: "Copy the code", size: 24, iconSize: 11, reach: 0, copy: copy)
         }
         .padding(.leading, 12).padding(.trailing, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
