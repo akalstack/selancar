@@ -372,9 +372,12 @@ fn readable(id: &str) -> String {
 }
 
 fn model(value: &Value) -> Option<ModelInfo> {
+    let name = value["displayName"].as_str()?;
+    // Without its extra traffic Claude Code only says "Opus". Which one that is stands beside it.
+    let full = value["resolvedModel"].as_str().map(readable).filter(|full| full.strip_prefix(name).is_some_and(|rest| rest.starts_with(' ')));
     Some(ModelInfo {
         id: value["value"].as_str()?.into(),
-        name: value["displayName"].as_str()?.into(),
+        name: full.unwrap_or_else(|| name.into()),
         efforts: value["supportedEffortLevels"].as_array().into_iter().flatten().filter_map(|v| v.as_str().map(str::to_owned)).collect(),
         default_effort: value["defaultEffortLevel"].as_str().map(str::to_owned),
         fast: value["supportsFastMode"] == true,
@@ -419,6 +422,13 @@ mod tests {
             json!([entry("default", "claude-opus-6-1-20270101", "Default (recommended)", false), entry("haiku", "claude-haiku-5-5", "Haiku 5.5", false)]);
         assert_eq!(shown(list), [row("claude-opus-6-1-20270101", "Opus 6.1", true), row("haiku", "Haiku 5.5", false)]);
         assert_eq!(readable("claude-sonnet-5-6[1m]"), "Sonnet 5.6 (1M)");
+    }
+
+    #[test]
+    fn a_name_without_its_version_gets_it() {
+        let list = json!([entry("default", "claude-opus-5-6", "Default (recommended)", false), entry("opus", "claude-opus-5-6", "Opus", false)]);
+        assert_eq!(shown(list), [row("opus", "Opus 5.6", true)]);
+        assert_eq!(shown(json!([entry("own", "claude-opus-5-6", "My model", false)])), [row("own", "My model", true)]);
     }
 
     #[test]
