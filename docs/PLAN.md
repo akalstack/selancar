@@ -936,7 +936,16 @@ Decided again on 2026-12-24, asked for by the owner: one good-looking place like
 **The page**
 - **A list beside the page,** as in Settings: search over everything, **Discover**, **Skills**, **Connectors**, **Themes** and **Added**, and **Add your own** for a new theme or skill, a connector by address, a file or a GitHub address. Macros get their part when there are some. In a narrow window it is a row of words above the page.
 - **Discover:** three large cards that are good to start with, two themes and **Make your own**, then **For the apps you use** with their icons, then short lists by what people want to do. Chosen by hand, the same for everybody. Nothing about the person is counted or sent.
-- **An app's page,** such as GitHub, shows its connector and its skills together.
+- **An app's page is a package,** such as GitHub: its connector and its skills together, set up in one go (the owner, 2026-12-24).
+  - **Set Up** shows what is in it, "1 connector and 3 skills", all ticked, with what each one may do. The person can untick any of it. One click adds the skills and then opens the sign-in of the connector.
+  - **Skipping the sign-in is fine.** The skills are there and work on the website. The page then offers **Connect** quietly.
+  - Afterwards the button is **Use**, or **Finish Setup** while something is missing. Each part keeps its own switch and can be removed alone, or all of it with **Remove**, which asks once and signs the connector out.
+  - **Connector or website:** a skill of a package uses the connector when it is signed in and on in this chat, and opens the website when not. The chat says which one it uses. Its result reads the same.
+  - **A package gives no permission.** The connector stays off in new chats until the person turns it on, unless a skill of the package is started: then it counts for that chat only. Every change asks as always.
+  - **An update** that adds a part or changes what one may do waits for a yes. Nothing is added by itself.
+  - The first ones: GitHub, Notion, Atlassian (Jira and Confluence), Linear, Todoist, Slack, Google (Gmail and Calendar) and Outlook. One without a connector we have read is a package of skills only.
+  - A package is only a list in the Gallery's file. It holds nothing that its parts do not have, and one skill can be in several.
+  - **Later:** packages for a kind of work, such as "Developer", and own ones to share.
 - **A row:** icon, name, one line, one button. **Add** or **Connect** turns into **Use**. The kinds stand below their part in the list beside the page.
 - **One page for each item,** the same before and after adding it: a large icon, the button, who made it, where it works, who checked it, an example that can be tried, what AI may do by itself and what it asks first, and for a skill **What it tells AI** in full.
 - **Added:** first what needs the person, such as signing in again or an update with its changes, then the theme in use, connectors with their state, and skills with a switch for this profile.
