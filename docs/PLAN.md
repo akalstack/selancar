@@ -118,7 +118,7 @@ Asked for by the owner on 2026-12-24. After opening `example.atlassian.net/brows
 - Clickable sketch: version C in `design/home/preview.html`. The other two were not chosen.
 
 **Make it your own**, decided on 2026-12-23
-- A quiet **Customize** button in the corner opens a panel on the right. Every change shows at once on the real new tab behind it, with **Undo** and **Back to the Original**.
+- A quiet **Customize** button in the corner opens the editor for themes as a panel on the right, see "Themes that change the whole browser". Every change shows at once on the real new tab behind it, with **Undo** and **Back to the Original**.
 - **Background:** the quiet glow (default), plain, one of a small set of calm backgrounds made for Selancar, or the person's own picture.
 - **An own picture** is copied into the profile and stays on this Mac. It can be moved and made larger to fit. Selancar darkens or lightens it just enough, so text always keeps its contrast, and offers a theme in its colors.
 - **Parts:** logo, suggestions and the row of sites can each be shown or hidden. The input always stays.
@@ -320,7 +320,7 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 | Tabs | Vertical in the sidebar (default) or horizontal on top |
 | Sidebar | Left or right, resizable, or hidden until the pointer reaches the edge |
 | Tab size | Comfortable or compact |
-| Theme | Light, dark or automatic, a ready theme or one from your own color, for each profile (section 4, "Themes") |
+| Theme | Light, dark or automatic, a ready theme, one from your own color, or one with pictures, font and icons that AI can make, for each profile (section 4, "Themes") |
 | Toolbar | Choose which buttons show |
 | Shortcuts | Change any shortcut |
 | Motion | Full, lighter or reduced |
@@ -898,30 +898,43 @@ A skill can use a macro, and a routine can run either.
 
 **Finding and starting one** (the owner, 2026-12-24)
 - **`/` shows every skill that is turned on in this profile,** not only those for the page in view. Whoever types `/` is looking for something, and a skill that is missing without a word looks broken. Only what Selancar offers by itself, such as suggestions, still keeps to the page.
-- **Groups without a word typed:** **For this page**, **Used recently** (up to three), **All skills** by name. A skill stands in one group only, and an empty group has no heading. The last row, **Skills and Gallery**, always stays in view below the list.
+- **Groups without a word typed:** **For this page**, **Used recently** (up to three), **All skills** by name. A skill stands in one group only, and an empty group has no heading. The last row, **Gallery**, always stays in view below the list.
 - **Each row:** the icon, the name, one line on what it does, and at the right the site when it is made for one. Nothing is grey, because everything can be chosen.
 - **Typing** searches the name, what it does and the site, in one list with the best match first. For equal matches the one for this page comes first. Without a match the list says so in one line and offers to look in the Gallery. Return then still sends what was typed, so a text that begins with `/` is never caught.
 - **A skill for another site** can be chosen from anywhere. Its label in the input says where it will work: the page in view when it fits, otherwise the tab of that site used last, by its name, otherwise "opens github.com". A click on that part chooses another fitting tab. AI goes there when the message is sent, not before. The gate and the approval cards stay as they are.
 - **Without knowing `/`:** the **+** of the input has **Skills** too, with the same list.
 - The command bar finds all of them in the same way.
 
-**The page of skills**
-- It opens in a tab like Settings, with **Skills** and **Gallery** at the top, instead of two windows.
-- **The list:** search, then **Yours** and **From the Gallery**. Those turned off in this profile stand pale at the end.
-- **A skill:** its icon, name and what it does, then **Use** as the main button, **Edit** and a menu for the rest. **Use** always works: it opens a new tab with the skill in the input and the text cursor behind it. When it is off in this profile, the button is **Turn On**.
-- **Facts in one quiet line** instead of a table: "github.com · /draft-a-comment · by Selancar, from the Gallery". The command can be copied with a click.
-- **Then** the switches, and **What it tells AI** with the first lines and **Show all**. Earlier versions are in the menu.
-- In a narrow window the list and the skill take turns, with Back.
+**A skill's own page** is part of the Gallery, see below. **Use** always works there: it opens a new tab with the skill in the input and the text cursor behind it. When it is off in this profile, the button is **Turn On**. **Edit** is beside it, and earlier versions are in the menu.
 
 ### Gallery
-One place in Selancar to find skills, macros and connectors. Dia has a Skills Gallery where people copy a prompt. Ours adds with one click and shows everything first.
+Decided again on 2026-12-24, asked for by the owner: one good-looking place like the stores of other apps. One page in one tab, for everything that can be added and everything that was. It replaces the windows for skills and for the Gallery, and the list of connectors in Settings, which only links to it. Dia, Raycast, ClawHub and Claude were looked at. The common parts are one page, a few kinds as tabs, real icons, and one button for each row.
 
-- **Name:** Gallery. It opens from the sidebar menu, the command bar and the `/` list.
-- **No marketplace server.** The Gallery is a reviewed list in a public repository of akalstack, signed like our updates. No accounts, payments or ratings in version 1.
-- **Works offline:** a small starter set comes with the app.
+**The page**
+- **Tabs:** **Discover**, **Themes**, **Skills**, **Connectors** and **Added**. Macros get theirs when there are some. Beside them search over everything, and **+** for a new theme or skill, a connector by address, a file or a GitHub address.
+- **Discover:** three large cards that are good to start with, two themes and **Make your own**, then **For the apps you use** with their icons, then short lists by what people want to do. Chosen by hand, the same for everybody. Nothing about the person is counted or sent.
+- **An app's page,** such as GitHub, shows its connector and its skills together.
+- **A row:** icon, name, one line, one button. **Add** or **Connect** turns into **Use**. Categories stand above the list.
+- **One page for each item,** the same before and after adding it: a large icon, the button, who made it, where it works, who checked it, an example that can be tried, what AI may do by itself and what it asks first, and for a skill **What it tells AI** in full.
+- **Added:** first what needs the person, such as signing in again or an update with its changes, then the theme in use, connectors with their state, and skills with a switch for this profile.
+- In a narrow window a page takes the whole width, with Back. All of it works with the keyboard and VoiceOver.
+
+**Icons**
+- Services show their own icon, unchanged and in its own colors, wherever they appear: here, in the **+** and `/` lists, the label in the input, approval cards, steps of a chat and routines. The icons ship with the app, with their sources and a note on trademarks. Nothing is loaded to show them.
+- A skill without a site has a symbol on a calm tile in the color of its category.
+- **A connector added by address** uses the icon its server names (`serverInfo.icons` of MCP), only over https or as data, small, and drawn without scripts. Otherwise a tile with its first letter. It gets the icon of a known service only when its address is the one in the Gallery, so nobody can dress up as GitHub.
+
+**Connectors**
+- **Connect** says in one line what AI will be able to do, opens the sign-in in a tab, and comes back with "Connected".
+- Each has **Use in new chats**, off by default. Tools stand in two groups, **By itself** and **Asks you first**. Test, address, Sign out and Remove are in the menu.
+
+**Honest and safe**
+- **No marketplace server.** The Gallery is a reviewed list in a public repository of akalstack, signed like our updates. No accounts and no payments. No ratings or download numbers either: Selancar does not count its users, so it cannot know them.
+- **Checked by Selancar** stands only on what we read ourselves. A file, a folder or a GitHub address can be added too, marked **Not reviewed**. Open stores for skills had hundreds of harmful ones in 2026, so nothing gets in by itself.
 - **Before adding:** the full text, the maker, the sites and what it may do. Updates to an added item show what changed and wait for a yes.
-- **From elsewhere:** a file, a folder or a GitHub address can be added too, marked "Not reviewed".
-- **Share:** save as a file. Sending something to the Gallery is a pull request, once the repository is public.
+- **Works offline:** a starter set comes with the app.
+- **Share:** save as a file. Sending something to the Gallery is a pull request.
+- **Name:** Gallery. It opens from the sidebar menu, the command bar, the `/` list and Settings.
 
 ### Macros
 A macro repeats clicks without AI, so it is instant, free and works with AI turned off. Example: press **Skip** on YouTube as soon as the button is there.
@@ -1258,14 +1271,52 @@ Decided on 2026-12-23. A theme always has a light and a dark side that belong to
 - **Light, dark or automatic** is one choice, the theme is another.
 - **Ready themes:** Selancar (navy, the default), Graphite, Teal, Forest, Sand, Copper, Rose and Violet. Few, and each one made and looked at by hand in both sides.
 - **Your color:** pick any color, and Selancar makes a whole theme from it, light and dark. A color that would be hard to read is moved to the nearest one that works, and the panel says so.
-- **The same rules for all of them:** the dark side stays near black, with the color only as light, selection and highlight. The light side stays almost white. No large colored areas. A slider **Color** goes from hardly any to clear, within those rules.
-- **What changes:** window, sidebar, tabs, bars, chat, the light on the new tab, and Settings. **What never does:** the meaning of warnings, the look of approval cards that says they come from Selancar, group colors, the app icon and websites. Websites only learn whether it is light or dark.
+- **The same rules for the ready colors and for one of your own:** the dark side stays near black, with the color only as light, selection and highlight. The light side stays almost white. No large colored areas. A slider **Color** goes from hardly any to clear, within those rules.
+- **What changes with colors alone:** window, sidebar, tabs, bars, chat, the light on the new tab, and Settings. **What never does:** the meaning of warnings, the look of approval cards that says they come from Selancar, group colors, the app icon and websites. Websites only learn whether it is light or dark.
 - **For each profile.** A profile with a theme of its own needs no extra glow. The others keep the soft glow in their color.
 - **Where:** the look step in setup, **Customize** on the new tab, Settings, the command bar, or by asking AI, which can be undone.
 - **Changing it** is a short fade of the whole window at once. Nothing is laid out again.
 - Text keeps 4.5:1 in every theme, and Increase Contrast, Reduce Transparency and Differentiate Without Color work in all of them. A private window has one dark look of its own.
 
-**Later:** sharing a theme as a file, themes from the Chrome Web Store, and different themes for light and dark.
+**Later:** themes from the Chrome Web Store, and different themes for light and dark.
+
+### Themes that change the whole browser
+Decided on 2026-12-24, asked for by the owner: "customize whole browser, for example people can generate anime browser". A theme can hold more than colors. Loud is allowed here, because the person chose it. The standard look stays calm.
+
+| Part | What can change |
+|---|---|
+| Colors | As above, light and dark together |
+| Pictures | The sidebar, the new tab, behind an empty chat, and the bar with tabs on top. Each with its place, size and strength |
+| A figure | One picture with a clear ground, small at the bottom of the sidebar or the new tab. It takes no clicks |
+| Font | Any font on this Mac, or one of a few open ones that come with Selancar. For the browser itself, never for websites |
+| Icons | Ready sets: Standard, Thin, Bold, Filled and Pixel, or a drawn set for the main buttons. A missing one falls back to Standard |
+| Shape | Corners from square to round |
+
+- **Ready ones** come with Selancar and are in the Gallery under **Themes**. **Use** changes the browser at once, with Undo.
+- **Make your own:** the person says what they like, such as "an anime city at night", or starts from a picture, a color or another theme. The browser shows the result at once. Each part has **Another**, and can be changed by hand or by saying "less pink". **Keep** saves it, **Discard** brings back the look from before.
+- **One editor.** **Customize** on the new tab, Settings and the Gallery all open the same one.
+- **Without AI** everything works too, with own pictures and by hand.
+
+**How AI makes one**
+1. The AI of the chat writes the theme: colors, font, icons, corners, and a short description of each picture. Every AI can do that, also a local one. Selancar makes the colors readable and builds the light and the dark side.
+2. The pictures come from the first of these that is there:
+   - **An AI that can make pictures** and that the person already uses. When the one in the chat cannot, such as Claude, another one does this part: Codex with its own picture tool, later Grok Build and Antigravity, or an added model that makes pictures.
+   - **The AI of the chat draws them** as simple shapes (SVG). Good for icons, patterns and calm scenes, not for a painting.
+   - **Free pictures from the internet,** only with a license that allows it. The maker and the license stay with the theme.
+   - **An own picture,** always.
+3. **Asked once.** Before a second AI is used for the first time, Selancar says so: "Claude can't make pictures. Codex can, with your ChatGPT plan." The choice is kept and stands in Settings. The other AI gets only the description of the picture: no chat, no page, no name.
+4. **A run for pictures has its own check.** The app may offer its picture tool and nothing else. It runs in an empty folder, and only finished pictures of a sensible size are taken out of it. Pictures cost more of a plan than text, so Selancar makes two at first and more only when asked.
+
+**What no theme can do**
+- **Hide or move anything.** Buttons keep their place, name and size. **View > Standard Look** in the menu bar always brings the normal look back.
+- **Touch what keeps people safe.** Approval cards, warnings, "Not secure", the site's panel, questions of sites, passwords, the sign of a private window and the name of the site keep Selancar's own font, symbols and solid ground.
+- **Run or load something.** A theme is a list of values and pictures. No code, no styles, no web addresses. Drawings may only hold shapes and colors, and pictures are made anew by Selancar before they are used.
+- **Make text hard to read.** Selancar measures the picture behind text and lays just enough of a veil over it. 4.5:1 holds everywhere, also with Increase Contrast. Reduce Transparency leaves the pictures out behind text.
+- **Make Selancar slow.** Pictures are prepared once, in the size of the screen. Nothing moves at rest.
+
+**Sharing:** a theme is saved as one file. A font that is not open is only named in it, never copied. The Gallery takes only pictures whose maker or tool is named and that may be shared, so no known characters from films, games or series. What somebody makes for themselves stays on their Mac.
+
+**Later:** moving backgrounds, sounds, styles for websites, and a Dock icon to choose from.
 
 ### Look: macOS glass
 - **App icon:** a layered macOS icon that uses the system's glass, and stays recognisable in default, dark, clear and tinted looks. Older macOS versions get a normal icon.
@@ -1571,6 +1622,15 @@ Starts after Stage 4H, which makes the light theme softer.
 
 **Pass when:** every ready theme and 200 colors chosen by chance keep the contrast on every surface in tests, light and dark, also with Increase Contrast; pictures of all main screens in every theme were looked at; a very bright, dark or colorful picture leaves all text readable; changing a theme drops no frames and leaves no old color behind; and a new tab with a large picture is ready within 100 ms and uses no processor time at rest.
 
+### Stage 4AC: Themes that change the whole browser
+Starts right after Stage 4P, which builds the colors, the pictures of the new tab and the editor with room for this.
+
+- Pictures in more places, a figure, fonts, icon sets and corners, all through one place in the code for each
+- The file of a theme, six ready ones, and **Themes** in the Gallery
+- **Make your own** with AI, first with Codex and with drawings of the chat's AI, then free pictures from the internet
+
+**Pass when:** every ready theme and 200 made by chance, with bright, dark and noisy pictures, keep 4.5:1 for all text, light and dark; no text is cut off with the widest and tallest font; no theme, also a hostile one, hides or moves a button, changes an approval card or a warning, runs anything or reaches the internet; Claude as the AI of the chat ends with pictures made by Codex after one question, and with drawings when there is no such AI; a run for pictures gets no other tool and nothing of the chat; Discard and Standard Look always bring everything back; and a new tab is still ready within 100 ms.
+
 ### Stage 4O: Typing without lag
 - Every input measured from the key to the screen, and everything that holds it back moved away from the main thread
 
@@ -1646,12 +1706,14 @@ After real clicks and the actions of sites. Needs Chromium as the usual engine.
 **Pass when:** a task that compares four local test pages is clearly faster than one page after the other; two questions at the same time never mix, and a yes for one page does nothing on another; taking over one page leaves the others working; Stop ends all within a second; hostile pages cannot use a neighbour's permission; the picture never changes more often than every 3 seconds unless a page needs an answer; with one page nothing looks different; and four working pages with **Show all** open keep scrolling and typing smooth, and closed cost no more than without the grid.
 
 ### Stage 4AB: Skills that are easy to find
-See **Finding and starting one** and **The page of skills** under Skills.
+See **Finding and starting one** under Skills, and **Gallery**.
 
 - The `/` list with all skills in groups, the site in the label, and **Skills** in the **+**
-- The page of skills and the Gallery in one tab
+- The Gallery as one page in a tab, with Discover, Skills, Connectors and Added. **Themes** follows with Stage 4AC
+- Real icons for services everywhere they appear
+- Connectors move there from Settings
 
-**Pass when:** `/` shows every skill that is on, on a page that fits, on another page and on a new tab; a skill for GitHub that is chosen on another page works in the open GitHub tab, or opens the site when there is none, and nothing is opened before the message is sent; the skill still cannot leave its sites; a text such as `/usr/bin is full` can be sent; everything works with the keyboard and VoiceOver; and **Use** is never grey.
+**Pass when:** `/` shows every skill that is on, on a page that fits, on another page and on a new tab; a skill for GitHub that is chosen on another page works in the open GitHub tab, or opens the site when there is none, and nothing is opened before the message is sent; the skill still cannot leave its sites; a text such as `/usr/bin is full` can be sent; everything works with the keyboard and VoiceOver; **Use** is never grey; every service in the Gallery has its real icon, light and dark, without loading anything; a made-up connector named "GitHub" at another address gets a letter; an icon with a script or a huge size is refused; and connecting, signing in again and removing work from the one page.
 
 ### Stage 4I: Peek, small windows, translation, video and draft preview
 - The five features as in section 2, each with its motion from section 4
