@@ -691,6 +691,10 @@ private struct TabCell: View {
                         Image(systemName: use.symbol).font(.system(size: 7.5, weight: .bold)).foregroundStyle(Theme.warning)
                             .padding(2).background(Circle().fill(isActive ? Theme.surface : Theme.panel))
                             .offset(x: 4.5, y: 4.5).transition(.opacity)
+                    } else if isProtected {
+                        Image(systemName: "play.fill").font(.system(size: 6.5, weight: .bold)).foregroundStyle(Theme.quiet)
+                            .padding(2.5).background(Circle().fill(isActive ? Theme.surface : Theme.panel))
+                            .offset(x: 4.5, y: 4.5).transition(.opacity)
                     }
                 }
                 Text(title)
@@ -773,10 +777,13 @@ private struct TabCell: View {
         if isPart { facts.append("Side by side") }
         if tab.isEarlier { facts.append("Earlier") }
         if let use = page?.use { facts.append(use.label) }
+        if isProtected { facts.append(PlaybackMark.title) }
         if let unread = page?.unread { facts.append(unread.spoken) }
         if isFaded { facts.append(sleeping) }
         return facts.joined(separator: ", ")
     }
+
+    private var isProtected: Bool { showsPage && shell.space.playback != nil && page?.engine.playsProtected == true }
 
     /// An App rests most of the time, so there it means nothing.
     private var isFaded: Bool { isAsleep && !tab.isApp }

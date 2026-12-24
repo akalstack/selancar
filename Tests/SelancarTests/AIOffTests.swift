@@ -318,6 +318,7 @@ class BlankPage: PageEngine {
         state.title = title
         delegate?.pageDidChange(self)
     }
+    var playsProtected: Bool { false }
     func waitLonger() {}
     func end() {}
     func goBack() {}

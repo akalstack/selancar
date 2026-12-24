@@ -20,6 +20,8 @@ struct SiteQuestion: Identifiable {
     let kinds: [SitePermission]
     /// Such as "https://meet.example".
     let site: String
+    /// The page is of the engine that remembers the answer itself.
+    var isKeptByEngine = true
     /// Nil when nobody answered.
     let answer: (Bool?) -> Void
 
@@ -90,7 +92,7 @@ extension ShellModel {
     func zoom(_ direction: Int) {
         guard let page, let url = page.url else { return }
         let zoom: Double
-        if space.engine.keepsZoom {
+        if space.engine.engine(of: page.engine).keepsZoom {
             // It tells the other tabs of that site by itself.
             zoom = SiteRules.zoom(after: page.engine.zoom, direction)
             page.engine.zoom = zoom
@@ -156,7 +158,11 @@ extension ShellModel {
 
     func ask(_ tab: TabID, _ kinds: [SitePermission], _ site: String) async -> Bool? {
         await withCheckedContinuation { done in
-            let question = SiteQuestion(tab: tab, kinds: kinds, site: site) { done.resume(returning: $0) }
+            let page = store.models[tab]?.page?.engine
+            let question = SiteQuestion(
+                tab: tab, kinds: kinds, site: site,
+                isKeptByEngine: page.map { space.engine.engine(of: $0).keepsPermissions } ?? true
+            ) { done.resume(returning: $0) }
             withAnimation(motion.morph(.entry)) { questions.append(question) }
             announce(question.text)
         }
@@ -165,7 +171,7 @@ extension ShellModel {
     /// Remembered for the site, and can be changed in Settings. A private window forgets it.
     func answer(_ question: SiteQuestion, _ isAllowed: Bool) {
         guard let index = questions.firstIndex(where: { $0.id == question.id }) else { return }
-        space.sites.remember(isAllowed, question.kinds, for: question.site)
+        space.sites.remember(isAllowed, question.kinds, for: question.site, byEngine: question.isKeptByEngine)
         withAnimation(motion.morph(.entry)) { _ = questions.remove(at: index) }
         question.answer(isAllowed)
     }

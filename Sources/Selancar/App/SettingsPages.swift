@@ -180,6 +180,7 @@ struct PrivacySettings: View {
         }
         .onChange(of: range) { isDone = false }
         .onChange(of: kinds) { isDone = false }
+        if let playback = space.playback { PlaybackSettings(playback: playback) }
         DeviceSettings(engine: space.engine)
         SitePermissionRows(sites: space.sites)
     }

@@ -44,7 +44,18 @@ final class SitePanelModel {
         return "\(kept.text) in \(host)"
     }
     var question: String { "You will be signed out of \(reach ?? "every part of this site")." }
-    var lines: Int { kinds.count + (hasData ? 1 : 0) }
+    /// Nil where nothing can be chosen.
+    fileprivate(set) var playback: PlaybackState?
+    enum PlaybackState { case normal, protected }
+
+    /// What the arrow keys go through, from above.
+    enum Line: Equatable { case permission(SitePermission), always, engine, data }
+    var all: [Line] {
+        kinds.map(Line.permission) + (playback == .protected ? [.always] : []) + (playback == nil ? [] : [.engine])
+            + (hasData ? [.data] : [])
+    }
+    var lines: Int { all.count }
+    var marked: Line? { line.flatMap { all.indices.contains($0) ? all[$0] : nil } }
 }
 
 extension ShellModel {
@@ -66,6 +77,8 @@ extension ShellModel {
         sitePanel.isClearing = false
         sitePanel.kept = nil
         sitePanel.reach = nil
+        let isPlayer = space.playback != nil && site.url.scheme == "https"
+        sitePanel.playback = isPlayer ? (isPlaybackProtected ? .protected : .normal) : nil
         sitePanel.line = origin == .keyboard && sitePanel.lines > 0 ? 0 : nil
         withAnimation(motion.move(.picker, from: origin) ?? motion.fade) { sitePanel.site = site }
         countKept()
@@ -89,6 +102,10 @@ extension ShellModel {
     /// The page went on to another site, or failed. What stands there would be wrong.
     func siteMayHaveChanged() {
         guard let shown = sitePanel.site, let now = currentSite else { return closeSitePanel(returnsKeyboard: false) }
+        // The other engine took over.
+        if let playback = sitePanel.playback, (playback == .protected) != isPlaybackProtected {
+            return closeSitePanel(returnsKeyboard: false)
+        }
         if shown.origin != now.origin || shown.connection != now.connection || shown.origin == nil && shown.url != now.url {
             closeSitePanel(returnsKeyboard: false)
         }
@@ -99,6 +116,25 @@ extension ShellModel {
         guard let origin = sitePanel.site?.origin, space.sites.permissions[origin]?[kind] != isAllowed else { return }
         space.sites.setPermission(isAllowed, [kind], for: origin)
         withAnimation(motion.fade) { sitePanel.hasChanged = true }
+    }
+
+    /// Whether this site opens with protected playback next time.
+    var alwaysProtectsSite: Bool {
+        guard let host = sitePanel.site?.url.playbackHost, let choices = space.playback?.choices else { return false }
+        return choices.own[host] ?? (choices.used.contains(host) || space.playback?.lists.list.hosts.contains(host) == true)
+    }
+
+    func setAlwaysProtected(_ isOn: Bool) {
+        guard let host = sitePanel.site?.url.playbackHost else { return }
+        space.playback?.choose(isOn, host)
+    }
+
+    /// The tab goes on in the other engine, and the site is remembered like that.
+    func switchPlayback() {
+        guard let site = sitePanel.site, let state = sitePanel.playback, let tab = store.activeID else { return }
+        closeSitePanel()
+        endOffer(for: tab)
+        setPlayback(state == .normal, site.url.playbackHost, in: tab)
     }
 
     func reloadSite() {
@@ -160,7 +196,6 @@ extension ShellModel {
             }
             return true
         }
-        let kind = panel.line.flatMap { panel.kinds.indices.contains($0) ? panel.kinds[$0] : nil }
         switch key {
         case .escape: closeSitePanel()
         case .downArrow, .upArrow, .tab:
@@ -168,13 +203,18 @@ extension ShellModel {
             let step = key == .upArrow || key == .tab && isBackwards ? -1 : 1
             panel.line = panel.line.map { ($0 + step + panel.lines) % panel.lines } ?? (step > 0 ? 0 : panel.lines - 1)
         case .leftArrow, .rightArrow:
-            guard let kind, let origin = panel.site?.origin else { return true }
+            guard case .permission(let kind) = panel.marked, let origin = panel.site?.origin else { return true }
             let all = SiteAnswer.allCases
             let now = all.firstIndex(of: SiteAnswer(space.sites.permissions[origin]?[kind])) ?? 0
             let next = min(max(now + (key == .rightArrow ? 1 : -1), 0), all.count - 1)
             setPermission(kind, all[next].isAllowed)
         case .return, .space:
-            if kind == nil, panel.line != nil, panel.kept?.isEmpty == false { panel.isAsking = true }
+            switch panel.marked {
+            case .always: setAlwaysProtected(!alwaysProtectsSite)
+            case .engine: switchPlayback()
+            case .data: if panel.kept?.isEmpty == false { panel.isAsking = true }
+            case .permission, nil: break
+            }
         default: return false
         }
         return true
@@ -239,6 +279,7 @@ struct SitePanelView: View {
             if panel.lines > 0 { line }
             ForEach(Array(panel.kinds.enumerated()), id: \.element) { index, kind in permission(kind, index, site) }
             if panel.hasChanged { reload }
+            if let state = panel.playback { playback(state, site) }
             if panel.hasData { data }
         }
         .padding(6)
@@ -285,6 +326,33 @@ struct SitePanelView: View {
         .accessibilityElement(children: .contain).accessibilityLabel(kind.title).accessibilityValue(answer.rawValue)
     }
 
+    @ViewBuilder
+    private func playback(_ state: SitePanelModel.PlaybackState, _ site: SitePanelModel.Site) -> some View {
+        if state == .protected {
+            if !panel.kinds.isEmpty { line }
+            row(PlaybackMark.symbol, PlaybackMark.title, isMarked: false) {}
+            PlaybackRows(shell: shell, site: site)
+            row("", "Always for this site", isMarked: panel.marked == .always) {
+                Toggle(
+                    "Always for this site",
+                    isOn: Binding(get: { shell.alwaysProtectsSite }, set: { shell.setAlwaysProtected($0) })
+                )
+                .toggleStyle(.switch).controlSize(.small).labelsHidden()
+            }
+            row("", "Open normally", detail: "Video or music may not play", isMarked: panel.marked == .engine) {
+                Button("Open") { shell.switchPlayback() }.buttonStyle(.quiet).accessibilityLabel("Open normally")
+            }
+            line
+        } else {
+            row(
+                PlaybackMark.symbol, PlaybackMark.title, detail: "For video or music that does not play",
+                isMarked: panel.marked == .engine
+            ) {
+                Button("Open") { shell.switchPlayback() }.buttonStyle(.quiet).accessibilityLabel("Open with Protected playback")
+            }
+        }
+    }
+
     private var reload: some View {
         HStack(spacing: 8) {
             Text("Reload to use the change.").font(.system(size: 12)).foregroundStyle(Theme.quiet)
@@ -312,7 +380,7 @@ struct SitePanelView: View {
             } else {
                 row(
                     "internaldrive", "Cookies and data", detail: panel.keptText,
-                    isMarked: panel.line == panel.kinds.count
+                    isMarked: panel.marked == .data
                 ) {
                     if panel.kept?.isEmpty == false {
                         Button("Clear…") { panel.isAsking = true }.buttonStyle(.quiet)

@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "base/functional/callback.h"
@@ -21,6 +22,7 @@
 #include "selancar/bridge/page_control.h"
 #include "selancar/bridge/page_tools.h"
 #include "selancar/public/selancar_bridge.h"
+#include "third_party/blink/public/mojom/devtools/console_message.mojom-shared.h"
 
 class GURL;
 
@@ -97,6 +99,12 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   void OnBackgroundColorChanged() override;
   void OnAudioStateChanged(bool audible) override;
   void OnRendererResponsive(content::RenderProcessHost* process) override;
+  void OnDidAddMessageToConsole(content::RenderFrameHost* frame,
+                                blink::mojom::ConsoleMessageLevel level,
+                                const std::u16string& message,
+                                int32_t line,
+                                const std::u16string& source,
+                                const std::optional<std::u16string>& stack) override;
 
   // zoom::ZoomObserver:
   void OnZoomControllerDestroyed(zoom::ZoomController* controller) override;
@@ -113,6 +121,8 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   SelancarFailure failure_ = SELANCAR_FAILURE_NONE;
   std::string failure_reason_;
   bool has_changed_ = false;
+  bool wants_protection_ = false;
+  bool needs_protection_ = false;
   // Set while the page does not answer.
   base::RepeatingClosure wait_;
   std::unique_ptr<Guard> guard_;

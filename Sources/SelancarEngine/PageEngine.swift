@@ -30,6 +30,10 @@ public struct PageState {
     public var sharesScreen = false
     /// It does not answer. `waitLonger` gives it time, `end` stops it.
     public var isHanging = false
+    /// It wanted to play something protected, which its engine cannot do. It may only have looked whether that works.
+    public var wantsProtection = false
+    /// It wanted that right after the person pressed something.
+    public var needsProtection = false
 
     public init() {}
 }
@@ -94,6 +98,8 @@ public protocol PageEngine: AnyObject {
     func waitLonger()
     /// Ends it like a crash. The rest goes on.
     func end()
+    /// It is of the engine that belongs to the system, which has the system's way of playing protected video and music.
+    var playsProtected: Bool { get }
     /// The engine has tools for people who build sites.
     var hasDeveloperTools: Bool { get }
     func inspect()
@@ -134,6 +140,7 @@ public protocol PageEngine: AnyObject {
 
 extension PageEngine {
     public var ground: NSColor? { nil }
+    public var playsProtected: Bool { false }
     public func waitLonger() {}
     public func end() {}
     public var hasDeveloperTools: Bool { false }
@@ -155,6 +162,8 @@ public protocol PageEngineDelegate: AnyObject {
     /// The person clicked a link. True opened it somewhere else, and the page stays. Never asked for a form, for an address a
     /// page goes to by itself, or where AI works.
     func page(_ page: any PageEngine, takesElsewhere url: URL) -> Bool
+    /// The page goes to this address now, by a link, a script or a redirect. True opens it in another engine, in the same tab.
+    func page(_ page: any PageEngine, changesEngineFor url: URL) async -> Bool
     /// Other places for a link, for the menu of a right click on it.
     func placesForLink(in page: any PageEngine) -> [(title: String, open: (URL) -> Void)]
     /// A script closed its own window, an extension closed the page, or a new page turned out to be only a download.
@@ -250,6 +259,11 @@ public protocol PageLinkCatcher: AnyObject {
     func dropLink() -> Bool
 }
 
+/// What a person may miss on a page, depending on its engine.
+public enum EngineAbility: CaseIterable, Sendable {
+    case askAI, extensions, passwords, passkeys
+}
+
 /// Makes the pages of one profile, or of one private window. They share cookies and everything else sites keep, and
 /// nothing with the pages of another engine.
 public protocol BrowserEngine: AnyObject {
@@ -259,7 +273,14 @@ public protocol BrowserEngine: AnyObject {
     /// Nil when the engine cannot keep any.
     var passwords: (any PasswordEngine)? { get }
 
+    /// What works on its pages. Shown where two engines stand beside each other.
+    var abilities: Set<EngineAbility> { get }
+
     func makePage() -> any PageEngine
+    /// The one a page is of, when several stand behind this one.
+    func engine(of page: any PageEngine) -> any BrowserEngine
+    /// Whether a site left cookies. Nobody sees what is in them.
+    func hasCookies(for url: URL) async -> Bool
     /// Deletes what sites keep: cookies, storage and files.
     /// - Parameter time: Nil deletes everything.
     func clearData(since time: Date?) async
@@ -322,6 +343,8 @@ extension BrowserEngine {
         get { nil }
         set {}
     }
+    /// An engine that has them all.
+    public var abilities: Set<EngineAbility> { Set(EngineAbility.allCases) }
     public var extensions: (any ExtensionEngine)? { nil }
     public var passwords: (any PasswordEngine)? { nil }
     public func arrange(_ pages: [any PageEngine], pinnedCount: Int, active: (any PageEngine)?, in window: NSWindow) {}
@@ -331,6 +354,8 @@ extension BrowserEngine {
     public func privateSibling() -> (any BrowserEngine)? { nil }
     public func deleteProfile() async { await clearData(since: nil) }
     public func reach(ofSite site: String) async -> String? { nil }
+    public func engine(of page: any PageEngine) -> any BrowserEngine { self }
+    public func hasCookies(for url: URL) async -> Bool { false }
     public var hasMemorySaver: Bool { false }
     public func setMemorySaver(_ level: MemorySaver) {}
     public var keepsZoom: Bool { false }
@@ -411,5 +436,6 @@ public protocol BrowserEngineDelegate: AnyObject {
 extension PageEngineDelegate {
     public func page(_ page: any PageEngine, takesElsewhere url: URL) -> Bool { false }
     public func page(_ page: any PageEngine, goesBeside newPage: any PageEngine) {}
+    public func page(_ page: any PageEngine, changesEngineFor url: URL) async -> Bool { false }
     public func placesForLink(in page: any PageEngine) -> [(title: String, open: (URL) -> Void)] { [] }
 }

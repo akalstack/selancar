@@ -89,7 +89,11 @@ public struct SiteRules: Equatable, Sendable, Codable {
 
     /// Nil when it has to be asked. One "no" is enough for a request that wants several things.
     public func answer(_ origin: String, _ kinds: [SitePermission]) -> Bool? {
-        let answers = kinds.map { permissions[origin]?[$0] }
+        Self.answer(permissions[origin], kinds)
+    }
+
+    public static func answer(_ known: [SitePermission: Bool]?, _ kinds: [SitePermission]) -> Bool? {
+        let answers = kinds.map { known?[$0] }
         if answers.contains(false) { return false }
         return answers.contains(nil) ? nil : true
     }

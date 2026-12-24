@@ -13,11 +13,13 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_throttle.h"
 #include "content/public/browser/navigation_throttle_registry.h"
+#include "content/public/browser/reload_type.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/page.h"
 #include "url/gurl.h"
+#include "url/url_constants.h"
 
 namespace selancar {
 
@@ -48,46 +50,60 @@ Guard* GuardOf(content::NavigationHandle& navigation) {
                : nullptr;
 }
 
-// Looks for the guard at every step, because a page can get one while it loads.
+// What has to be asked before a tab goes to an address, one question after the other: the guard, or a link the person
+// clicked, and then whether the address belongs into another engine. Again at every redirect, because a page can also
+// get its guard while it loads.
 class Throttle : public content::NavigationThrottle {
  public:
   using content::NavigationThrottle::NavigationThrottle;
 
-  ThrottleCheckResult WillStartRequest() override {
-    return IsLinkByHand() ? AskAboutLink() : Check();
-  }
-  ThrottleCheckResult WillRedirectRequest() override { return Check(); }
+  ThrottleCheckResult WillStartRequest() override { return Begin(/*is_redirect=*/false); }
+  ThrottleCheckResult WillRedirectRequest() override { return Begin(/*is_redirect=*/true); }
   const char* GetNameForLogging() override { return "SelancarGuard"; }
 
  private:
-  // An ordinary click on an ordinary link. The interface may want it in another tab.
-  bool IsLinkByHand() {
+  ThrottleCheckResult Begin(bool is_redirect) {
     content::NavigationHandle& navigation = *navigation_handle();
-    return navigation.IsInPrimaryMainFrame() && navigation.IsRendererInitiated() &&
-           navigation.WasInitiatedByLinkClick() && navigation.HasUserGesture() &&
-           !navigation.IsFormSubmission() && navigation.GetURL().SchemeIsHTTPOrHTTPS() &&
-           !GuardOf(navigation) && Engine::Get().Find(navigation.GetWebContents());
-  }
-
-  ThrottleCheckResult AskAboutLink() {
-    Engine::Get().Find(navigation_handle()->GetWebContents())
-        ->Ask(SELANCAR_QUESTION_LINK, navigation_handle()->GetURL(), std::string(),
-              base::BindOnce(&Throttle::Answered, weak_factory_.GetWeakPtr()));
-    return DEFER;
-  }
-
-  ThrottleCheckResult Check() {
-    Guard* guard = GuardOf(*navigation_handle());
-    if (!guard) {
+    if (Guard* guard = GuardOf(navigation)) {
+      // A page that Chromium loads ahead would be reached without being asked for.
+      if (!navigation.IsInPrimaryMainFrame()) {
+        return CANCEL_AND_IGNORE;
+      }
+      return Ask(guard->page(), SELANCAR_QUESTION_OPEN, &Throttle::AskWhere);
+    }
+    Page* page = navigation.IsInPrimaryMainFrame() && navigation.GetURL().SchemeIsHTTPOrHTTPS()
+                     ? Engine::Get().Find(navigation.GetWebContents())
+                     : nullptr;
+    if (!page) {
       return PROCEED;
     }
-    // A page that Chromium loads ahead would be reached without being asked for.
-    if (!navigation_handle()->IsInPrimaryMainFrame()) {
-      return CANCEL_AND_IGNORE;
+    if (!is_redirect && navigation.IsRendererInitiated() && navigation.WasInitiatedByLinkClick() &&
+        navigation.HasUserGesture() && !navigation.IsFormSubmission()) {
+      return Ask(*page, SELANCAR_QUESTION_LINK, &Throttle::AskWhere);
     }
-    guard->page().Ask(SELANCAR_QUESTION_OPEN, navigation_handle()->GetURL(), std::string(),
-                      base::BindOnce(&Throttle::Answered, weak_factory_.GetWeakPtr()));
+    return MayGoElsewhere() ? Ask(*page, SELANCAR_QUESTION_ENGINE, &Throttle::Answered) : PROCEED;
+  }
+
+  // What a form sends would be lost on the way, and the history shows what was there.
+  bool MayGoElsewhere() {
+    content::NavigationHandle& navigation = *navigation_handle();
+    return navigation.GetURL().SchemeIs(url::kHttpsScheme) && !navigation.IsPost() &&
+           !navigation.IsHistory() && navigation.GetReloadType() == content::ReloadType::NONE;
+  }
+
+  ThrottleCheckResult Ask(Page& page, SelancarQuestion question, void (Throttle::*next)(SelancarAnswer)) {
+    page.Ask(question, navigation_handle()->GetURL(), std::string(),
+             base::BindOnce(next, weak_factory_.GetWeakPtr()));
     return DEFER;
+  }
+
+  void AskWhere(SelancarAnswer answer) {
+    Page* page = Engine::Get().Find(navigation_handle()->GetWebContents());
+    if (answer == SELANCAR_ANSWER_NO || !page || !MayGoElsewhere()) {
+      Answered(answer);
+    } else {
+      Ask(*page, SELANCAR_QUESTION_ENGINE, &Throttle::Answered);
+    }
   }
 
   void Answered(SelancarAnswer answer) {

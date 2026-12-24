@@ -382,6 +382,8 @@ void Page::SendIfChanged() {
       .shares_screen =
           indicator->IsCapturingDisplay(contents()) || indicator->IsCapturingWindow(contents()),
       .is_hanging = !wait_.is_null(),
+      .wants_protection = wants_protection_,
+      .needs_protection = needs_protection_,
   };
   const SelancarClient& client = Engine::Get().client();
   client.page_changed(client.context, id_, &state);
@@ -395,7 +397,27 @@ void Page::DidStartNavigation(content::NavigationHandle* navigation) {
   Changed();
 }
 
+// Chromium has no news of its own for this. Our patch in requestMediaKeySystemAccess writes one of these. A page can write
+// the same, and only gets the interface to offer something.
+void Page::OnDidAddMessageToConsole(content::RenderFrameHost*,
+                                    blink::mojom::ConsoleMessageLevel,
+                                    const std::u16string& message,
+                                    int32_t,
+                                    const std::u16string&,
+                                    const std::optional<std::u16string>&) {
+  if (!message.starts_with(u"Protected playback is missing")) {
+    return;
+  }
+  wants_protection_ = true;
+  needs_protection_ |= message.ends_with(u"pressed.");
+  Changed();
+}
+
 void Page::DidFinishNavigation(content::NavigationHandle* navigation) {
+  if (navigation->IsInPrimaryMainFrame() && navigation->HasCommitted() &&
+      !navigation->IsSameDocument()) {
+    wants_protection_ = needs_protection_ = false;
+  }
   if (navigation->IsInPrimaryMainFrame() && navigation->HasCommitted() &&
       navigation->IsErrorPage()) {
     failure_ = SELANCAR_FAILURE_LOAD;
