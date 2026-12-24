@@ -23,6 +23,7 @@ The commit is where a fault was fixed. "None" means no fault was found.
 | The AI panel opens and closes, by click and by keyboard | `StageView`, `ChatSurface` | measured | The page was laid out before or after the panel, and flashed | 18fa15d |
 | The sidebar opens and closes, left and right | `StageView` | measured | The same | 18fa15d |
 | The sidebar looks in from the edge | `StageView.peek` | measured | None | |
+| A pinned tab, or pages side by side, is chosen in the list | `TabStrip.field` | measured | The highlight of the list traveled to it and lay on its background | dcc55eb |
 | The tabs move to the top and back | `StageView.fitTabs` | measured | They lay over the address on their way | 18fa15d |
 | A page changes its size | `PageBlend`, `PageHost` | measured | A dark strip beside it, and new words cut at once at the right | 18fa15d |
 | A real page with a bar at its top, or wider than the window, grows | `PageBlend` | measured | The new strip was white for 40 to 80 ms | 9c68f19 |
