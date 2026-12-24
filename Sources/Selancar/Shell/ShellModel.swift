@@ -637,7 +637,20 @@ final class ShellModel {
         picker.close()
         var picked = Set(input.sharedTabs + tabs)
         if pageIsForAI, includesPage, input.includesPage, chats.core != nil { picked.insert(tab.id) }
-        var question = Question(text: text, tabs: store.tabs.all.map(\.id).filter(picked.contains), waits: waits)
+        // One that is for a site works there, and the page in view has no part in it.
+        let place = skill.flatMap(place(of:))
+        if place != nil, !input.sharedTabs.contains(tab.id) { picked.remove(tab.id) }
+        var question = Question(text: text, waits: waits)
+        switch place {
+        case .tab(let id):
+            picked.remove(id)
+            // The task begins with the first one.
+            question.tabs = [id]
+        case .opens(let url): question.opens = url
+        case nil: break
+        }
+        question.tabs += store.tabs.all.map(\.id).filter(picked.contains)
+        if let skill { skills?.used(skill.id, in: profile.id) }
         question.drafts = input.drafts + drafts
         question.ai = input.ai
         question.mode = input.mode

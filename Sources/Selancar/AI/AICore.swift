@@ -142,6 +142,7 @@ final class AICore {
             await leave(visit)
             throw error
         }
+        skills.forget(profile: id)
         await leave(visit)
     }
 

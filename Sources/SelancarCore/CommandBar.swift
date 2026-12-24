@@ -87,7 +87,7 @@ public enum CommandBar {
         public var settings: [SettingsPlace] = []
         /// Recent chats, newest first. Empty while AI chat is off.
         public var chats: [(id: ChatID, title: String)] = []
-        /// Skills for the page in view. Empty while AI chat is off.
+        /// Every skill that is on. Empty while AI chat is off.
         public var skills: [SkillItem] = []
         public var offersRoutines = false
         public var shortcuts = ShortcutMap()
@@ -143,8 +143,18 @@ public enum CommandBar {
         }
         // "/" and a name finds skills alone, as in the input.
         let named = query.hasPrefix("/") ? String(query.dropFirst()) : nil
-        let skills = ranked(sources.skills, query: named ?? query) { [$0.title, "\($0.name) ai skill"] }.map {
-            (score: $0.score, item: CommandBarItem(action: .useSkill($0.value), title: $0.value.title, detail: "Skill"))
+        // Without a word only those that fit are offered. Whoever types finds all, and of equal ones first those that fit.
+        let fitting = SkillItem.offered(sources.skills, on: sources.page)
+        let elsewhere = query.isEmpty ? [] : sources.skills.filter { !$0.fits(sources.page) }
+        let skills = ranked(fitting + elsewhere, query: named ?? query) {
+            [$0.title, "\($0.name) \($0.sites.joined(separator: " ")) ai skill"]
+        }.map {
+            let site = $0.value.fits(sources.page) ? nil : $0.value.sites.first
+            return (
+                score: $0.score,
+                item: CommandBarItem(
+                    action: .useSkill($0.value), title: $0.value.title, detail: site.map { "Skill for \($0)" } ?? "Skill")
+            )
         }
         if named != nil { return Array(skills.map(\.item).prefix(limit)) }
         let actions = stableSorted(skills + commands + groups + (query.isEmpty ? [] : settings + profiles)) {

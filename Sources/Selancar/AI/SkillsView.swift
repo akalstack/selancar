@@ -78,8 +78,7 @@ private struct SkillsPage: View {
     private var found: [Skill] {
         let sorted = skills.all.sorted { $0.skill.title.localizedStandardCompare($1.skill.title) == .orderedAscending }
         guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return sorted }
-        let items = SkillItem.list(
-            sorted.map { SkillItem(id: $0.id, name: $0.name, title: $0.skill.title) }, on: nil, query: query)
+        let items = SkillItem.search(sorted.map(\.item), query: query)
         return items.compactMap { skills[$0.id] }
     }
 
@@ -191,14 +190,16 @@ private struct SkillDetails: View {
                 .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             HStack(spacing: 8) {
                 let item = skill.item
-                Button("Use") {
-                    shell.use(item, from: .pointer)
-                    (shell.stage as? NSView)?.window?.makeKeyAndOrderFront(nil)
+                if skill.offIn.contains(shell.profile.id) {
+                    Button("Turn On") { skills.set(skill.id, isOn: true, in: shell.profile.id) }.buttonStyle(.main)
+                        .help("Turns it on in this profile")
+                } else {
+                    Button("Use") {
+                        shell.useInNewTab(item, from: .pointer)
+                        (shell.stage as? NSView)?.window?.makeKeyAndOrderFront(nil)
+                    }
+                    .buttonStyle(.main).help("Opens a new tab where you can add to it and send it")
                 }
-                .disabled(!shell.offeredSkills.contains(item))
-                .help(
-                    shell.offeredSkills.contains(item)
-                        ? "Starts it in the window behind" : "Open one of its sites first, and turn it on for this profile")
                 Button("Edit…") { skills.draft = Skills.Draft(skill: skill, text: skill.skill) }
                 Spacer(minLength: 0)
                 Menu {

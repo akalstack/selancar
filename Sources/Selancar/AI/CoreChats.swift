@@ -46,6 +46,8 @@ struct Question {
     var connectors: [String] = []
     /// What AI follows. It stays on the skill's sites until it is done.
     var skill: SkillItem?
+    /// The first page of the skill's site, when no tab has one.
+    var opens: URL?
     /// Waits until AI is done. Otherwise it joins at the next step.
     var waits = false
 }
@@ -277,8 +279,11 @@ final class CoreChats {
         }
         hands.begin(core, in: tab, from: shell, watches: tab.map { host.model($0)?.place.view != .page } ?? false)
 
+        var tabs = question.tabs
+        // It becomes the page the task begins with, before the person's own.
+        if let url = question.opens { tabs.insert(try await hands.openPage(url, for: core), at: 0) }
         var shared: [TabFacts] = []
-        for tab in question.tabs { if let facts = try? await hands.tabFacts(tab) { shared.append(facts) } }
+        for tab in tabs { if let facts = try? await hands.tabFacts(tab) { shared.append(facts) } }
         if !shared.isEmpty { try await engine.shareTabs(chat: core, tabs: shared) }
         var attachments: [Attachment] = []
         for draft in question.drafts where draft.problem == nil {

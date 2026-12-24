@@ -26,7 +26,7 @@ extension ShellModel {
         sources.settings = SettingsPlace.allCases.filter { $0 != .ai || !ai.features.isAllOff }
         let own = chat?.id
         sources.chats = chats?.recentChats.filter { $0.id != own }.map { ($0.id, $0.title) } ?? []
-        sources.skills = offeredSkills
+        sources.skills = usableSkills
         sources.offersRoutines = hasRoutines
         sources.shortcuts = look.shortcuts
         sources.usage = usage

@@ -660,6 +660,15 @@ final class BrowserHands {
         return try await outcome(tab, watch, note: watch.isAsking ? "The page waits for the person's answer." : nil)
     }
 
+    /// The person started something that needs this page. What goes wrong with it, AI finds out when it reads it.
+    func openPage(_ url: URL, for chat: String) async throws -> TabID {
+        let tab = openTab(url, for: chat, in: try place(of: chat).store)
+        // The engine says that it is loading a moment later.
+        try await Task.sleep(for: .milliseconds(60))
+        if let page = try? page(tab) { try? await waitUntilLoaded(tab, watch(tab, page, for: chat)) }
+        return tab
+    }
+
     /// The first page of a chat that fills its tab opens beside it. All others open behind, and are listed in the task.
     private func openTab(_ url: URL, for chat: String, in store: BrowserStore) -> TabID {
         change(chat) { _ in }

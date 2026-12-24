@@ -203,6 +203,8 @@ final class InputBarView: SurfaceView, ShapesPointer {
         case #selector(NSResponder.moveDown(_:)): shell.picker.move(by: 1)
         case #selector(NSResponder.moveUp(_:)): shell.picker.move(by: -1)
         case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertTab(_:)):
+            // Nothing is called like that, so it is a message, unless the arrow keys went to the row below.
+            if shell.picker.hasNoSkill, !shell.picker.followsSelection { return false }
             shell.pick(shell.picker.selection)
         case #selector(NSResponder.cancelOperation(_:)): shell.refuseMention(mention)
         default: return false
@@ -417,6 +419,12 @@ private struct InputPills: View {
         .animation(motion.fade, value: shell.hasPages)
     }
 
+    /// The list of the +, or one that it leads to.
+    private var isAdding: Bool {
+        let picker = shell.picker
+        return [.add, .tabs, .connectors].contains(picker.kind) || picker.searchesSkills
+    }
+
     /// The name of the AI goes last: it says where the words are sent.
     private func pills(names: Int) -> some View {
         HStack(spacing: 7) {
@@ -424,14 +432,14 @@ private struct InputPills: View {
                 Button {
                     shell.togglePicker(.add)
                 } label: {
-                    Pill(title: nil, isOpen: [.add, .tabs, .connectors].contains(shell.picker.kind)) {
+                    Pill(title: nil, isOpen: isAdding) {
                         Image(systemName: "plus").font(.system(size: 11, weight: .semibold))
                     }
                 }
-                .hoverLabel("Add", detail: "Files, tabs or connectors")
+                .hoverLabel("Add", detail: "Files, tabs, skills or connectors")
                 .accessibilityLabel("Add to the question")
             }
-            if shell.pageIsForAI, shell.center != nil, let input = shell.input {
+            if shell.pageIsForAI, shell.center != nil, let input = shell.input, !shell.worksElsewhere {
                 AIItem(.chat, "thisPage", shell.ai) {
                     Button {
                         input.includesPage.toggle()
@@ -543,9 +551,11 @@ private struct SharedTabs: View {
             HStack(spacing: 6) {
                 if let skill = shell.input?.skill {
                     card(title: skill.title, remove: "Remove the skill \(skill.title)") {
-                        withAnimation(motion.morph(.entry)) { shell.input?.skill = nil }
+                        withAnimation(motion.morph(.entry)) { shell.input?.follow(nil) }
                     } icon: {
                         Image(systemName: BrowserCommand.showSkills.symbol).font(.system(size: 11)).foregroundStyle(Theme.accent)
+                    } more: {
+                        SkillPlaceMenu(shell: shell, skill: skill)
                     }
                     .help(skill.about)
                     .transition(.opacity)
@@ -600,7 +610,7 @@ private struct SharedTabs: View {
 
     private func card(
         title: String, note: String? = nil, remove: String, action: @escaping () -> Void, @ViewBuilder icon: () -> some View,
-        open: (() -> Void)? = nil
+        @ViewBuilder more: () -> some View = { EmptyView() }, open: (() -> Void)? = nil
     ) -> some View {
         let short = title.count > 26 ? title.prefix(25).trimmingCharacters(in: .whitespaces) + "…" : title
         return HStack(spacing: 6) {
@@ -614,6 +624,7 @@ private struct SharedTabs: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(open == nil ? [] : .isButton)
             .accessibilityAction { open?() }
+            more()
             IconButton(symbol: "xmark", label: remove, size: 18, iconSize: 8, radius: 5, reach: 0, action: action)
         }
         .padding(.leading, 8).padding(.trailing, 5).frame(height: Self.height)
@@ -623,6 +634,52 @@ private struct SharedTabs: View {
         )
         .help(note.map { "\(title). \($0)" } ?? title)
         .fixedSize()
+    }
+}
+
+/// Where the skill will work, and a click chooses another place. Nothing for a skill that works everywhere.
+private struct SkillPlaceMenu: View {
+    let shell: ShellModel
+    let skill: SkillItem
+
+    var body: some View {
+        if let place = shell.place(of: skill) {
+            let words = words(place)
+            Menu {
+                ForEach(shell.tabs(for: skill).prefix(12)) { tab in
+                    choice(
+                        tab.id == shell.store.activeID && shell.view == .page ? "This page" : tab.displayTitle, .tab(tab.id),
+                        place)
+                }
+                if let url = skill.firstPage, shell.ai.isOn(.browsing) {
+                    Divider()
+                    choice("Open \(url.siteName)", .opens(url), place)
+                }
+            } label: {
+                HStack(spacing: 3) {
+                    Text(words).font(.system(size: 11.5)).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.system(size: 7, weight: .semibold))
+                }
+                .foregroundStyle(Theme.quiet).contentShape(Rectangle())
+            }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+            .help("Where this skill works. Click to choose another tab.")
+            .accessibilityLabel("Where it works").accessibilityValue(words)
+        }
+    }
+
+    private func choice(_ title: String, _ place: SkillPlace, _ now: SkillPlace) -> some View {
+        Toggle(title, isOn: Binding(get: { place == now }, set: { _ in shell.input?.skillPlace = place }))
+    }
+
+    private func words(_ place: SkillPlace) -> String {
+        switch place {
+        case .opens(let url): return "opens \(url.siteName)"
+        case .tab(let id) where id == shell.store.activeID && shell.view == .page: return "this page"
+        case .tab(let id):
+            let title = shell.store.tabs[id]?.displayTitle ?? ""
+            return title.count > 22 ? title.prefix(21).trimmingCharacters(in: .whitespaces) + "…" : title
+        }
     }
 }
 

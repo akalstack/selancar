@@ -99,9 +99,124 @@ extension AppTests {
             shell.store.openNewTab(from: .keyboard)
             shell.mention(Mention(in: "/", cursor: 1))
             try await until("the skills") { shell.picker.kind == .skills }
-            #expect(shell.picker.skills.count > 5 && shell.picker.skills.allSatisfy(\.sites.isEmpty))
+            #expect(shell.picker.skills.count > 5 && shell.picker.skills.first?.heading == "All skills")
             shell.pick(shell.picker.skills.count)
             #expect(shown == 1 && shell.tab?.input.skill == nil)
+            await finish()
+        }
+
+        @Test func `every skill that is on is behind the slash, on each page and on a new tab`() async throws {
+            try await begin()
+            let here = try await add("Look around", "Look.", sites: [site])
+            let away = try await add("Look away", "Look.", sites: ["other.example"])
+            let off = try await add("Look at nothing", "Look.")
+            skills.set(off.id, isOn: false, in: shell.profile.id)
+            try await until("one that is off") { !shell.usableSkills.contains { $0.id == off.id } }
+            func list() async throws -> [SkillItem.Row] {
+                shell.mention(Mention(in: "/", cursor: 1))
+                try await until("the list") { shell.picker.kind == .skills }
+                defer { shell.closePicker(); shell.mention(nil) }
+                return shell.picker.skills
+            }
+            for path in ["links", nil] {
+                if let path { try await open(path) } else { shell.store.openNewTab(from: .keyboard) }
+                let rows = try await list(), ids = rows.map(\.id)
+                #expect(ids.contains(here.id) && ids.contains(away.id) && !ids.contains(off.id))
+                #expect(Set(ids).count == ids.count)
+                #expect((rows.first?.id == here.id && rows.first?.heading == "For this page") == (path != nil))
+            }
+            await finish()
+        }
+
+        @Test func `without a match the list says so, and Return sends what was typed`() async throws {
+            try await begin()
+            var shown = 0
+            shell.showGallery = { shown += 1 }
+            shell.store.openNewTab(from: .keyboard)
+            await window.rest()
+            window.makeFirstResponder(window.stage.input.text)
+            let text = window.stage.input.text
+            text.insertText("/zzqq", replacementRange: NSRange(location: NSNotFound, length: 0))
+            try await until("nothing") { shell.picker.hasNoSkill }
+            #expect(shell.picker.selection == -1 && shell.picker.count == 1)
+            // The arrow keys lead to the Gallery.
+            text.doCommand(by: #selector(NSResponder.moveDown(_:)))
+            text.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+            #expect(shown == 1 && !shell.picker.isOpen)
+            text.insertText("/zzqq", replacementRange: NSRange(location: NSNotFound, length: 0))
+            try await until("nothing again") { shell.picker.hasNoSkill }
+            text.insertText("/bin is full", replacementRange: NSRange(location: NSNotFound, length: 0))
+            try await until("the list to go") { !shell.picker.isOpen }
+            shell.tab?.input.choose(.ask)
+            try await ai.will(.say("Then make room."))
+            text.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+            _ = try await done()
+            #expect(chat.entries.first?.content == .question("/zzqq/bin is full") && shown == 1)
+            await finish()
+        }
+
+        @Test func `the plus of the input has the same list, with a field to search in`() async throws {
+            try await begin()
+            let skill = try await add("Look around", "Look.", sites: ["other.example"])
+            shell.store.openNewTab(from: .keyboard)
+            #expect(shell.canAdd(.skills))
+            shell.togglePicker(.skills)
+            #expect(shell.picker.searchesSkills && shell.picker.skills.contains { $0.id == skill.id })
+            shell.picker.query = "look aro"
+            try await until("the skill") { shell.picker.skills.count == 1 }
+            shell.pick(0)
+            #expect(shell.input?.skill?.id == skill.id && !shell.picker.isOpen)
+            await finish()
+        }
+
+        @Test func `a skill for another site works in the open tab of it, and nothing happens before it is sent`() async throws {
+            try await begin()
+            let skill = try await add("Look around", "Look around here", sites: [site])
+            try await open("links")
+            let first = try #require(shell.store.activeID)
+            try await open("page/2")
+            let last = try #require(shell.store.activeID)
+            shell.store.openNewTab(from: .keyboard)
+            let count = shell.store.tabs.all.count
+            shell.input?.follow(skill.item)
+            #expect(shell.place(of: skill.item) == .tab(last), "the one used last")
+            shell.input?.skillPlace = .tab(first)
+            #expect(shell.place(of: skill.item) == .tab(first) && shell.store.tabs.all.count == count)
+            try await ai.will(.call("read_page", [:]), .say("Seen."))
+            shell.submitInput()
+            _ = try await done()
+            #expect(chat.entries.first?.skill == "Look around")
+            #expect(shell.store.tabs.all.count == count, "no other tab")
+            #expect(chat.entries.first?.sharedTabs == [shell.store.tabs[first]?.displayTitle ?? "?"])
+            #expect(skills.recent[shell.profile.id]?.first == skill.id)
+            await finish()
+        }
+
+        @Test func `without a tab of its site a skill opens one, when it is sent and not before`() async throws {
+            try await begin()
+            let skill = try await add("Look around", "Look around here", sites: [site])
+            shell.store.openNewTab(from: .keyboard)
+            shell.use(skill.item, from: .pointer)
+            #expect(shell.input?.skill?.id == skill.id && shell.chat == nil, "it waits in the input")
+            #expect(shell.place(of: skill.item) == .opens(URL(string: "http://\(site)/")!))
+            #expect(!shell.store.tabs.all.contains { $0.url?.host() == "127.0.0.1" })
+            let port = ai.pages.port!
+            try await ai.will(
+                .call("read_page", [:]), .call("open_page", ["url": "http://localhost:\(port)/page/2"]), .say("Seen."))
+            shell.submitInput()
+            _ = try await done(answering: "Allow once")
+            #expect(shell.store.tabs.all.contains { $0.url?.host() == "127.0.0.1" })
+            #expect(!shell.store.tabs.all.contains { $0.url?.path() == "/page/2" }, "it cannot leave its sites")
+            await finish()
+        }
+
+        @Test func `a skill is used from its page in a new tab, whatever is in view`() async throws {
+            try await begin()
+            let skill = try await add("Look around", "Look.", sites: ["other.example"])
+            try await open("links")
+            let before = shell.store.activeID
+            shell.useInNewTab(skill.item, from: .keyboard)
+            #expect(shell.view == .start && shell.store.activeID != before && shell.input?.skill?.id == skill.id)
             await finish()
         }
 

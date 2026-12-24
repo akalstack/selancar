@@ -21,7 +21,10 @@ final class Skills {
     private(set) var galleryProblem: String?
     private(set) var isBusy = false
 
-    init(shared: AICore) { self.shared = shared }
+    init(shared: AICore) {
+        self.shared = shared
+        recent = shared.home.isTemporary || shared.home.isPrivate ? [:] : Preferences.load(Self.recentKey, [:])
+    }
 
     /// What the editor holds.
     struct Draft: Identifiable {
@@ -128,6 +131,23 @@ final class Skills {
     func items(in profile: String) -> [SkillItem] { all.filter { !$0.offIn.contains(profile) }.map(\.item) }
 
     func title(of id: String?) -> String? { self[id]?.skill.title }
+
+    /// What each profile started last, newest first.
+    private(set) var recent: [String: [String]]
+
+    func used(_ id: String, in profile: String) {
+        recent[profile] = Array(([id] + (recent[profile] ?? []).filter { $0 != id }).prefix(10))
+        saveRecent()
+    }
+
+    func forget(profile: String) {
+        guard recent.removeValue(forKey: profile) != nil else { return }
+        saveRecent()
+    }
+
+    private static let recentKey = "recentSkills"
+    private var staysHere: Bool { shared.home.isTemporary || shared.home.isPrivate }
+    private func saveRecent() { if !staysHere { Preferences.save(recent, Self.recentKey) } }
 
     /// The one that was added from the Gallery, if it is still here.
     func added(_ item: GalleryItem) -> Skill? {
@@ -326,6 +346,13 @@ extension SkillText {
     }
 }
 
+/// Where a skill that is made for certain sites does its work.
+enum SkillPlace: Hashable {
+    case tab(TabID)
+    /// Opened when the message is sent, and not before.
+    case opens(URL)
+}
+
 extension GalleryItem: @retroactive Identifiable {
     /// With AI off, only these are shown.
     var worksWithoutAI: Bool { if case .macro(_, let needsAI) = what { !needsAI } else { false } }
@@ -340,19 +367,66 @@ extension ShellModel {
         return ai.isOn(.chat) || Skills.galleryWorksWithoutAI ? skills : nil
     }
 
-    /// Those that fit the page in view. Empty while AI chat is off.
-    var offeredSkills: [SkillItem] {
-        guard chats?.core != nil, let skills else { return [] }
-        return SkillItem.list(skills.items(in: profile.id), on: view == .page ? store.activePage?.url : nil)
-    }
+    /// Every skill that is on in this profile, which is what the person can start. Empty while AI chat is off.
+    var usableSkills: [SkillItem] { chats?.core == nil ? [] : skills?.items(in: profile.id) ?? [] }
 
-    /// With one click, and without a word.
+    /// What Selancar offers by itself: only those that fit the page in view.
+    var offeredSkills: [SkillItem] { SkillItem.offered(usableSkills, on: pageInView) }
+
+    var pageInView: URL? { view == .page ? store.activePage?.url : nil }
+
+    /// With one click, and without a word. One for another site waits in the input, which says where it will work.
     func use(_ skill: SkillItem, from origin: ActionOrigin) {
-        guard offeredSkills.contains(skill) else { return }
-        // Another task goes on in its own chat.
+        guard usableSkills.contains(skill) else { return }
         showPagePanel(from: origin)
+        guard skill.fits(pageInView) else { return hold(skill) }
+        // Another task goes on in its own chat.
         if chat?.isRunning == true { newChat() }
         ask("", following: skill)
+    }
+
+    /// Whatever is in view stays there.
+    func useInNewTab(_ skill: SkillItem, from origin: ActionOrigin) {
+        guard usableSkills.contains(skill) else { return }
+        perform(.newTab, from: origin)
+        hold(skill)
+    }
+
+    private func hold(_ skill: SkillItem) {
+        input?.follow(skill)
+        stage?.focusInput(selectingAll: false)
+    }
+
+    // MARK: Where a skill works
+
+    /// The tabs a skill can work in, the one used last first.
+    func tabs(for skill: SkillItem) -> [BrowserTab] {
+        let known = Dictionary(uniqueKeysWithValues: tabsForAI.filter { skill.isMade(for: $0.url) }.map { ($0.id, $0) })
+        let used = store.recentIDs.compactMap { known[$0] }, places = Set(used.map(\.id))
+        return used + tabsForAI.filter { known[$0.id] != nil && !places.contains($0.id) }
+    }
+
+    /// The skill in the input works on another page, so the one in view does not go along.
+    var worksElsewhere: Bool {
+        guard let place = input?.skill.flatMap(place(of:)) else { return false }
+        return place != store.activeID.map(SkillPlace.tab)
+    }
+
+    /// What the person chose, or the page in view, or a tab they added, or the tab of that site they used last. Without
+    /// one its site is opened, when the message is sent. Nil for a skill that works everywhere.
+    func place(of skill: SkillItem) -> SkillPlace? {
+        guard !skill.sites.isEmpty, let input else { return nil }
+        let tabs = tabs(for: skill), site = ai.isOn(.browsing) ? skill.firstPage.map(SkillPlace.opens) : nil
+        switch input.skillPlace {
+        case .tab(let id) where tabs.contains { $0.id == id }: return .tab(id)
+        case .opens: return site
+        default: break
+        }
+        let sharesPage = pageIsForAI && input.includesPage
+        if sharesPage, let id = store.activeID, tabs.contains(where: { $0.id == id }) { return .tab(id) }
+        let left = tabs.filter { view != .page || $0.id != store.activeID }
+        let added = left.first { input.sharedTabs.contains($0.id) }
+        return (added ?? left.first).map { .tab($0.id) } ?? site
     }
 
     /// A file from the Finder. It is only shown.

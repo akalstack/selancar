@@ -9,7 +9,7 @@ final class PickerModel {
         case tabs
         /// "@" in the input. The keyboard stays there, and what follows it is the search.
         case mention
-        /// "/" in the input: the skills that fit the page.
+        /// Every skill that is on. With "/" in the input the keyboard stays there, from the + it has a search field.
         case skills
         /// Who answers.
         case providers
@@ -29,7 +29,12 @@ final class PickerModel {
     fileprivate(set) var rows: [TabPicker.Row] = []
     fileprivate(set) var models: [AIList.Row] = []
     fileprivate(set) var additions: [Addition] = []
-    fileprivate(set) var skills: [SkillItem] = []
+    fileprivate(set) var skills: [SkillItem.Row] = []
+    /// The list of skills was opened without a "/".
+    fileprivate(set) var searchesSkills = false
+    /// What was looked for in the skills. Without a match, the list says so.
+    fileprivate(set) var lookedFor = ""
+    var hasNoSkill: Bool { kind == .skills && skills.isEmpty && !lookedFor.isEmpty }
     fileprivate(set) var connectors: [ConnectorChoice] = []
     /// The sites for Full access, while the person confirms them.
     var fullAccess: FullAccessDraft?
@@ -43,7 +48,7 @@ final class PickerModel {
     nonisolated struct Rows: Equatable, Sendable {
         var tabs: [TabPicker.Row] = []
         var models: [AIList.Row] = []
-        var skills: [SkillItem] = []
+        var skills: [SkillItem.Row] = []
     }
     var selection = 0
     /// The keyboard moved the selection, so the list has to follow it. The pointer is already there.
@@ -79,6 +84,8 @@ final class PickerModel {
     func close() {
         guard kind != nil else { return }
         kind = nil
+        searchesSkills = false
+        lookedFor = ""
         setting = nil
         search.stop()
         rows = []
@@ -132,7 +139,13 @@ extension ShellModel {
         // Nothing is typed yet, or the rows were found already.
         case .tabs:
             picker.rows = TabPicker.rows(tabs: tabsForAI, active: store.tabs.activeID, recent: store.recentIDs, query: "")
-        case .mention, .skills: break
+        case .mention: break
+        case .skills:
+            // Without a "/" there was nothing that could have been found already.
+            if picker.search.asked?.kind != .skills {
+                picker.searchesSkills = true
+                picker.skills = SkillItem.rows(usableSkills, on: pageInView, recent: recentSkills)
+            }
         case .providers:
             // From Settings no input has the keyboard, so the search field takes it.
             picker.searchesModels = needsModelSearch || picker.setting != nil
@@ -161,6 +174,7 @@ extension ShellModel {
     private func findRows() {
         switch picker.kind {
         case .tabs, .mention: findTabs(picker.kind!, picker.query)
+        case .skills: findSkills(picker.query)
         case .providers:
             picker.search.ask(.init(kind: .providers, query: picker.query)) {
                 [center, older = picker.showsOlder, query = picker.query, same = sameAsChats] in
@@ -184,8 +198,8 @@ extension ShellModel {
 
     private func findSkills(_ query: String) {
         picker.search.ask(.init(kind: .skills, query: query)) { [self] in
-            let (all, page) = (allSkills, view == .page ? store.activePage?.url : nil)
-            return { .init(skills: SkillItem.list(all, on: page, query: query)) }
+            let (all, page, recent) = (usableSkills, pageInView, recentSkills)
+            return { .init(skills: SkillItem.rows(all, on: page, recent: recent, query: query)) }
         }
     }
 
@@ -198,17 +212,19 @@ extension ShellModel {
             picker.rows = found.tabs
             if picker.kind != .mention { openPicker(.mention, from: .keyboard) }
         case .skills:
-            // So is "/". But nothing typed after it lists what there is, and the way to the Gallery.
-            if found.skills.isEmpty, !question.query.isEmpty { return picker.kind == .skills ? picker.close() : () }
+            // So is "/", but a list that goes without a word looks broken. It says that nothing matches, and Return still
+            // sends what was typed.
             picker.skills = found.skills
+            picker.lookedFor = question.query
             if picker.kind != .skills { openPicker(.skills, from: .keyboard) }
+            if picker.hasNoSkill { return picker.point(at: -1) }
         case .tabs: picker.rows = found.tabs
         default: picker.models = found.models
         }
         picker.point(at: 0)
     }
 
-    private var allSkills: [SkillItem] { chats?.core == nil ? [] : skills?.items(in: profile.id) ?? [] }
+    private var recentSkills: [String] { skills?.recent[profile.id] ?? [] }
 
     func listModels(keepsPlace: Bool = false) {
         picker.models =
@@ -230,9 +246,10 @@ extension ShellModel {
     }
 
     func closePicker(returnsKeyboard: Bool = true) {
-        let kind = picker.kind, hadForm = picker.fullAccess != nil, isInSettings = picker.setting != nil
+        let kind = picker.kind, hadSearch = picker.searchesSkills, hadForm = picker.fullAccess != nil,
+            isInSettings = picker.setting != nil
         withAnimation(motion.fade) { picker.close() }
-        if returnsKeyboard, !isInSettings, kind == .tabs || kind == .providers || hadForm {
+        if returnsKeyboard, !isInSettings, kind == .tabs || kind == .providers || hadSearch || hadForm {
             stage?.focusInput(selectingAll: false)
         }
     }
@@ -242,7 +259,7 @@ extension ShellModel {
         let canList = mention?.kind == .skill ? skills != nil && chats?.core != nil : hasPages
         guard let mention, ai.isOn(.chat), canList, mention.range.lowerBound != picker.refused else {
             if mention == nil { picker.refused = nil }
-            if picker.kind == .mention || picker.kind == .skills { picker.close() }
+            if picker.kind == .mention || picker.kind == .skills && !picker.searchesSkills { picker.close() }
             if picker.kind == nil { picker.search.stop() }
             return
         }
@@ -282,11 +299,13 @@ extension ShellModel {
             picker.close()
             stage?.removeMention()
         case .skills:
-            let skill = picker.skills.indices.contains(index) ? picker.skills[index] : nil
+            guard index >= 0 else { return }
+            let skill = picker.skills.indices.contains(index) ? picker.skills[index].skill : nil
+            let (hadSearch, foundNothing) = (picker.searchesSkills, picker.hasNoSkill)
             picker.close()
-            stage?.removeMention()
-            guard let skill else { return showSkills() }
-            withAnimation(motion.morph(.entry)) { self.input?.skill = skill }
+            if hadSearch { stage?.focusInput(selectingAll: false) } else { stage?.removeMention() }
+            guard let skill else { return foundNothing ? showGallery() : showSkills() }
+            withAnimation(motion.morph(.entry)) { self.input?.follow(skill) }
         case .providers where picker.models.indices.contains(index): pick(picker.models[index])
         case .permission: pick(Permission.allCases[index])
         case .add where picker.additions.indices.contains(index): add(picker.additions[index])

@@ -7,7 +7,7 @@ public struct SkillItem: Identifiable, Hashable, Sendable {
     public var name: String
     public var title: String
     public var about: String
-    /// It is offered on these only, and AI cannot leave them while it follows it. Empty means everywhere.
+    /// Selancar offers it by itself on these only, and AI cannot leave them while it follows it. Empty means everywhere.
     public var sites: [String]
 
     public init(id: String, name: String, title: String, about: String = "", sites: [String] = []) {
@@ -16,18 +16,67 @@ public struct SkillItem: Identifiable, Hashable, Sendable {
 
     public func fits(_ url: URL?) -> Bool { sites.isEmpty || url.map { SiteName.isInside($0, sites) } == true }
 
-    /// The best match first. Without a word, those made for the site in view come first, then the others by name.
-    public static func list(_ all: [SkillItem], on url: URL?, query: String = "") -> [SkillItem] {
-        let fitting = all.filter { $0.fits(url) }
+    /// It is made for the site in view, and not for every page.
+    public func isMade(for url: URL?) -> Bool { !sites.isEmpty && fits(url) }
+
+    /// Where it works when no tab has one of its sites. A test server on this Mac has no certificate.
+    public var firstPage: URL? {
+        sites.first.flatMap { site in
+            let isHere = site == "localhost" || site.hasPrefix("localhost:") || site.hasPrefix("127.0.0.1")
+            return URL(string: "\(isHere ? "http" : "https")://\(site)/")
+        }
+    }
+
+    /// What Selancar offers by itself: those that fit the page in view, and first those made for it.
+    public static func offered(_ all: [SkillItem], on url: URL?) -> [SkillItem] {
+        all.filter { $0.isMade(for: url) } + all.filter(\.sites.isEmpty)
+    }
+
+    /// A row of the list behind "/".
+    public struct Row: Identifiable, Equatable, Sendable {
+        public let skill: SkillItem
+        /// Above the first row of its part. Not while searching: then the best match comes first.
+        public var heading: String?
+        public var id: String { skill.id }
+    }
+
+    static let recentLimit = 3
+
+    /// Every skill, whatever page is in view, because whoever looks for one must find it.
+    /// - Parameter recent: The ids of those used last, newest first.
+    public static func rows(_ all: [SkillItem], on url: URL?, recent: [String] = [], query: String = "") -> [Row] {
+        guard query.trimmingCharacters(in: .whitespaces).isEmpty else {
+            return search(all, on: url, query: query).map { Row(skill: $0) }
+        }
+        let here = all.filter { $0.isMade(for: url) }
+        let used = recent.compactMap { id in all.first { $0.id == id && !$0.isMade(for: url) } }.prefix(recentLimit)
+        let first = Set((here + used).map(\.id))
+        let rest = all.filter { !first.contains($0.id) }.sorted {
+            $0.title.localizedStandardCompare($1.title) == .orderedAscending
+        }
+        return [("For this page", here), ("Used recently", Array(used)), ("All skills", rest)].flatMap { heading, skills in
+            skills.enumerated().map { Row(skill: $1, heading: $0 == 0 ? heading : nil) }
+        }
+    }
+
+    /// The best match first, and of equal ones the one for the page in view.
+    public static func search(_ all: [SkillItem], on url: URL? = nil, query: String) -> [SkillItem] {
         let query = query.trimmingCharacters(in: .whitespaces)
-        guard !query.isEmpty else { return fitting.filter { !$0.sites.isEmpty } + fitting.filter(\.sites.isEmpty) }
+        guard !query.isEmpty else { return all }
         SearchCount.began("skills")
-        return fitting.enumerated()
-            .compactMap { index, skill -> (Int, Int, SkillItem)? in
-                [skill.title, skill.name].compactMap { CommandBar.score($0, query) }.max().map { (index, $0, skill) }
+        return all.enumerated()
+            .compactMap { index, skill -> (place: Int, score: Int, skill: SkillItem)? in
+                skill.score(query).map { ($0, skill.isMade(for: url)) }.map { (index, $0.0 * 2 + ($0.1 ? 1 : 0), skill) }
             }
-            .sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }
-            .map(\.2)
+            .sorted { $0.score != $1.score ? $0.score > $1.score : $0.place < $1.place }
+            .map(\.skill)
+    }
+
+    /// What it is called counts most. In what it does and in its sites the letters must be there as they were typed, or
+    /// nearly every word would find something in so much text.
+    private func score(_ query: String) -> Int? {
+        if let name = [title, name].compactMap({ CommandBar.score($0, query) }).max() { return name + 10 }
+        return ([about] + sites).compactMap { CommandBar.score($0, query) }.filter { $0 >= 5 }.max()
     }
 }
 

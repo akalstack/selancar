@@ -237,6 +237,7 @@ extension ShellModel {
         case .files: center != nil
         case .picture: center != nil && pageIsForAI && store.activePage != nil
         case .tabs: hasPages
+        case .skills: center != nil && skills != nil
         case .connectors: center != nil && ai.isOn(.connectors)
         // Once it is there, Settings has the rest.
         case .notes: center != nil && !space.isPrivate && center?.memory.notes == nil
@@ -249,6 +250,7 @@ extension ShellModel {
         case .files: chooseFiles()
         case .picture: Task { await addPicture() }
         case .tabs: Task { togglePicker(.tabs) }
+        case .skills: Task { togglePicker(.skills) }
         case .connectors: Task { togglePicker(.connectors) }
         case .notes: Task { await center?.memory.chooseNotes() }
         }

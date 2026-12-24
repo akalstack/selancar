@@ -18,7 +18,9 @@ final class InputModel {
     /// Open tabs the next question comes with, in the order they were added.
     var sharedTabs: [TabID] = [] { didSet { if sharedTabs != oldValue { Self.anyChanged() } } }
     /// What AI follows for the next question. The person may add words, or send it as it is.
-    var skill: SkillItem?
+    private(set) var skill: SkillItem?
+    /// The tab the person picked for it, or that its site is opened. Nil while Selancar finds the place.
+    var skillPlace: SkillPlace?
     /// Files, pictures and long texts for the next question.
     var drafts: [Draft] = [] { didSet { if drafts != oldValue { Self.anyChanged() } } }
     /// After a restart: the chat that what waits here was for, until the chats are read.
@@ -55,13 +57,15 @@ final class InputModel {
 
     func choose(_ kind: Destination.Kind) { choice = kind }
 
+    func follow(_ next: SkillItem?) { (skill, skillPlace) = (next, nil) }
+
     func clear() {
         text = ""
         choice = nil
         row = nil
         sharedTabs = []
         drafts = []
-        skill = nil
+        follow(nil)
         fullAccessSites = []
         connectors = []
     }

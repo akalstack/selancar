@@ -110,10 +110,12 @@ enum Rehearsal {
                 shell.store.load(url, in: id)
             }
         case "ask": shell.ask(value)
-        // A skill for every page: "skill:Weekly report"
+        // A skill for every page: "skill:Weekly report", or for one site: "skill:Weekly report@example.com"
         case "skill":
-            _ = await shell.skills?.save(Skills.Draft(text: SkillText(value, about: "Use it for \(value).", text: value)))
-        case "use": if let skill = shell.offeredSkills.first(where: { $0.name == value }) { shell.use(skill, from: .pointer) }
+            let parts = value.split(separator: "@").map(String.init), title = parts.first ?? ""
+            let text = SkillText(title, about: "Use it for \(title).", text: title, sites: Array(parts.dropFirst()))
+            _ = await shell.skills?.save(Skills.Draft(text: text))
+        case "use": if let skill = shell.usableSkills.first(where: { $0.name == value }) { shell.use(skill, from: .pointer) }
         case "skills": shell.showSkills()
         case "chooseSkill": shell.skills?.chosenID = shell.skills?.all.first { $0.name == value }?.id
         case "editSkill":
@@ -124,6 +126,7 @@ enum Rehearsal {
         case "list":
             let kinds: [String: PickerModel.Kind] = [
                 "providers": .providers, "permission": .permission, "add": .add, "connectors": .connectors,
+                "skills": .skills,
             ]
             shell.togglePicker(kinds[value] ?? .tabs)
         // Adds a connector and waits until it is tested: "connector:python3 connector.py"
@@ -446,6 +449,11 @@ enum Rehearsal {
                     page.failure.map { "\($0)" } ?? "fine",
                     page.engine.view.frame)
             }
+            if shell.picker.kind == .skills {
+                for row in shell.picker.skills { print("  skill", row.heading ?? "", row.skill.title, row.skill.sites) }
+                print("  row", shell.picker.selection, shell.picker.hasNoSkill ? "no match" : "")
+            }
+            if let skill = shell.input?.skill { print("  follows", skill.title, shell.place(of: skill) as Any) }
             fflush(stdout)
         // What still moves. An idle window should print nothing.
         case "animations":

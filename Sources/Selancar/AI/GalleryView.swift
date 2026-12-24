@@ -35,7 +35,7 @@ enum GalleryFilter: String, CaseIterable {
         guard !query.isEmpty else { return fitting }
         let byID = Dictionary(uniqueKeysWithValues: fitting.map { ($0.id, $0) })
         let items = fitting.map { SkillItem(id: $0.id, name: $0.category, title: $0.title) }
-        let named = SkillItem.list(items, on: nil, query: query).compactMap { byID[$0.id] }
+        let named = SkillItem.search(items, query: query).compactMap { byID[$0.id] }
         // Words of the description count as well, after those of the title.
         let ids = Set(named.map(\.id))
         return named

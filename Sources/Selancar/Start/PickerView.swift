@@ -18,7 +18,7 @@ struct PickerView: View {
         case .permission: return PermissionRows.size(picker)
         case .add: return CGSize(width: 220, height: CGFloat(picker.additions.count) * row + padding * 2)
         case .connectors: return ConnectorRows.size(picker)
-        case .skills: return CGSize(width: 400, height: CGFloat(min(7, picker.skills.count + 1)) * SkillRows.row + padding * 2)
+        case .skills: return SkillRows.size(picker)
         case .tabs, .mention, nil:
             let headings = picker.rows.prefix(8).count { $0.heading != nil }
             let list = CGFloat(min(8, max(1, picker.rows.count))) * row + CGFloat(headings) * heading
@@ -133,40 +133,105 @@ struct PickerSearch: View {
     }
 }
 
-/// What AI can follow, and the way to all of them.
+/// What AI can follow, and below it, always in view, the way to all of them.
 private struct SkillRows: View {
     let shell: ShellModel
     static let row: CGFloat = 46
+    private static let last: CGFloat = 38, nothing: CGFloat = 32
+
+    static func size(_ picker: PickerModel) -> CGSize {
+        let shown = picker.skills.prefix(7), headings = CGFloat(shown.count { $0.heading != nil }) * PickerView.heading
+        let list = shown.isEmpty ? 0 : CGFloat(shown.count) * row + headings + PickerView.padding * 2
+        let above = picker.searchesSkills ? PickerView.search + 1 : 0
+        // With a search field the list keeps its height, or it would jump with every letter.
+        let kept = picker.searchesSkills ? 7 * row + PickerView.padding * 2 : 0
+        let note = picker.hasNoSkill ? nothing : 0
+        return CGSize(width: 420, height: above + max(list + note, kept) + last + 1 + PickerView.padding * 2)
+    }
 
     var body: some View {
         let picker = shell.picker
-        ScrollViewReader { scroll in
+        VStack(spacing: 0) {
+            if picker.searchesSkills {
+                PickerSearch(shell: shell, prompt: "Search skills").frame(height: PickerView.search)
+                Rectangle().fill(Theme.hairline).frame(height: 1)
+            }
+            if picker.hasNoSkill {
+                Text("No skill matches “\(picker.lookedFor)”").font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1)
+                    .padding(.horizontal, 16).frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: Self.nothing, alignment: .bottom)
+                Spacer(minLength: 0)
+            } else {
+                list
+            }
+            Rectangle().fill(Theme.hairline).frame(height: 1)
+            PickerRow(shell: shell, index: picker.skills.count, height: Self.last) {
+                Image(systemName: picker.hasNoSkill ? "magnifyingglass" : "ellipsis").font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.quiet).frame(width: 18)
+                Text(picker.hasNoSkill ? "Look in the Gallery" : "Skills and Gallery").font(.system(size: 13))
+                    .foregroundStyle(Theme.ink)
+            } trailing: {
+            }
+            .padding(PickerView.padding)
+        }
+    }
+
+    private var list: some View {
+        let picker = shell.picker
+        return ScrollViewReader { scroll in
             FadingScroll {
                 LazyVStack(spacing: 0) {
-                    ForEach(Array(picker.skills.enumerated()), id: \.element.id) { index, skill in
-                        PickerRow(shell: shell, index: index, height: Self.row) {
-                            Image(systemName: skill.sites.isEmpty ? BrowserCommand.showSkills.symbol : "globe")
-                                .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet).frame(width: 18)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(skill.title).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
-                                Text(skill.about).font(.system(size: 11)).foregroundStyle(Theme.quiet).lineLimit(1)
-                            }
-                        } trailing: {
+                    ForEach(Array(picker.skills.enumerated()), id: \.element.id) { index, row in
+                        VStack(spacing: 0) {
+                            if let heading = row.heading { PickerHeading(text: heading) }
+                            SkillRow(shell: shell, skill: row.skill, index: index)
                         }
-                        .id(index)
                     }
-                    PickerRow(shell: shell, index: picker.skills.count, height: Self.row) {
-                        Image(systemName: "ellipsis").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.quiet)
-                            .frame(width: 18)
-                        Text("All skills and the Gallery…").font(.system(size: 13)).foregroundStyle(Theme.ink)
-                    } trailing: {
-                    }
-                    .id(picker.skills.count)
                 }
                 .padding(PickerView.padding)
             }
-            .onChange(of: picker.selection) { old, new in if picker.followsSelection { scroll.follow(new, from: old) { $0 } } }
+            .onChange(of: picker.selection) { old, new in
+                if picker.followsSelection {
+                    scroll.follow(new, from: old) { picker.skills.indices.contains($0) ? picker.skills[$0].id : nil }
+                }
+            }
+            .onChange(of: picker.skills.first?.id) { _, first in if let first { scroll.scrollTo(first, anchor: .top) } }
         }
+    }
+}
+
+private struct SkillRow: View {
+    let shell: ShellModel
+    let skill: SkillItem
+    let index: Int
+
+    var body: some View {
+        PickerRow(shell: shell, index: index, height: SkillRows.row) {
+            Image(systemName: skill.sites.isEmpty ? BrowserCommand.showSkills.symbol : "globe")
+                .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet).frame(width: 18)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(skill.title).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
+                Text(skill.about).font(.system(size: 11)).foregroundStyle(Theme.quiet).lineLimit(1)
+            }
+        } trailing: {
+            if let site = skill.sites.first {
+                Text(skill.sites.count > 1 ? "\(site) +\(skill.sites.count - 1)" : site).font(.system(size: 11))
+                    .foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.middle).frame(maxWidth: 130, alignment: .trailing)
+            }
+        }
+        .accessibilityLabel(([skill.title, skill.about] + skill.sites.map { "for \($0)" }).joined(separator: ", "))
+    }
+}
+
+/// Above the first row of a part.
+struct PickerHeading: View {
+    let text: String
+
+    var body: some View {
+        Text(text).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.quiet)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 10).frame(height: PickerView.heading, alignment: .bottom)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -186,12 +251,7 @@ private struct TabRows: View {
                         ForEach(Array(picker.rows.enumerated()), id: \.element.id) { index, row in
                             // One view for each row: only then the stack knows its length without making all of them.
                             VStack(spacing: 0) {
-                                if let heading = row.heading {
-                                    Text(heading).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.quiet)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(.horizontal, 10).frame(height: PickerView.heading, alignment: .bottom)
-                                        .accessibilityAddTraits(.isHeader)
-                                }
+                                if let heading = row.heading { PickerHeading(text: heading) }
                                 TabRow(shell: shell, row: row, index: index)
                             }
                         }
