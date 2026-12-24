@@ -167,9 +167,30 @@ typedef struct SelancarRect {
   double height;
 } SelancarRect;
 
+typedef enum SelancarSuggestionKind {
+  SELANCAR_SUGGESTION_PASSWORD = 0,
+  SELANCAR_SUGGESTION_PASSKEY = 1,
+  SELANCAR_SUGGESTION_ADDRESS = 2,
+  SELANCAR_SUGGESTION_CARD = 3,    // filled in after Touch ID or the password of the Mac, each time
+  SELANCAR_SUGGESTION_CHOICE = 4,  // the site offers it
+} SelancarSuggestionKind;
+
+typedef enum SelancarFormKind {
+  SELANCAR_FORM_ADDRESS = 0,
+  SELANCAR_FORM_CARD = 1,
+} SelancarFormKind;
+
+typedef enum SelancarSheetAction {
+  SELANCAR_SHEET_CHOOSE = 0,  // the row at `index`
+  SELANCAR_SHEET_ACCEPT = 1,  // with what was typed
+  SELANCAR_SHEET_OTHER = 2,   // the other ways, or look again
+  SELANCAR_SHEET_CANCEL = 3,
+} SelancarSheetAction;
+
 typedef struct SelancarSuggestion {
-  const char* name;  // of the person at this site. It can be empty
-  bool is_passkey;
+  const char* name;    // of the person at this site, or the first line. It can be empty
+  const char* detail;  // a second, quieter text, or empty
+  SelancarSuggestionKind kind;
 } SelancarSuggestion;
 
 #define SELANCAR_MENU_TAG -1
@@ -351,6 +372,21 @@ typedef struct SelancarClient {
                         const char* username);
   // Nobody has to answer any more.
   void (*password_question_ended)(void* context, uint64_t id);
+  // The person sent a form with an address or a card that is not saved yet. `text` has a line for each part, and of a
+  // card only its kind, the last digits and the date. Needs one form_answer.
+  void (*form_asks)(void* context,
+                    SelancarPageID page,
+                    uint64_t id,
+                    SelancarFormKind kind,
+                    bool is_update,
+                    const char* text);
+  void (*form_question_ended)(void* context, uint64_t id);
+  // A question with steps, for a passkey or a device. Again with the same id when it changes. As JSON: "kind" is
+  // "passkey" or "device"; "title", "detail", "problem"; "accept", "cancel" and "other" are names of buttons that are
+  // there; "canAccept", "isBusy"; "field" is "pin" or "newPin"; "code" is for a QR code; "isElsewhere" when macOS asks by
+  // itself; "staysHere" when the passkey stays on this Mac; "rows": [{"title", "detail", "kind", "isConnected"}].
+  void (*sheet_shown)(void* context, SelancarPageID page, uint64_t id, const char* json);
+  void (*sheet_closed)(void* context, uint64_t id);
   // What is saved, or never saved, has changed.
   void (*passwords_changed)(void* context, SelancarProfileID profile);
   // With SELANCAR_PASSWORDS_OTHER only. The person is in a field for signing in to `site`. `request` is for
@@ -599,6 +635,15 @@ typedef struct SelancarEngine {
   void (*suggestions_close)(SelancarPageID page);
   void (*password_answer)(uint64_t id, SelancarPasswordAnswer answer, const char* username);
   void (*password_fill)(uint64_t request, const char* username, const char* password);
+  void (*form_answer)(uint64_t id, bool yes);
+  // Only for a press of the person.
+  void (*sheet_act)(uint64_t id, SelancarSheetAction action, int index, const char* text);
+  // {"addresses": [{"id", "name", "company", "street", "postal", "city", "state", "country", "phone", "email"}],
+  //  "cards": [{"id", "title", "holder", "month", "year"}]}. No numbers of cards.
+  void (*forms_list)(SelancarProfileID profile, SelancarTextDone done, void* context);
+  // One of the above, without "id" for a new one. A card has "isCard", and "number" when it is new.
+  void (*form_save)(SelancarProfileID profile, const char* json, SelancarTextDone done, void* context);
+  void (*form_delete)(SelancarProfileID profile, const char* id);
   // {"saved": [{"id", "site", "username"}], "never": [site], "takenBy": name of an extension}. No passwords.
   void (*passwords_list)(SelancarProfileID profile, SelancarTextDone done, void* context);
   // The interface asks for Touch ID first.

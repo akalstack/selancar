@@ -646,7 +646,15 @@ private final class Session {
         }
         client.suggestions_shown = { context, id, field, items, count in
             let rows = (0..<Int(count)).compactMap { items?[$0] }.map {
-                PasswordSuggestions.Row(name: String(cString: $0.name), kind: $0.is_passkey ? .passkey : .password)
+                let kind: PasswordSuggestions.Row.Kind =
+                    switch $0.kind {
+                    case SELANCAR_SUGGESTION_PASSKEY: .passkey
+                    case SELANCAR_SUGGESTION_ADDRESS: .address
+                    case SELANCAR_SUGGESTION_CARD: .card
+                    case SELANCAR_SUGGESTION_CHOICE: .choice
+                    default: .password
+                    }
+                return PasswordSuggestions.Row(name: String(cString: $0.name), kind: kind, detail: String(cString: $0.detail))
             }
             Session.tell(context, id, .suggestions(PasswordSuggestions(rows: rows, field: field.rect)))
         }
@@ -659,6 +667,22 @@ private final class Session {
         }
         client.password_question_ended = { context, id in
             for engine in Session.from(context).engines.values { engine.tellAll(.questionEnded(id)) }
+        }
+        client.form_asks = { context, page, id, kind, isUpdate, text in
+            let question = FormQuestion(
+                id: id, kind: kind == SELANCAR_FORM_CARD ? .card : .address, isUpdate: isUpdate,
+                lines: String(cString: text!).split(separator: "\n").map(String.init))
+            Session.tell(context, page, .asksForm(question))
+        }
+        client.form_question_ended = { context, id in
+            for engine in Session.from(context).engines.values { engine.tellAll(.formQuestionEnded(id)) }
+        }
+        client.sheet_shown = { context, page, id, json in
+            guard let sheet = try? JSONDecoder().decode(PageSheet.self, from: Data(String(cString: json!).utf8)) else { return }
+            Session.tell(context, page, .sheet(id, sheet))
+        }
+        client.sheet_closed = { context, id in
+            for engine in Session.from(context).engines.values { engine.tellAll(.sheetClosed(id)) }
         }
         client.passwords_changed = { Session.from($0).engines[$1]?.passwordsChanged() }
         client.password_field_focused = { context, page, request, site, field, isCode in

@@ -16,6 +16,8 @@ struct PageTools: View {
             hasFind ? findHeight : nil, shell.showsReaderPanel ? ReaderCard.height : nil, question.map(QuestionCard.height),
             shell.shareQuestion.map { _ in ShareCard.height },
             shell.playbackOfferInView.map(PlaybackCard.height), asked.map(PasswordCard.height),
+            shell.formQuestion.map { FormCard.height($0.question) },
+            shell.sheetInView.map { min(SheetCard.height($0.sheet.shown), height) },
             shell.applePairing.map(AppleCodeCard.height),
             shell.extensionQuestion.map { min(ExtensionCard.height($0), height) },
         ].compactMap { $0 }
@@ -51,6 +53,15 @@ struct PageTools: View {
                 if let (page, question) = shell.passwordQuestion {
                     PasswordCard(shell: shell, page: page, question: question).frame(height: PasswordCard.height(question))
                         .id(question.id).transition(enters)
+                }
+                if let (page, question) = shell.formQuestion {
+                    FormCard(shell: shell, page: page, question: question).frame(height: FormCard.height(question))
+                        .id(question.id).transition(enters)
+                }
+                if let (page, sheet) = shell.sheetInView {
+                    SheetCard(shell: shell, page: page, sheet: sheet)
+                        .frame(height: min(SheetCard.height(sheet.shown), max(0, layout.page.height - 24)))
+                        .id(sheet.id).transition(enters)
                 }
                 if let pairing = shell.applePairing {
                     AppleCodeCard(shell: shell, pairing: pairing).frame(height: AppleCodeCard.height(pairing)).transition(enters)

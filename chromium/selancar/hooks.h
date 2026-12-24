@@ -5,11 +5,14 @@
 #define SELANCAR_HOOKS_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
 
+struct AuthenticatorRequestDialogModel;
+class AuthenticatorRequestDialogViewController;
 class BrowserWindow;
 class BrowserWindowInterface;
 class ChromeBrowserMainExtraParts;
@@ -20,6 +23,8 @@ class MediaStreamUI;
 class Profile;
 
 namespace autofill {
+class AutofillProfile;
+class CreditCard;
 class AutofillClient;
 class AutofillPopupController;
 class AutofillPopupView;
@@ -31,6 +36,7 @@ struct ContextMenuParams;
 struct DesktopMediaID;
 class JavaScriptDialogManager;
 class NavigationThrottleRegistry;
+class RenderFrameHost;
 class WebContents;
 }  // namespace content
 
@@ -40,6 +46,10 @@ class InstallPromptData;
 
 namespace gfx {
 class RectF;
+}
+
+namespace permissions {
+class ChooserController;
 }
 
 namespace ui {
@@ -103,6 +113,19 @@ struct Hooks {
   // For Google's lists of dangerous sites, in place of the key for all of Google's services. Empty when the
   // build has none, and then nothing is asked. With this set, files and their addresses are not sent either.
   const char* (*safe_browsing_key)() = nullptr;
+
+  // Instead of Chromium's bubbles. Without an answer `decided` gets nothing. With these set, nothing that somebody typed
+  // is kept without a yes, and a card is filled in only after Touch ID or the password of the Mac.
+  void (*ask_to_save_address)(content::WebContents* contents, const autofill::AutofillProfile& address,
+                              bool is_update, base::OnceCallback<void(std::optional<bool>)> decided) = nullptr;
+  void (*ask_to_save_card)(content::WebContents* contents, const autofill::CreditCard& card,
+                           base::OnceCallback<void(std::optional<bool>)> decided) = nullptr;
+
+  // Instead of Chromium's dialogs for passkeys and for the choice of a device.
+  std::unique_ptr<AuthenticatorRequestDialogViewController> (*create_passkey_sheet)(
+      content::WebContents* contents, AuthenticatorRequestDialogModel* model) = nullptr;
+  base::OnceClosure (*show_device_sheet)(content::RenderFrameHost* owner,
+                                         std::unique_ptr<permissions::ChooserController> controller) = nullptr;
 
   // Instead of Chromium's dialog. `contents` can be null.
   void (*ask_about_extension)(content::WebContents* contents,

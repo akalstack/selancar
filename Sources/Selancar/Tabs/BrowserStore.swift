@@ -47,6 +47,14 @@ final class PageModel {
     var suggestions: PasswordSuggestions?
     /// Whether to save what they just signed in with.
     var passwordQuestion: PasswordQuestion?
+    /// Whether to save an address or a card they just sent.
+    var formQuestion: FormQuestion?
+    struct Sheet: Equatable, Identifiable {
+        let id: UInt64
+        let shown: PageSheet
+    }
+    /// Signing in with a passkey, or the choice of a device.
+    var sheet: Sheet?
     /// What stands behind the suggestions, when they come from Apple Passwords.
     @ObservationIgnored var appleOffer: AppleOffer?
 

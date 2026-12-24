@@ -261,6 +261,25 @@ def paper():
         len(parts) + 1, table, len(parts) + 1, len(body))
 
 
+def form(title, fields):
+    rows = "".join(f'<p><label>{label} <input id={name} name={name} autocomplete="{hint}"></label></p>' for name, label, hint in fields)
+    return f"<!doctype html><title>{title}</title><h1>{title}</h1><form method=post action=/signed-in>{rows}<button>Send</button></form>"
+
+
+# What shops ask for.
+FORMS = {
+    "/address": form("Where to", [
+        ("name", "Name", "name"), ("street", "Street", "street-address"), ("city", "City", "address-level2"),
+        ("state", "State", "address-level1"), ("postal", "Postal code", "postal-code"), ("phone", "Phone", "tel"),
+        ("email", "Email", "email")]),
+    "/card": form("How to pay", [
+        ("holder", "Name on the card", "cc-name"), ("number", "Card number", "cc-number"), ("date", "Valid until", "cc-exp"),
+        ("code", "Code", "cc-csc")]),
+    "/choices": "<!doctype html><title>Choices</title><h1>Reefs</h1><input id=reef list=reefs>"
+                "<datalist id=reefs><option value=Banda><option value='Raja Ampat'></datalist>",
+}
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         self.rfile.read(int(self.headers.get("Content-Length") or 0))
@@ -308,6 +327,8 @@ class Handler(BaseHTTPRequestHandler):
             port = self.server.server_address[1]
             self.send(f"<!doctype html><title>Frame</title><h1>Another site</h1>"
                       f"<iframe width=500 height=400 src='http://tides.localhost:{port}/login'></iframe>")
+        elif path in FORMS:
+            self.send(FORMS[path])
         elif path in MORE:
             self.send(MORE[path], "session=1; HttpOnly" if path == "/mail" else None)
         elif path == "/account":

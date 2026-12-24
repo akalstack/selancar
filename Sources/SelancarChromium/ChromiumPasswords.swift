@@ -68,7 +68,7 @@ extension ChromiumEngine: PasswordEngine {
     }
 
     /// The text can hold names, so it is not part of the error.
-    private func read<Value: Decodable>(_ text: String) throws(PageControlError) -> Value {
+    func read<Value: Decodable>(_ text: String) throws(PageControlError) -> Value {
         do { return try JSONDecoder().decode(Value.self, from: Data(text.utf8)) } catch {
             throw PageControlError(reason: "The answer could not be read.")
         }

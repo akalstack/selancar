@@ -64,6 +64,8 @@
 #include "selancar/bridge/side_panel.h"
 #include "selancar/bridge/site_data.h"
 #include "selancar/bridge/site_permissions.h"
+#include "selancar/bridge/forms.h"
+#include "selancar/bridge/sheets.h"
 #include "selancar/bridge/suggestion_list.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
@@ -471,6 +473,18 @@ const SelancarEngine kTable = {
     .suggestions_close = &SuggestionList::Close,
     .password_answer = &Passwords::Answer,
     .password_fill = &Passwords::FillOther,
+    .form_answer = &Forms::Answer,
+    .sheet_act = &Sheet::Act,
+    .forms_list =
+        [](SelancarProfileID id, SelancarTextDone done, void* context) {
+          Forms::List(Engine::Get().ProfileOf(id), done, context);
+        },
+    .form_save =
+        [](SelancarProfileID id, const char* json, SelancarTextDone done, void* context) {
+          Forms::Save(Engine::Get().ProfileOf(id), json, done, context);
+        },
+    .form_delete = [](SelancarProfileID id,
+                      const char* entry) { Forms::Delete(Engine::Get().ProfileOf(id), entry); },
     .passwords_list =
         [](SelancarProfileID id, SelancarTextDone done, void* context) {
           WithPasswords(id, done, context, [&](Passwords& all) { all.List(done, context); });
@@ -1063,6 +1077,7 @@ void Engine::OnTabStripModelChanged(TabStripModel* model,
       for (const auto& removed : change.GetRemove()->contents) {
         const SelancarPageID id = IdOf(removed.contents);
         Passwords::Forget(id);
+        Forms::Forget(id);
         ExtensionCenter::Forget(id);
         pages_.erase(id);
         if (!interface_acts_) {
@@ -1083,6 +1098,7 @@ void Engine::OnTabStripModelChanged(TabStripModel* model,
       const SelancarPageID old_id = IdOf(replace->old_contents);
       const SelancarPageID id = IdOf(replace->new_contents);
       Passwords::Forget(old_id);
+      Forms::Forget(old_id);
       ExtensionCenter::Forget(old_id);
       pages_.erase(old_id);
       pages_[id] = std::make_unique<Page>(id, replace->new_contents);

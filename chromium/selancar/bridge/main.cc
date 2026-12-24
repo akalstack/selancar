@@ -11,12 +11,14 @@
 #include "selancar/bridge/browser_window.h"
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/extension_center.h"
+#include "selancar/bridge/forms.h"
 #include "selancar/bridge/guard.h"
 #include "selancar/bridge/page.h"
 #include "selancar/bridge/page_menu.h"
 #include "selancar/bridge/passwords.h"
 #include "selancar/bridge/permission_prompt.h"
 #include "selancar/bridge/share.h"
+#include "selancar/bridge/sheets.h"
 #include "selancar/bridge/suggestion_list.h"
 #include "selancar/hooks.h"
 #include "selancar/permission_hook.h"
@@ -81,6 +83,10 @@ int SelancarMain(int argc, const char** argv, const SelancarClient* client) {
                           .hide_other_passwords = &selancar::Passwords::HideOther,
                           .create_suggestions = &selancar::SuggestionList::Create,
                           .safe_browsing_key = [] { return SafeBrowsingKey().c_str(); },
+                          .ask_to_save_address = &selancar::Forms::AskToSaveAddress,
+                          .ask_to_save_card = &selancar::Forms::AskToSaveCard,
+                          .create_passkey_sheet = &selancar::CreatePasskeySheet,
+                          .show_device_sheet = &selancar::ShowDeviceSheet,
                           .ask_about_extension = &selancar::ExtensionCenter::Ask,
                           .extension_failed = &selancar::ExtensionCenter::Failed,
                           .create_share_picker = &selancar::CreateSharePicker,

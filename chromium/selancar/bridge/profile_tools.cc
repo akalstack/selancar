@@ -7,6 +7,7 @@
 
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/pref_names.h"
+#include "components/autofill/core/common/autofill_prefs.h"
 #include "components/embedder_support/pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/privacy_sandbox/privacy_sandbox_prefs.h"
@@ -30,6 +31,8 @@ void KeepToItself(Profile* profile) {
            prefs::kEnableMediaRouter,
            // Reports about dangerous pages. The warnings themselves stay.
            prefs::kSafeBrowsingScoutReportingEnabled,
+           // The code on the back of a card.
+           autofill::prefs::kAutofillPaymentCvcStorage,
            // Advertising.
            prefs::kPrivacySandboxM1TopicsEnabled,
            prefs::kPrivacySandboxM1FledgeEnabled,
@@ -37,6 +40,8 @@ void KeepToItself(Profile* profile) {
        }) {
     settings->SetBoolean(name, false);
   }
+  // Each time a card is filled in.
+  settings->SetBoolean(autofill::prefs::kAutofillPaymentMethodsMandatoryReauth, true);
 }
 
 void Choose(Profile* profile, SelancarChoice choice, int value) {

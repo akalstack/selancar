@@ -5,6 +5,8 @@
 
 #include <string>
 
+#include "base/strings/strcat.h"
+#include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/ui/autofill/autofill_popup_controller.h"
 #include "components/autofill/core/browser/suggestions/suggestion.h"
@@ -28,9 +30,49 @@ using autofill::SuggestionType;
 // There is at most one, because only the page with the keyboard shows it.
 SuggestionList* g_list = nullptr;
 
-// Everything else is Chromium's, such as cards, addresses, and the way to passwords of other sites.
-bool IsKnown(SuggestionType type) {
-  return type == SuggestionType::kPasswordEntry || type == SuggestionType::kWebauthnCredential;
+// Everything else is Chromium's, such as the ways to its settings and to passwords of other sites.
+std::optional<SelancarSuggestionKind> KindOf(SuggestionType type) {
+  switch (type) {
+    case SuggestionType::kPasswordEntry:
+      return SELANCAR_SUGGESTION_PASSWORD;
+    case SuggestionType::kWebauthnCredential:
+      return SELANCAR_SUGGESTION_PASSKEY;
+    case SuggestionType::kAddressEntry:
+    case SuggestionType::kAddressEntryOnTyping:
+    case SuggestionType::kAddressFieldByFieldFilling:
+      return SELANCAR_SUGGESTION_ADDRESS;
+    case SuggestionType::kCreditCardEntry:
+      return SELANCAR_SUGGESTION_CARD;
+    case SuggestionType::kDatalistEntry:
+      return SELANCAR_SUGGESTION_CHOICE;
+    default:
+      return std::nullopt;
+  }
+}
+
+std::u16string NameOf(const Suggestion& suggestion) {
+  std::u16string name = suggestion.main_text.value;
+  for (const Suggestion::Text& text : suggestion.minor_texts) {
+    if (!text.value.empty()) {
+      base::StrAppend(&name, {u" ", text.value});
+    }
+  }
+  return name;
+}
+
+// Never of a password: it could say more about it than its name.
+std::u16string DetailOf(const Suggestion& suggestion) {
+  std::vector<std::u16string> all;
+  if (suggestion.type != SuggestionType::kPasswordEntry) {
+    for (const auto& line : suggestion.labels) {
+      for (const Suggestion::Text& text : line) {
+        if (!text.value.empty()) {
+          all.push_back(text.value);
+        }
+      }
+    }
+  }
+  return base::JoinString(all, u", ");
 }
 
 }  // namespace
@@ -44,7 +86,7 @@ base::WeakPtr<autofill::AutofillPopupView> SuggestionList::Create(
     return nullptr;
   }
   for (const Suggestion& suggestion : controller->GetSuggestions()) {
-    if (IsKnown(suggestion.type)) {
+    if (KindOf(suggestion.type)) {
       return (new SuggestionList(controller, page->id()))->GetWeakPtr();
     }
   }
@@ -119,13 +161,14 @@ void SuggestionList::Send() {
   std::vector<SelancarSuggestion> items;
   rows_.clear();
   const std::vector<Suggestion>& all = controller_->GetSuggestions();
-  texts.reserve(all.size());
+  texts.reserve(all.size() * 2);
   for (size_t index = 0; index < all.size(); ++index) {
-    if (IsKnown(all[index].type)) {
+    if (const auto kind = KindOf(all[index].type)) {
       rows_.push_back(static_cast<int>(index));
-      texts.push_back(base::UTF16ToUTF8(all[index].main_text.value));
-      items.push_back({.name = texts.back().c_str(),
-                       .is_passkey = all[index].type == SuggestionType::kWebauthnCredential});
+      texts.push_back(base::UTF16ToUTF8(NameOf(all[index])));
+      const char* name = texts.back().c_str();
+      texts.push_back(base::UTF16ToUTF8(DetailOf(all[index])));
+      items.push_back({.name = name, .detail = texts.back().c_str(), .kind = *kind});
     }
   }
   const gfx::RectF field = controller_->element_bounds() -

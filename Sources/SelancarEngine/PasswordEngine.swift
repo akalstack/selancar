@@ -23,6 +23,12 @@ public enum PasswordEvent {
     case fieldLeft
     /// Only with passwords from elsewhere: a password nobody knows yet was used.
     case sent(SentPassword)
+    /// An address or a card that is not saved yet.
+    case asksForm(FormQuestion)
+    case formQuestionEnded(FormQuestion.ID)
+    /// A question with steps. Again with the same number when it goes on.
+    case sheet(UInt64, PageSheet)
+    case sheetClosed(UInt64)
 }
 
 public struct PasswordSuggestions: Equatable {
@@ -30,9 +36,18 @@ public struct PasswordSuggestions: Equatable {
         /// Empty when none was saved with the password.
         public var name: String
         public var kind: Kind
-        public init(name: String, kind: Kind = .password) { (self.name, self.kind) = (name, kind) }
+        /// A second, quieter text.
+        public var detail: String
+        public init(name: String, kind: Kind = .password, detail: String = "") {
+            (self.name, self.kind, self.detail) = (name, kind, detail)
+        }
         public enum Kind {
             case password, passkey
+            /// An address, a phone or an email of the person.
+            case address
+            case card
+            /// The site offers it.
+            case choice
             /// A one-time code.
             case code
             /// The place of the passwords has to be connected first.

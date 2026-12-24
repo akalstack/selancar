@@ -27,6 +27,16 @@ extension ShellModel {
         case .questionEnded(let id):
             guard page.passwordQuestion?.id == id else { return }
             withAnimation(motion.morph(.entry)) { page.passwordQuestion = nil }
+        case .asksForm(let question):
+            withAnimation(motion.morph(.entry)) { page.formQuestion = question }
+            announce("\(FormCard.title(question)) \(FormCard.detail(question))")
+        case .formQuestionEnded(let id):
+            guard page.formQuestion?.id == id else { return }
+            withAnimation(motion.morph(.entry)) { page.formQuestion = nil }
+        case .sheet(let id, let sheet): take(sheet, id: id, of: page)
+        case .sheetClosed(let id):
+            guard page.sheet?.id == id else { return }
+            withAnimation(motion.morph(.entry)) { page.sheet = nil }
         case .field(let field): Task { await offerApple(field, on: page) }
         case .fieldLeft:
             page.appleOffer?.isLeft = true
@@ -80,7 +90,7 @@ struct SuggestionList: View {
         .background(FloatingPanel(shape: Rounded(Theme.cardRadius)))
         .offset(x: frame.minX, y: frame.minY)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Saved passwords")
+        .accessibilityLabel(suggestions.name)
     }
 }
 
@@ -96,8 +106,11 @@ private struct SavedNameRow: View {
                 Sign(symbol).font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.symbol).frame(width: 18).accessibilityHidden(true)
                 Text(title).words(13).lineLimit(1).truncationMode(.middle)
-                    .foregroundStyle(row.name.isEmpty ? Theme.quiet : Theme.ink)
+                    .foregroundStyle(row.name.isEmpty ? Theme.quiet : Theme.ink).layoutPriority(1)
                 Spacer(minLength: 0)
+                if !row.detail.isEmpty {
+                    Text(row.detail).words(12).lineLimit(1).truncationMode(.tail).foregroundStyle(Theme.quiet)
+                }
             }
             .padding(.horizontal, 10)
             .frame(maxHeight: .infinity)
@@ -113,19 +126,24 @@ private struct SavedNameRow: View {
         switch row.kind {
         case .password: "key"
         case .passkey: "person.badge.key"
+        case .address: "house"
+        case .card: "creditcard"
+        case .choice: "text.cursor"
         case .code: "number"
         case .connect: "link"
         }
     }
     private var title: String {
         if row.kind == .code { return row.name.isEmpty ? "Fill in the code" : "Code for \(row.name)" }
-        return row.name.isEmpty ? "No username" : row.name
+        if row.name.isEmpty { return [.password, .passkey].contains(row.kind) ? "No username" : row.detail }
+        return row.name
     }
     private var spoken: String {
         switch row.kind {
         case .password: "Password for \(row.name.isEmpty ? "this site" : row.name)"
         case .passkey: "Passkey for \(row.name)"
         case .code, .connect: title
+        case .address, .card, .choice: [title, row.detail].filter { !$0.isEmpty }.joined(separator: ", ")
         }
     }
 }
@@ -181,5 +199,17 @@ struct PasswordCard: View {
 
     private func answer(_ answer: PasswordQuestion.Answer) {
         shell.answer(question, of: page, answer, username: username.trimmingCharacters(in: .whitespaces))
+    }
+}
+
+extension PasswordSuggestions {
+    /// For VoiceOver.
+    fileprivate var name: String {
+        switch rows.first?.kind {
+        case .address: "Saved addresses"
+        case .card: "Saved cards"
+        case .choice: "Suggestions of this site"
+        default: "Saved passwords"
+        }
     }
 }

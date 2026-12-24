@@ -283,20 +283,16 @@ extension EngineCheck {
     func passkeys() async {
         guard store.space.engine.keepsPermissions else { return skip("passkeys", "not without Apple's permission") }
         await studio("localhost")
-        // Without any key: Chromium asks for a phone or a security key in a window of its own.
+        // Without any key: the choice of a phone or a security key is our card.
         let ownWindows = Set(NSApp.windows.map(ObjectIdentifier.init))
         await tap("usekey")
-        let dialog = {
-            NSApp.windows.first { !ownWindows.contains(ObjectIdentifier($0)) && $0.isVisible && $0.frame.width > 200 }
-        }
-        let isAsked = await wait { dialog() != nil }
-        check(
-            "a site that wants a passkey is answered with a choice", isAsked, dialog().map { "\($0.frame.size)" } ?? "no window")
-        if let dialog = dialog() {
-            check("in the window of the page", window.frame.insetBy(dx: -4, dy: -4).contains(dialog.frame), "\(dialog.frame)")
-            key("\u{1B}", 53, in: dialog)
-        }
-        check("Escape ends it", await eventually { await self.said.hasPrefix("NotAllowedError") }, await said)
+        let isAsked = await wait { self.shell.sheetInView?.sheet.shown.kind == .passkey }
+        check("a site that wants a passkey is answered with a choice", isAsked, page.sheet?.shown.title ?? "no question")
+        let strange = NSApp.windows.filter { !ownWindows.contains(ObjectIdentifier($0)) && $0.isVisible && $0.frame.width > 200 }
+        check("without a window of Chromium's", strange.isEmpty, "\(strange.map(\.frame))")
+        if let sheet = page.sheet { shell.answer(sheet, of: page, .cancel) }
+        check("the card goes when it is answered", await wait { self.page.sheet == nil })
+        check("Cancel ends it", await eventually { await self.said.hasPrefix("NotAllowedError") }, await said)
 
         guard let folder = LaunchOptions.value(after: "--user-data-dir"),
             let line = await ToolsLine(folder: URL(filePath: folder), page: "/studio")
