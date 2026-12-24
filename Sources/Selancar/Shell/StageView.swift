@@ -318,7 +318,7 @@ final class StageView: NSView, ShellStage {
         bar.isLate = false
         bar.needsLayout = true
         bar.layoutSubtreeIfNeeded()
-        veil.fade(to: shell.bar.isOpen && shell.bar.mode == .commands ? 1 : 0, over: MotionToken.fade)
+        veil.fade(to: shell.bar.isOpen && shell.bar.mode == .commands ? VeilView.strength : 0, over: MotionToken.fade)
         // The command window lies above it and leaves it as it is.
         addressHead.handOver(in: layout, bar: bar)
         address.isHidden = !shell.bar.isAtRest && shell.bar.mode == .address

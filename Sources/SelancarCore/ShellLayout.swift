@@ -41,7 +41,7 @@ public struct ShellLayout: Equatable, Sendable {
     public static let inputHeight: CGFloat = 96
     /// The logo of a new tab, and the space between it and the input.
     public static let startLogo: CGFloat = 84
-    public static let startGap: CGFloat = 34
+    public static let startGap: CGFloat = 40
     /// Where the middle of the two is in the page.
     static let startMiddle: CGFloat = 0.4
     /// Without AI there is only one button, beside the text.
@@ -366,10 +366,18 @@ public struct ShellLayout: Equatable, Sendable {
     /// to type in, it reaches further.
     public func openAddressBar(height: CGFloat) -> CGRect {
         let bar = addressBar
-        let width = max(bar.width, min(320, window.width - Self.margin * 2))
-        let x = min(max(bar.midX - width / 2, Self.margin), window.width - Self.margin - width)
+        let side = Self.margin + Self.openBarEdge.width
+        let width = max(bar.width, min(Self.easyAddressBar, window.width - side * 2))
+        let x = min(max(bar.midX - width / 2, side), window.width - side - width)
         return CGRect(x: x, y: bar.minY, width: width, height: height)
     }
+
+    /// The panel around the open bar and its list is a little larger than the bar, so that the text stays where it was.
+    /// - Parameter height: Of the bar with its list.
+    public func addressPanel(height: CGFloat) -> CGRect {
+        openAddressBar(height: height).insetBy(dx: -Self.openBarEdge.width, dy: -Self.openBarEdge.height)
+    }
+    public static let openBarEdge = CGSize(width: 6, height: 4)
 
     /// What is known about a site opens below its icon.
     /// - Parameter start: How far the icon stands from its place at the edge.
@@ -382,7 +390,7 @@ public struct ShellLayout: Equatable, Sendable {
     }
 
     /// The icon of the site in the address bar, as large as a click needs. In the coordinates of the bar.
-    public static let siteButton = CGRect(x: 5, y: 2, width: 26, height: 26)
+    public static let siteButton = CGRect(x: 7, y: 2, width: 26, height: 26)
 
     /// The widest an input gets, in the middle of a page or of the window.
     public static let widestInput: CGFloat = 680

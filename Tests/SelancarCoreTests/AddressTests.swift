@@ -258,7 +258,7 @@ struct ShellLayoutTests {
             #expect(CGRect(x: 0, y: 0, width: width, height: 600).contains(layout.commandWindow(height: 900)))
             let open = layout.openAddressBar(height: layout.addressBar.height)
             #expect(CGRect(x: 0, y: 0, width: width, height: 600).contains(open))
-            if layout.addressBar.width >= 320 { #expect(open == layout.addressBar, "typing must not move the bar") }
+            if layout.addressBar.width >= 360 { #expect(open == layout.addressBar, "typing must not move the bar") }
         }
     }
 

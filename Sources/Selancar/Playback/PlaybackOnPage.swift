@@ -226,7 +226,7 @@ struct PlaybackRows: View {
                 .accessibilityValue(isThere ? "Works here" : EngineAbility.reason)
             }
         }
-        .padding(.leading, 8).padding(.trailing, 10).padding(.top, 2).padding(.bottom, 8)
+        .padding(.leading, 10).padding(.trailing, 10).padding(.top, 2).padding(.bottom, 8)
     }
 }
 

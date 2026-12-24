@@ -235,9 +235,11 @@ struct SitePanelView: View {
     @FocusState private var button: Choice?
     private enum Choice { case cancel, clear }
 
-    private static let width: CGFloat = 320
-    private static let row: CGFloat = 36
-    private static let dataRow: CGFloat = 48
+    private static let width: CGFloat = 340
+    private static let row: CGFloat = 40
+    private static let dataRow: CGFloat = 52
+    private static let radius = Theme.sheetRadius
+    private static let padding: CGFloat = 6
     private var panel: SitePanelModel { shell.sitePanel }
 
     static func frame(in layout: ShellLayout, shell: ShellModel) -> CGRect {
@@ -255,7 +257,7 @@ struct SitePanelView: View {
             if let site = panel.site {
                 content(site)
                     .frame(width: place.width)
-                    .background(FloatingPanel(shape: Rounded(12)))
+                    .background(FloatingPanel(shape: Rounded(Self.radius)))
                     .onGeometryChange(for: CGFloat.self) {
                         $0.size.height
                     } action: {
@@ -276,13 +278,12 @@ struct SitePanelView: View {
     private func content(_ site: SitePanelModel.Site) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             header(site)
-            if panel.lines > 0 { line }
             ForEach(Array(panel.kinds.enumerated()), id: \.element) { index, kind in permission(kind, index, site) }
             if panel.hasChanged { reload }
             if let state = panel.playback { playback(state, site) }
             if panel.hasData { data }
         }
-        .padding(6)
+        .padding(Self.padding)
         .focusable().focusEffectDisabled().focused($hasKeys)
         .onKeyPress(phases: [.down, .repeat]) { press in
             shell.pressInSitePanel(press.key, isBackwards: press.modifiers.contains(.shift)) ? .handled : .ignored
@@ -296,25 +297,38 @@ struct SitePanelView: View {
     // MARK: Parts
 
     private func header(_ site: SitePanelModel.Site) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Sign(site.connection.symbol).font(.system(size: 13, weight: .medium))
-                .foregroundStyle(site.connection.isWarning ? Theme.warning : Theme.symbol).frame(width: 20, height: 18)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(site.name).words(13, .semibold).foregroundStyle(Theme.ink)
-                    .lineLimit(1).truncationMode(.middle).frame(height: 18).help(site.name)
-                Text(site.connection.title).words(12, .medium)
-                    .foregroundStyle(site.connection.isWarning ? Theme.warning : Theme.ink)
-                Text(site.connection.detail).words(12).foregroundStyle(Theme.quiet)
-                    .fixedSize(horizontal: false, vertical: true)
+        let isWarning = site.connection.isWarning
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                SiteIcon(site: site.url.siteName, size: 20, store: shell.store).accessibilityHidden(true)
+                Text(site.name).words(15, .semibold).foregroundStyle(Theme.ink)
+                    .lineLimit(1).truncationMode(.middle).help(site.name)
             }
-            Spacer(minLength: 0)
+            .padding(.horizontal, 10).frame(height: Self.row)
+            // Whether others can read what is sent is the first thing to know, so it has a field of its own.
+            HStack(alignment: .top, spacing: 10) {
+                Sign(site.connection.symbol).font(.system(size: 14, weight: isWarning ? .semibold : .regular))
+                    .foregroundStyle(isWarning ? Theme.warning : Theme.symbol).frame(width: 20, height: 17)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(site.connection.title).words(13, .medium).foregroundStyle(isWarning ? Theme.warning : Theme.ink)
+                    Text(site.connection.detail).words(12).foregroundStyle(Theme.quiet)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(10)
+            .background(
+                Rounded(Corner.radius(in: Self.radius, gap: Self.padding))
+                    .fill(isWarning ? Theme.warning.opacity(0.1) : Theme.field)
+            )
+            .padding(.bottom, panel.lines > 0 ? 6 : 0)
         }
-        .padding(.horizontal, 8).padding(.vertical, 8)
         .accessibilityElement(children: .combine)
     }
 
-    private var line: some View { Theme.hairline.frame(height: 1).padding(.horizontal, 8).padding(.vertical, 4) }
+    /// Between what belongs together. A line would only be louder.
+    private var gap: some View { Color.clear.frame(height: 8) }
 
     private func permission(_ kind: SitePermission, _ index: Int, _ site: SitePanelModel.Site) -> some View {
         let answer = SiteAnswer(site.origin.flatMap { shell.space.sites.permissions[$0]?[kind] })
@@ -329,7 +343,7 @@ struct SitePanelView: View {
     @ViewBuilder
     private func playback(_ state: SitePanelModel.PlaybackState, _ site: SitePanelModel.Site) -> some View {
         if state == .protected {
-            if !panel.kinds.isEmpty { line }
+            if !panel.kinds.isEmpty { gap }
             row(PlaybackMark.symbol, PlaybackMark.title, isMarked: false) {}
             PlaybackRows(shell: shell, site: site)
             row("", "Always for this site", isMarked: panel.marked == .always) {
@@ -342,7 +356,7 @@ struct SitePanelView: View {
             row("", "Open normally", detail: "Video or music may not play", isMarked: panel.marked == .engine) {
                 Button("Open") { shell.switchPlayback() }.buttonStyle(.quiet).accessibilityLabel("Open normally")
             }
-            line
+            gap
         } else {
             row(
                 PlaybackMark.symbol, PlaybackMark.title, detail: "For video or music that does not play",
@@ -359,7 +373,7 @@ struct SitePanelView: View {
             Spacer(minLength: 0)
             Button("Reload") { shell.reloadSite() }.buttonStyle(.quiet)
         }
-        .padding(.leading, 38).padding(.trailing, 6).frame(height: Self.row)
+        .padding(.leading, 40).padding(.trailing, 6).frame(height: Self.row)
     }
 
     private var data: some View {
@@ -374,7 +388,7 @@ struct SitePanelView: View {
                         .disabled(panel.isClearing)
                 }
                 .buttonStyle(.quiet)
-                .padding(.leading, 38).padding(.trailing, 6).frame(height: Self.dataRow)
+                .padding(.leading, 10).padding(.trailing, 6).frame(height: Self.dataRow)
                 .onAppear { Task { button = .cancel } }
                 .onDisappear { hasKeys = true }
             } else {
@@ -396,9 +410,9 @@ struct SitePanelView: View {
         _ symbol: String, _ title: String, detail: String = "", isMarked: Bool, @ViewBuilder end: () -> some View
     ) -> some View {
         HStack(spacing: 10) {
-            Sign(symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.symbol).frame(width: 20)
+            Sign(symbol).font(.system(size: 14)).foregroundStyle(Theme.symbol).frame(width: 20)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(title).words(13).foregroundStyle(Theme.ink).lineLimit(1)
                 if !detail.isEmpty {
                     Text(detail).words(12).monospacedDigit().foregroundStyle(Theme.quiet).lineLimit(1)
@@ -407,9 +421,9 @@ struct SitePanelView: View {
             Spacer(minLength: 0)
             end()
         }
-        .padding(.leading, 8).padding(.trailing, 6).frame(height: detail.isEmpty ? Self.row : Self.dataRow)
+        .padding(.leading, 10).padding(.trailing, 6).frame(height: detail.isEmpty ? Self.row : Self.dataRow)
         .background(
-            Rounded(Corner.radius(in: 12, gap: 6))
+            Rounded(Corner.radius(in: Self.radius, gap: Self.padding))
                 .fill(isMarked ? Theme.hover : .clear))
     }
 }

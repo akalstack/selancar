@@ -212,6 +212,8 @@ struct MorphSurface<Content: View, Surface: View>: View, Animatable {
         let shape = Rounded(max(0, closedRadius + (openRadius - closedRadius) * progress))
         content(progress)
             .frame(width: open.width, height: open.height, alignment: .topLeading)
+            // What is written there stands where it will be, and the surface grows around it.
+            .offset(x: open.minX - rect.minX, y: open.minY - rect.minY)
             .frame(width: rect.width, height: rect.height, alignment: .topLeading)
             .clipShape(shape)
             .background(surface(progress, shape))

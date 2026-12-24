@@ -5,6 +5,9 @@ import SwiftUI
 /// Darkens the page a little while the command window lies over it. It never moves, and never takes a click: the window
 /// decides what a click beside the box does.
 final class VeilView: NSView {
+    /// The page stays readable below it: the shadow of the window says which of the two is in front.
+    static var strength: CGFloat { DisplayNeeds.shared.increasesContrast ? 1 : 0.5 }
+
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
@@ -65,7 +68,7 @@ final class CommandFlight {
 
 private final class FlyingBox: NSView {
     private let words: NSHostingView<AnyView>
-    private static let lead: CGFloat = 38
+    private static let lead = CommandBarView.textStart
 
     init(_ text: String, frame: CGRect, _ look: LiveColors) {
         words = NSHostingView(

@@ -20,7 +20,7 @@ A shape inside another one follows its corner: the outer radius less the space b
 
 | What | Radius | Where |
 | --- | --- | --- |
-| Sheets: sidebar, page, AI panel | 14 | `Theme.sheetRadius` |
+| Sheets: sidebar, page, AI panel, and small panels such as the one of a site | 14 | `Theme.sheetRadius` |
 | In a sheet: buttons, tabs, the address, cards | 8 | `Theme.buttonRadius`, `Theme.tabRadius` |
 | Inputs and the command window | 18 | `Theme.inputRadius` |
 
@@ -48,6 +48,12 @@ In a theme with colors the ground is one gradient over the whole window. The sid
 | `accent` | The main action and what is active, in small areas only |
 | `ink`, `quiet` | Words, and words that step back |
 | `symbol` | Symbols, always drawn with `Sign` or `Label(_:sign:)` |
+
+## Lists
+
+A row of a list that floats is 40 high. Its icon stands 16 from the edge of the panel and its words 44, below the words in the input above. The row lights up in one shape with 6 around it. Beside the title stands what tells two of them apart, in the quiet ink. At the end stands one thing: the keys of a command (`KeyCaps`), a small sign, or one word. There are no lines between rows: a heading or 8 points of space say what belongs together.
+
+What lies behind the command window gets half of the veil, so that it stays readable. With Increase Contrast it gets all of it.
 
 ## Symbols
 

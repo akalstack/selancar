@@ -9,22 +9,22 @@ struct CommandBarView: View {
     @Environment(MotionSettings.self) private var motion
     @FocusState private var isFocused: Bool
 
-    private static let rowHeight: CGFloat = 36
-    private static let headingHeight: CGFloat = 26
+    private static let rowHeight: CGFloat = 40
+    private static let headingHeight: CGFloat = 30
     /// Where the text begins, in the box and in each row.
-    static let textStart: CGFloat = 38
+    static let textStart: CGFloat = 44
     private static let padding: CGFloat = 6
 
     private var bar: CommandBarModel { shell.bar }
     /// An address is typed where it was shown: same place, same size, same text.
     private var isAddress: Bool { bar.mode == .address }
     private var inputHeight: CGFloat { Self.inputHeight(bar.mode) }
-    private var radius: CGFloat { isAddress ? AddressBarView.radius : Theme.inputRadius }
-    private var button: CGFloat { isAddress ? 24 : 36 }
+    private var radius: CGFloat { isAddress ? Theme.sheetRadius : Theme.inputRadius }
+    private var button: CGFloat { isAddress ? 26 : 36 }
     private var buttonGap: CGFloat { Corner.gap(of: button, in: inputHeight) }
 
     private static func inputHeight(_ mode: CommandBarMode) -> CGFloat {
-        mode == .address ? AddressBarView.height : ShellLayout.plainInputHeight
+        mode == .address ? AddressBarView.height + ShellLayout.openBarEdge.height * 2 : ShellLayout.plainInputHeight
     }
 
     static func openFrame(in layout: ShellLayout, shell: ShellModel) -> CGRect {
@@ -47,8 +47,8 @@ struct CommandBarView: View {
         // A longer list scrolls. That a row is cut in half shows that there is more.
         let most = (CGFloat(CommandBar.visible) + 0.5) * rowHeight + padding * 2
         let list = items.count > CommandBar.visible ? most : contentHeight(items)
-        let height = inputHeight(mode) + list
-        return mode == .address ? layout.openAddressBar(height: height) : layout.commandWindow(height: height)
+        if mode == .address { return layout.addressPanel(height: AddressBarView.height + list) }
+        return layout.commandWindow(height: inputHeight(mode) + list)
     }
 
     var body: some View {
@@ -74,7 +74,9 @@ struct CommandBarView: View {
             ZStack(alignment: .topLeading) {
                 Group {
                     if isAddress {
-                        closedContent(layout).transition(.identity)
+                        closedContent(layout)
+                            .offset(x: layout.addressBar.minX - open.minX, y: layout.addressBar.minY - open.minY)
+                            .transition(.identity)
                     } else {
                         commandSymbol.opacity(progress.eased(from: 0.15, to: 0.75)).transition(.identity)
                     }
@@ -117,8 +119,8 @@ struct CommandBarView: View {
     private var page: PageModel? { shell.view == .page ? shell.store.activePage : nil }
 
     private var commandSymbol: some View {
-        Sign("magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.symbol)
-            .frame(width: 20, height: inputHeight).padding(.leading, 10).accessibilityHidden(true)
+        Sign("magnifyingglass").font(.system(size: 15)).foregroundStyle(Theme.symbol)
+            .frame(width: 20, height: inputHeight).padding(.leading, 16).accessibilityHidden(true)
     }
 
     private func openContent(_ items: [CommandBarItem], size: CGSize, progress: CGFloat) -> some View {
@@ -163,7 +165,7 @@ struct CommandBarView: View {
                     ) { shell.submitBar(from: .pointer) }
                 }
             }
-            .padding(.leading, isAddress ? shell.addressTextStart(in: size.width) : Self.textStart)
+            .padding(.leading, isAddress ? addressTextStart(in: size.width) : Self.textStart)
             .padding(.trailing, buttonGap)
             // There or not, never in between: the name of the site changes places with it.
             .opacity((isAddress && !bar.isOpen) || bar.hasSent ? 0 : 1)
@@ -184,14 +186,19 @@ struct CommandBarView: View {
         .frame(width: size.width, alignment: .topLeading)
     }
 
+    private func addressTextStart(in width: CGFloat) -> CGFloat {
+        let edge = ShellLayout.openBarEdge.width
+        return edge + shell.addressTextStart(in: width - edge * 2)
+    }
+
     @ViewBuilder
     private func rows(
         _ items: [CommandBarItem], height: CGFloat, @ViewBuilder row: @escaping (Int, CommandBarItem) -> some View
     ) -> some View {
         let list = ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
             if let heading = item.heading {
-                Text(heading).words(11, .medium).foregroundStyle(Theme.quiet)
-                    .padding(.leading, 10).padding(.bottom, 4)
+                Text(heading).words(12, .medium).foregroundStyle(Theme.quiet)
+                    .padding(.leading, 10).padding(.bottom, 6)
                     .frame(maxWidth: .infinity, alignment: .bottomLeading).frame(height: Self.headingHeight, alignment: .bottom)
                     .accessibilityAddTraits(.isHeader)
             }
@@ -242,14 +249,15 @@ struct CommandBarRow: View, Equatable {
     var body: some View {
         let _ = WorkCount.built("CommandBarRow")
         Button(action: action) {
-            // Icon and text stand exactly below the site's icon and the address: 10 and 38 points from the edge.
+            // Icon and text stand exactly below the site's icon and the address: 16 and 44 points from the edge.
             HStack(spacing: 8) {
                 icon.frame(width: 20)
-                Text(item.title).words(13).foregroundStyle(Theme.ink).lineLimit(1)
+                Text(item.title).words(13).foregroundStyle(Theme.ink).lineLimit(1).layoutPriority(1)
+                if let site { Text(site).words(13).foregroundStyle(Theme.quiet).lineLimit(1) }
                 Spacer(minLength: 12)
-                Text(item.detail).words(12).foregroundStyle(Theme.quiet).lineLimit(1).fixedSize()
+                end.fixedSize()
             }
-            .padding(.leading, 4).padding(.trailing, 8)
+            .padding(.horizontal, 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(
                 Rounded(radius).fill(
@@ -278,6 +286,29 @@ struct CommandBarRow: View, Equatable {
         }
     }
 
+    /// Where a page is from stands beside its title, so two pages with one title can be told apart.
+    private var site: String? {
+        switch item.action {
+        case .switchTo(let id): shell.store.tabs[id]?.url?.siteName
+        case .openPage(let url): url.siteName
+        default: nil
+        }
+    }
+
+    /// The keys of a command, a sign for what is open already, or in a word what it is.
+    @ViewBuilder private var end: some View {
+        switch item.action {
+        case .run: KeyCaps(keys: item.detail)
+        case .switchTo where isSelected || isHovering: detail
+        case .switchTo:
+            Sign("square.on.square").font(.system(size: 11)).foregroundStyle(Theme.symbol).accessibilityLabel(item.detail)
+        case .openPage(let url) where url.siteName == item.detail: EmptyView()
+        default: detail
+        }
+    }
+
+    private var detail: some View { Text(item.detail).words(12).foregroundStyle(Theme.quiet).lineLimit(1) }
+
     @ViewBuilder private var icon: some View {
         switch item.action {
         case .go(let destination):
@@ -287,15 +318,15 @@ struct CommandBarRow: View, Equatable {
                 symbol(destination.kind.symbol)
             }
         case .searchWith(let engine): EngineIcon(engine: engine)
-        case .switchTo(let id): TabIcon(shell: shell, id: id, name: shell.store.tabs[id]?.url?.siteName ?? item.title, size: 16)
-        case .openPage(let url): SiteIcon(site: url.siteName, size: 16, store: shell.store)
+        case .switchTo(let id): TabIcon(shell: shell, id: id, name: shell.store.tabs[id]?.url?.siteName ?? item.title, size: 18)
+        case .openPage(let url): SiteIcon(site: url.siteName, size: 18, store: shell.store)
         case .run(let command): symbol(command.symbol)
         case .makeRoutine: symbol(BrowserCommand.newRoutine.symbol)
         case .openChat: symbol(Destination.Kind.ask.symbol)
         case .useSkill: symbol(BrowserCommand.showSkills.symbol)
         case .openSettings: symbol("gearshape")
         case .switchProfile(let id):
-            if let profile = shell.windows?.profiles[id] { ProfileMark(profile: profile, size: 16) }
+            if let profile = shell.windows?.profiles[id] { ProfileMark(profile: profile, size: 18) }
         case .moveToGroup(let id):
             Rounded(3.5)
                 .fill(Theme.group(shell.store.tabs[group: id]?.color ?? .blue)).frame(width: 10, height: 10)
@@ -303,6 +334,36 @@ struct CommandBarRow: View, Equatable {
     }
 
     private func symbol(_ name: String) -> some View {
-        Sign(name).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.symbol)
+        Sign(name).font(.system(size: 14)).foregroundStyle(Theme.symbol)
+    }
+}
+
+/// A shortcut as the keys to press, each on a small field of its own. Nothing without one.
+struct KeyCaps: View {
+    let keys: String
+
+    var body: some View {
+        if !keys.isEmpty {
+            HStack(spacing: 3) {
+                ForEach(Array(Self.caps(keys).enumerated()), id: \.offset) { _, key in
+                    Text(key).words(11, .medium).foregroundStyle(Theme.quiet)
+                        .padding(.horizontal, 4).frame(minWidth: 20).frame(height: 20)
+                        .background(Rounded(5).fill(Theme.field))
+                }
+            }
+            .accessibilityElement(children: .ignore).accessibilityLabel(keys)
+        }
+    }
+
+    /// "⇧⌘F5" is three keys. Letters and digits side by side are the name of one.
+    static func caps(_ keys: String) -> [String] {
+        keys.reduce(into: []) { caps, key in
+            let isWord = key.isASCII && (key.isLetter || key.isNumber)
+            if isWord, let last = caps.last?.last, last.isASCII, last.isLetter || last.isNumber {
+                caps[caps.count - 1].append(key)
+            } else if key != " " {
+                caps.append(String(key))
+            }
+        }
     }
 }

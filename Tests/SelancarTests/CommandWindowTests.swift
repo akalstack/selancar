@@ -17,6 +17,8 @@ extension AppTests {
         init() {
             (shell, window) = testWindow(engine: WebKitEngine(), ai: .temporary(api: ai.api))
             shell.ai.set(.all)
+            // What travels is what is tested here.
+            shell.motion.override(.full)
         }
 
         private func page() async {
