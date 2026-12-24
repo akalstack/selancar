@@ -235,25 +235,12 @@ final class AICore {
                     id: $0.id, name: $0.name, efforts: $0.efforts, defaultEffort: $0.defaultEffort, fast: $0.fast,
                     readsPictures: $0.readsPictures, canAct: $0.canAct, isDefault: $0.isDefault, isOlder: $0.isOlder)
             }
-            if source.isReady { dropPick(from: source) }
+            if source.isReady { lostPick = dropPicks(from: source) ?? lostPick }
             source.take(info.usage)
         } else {
             source.problem = "Could not be checked"
         }
         put(source)
-    }
-
-    /// What the person picked for new chats is not offered any more, so the default answers there again.
-    private func dropPick(from source: AISource) {
-        guard let choice = settings?.defaultAi, choice.kind == source.kind, choice.connection == source.connection,
-            let picked = AIModels.picked(in: choice), let model = source.defaultModel,
-            !source.models.contains(where: { $0.id == picked })
-        else { return }
-        let gone = self.source(of: choice)?.models.first { $0.id == picked }?.name ?? AIModels.readable(picked)
-        lostPick = "\(gone) is no longer offered. New chats use \(source.name) · \(source.title(of: model))."
-        changeSettings { settings in
-            if settings.defaultAi?.model == picked { settings.defaultAi?.model = nil }
-        }
     }
 
     /// Said once, by whoever asked for the list.
@@ -305,6 +292,9 @@ final class AICore {
         sort()
     }
 
+    /// Its words stay on this Mac or in the person's own network.
+    static func isNear(_ source: AISource) -> Bool { source.place == "On this Mac" || source.place == "On your network" }
+
     static func place(of address: String) -> String {
         guard let host = URL(string: address)?.host()?.lowercased() else { return address }
         if host == "localhost" || host.hasPrefix("127.") || host == "::1" { return "On this Mac" }
@@ -331,9 +321,12 @@ final class AICore {
 
     func removeAPI(_ id: String) async {
         guard let core else { return }
+        let wasNear = sources.first { $0.connection == id }.map(Self.isNear) ?? true
         try? await core.removeApi(id: id)
         await refreshAPIs(core)
-        if settings?.defaultAi?.connection == id { changeSettings { $0.defaultAi = nil } }
+        // One on this Mac stays the choice for work in the background, which then says that it is gone. Else that work would go
+        // online with the next run.
+        if settings?.defaultAi?.connection == id, !wasNear { changeSettings { $0.defaultAi = nil } }
     }
 
     func addLogin(_ provider: AIProvider, name: String, folder: URL) async throws {

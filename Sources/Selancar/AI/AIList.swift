@@ -15,6 +15,8 @@ nonisolated enum AIList {
             case looking
             /// Settings, to add a model.
             case addModel
+            /// Not a model of its own, with the name of the one that is.
+            case sameAsChats(String)
         }
 
         var id: String

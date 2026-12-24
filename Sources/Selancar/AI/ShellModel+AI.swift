@@ -26,7 +26,8 @@ extension ShellModel {
     }
 
     func isChosen(_ row: AIList.Row) -> Bool {
-        guard case .model(let model) = row.kind, let source = row.source, let current = currentAI else { return false }
+        if case .sameAsChats = row.kind { return pickedAI == nil }
+        guard case .model(let model) = row.kind, let source = row.source, let current = pickedAI else { return false }
         return source.kind == current.kind && source.connection == current.connection
             && model?.id == (center?.model(of: current)?.id ?? AIModels.picked(in: current))
     }
@@ -53,20 +54,23 @@ extension ShellModel {
             closePicker(returnsKeyboard: false)
             openSettings(.ai)
         case .looking: break
+        case .sameAsChats:
+            if let work = picker.setting?.work { set(nil, for: work) }
+            closePicker()
         case .more:
             guard let source = row.source else { return }
             picker.showsOlder.insert(source.id)
             withAnimation(motion.fade) { listModels(keepsPlace: true) }
         case .model(let model):
-            guard let source = row.source else { return }
+            guard let source = row.source, refusal(model) == nil else { return }
             // It answers already. Nobody picked it, so it goes on following the default.
-            if isChosen(row), let currentAI {
+            if picker.setting == nil, isChosen(row), let currentAI {
                 if picker.triesAgain { choose(currentAI, triesAgain: true) }
                 return closePicker()
             }
             var choice = center.choice(for: source, model: model)
             // What was chosen for one model stays, where the next one has it too.
-            if let old = currentAI, let model {
+            if let old = pickedAI, let model {
                 choice.effort = old.effort.flatMap { model.efforts.contains($0) ? $0 : nil }
                 choice.fast = old.fast && model.fast
             }
@@ -78,6 +82,7 @@ extension ShellModel {
     /// For the chat in view, or for the next one. The last choice is also how new chats begin.
     func choose(_ choice: AIChoice, triesAgain: Bool = false) {
         guard let center else { return }
+        if let setting = picker.setting { return set(choice, for: setting.work) }
         if view != .start, let chat, let core = chats?.core {
             Task {
                 if await core.sendsOnline(choice, for: chat.id) {
@@ -95,7 +100,7 @@ extension ShellModel {
         }
     }
 
-    private func listModelChoices() { if picker.kind == .providers { countModelChoices() } }
+    func listModelChoices() { if picker.kind == .providers { countModelChoices() } }
 
     /// Below something that did not work.
     func take(_ offer: ChatEntry.Offer, in chat: ChatID) {
@@ -119,19 +124,14 @@ extension ShellModel {
         return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
     }
 
-    /// The model in use, for its effort and fast mode.
-    var currentModel: AISource.Model? {
-        currentAI.flatMap { center?.model(of: $0) }
-    }
-
     func setEffort(_ effort: String?) {
-        guard var choice = currentAI else { return }
+        guard var choice = pickedAI else { return }
         choice.effort = effort
         choose(choice)
     }
 
     func setFast(_ isFast: Bool) {
-        guard var choice = currentAI else { return }
+        guard var choice = pickedAI else { return }
         choice.fast = isFast
         choose(choice)
     }
@@ -277,7 +277,7 @@ extension ShellModel {
     /// Said on a card before it is sent: this model cannot see pictures.
     func problem(of draft: Draft) -> String? {
         if let problem = draft.problem { return problem }
-        guard draft.isPicture, let model = currentModel, !model.readsPictures else { return nil }
+        guard draft.isPicture, let model = currentAI.flatMap({ center?.model(of: $0) }), !model.readsPictures else { return nil }
         return "\(currentAIName) cannot read pictures"
     }
 }

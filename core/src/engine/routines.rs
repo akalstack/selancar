@@ -183,14 +183,14 @@ impl Inner {
             self.end_run(routine, run, RunState::Done, clip(&visible(&plan.task), 300));
             return false;
         }
-        let settings = self.shared.common.settings();
+        let ai = plan.ai.clone().or(ai_for(AiWork::Routines, &self.shared.common.settings().shown()));
         let now = now();
         let mut record = Record {
             id: chat.clone(),
             title: plan.title.clone(),
             created_at: now,
             updated_at: now,
-            ai: plan.ai.clone().or(settings.default_ai).unwrap_or(AiChoice::app(AiKind::ClaudeCode)),
+            ai: ai.unwrap_or(AiChoice::app(AiKind::ClaudeCode)),
             mode: Mode::Auto,
             messages: vec![],
             memory: Default::default(),

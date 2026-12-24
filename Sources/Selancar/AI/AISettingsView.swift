@@ -7,6 +7,7 @@ struct AISettingsView: View {
     let shell: ShellModel
 
     var body: some View {
+        if let center = shell.center { ModelSettings(shell: shell, center: center) }
         // The one place where AI is still named when it is off: here it can be turned on again.
         Section {
             AISwitches(ai: shell.ai)
@@ -18,7 +19,6 @@ struct AISettingsView: View {
             if shell.ai.isOn(.connectors) { ConnectorSettings(connectors: center.connectors) }
             if shell.hasRoutines { RoutineSettings(shell: shell, routines: center.routines) }
             MemorySettings(shell: shell, memory: center.memory)
-            NewChats(center: center)
             Permissions(center: center, shell: shell)
             SkillSettings(shell: shell, skills: center.shared.skills)
         }
@@ -135,47 +135,6 @@ private struct WhoAnswers: View {
     }
 }
 
-private struct NewChats: View {
-    let center: AICenter
-
-    var body: some View {
-        Section("New chats") {
-            SettingPicker(
-                "Who answers",
-                selection: Binding(
-                    get: {
-                        center.defaultChoice.map {
-                            AIChoice(
-                                kind: $0.kind, connection: $0.connection, model: center.model(of: $0)?.id, effort: nil,
-                                fast: false)
-                        }
-                    },
-                    set: { choice in center.changeSettings { $0.defaultAi = choice } })
-            ) {
-                if center.defaultChoice == nil { Text("Nobody is ready").tag(nil as AIChoice?) }
-                ForEach(center.sources.filter(\.isReady)) { source in
-                    if source.models.isEmpty { Text(source.name).tag(center.choice(for: source) as AIChoice?) }
-                    let chosen = center.defaultChoice.flatMap(center.model)?.id
-                    // The older ones are in the list beside the input.
-                    ForEach(source.models.filter { !$0.isOlder || $0.id == chosen }) { model in
-                        Text("\(source.name) · \(source.title(of: model))").tag(
-                            center.choice(for: source, model: model) as AIChoice?)
-                    }
-                }
-            }
-            SettingPicker(
-                "What it may do",
-                selection: Binding(
-                    get: { Permission(center.settings?.defaultMode ?? .auto) },
-                    set: { choice in if let mode = choice.mode { center.changeSettings { $0.defaultMode = mode } } })
-            ) {
-                // Full access is only ever given to one task.
-                ForEach(Permission.allCases.filter { $0 != .fullAccess }, id: \.self) { Text($0.title).tag($0) }
-            }
-        }
-    }
-}
-
 private struct Permissions: View {
     let center: AICenter
     let shell: ShellModel
@@ -184,6 +143,15 @@ private struct Permissions: View {
     var body: some View {
         let sites = center.rules?.alwaysAllowedSites ?? []
         Section {
+            SettingPicker(
+                "What it may do in new chats",
+                selection: Binding(
+                    get: { Permission(center.settings?.defaultMode ?? .auto) },
+                    set: { choice in if let mode = choice.mode { center.changeSettings { $0.defaultMode = mode } } })
+            ) {
+                // Full access is only ever given to one task.
+                ForEach(Permission.allCases.filter { $0 != .fullAccess }, id: \.self) { Text($0.title).tag($0) }
+            }
             // Like a site, it is only ever allowed on a card.
             if center.rules?.historyAllowed == true {
                 SettingRow("Search my history") {

@@ -4,6 +4,7 @@ use super::*;
 use crate::apps::ModelInfo;
 use crate::common::Common;
 use crate::say::say;
+use crate::store::CommonSettings;
 use std::time::Instant;
 
 /// The choices in Settings that hold for every profile.
@@ -20,11 +21,60 @@ pub struct AiSettings {
     /// AI may remember things about the person.
     #[uniffi(default = true)]
     pub memory_on: bool,
+    /// For chats, and for everything else too until `models_apart`.
     pub default_ai: Option<AiChoice>,
+    #[uniffi(default = false)]
+    pub models_apart: bool,
+    /// Nil is the same as for chats.
+    #[uniffi(default = None)]
+    pub routine_ai: Option<AiChoice>,
+    #[uniffi(default = None)]
+    pub quick_ai: Option<AiChoice>,
     /// Full access is not here, because it can only be given to one task.
     pub default_mode: Mode,
     /// The site of the person's search engine, such as "google.com".
     pub search_site: Option<String>,
+}
+
+impl CommonSettings {
+    pub(super) fn shown(self) -> AiSettings {
+        AiSettings {
+            ai_on: self.ai_on,
+            browsing_on: self.browsing_on,
+            connectors_on: self.connectors_on,
+            routines_on: self.routines_on,
+            routines_paused: self.routines_paused,
+            memory_on: self.memory_on,
+            default_ai: self.default_ai,
+            models_apart: self.models_apart,
+            routine_ai: self.routine_ai,
+            quick_ai: self.quick_ai,
+            default_mode: self.default_mode,
+            search_site: self.search_site,
+        }
+    }
+}
+
+/// Kinds of work that can each have a model.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum AiWork {
+    /// Chats and tasks the person starts.
+    Chats,
+    /// Work that runs by itself.
+    Routines,
+    /// One-time questions, such as tidying tabs.
+    QuickJobs,
+}
+
+/// The model for one kind of work, as Settings says. None when nobody chose one yet.
+#[uniffi::export]
+pub fn ai_for(work: AiWork, settings: &AiSettings) -> Option<AiChoice> {
+    let own = match work {
+        AiWork::Routines if settings.models_apart => &settings.routine_ai,
+        AiWork::QuickJobs if settings.models_apart => &settings.quick_ai,
+        _ => &None,
+    };
+    own.clone().or_else(|| settings.default_ai.clone())
 }
 
 /// What the person allowed for good in one profile.
@@ -384,18 +434,7 @@ impl Core {
     // Settings
 
     pub async fn settings(&self) -> Result<AiSettings> {
-        let s = self.house.common.settings();
-        Ok(AiSettings {
-            ai_on: s.ai_on,
-            browsing_on: s.browsing_on,
-            connectors_on: s.connectors_on,
-            routines_on: s.routines_on,
-            routines_paused: s.routines_paused,
-            memory_on: s.memory_on,
-            default_ai: s.default_ai,
-            default_mode: s.default_mode,
-            search_site: s.search_site,
-        })
+        Ok(self.house.common.settings().shown())
     }
 
     /// Turning AI off stops every task and ends every AI app, in all profiles.
@@ -407,6 +446,7 @@ impl Core {
                 (s.ai_on, s.browsing_on, s.connectors_on) = (new.ai_on, new.browsing_on, new.connectors_on);
                 (s.routines_on, s.routines_paused, s.memory_on) = (new.routines_on, new.routines_paused, new.memory_on);
                 (s.default_ai, s.default_mode, s.search_site) = (new.default_ai, new.default_mode, new.search_site);
+                (s.models_apart, s.routine_ai, s.quick_ai) = (new.models_apart, new.routine_ai, new.quick_ai);
             });
             for profile in house.profiles() {
                 if !on {
@@ -424,5 +464,27 @@ impl Core {
             Ok(())
         })
         .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_kind_of_work_has_the_model_that_settings_say() {
+        let ai = |model: &str| Some(AiChoice { model: Some(model.into()), ..AiChoice::app(AiKind::ClaudeCode) });
+        let mut settings = CommonSettings { default_ai: ai("chat"), routine_ai: ai("routine"), ..Default::default() }.shown();
+        let all = |s: &AiSettings| [AiWork::Chats, AiWork::Routines, AiWork::QuickJobs].map(|w| ai_for(w, s));
+        assert_eq!(all(&settings), [ai("chat"), ai("chat"), ai("chat")], "one for everything");
+        settings.models_apart = true;
+        assert_eq!(all(&settings), [ai("chat"), ai("routine"), ai("chat")], "a kind without its own is the same as chats");
+        settings.quick_ai = ai("quick");
+        assert_eq!(all(&settings)[2], ai("quick"));
+        settings.models_apart = false;
+        assert_eq!(all(&settings)[1], ai("chat"));
+        assert_eq!(settings.routine_ai, ai("routine"), "it is kept for the next time");
+        settings.default_ai = None;
+        assert_eq!(all(&settings), [None, None, None]);
     }
 }

@@ -81,7 +81,13 @@ pub struct CommonSettings {
     pub routines_paused: bool,
     /// AI may remember things about the person.
     pub memory_on: bool,
+    /// For chats, and for everything else too until `models_apart`.
     pub default_ai: Option<AiChoice>,
+    /// Routines and quick jobs may have a model of their own. Turned off, their choices are kept for the next time.
+    pub models_apart: bool,
+    /// Nil is the same as for chats.
+    pub routine_ai: Option<AiChoice>,
+    pub quick_ai: Option<AiChoice>,
     pub default_mode: Mode,
     pub search_site: Option<String>,
     pub apis: Vec<ApiConnection>,
@@ -96,6 +102,9 @@ impl Default for CommonSettings {
             ai_on: true,
             browsing_on: true,
             default_ai: None,
+            models_apart: false,
+            routine_ai: None,
+            quick_ai: None,
             connectors_on: true,
             routines_on: true,
             routines_paused: false,

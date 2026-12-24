@@ -228,10 +228,10 @@ final class Routines {
     }
 
     func name(ofConnector id: String) -> String? { center.connectors[id]?.name }
-    func name(of ai: AiChoice?) -> String { (ai ?? center.defaultChoice).map(center.name(of:)) ?? "Your AI" }
+    func name(of ai: AiChoice?) -> String { (ai ?? center.choice(for: .routines)).map(center.name(of:)) ?? "Your AI" }
     /// The name of the AI whose plan the runs use up. A model by the person's own key or on this Mac has none.
     func countsForPlan(_ plan: RoutinePlan) -> String? {
-        guard let ai = plan.ai ?? center.defaultChoice, ai.kind != .api else { return nil }
+        guard let ai = plan.ai ?? center.choice(for: .routines), ai.kind != .api else { return nil }
         return AIModels.provider(of: ai.kind).title
     }
     func whenWords(_ plan: RoutinePlan) -> String {

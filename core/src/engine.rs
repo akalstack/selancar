@@ -32,7 +32,7 @@ mod routines;
 mod skills;
 
 use core::House;
-pub use core::{AiSettings, Core, ProfileRules};
+pub use core::{AiSettings, AiWork, Core, ProfileRules, ai_for};
 
 /// Where API keys live. On the Mac the app answers from the Keychain.
 #[uniffi::export(with_foreign)]

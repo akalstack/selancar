@@ -2,13 +2,14 @@
 //! person, and what they type on a page stays between them and the page.
 
 use crate::browser::{element, field, link, page, text};
-use crate::routines::Days;
+use crate::routines::{Days, plan};
 use crate::server::Say::{Call, Text};
 use crate::world::World;
 use selancar_ai::actions::*;
 use selancar_ai::chat::*;
 use selancar_ai::gate::{Choice, Mode};
 use selancar_ai::routines::time::When;
+use selancar_ai::routines::{RoutinePlan, RunState};
 use selancar_ai::store::{ApiStyle, NotesFolder};
 use serde_json::{Value, json};
 
@@ -292,6 +293,27 @@ async fn more_tools_are_described_when_they_are_needed() {
     assert!(!first.contains("save_result") && first.contains("more_tools"));
     let last = sent(&world);
     assert!(last.contains("save_result: Saves a file") && last.contains("It is now ") && last.contains("no such group"), "{last}");
+}
+
+#[tokio::test]
+async fn a_routine_uses_its_own_model_then_the_one_for_routines_then_the_one_for_chats() {
+    let days = Days::new("2026-12-23T08:00").await;
+    let core = days.world.engine.core();
+    let mut settings = core.settings().await.unwrap();
+    let chats = settings.default_ai.clone().unwrap();
+    let named = |model: &str| AiChoice { model: Some(model.into()), ..chats.clone() };
+    settings.routine_ai = Some(named("for-routines"));
+    let routine = days.add(When::Click).await.id;
+    for (apart, own, wanted) in [(false, None, chats.clone()), (true, None, named("for-routines")), (true, Some(named("own")), named("own"))] {
+        settings.models_apart = apart;
+        core.change_settings(settings.clone()).await.unwrap();
+        assert_eq!(core.settings().await.unwrap(), settings);
+        days.world.engine.change_routine(routine.clone(), RoutinePlan { ai: own, ..plan(When::Click) }).await.unwrap();
+        days.world.engine.run_routine(routine.clone()).await.unwrap();
+        let chat = days.until(|run| run.chat.is_some()).await.chat.unwrap();
+        assert_eq!(days.world.engine.chat(chat).await.unwrap().ai, wanted);
+        days.until(|run| !matches!(run.state, RunState::Running | RunState::Waiting)).await;
+    }
 }
 
 #[tokio::test]

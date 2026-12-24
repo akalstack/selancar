@@ -341,7 +341,7 @@ struct RoutineEditor: View {
     private var limits: some View {
         Section {
             Picker("AI", selection: $draft.plan.ai) {
-                Text("The one for new chats").tag(nil as AiChoice?)
+                Text("The one for routines · \(routines.name(of: nil))").tag(nil as AiChoice?)
                 let ready = routines.sources.filter(\.isReady).map(routines.choice(for:))
                 ForEach(ready, id: \.self) { Text(routines.name(of: $0)).tag($0 as AiChoice?) }
                 // One that is not ready now, or with a model of its own.

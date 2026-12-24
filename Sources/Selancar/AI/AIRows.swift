@@ -71,14 +71,22 @@ struct AIRows: View {
                     .font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
                     .padding(.leading, row.isFavorite ? 0 : 26)
                 if row.isFavorite, let name = row.source?.name { note(name) }
-                if let model, !model.canAct { note("Reads only") }
+                if let refusal = shell.refusal(model) {
+                    note(refusal)
+                } else if let model, !model.canAct {
+                    note("Reads only")
+                }
             } trailing: {
                 HStack(spacing: 0) {
                     if isChosen { PickerCheck() }
                     Color.clear.frame(width: 24)
                 }
             }
-            .accessibilityLabel("\(row.source?.name ?? ""), \(model?.name ?? "")\(isFavorite ? ", favorite" : "")")
+            .opacity(shell.refusal(model) == nil ? 1 : 0.55)
+            .accessibilityLabel(
+                [row.source?.name, model?.name, isFavorite ? "favorite" : nil, shell.refusal(model)].compactMap { $0 }
+                    .joined(separator: ", ")
+            )
             .accessibilityAddTraits(isChosen ? .isSelected : [])
             .accessibilityAction(named: isFavorite ? "Remove from Favorites" : "Add to Favorites") { shell.toggleFavorite(row) }
             // Beside the row and not in it: a button inside a button gets no clicks.
@@ -96,6 +104,14 @@ struct AIRows: View {
                 .help(isFavorite ? "Remove from Favorites" : "Add to Favorites")
                 .accessibilityHidden(true)
             }
+        case .sameAsChats(let name):
+            PickerRow(shell: shell, index: index, height: Self.row) {
+                Text("Same as chats").font(.system(size: 13)).foregroundStyle(Theme.ink)
+                note(name)
+            } trailing: {
+                if shell.isChosen(row) { PickerCheck() }
+            }
+            .accessibilityAddTraits(shell.isChosen(row) ? .isSelected : [])
         case .more:
             PickerRow(shell: shell, index: index, height: Self.row) {
                 Text("More models").font(.system(size: 13)).foregroundStyle(Theme.quiet).padding(.leading, 26)
@@ -129,17 +145,17 @@ struct AIRows: View {
     /// Only for a model that has them.
     @ViewBuilder private var choices: some View {
         Rectangle().fill(Theme.hairline).frame(height: 1)
-        if let model = shell.currentModel {
+        if let model = shell.pickedModel {
             if !model.efforts.isEmpty {
                 HStack(spacing: 10) {
                     Text("Effort").font(.system(size: 12)).foregroundStyle(Theme.quiet).fixedSize()
                     Spacer(minLength: 0)
                     SmallChoice(
-                        values: model.efforts.map(Optional.some), chosen: shell.currentAI?.effort ?? model.defaultEffort,
+                        values: model.efforts.map(Optional.some), chosen: shell.pickedAI?.effort ?? model.defaultEffort,
                         title: { $0.map(AIModels.effortTitle) ?? "" }
                     ) { effort in
                         // The usual one, or the chosen one once more, leaves it to the AI again.
-                        let isUsual = effort == model.defaultEffort || effort == shell.currentAI?.effort
+                        let isUsual = effort == model.defaultEffort || effort == shell.pickedAI?.effort
                         withAnimation(motion.fade) { shell.setEffort(isUsual ? nil : effort) }
                     }
                 }
@@ -150,7 +166,7 @@ struct AIRows: View {
                 HStack {
                     Text("Fast mode").font(.system(size: 12)).foregroundStyle(Theme.quiet)
                     Spacer(minLength: 0)
-                    SmallChoice(values: [false, true], chosen: shell.currentAI?.fast ?? false, title: { $0 ? "On" : "Off" }) {
+                    SmallChoice(values: [false, true], chosen: shell.pickedAI?.fast ?? false, title: { $0 ? "On" : "Off" }) {
                         isFast in
                         withAnimation(motion.fade) { shell.setFast(isFast) }
                     }

@@ -601,7 +601,7 @@ final class StageView: NSView, ShellStage {
 
     func showPicker() {
         let frame = PickerView.frame(in: layout, shell: shell)
-        let goesUp = frame.midY < layout.input(height: shell.inputHeight).midY
+        let goesUp = frame.midY < PickerView.anchor(in: layout, shell: shell).midY
         picker.pop(
             from: 0.96, at: CGPoint(x: frame.minX, y: goesUp ? frame.maxY : frame.minY), with: motion.layerSpring(.picker),
             fade: MotionToken.fade)

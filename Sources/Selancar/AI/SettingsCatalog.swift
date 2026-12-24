@@ -1,3 +1,4 @@
+import SelancarAI
 import SelancarCore
 
 /// The settings a chat can find and change, by name. Everything about AI, permissions, passwords, privacy and
@@ -81,6 +82,18 @@ struct SettingsCatalog {
                 key: "ai", title: "AI, its permissions and allowed sites",
                 words: "assistant model permission mode approval sites",
                 place: .ai, values: [], isProtected: true, get: { "only the person" }))
+        items.append(
+            Item(
+                key: "ai-models", title: "Models for chats, routines and quick jobs",
+                words: "model default background work claude codex local effort", place: .ai, values: [], isProtected: true,
+                get: {
+                    guard let center = shell.center, let settings = center.settings else { return "only the person" }
+                    let works: [AiWork] = settings.modelsApart ? [.chats, .routines, .quickJobs] : [.chats]
+                    return works.map { work in
+                        let name = center.choice(for: work).map(center.name(of:)) ?? "nobody"
+                        return works.count == 1 ? "\(name) for everything" : "\(work.title): \(name)"
+                    }.joined(separator: ", ")
+                }))
         self.items = items
     }
 

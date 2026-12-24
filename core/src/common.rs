@@ -298,6 +298,7 @@ mod tests {
     fn check(root: &Path, first: &str) {
         let common = Common::open(root.to_owned(), first, &keys()).unwrap();
         let shared = common.settings();
+        assert!(!shared.models_apart && shared.routine_ai.is_none() && shared.quick_ai.is_none(), "one model for everything, as before");
         assert_eq!(shared.default_ai.unwrap().connection.as_deref(), Some("59axw5uxnzkp"));
         assert_eq!(shared.apis.len(), 1);
         let store = common.store(first).unwrap();

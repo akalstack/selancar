@@ -457,7 +457,10 @@ private struct InputPills: View {
                 Button {
                     shell.togglePicker(.providers)
                 } label: {
-                    Pill(title: names > 0 ? shell.currentAIName : nil, isOpen: shell.picker.kind == .providers) {
+                    Pill(
+                        title: names > 0 ? shell.currentAIName : nil,
+                        isOpen: shell.picker.kind == .providers && shell.picker.setting == nil
+                    ) {
                         ProviderIcon(provider: shell.currentProvider, size: 14)
                     }
                 }

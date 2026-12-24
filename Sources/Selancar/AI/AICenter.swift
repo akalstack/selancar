@@ -232,6 +232,7 @@ final class AICenter {
         case EngineError.CouldNotSave(let reason): "The chat could not be saved: \(reason)"
         case EngineError.Problem(let problem): problem.text
         case BrowserError.NotPossible(let reason): reason
+        case let missing as ModelMissing: missing.text
         default: "Something went wrong. Try again."
         }
     }

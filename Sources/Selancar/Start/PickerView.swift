@@ -30,7 +30,12 @@ struct PickerView: View {
 
     static func frame(in layout: ShellLayout, shell: ShellModel) -> CGRect {
         guard shell.picker.isOpen else { return .zero }
-        return layout.picker(at: layout.input(height: shell.inputHeight), size: size(shell.picker))
+        return layout.picker(at: anchor(in: layout, shell: shell), size: size(shell.picker))
+    }
+
+    /// The input, or the button of Settings it was opened with.
+    static func anchor(in layout: ShellLayout, shell: ShellModel) -> CGRect {
+        shell.picker.setting?.button ?? layout.input(height: shell.inputHeight)
     }
 
     var body: some View {

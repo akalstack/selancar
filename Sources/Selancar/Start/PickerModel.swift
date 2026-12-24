@@ -24,6 +24,8 @@ final class PickerModel {
     }
 
     fileprivate(set) var kind: Kind?
+    /// Set while the list of models is open from Settings.
+    var setting: Setting?
     fileprivate(set) var rows: [TabPicker.Row] = []
     fileprivate(set) var models: [AIList.Row] = []
     fileprivate(set) var additions: [Addition] = []
@@ -77,6 +79,7 @@ final class PickerModel {
     func close() {
         guard kind != nil else { return }
         kind = nil
+        setting = nil
         search.stop()
         rows = []
         models = []
@@ -121,7 +124,7 @@ extension ShellModel {
         }
     }
 
-    private func openPicker(_ kind: PickerModel.Kind, from origin: ActionOrigin) {
+    func openPicker(_ kind: PickerModel.Kind, from origin: ActionOrigin) {
         picker.look = { [weak self] in self?.findRows() }
         picker.search.didFind = { [weak self] rows in self?.show(rows) }
         picker.fullAccess = nil
@@ -131,10 +134,11 @@ extension ShellModel {
             picker.rows = TabPicker.rows(tabs: tabsForAI, active: store.tabs.activeID, recent: store.recentIDs, query: "")
         case .mention, .skills: break
         case .providers:
-            picker.searchesModels = needsModelSearch
+            // From Settings no input has the keyboard, so the search field takes it.
+            picker.searchesModels = needsModelSearch || picker.setting != nil
             // The chosen one is never behind it.
-            let isOlder = currentAI.flatMap { center?.model(of: $0) }?.isOlder == true
-            picker.showsOlder = isOlder ? Set(currentAI.flatMap { center?.source(of: $0)?.id }.map { [$0] } ?? []) : []
+            let isOlder = pickedModel?.isOlder == true
+            picker.showsOlder = isOlder ? Set(pickedAI.flatMap { center?.source(of: $0)?.id }.map { [$0] } ?? []) : []
             listModels()
             // The list is there at once, from the last time. What changed since follows.
             Task {
@@ -159,10 +163,11 @@ extension ShellModel {
         case .tabs, .mention: findTabs(picker.kind!, picker.query)
         case .providers:
             picker.search.ask(.init(kind: .providers, query: picker.query)) {
-                [center, older = picker.showsOlder, query = picker.query] in
+                [center, older = picker.showsOlder, query = picker.query, same = sameAsChats] in
                 let (sources, looking) = (center?.sources ?? [], center?.looking ?? []), favorites = center?.favorites ?? []
                 return {
-                    .init(models: AIList.rows(sources, isLooking: looking, favorites: favorites, older: older, query: query))
+                    let rows = AIList.rows(sources, isLooking: looking, favorites: favorites, older: older, query: query)
+                    return .init(models: (same.map { [$0] } ?? []) + rows)
                 }
             }
         default: break
@@ -206,9 +211,11 @@ extension ShellModel {
     private var allSkills: [SkillItem] { chats?.core == nil ? [] : skills?.items(in: profile.id) ?? [] }
 
     func listModels(keepsPlace: Bool = false) {
-        picker.models = AIList.rows(
-            center?.sources ?? [], isLooking: center?.looking ?? [], favorites: center?.favorites ?? [],
-            older: picker.showsOlder, query: picker.query)
+        picker.models =
+            (sameAsChats.map { [$0] } ?? [])
+            + AIList.rows(
+                center?.sources ?? [], isLooking: center?.looking ?? [], favorites: center?.favorites ?? [],
+                older: picker.showsOlder, query: picker.query)
         // They may arrive while the list is open.
         if picker.kind == .providers, !picker.searchesModels, needsModelSearch {
             withAnimation(motion.fade) { picker.searchesModels = true }
@@ -218,14 +225,16 @@ extension ShellModel {
     }
 
     func countModelChoices() {
-        let model = currentModel
+        let model = pickedModel
         picker.modelChoices = (model?.efforts.isEmpty == false ? 1 : 0) + (model?.fast == true ? 1 : 0)
     }
 
     func closePicker(returnsKeyboard: Bool = true) {
-        let kind = picker.kind, hadForm = picker.fullAccess != nil
+        let kind = picker.kind, hadForm = picker.fullAccess != nil, isInSettings = picker.setting != nil
         withAnimation(motion.fade) { picker.close() }
-        if returnsKeyboard, kind == .tabs || kind == .providers || hadForm { stage?.focusInput(selectingAll: false) }
+        if returnsKeyboard, !isInSettings, kind == .tabs || kind == .providers || hadForm {
+            stage?.focusInput(selectingAll: false)
+        }
     }
 
     /// Follows an "@" or a "/" while it is typed.

@@ -1,8 +1,8 @@
 import SelancarAI
 import SelancarCore
 
-/// One question without a chat, for Tidy tabs. The core has chats only, so this is one that may not do anything,
-/// that nobody sees, and that is gone right after.
+/// One question without a chat, for a quick job such as Tidy tabs. The core has chats only, so this is one that may not
+/// do anything, that nobody sees, and that is gone right after.
 final class PassingChat {
     private var text = ""
     private var result: Result<String, any Error>?
@@ -33,7 +33,7 @@ final class PassingChat {
 
 extension AICenter {
     /// False when it is known already that no AI is ready.
-    var mayAnswer: Bool { !hasLooked || defaultChoice.flatMap(source)?.isReady == true }
+    var mayAnswer: Bool { !hasLooked || choice(for: .quickJobs).flatMap(source)?.isReady == true }
 
     /// Who answers. The installed apps are only looked at when nobody is known to be ready.
     func readyChoice(_ wanted: AiChoice? = nil) async -> AiChoice? {
@@ -44,9 +44,12 @@ extension AICenter {
 
     func answerOnce(_ question: String) async throws -> String {
         let engine = try await open()
-        guard var ai = await readyChoice() else { throw CancellationError() }
-        // Sorting is easy, so it does not have to think for long.
-        if let efforts = model(of: ai)?.efforts, efforts.contains("low") { ai.effort = "low" }
+        if choice(for: .quickJobs).flatMap(source)?.isReady != true { await look() }
+        guard var ai = choice(for: .quickJobs) else { throw CancellationError() }
+        if let problem = problem(with: .quickJobs) { throw ModelMissing(text: problem) }
+        // Sorting is easy, so it does not have to think for long, unless the person says so.
+        let isChosen = settings?.isOwn(.quickJobs) == true && ai.effort != nil
+        if !isChosen, let efforts = model(of: ai)?.efforts, efforts.contains("low") { ai.effort = "low" }
         try Task.checkCancellation()
         let id = try await engine.newChat(ai: ai, mode: .readOnly)
         let chat = PassingChat()
