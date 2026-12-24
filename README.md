@@ -82,7 +82,7 @@ Every key can be changed in **Settings > Shortcuts**.
 | `chromium` | The bridge's C++ side, our patches to Chromium and its build settings |
 | `Sources/SelancarAssistant` | The protocol an AI must follow, and the demo that pretends to be one |
 | `Sources/Selancar` | The app, in SwiftUI. AppKit is used for the window, for the large surfaces that move, and for text that is typed or streamed |
-| `website` | The website, which is not online |
+| `website` | The website, online at [selancar.akalstack.com](https://selancar.akalstack.com) |
 | `Tools` | The frame meter and the local test pages |
 
 Every spring is in one file, `Sources/Selancar/Motion/Motion.swift`.

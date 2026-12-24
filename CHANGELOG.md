@@ -96,7 +96,7 @@ Stage 3A: toward the public beta.
 - Import from Safari, Firefox, Arc, Dia and Zen, in the same screens as Chrome. Favorites of Arc become Apps, and its spaces become groups. Safari's files are closed to other apps, so Safari saves a file and Selancar reads it, without opening the passwords in it
 - Updates load quietly in the background, show one small sign in the toolbar, and take their place at the next restart, with every tab back. **Settings > General** has "Check now" and a switch. The question for updates only carries the version. Builds made from source do not look for updates
 - `make release` prepares a signed and notarized dmg, small updates from older versions and the signed feed. It never uploads anything, and practices without an account with `--dry-run`
-- A website in `website/`, without scripts, cookies or anything from other companies. It is not online
+- A website in `website/`, without scripts, cookies or anything from other companies. It is online at selancar.akalstack.com, without a download yet
 - Setup says where favorites and spaces of Arc went, and that passwords cannot be brought along yet
 - The back button no longer slides under the sidebar when an update or the first download shows its button
 - Guides for contributors and for releasing, and a draft of the contributor agreement
