@@ -264,7 +264,15 @@ Decided on 2026-12-23. A call, a film, a form or a PDF has to work on the first 
 Decided on 2026-12-23. Work and personal use stay apart, and going from one to the other takes one move. This replaces the earlier choice of one window for each profile.
 
 - **In the same window:** the tabs, the page and the AI panel change to the other profile, just as they were left, also typed text and the reading position. A window shows one profile at a time, so sign-ins never mix.
-- **Ways to switch:** the colored letter in the toolbar, the command bar, the menu, a sideways swipe with two fingers on the sidebar, or **Control-1** to **Control-9**. The shortcuts can be changed, because macOS can use the same ones for its desktops. With tabs on top there is no swipe.
+- **One click with the mouse** (the owner, 2026-12-24): all profiles stand as small colored letters in a row at the bottom of the sidebar, in the middle. A click switches at once, without a menu.
+  - The one in view has its color filled in, the others are quiet. They keep their place and size, and only the colors change.
+  - Resting the pointer on one shows its name and shortcut. A right-click has **Open in New Window**, **Edit…** and **New Profile…**. Dragging changes the order.
+  - A dot on a letter shows that a task there needs an answer.
+  - Six fit in the narrowest sidebar. With more, the last place is **…** with the rest. The one in view is always in the row.
+  - The media player and the Continue card stand above the row. The tab list scrolls behind neither.
+  - **With tabs on top or a hidden sidebar** the letters stand at the left of the toolbar, up to three, and with more only the one in view with its list. While the sidebar shows the row, the toolbar has no letter, so there is never one thing twice.
+  - The tabs change in place with a short fade. Nothing slides, because no finger moves it.
+- **Ways to switch:** a letter in the row, the command bar, the menu, a sideways swipe with two fingers on the sidebar, or **Control-1** to **Control-9**. The shortcuts can be changed, because macOS can use the same ones for its desktops. With tabs on top there is no swipe.
 - **Two side by side:** **Open in New Window** in the letter's menu. When a profile is already in view in another window, switching to it brings that window forward, so no tab is there twice.
 - **Clear which one it is:** a soft glow in the profile's color at the top of the sidebar, chosen by the owner on 2026-12-23. It replaces the even tint over the whole sidebar, which looked muddy in dark.
   - It begins at the top left and is gone after about a third of the height. Below it the sidebar looks as always, near black in dark.
@@ -1098,7 +1106,7 @@ This is the main thing that should make Selancar feel special.
 | Switch tab | The highlight glides from the old tab to the new one |
 | Choose a pinned tab | It presses in and springs back. Its own background stays, and only its color changes, where it is (the owner, 2026-12-24). The highlight of the list does not travel there |
 | Open or close a tab | Neighbours make room, then settle |
-| Switch profile | The sidebar's tabs follow the fingers and settle on the other profile, and can go back halfway. The page changes with a short fade once it is decided. Shortcuts change at once |
+| Switch profile | By a click, the tabs fade over in place and the letters change color where they stand. By a swipe, the sidebar's tabs follow the fingers and settle on the other profile, and can go back halfway. The page changes with a short fade once it is decided. Shortcuts change at once |
 | First start | The logo's drops settle into the S, then setup opens into the window |
 | Send from a new tab | The input glides from the center to the bottom, and the transcript appears above it |
 | Send a message | The text leaves the input and becomes the person's bubble in the chat. The input is empty and ready at once |
