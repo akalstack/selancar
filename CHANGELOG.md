@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **See what goes out before it does:** when AI is about to send a letter or post something, the card shows all of it as it stands on the page: from whom, to whom, the subject, the whole text and the files. An address or words that the page hides are marked, and what could not be read is named. When the page changes anything after your yes, the card asks again. **Send**, **Change** and **Don't send**
+- **AI works on up to four pages of a task at once.** Small icons below the live picture show what goes on where, and **Show all** puts the pages beside each other. Taking over one page leaves the others working, and each question says which page it is about
 - **A new look for the window.** The toolbar and the page are one sheet now, and the sidebar is glass on the ground of the window, without boxes and lines around everything. Tabs stand closer together, the chosen one is a small white card, in the dark a lighter grey instead of blue, and long titles fade out. With tabs on top the bars behind them are gone, and a group lies on a soft field in its color
 - **The input is calmer:** its small buttons are quiet words until the pointer is on them, and the sites of a new tab are icons with their name below the pointer. Lists have no lines in them, and their rows reach the edge also where macOS always shows scroll bars. The mark of GitHub can be seen in the dark again
 - **Lists you can read faster:** in the address bar the name of the site stands beside the title of a tab, shortcuts are drawn as keys, and rows have more room. The page behind the command window stays readable. The panel of a site begins with its icon and name, and says in a field of its own whether the connection is secure

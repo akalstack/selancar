@@ -36,13 +36,19 @@ final class AllPagesView: SurfaceView {
 
     required init?(coder: NSCoder) { fatalError("Not used") }
 
-    func open(in stage: NSView, above pages: NSView, over area: CGRect, pageSize: CGSize) {
+    /// - Parameter start: The page that was small until now, and where. It grows into its place, the others fade in.
+    func open(in stage: NSView, above pages: NSView, over area: CGRect, pageSize: CGSize, from start: (TabID, CGRect)?) {
         before = stage.window?.firstResponder
         stage.addSubview(self, positioned: .above, relativeTo: pages)
         frame = area
         self.pageSize = pageSize
         look()
         fadeIn(over: MotionToken.fade)
+        if let (tab, place) = start, let picture = tiles[tab]?.picture, shell.motion.effects != .reduced,
+            let spring = shell.motion.layerSpring(.page)
+        {
+            picture.grow(from: place.offsetBy(dx: -frame.minX, dy: -frame.minY), radius: LivePicture.radius, with: spring)
+        }
         // Keys would go to a page that is only small now.
         if (before as? NSView)?.isDescendant(of: pages) == true { window?.makeFirstResponder(self) }
         shell.announce("\(order.count) pages of this task beside each other")
@@ -68,7 +74,11 @@ final class AllPagesView: SurfaceView {
     }
 
     /// Where a page is small now, in the window's stage.
-    func place(of tab: TabID) -> CGRect? { tiles[tab]?.picture.frameOnScreen }
+    func place(of tab: TabID) -> CGRect? {
+        tiles[tab]?.picture.frameOnScreen.offsetBy(dx: frameOnScreen.minX, dy: frameOnScreen.minY)
+    }
+
+    var places: [TabID: CGRect] { tiles.keys.reduce(into: [:]) { $0[$1] = place(of: $1) } }
 
     var pictures: [LivePicture] { order.compactMap { tiles[$0]?.picture } }
 

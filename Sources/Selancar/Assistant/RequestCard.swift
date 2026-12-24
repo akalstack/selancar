@@ -40,18 +40,21 @@ struct RequestCard: View {
     var page: RequestPage?
     /// Where an answer lands. Nil without a chat around the card.
     var landing: CardLanding?
+    /// It just came in. A draft then opens downward from its first line.
+    var isNew = false
     @Environment(\.look) private var look
     @State private var showsAll = false
 
     init(
         request: ChatRequest, actions: CardActions, connectors: Connectors? = nil, page: RequestPage? = nil,
-        landing: CardLanding? = nil
+        landing: CardLanding? = nil, isNew: Bool = false
     ) {
         self.request = request
         self.actions = actions
         self.connectors = connectors
         self.page = page
         self.landing = landing
+        self.isNew = isNew
     }
 
     init(request: ChatRequest, answer: @escaping (String) -> Void) {
@@ -67,8 +70,9 @@ struct RequestCard: View {
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 if let answer = request.answer { answered(answer) }
-                if request.answer == nil || showsAll { card }
+                if request.answer == nil || showsAll { card.modifier(Unrolls(isOn: isNew && request.draft != nil && !showsAll)) }
             }
+            .modifier(FoldsAway(isAnswered: request.answer != nil, isOn: request.draft != nil) { card })
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Selancar asks: \(request.text)")
             // The same in every theme, so nobody has to wonder who asks.
@@ -182,7 +186,10 @@ struct RequestCard: View {
             ConnectorContent(
                 words: words, mark: connectors?.mark(name: words.name, address: words.address) ?? .letter(words.name),
                 actions: actions)
-        case .approval, .question, .questions: choices
+        case .approval:
+            if let draft = request.draft { SendDraftView(draft: draft) }
+            choices
+        case .question, .questions: choices
         }
     }
 
@@ -495,6 +502,76 @@ private struct ConnectorContent: View {
             problem = await actions.setUp(key)
             if problem == nil { key = "" }
             isBusy = false
+        }
+    }
+}
+
+/// It has its full size from the start, and is uncovered from its first line down. Nothing is laid out again meanwhile.
+private struct Unrolls: ViewModifier {
+    let isOn: Bool
+    @State private var part: CGFloat = 0
+    @State private var isDone = false
+    @Environment(MotionSettings.self) private var motion
+
+    func body(content: Content) -> some View {
+        if !isOn || isDone || motion.effects == .reduced {
+            content
+        } else {
+            content.modifier(Uncovered(part: part))
+                .onAppear {
+                    withAnimation(motion.move(.message)) {
+                        part = 1
+                    } completion: {
+                        isDone = true
+                    }
+                }
+        }
+    }
+}
+
+/// The answered card is one line at once, and what follows comes up. The card folds into that line over it.
+private struct FoldsAway<Card: View>: ViewModifier {
+    let isAnswered: Bool
+    let isOn: Bool
+    @ViewBuilder let card: Card
+    @State private var part: CGFloat?
+    @Environment(MotionSettings.self) private var motion
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .topLeading) {
+                if let part {
+                    card.fixedSize(horizontal: false, vertical: true)
+                        .modifier(Uncovered(part: part)).opacity(part)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+            .onChange(of: isAnswered) { _, isAnswered in
+                guard isAnswered, isOn, motion.effects != .reduced else { return }
+                part = 1
+                withAnimation(motion.move(.message)) {
+                    part = 0
+                } completion: {
+                    part = nil
+                }
+            }
+    }
+}
+
+private struct Uncovered: ViewModifier, Animatable {
+    var part: CGFloat
+    var animatableData: CGFloat {
+        get { part }
+        set { part = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.mask(alignment: .top) {
+            GeometryReader { area in
+                // Its shadow is around it.
+                Rounded(14).padding(.horizontal, -24).padding(.top, -24)
+                    .frame(height: 24 + (area.size.height + 24) * max(0, part))
+            }
         }
     }
 }

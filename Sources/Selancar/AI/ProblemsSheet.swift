@@ -104,7 +104,14 @@ extension ShellModel {
 extension ChatController {
     func actions(of request: ChatRequest, in id: ChatID, entry: Int, _ shell: ShellModel) -> CardActions {
         CardActions(
-            answer: { [weak self] in self?.answer($0, for: id) },
+            answer: { [weak self, weak shell] in
+                self?.answer($0, for: id)
+                // The person changes it where it stands, or tells AI how.
+                guard request.draft != nil, $0 == SendDraft.change, let tab = request.tab.flatMap(TabID.init(text:)) else {
+                    return
+                }
+                shell?.showForPerson(tab)
+            },
             leaves: { [weak shell] in shell?.stage?.sendChosen($0, from: $1, entry: entry) },
             turnDone: { [weak self] in self?.core?.turnDone($0, for: id) },
             fill: { [weak self] in await self?.core?.fillPrivately($0, for: id) },

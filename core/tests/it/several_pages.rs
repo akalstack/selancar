@@ -2,9 +2,8 @@
 
 use crate::browser::*;
 use crate::tool_server::chat;
-use selancar_ai::actions::*;
 use selancar_ai::broker::{ChatState, Reply, Stop};
-use selancar_ai::gate::{Choice, Mode, PageEvent};
+use selancar_ai::gate::{Choice, Mode};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -60,7 +59,7 @@ impl Task {
         panic!("no card came")
     }
 
-    async fn until(&self, what: &str, is_so: impl Fn() -> bool) {
+    pub async fn until(&self, what: &str, is_so: impl Fn() -> bool) {
         for _ in 0..500 {
             if is_so() {
                 return;

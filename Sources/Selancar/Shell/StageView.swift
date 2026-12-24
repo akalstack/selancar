@@ -266,17 +266,28 @@ final class StageView: NSView, ShellStage {
         guard let id = shell.allPages else {
             guard let view = allPages else { return }
             allPages = nil
+            let places = view.places
             view.close()
             // The page in view has its place again.
-            return arrange(nil)
+            arrange(nil)
+            arrangePicture(from: layout, with: nil)
+            // And one of them is the small picture again.
+            if let picture, !picture.isHidden, let tab = picture.tab, let start = places[tab], motion.effects != .reduced,
+                let spring = motion.layerSpring(.page)
+            {
+                picture.stopMoving()
+                picture.grow(from: start, radius: LivePicture.radius, with: spring)
+            }
+            return
         }
         guard allPages?.chat != id else { return }
         allPages?.close()
+        let small = picture.flatMap { picture in picture.isHidden ? nil : picture.tab.map { ($0, picture.frameOnScreen) } }
         let view = AllPagesView(id, shell: shell)
         view.chosen = { [weak self] in self?.choose($0, from: $1) }
         view.changed = { [weak self] in self?.arrange(nil) }
         allPages = view
-        view.open(in: self, above: pages, over: layout.page, pageSize: layout.pageRest)
+        view.open(in: self, above: pages, over: layout.page, pageSize: layout.pageRest, from: small)
         arrange(nil)
     }
 

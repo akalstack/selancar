@@ -12,6 +12,7 @@ pub mod broker;
 pub mod chat;
 pub mod common;
 pub mod connectors;
+pub mod draft;
 pub mod engine;
 pub mod gallery;
 pub mod gate;

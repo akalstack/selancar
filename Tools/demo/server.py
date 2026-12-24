@@ -22,6 +22,7 @@
 /opener     a click opens a tab that closes itself
 /media/<kind>  song, plain, film, silent, aside, live, call or codecs, see media.py
 /articles/<name>  articles of many kinds and pages that are none, see articles.py
+/draft/     letters that are about to be sent, some with something to hide, see drafts.py
 /hands      controls that ignore every script, also in frames of other sites, and made-up tests for people, see hands.py
 /links      new windows, background tabs and a script that closes its own tab
 """
@@ -32,6 +33,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import articles
+import drafts
 import hands
 import media
 
@@ -294,6 +296,8 @@ class Handler(BaseHTTPRequestHandler):
         path, _, query = self.path.partition("?")
         if by_hand := hands.answer(path, query, self.headers.get("Host", "")):
             self.send(by_hand)
+        elif letter := drafts.answer(path, self.server.server_address[1]):
+            self.send(letter)
         elif path.startswith("/page/"):
             self.send(page(int(path[6:] or 0)))
         elif path.startswith("/media/"):

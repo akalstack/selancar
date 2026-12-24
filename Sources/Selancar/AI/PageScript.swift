@@ -229,9 +229,9 @@ enum PageScript {
           });
 
           /// The form an element belongs to. Many pages have none, so what surrounds it and holds fields counts as one.
-          const formOf = e => {
+          const areaOf = e => {
             const form = e.form || e.closest('form');
-            let area = form, isReal = !!form;
+            let area = form;
             if (!area) {
               const dialog = e.closest('dialog, [role=dialog], [role=alertdialog]');
               area = dialog && [...dialog.querySelectorAll('*')].some(isField) ? dialog : null;
@@ -239,6 +239,10 @@ enum PageScript {
                 if ([...up.querySelectorAll('input, textarea, select, [contenteditable]')].some(f => isField(f) && f !== e)) area = up;
               }
             }
+            return { area, form };
+          };
+          const formOf = e => {
+            const { area, form } = areaOf(e), isReal = !!form;
             if (!area) return null;
             const all = isReal ? [...new Set([...area.elements || [], ...area.querySelectorAll('input, textarea, select, [contenteditable]')])] : [...area.querySelectorAll('input, textarea, select, [contenteditable]')];
             // A button may send the form elsewhere than the form itself says.
@@ -364,13 +368,13 @@ enum PageScript {
           };
           const report = ids => {
             remember();
-            return { url: hideIn(location.href), title: hide(document.title), signsIn: signsIn(), elements: ids.map(id => factsOf(element(id))) };
+            return { url: hideIn(location.href), title: hide(document.title), signsIn: signsIn(), elements: ids.map(id => { const e = element(id); return { ...factsOf(e), draft: roleOf(e) === 'link' ? null : draftOf(e) }; }) };
           };
 
           /// Compares and acts in one go, so nothing can change in between.
           const act = async (ids, expected, action) => {
             const elements = ids.map(element);
-            if (hideIn(location.href) !== expected.url || !same(elements.map(factsOf), expected.elements)) return 'changed';
+            if (hideIn(location.href) !== expected.url || !elements.every((e, i) => isSameElement(e, expected.elements[i]))) return 'changed';
             for (const e of elements) if (e.disabled || e.getAttribute('aria-disabled') === 'true') return 'disabled';
             return (await action(elements)) || 'done';
           };
@@ -470,6 +474,8 @@ enum PageScript {
           };
 
           \#(checkTools)
+
+          \#(draftTools)
 
           \#(inputTools)
 

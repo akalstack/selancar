@@ -117,6 +117,54 @@ nonisolated enum PageReader {
         var frameURL: String?
         var context: String
         var isCheck: Bool?
+        var draft: Outgoing?
+
+        struct Outgoing: Codable {
+            var parts: [Part]
+            var gaps: [Gap]
+
+            struct Part: Codable {
+                var kind: String
+                var label: String
+                var text: String
+                var hidden: Bool
+                var own: Bool
+            }
+
+            struct Gap: Codable {
+                var kind: String
+                var what: String
+                var count: UInt64
+            }
+
+            static let kinds: [String: DraftKind] = [
+                "account": .account, "recipient": .recipient, "subject": .subject, "when": .when, "text": .text,
+                "attachment": .attachment, "field": .field,
+            ]
+            static let gapKinds: [String: GapKind] = [
+                "frame": .frame, "closed": .closed, "drawing": .drawing, "hiddenValues": .hiddenValues, "rest": .rest,
+                "fields": .fields,
+            ]
+
+            var draft: PageDraft {
+                PageDraft(
+                    parts: parts.map {
+                        DraftPart(
+                            kind: Self.kinds[$0.kind] ?? .field, label: $0.label, text: $0.text, hidden: $0.hidden, own: $0.own)
+                    }, gaps: gaps.map { DraftGap(kind: Self.gapKinds[$0.kind] ?? .closed, what: $0.what, count: $0.count) })
+            }
+
+            init(_ draft: PageDraft) {
+                parts = draft.parts.map { part in
+                    Part(
+                        kind: Self.kinds.first { $0.value == part.kind }?.key ?? "field", label: part.label, text: part.text,
+                        hidden: part.hidden, own: part.own)
+                }
+                gaps = draft.gaps.map { gap in
+                    Gap(kind: Self.gapKinds.first { $0.value == gap.kind }?.key ?? "closed", what: gap.what, count: gap.count)
+                }
+            }
+        }
 
         struct Form: Codable {
             var actionURL: String
@@ -146,7 +194,8 @@ nonisolated enum PageReader {
                         fields: form.fields.map {
                             FormField(label: $0.label, inputType: $0.inputType, autocomplete: $0.autocomplete, filled: $0.filled)
                         })
-                }, frameUrl: frameURL, context: context, personCheck: isCheck ?? false)
+                }, frameUrl: frameURL, context: context, personCheck: isCheck ?? false,
+                draft: draft?.draft)
         }
 
         init(_ facts: ElementFacts) {
@@ -168,6 +217,7 @@ nonisolated enum PageReader {
             frameURL = facts.frameUrl
             context = facts.context
             isCheck = facts.personCheck
+            draft = facts.draft.map(Outgoing.init)
         }
     }
 }

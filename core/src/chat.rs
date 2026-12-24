@@ -87,6 +87,7 @@ pub enum ChoiceMade {
     AllowedOnce,
     AlwaysOnThisSite,
     AllowedForThisTask,
+    ToChange,
     NotAllowed,
 }
 
@@ -96,6 +97,7 @@ impl From<Choice> for ChoiceMade {
             Choice::AllowOnce => Self::AllowedOnce,
             Choice::AlwaysOnThisSite => Self::AlwaysOnThisSite,
             Choice::AllowForThisTask => Self::AllowedForThisTask,
+            Choice::Change => Self::ToChange,
             Choice::DontAllow => Self::NotAllowed,
         }
     }
@@ -320,6 +322,8 @@ pub struct Question {
     pub kind: QuestionKind,
     /// The id of the connector it is about, for its icon.
     pub connector: Option<String>,
+    /// What would be sent, read from the page. Never kept in the chat, and AI does not get it.
+    pub draft: Option<crate::draft::DraftCard>,
 }
 
 #[allow(clippy::large_enum_variant)] // Boxes cannot cross to Swift.

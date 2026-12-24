@@ -44,7 +44,7 @@ impl ChatState {
             Verdict::Ask { needs, choices } => {
                 step.state = StepState::WaitingForPerson;
                 self.put_step(step);
-                if self.ask_card(card, &needs, choices).await {
+                if self.ask_card(card, &needs, choices).await == Decision::Yes {
                     step.state = StepState::Running;
                     return Ok(());
                 }

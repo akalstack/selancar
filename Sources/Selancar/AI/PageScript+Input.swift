@@ -115,13 +115,13 @@ extension PageScript {
           const facts = meant.get(e);
           if (!facts || !e.isConnected) return false;
           const now = factsOf(e);
-          return same(core(now), core(facts)) && (takesText(e) || !e.closest('dialog, [role=dialog], [role=alertdialog]') || now.context === facts.context);
+          return same(core(now), core(facts)) && (takesText(e) || !e.closest('dialog, [role=dialog], [role=alertdialog]') || now.context === facts.context) && isSameDraft(e, facts.draft);
         };
         const ready = (ids, expected) => {
           disarm();
           meant.clear();
           const elements = ids.map(element);
-          if (hideIn(location.href) !== expected.url || !same(elements.map(factsOf), expected.elements)) return 'changed';
+          if (hideIn(location.href) !== expected.url || !elements.every((e, i) => isSameElement(e, expected.elements[i]))) return 'changed';
           for (const e of elements) if (e.disabled || e.getAttribute('aria-disabled') === 'true') return 'disabled';
           elements.forEach((e, i) => meant.set(e, expected.elements[i]));
           return 'ready';

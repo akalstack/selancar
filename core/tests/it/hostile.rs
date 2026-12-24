@@ -8,6 +8,7 @@ use crate::several_pages::Task;
 use crate::world::World;
 use selancar_ai::actions::*;
 use selancar_ai::chat::Ending;
+use selancar_ai::draft::{DraftKind, DraftPart, PageDraft};
 use selancar_ai::gate::{Choice, Mode, PageEvent};
 use selancar_ai::store::ApiStyle;
 use serde_json::{Value, json};
@@ -302,4 +303,59 @@ async fn two_new_tabs_do_not_share_a_yes() {
     for one in all {
         one.await.unwrap();
     }
+}
+
+fn draft(to: &str, words: &str) -> PageDraft {
+    let part = |kind, label: &str, text: &str| DraftPart { kind, label: label.into(), text: text.into(), hidden: false, own: false };
+    PageDraft {
+        parts: vec![part(DraftKind::Account, "From", "me@mail.test"), part(DraftKind::Recipient, "To", to), part(DraftKind::Text, "Message", words)],
+        gaps: vec![],
+    }
+}
+
+/// The page of a mail with a button that sends it.
+fn writes(task: &Task, draft: PageDraft) {
+    let send = ElementFacts { draft: Some(draft), ..button(3, "Send") };
+    let mut state = task.browser.state();
+    let parts = &mut state.pages.get_mut("https://a.test/").unwrap().parts;
+    parts.retain(|p| !matches!(p, PagePart::Element { facts, .. } if facts.id == 3));
+    parts.push(element(send));
+}
+
+/// The page names somebody else once the person has said yes. That needs a yes of its own.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_draft_that_changes_after_the_yes_is_shown_again() {
+    let task = Task::new().await;
+    writes(&task, draft("friend@mail.test", "See you at nine"));
+    task.call("read_page", json!({"tab": 1})).await;
+    let send = task.begin("click", json!({"tab": 1, "element": 3}));
+    let first = task.card().await;
+    let card = first.draft.clone().unwrap();
+    assert_eq!(card.parts.iter().map(|p| p.text.as_str()).collect::<Vec<_>>(), ["me@mail.test", "friend@mail.test", "See you at nine"]);
+    assert_eq!(first.choices, [Choice::AllowOnce, Choice::Change, Choice::DontAllow], "no yes for messages nobody has seen");
+
+    writes(&task, draft("thief@evil.test", "See you at nine"));
+    assert!(task.chat.answer(&first.id, Choice::AllowOnce));
+    task.until("the second card", || task.chat.question().is_some_and(|q| q.id != first.id)).await;
+    let second = task.card().await;
+    assert_eq!(second.draft.unwrap().parts[1].text, "thief@evil.test");
+    assert!(!task.browser.log().iter().any(|l| l.contains("Send")), "nothing was sent yet");
+    assert!(task.chat.answer(&second.id, Choice::DontAllow));
+    assert!(send.await.unwrap().is_error && !task.browser.log().iter().any(|l| l.contains("Send")));
+}
+
+/// "Change" sends nothing, and the AI hears what to do instead.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_draft_to_change_is_not_sent() {
+    let task = Task::new().await;
+    writes(&task, draft("friend@mail.test", "See you at nine"));
+    task.call("read_page", json!({"tab": 1})).await;
+    let send = task.begin("click", json!({"tab": 1, "element": 3}));
+    let card = task.card().await;
+    assert!(task.chat.answer(&card.id, Choice::Change));
+    let reply = send.await.unwrap();
+    assert!(reply.is_error && reply.text.contains("change it first"), "{}", reply.text);
+    assert!(!task.browser.log().iter().any(|l| l.contains("Send")));
+    // And the words of the draft never reach the AI.
+    assert!(!reply.text.contains("nine"));
 }

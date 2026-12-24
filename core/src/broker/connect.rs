@@ -127,7 +127,7 @@ impl ChatState {
                     let from = lock(&self.gate).private_places(&place).join(", ");
                     details.push(say!("This task has read private things in {from}, and this goes to {connector}.", from = from, connector = connector.name));
                 }
-                if !self.ask_card(Card { title, details, connector: Some(connector.id.clone()), ..Default::default() }, &needs, choices).await {
+                if self.ask_card(Card { title, details, connector: Some(connector.id.clone()), ..Default::default() }, &needs, choices).await != Decision::Yes {
                     refused(&mut step);
                     return Reply::error(SAID_NO);
                 }

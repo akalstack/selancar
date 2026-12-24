@@ -224,7 +224,11 @@ impl Browser for Pretend {
             return Ok(Outcome::default());
         }
         if let Some(tab) = &expected.tab {
-            let now = self.facts(chat.clone(), action.clone()).await?;
+            let mut now = self.facts(chat.clone(), action.clone()).await?;
+            // As the app does it: what no card showed is not compared.
+            for (now, before) in now.elements.iter_mut().zip(&expected.elements).filter(|(_, before)| before.draft.is_none()) {
+                now.draft.clone_from(&before.draft);
+            }
             if now.tab.map(|t| t.url).as_ref() != Some(&tab.url) || now.elements != expected.elements || now.offer != expected.offer {
                 return Err(BrowserError::PageChanged);
             }

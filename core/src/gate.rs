@@ -185,6 +185,8 @@ pub enum Choice {
     AllowOnce,
     AlwaysOnThisSite,
     AllowForThisTask,
+    /// Not yet: something in the draft has to be another way first.
+    Change,
     DontAllow,
 }
 
@@ -440,7 +442,7 @@ impl Gate {
 
     /// Keeps an answer. Returns false for a choice that was not offered, which then counts as no.
     pub fn answer(&mut self, needs: &[Need], choice: Choice, rules: &mut Rules) -> bool {
-        if choice == Choice::DontAllow || !self.options(needs).contains(&choice) {
+        if matches!(choice, Choice::DontAllow | Choice::Change) || !self.options(needs).contains(&choice) {
             return false;
         }
         for need in needs {
@@ -998,7 +1000,9 @@ pub fn question(action: Option<&BrowserAction>, facts: &Facts, needs: &[Need]) -
         }
         _ => {}
     }
-    if let Some(form) = facts.elements.first().and_then(|e| e.form.as_ref()).filter(|_| needs.iter().any(|n| matches!(n, Need::Important(..)))) {
+    if let Some(form) =
+        facts.elements.first().filter(|e| e.draft.is_none()).and_then(|e| e.form.as_ref()).filter(|_| needs.iter().any(|n| matches!(n, Need::Important(..))))
+    {
         let filled: Vec<_> = form.fields.iter().filter(|f| f.filled).map(|f| f.label.trim()).filter(|l| !l.is_empty()).take(12).collect();
         if !filled.is_empty() {
             details.push(say!("The form holds: {fields}", fields = filled.join(", ")));

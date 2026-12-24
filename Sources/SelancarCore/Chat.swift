@@ -128,6 +128,8 @@ public struct ChatRequest: Equatable, Sendable {
     public var tab: String?
     /// The id of the connector it is about.
     public var connector: String?
+    /// What would be sent, for an approval that sends something.
+    public var draft: SendDraft?
     /// So many more cards of this chat come after it.
     public var waiting = 0
 

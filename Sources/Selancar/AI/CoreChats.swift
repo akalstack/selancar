@@ -403,7 +403,9 @@ final class CoreChats {
     func answer(_ title: String, for id: ChatID) {
         if case .ask = transcripts[id]?.question?.kind { return answerInWords(title, for: id) }
         guard let question = transcripts[id]?.question,
-            let choice = question.choices.first(where: { Transcript.title($0, of: question.kind) == title })
+            let choice = question.choices.first(where: {
+                Transcript.title($0, of: question.kind, Transcript.draft(question)) == title
+            })
         else { return }
         answer(choice, for: id)
     }

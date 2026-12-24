@@ -244,7 +244,8 @@ private struct EntryView: View, Equatable {
             RequestCard(
                 request: request, actions: chats.actions(of: request, in: chat.id, entry: entry.id, shell),
                 connectors: shell.center?.connectors, page: page(of: request),
-                landing: CardLanding(flights: shell.flights, key: FlightKey(chat: chat.id, entry: entry.id)))
+                landing: CardLanding(flights: shell.flights, key: FlightKey(chat: chat.id, entry: entry.id)),
+                isNew: reading.isNew(entry))
         case .table(let table):
             ResultTableView(
                 table: table, open: { shell.openFromChat($0) }, copy: { Clipboard.take(table.tabbed) },

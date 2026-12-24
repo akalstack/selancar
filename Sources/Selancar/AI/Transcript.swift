@@ -22,7 +22,7 @@ nonisolated struct Transcript: Sendable {
     private var ids: [String: Int] = [:]
     private var nextID = 0
     /// Cards that were answered in this run. The disk only keeps their question.
-    private var answered: [String: (details: String, tab: String?)] = [:]
+    private var answered: [String: (details: String, tab: String?, draft: SendDraft?)] = [:]
     private var lastClosed: (question: CoreQuestion, entry: Int)?
     /// What is on screen but not in the core: a question on its way there, or why it did not get there.
     private var tail: [ChatEntry] = []
@@ -250,12 +250,14 @@ nonisolated struct Transcript: Sendable {
             options: Self.options(of: question), tab: question.tab)
         request.connector = question.connector
         request.waiting = waitingQuestions
+        request.draft = Self.draft(question)
         entries.append(ChatEntry(id: id("question " + question.id), content: .request(request)))
     }
 
     private static func options(of question: CoreQuestion) -> [String] {
         if case .ask(let options, _) = question.kind { return options }
-        return question.choices.map { title($0, of: question.kind) }
+        let draft = draft(question)
+        return question.choices.map { title($0, of: question.kind, draft) }
     }
 
     private mutating func id(_ name: String) -> Int {
@@ -329,12 +331,17 @@ nonisolated struct Transcript: Sendable {
                 close(true)
                 if let closed = lastClosed, closed.question.title == title, ids[name] == nil {
                     ids[name] = closed.entry
-                    answered[name] = (closed.question.details.joined(separator: "\n"), closed.question.tab)
+                    answered[name] = (
+                        closed.question.details.joined(separator: "\n"), closed.question.tab, Self.draft(closed.question)
+                    )
                     lastClosed = nil
                 }
-                let request = ChatRequest(
-                    .approval, title, detail: answered[name]?.details ?? "", options: [], answer: Self.title(choice),
+                let draft = answered[name]?.draft
+                var request = ChatRequest(
+                    .approval, title, detail: answered[name]?.details ?? "", options: [],
+                    answer: draft.map { Self.title(choice, of: $0, at: number, in: message.parts) } ?? Self.title(choice),
                     tab: answered[name]?.tab)
+                request.draft = draft
                 result.append(ChatEntry(id: id(name), content: .request(request)))
             case .asked(let question, let answer):
                 close(true)
@@ -462,7 +469,15 @@ nonisolated struct Transcript: Sendable {
         }
     }
 
-    static func title(_ choice: Choice, of kind: QuestionKind) -> String {
+    static func title(_ choice: Choice, of kind: QuestionKind, _ draft: SendDraft? = nil) -> String {
+        if let draft {
+            switch choice {
+            case .allowOnce: return draft.yes
+            case .change: return SendDraft.change
+            case .dontAllow: return draft.no
+            case .alwaysOnThisSite, .allowForThisTask: break
+            }
+        }
         // Such a card has a yes and a no.
         if case .skill(let before, _) = kind {
             return choice == .dontAllow ? before == nil ? "Don’t add" : "Don’t change" : before == nil ? "Add" : "Change"
@@ -474,6 +489,7 @@ nonisolated struct Transcript: Sendable {
         case .allowOnce: "Allow once"
         case .alwaysOnThisSite: "Always on this site"
         case .allowForThisTask: "Allow for this task"
+        case .change: "Change"
         case .dontAllow: "Don’t allow"
         }
     }
@@ -483,7 +499,58 @@ nonisolated struct Transcript: Sendable {
         case .allowedOnce: "Allowed once"
         case .alwaysOnThisSite: "Always allowed on this site"
         case .allowedForThisTask: "Allowed for this task"
+        case .toChange: "To change"
         case .notAllowed: "Not allowed"
+        }
+    }
+
+    /// "Sent" only stands there when it was. The step is written down before its card, so it comes first.
+    private static func title(_ choice: ChoiceMade, of draft: SendDraft, at number: Int, in parts: [MessagePart]) -> String {
+        guard choice == .allowedOnce else { return choice == .notAllowed ? "Not sent" : title(choice) }
+        for part in parts[(number + 1)...] {
+            if case .step = part { break }
+            // The page had changed it, so it was asked again.
+            if case .answered = part { return "Changed by the page" }
+        }
+        for case .step(let step) in parts[..<number].reversed() {
+            if case .failed = step.state { return "Not sent" }
+            return step.state == .done ? draft.done : draft.yes
+        }
+        return draft.yes
+    }
+
+    static func draft(_ question: CoreQuestion) -> SendDraft? {
+        question.draft.map { draft in
+            SendDraft(
+                draft.act == .send ? .send : draft.act == .post ? .post : .other,
+                parts: draft.parts.map { SendDraft.Part(kind(of: $0.kind), $0.label, $0.text, isHidden: $0.hidden) },
+                gaps: draft.gaps.map(words))
+        }
+    }
+
+    private static func kind(of kind: DraftKind) -> SendDraft.Kind {
+        switch kind {
+        case .account: .account
+        case .recipient: .recipient
+        case .subject: .subject
+        case .when: .when
+        case .text: .text
+        case .attachment: .attachment
+        case .field: .field
+        }
+    }
+
+    private static func words(_ gap: DraftGap) -> String {
+        let count = Int(gap.count)
+        return switch gap.kind {
+        case .frame: "A part from \(gap.what.isEmpty ? "another site" : gap.what) could not be read"
+        case .closed: "One part of the page could not be read"
+        case .drawing: "The page draws a part of it, so its words could not be read"
+        case .hiddenValues: "The page also sends \(count == 1 ? "1 value" : "\(count) values") that it does not show"
+        case .rest: "The text goes on for \(count.formatted()) more letters"
+        case .fields: "\(count) more fields are not listed here"
+        case .recipient: "Who gets it could not be read"
+        case .account: "Which account sends it could not be read"
         }
     }
 

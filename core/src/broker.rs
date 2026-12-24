@@ -7,6 +7,7 @@ use crate::backend::Added;
 use crate::chat::*;
 use crate::common::Common;
 use crate::connectors::Hub;
+use crate::draft::{self, DraftCard};
 use crate::gate::{self, Check, Choice, Gate, Level, Mode, Need, PageEvent, Rules, Verdict};
 use crate::lanes::{Lane, Lanes, Rest};
 use crate::offers;
@@ -204,6 +205,16 @@ const REACTION_TIME: Duration = Duration::from_secs(10);
 const MAX_CALLS: u64 = 400;
 const SAID_NO: &str = "The person said no. Do not try this another way. Go on without it, or ask what they would like instead.";
 
+const WANTS_TO_CHANGE: &str = "Nothing was sent. The person wants to change it first, maybe on the page themselves. Ask them what should be different, and do not send it before they say so.";
+
+/// What the person decided on a card.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Decision {
+    Yes,
+    No,
+    Change,
+}
+
 /// What a card shows.
 #[derive(Default)]
 struct Card {
@@ -215,6 +226,7 @@ struct Card {
     by_page: bool,
     kind: QuestionKind,
     connector: Option<String>,
+    draft: Option<DraftCard>,
     /// Whoever asks has waited for the other cards already.
     has_turn: bool,
 }
@@ -558,15 +570,19 @@ impl ChatState {
         let mut asking = None;
         let rules = || self.shared.rules();
         loop {
-            let facts = match self.browser_call(self.shared.browser.facts(self.id.clone(), action.clone())).await {
+            let mut facts = match self.browser_call(self.shared.browser.facts(self.id.clone(), action.clone())).await {
                 Ok(facts) => facts,
                 Err(e) => return self.finish(step, Err(e.to_string())),
             };
+            let check = self.needs(&action, &facts);
+            if draft::act_of(&action, &facts, &check.needs).is_none() {
+                draft::forget(&mut facts);
+            }
             // A yes is for what the card showed. If that is something else now, it is asked again.
             if allowed_for.as_ref().is_some_and(|before| !same_thing(before, &facts)) {
                 allowed.clear();
+                allowed_for = None;
             }
-            let check = self.needs(&action, &facts);
             let rules = rules();
             let verdict = lock(&self.gate).check(&check, &rules, &allowed, now());
             let shown = step.get_or_insert_with(|| new_step(&action, &facts));
@@ -593,12 +609,13 @@ impl ChatState {
                     }
                     shown.state = StepState::WaitingForPerson;
                     self.put_step(shown);
-                    if !self.ask(Some(&action), &facts, &needs, choices, true).await {
+                    let decision = self.ask(Some(&action), &facts, &needs, choices, true).await;
+                    if decision != Decision::Yes {
                         shown.state = StepState::NotAllowed;
                         shown.ended_at = Some(now());
                         self.put_step(shown);
                         self.save();
-                        return Reply::error(SAID_NO);
+                        return Reply::error(if decision == Decision::Change { WANTS_TO_CHANGE } else { SAID_NO });
                     }
                     // The page may have changed while the card was open, so everything is looked at again.
                     allowed.extend(needs);
@@ -608,6 +625,11 @@ impl ChatState {
                 Verdict::Allow => {}
             }
             asking = None;
+            // Allowed for the whole task before. Nobody saw this one, so there is nothing to compare it with.
+            if allowed_for.is_none() {
+                draft::forget(&mut facts);
+            }
+            let has_draft = facts.elements.iter().any(|e| e.draft.is_some());
             shown.state = StepState::Running;
             self.put_step(shown);
             self.status(match check.level {
@@ -629,6 +651,8 @@ impl ChatState {
                     }
                     continue;
                 }
+                // The page wrote something else into it after the yes. The person sees that before anything is sent.
+                (Err(BrowserError::PageChanged), _) if has_draft && asked < 3 => continue,
                 (Err(e), _) => self.finish(step, Err(e.to_string())),
                 (Ok(outcome), _) => {
                     lock(&self.gate).learned(&action, &outcome);
@@ -764,30 +788,51 @@ impl ChatState {
     }
 
     /// Shows a card and waits. True when the person said yes in one of the offered ways.
-    async fn ask(self: &Arc<Self>, action: Option<&BrowserAction>, facts: &Facts, needs: &[Need], choices: Vec<Choice>, has_turn: bool) -> bool {
-        let (title, details) = gate::question(action, facts, needs);
+    async fn ask(self: &Arc<Self>, action: Option<&BrowserAction>, facts: &Facts, needs: &[Need], mut choices: Vec<Choice>, has_turn: bool) -> Decision {
+        let draft = action.and_then(|a| draft::card(a, facts, needs));
+        if draft.is_some() {
+            choices = draft::choices();
+        }
+        let (mut title, mut details) = gate::question(action, facts, needs);
+        if let Some(draft) = &draft {
+            if let Some(site) = facts.tab.as_ref().and_then(|t| site::site_of_text(&t.url)) {
+                title = draft::title(draft, &site).unwrap_or(title);
+            }
+            // The words that are typed stand in the draft, all of them.
+            if matches!(action, Some(BrowserAction::TypeText { .. })) {
+                details.remove(0);
+            }
+        }
         let site = facts.tab.as_ref().and_then(|t| site::site_of_text(&t.url));
         let tab = facts.tab.as_ref().map(|t| t.id.clone());
-        self.ask_card(Card { title, details, site, tab, by_page: action.is_none(), kind: QuestionKind::Approval, connector: None, has_turn }, needs, choices)
-            .await
+        self.ask_card(
+            Card { title, details, site, tab, by_page: action.is_none(), kind: QuestionKind::Approval, connector: None, draft, has_turn },
+            needs,
+            choices,
+        )
+        .await
     }
 
-    async fn ask_card(self: &Arc<Self>, card: Card, needs: &[Need], choices: Vec<Choice>) -> bool {
+    async fn ask_card(self: &Arc<Self>, card: Card, needs: &[Need], choices: Vec<Choice>) -> Decision {
         let title = card.title.clone();
-        let Reaction::Choice(choice) = self.open_card(card, needs, choices).await else { return false };
+        let Reaction::Choice(choice) = self.open_card(card, needs, choices).await else { return Decision::No };
         let yes = self.shared.change_settings(|s| lock(&self.gate).answer(needs, choice, &mut s.rules));
         self.add_part(MessagePart::Answered { title, choice: choice.into() });
-        yes
+        match choice {
+            _ if yes => Decision::Yes,
+            Choice::Change => Decision::Change,
+            _ => Decision::No,
+        }
     }
 
     async fn open_card(self: &Arc<Self>, card: Card, needs: &[Need], choices: Vec<Choice>) -> Reaction {
-        let Card { title, details, site, tab, by_page, kind, connector, has_turn } = card;
+        let Card { title, details, site, tab, by_page, kind, connector, draft, has_turn } = card;
         let _turn = match (has_turn, self.asking.try_lock()) {
             (true, _) => None,
             (false, Ok(turn)) => Some(turn),
             (false, Err(_)) => Some(self.wait_to_ask(tab.clone()).await),
         };
-        let question = Question { id: random_id(12), title, details, site, tab, choices, important: gate::is_important(needs), kind, connector };
+        let question = Question { id: random_id(12), title, details, site, tab, choices, important: gate::is_important(needs), kind, connector, draft };
         let (answer, answered) = oneshot::channel();
         *lock(&self.question) = Some(OpenQuestion { question: question.clone(), answer, by_page });
         self.status(Status::WaitingForPerson);
@@ -834,7 +879,7 @@ impl ChatState {
         };
         tokio::select! {
             _ = stop.stopped() => false,
-            yes = self.ask(None, &facts, &needs, choices, false) => yes,
+            decision = self.ask(None, &facts, &needs, choices, false) => decision == Decision::Yes,
         }
     }
 
