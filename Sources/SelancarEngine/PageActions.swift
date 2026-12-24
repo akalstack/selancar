@@ -23,6 +23,36 @@ public protocol PageActions: AnyObject {
     var guardian: (any PageGuardian)? { get set }
 }
 
+/// A page that takes presses and keys as from a person's hand, so also pages that ignore what a script does. The real
+/// pointer, the keyboard and the window in front stay where they are.
+public protocol PageInput: PageActions {
+    /// Every frame of the page, also those of other sites.
+    func frames() async -> [PageFrame]
+    /// The same as `run(_:_:)`, in one of them.
+    func run(_ script: String, _ values: [String: any Sendable], in frame: Int) async throws -> String?
+    /// - Parameter point: In the page's own measure, from its upper left corner in the window.
+    func press(at point: CGPoint) async throws
+    func press(key: PageKey) async throws
+    func enter(_ text: String) async throws
+    /// Opens the list at this place and takes the entry with these words, the `number`th of several, from 0.
+    func choose(_ words: String, number: Int, at point: CGPoint) async throws
+    func turnWheel(by distance: Double) async throws
+}
+
+public enum PageKey: String, Sendable { case enter = "Enter", delete = "Backspace", escape = "Escape" }
+
+public struct PageFrame: Decodable, Equatable, Sendable {
+    public var id: Int
+    /// 0 is the page itself.
+    public var parent: Int
+    public var url: String
+    public init(id: Int, parent: Int, url: String) {
+        self.id = id
+        self.parent = parent
+        self.url = url
+    }
+}
+
 public struct PageScriptError: Error, Equatable {
     public var message: String
     public init(message: String) { self.message = message }

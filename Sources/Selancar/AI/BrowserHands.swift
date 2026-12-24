@@ -55,6 +55,8 @@ final class BrowserHands {
     let signIns = SignIns()
     /// Tabs the person works in while AI waits, and what they typed there. It is only in memory, and only to hide it.
     var turns: [TabID: PersonsTurn] = [:]
+    /// Elements in frames of other sites, from the last time each tab was read.
+    var places: [TabID: [UInt64: FramePlace]] = [:]
     /// Chats that tell the person when they are done, also when Selancar is in front.
     var telling: Set<String> = []
     /// Files that a chat saved, or that the person chose for it.
@@ -181,6 +183,7 @@ final class BrowserHands {
 
     func didClose(_ tab: TabID) {
         turns.removeValue(forKey: tab)?.stop()
+        places[tab] = nil
         for chat in works.keys {
             works[chat]?.opened.removeAll { $0 == tab }
             works[chat]?.watches[tab] = nil
@@ -361,13 +364,16 @@ final class BrowserHands {
         let page = try page(id)
         await know(id, page)
         let json: String?
-        do { json = try await page.run(PageScript.facts, ["ids": PageReader.list(elements)]) } catch { throw Self.explain(error) }
+        let spot = try spot(of: elements, in: id, page)
+        do { json = try await spot.run(PageScript.facts, ["ids": PageReader.list(elements)]) } catch { throw Self.explain(error) }
         guard let json else { throw BrowserError.PageChanged }
         let said = try await PageReader.page(json)
-        return Facts(tab: try await tabFacts(id, said), elements: said.elements, targetSignedIn: false)
+        // A frame knows nothing about the page around it.
+        return Facts(
+            tab: try await tabFacts(id, spot.place == nil ? said : nil), elements: said.elements, targetSignedIn: false)
     }
 
-    private static func explain(_ error: any Error) -> BrowserError {
+    static func explain(_ error: any Error) -> BrowserError {
         if let error = error as? BrowserError { return error }
         if let error = error as? PageScriptError, error.message.contains("secret") {
             return .NotPossible(reason: "Passwords and cards are only typed by the person.")
@@ -498,29 +504,32 @@ final class BrowserHands {
         case .click(let tab, let element):
             let id = try id(tab)
             try await aim(at: element, in: id, chat, presses: true)
-            return try await act(PageScript.press, elements: [element], in: id, expected, chat)
+            return try await act(.press, PageScript.press, elements: [element], in: id, expected, chat)
         case .typeText(let tab, let element, let text, let submit):
             let id = try id(tab)
             try await aim(at: element, in: id, chat)
             return try await act(
-                PageScript.type, elements: [element], ["texts": PageReader.list([text]), "submits": submit], in: id, expected,
+                .type([text], submits: submit), PageScript.type, elements: [element],
+                ["texts": PageReader.list([text]), "submits": submit], in: id, expected,
                 chat)
         case .fillIn(let tab, let fields):
             let id = try id(tab)
             if let first = fields.first { try await aim(at: first.element, in: id, chat) }
             return try await act(
-                PageScript.type, elements: fields.map(\.element),
+                .type(fields.map(\.text), submits: false), PageScript.type, elements: fields.map(\.element),
                 ["texts": PageReader.list(fields.map(\.text)), "submits": false], in: id, expected, chat)
         case .choose(let tab, let element, let option):
             let id = try id(tab)
             try await aim(at: element, in: id, chat)
-            return try await act(PageScript.choose, elements: [element], ["option": option], in: id, expected, chat)
+            return try await act(
+                .choose(option), PageScript.choose, elements: [element], ["option": option], in: id, expected, chat)
         case .upload(let tab, let element, let path, let name):
             let id = try id(tab)
             let file = try await Self.file(at: path)
             try await aim(at: element, in: id, chat)
             return try await act(
-                PageScript.upload, elements: [element], ["name": name, "mime": file.mime, "data": file.data], in: id, expected,
+                nil, PageScript.upload, elements: [element], ["name": name, "mime": file.mime, "data": file.data], in: id,
+                expected,
                 chat)
         default: return try await operate(chat, action, expected)
         }
@@ -601,13 +610,19 @@ final class BrowserHands {
         let (page, watch) = try await enter(tab, chat)
         await settle(page)
         guard let json = try? await page.run(PageScript.read, [:]) else { throw BrowserError.PageChanged }
-        let said = try await PageReader.page(json)
+        var said = try await PageReader.page(json)
         let paper = try await PaperReader.read(page)
         try compare(expected, said.url)
+        if paper == nil { said = await readFrames(of: said, in: tab, page) }
         try check(chat)
         change(chat) { $0.lastAction = .now }
         guard let paper else {
-            return Outcome(tab: try await tabFacts(tab, said), page: said.parts, note: watch.takeMessages())
+            var facts = try await tabFacts(tab, said)
+            // What a frame shows may be as private as a page of its site.
+            for address in said.otherSites where !facts.signedIn {
+                facts.signedIn = await isSignedIn(URL(string: address), near: tab.text)
+            }
+            return Outcome(tab: facts, page: said.parts, note: watch.takeMessages())
         }
         let parts = await PaperReader.parts(paper)
         return Outcome(tab: try await tabFacts(tab, said), page: parts, note: PaperReader.note(paper))
@@ -636,7 +651,7 @@ final class BrowserHands {
         let isCalm = !isInView(tab) || host.motion.effects == .reduced
         let json = try? await page.run(PageScript.find, ["text": text, "isCalm": isCalm])
         guard let found = PageReader.decode(PageReader.Found.self, json) else { throw BrowserError.PageChanged }
-        if let box = found.box.flatMap(PageReader.rect), isInView(tab) { chats?.point(at: box, in: tab) }
+        if let box = found.box.flatMap(PageReader.rect), isInView(tab) { chats?.point(at: box.scaled(by: page.zoom), in: tab) }
         return try await finding(text, found.count, found.near, in: tab, expected, watch)
     }
 
@@ -674,14 +689,16 @@ final class BrowserHands {
         case .top: place = "top"
         case .bottom: place = "bottom"
         case .element(let element):
-            let box = try? await page.run(PageScript.reveal, ["id": Int(element), "isCalm": isCalm])
-            guard let box = PageReader.box(box) else { throw BrowserError.PageChanged }
+            guard let box = await reveal(element, in: tab, page, isCalm: isCalm) else { throw BrowserError.PageChanged }
             if isInView(tab) { chats?.point(at: box, in: tab) }
             return try await outcome(tab, watch)
         }
-        guard let percent = try? await page.run(PageScript.scroll, ["to": place, "isCalm": isCalm]) else {
-            throw BrowserError.PageChanged
+        func turn() async -> PageReader.Scrolled? {
+            PageReader.decode(PageReader.Scrolled.self, try? await page.run(PageScript.scroll, ["to": place, "isCalm": isCalm]))
         }
+        guard let now = await turn() else { throw BrowserError.PageChanged }
+        let percent = Int(now.percent ?? 0)
+        if now.wheel != 0, let input = page as? any PageInput { try? await input.turnWheel(by: now.wheel) }
         await settle(page, quiet: 120, limit: 600)
         return try await outcome(tab, watch, note: "The page is scrolled to \(percent) percent.")
     }
@@ -789,15 +806,15 @@ final class BrowserHands {
         let (page, _) = try await enter(tab, chat)
         guard isInView(tab) else { return }
         let isCalm = host.motion.effects == .reduced
-        guard let box = PageReader.box(try? await page.run(PageScript.reveal, ["id": Int(element), "isCalm": isCalm])) else {
-            return
-        }
+        guard let box = await reveal(element, in: tab, page, isCalm: isCalm) else { return }
         await chats?.aim(at: box, in: tab, presses: presses)
         try check(chat)
     }
 
+    /// - Parameter step: The same step for a hand. Nil when only a script can do it.
     private func act(
-        _ script: String, elements: [UInt64], _ values: [String: any Sendable] = [:], in tab: TabID, _ expected: Facts,
+        _ step: Step?, _ script: String, elements: [UInt64], _ values: [String: any Sendable] = [:], in tab: TabID,
+        _ expected: Facts,
         _ chat: String
     ) async throws -> Outcome {
         try check(chat)
@@ -809,10 +826,15 @@ final class BrowserHands {
         news[tab] = nil
         var values = values
         values["ids"] = PageReader.list(elements)
-        values["expected"] = try await PageReader.expected(expected)
+        let spot = try spot(of: elements, in: tab, page)
+        values["expected"] = try await PageReader.expected(
+            expected, in: spot.place == nil ? nil : expected.elements.first?.frameUrl)
         try check(chat)
 
-        let answer = try await run(script, values, on: page, watch)
+        let answer =
+            if let step, let input = page as? any PageInput {
+                try await doByHand(step, elements, values, on: spot, input, watch) { try check(chat) }
+            } else { try await run(script, values, on: spot, watch) }
         switch answer {
         case "changed": throw BrowserError.PageChanged
         case "disabled":
@@ -836,16 +858,19 @@ final class BrowserHands {
     }
 
     /// Ends when the script is done, when the page went on to another one, or when the page waits for the person.
-    private func run(_ script: String, _ values: [String: any Sendable], on page: any PageActions, _ watch: PageWatch)
-        async throws
+    func run(_ script: String, _ values: [String: any Sendable], on page: any PageActions, _ watch: PageWatch) async throws
         -> String?
     {
+        try await run(on: page, watch) { try await page.run(script, values) }
+    }
+
+    func run(on page: any PageActions, _ watch: PageWatch, _ body: @escaping () async throws -> String?) async throws -> String? {
         let (answers, answer) = AsyncStream<Result<String?, any Error>>.makeStream(bufferingPolicy: .bufferingOldest(1))
         watch.didAsk = { answer.yield(.success("asks")) }
         defer { watch.didAsk = nil }
         let before = page.documentURL
         Task {
-            do { answer.yield(.success(try await page.run(script, values))) } catch { answer.yield(.failure(error)) }
+            do { answer.yield(.success(try await body())) } catch { answer.yield(.failure(error)) }
             answer.finish()
         }
         for await result in answers {
@@ -853,10 +878,23 @@ final class BrowserHands {
             case .success(let text): return text
             case .failure(let error as PageScriptError): throw Self.explain(error)
             // The press worked so well that its page is gone.
-            case .failure: if page.documentURL != before || (page as? any PageEngine)?.state.isLoading == true { return "done" }
+            case .failure:
+                if page.documentURL != before || ((page as? Spot)?.page ?? page as? any PageEngine)?.state.isLoading == true {
+                    return "done"
+                }
             }
         }
         throw BrowserError.PageChanged
+    }
+
+    /// Brings an element into view.
+    /// - Returns: Where it is in the window's own measure.
+    private func reveal(_ element: UInt64, in tab: TabID, _ page: any PageActions & PageEngine, isCalm: Bool) async -> CGRect? {
+        guard let spot = try? spot(of: [element], in: tab, page),
+            let box = PageReader.box(try? await spot.run(PageScript.reveal, ["id": Int(element), "isCalm": isCalm])),
+            let corner = await point(box.minX, box.minY, of: spot, isFree: false)
+        else { return nil }
+        return CGRect(origin: corner, size: box.size).scaled(by: page.zoom)
     }
 
     // MARK: Undo
@@ -873,6 +911,12 @@ final class BrowserHands {
         guard let body = undos.removeValue(forKey: token), body() else {
             throw BrowserError.NotPossible(reason: "This can no longer be undone.")
         }
+    }
+}
+
+extension CGRect {
+    func scaled(by factor: Double) -> CGRect {
+        CGRect(x: minX * factor, y: minY * factor, width: width * factor, height: height * factor)
     }
 }
 

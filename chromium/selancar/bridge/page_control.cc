@@ -31,6 +31,7 @@ namespace selancar::page_control {
 
 namespace {
 
+constexpr size_t kMostKeys = 160;
 constexpr char kMouse[] = "Input.dispatchMouseEvent";
 
 void SetWorking(content::WebContents* contents, bool on) {
@@ -218,7 +219,13 @@ void Control::Type(const std::string& text, SelancarTextDone done, void* context
   Job job;
   job.done = done;
   job.context = context;
-  AddKeys(base::UTF8ToUTF16(text), job.commands);
+  const std::u16string all = base::UTF8ToUTF16(text);
+  // A key for each letter of a whole mail would take seconds. Long text comes in one piece, as from an input method.
+  if (all.size() > kMostKeys) {
+    job.commands.push_back({"Input.insertText", base::DictValue().Set("text", text)});
+  } else {
+    AddKeys(all, job.commands);
+  }
   Add(std::move(job));
 }
 

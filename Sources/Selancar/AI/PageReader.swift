@@ -11,6 +11,15 @@ nonisolated enum PageReader {
         var signsIn: Bool
         var parts: [PagePart] = []
         var elements: [ElementFacts] = []
+        /// Where a frame of another site is, among the parts.
+        var gaps: [Gap] = []
+        /// Addresses of such frames that were read too.
+        var otherSites: Set<String> = []
+
+        struct Gap: Sendable {
+            var index: Int
+            var path: String
+        }
     }
 
     struct Unreadable: Error {}
@@ -19,17 +28,21 @@ nonisolated enum PageReader {
         let answer = try JSONDecoder().decode(Answer.self, from: Data(json.utf8))
         var page = Page(url: answer.url, title: answer.title, signsIn: answer.signsIn)
         page.elements = answer.elements?.map(\.facts) ?? []
-        page.parts = (answer.parts ?? []).compactMap { part in
-            if let element = part.facts { return .element(facts: element.facts, value: part.value ?? "") }
-            guard let text = part.text else { return nil }
-            return part.level.map { .heading(level: $0, text: text) } ?? .text(text: text)
+        for part in answer.parts ?? [] {
+            if let path = part.frame { page.gaps.append(Page.Gap(index: page.parts.count, path: path)) }
+            if let element = part.facts {
+                page.parts.append(.element(facts: element.facts, value: part.value ?? ""))
+            } else if let text = part.text {
+                page.parts.append(part.level.map { .heading(level: $0, text: text) } ?? .text(text: text))
+            }
         }
         return page
     }
 
     /// What the page compares itself with before it does anything.
-    @concurrent static func expected(_ facts: Facts) async throws -> String {
-        let expected = Expected(url: facts.tab?.url ?? "", elements: facts.elements.map(Element.init))
+    /// - Parameter frame: The address of the frame they are in, when that is of another site.
+    @concurrent static func expected(_ facts: Facts, in frame: String? = nil) async throws -> String {
+        let expected = Expected(url: frame ?? facts.tab?.url ?? "", elements: facts.elements.map(Element.init))
         return String(decoding: try JSONEncoder().encode(expected), as: UTF8.self)
     }
 
@@ -48,6 +61,12 @@ nonisolated enum PageReader {
 
     static func rect(_ values: [Double]) -> CGRect? {
         values.count == 4 ? CGRect(x: values[0], y: values[1], width: values[2], height: values[3]) : nil
+    }
+
+    struct Scrolled: Decodable, Sendable {
+        var percent: Double?
+        /// How far a wheel would have to turn, for a page that did not listen to the script.
+        var wheel: Double
     }
 
     struct Found: Decodable, Sendable {
@@ -77,6 +96,7 @@ nonisolated enum PageReader {
         var level: UInt8?
         var facts: Element?
         var value: String?
+        var frame: String?
     }
 
     private struct Expected: Encodable {

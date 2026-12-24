@@ -57,6 +57,8 @@ enum PageScript {
             if (!id) { id = next++; known.set(e, id); byID.set(id, new WeakRef(e)); }
             return id;
           };
+          /// The page around it is of another site, and this script runs in a frame of it.
+          const isInFrame = window !== window.top;
           const element = id => {
             const e = byID.get(id)?.deref();
             if (!e || !e.isConnected) throw new Error('gone');
@@ -249,7 +251,7 @@ enum PageScript {
             const role = roleOf(e), link = e.closest('a[href]');
             const href = link ? hideIn(link.href) : null;
             const isSubmit = (e.tagName === 'BUTTON' && e.type === 'submit' || e.tagName === 'INPUT' && ['submit', 'image'].includes(e.type)) && !!e.form;
-            const frame = e.ownerDocument !== document ? hideIn(e.ownerDocument.location.href) : null;
+            const frame = e.ownerDocument !== document || isInFrame ? hideIn(e.ownerDocument.location.href) : null;
             // Links and tabs need no form around them. For buttons and fields it matters what is sent with them.
             const form = role === 'link' ? null : formOf(e);
             let path = '';
@@ -321,7 +323,8 @@ enum PageScript {
                 if (!/^https?:$/.test(place.protocol)) return;
                 host = place.host;
               } catch {}
-              if (host) parts.push({ text: `(Here is a part from ${host} that cannot be read.)` });
+              const number = numberIn(node.contentWindow, windowOf(node));
+              if (host) parts.push({ text: `(Here is a part from ${host} that cannot be read.)`, frame: number < 0 ? null : [...pathOf(windowOf(node)), number].join('/') });
             };
             if (document.body) walk(document.body);
             flush();
@@ -420,12 +423,15 @@ enum PageScript {
             e.dispatchEvent(new KeyboardEvent('keyup', key));
           };
 
+          const optionIn = (e, option) => {
+            const wanted = option.trim().toLowerCase(), all = [...e.options];
+            return all.find(o => o.text.trim().toLowerCase() === wanted || o.value.toLowerCase() === wanted) ||
+              all.find(o => o.text.trim().toLowerCase().includes(wanted));
+          };
+          const wantsOn = option => !['off', 'no', 'false', 'unchecked'].includes(option.trim().toLowerCase());
           const choose = (e, option) => {
-            const wanted = option.trim().toLowerCase();
             if (e.tagName === 'SELECT') {
-              const all = [...e.options];
-              const found = all.find(o => o.text.trim().toLowerCase() === wanted || o.value.toLowerCase() === wanted) ||
-                all.find(o => o.text.trim().toLowerCase().includes(wanted));
+              const found = optionIn(e, option);
               if (!found) return 'no option';
               Object.getOwnPropertyDescriptor(windowOf(e).HTMLSelectElement.prototype, 'value').set.call(e, found.value);
               found.selected = true;
@@ -436,8 +442,7 @@ enum PageScript {
             const role = roleOf(e);
             if (role !== 'checkbox' && role !== 'radio') return 'no option';
             const isOn = e.checked ?? (e.getAttribute('aria-checked') === 'true');
-            const wantsOn = !['off', 'no', 'false', 'unchecked'].includes(wanted);
-            if (isOn !== wantsOn) e.click();
+            if (isOn !== wantsOn(option)) e.click();
           };
 
           const upload = (e, name, mime, data) => {
@@ -449,6 +454,8 @@ enum PageScript {
             e.dispatchEvent(new Event('input', { bubbles: true }));
             e.dispatchEvent(new Event('change', { bubbles: true }));
           };
+
+          \#(inputTools)
 
           // MARK: Moving
 
@@ -492,12 +499,14 @@ enum PageScript {
             return best;
           };
           const scroll = async (to, isCalm) => {
-            const e = scroller(), step = e.clientHeight * 0.85, behavior = isCalm ? 'instant' : 'smooth';
+            const e = scroller(), step = e.clientHeight * 0.85, behavior = isCalm ? 'instant' : 'smooth', before = e.scrollTop;
             const top = { up: e.scrollTop - step, down: e.scrollTop + step, top: 0, bottom: e.scrollHeight }[to];
             e.scrollTo({ top, behavior });
             await rest(() => e.scrollTop);
             const room = Math.max(1, e.scrollHeight - e.clientHeight);
-            return Math.round(100 * e.scrollTop / room);
+            // How far a wheel would have to turn. Some pages only listen to that.
+            const wheel = Math.abs(e.scrollTop - before) < 2 ? { up: -step, down: step }[to] ?? 0 : 0;
+            return { percent: Math.round(100 * e.scrollTop / room), wheel };
           };
 
           const find = async (text, isCalm) => {
@@ -722,6 +731,7 @@ enum PageScript {
           const clickText = text => { const e = named(text, true); e?.click(); return !!e; };
 
           return {
+            ready, aim, pressed, begin, typed, beforeReturn, returnByScript, entry, chosen, isSwitched, path, around,
             read, factsOf: report, act, press, type, pressReturn, choose, upload, element, reveal, find, scroll, settle, cover, uncover,
             turn, takeBack, know, told, typePrivately, problems,
             selection, replaceSelection, revealText, clickText

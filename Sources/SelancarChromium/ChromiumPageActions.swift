@@ -4,6 +4,10 @@ import SelancarEngine
 
 extension ChromiumPage: PageActions {
     func run(_ script: String, _ values: [String: any Sendable]) async throws -> String? {
+        try await run(script, values, in: 0)
+    }
+
+    func run(_ script: String, _ values: [String: any Sendable], in frame: Int) async throws -> String? {
         let names = values.keys.sorted().joined(separator: ", ")
         let given = String(decoding: try JSONSerialization.data(withJSONObject: values), as: UTF8.self)
         // What the script throws comes back as text too, so it can be told from a page that went away.
@@ -15,7 +19,9 @@ extension ChromiumPage: PageActions {
               return JSON.stringify({text: typeof text === 'string' ? text : null});
             } catch (error) { return JSON.stringify({error: String(error)}); } })()
             """
-        let said = try await answer { bridge.page_run(id, source, $0, $1) }
+        let said = try await answer {
+            if frame == 0 { bridge.page_run(id, source, $0, $1) } else { bridge.page_run_in(id, Int32(frame), source, $0, $1) }
+        }
         let result = try JSONDecoder().decode(ScriptResult.self, from: Data(said.utf8))
         if let error = result.error { throw PageScriptError(message: error) }
         return result.text
@@ -79,6 +85,31 @@ extension ChromiumPage: PageActions {
             put(places.map { place in MenuAction.item(place.title) { place.open(link) } }, after: linkItem)
         }
         if let copy, let items = delegate?.menuForSelection(in: self), !items.isEmpty { put([.separator()] + items, after: copy) }
+    }
+}
+
+extension ChromiumPage: PageInput {
+    func frames() async -> [PageFrame] {
+        guard let list = try? await answer({ bridge.page_frames(id, $0, $1) }) else { return [] }
+        return (try? JSONDecoder().decode([PageFrame].self, from: Data(list.utf8))) ?? []
+    }
+
+    /// The page measures without its zoom, a press comes with it.
+    func press(at point: CGPoint) async throws {
+        _ = try await answer { bridge.page_press(id, point.x * zoom, point.y * zoom, $0, $1) }
+    }
+
+    func press(key: PageKey) async throws { _ = try await answer { bridge.page_key(id, key.rawValue, $0, $1) } }
+    func enter(_ text: String) async throws { _ = try await answer { bridge.page_type(id, text, $0, $1) } }
+
+    func choose(_ words: String, number: Int, at point: CGPoint) async throws {
+        _ = try await answer {
+            bridge.page_choose(id, point.x * zoom, point.y * zoom, words, Int32(number), $0, $1)
+        }
+    }
+
+    func turnWheel(by distance: Double) async throws {
+        _ = try await answer { bridge.page_scroll(id, 0, distance * zoom, $0, $1) }
     }
 }
 
