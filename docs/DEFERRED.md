@@ -158,6 +158,9 @@ What was built, decided and measured is in [the findings](stage-4h-findings.md).
 - [x] Built with Stage 4S. It waited for Chromium's bridge: muting a page, **Open Link in Work** in the menu of a link, and "Always open this site in" for a clicked link. All three work with WebKit. In the version with Chromium, typed addresses, tabs and links from other apps already follow the rule
 - [ ] Look at the live picture of a task's page in the version with Chromium
 
+## Stage 4P
+- [ ] **Look at the eight themes**, light and dark: View > Customize Theme and New Tab. Their colors were chosen by numbers and every one can be read, but nobody has looked at them, because no pictures were wanted meanwhile. Say which ones to change or drop
+
 ## Stage 4X
 Checked on the web on 2026-12-23, without legal advice.
 
