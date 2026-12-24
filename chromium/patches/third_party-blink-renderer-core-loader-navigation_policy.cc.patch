@@ -1,0 +1,15 @@
+diff --git a/third_party/blink/renderer/core/loader/navigation_policy.cc b/third_party/blink/renderer/core/loader/navigation_policy.cc
+index 6c1436f2ac..a0e042d3ad 100644
+--- a/third_party/blink/renderer/core/loader/navigation_policy.cc
++++ b/third_party/blink/renderer/core/loader/navigation_policy.cc
+@@ -58,7 +58,9 @@ NavigationPolicy NavigationPolicyFromEventModifiers(int16_t button,
+ #else
+   const bool new_tab_modifier = (button == 1) || ctrl;
+ #endif
+-  if (new_tab_modifier && alt && !shift) {
++  // Selancar: the option key alone is enough for split view, as in the rest of
++  // its interface. Chrome downloads the link.
++  if (alt && !shift) {
+     return kNavigationPolicySplitView;
+   }
+   if (!new_tab_modifier && !shift && !alt) {

@@ -23,6 +23,13 @@ public struct PageState {
     public var isAsleep = false
     /// In bytes, while asleep.
     public var memorySaved: UInt64 = 0
+    /// What it does right now, as far as the engine says so by itself.
+    public var isPlaying = false
+    public var usesCamera = false
+    public var usesMicrophone = false
+    public var sharesScreen = false
+    /// It does not answer. `waitLonger` gives it time, `end` stops it.
+    public var isHanging = false
 
     public init() {}
 }
@@ -83,6 +90,15 @@ public protocol PageEngine: AnyObject {
     func stopLoading()
     /// Gives the page the keyboard.
     func focus()
+    /// For a page that hangs.
+    func waitLonger()
+    /// Ends it like a crash. The rest goes on.
+    func end()
+    /// The engine has tools for people who build sites.
+    var hasDeveloperTools: Bool { get }
+    func inspect()
+    /// The text the page is made of, in a new tab.
+    func showSource()
     /// Unloads a page that is not shown. Returns why the engine refused, or nil.
     func sleep() async -> String?
 
@@ -118,6 +134,11 @@ public protocol PageEngine: AnyObject {
 
 extension PageEngine {
     public var ground: NSColor? { nil }
+    public func waitLonger() {}
+    public func end() {}
+    public var hasDeveloperTools: Bool { false }
+    public func inspect() {}
+    public func showSource() {}
     public func focus() { view.window?.makeFirstResponder(view) }
     public func sleep() async -> String? { "This engine cannot unload a page." }
 }
@@ -127,6 +148,8 @@ public protocol PageEngineDelegate: AnyObject {
     /// A link or script asked for a new window. The page already exists, because scripts may need
     /// the connection to the page that opened it.
     func page(_ page: any PageEngine, didOpen newPage: any PageEngine, placement: LinkPlacement)
+    /// A page that was just reported with `didOpen` belongs into split view with the one that opened it.
+    func page(_ page: any PageEngine, goesBeside newPage: any PageEngine)
     /// The person clicked an ordinary link. True opens it in a tab of its own, as if the site had asked for one.
     func page(_ page: any PageEngine, opensApart url: URL) -> Bool
     /// The person clicked a link. True opened it somewhere else, and the page stays. Never asked for a form, for an address a
@@ -274,6 +297,11 @@ public protocol BrowserEngine: AnyObject {
     func setPermission(_ isAllowed: Bool?, _ permission: PagePermission, for site: String)
     /// Something in `permissions` is different now. Also when an answer came from a page.
     var permissionsChanged: () -> Void { get set }
+    /// Cameras and microphones, the one pages get first. Nil when the engine leaves that to macOS.
+    func devices() async -> PageDevices?
+    func chooseDevice(_ id: String)
+    /// Settings that only this engine has. Nil when it cannot do that.
+    var choices: (any EngineChoices)? { get }
     /// Sites that its memory saver leaves alone, such as "example.com". In place of all from before.
     func setAwakeSites(_ sites: [String])
     /// Where files go, for an engine that keeps them, and whether it asks for each one.
@@ -307,6 +335,9 @@ extension BrowserEngine {
     public func setMemorySaver(_ level: MemorySaver) {}
     public var keepsZoom: Bool { false }
     public func setZoom(_ zoom: Double, ofHost host: String) {}
+    public func devices() async -> PageDevices? { nil }
+    public func chooseDevice(_ id: String) {}
+    public var choices: (any EngineChoices)? { nil }
     public var keepsPermissions: Bool { false }
     public func permissions() async -> [String: [PagePermission: Bool]] { [:] }
     public func setPermission(_ isAllowed: Bool?, _ permission: PagePermission, for site: String) {}
@@ -321,6 +352,29 @@ extension BrowserEngine {
     public func recordWork(_ isOn: Bool) {}
     public func recordedWork() -> [EngineWork] { [] }
     public func quit() { NSApp.terminate(nil) }
+}
+
+public struct PageDevices: Equatable, Sendable, Codable {
+    public struct Device: Equatable, Sendable, Codable, Identifiable {
+        public var id: String
+        public var name: String
+
+        public init(id: String, name: String) { (self.id, self.name) = (id, name) }
+    }
+    public var cameras: [Device] = []
+    public var microphones: [Device] = []
+
+    public init(cameras: [Device] = [], microphones: [Device] = []) {
+        (self.cameras, self.microphones) = (cameras, microphones)
+    }
+}
+
+/// How the engine shows text.
+public protocol EngineChoices: AnyObject {
+    /// Marks wrong words while the person types.
+    func setSpelling(_ isOn: Bool)
+    /// In points. 0 for no limit.
+    func setSmallestText(_ size: Int)
 }
 
 /// What the person took out of the history.
@@ -356,5 +410,6 @@ public protocol BrowserEngineDelegate: AnyObject {
 
 extension PageEngineDelegate {
     public func page(_ page: any PageEngine, takesElsewhere url: URL) -> Bool { false }
+    public func page(_ page: any PageEngine, goesBeside newPage: any PageEngine) {}
     public func placesForLink(in page: any PageEngine) -> [(title: String, open: (URL) -> Void)] { [] }
 }

@@ -13,6 +13,8 @@ struct Notice: Identifiable {
     /// More to do about it, in a menu called Adjust.
     var choices: [Choice] = []
     var action: (title: String, run: () -> Void)?
+    /// What else can be answered, before the action.
+    var other: (title: String, run: () -> Void)?
 
     struct Choice {
         let title: String

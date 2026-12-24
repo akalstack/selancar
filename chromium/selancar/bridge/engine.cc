@@ -17,6 +17,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/chrome_browser_main_extra_parts.h"
+#include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/lifetime/application_lifetime.h"
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
 #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
@@ -28,6 +29,7 @@
 #include "chrome/browser/profiles/profile_metrics.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
+#include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
@@ -38,6 +40,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/browser/unpacked_installer.h"
 #include "extensions/common/extension.h"
@@ -51,6 +54,7 @@
 #include "selancar/bridge/page_control.h"
 #include "selancar/bridge/page_tools.h"
 #include "selancar/bridge/passwords.h"
+#include "selancar/bridge/profile_tools.h"
 #include "selancar/bridge/side_panel.h"
 #include "selancar/bridge/site_data.h"
 #include "selancar/bridge/site_permissions.h"
@@ -208,6 +212,25 @@ const SelancarEngine kTable = {
         },
     .page_mute = [](SelancarPageID id,
                     bool on) { WithPage(id, [&](Page& page) { page.contents()->SetAudioMuted(on); }); },
+    .fullscreen_end =
+        [](SelancarWindowID id) {
+          if (SelancarWindow* window = Engine::Get().WindowFor(id)) {
+            ExclusiveAccessManager::From(window->browser())->ExitExclusiveAccess();
+          }
+        },
+    .page_wait = [](SelancarPageID id) { WithPage(id, [](Page& page) { page.Wait(); }); },
+    .page_end = [](SelancarPageID id) { WithPage(id, [](Page& page) { page.End(); }); },
+    .page_inspect =
+        [](SelancarPageID id) {
+          WithPage(id, [](Page& page) {
+            DevToolsWindow::OpenDevToolsWindow(page.contents(),
+                                               DevToolsOpenedByAction::kMainMenuOrMainShortcut);
+          });
+        },
+    .page_source =
+        [](SelancarPageID id) {
+          WithPage(id, [](Page& page) { page.contents()->GetPrimaryMainFrame()->ViewSource(); });
+        },
     .page_memory = [](SelancarPageID id) -> int64_t {
       Page* page = Engine::Get().Find(id);
       return page ? MemoryUse(page->contents()) : 0;
@@ -224,6 +247,26 @@ const SelancarEngine kTable = {
         [](SelancarProfileID id, const char* site, const char* name, SelancarPermission answer) {
           if (SitePermissions* permissions = Engine::Get().PermissionsOf(id)) {
             permissions->Set(site, name, answer);
+          }
+        },
+    .profile_choose =
+        [](SelancarProfileID id, SelancarChoice choice, int value) {
+          if (Profile* profile = Engine::Get().ProfileOf(id)) {
+            Choose(profile, choice, value);
+          }
+        },
+    .devices_list =
+        [](SelancarProfileID id, SelancarTextDone done, void* context) {
+          if (Profile* profile = Engine::Get().ProfileOf(id)) {
+            done(context, true, ListDevices(profile).c_str());
+          } else {
+            done(context, false, "The profile is not ready.");
+          }
+        },
+    .device_choose =
+        [](SelancarProfileID id, const char* device) {
+          if (Profile* profile = Engine::Get().ProfileOf(id)) {
+            ChooseDevice(profile, device);
           }
         },
     .downloads_set_place =
@@ -613,6 +656,7 @@ void Engine::ProfileLoaded(SelancarProfileID id, Profile* profile) {
   }
   if (profile && !found->second.profile) {
     found->second.profile = profile;
+    KeepToItself(profile);
     // Chromium's preview is a page in a dialog of Chrome's own window. Also for a page that prints by itself.
     profile->GetPrefs()->SetBoolean(prefs::kPrintPreviewDisabled, true);
     // The interface may close its last page and go on. Without this Chromium would let go of the profile.
@@ -975,6 +1019,37 @@ void Engine::OnTabChangedAt(tabs::TabInterface* tab, TabChangeType type) {
   if (Page* page = Find(tab->GetContents())) {
     page->Changed();
   }
+}
+
+// Chromium opens a link side by side in a split view of its own. The interface has another, so only the wish counts.
+void Engine::OnSplitTabChanged(const SplitTabChange& change) {
+  if (change.type != SplitTabChange::Type::kAdded) {
+    return;
+  }
+  SelancarPageID opener = 0;
+  SelancarPageID opened = 0;
+  for (const auto& [tab, index] : change.GetAddedChange()->tabs()) {
+    // The higher number is the newer page.
+    const SelancarPageID id = IdOf(tab->GetContents());
+    opener = opened ? std::min(opened, id) : 0;
+    opened = std::max(opened, id);
+  }
+  // Nobody may change the row while it tells about a change.
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(
+                     [](SelancarPageID opened, SelancarPageID opener, split_tabs::SplitTabId split) {
+                       Engine& engine = Engine::Get();
+                       int index = 0;
+                       TabStripModel* tabs = engine.Find(opened, &index);
+                       if (!tabs) {
+                         return;
+                       }
+                       if (tabs->ContainsSplit(split)) {
+                         tabs->RemoveSplit(split);
+                       }
+                       engine.client_->page_beside(engine.client_->context, opened, opener);
+                     },
+                     opened, opener, change.split_id));
 }
 
 void Engine::OnTabPinnedStateChanged(tabs::TabHandle handle) {

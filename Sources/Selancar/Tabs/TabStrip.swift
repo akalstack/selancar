@@ -687,6 +687,10 @@ private struct TabCell: View {
                         AgentMarkView(mark: mark)
                             .padding(1.5).background(Circle().fill(isActive ? Theme.surface : Theme.panel))
                             .offset(x: 3.5, y: 3.5).transition(.opacity)
+                    } else if let use = page?.use {
+                        Image(systemName: use.symbol).font(.system(size: 7.5, weight: .bold)).foregroundStyle(Theme.warning)
+                            .padding(2).background(Circle().fill(isActive ? Theme.surface : Theme.panel))
+                            .offset(x: 4.5, y: 4.5).transition(.opacity)
                     }
                 }
                 Text(title)
@@ -768,6 +772,7 @@ private struct TabCell: View {
         if let group = tab.groupID.flatMap({ shell.store.tabs[group: $0] }) { facts.append("In group \(group.displayName)") }
         if isPart { facts.append("Side by side") }
         if tab.isEarlier { facts.append("Earlier") }
+        if let use = page?.use { facts.append(use.label) }
         if let unread = page?.unread { facts.append(unread.spoken) }
         if isFaded { facts.append(sleeping) }
         return facts.joined(separator: ", ")

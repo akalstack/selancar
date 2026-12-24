@@ -70,7 +70,7 @@ class SelancarWindow : public BrowserWindow,
   views::Widget* anchor() { return anchor_.get(); }
   void SetActive(bool active);
   content::WebContents* ActiveContents() const;
-  void set_page_fullscreen(bool fullscreen) { is_page_fullscreen_ = fullscreen; }
+  void SetPageFullscreen(bool on);
   // The interface's window closes. Nothing may touch it from now on.
   void Leave();
 

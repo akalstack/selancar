@@ -1,8 +1,30 @@
 diff --git a/chrome/browser/ui/cocoa/renderer_context_menu/render_view_context_menu_mac_cocoa.mm b/chrome/browser/ui/cocoa/renderer_context_menu/render_view_context_menu_mac_cocoa.mm
-index 10829d1e59..b3ffaeaad5 100644
+index 10829d1e59..7b0c4c7635 100644
 --- a/chrome/browser/ui/cocoa/renderer_context_menu/render_view_context_menu_mac_cocoa.mm
 +++ b/chrome/browser/ui/cocoa/renderer_context_menu/render_view_context_menu_mac_cocoa.mm
-@@ -78,6 +78,19 @@
+@@ -16,6 +16,7 @@
+ #include "chrome/browser/headless/headless_mode_util.h"
+ #import "components/remote_cocoa/app_shim/menu_controller_cocoa_delegate_impl.h"
+ #include "content/public/browser/web_contents.h"
++#include "selancar/hooks.h"
+ #include "ui/base/cocoa/menu_utils.h"
+ #include "ui/base/interaction/element_tracker_mac.h"
+ #include "ui/color/color_provider.h"
+@@ -34,8 +35,12 @@
+ NSMenuItem* GetMenuItemByID(ui::MenuModel* model,
+                             NSMenu* menu,
+                             int command_id) {
++  // Selancar: items the interface has put in are not in the model.
++  NSArray<NSMenuItem*>* items = [menu.itemArray
++      filteredArrayUsingPredicate:[NSPredicate
++                                      predicateWithFormat:@"tag >= 0"]];
+   for (size_t i = 0; i < model->GetItemCount(); ++i) {
+-    NSMenuItem* item = [menu itemAtIndex:i];
++    NSMenuItem* item = items[i];
+     if (model->GetCommandIdAt(i) == command_id) {
+       return item;
+     }
+@@ -78,6 +83,19 @@
    views::Widget* widget = views::Widget::GetTopLevelWidgetForNativeView(
        source_web_contents_->GetNativeView());
  
@@ -22,3 +44,15 @@ index 10829d1e59..b3ffaeaad5 100644
    if (!widget || headless::IsHeadlessMode()) {
      return;
    }
+@@ -89,6 +107,11 @@
+                                    isContextMenu:YES
+                                         delegate:menu_controller_delegate_];
+ 
++  if (const auto menu_opens = selancar::GetHooks().menu_opens) {
++    menu_opens(source_web_contents_, params_, &menu_model_,
++               (__bridge void*)menu_controller_.menu);
++  }
++
+   NSPoint position =
+       NSMakePoint(params_.x, NSHeight(parent_view_.bounds) - params_.y);
+   position = [parent_view_ convertPoint:position toView:nil];

@@ -50,6 +50,9 @@ final class Space {
         }
         DownloadCenter.placeChanged.listen(self, place)
         place()
+        let choose = { [weak engine] () -> Void in PageChoices.tell(engine) }
+        PageChoices.changed.listen(self, choose)
+        choose()
     }
 
     /// - Parameter engine: Nil for WebKit.

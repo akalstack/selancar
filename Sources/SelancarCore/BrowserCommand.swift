@@ -8,7 +8,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     case toggleSidebar, switchSidebarSide, widenSidebar, narrowSidebar, toggleTabLayout, toggleTabSize
     case newWindow, newPrivateWindow, closeWindow, toggleFullScreen
     case toggleBookmark, showBookmarks, showHistory, showDownloads
-    case find, findNext, findPrevious, zoomIn, zoomOut, actualSize, printPage
+    case find, findNext, findPrevious, zoomIn, zoomOut, actualSize, printPage, developerTools, pageSource
     case moveToNewWindow, sleepTab, sleepOtherTabs, pageProblems, showSite, clearSiteData, clearData, importData, checkUpdates
     case settings, setup
     case toggleAssistant, showTasks, toggleFullChat, newChat, stopAnswer, explainSelection, rewriteSelection
@@ -89,6 +89,10 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .zoomOut: ("Zoom Out", "minus.magnifyingglass", Shortcut("-"), "smaller text size")
         case .actualSize: ("Actual Size", "1.magnifyingglass", Shortcut("0"), "zoom reset normal 100")
         case .printPage: ("Print…", "printer", Shortcut("p"), "pdf paper")
+        case .developerTools:
+            ("Developer Tools", "hammer", Shortcut("i", [.option, .command]), "inspect element console network debug")
+        case .pageSource:
+            ("Page Source", "chevron.left.forwardslash.chevron.right", Shortcut("u", [.option, .command]), "html code view")
         case .moveToNewWindow: ("Move Tab to New Window", "macwindow.on.rectangle", nil, "detach separate")
         case .sleepTab: ("Sleep Tab", "moon", nil, "memory unload suspend")
         case .sleepOtherTabs: ("Sleep Other Tabs", "moon.zzz", nil, "memory unload suspend free")
@@ -176,7 +180,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
             .split
         case .openAddress, .back, .forward, .reload, .copyAddress, .toggleBookmark, .find, .findNext, .findPrevious, .zoomIn,
             .zoomOut,
-            .actualSize, .printPage, .showSite, .clearSiteData, .pageProblems:
+            .actualSize, .printPage, .developerTools, .pageSource, .showSite, .clearSiteData, .pageProblems:
             .page
         case .showBookmarks, .showHistory, .showDownloads, .clearData, .importData: .library
         case .newWindow, .newPrivateWindow, .closeWindow, .toggleFullScreen, .openCommands, .toggleSidebar, .switchSidebarSide,

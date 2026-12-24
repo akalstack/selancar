@@ -301,20 +301,6 @@ final class WebKitPage: NSObject, PageEngine {
     }
 }
 
-/// What a menu item does. The item keeps it.
-private final class MenuAction: NSObject {
-    private let run: () -> Void
-    private init(_ run: @escaping () -> Void) { self.run = run }
-    @objc private func choose() { run() }
-
-    static func item(_ title: String, _ run: @escaping () -> Void) -> NSMenuItem {
-        let action = MenuAction(run), item = NSMenuItem(title: title, action: #selector(choose), keyEquivalent: "")
-        item.target = action
-        item.representedObject = action
-        return item
-    }
-}
-
 /// Offers dragged links to the shell before the page gets them. Everything else goes to the page as usual.
 final class PageWebView: WKWebView {
     weak var page: WebKitPage?

@@ -7,7 +7,6 @@ final class ChromiumPage: PageEngine {
     let view: NSView
     private(set) var state = PageState()
     weak var delegate: (any PageEngineDelegate)?
-    /// Not asked yet: Chromium keeps the drag of a link to itself.
     weak var linkCatcher: (any PageLinkCatcher)?
 
     private(set) var id: SelancarPageID = 0
@@ -26,12 +25,18 @@ final class ChromiumPage: PageEngine {
     var firstState: Data?
     private var shownZoom = 1.0
     private(set) var ground: NSColor?
+    private weak var gate: LinkGate?
     var isMuted = false { didSet { if isMuted != oldValue { bridge.page_mute(id, isMuted) } } }
 
     init(engine: ChromiumEngine, size: CGSize) {
         self.engine = engine
         view = NSView(frame: CGRect(origin: .zero, size: size))
         view.clipsToBounds = true
+        let gate = LinkGate(frame: view.bounds)
+        gate.autoresizingMask = [.width, .height]
+        gate.page = self
+        view.addSubview(gate)
+        self.gate = gate
     }
 
     /// The one its tab is in.
@@ -46,12 +51,14 @@ final class ChromiumPage: PageEngine {
         let page = Unmanaged<NSView>.fromOpaque(pointer).takeUnretainedValue()
         page.frame = view.bounds
         page.autoresizingMask = [.width, .height]
-        view.addSubview(page)
+        view.addSubview(page, positioned: .below, relativeTo: gate)
+        gate?.target = page
     }
 
     func detach() {
         id = 0
-        view.subviews.forEach { $0.removeFromSuperview() }
+        view.subviews.forEach { if $0 !== gate { $0.removeFromSuperview() } }
+        gate?.target = nil
     }
 
     func couldNotOpen() {
@@ -84,6 +91,11 @@ final class ChromiumPage: PageEngine {
             }
         state.isAsleep = new.is_asleep
         state.memorySaved = new.memory_saved
+        state.isPlaying = new.is_playing
+        state.usesCamera = new.uses_camera
+        state.usesMicrophone = new.uses_microphone
+        state.sharesScreen = new.shares_screen
+        state.isHanging = new.is_hanging
         shownZoom = new.zoom
         ground = new.has_ground ? NSColor(argb: new.ground) : nil
         delegate?.pageDidChange(self)
@@ -117,6 +129,11 @@ final class ChromiumPage: PageEngine {
     func goForward() { bridge.page_forward(id) }
     func reload() { bridge.page_reload(id) }
     func stopLoading() { bridge.page_stop(id) }
+    func waitLonger() { bridge.page_wait(id) }
+    func end() { bridge.page_end(id) }
+    var hasDeveloperTools: Bool { true }
+    func inspect() { bridge.page_inspect(id) }
+    func showSource() { bridge.page_source(id) }
     func focus() { bridge.page_focus(id) }
     func close() { engine.close(self) }
 

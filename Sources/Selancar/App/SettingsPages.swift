@@ -96,6 +96,8 @@ private struct FollowRow: View {
 struct SleepSettings: View {
     let look: LookSettings
     let sites: SiteSettings
+    /// The engine decides when.
+    let hasClock: Bool
     @State private var site = ""
     @State private var isWrong = false
 
@@ -108,7 +110,7 @@ struct SleepSettings: View {
             Text(
                 look.memorySaving == .off
                     ? "Tabs never sleep. That needs more memory."
-                    : "\(look.memorySaving.summary) without use, sooner when memory runs short. They come back where you left them. "
+                    : "\(look.memorySaving.summary(byChromium: hasClock)) without use, sooner when memory runs short. They come back where you left them. "
                         + "Pages that play, record, or hold text you typed stay awake."
             )
             .modifier(SettingsFooter())
@@ -178,6 +180,7 @@ struct PrivacySettings: View {
         }
         .onChange(of: range) { isDone = false }
         .onChange(of: kinds) { isDone = false }
+        DeviceSettings(engine: space.engine)
         SitePermissionRows(sites: space.sites)
     }
 

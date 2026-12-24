@@ -174,7 +174,11 @@ final class ShellModel {
         self.look = look
         if store.tabs.tabs.isEmpty { store.openNewTab(from: .keyboard) }
         lastID = store.tabs.activeID
-        store.viewChanged = { [unowned self] in tabCameIntoView() }
+        store.viewChanged = { [unowned self] in
+            tabCameIntoView()
+            pageMayHang()
+        }
+        store.didHang = { [unowned self] in pageMayHang() }
         store.didClose = { [unowned self] in
             chats?.core?.didClose($0)
             chats?.detach($0)
@@ -906,6 +910,8 @@ final class ShellModel {
         case .movePageDown: movedPage(.bottom) != nil
         case .widenPage, .narrowPage, .equalPages: split != nil
         case .find, .findNext, .findPrevious, .printPage: page != nil && page?.failure == nil
+        case .developerTools: page?.engine.hasDeveloperTools == true
+        case .pageSource: page?.engine.hasDeveloperTools == true && page?.failure == nil && page?.url?.host() != nil
         case .zoomIn, .zoomOut, .actualSize, .clearSiteData, .pageProblems: page?.url?.host() != nil
         case .showSite: page?.url != nil
         case .toggleBookmark: page?.url.map(History.remembers) == true
@@ -994,6 +1000,8 @@ final class ShellModel {
         case .zoomIn: zoom(1)
         case .zoomOut: zoom(-1)
         case .actualSize: zoom(0)
+        case .developerTools: store.activePage?.engine.inspect()
+        case .pageSource: store.activePage?.engine.showSource()
         case .printPage: store.activePage?.engine.printPage()
         case .toggleBookmark: toggleBookmark()
         case .showBookmarks: showLibrary(.bookmarks)

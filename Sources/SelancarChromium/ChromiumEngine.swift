@@ -17,6 +17,8 @@ public final class ChromiumEngine: BrowserEngine {
         var pinnedCount = 0
         weak var active: ChromiumPage?
         var isButtonUpdatePlanned = false
+        /// What its page shows over the whole screen.
+        var fullScreen: ChromiumFullScreen?
 
         init(id: SelancarWindowID, window: NSWindow?) {
             self.id = id
@@ -74,6 +76,16 @@ public final class ChromiumEngine: BrowserEngine {
 
     public var hasMemorySaver: Bool { true }
     public var keepsZoom: Bool { true }
+    public var choices: (any EngineChoices)? { self }
+
+    public func devices() async -> PageDevices? {
+        await ready()
+        guard let list = try? await answer({ bridge.devices_list(id, $0, $1) }) else { return nil }
+        return try? JSONDecoder().decode(PageDevices.self, from: Data(list.utf8))
+    }
+
+    public func chooseDevice(_ device: String) { whenReady { [bridge, id] in bridge.device_choose(id, device) } }
+
     public var keepsPermissions: Bool { true }
     public var permissionsChanged: () -> Void = {}
 
@@ -222,6 +234,8 @@ public final class ChromiumEngine: BrowserEngine {
             center.removeObserver(self, name: name, object: window)
         }
         let row = rows.remove(at: index)
+        row.fullScreen?.end()
+        row.fullScreen = nil
         // Pages without a tab, which AI looks something up in, go with the window they are in.
         for page in pages.values where page.window == row.id {
             pages[page.id] = nil
@@ -238,7 +252,8 @@ public final class ChromiumEngine: BrowserEngine {
 
     @objc private func keyWindowChanged(_ notification: Notification) {
         guard let window = notification.object as? NSWindow, let row = row(window) else { return }
-        bridge.window_set_active(row.id, notification.name == NSWindow.didBecomeKeyNotification)
+        // A video over the whole screen is in a window of its own, and still the page of this one.
+        bridge.window_set_active(row.id, notification.name == NSWindow.didBecomeKeyNotification || row.fullScreen != nil)
     }
 
     // MARK: Pages
@@ -356,6 +371,21 @@ public final class ChromiumEngine: BrowserEngine {
         }
     }
 
+    fileprivate func fullScreenChanged(_ isOn: Bool, in row: Row) {
+        // Chromium is in the middle of it, and moving its view would call back.
+        DispatchQueue.main.async { [self] in
+            row.fullScreen?.end()
+            row.fullScreen = nil
+            guard isOn, let page = row.active else { return }
+            row.fullScreen = ChromiumFullScreen(page, over: row.window) { [weak row, bridge] in
+                guard let row else { return }
+                row.fullScreen = nil
+                bridge.fullscreen_end(row.id)
+            }
+            if row.fullScreen == nil { bridge.fullscreen_end(row.id) }
+        }
+    }
+
     fileprivate func tellAll(_ event: PasswordEvent) {
         listen { for page in pages.values { page.delegate?.page(page, event) } }
     }
@@ -368,6 +398,15 @@ public final class ChromiumEngine: BrowserEngine {
             row.isButtonUpdatePlanned = false
             row.extensionDelegate?.extensionButtonsDidChange()
         }
+    }
+}
+
+extension ChromiumEngine: EngineChoices {
+    public func setSpelling(_ isOn: Bool) { choose(SELANCAR_CHOICE_SPELLING, isOn ? 1 : 0) }
+    public func setSmallestText(_ size: Int) { choose(SELANCAR_CHOICE_SMALLEST_TEXT, size) }
+
+    private func choose(_ choice: SelancarChoice, _ value: Int) {
+        whenReady { [bridge, id] in bridge.profile_choose(id, choice, Int32(value)) }
     }
 }
 
@@ -508,6 +547,22 @@ private final class Session {
             let engine = engines.first { $0.row(window) != nil } ?? engines.first { $0.page(opener) != nil }
             engine?.opened(page, in: window, opener: opener, isActive: isActive)
         }
+        client.page_beside = { context, id, opener in
+            Session.page(context, opener) { page in
+                guard let new = page.engine.page(id) else { return }
+                page.delegate?.page(page, goesBeside: new)
+            }
+        }
+        client.menu_opens = { context, id, menu, link, linkItem, copyItem in
+            guard let menu else { return }
+            let item = { (pointer: UnsafeMutableRawPointer) in Unmanaged<NSMenuItem>.fromOpaque(pointer).takeUnretainedValue() }
+            let url = link.flatMap { URL(string: String(cString: $0)) }
+            Session.page(context, id) {
+                $0.menuOpens(
+                    Unmanaged<NSMenu>.fromOpaque(menu).takeUnretainedValue(), link: url, after: linkItem.map(item),
+                    copy: copyItem.map(item))
+            }
+        }
         client.page_closed = { context, id in Session.from(context).engines.values.forEach { $0.closed(id) } }
         client.page_activated = { Session.page($0, $1) { $0.delegate?.pageDidActivate($0) } }
         client.page_moved = { context, id, index, isPinned in
@@ -519,6 +574,9 @@ private final class Session {
         client.page_changed = { context, id, state in
             guard let state = state?.pointee else { return }
             Session.page(context, id) { $0.changed(state) }
+        }
+        client.fullscreen_changed = { context, window, isOn in
+            Session.window(context, window) { $0.fullScreenChanged(isOn, in: $1) }
         }
         client.permissions_changed = { Session.from($0).engines[$1]?.permissionsChanged() }
         client.download_changed = { context, profile, download in

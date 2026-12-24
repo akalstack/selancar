@@ -25,6 +25,7 @@ class FormFieldData;
 }  // namespace autofill
 
 namespace content {
+struct ContextMenuParams;
 class JavaScriptDialogManager;
 class NavigationThrottleRegistry;
 class WebContents;
@@ -36,6 +37,10 @@ class InstallPromptData;
 
 namespace gfx {
 class RectF;
+}
+
+namespace ui {
+class MenuModel;
 }
 
 namespace password_manager {
@@ -66,6 +71,11 @@ struct Hooks {
   base::OnceCallback<void(bool)> (*check_download)(content::WebContents* contents,
                                                    const GURL& url,
                                                    base::OnceCallback<void(bool)> next) = nullptr;
+  // The menu of a right click, before it is shown. `menu` is an NSMenu made from `model`, item by item.
+  void (*menu_opens)(content::WebContents* contents, const content::ContextMenuParams& params,
+                     ui::MenuModel* model, void* menu) = nullptr;
+  // Instead of Chromium's dialog for a page that does not answer. `wait` gives it more time.
+  bool (*page_hangs)(content::WebContents* contents, base::RepeatingClosure wait) = nullptr;
   // Null for Chromium's own.
   content::JavaScriptDialogManager* (*dialog_manager)(content::WebContents* contents) = nullptr;
 

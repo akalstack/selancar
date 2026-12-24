@@ -1,5 +1,5 @@
+import AppKit
 import CSelancarBridge
-import Foundation
 import SelancarEngine
 
 extension ChromiumPage: PageActions {
@@ -37,6 +37,8 @@ extension ChromiumPage: PageActions {
                 if let url, let mayUse = await delegate?.page(self, asksFor: wanted, site: url) {
                     answer = mayUse ? SELANCAR_ANSWER_YES : SELANCAR_ANSWER_NO
                 }
+            } else if kind == SELANCAR_QUESTION_LINK {
+                if let url, opensElsewhere(url) { answer = SELANCAR_ANSWER_NO }
             } else if let guardian {
                 switch (kind, url) {
                 case (SELANCAR_QUESTION_ALERT, _): answer = guardian.page(self, says: text) ? SELANCAR_ANSWER_YES : answer
@@ -53,6 +55,31 @@ extension ChromiumPage: PageActions {
             }
             bridge.page_answer(question, answer)
         }
+    }
+
+    /// The person clicked an ordinary link. It leaves an App, or a site that is pinned.
+    private func opensElsewhere(_ url: URL) -> Bool {
+        guard let delegate else { return false }
+        if delegate.page(self, takesElsewhere: url) { return true }
+        guard delegate.page(self, opensApart: url) else { return false }
+        let page = ChromiumPage(engine: engine, size: view.bounds.size)
+        delegate.page(self, didOpen: page, placement: .foreground)
+        page.load(url)
+        return true
+    }
+
+    func menuOpens(_ menu: NSMenu, link: URL?, after linkItem: NSMenuItem?, copy: NSMenuItem?) {
+        func put(_ items: [NSMenuItem], after known: NSMenuItem) {
+            for (index, item) in items.enumerated() {
+                item.tag = Int(SELANCAR_MENU_TAG)
+                menu.insertItem(item, at: menu.index(of: known) + 1 + index)
+            }
+        }
+        if let link, let linkItem {
+            let places = delegate?.placesForLink(in: self) ?? []
+            put(places.map { place in MenuAction.item(place.title) { place.open(link) } }, after: linkItem)
+        }
+        if let copy, let items = delegate?.menuForSelection(in: self), !items.isEmpty { put([.separator()] + items, after: copy) }
     }
 }
 

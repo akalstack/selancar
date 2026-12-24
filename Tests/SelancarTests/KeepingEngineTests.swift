@@ -36,6 +36,10 @@ private final class KeepingEngine: BrowserEngine {
 }
 
 private final class ZoomedPage: BlankPage {
+    /// What was answered for a page that hangs.
+    var answers: [String] = []
+    override func waitLonger() { answers.append("wait") }
+    override func end() { answers.append("end") }
     /// Every size the shell asked for.
     var asked: [Double] = []
     override var zoom: Double {
@@ -68,6 +72,34 @@ extension AppTests {
             shell.zoom(1)
             shell.zoom(0)
             #expect(page.asked == [1.5, 1.75, 1] && shell.space.sites.rules.zooms.isEmpty)
+        }
+
+        @Test func `a page that hangs says so while it is in view, and can wait or stop`() async throws {
+            let first = shell.store.open(URL(string: "https://slow.example/")!, from: .keyboard)
+            let page = try #require(engine.pages.first)
+            page.state.isHanging = true
+            shell.store.pageDidChange(page)
+            try await until("the notice") { shell.notice?.kind == "hanging" }
+            _ = shell.store.open(URL(string: "https://other.example/")!, from: .keyboard)
+            #expect(shell.notice == nil, "the other tab is fine")
+            shell.store.select(first, from: .keyboard)
+            try #require(shell.notice?.other).run()
+            try #require(shell.notice?.action).run()
+            #expect(page.answers == ["wait", "end"])
+            page.state.isHanging = false
+            shell.store.pageDidChange(page)
+            try await until("the notice to go") { shell.notice == nil }
+        }
+
+        @Test func `a page that sees the person has a mark, the screen before the camera`() async throws {
+            _ = shell.store.open(URL(string: "https://meet.example/")!, from: .keyboard)
+            let page = try #require(engine.pages.first)
+            (page.state.usesMicrophone, page.state.usesCamera) = (true, true)
+            shell.store.pageDidChange(page)
+            try await until("the camera") { shell.store.activePage?.use == .camera }
+            page.state.sharesScreen = true
+            shell.store.pageDidChange(page)
+            try await until("the screen") { shell.store.activePage?.use == .screen }
         }
 
         @Test func `answers to sites are kept by the engine only, and shown from there`() async throws {

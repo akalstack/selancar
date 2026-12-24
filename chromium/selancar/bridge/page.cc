@@ -28,6 +28,8 @@
 #include "components/performance_manager/public/performance_manager.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/render_process_host.h"
+#include "content/public/common/result_codes.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
@@ -206,6 +208,38 @@ void Page::SetControlled(bool on) {
   }
 }
 
+// static
+bool Page::Hangs(content::WebContents* contents, base::RepeatingClosure wait) {
+  Page* page = Engine::Get().Find(contents);
+  if (page) {
+    page->wait_ = std::move(wait);
+    page->Changed();
+  }
+  return page;
+}
+
+void Page::Wait() {
+  if (wait_) {
+    std::exchange(wait_, {}).Run();
+    Changed();
+  }
+}
+
+void Page::End() {
+  wait_.Reset();
+  contents()->GetPrimaryMainFrame()->GetProcess()->Shutdown(content::RESULT_CODE_HUNG);
+  Changed();
+}
+
+void Page::OnRendererResponsive(content::RenderProcessHost*) {
+  wait_.Reset();
+  Changed();
+}
+
+void Page::OnAudioStateChanged(bool) {
+  Changed();
+}
+
 void Page::Activity(bool* is_playing, bool* is_capturing, bool* is_edited) {
   *is_playing = contents()->IsCurrentlyAudible();
   *is_capturing = MediaCaptureDevicesDispatcher::GetInstance()
@@ -322,6 +356,7 @@ void Page::SendIfChanged() {
   const auto* before = performance_manager::user_tuning::UserPerformanceTuningManager::
       PreDiscardResourceUsage::FromWebContents(contents());
   const std::optional<SkColor> ground = contents()->GetBackgroundColor();
+  const auto indicator = MediaCaptureDevicesDispatcher::GetInstance()->GetMediaStreamCaptureIndicator();
   const SelancarPageState state = {
       .url = url.c_str(),
       .document_url = document.c_str(),
@@ -339,6 +374,14 @@ void Page::SendIfChanged() {
       .zoom = ZoomOf(contents()),
       .has_ground = ground.has_value(),
       .ground = ground.value_or(SK_ColorTRANSPARENT),
+      .is_playing = contents()->IsCurrentlyAudible(),
+      .is_muted = contents()->IsAudioMuted(),
+      .uses_camera = indicator->IsCapturingVideo(contents()),
+      .uses_microphone = indicator->IsCapturingAudio(contents()),
+      // What another program or tab gets to see of this page is told by the page that asked for it.
+      .shares_screen =
+          indicator->IsCapturingDisplay(contents()) || indicator->IsCapturingWindow(contents()),
+      .is_hanging = !wait_.is_null(),
   };
   const SelancarClient& client = Engine::Get().client();
   client.page_changed(client.context, id_, &state);
@@ -382,6 +425,7 @@ void Page::NavigationEntriesDeleted() {
 }
 
 void Page::PrimaryMainFrameRenderProcessGone(base::TerminationStatus status) {
+  wait_.Reset();
   failure_ = SELANCAR_FAILURE_CRASH;
   failure_reason_.clear();
   Changed();
