@@ -420,7 +420,7 @@ private struct InputPills: View {
                 .hoverLabel("Add", detail: "Files, tabs or connectors")
                 .accessibilityLabel("Add to the question")
             }
-            if shell.view == .page, shell.center != nil, let input = shell.input {
+            if shell.pageIsForAI, shell.center != nil, let input = shell.input {
                 AIItem(.chat, "thisPage", shell.ai) {
                     Button {
                         input.includesPage.toggle()

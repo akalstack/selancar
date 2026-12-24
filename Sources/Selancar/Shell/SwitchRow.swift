@@ -65,6 +65,7 @@ struct SwitchRow: View {
             }
             .disabled(!isAvailable)
         }
+        .setting("\(title) \(detail)")
     }
 
     private func toggle() {

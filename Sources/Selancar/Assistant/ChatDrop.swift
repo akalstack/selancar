@@ -56,7 +56,7 @@ extension ShellModel {
         switch drop {
         case .tabs(let ids):
             // An empty tab or another chat has nothing to read.
-            let pages = ids.filter { store.tabs[$0]?.url != nil }
+            let pages = ids.filter { store.tabs[$0]?.url != nil && BrowserHands.isForAI(store.tabs[$0]?.url) }
             return center != nil && ai.isOn(.chat) && !pages.isEmpty ? .tabs(pages) : nil
         case .files: return center != nil && ai.isOn(.chat) ? drop : nil
         case .link, .text: return drop

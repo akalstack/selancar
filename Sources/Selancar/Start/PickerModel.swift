@@ -101,7 +101,8 @@ final class PickerModel {
 
 extension ShellModel {
     /// Tabs that have a page. Without one there is nothing to add.
-    var hasPages: Bool { store.tabs.tabs.contains { $0.url != nil } }
+    var hasPages: Bool { tabsForAI.contains { $0.url != nil } }
+    var tabsForAI: [BrowserTab] { store.tabs.tabs.filter { BrowserHands.isForAI($0.url) } }
 
     /// The tabs that go with the next question. One that was closed meanwhile is left out.
     var sharedTabs: [BrowserTab] { self.input?.sharedTabs.compactMap { store.tabs[$0] } ?? [] }
@@ -127,7 +128,7 @@ extension ShellModel {
         switch kind {
         // Nothing is typed yet, or the rows were found already.
         case .tabs:
-            picker.rows = TabPicker.rows(tabs: store.tabs.tabs, active: store.tabs.activeID, recent: store.recentIDs, query: "")
+            picker.rows = TabPicker.rows(tabs: tabsForAI, active: store.tabs.activeID, recent: store.recentIDs, query: "")
         case .mention, .skills: break
         case .providers:
             picker.searchesModels = needsModelSearch
@@ -169,8 +170,9 @@ extension ShellModel {
     }
 
     private func findTabs(_ kind: PickerModel.Kind, _ query: String) {
+        let all = tabsForAI
         picker.search.ask(.init(kind: kind, query: query)) { [store] in
-            let (tabs, active, recent) = (store.tabs.tabs, store.tabs.activeID, store.recentIDs)
+            let (tabs, active, recent) = (all, store.tabs.activeID, store.recentIDs)
             return { .init(tabs: TabPicker.rows(tabs: tabs, active: active, recent: recent, query: query)) }
         }
     }

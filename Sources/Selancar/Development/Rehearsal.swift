@@ -35,11 +35,11 @@ enum Rehearsal {
     /// Not from inside a task: what is saved on the way out needs the main queue.
     static func quit() { RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } } }
 
-    /// The window over the browser, such as Settings, or the sheet on it.
+    /// The window over the browser, such as the library, or the sheet on it. Without one the browser, with Settings in a tab.
     private static func front(of window: NSWindow) -> NSWindow? {
         let others = NSApp.windows.filter { $0 !== window && $0.isVisible && $0.frame.width > 200 }
         // Chromium has windows of its own that are never seen.
-        return others.first { $0.sheetParent != nil } ?? others.first { $0.title == "Settings" } ?? others.first
+        return others.first { $0.sheetParent != nil } ?? others.first ?? window
     }
 
     @discardableResult
@@ -141,7 +141,7 @@ enum Rehearsal {
             for number in numbers where shell.connectorChoices.indices.contains(Int(number) - 1) {
                 shell.toggle(shell.connectorChoices[Int(number) - 1])
             }
-        // Clicks in the window in front of the browser, such as Settings, from its top left corner.
+        // Clicks in Settings, or in the window in front of the browser, from its top left corner.
         case "clickSettings" where numbers.count == 2:
             if let other = front(of: window) {
                 let point = CGPoint(x: numbers[0], y: numbers[1])

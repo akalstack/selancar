@@ -60,6 +60,7 @@ struct UpdateSettings: View {
                     .modifier(SettingsFooter())
             }
         }
+        .settings(.updates)
     }
 
     private var isBusy: Bool {

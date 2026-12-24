@@ -69,9 +69,10 @@ extension AppTests {
 
         @Test func `connectors in Settings say what they are`() async throws {
             let connector = try await add(), connectors = try #require(shell.center?.connectors)
-            shell.settingsPage = .ai
             let settings = await AccessibilityTree.checkWindow(
-                "Settings with a connector", SettingsView(shell: shell, center: WindowCenter()).environment(shell.motion))
+                "Settings with a connector",
+                SettingsView(shell: shell, center: WindowCenter(), model: SettingsModel(.ai)).frame(width: 900, height: 2000)
+                    .environment(shell.motion))
             #expect(settings.has("Button", "Show \(connector.name)"), "\(settings.description)")
             let page = await AccessibilityTree.checkWindow(
                 "connector", ConnectorPage(connectors: connectors, id: connector.id) {}.environment(shell.motion))

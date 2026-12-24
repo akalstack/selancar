@@ -112,7 +112,6 @@ final class ShellModel {
     private(set) var isPeeking = false
     var notice: Notice?
     @ObservationIgnored var notices = 0
-    var settingsPage = SettingsPage.general
     /// A tab or a page is held. Escape puts it back.
     @ObservationIgnored var cancelHold: (() -> Void)?
     /// Pages that come into view next glide to their places instead of being there at once.
@@ -137,8 +136,6 @@ final class ShellModel {
     var inputHeight = ShellLayout.inputHeight
 
     @ObservationIgnored weak var stage: (any ShellStage)?
-    @ObservationIgnored var showSettings: () -> Void = {}
-    @ObservationIgnored var showSettingsQuietly: () -> Void = {}
     @ObservationIgnored var openSetup: () -> Void = {}
     /// Only the step of setup that brings things.
     @ObservationIgnored var openImport: () -> Void = {}
@@ -180,6 +177,8 @@ final class ShellModel {
             pageMayHang()
             playbackMayTell()
         }
+        store.makeSettings = { [unowned self] in SettingsTab(in: self) }
+        store.tookSettings = { [unowned self] in ($0 as? SettingsTab)?.move(to: self) }
         store.playbackChanged = { [unowned self] in playbackMayTell() }
         store.didHang = { [unowned self] in pageMayHang() }
         store.didClose = { [unowned self] in
@@ -636,7 +635,7 @@ final class ShellModel {
         guard !text.isEmpty || skill != nil || !input.drafts.isEmpty || !drafts.isEmpty else { return }
         picker.close()
         var picked = Set(input.sharedTabs + tabs)
-        if view == .page, includesPage, input.includesPage, chats.core != nil { picked.insert(tab.id) }
+        if pageIsForAI, includesPage, input.includesPage, chats.core != nil { picked.insert(tab.id) }
         var question = Question(text: text, tabs: store.tabs.all.map(\.id).filter(picked.contains), waits: waits)
         question.drafts = input.drafts + drafts
         question.ai = input.ai
@@ -828,17 +827,6 @@ final class ShellModel {
 
     // MARK: Back and forward
 
-    /// AI shows where a setting is. The window comes up, but the keyboard stays where it was.
-    func pointToSettings(_ place: SettingsPlace?) {
-        settingsPage = place.map(SettingsPage.init) ?? .general
-        showSettingsQuietly()
-    }
-
-    func openSettings(_ place: SettingsPlace? = nil) {
-        settingsPage = place.map(SettingsPage.init) ?? .general
-        showSettings()
-    }
-
     /// In a split view these are for the page alone. The others stay where they are.
     var canGoBack: Bool {
         guard !isInSplit, let tab, let back = tab.place.back else { return view == .page && store.activePage?.canGoBack == true }
@@ -885,6 +873,14 @@ final class ShellModel {
         if command == .showGallery { return gallerySkills != nil }
         if let feature = command.feature, !ai.isOn(feature) { return false }
         let page = view == .page ? store.activePage : nil
+        // It has a search of its own, and is no page that can be copied, printed or kept.
+        if page?.url?.isSettings == true {
+            switch command {
+            case .find: return true
+            case .reload, .copyAddress, .toggleApp, .findNext, .findPrevious, .printPage, .showSite: return false
+            default: break
+            }
+        }
         return switch command {
         case .closeTab: tab != nil
         case .togglePin: tab?.page != nil
@@ -1001,7 +997,7 @@ final class ShellModel {
         case .widenPanel: stepPanel(by: 40)
         case .narrowPanel: stepPanel(by: -40)
         case .toggleFullChat: view == .chat ? showPageOfFullChat(from: origin) : showFullChat(from: origin)
-        case .find: openFind()
+        case .find: if let settingsTab { settingsTab.search() } else { openFind() }
         case .findNext: findNext(forward: true)
         case .findPrevious: findNext(forward: false)
         case .zoomIn: zoom(1)

@@ -70,7 +70,7 @@ private struct WhoAnswers: View {
         } footer: {
             Text("Keys are kept in the Mac's Keychain.").modifier(SettingsFooter())
         }
-        .sheet(isPresented: $isAdding) { AddModel(center: center) { isAdding = false } }
+        .sheet(isPresented: $isAdding) { AddModel(center: center) { isAdding = false }.labeledContentStyle(.automatic) }
     }
 
     private func details(_ source: AISource) -> String {
@@ -140,7 +140,7 @@ private struct NewChats: View {
 
     var body: some View {
         Section("New chats") {
-            Picker(
+            SettingPicker(
                 "Who answers",
                 selection: Binding(
                     get: {
@@ -163,7 +163,7 @@ private struct NewChats: View {
                     }
                 }
             }
-            Picker(
+            SettingPicker(
                 "What it may do",
                 selection: Binding(
                     get: { Permission(center.settings?.defaultMode ?? .auto) },
@@ -186,13 +186,13 @@ private struct Permissions: View {
         Section {
             // Like a site, it is only ever allowed on a card.
             if center.rules?.historyAllowed == true {
-                LabeledContent("Search my history") {
+                SettingRow("Search my history") {
                     Button("Remove") { center.changeRules { $0.historyAllowed = false } }
                         .accessibilityLabel("Stop AI from searching my history")
                 }
             }
             ForEach(sites, id: \.self) { site in
-                LabeledContent(site) {
+                SettingRow(site) {
                     Button("Remove") { center.changeRules { $0.alwaysAllowedSites.removeAll { $0 == site } } }
                         .accessibilityLabel("Remove \(site)")
                 }
@@ -207,7 +207,7 @@ private struct Permissions: View {
             .modifier(SettingsFooter())
         }
         Section {
-            LabeledContent("Chats on this Mac") {
+            SettingRow("Chats on this Mac") {
                 Button("Delete All…", role: .destructive) { isDeleting = true }
             }
         }
@@ -250,7 +250,7 @@ private struct AddModel: View {
                             Text("Running on this Mac").font(.caption).foregroundStyle(Theme.quiet)
                         }
                     }
-                    LabeledContent("Online service") {
+                    SettingRow("Online service") {
                         Menu("Choose") {
                             ForEach(Self.known, id: \.0) { service in
                                 Button(service.0) { fill(service.0, service.1, tests: false) }

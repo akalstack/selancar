@@ -206,7 +206,7 @@ extension ShellModel {
     func canAdd(_ addition: Addition) -> Bool {
         switch addition {
         case .files: center != nil
-        case .picture: center != nil && view == .page && store.activePage != nil
+        case .picture: center != nil && pageIsForAI && store.activePage != nil
         case .tabs: hasPages
         case .connectors: center != nil && ai.isOn(.connectors)
         // Once it is there, Settings has the rest.

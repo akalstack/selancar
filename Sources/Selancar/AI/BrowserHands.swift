@@ -319,7 +319,7 @@ final class BrowserHands {
             text.removeFirst(wrapped.count)
         }
         guard let scheme = text.split(separator: ":").first else { return true }
-        return !scheme.hasSuffix("extension") && !scheme.hasPrefix("chrome") && scheme != "devtools"
+        return !scheme.hasSuffix("extension") && !scheme.hasPrefix("chrome") && scheme != "devtools" && scheme != "selancar"
     }
 
     func id(_ text: String) throws -> TabID {
@@ -639,6 +639,7 @@ final class BrowserHands {
 
     private func open(_ url: URL, in given: TabID?, _ expected: Facts, _ chat: String) async throws -> Outcome {
         try check(chat)
+        guard Self.isForAI(url) else { throw BrowserError.NotPossible(reason: "Only the person can open this page.") }
         let tab: TabID
         if let given {
             tab = given

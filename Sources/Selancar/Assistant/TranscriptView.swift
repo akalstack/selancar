@@ -570,7 +570,7 @@ struct ChatSuggestions: View {
                     }
                 }
             }
-            if suggests, chats.core != nil, shell.view == .page, shell.input?.includesPage == true {
+            if suggests, chats.core != nil, shell.pageIsForAI, shell.input?.includesPage == true {
                 // Those for this site come first, so one glance is enough. All of them are behind "/".
                 let skills = Array(shell.offeredSkills.prefix(5))
                 if !skills.isEmpty {

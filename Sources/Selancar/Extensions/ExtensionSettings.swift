@@ -29,7 +29,7 @@ struct ExtensionSettings: View {
                             visit($0)
                         }
                     }
-                    LabeledContent(all.list.isEmpty ? "No extensions yet" : "Find more") {
+                    SettingRow(all.list.isEmpty ? "No extensions yet" : "Find more") {
                         Button("Chrome Web Store") { Self.store.map(visit) }
                     }
                 } header: {

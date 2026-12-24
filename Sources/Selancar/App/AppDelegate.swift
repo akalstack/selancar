@@ -13,11 +13,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if menu == nil { menu = MainMenu(center: center) }
         menu?.show()
     }
-    private lazy var settings = PanelWindow(title: "Settings")
-    private lazy var library = PanelWindow(title: "Library", isResizable: true)
-    private lazy var routines = PanelWindow(title: "Routines", isResizable: true)
-    private lazy var skills = PanelWindow(title: "Skills", isResizable: true)
-    private lazy var gallery = PanelWindow(title: "Gallery", isResizable: true)
+    private lazy var library = PanelWindow(title: "Library")
+    private lazy var routines = PanelWindow(title: "Routines")
+    private lazy var skills = PanelWindow(title: "Skills")
+    private lazy var gallery = PanelWindow(title: "Gallery")
     /// Links other apps gave us before there was a window.
     private var waiting: [URL] = []
     private var isReady = false
@@ -77,7 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             [weak self] _ in MainActor.assumeIsolated { self?.letGo() }
         }
         center.closing = { [unowned self] shell in
-            [settings, library, routines, skills, gallery].forEach { $0.close(about: shell) }
+            [library, routines, skills, gallery].forEach { $0.close(about: shell) }
         }
         center.prepare = { [unowned self] in prepare($0) }
         News.listen(center)
@@ -111,12 +110,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func prepare(_ open: WindowCenter.Open) {
         let shell = open.shell, window = open.window
         shell.didChangeAI = { [unowned self, weak shell] in if center.front === shell { showMenu() } }
-        shell.showSettings = { [unowned self, unowned shell] in
-            settings.show(SettingsView(shell: shell, center: center).environment(shell.motion), about: shell)
-        }
-        shell.showSettingsQuietly = { [unowned self, unowned shell] in
-            settings.show(SettingsView(shell: shell, center: center).environment(shell.motion), about: shell, quietly: true)
-        }
         shell.showLibrary = { [unowned self, unowned shell] page in
             library.show(LibraryView(shell: shell, start: page).environment(shell.motion), about: shell)
         }
@@ -260,13 +253,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-/// Settings and the library: one window each, about the browser window that was in front.
+/// The library, routines and others: one window each, about the browser window that was in front.
 final class PanelWindow {
     private let title: String
-    private let isResizable: Bool
     private lazy var window: NSWindow = {
-        let window = QuietWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        if isResizable { window.styleMask.formUnion([.resizable, .miniaturizable]) }
+        let window = QuietWindow(
+            contentRect: .zero, styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
         window.titlebarAppearsTransparent = true
         window.backgroundColor = NSColor(Theme.surface)
         window.title = title
@@ -276,9 +268,8 @@ final class PanelWindow {
         return window
     }()
 
-    init(title: String, isResizable: Bool = false) {
+    init(title: String) {
         self.title = title
-        self.isResizable = isResizable
     }
 
     /// The browser window it is about.
@@ -291,14 +282,12 @@ final class PanelWindow {
         window.contentViewController = nil
     }
 
-    func show(_ view: some View, about shell: ShellModel, quietly: Bool = false) {
+    func show(_ view: some View, about shell: ShellModel) {
         self.shell = shell
         let isNew = !window.isVisible, frame = window.frame
         window.contentViewController = NSHostingController(rootView: view)
-        if isNew, isResizable { window.setContentSize(CGSize(width: 720, height: 560)) }
-        if isNew { window.center() } else if isResizable { window.setFrame(frame, display: true) }
-        // The keyboard stays where it is.
-        if quietly { return window.orderFront(nil) }
+        if isNew { window.setContentSize(CGSize(width: 720, height: 560)) }
+        if isNew { window.center() } else { window.setFrame(frame, display: true) }
         window.makeKeyAndOrderFront(nil)
         // Tab begins at the top. Until then no row looks chosen.
         window.makeFirstResponder(nil)

@@ -206,9 +206,13 @@ final class TypingBench {
         return view.subviews.lazy.compactMap { self.field(in: $0) }.first
     }
 
-    /// Another window of the app, such as Settings, with the keyboard in its first field.
+    /// Another window of the app, such as the library, or Settings in its tab, with the keyboard in its first field.
     private func otherWindow() async -> NSWindow? {
         await pause(1.2)
+        if let settings = shell.settingsTab {
+            if let field = field(in: settings.view) { window.makeFirstResponder(field) }
+            return window
+        }
         let other = NSApp.windows.first { $0 !== window && $0.isVisible && $0.frame.width > 200 }
         if let field = field(in: other?.contentView) { other?.makeFirstResponder(field) }
         return other
@@ -308,7 +312,7 @@ final class TypingBench {
             open()
             let other = await otherWindow()
             await scene(name, "tide board", in: other) {}
-            other?.close()
+            if other === window { store.activeID.map { store.close($0, from: .keyboard) } } else { other?.close() }
             await pause(0.3)
         }
 

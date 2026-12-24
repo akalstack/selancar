@@ -321,6 +321,7 @@ extension AppTests {
             ("chrome-extension://x/popup.html", false), ("CHROME-EXTENSION://x/", false), ("webkit-extension://x/", false),
             ("blob:chrome-extension://x/1", false), ("view-source:chrome-extension://x/", false),
             ("chrome://password-manager/passwords", false), ("devtools://devtools/a.html", false),
+            ("selancar:settings/passwords", false),
         ]) func `pages of extensions and of the browser are not for AI`(address: String, isForAI: Bool) {
             #expect(BrowserHands.isForAI(URL(string: address)) == isForAI)
         }

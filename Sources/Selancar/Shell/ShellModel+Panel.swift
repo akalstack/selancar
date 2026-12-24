@@ -26,6 +26,9 @@ extension ShellModel {
     var isAssistantOpen: Bool { chats != nil && view == .page && (panel != .page || tab?.isPanelOpen == true) }
     var hasPanel: Bool { isAssistantOpen || isListOpen }
 
+    /// Settings, extensions and the engine's own pages have nothing for AI.
+    var pageIsForAI: Bool { view == .page && BrowserHands.isForAI(store.tabs.active?.url) }
+
     /// The page in view is one AI opened, not one of the person's.
     var isShowingTask: Bool { store.tabs.active?.task != nil }
 

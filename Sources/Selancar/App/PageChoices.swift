@@ -43,7 +43,7 @@ struct PageSettings: View {
                     checksSpelling = $0
                     PageChoices.checksSpelling = $0
                 }
-                Picker("Smallest text", selection: $smallest) {
+                SettingPicker("Smallest text", selection: $smallest) {
                     Text("As the site wants").tag(0)
                     ForEach([10, 12, 14, 16, 18, 20], id: \.self) { Text("\($0) points").tag($0) }
                 }
@@ -76,7 +76,7 @@ struct DeviceSettings: View {
     private func picker(_ title: String, _ list: WritableKeyPath<PageDevices, [PageDevices.Device]>) -> some View {
         // Nothing to choose with one, and nothing to say without any.
         if devices[keyPath: list].count > 1 {
-            Picker(title, selection: Binding(get: { devices[keyPath: list].first?.id ?? "" }, set: { choose($0, list) })) {
+            SettingPicker(title, selection: Binding(get: { devices[keyPath: list].first?.id ?? "" }, set: { choose($0, list) })) {
                 ForEach(devices[keyPath: list]) { Text($0.name).tag($0.id) }
             }
         }

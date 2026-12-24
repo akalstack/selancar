@@ -2,8 +2,13 @@ import SelancarCore
 import SwiftUI
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case general, tabs, privacy, passwords, extensions, profiles, shortcuts, ai
+    case general, appearance, tabs, privacy, passwords, extensions, ai, profiles, shortcuts
     var id: Self { self }
+
+    /// They stand together without a heading.
+    static let groups: [[Self]] = [
+        [.general, .appearance, .tabs], [.privacy, .passwords, .extensions], [.ai], [.profiles, .shortcuts],
+    ]
 
     /// What the command bar found is on one of these.
     init(_ place: SettingsPlace) {
@@ -14,49 +19,203 @@ enum SettingsPage: String, CaseIterable, Identifiable {
             case .passwords: .passwords
             case .extensions: .extensions
             case .profiles: .profiles
-            case .appearance, .toolbar, .motion, .start, .downloads, .importing, .updates: .general
+            case .appearance, .toolbar, .motion: .appearance
+            case .start, .downloads, .importing, .updates: .general
             case .shortcuts: .shortcuts
             case .ai: .ai
             }
     }
 
+    init?(_ url: URL) {
+        guard let name = SettingsAddress.page(in: url), let page = Self(rawValue: name) else { return nil }
+        self = page
+    }
+
+    var address: URL { SettingsAddress.of(rawValue) }
+
+    /// Settings opens where it was used last.
+    static var last: Self {
+        get { Preferences.store.string(forKey: "settingsPage").flatMap(Self.init(rawValue:)) ?? .general }
+        set { Preferences.store.set(newValue.rawValue, forKey: "settingsPage") }
+    }
+
     var title: String { self == .ai ? "AI" : rawValue.capitalized }
+
+    var symbol: String {
+        switch self {
+        case .general: "gearshape"
+        case .appearance: "circle.lefthalf.filled"
+        case .tabs: "square.on.square"
+        case .privacy: "hand.raised"
+        case .passwords: "key"
+        case .extensions: "puzzlepiece.extension"
+        case .ai: Destination.Kind.ask.symbol
+        case .profiles: "person.crop.circle"
+        case .shortcuts: "keyboard"
+        }
+    }
 }
 
 struct SettingsView: View {
     let shell: ShellModel
     let center: WindowCenter
+    let model: SettingsModel
+    @State private var found = 1
+
+    /// Narrower than this, the list of pages becomes a menu.
+    static let roomForList: CGFloat = 620
+    static let column: CGFloat = 760
 
     var body: some View {
         let _ = WorkCount.built("SettingsView")
-        @Bindable var shell = shell
-        VStack(spacing: 0) {
-            Picker("Part of Settings", selection: $shell.settingsPage) {
-                ForEach(SettingsPage.allCases) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented).labelsHidden().fixedSize()
-            .padding(.top, 16).padding(.bottom, 6)
-            Form {
-                switch shell.settingsPage {
-                case .general: GeneralSettings(shell: shell, center: center)
-                case .tabs:
-                    TabSettings(shell: shell)
-                    SleepSettings(
-                        look: shell.look, sites: shell.space.sites, hasClock: shell.space.engine.hasMemorySaver)
-                case .privacy: PrivacySettings(shell: shell, center: center)
-                case .passwords: PasswordSettings(shell: shell, center: center)
-                case .extensions: ExtensionSettings(shell: shell, center: center)
-                case .profiles: ProfileSettings(shell: shell, center: center)
-                case .shortcuts: ShortcutSettings(shell: shell)
-                case .ai: AISettingsView(shell: shell)
+        let query = model.query.trimmingCharacters(in: .whitespaces)
+        GeometryReader { area in
+            let isNarrow = area.size.width < Self.roomForList
+            // One layout that changes, so nothing typed is lost while the window gets narrower.
+            let layout = isNarrow ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
+            layout {
+                SettingsList(model: model, isNarrow: isNarrow)
+                ScrollViewReader { scroll in
+                    ScrollView(.vertical) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(query.isEmpty ? model.page.title : "Search").font(.system(size: 26, weight: .semibold))
+                                .foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+                                .padding(.top, isNarrow ? 12 : 24)
+                            if query.isEmpty {
+                                SettingsForm(page: model.page, query: nil) { content(of: model.page) }.id(model.page)
+                            } else {
+                                ForEach(SettingsPage.allCases) { page in
+                                    SettingsForm(page: page, query: query) { content(of: page) }
+                                }
+                                if found == 0 {
+                                    Text("Nothing found for “\(query)”. Try another word.").font(.system(size: 13))
+                                        .foregroundStyle(Theme.quiet).padding(.top, 18)
+                                }
+                            }
+                        }
+                        .onPreferenceChange(FoundSettings.self) { count in MainActor.assumeIsolated { found = count } }
+                        .frame(maxWidth: Self.column, alignment: .leading)
+                        .padding(.horizontal, isNarrow ? 18 : 28).padding(.bottom, 40)
+                        .frame(maxWidth: .infinity)
+                        .id("top")
+                    }
+                    .onChange(of: model.page) { scroll.scrollTo("top", anchor: .top) }
+                    .task(id: model.place) {
+                        guard let place = model.place else { return }
+                        // The page has to be laid out first.
+                        try? await Task.sleep(for: .milliseconds(50))
+                        scroll.scrollTo(place, anchor: .top)
+                        model.place = nil
+                    }
                 }
             }
-            .formStyle(.grouped).scrollContentBackground(.hidden)
         }
         .buttonStyle(.quiet)
-        .frame(width: 640, height: 600)
         .background(Theme.surface)
         .tint(Theme.accent)
+        // Changing the page is instant.
+        .transaction(value: model.page) { $0.animation = nil }
+    }
+
+    @ViewBuilder private func content(of page: SettingsPage) -> some View {
+        switch page {
+        case .general: GeneralSettings(shell: shell, center: center)
+        case .appearance: AppearanceSettings(shell: shell)
+        case .tabs:
+            TabSettings(shell: shell)
+            SleepSettings(look: shell.look, sites: shell.space.sites, hasClock: shell.space.engine.hasMemorySaver)
+        case .privacy: PrivacySettings(shell: shell, center: center)
+        case .passwords: PasswordSettings(shell: shell, center: center)
+        case .extensions: ExtensionSettings(shell: shell, center: center)
+        case .profiles: ProfileSettings(shell: shell, center: center)
+        case .shortcuts: ShortcutSettings(shell: shell)
+        case .ai: AISettingsView(shell: shell)
+        }
+    }
+}
+
+/// The search and the pages below it. With little room the pages are a menu beside the search.
+private struct SettingsList: View {
+    @Bindable var model: SettingsModel
+    let isNarrow: Bool
+    @FocusState private var isSearching: Bool
+    @FocusState private var isInList: Bool
+
+    var body: some View {
+        let layout = isNarrow ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+        layout {
+            HStack(spacing: 7) {
+                Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
+                    .accessibilityHidden(true)
+                PromptField("Search settings", text: $model.query, prompt: "Search")
+                    .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.ink).autocorrectionDisabled()
+                    .focused($isSearching)
+                    .onExitCommand { model.query = "" }
+            }
+            .padding(.horizontal, 9).frame(height: 31)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.field))
+            if isNarrow {
+                Picker("Part of Settings", selection: Binding(get: { model.page }, set: { model.open($0) })) {
+                    ForEach(SettingsPage.allCases) { Text($0.title).tag($0) }
+                }
+                .labelsHidden().fixedSize()
+            } else {
+                pages
+            }
+        }
+        .padding(.leading, isNarrow ? 18 : 14).padding(.trailing, isNarrow ? 18 : 6).padding(.top, isNarrow ? 12 : 20)
+        .frame(width: isNarrow ? nil : 200)
+        .onChange(of: model.searches) { isSearching = true }
+    }
+
+    private var pages: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            ForEach(Array(SettingsPage.groups.enumerated()), id: \.offset) { index, group in
+                if index > 0 { Color.clear.frame(height: 11).accessibilityHidden(true) }
+                ForEach(group) { page in
+                    SettingsPageButton(page: page, isChosen: model.page == page && model.query.isEmpty, hasRing: isInList) {
+                        model.open(page)
+                    }
+                }
+            }
+        }
+        .focusable().focusEffectDisabled().focused($isInList)
+        .onKeyPress(keys: [.upArrow, .downArrow]) { press in
+            let all = SettingsPage.allCases, now = all.firstIndex(of: model.page) ?? 0
+            let next = now + (press.key == .downArrow ? 1 : -1)
+            if all.indices.contains(next) { model.open(all[next]) }
+            return .handled
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Parts of Settings")
+    }
+}
+
+private struct SettingsPageButton: View {
+    let page: SettingsPage
+    let isChosen: Bool
+    /// The arrow keys are in the list.
+    let hasRing: Bool
+    let action: () -> Void
+    @State private var isHovering = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: page.symbol).font(.system(size: 13)).frame(width: 18)
+                    .foregroundStyle(isChosen ? Theme.accent : Theme.quiet)
+                Text(page.title).font(.system(size: 13, weight: isChosen ? .semibold : .regular)).foregroundStyle(Theme.ink)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 9).frame(height: 32)
+            .background(shape.fill(isChosen ? Theme.selected : isHovering ? Theme.hover : .clear))
+            .overlay { if isChosen, hasRing { shape.strokeBorder(Theme.accent, lineWidth: 2) } }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovering = $0 }
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }
 
@@ -65,37 +224,49 @@ private struct GeneralSettings: View {
     let center: WindowCenter
 
     var body: some View {
+        EverydaySettings(shell: shell, center: center)
+        PageSettings(engine: shell.space.engine)
+        UpdateSettings(updates: center.updates)
+        Section { SettingRow("Setup") { Button("Show Setup Again") { shell.openSetup() } } }
+    }
+}
+
+private struct AppearanceSettings: View {
+    let shell: ShellModel
+
+    var body: some View {
         @Bindable var motion = shell.motion
         let look = shell.look
-        Section {
-            Picker("Appearance", selection: Binding(get: { look.appearance }, set: { look.set($0) })) {
-                ForEach(Appearance.allCases) { Text($0.rawValue.capitalized).tag($0) }
-            }
-        }
-        UpdateSettings(updates: center.updates)
-        PageSettings(engine: shell.space.engine)
-        EverydaySettings(shell: shell, center: center)
-        Section {
-            ForEach(ToolbarButton.allCases) { button in
-                Toggle(isOn: Binding(get: { look.toolbar.contains(button) }, set: { look.set(button, $0) })) {
-                    Label {
-                        Text(button.title)
-                    } icon: {
-                        Image(systemName: button.command.symbol).foregroundStyle(Theme.quiet).frame(width: 20)
-                    }
+        Section("Look") {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 120, maximum: 180), spacing: 14)], alignment: .leading, spacing: 14) {
+                ForEach(Appearance.allCases) { choice in
+                    LookPicture(look: choice, isChosen: look.appearance == choice) { look.set(choice) }
                 }
-                .toggleStyle(.checkbox)
             }
-        } header: {
-            Text("Toolbar buttons")
+            .padding(.vertical, 8)
+            .accessibilityElement(children: .contain).accessibilityLabel("Light or dark")
+            .setting("Automatic Light Dark")
         }
+        .settings(.appearance)
+        Section("Toolbar") {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: 8)], alignment: .leading, spacing: 8) {
+                ForEach(ToolbarButton.allCases) { button in
+                    ToolbarChoice(button: button, isOn: look.toolbar.contains(button)) { look.set(button, $0) }
+                }
+            }
+            .padding(.vertical, 8)
+            .setting(ToolbarButton.allCases.map(\.title).joined(separator: " "))
+        }
+        .settings(.toolbar)
         Section {
-            Picker("Motion", selection: $motion.choice) {
+            SettingPicker("Movement", selection: $motion.choice) {
                 ForEach(MotionSettings.Choice.allCases) { Text($0.rawValue.capitalized).tag($0) }
             }
             SwitchRow(title: "Slow motion", detail: "Plays every movement six times slower", isOn: motion.isSlow) {
                 motion.isSlow = $0
             }
+        } header: {
+            Text("Motion")
         } footer: {
             Text(
                 DisplayNeeds.shared.reducesMotion
@@ -104,21 +275,113 @@ private struct GeneralSettings: View {
             )
             .modifier(SettingsFooter())
         }
-        Section {
-            LabeledContent("Setup") { Button("Show Setup Again") { shell.openSetup() } }
-            if shell.space.engine.choices != nil, let page = URL(string: "chrome://settings") {
-                LabeledContent {
-                    Button("Open") {
-                        shell.store.open(page, from: .pointer)
-                        center.windows.last { $0.shell === shell }?.window.makeKeyAndOrderFront(nil)
-                    }
-                    .accessibilityLabel("Open Chromium’s settings")
-                } label: {
-                    Text("Chromium’s settings")
-                    Text("Languages, proxy, certificates and other rare things")
+        .settings(.motion)
+    }
+}
+
+/// The Selancar window in small, in the real colors of that look.
+private struct LookPicture: View {
+    let look: Appearance
+    let isChosen: Bool
+    let choose: () -> Void
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        Button(action: choose) {
+            VStack(alignment: .leading, spacing: 8) {
+                ZStack {
+                    if look != .dark { window.environment(\.colorScheme, .light) }
+                    if look != .light { window.environment(\.colorScheme, .dark).clipShape(Slanted(isWhole: look == .dark)) }
                 }
+                .frame(height: 84).clipShape(shape).overlay(shape.strokeBorder(Theme.hairline))
+                .padding(3)
+                .overlay {
+                    if isChosen {
+                        RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Theme.accent, lineWidth: 2)
+                    }
+                }
+                Text(look.rawValue.capitalized).font(.system(size: 13, weight: isChosen ? .semibold : .regular))
+                    .foregroundStyle(isChosen ? Theme.ink : Theme.quiet).padding(.leading, 4)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .modifier(OneOfSeveral(name: look.rawValue.capitalized, isChosen: isChosen, choose: choose))
+    }
+
+    private var window: some View {
+        HStack(spacing: 5) {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(0..<3) { row in
+                    Capsule().fill(row == 1 ? Theme.accent : Theme.quiet.opacity(0.35)).frame(height: 5)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(6).frame(width: 40).background(RoundedRectangle(cornerRadius: 5).fill(Theme.panel))
+            RoundedRectangle(cornerRadius: 5).fill(Theme.surface)
+        }
+        .padding(6).background(Theme.chrome)
+    }
+
+    /// The right part, cut at a slant, so both looks are seen at once.
+    nonisolated private struct Slanted: Shape {
+        let isWhole: Bool
+        func path(in area: CGRect) -> Path {
+            guard !isWhole else { return Path(area) }
+            return Path { path in
+                path.move(to: CGPoint(x: area.width * 0.58, y: 0))
+                path.addLine(to: CGPoint(x: area.maxX, y: 0))
+                path.addLine(to: CGPoint(x: area.maxX, y: area.maxY))
+                path.addLine(to: CGPoint(x: area.width * 0.42, y: area.maxY))
+                path.closeSubpath()
             }
         }
+    }
+}
+
+/// A picture that is a radio button for VoiceOver.
+private struct OneOfSeveral: ViewModifier {
+    let name: String
+    let isChosen: Bool
+    let choose: () -> Void
+
+    func body(content: Content) -> some View {
+        content.accessibilityRepresentation {
+            Picker(name, selection: Binding(get: { isChosen }, set: { if $0 { choose() } })) { Text(name).tag(true) }
+                .pickerStyle(.radioGroup).labelsHidden()
+        }
+    }
+}
+
+/// The button as it stands in the toolbar, with its name.
+private struct ToolbarChoice: View {
+    let button: ToolbarButton
+    let isOn: Bool
+    let set: (Bool) -> Void
+    @State private var isHovering = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        Button {
+            set(!isOn)
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: button.command.symbol).font(.system(size: 13)).frame(width: 18)
+                    .foregroundStyle(isOn ? Theme.accent : Theme.quiet)
+                Text(button.title).font(.system(size: 13, weight: isOn ? .medium : .regular)).lineLimit(1)
+                    .foregroundStyle(isOn ? Theme.ink : Theme.quiet)
+                Spacer(minLength: 0)
+                // Not only by its color.
+                Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.accent)
+                    .opacity(isOn ? 1 : 0)
+            }
+            .padding(.horizontal, 11).frame(height: 34)
+            .background(shape.fill(isOn ? Theme.selected : isHovering ? Theme.hover : Theme.field))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovering = $0 }
+        .accessibilityRepresentation { Toggle(button.title, isOn: Binding(get: { isOn }, set: set)) }
     }
 }
 
@@ -128,17 +391,18 @@ private struct TabSettings: View {
 
     var body: some View {
         Section {
-            Picker("Tabs", selection: Binding(get: { look.tabs }, set: { look.set($0) })) {
+            SettingPicker("Tabs", selection: Binding(get: { look.tabs }, set: { look.set($0) })) {
                 Text("In the sidebar").tag(TabLayout.vertical)
                 Text("On top").tag(TabLayout.horizontal)
             }
-            Picker("Size", selection: Binding(get: { look.tabSize }, set: { look.set($0) })) {
+            SettingPicker("Size", selection: Binding(get: { look.tabSize }, set: { look.set($0) })) {
                 ForEach(TabSize.allCases) { Text($0.rawValue.capitalized).tag($0) }
             }
         }
+        .settings(.tabs)
         if look.tabs == .vertical {
             Section {
-                Picker("Side", selection: Binding(get: { look.side }, set: { look.set($0) })) {
+                SettingPicker("Side", selection: Binding(get: { look.side }, set: { look.set($0) })) {
                     ForEach(SidebarSide.allCases) { Text($0.rawValue.capitalized).tag($0) }
                 }
                 SwitchRow(
@@ -149,10 +413,12 @@ private struct TabSettings: View {
             } footer: {
                 Text("Drag its edge to change the width. A double click brings back the usual one.").modifier(SettingsFooter())
             }
+            .settings(.sidebar)
         }
         Section {
-            Picker("Move unused tabs to Earlier", selection: Binding(get: { look.earlierDays }, set: { look.setEarlierDays($0) }))
-            {
+            SettingPicker(
+                "Move unused tabs to Earlier", selection: Binding(get: { look.earlierDays }, set: { look.setEarlierDays($0) })
+            ) {
                 ForEach(LookSettings.earlierChoices, id: \.self) { days in
                     Text(days == 0 ? "Never" : days == 1 ? "After 1 day" : "After \(days) days").tag(days)
                 }
@@ -174,6 +440,7 @@ private struct TabSettings: View {
             Text("Nothing is closed. Pinned tabs, groups you have open and pages that play sound stay where they are.")
                 .modifier(SettingsFooter())
         }
+        .settings(.earlier)
     }
 }
 
@@ -216,7 +483,7 @@ private struct ShortcutSettings: View {
     }
 
     private func row(_ command: BrowserCommand) -> some View {
-        LabeledContent(command.title) {
+        SettingRow(command.title) {
             HStack(spacing: 6) {
                 if look.shortcuts.isChanged(command) {
                     Button {

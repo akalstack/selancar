@@ -613,12 +613,12 @@ final class MotionBench {
             moved()
             await pause(0.8)
             for page in SettingsPage.allCases.dropFirst() where page != .ai {
-                shell.settingsPage = page
+                shell.settingsTab?.model.open(page)
                 moved()
                 await pause(0.6)
             }
-            check("settings are open", NSApp.windows.contains { $0.title == "Settings" && $0.isVisible })
-            close("Settings")
+            check("settings are open", shell.settingsTab != nil)
+            if let id = store.activeID { store.close(id, from: .keyboard) }
         }
         await scene("Library") { _ in
             for page in LibraryPage.tabs {

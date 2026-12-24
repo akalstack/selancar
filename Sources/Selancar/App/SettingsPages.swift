@@ -11,7 +11,7 @@ struct EverydaySettings: View {
 
     var body: some View {
         Section {
-            Picker("When Selancar starts", selection: $start) {
+            SettingPicker("When Selancar starts", selection: $start) {
                 Text("Open my last tabs").tag(StartChoice.lastTabs)
                 Text("Open a new tab").tag(StartChoice.newTab)
             }
@@ -19,8 +19,9 @@ struct EverydaySettings: View {
         } footer: {
             Text("Pinned tabs always come back, and after a crash everything does.").modifier(SettingsFooter())
         }
+        .settings(.start)
         Section("Downloads") {
-            LabeledContent("Save to") {
+            SettingRow("Save to") {
                 Button(FileManager.default.displayName(atPath: folder.path)) { chooseFolder() }.help(folder.path)
             }
             SwitchRow(title: "Ask where to save", detail: "Before each download", isOn: asks) {
@@ -28,10 +29,12 @@ struct EverydaySettings: View {
                 DownloadCenter.asksWhere = $0
             }
         }
+        .settings(.downloads)
         Section("Other browsers") {
-            LabeledContent("Bookmarks, history and open tabs") { Button("Import…") { shell.openImport() } }
+            SettingRow("Bookmarks, history and open tabs") { Button("Import…") { shell.openImport() } }
             FollowRow(shell: shell, follower: center.follower)
         }
+        .settings(.importing)
     }
 
     private func chooseFolder() {
@@ -66,7 +69,7 @@ private struct FollowRow: View {
                 }
             }
             if let following, sources.count > 1 {
-                Picker(
+                SettingPicker(
                     "Chrome profile",
                     selection: Binding(
                         get: { following.source.id },
@@ -103,7 +106,7 @@ struct SleepSettings: View {
 
     var body: some View {
         Section {
-            Picker("Memory saving", selection: Binding(get: { look.memorySaving }, set: { look.set($0) })) {
+            SettingPicker("Memory saving", selection: Binding(get: { look.memorySaving }, set: { look.set($0) })) {
                 ForEach(MemorySaving.allCases) { Text($0.title).tag($0) }
             }
         } footer: {
@@ -115,10 +118,11 @@ struct SleepSettings: View {
             )
             .modifier(SettingsFooter())
         }
+        .settings(.sleep)
         if look.memorySaving != .off {
             Section("Always awake") {
                 ForEach(sites.rules.awake, id: \.self) { site in
-                    LabeledContent(site) {
+                    SettingRow(site) {
                         Button("Remove") { sites.change { $0.allowSleep(site) } }.accessibilityLabel("Remove \(site)")
                     }
                 }
@@ -132,6 +136,7 @@ struct SleepSettings: View {
                     .foregroundStyle(isWrong ? Theme.warning : Theme.ink)
                 }
             }
+            .settings(.sleep)
             .onChange(of: site) { isWrong = false }
         }
     }
@@ -153,16 +158,16 @@ struct PrivacySettings: View {
     var body: some View {
         let space = shell.space
         Section {
-            Picker("Time", selection: $range) { ForEach(HistoryRange.allCases) { Text($0.title).tag($0) } }
+            SettingPicker("Time", selection: $range) { ForEach(HistoryRange.allCases) { Text($0.title).tag($0) } }
             ForEach(Space.Clearing.allCases) { kind in
                 Toggle(
                     kind.rawValue,
                     isOn: Binding(
                         get: { kinds.contains(kind) }, set: { if $0 { kinds.insert(kind) } else { kinds.remove(kind) } })
                 )
-                .toggleStyle(.checkbox)
+                .toggleStyle(.checkbox).setting(kind.rawValue)
             }
-            LabeledContent(isDone ? "Cleared" : isBusy ? "Clearing…" : "") {
+            SettingRow(isDone ? "Cleared" : isBusy ? "Clearing…" : "") {
                 Button("Clear…") { isAsking = true }.disabled(kinds.isEmpty || isBusy)
             }
             .confirmationDialog("Clear \(range.title.lowercased())?", isPresented: $isAsking) {
@@ -178,11 +183,20 @@ struct PrivacySettings: View {
         } footer: {
             Text("Bookmarks and downloaded files stay.").modifier(SettingsFooter())
         }
+        .settings(.privacy)
         .onChange(of: range) { isDone = false }
         .onChange(of: kinds) { isDone = false }
         if let playback = space.playback { PlaybackSettings(playback: playback) }
         DeviceSettings(engine: space.engine)
         SitePermissionRows(sites: space.sites)
+        // Chromium's own page has what people seldom need. Every value is there only once, so the two never disagree.
+        if space.engine.choices != nil {
+            Section {
+                SettingRow("More engine settings", "Certificates, languages, fonts and other rare things") {
+                    Button("Open") { shell.openEngineSettings() }.accessibilityLabel("Open more engine settings")
+                }
+            }
+        }
     }
 
     private func clear() {
@@ -213,15 +227,19 @@ private struct SitePermissionRows: View {
                 Text("No site has asked yet.").foregroundStyle(Theme.quiet)
             }
             ForEach(rows) { row in
-                Picker(
-                    selection: Binding(
-                        get: { Bool?.some(row.isAllowed) },
-                        set: { answer in sites.setPermission(answer, [row.kind], for: row.site) })
-                ) {
-                    Text("Allow").tag(Bool?.some(true))
-                    Text("Don’t allow").tag(Bool?.some(false))
-                    Divider()
-                    Text("Ask again").tag(Bool?.none)
+                LabeledContent {
+                    Picker(
+                        "\(row.name) \(row.kind.title)",
+                        selection: Binding(
+                            get: { Bool?.some(row.isAllowed) },
+                            set: { answer in sites.setPermission(answer, [row.kind], for: row.site) })
+                    ) {
+                        Text("Allow").tag(Bool?.some(true))
+                        Text("Don’t allow").tag(Bool?.some(false))
+                        Divider()
+                        Text("Ask again").tag(Bool?.none)
+                    }
+                    .labelsHidden().fixedSize()
                 } label: {
                     Label {
                         Text(row.name) + Text("  \(row.kind.title)").foregroundStyle(Theme.quiet)
@@ -230,6 +248,7 @@ private struct SitePermissionRows: View {
                     }
                     .help(row.site)
                 }
+                .setting("\(row.name) \(row.kind.title)")
             }
         } header: {
             Text("What sites may use")
@@ -239,6 +258,7 @@ private struct SitePermissionRows: View {
             )
             .modifier(SettingsFooter())
         }
+        .settings(.permissions)
     }
 }
 
@@ -268,12 +288,12 @@ struct ProfileSettings: View {
                 }
             }
             if center.hasSeveralProfiles {
-                Toggle(
-                    "Tint the sidebar", isOn: Binding(get: { center.look.tintsSidebar }, set: { center.look.setTintsSidebar($0) })
-                )
+                SwitchRow(title: "Tint the sidebar", detail: "In the color of its profile", isOn: center.look.tintsSidebar) {
+                    center.look.setTintsSidebar($0)
+                }
                 // Sites are added in the menu of a tab. Here they can be looked through and changed.
                 ForEach(center.profiles.sites.keys.sorted(), id: \.self) { site in
-                    Picker(
+                    SettingPicker(
                         "Always open \(site) in",
                         selection: Binding(get: { center.profiles.sites[site] }, set: { center.setHome(of: site, $0) })
                     ) {
@@ -283,7 +303,7 @@ struct ProfileSettings: View {
                     }
                 }
             }
-            LabeledContent("") {
+            SettingRow("") {
                 Button("Add Profile") { center.addProfile(center.hasSeveralProfiles ? "" : "Work") }
             }
         } footer: {
@@ -295,6 +315,7 @@ struct ProfileSettings: View {
             )
             .modifier(SettingsFooter())
         }
+        .settings(.profiles)
         .confirmationDialog(
             "Delete \(removed?.displayName ?? "")?",
             isPresented: Binding(get: { removed != nil }, set: { if !$0 { removed = nil } }),

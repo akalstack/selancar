@@ -832,6 +832,9 @@ private struct TabCell: View {
             AIItem(.chat, "tab.icon", shell.ai) {
                 ChatSymbol(isWorking: chat.isRunning, moves: shell.moves(chat.id, at: .tab))
             }
+        } else if tab.url?.isSettings == true {
+            Image(systemName: SettingsPage.general.symbol).font(.system(size: 13)).foregroundStyle(Theme.quiet)
+                .frame(width: 20, height: 20)
         } else if showsPage, let page {
             LoadingGlyph(
                 icon: shell.store.icon(of: model.id), isLoading: page.isLoading, progress: page.progress,

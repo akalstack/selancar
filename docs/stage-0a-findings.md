@@ -73,7 +73,7 @@ The last runs were made while the Mac was locked. The benchmark sends its mouse 
 - **A real Intel Mac.** Rosetta shows that the Intel build runs. It says nothing about how smooth it is on Intel hardware.
 - **The final build by hand.** An earlier build was used with a real mouse and keyboard. The final one was driven only by the benchmark.
 - **macOS 14 to 26.** Only macOS 27 was available, so the blurred look was checked by switching glass off.
-- **Settings window and full screen by eye**, VoiceOver, and more than one display.
+- **Settings (a tab since 2026-12-24) and full screen by eye**, VoiceOver, and more than one display.
 
 ## Known gaps
 

@@ -206,6 +206,12 @@ final class BrowserStore {
     @ObservationIgnored var didClose: (TabID) -> Void = { _ in }
     /// It went to another window, and is not closed.
     @ObservationIgnored var didGiveAway: (TabID) -> Void = { _ in }
+    /// The page of Settings, which is no website and needs the window it is in.
+    @ObservationIgnored var makeSettings: () -> (any PageEngine)? = { nil }
+    /// Settings came along from another window.
+    @ObservationIgnored var tookSettings: (any PageEngine) -> Void = { _ in }
+    /// The tab of the person that shows Settings.
+    var settingsTab: TabID? { tabs.tabs.first { $0.url?.isSettings == true }?.id }
     /// Anything that the next start should know.
     @ObservationIgnored var didChange: () -> Void = {}
     /// A site wants something. The window asks the person.
@@ -307,7 +313,7 @@ final class BrowserStore {
         _ url: URL, activate: Bool = true, opener: TabID? = nil, task: String? = nil, from origin: ActionOrigin,
         prepare: (TabID, any PageEngine) -> Void = { _, _ in }
     ) -> TabID {
-        let page = makePage(isProtected: space.playback?.isProtected(url) == true)
+        let page = makePage(for: url, isProtected: space.playback?.isProtected(url) == true)
         let id = add(page, url: url, opener: opener, task: task, activate: activate, from: origin)
         prepare(id, page)
         go(url, in: id)
@@ -351,7 +357,7 @@ final class BrowserStore {
         guard let model = models[id] else { return }
         if fresh { removePage(of: id) }
         if model.page == nil {
-            put(makePage(isProtected: space.playback?.isProtected(url) == true), in: model)
+            put(makePage(for: url, isProtected: space.playback?.isProtected(url) == true), in: model)
             tellEngine()
         }
         guard let page = model.page else { return }
@@ -361,8 +367,9 @@ final class BrowserStore {
 
     // MARK: Two engines
 
-    private func makePage(isProtected: Bool) -> any PageEngine {
-        isProtected ? space.playback?.engines.makeProtectedPage() ?? engine.makePage() : engine.makePage()
+    private func makePage(for url: URL, isProtected: Bool) -> any PageEngine {
+        if url.isSettings, let page = makeSettings() { return page }
+        return isProtected ? space.playback?.engines.makeProtectedPage() ?? engine.makePage() : engine.makePage()
     }
 
     private func put(_ page: any PageEngine, in model: TabModel) {
@@ -374,6 +381,7 @@ final class BrowserStore {
     /// Sends the tab to an address, in the engine this address opens in. Nothing is asked for before that is known.
     private func go(_ url: URL, in id: TabID) {
         guard let model = models[id], let page = model.page else { return }
+        if url.isSettings { return arrive(at: url, in: model, isProtected: false) }
         guard let playback = space.playback else {
             return arrive(at: url, in: model, isProtected: page.engine.playsProtected)
         }
@@ -390,8 +398,10 @@ final class BrowserStore {
 
     private func arrive(at url: URL, in model: TabModel, isProtected: Bool, keepsHistory: Bool = true) {
         model.goingTo = nil
-        if let old = model.page, space.playback != nil, old.engine.playsProtected != isProtected {
-            changeEngine(of: model, isProtected: isProtected, keepsHistory: keepsHistory)
+        if let old = model.page,
+            space.playback != nil && old.engine.playsProtected != isProtected || old.engine is SettingsTab != url.isSettings
+        {
+            changeEngine(of: model, for: url, isProtected: isProtected, keepsHistory: keepsHistory)
         }
         guard let page = model.page else { return }
         page.after = []
@@ -413,9 +423,9 @@ final class BrowserStore {
     }
 
     /// The tab, its place and its chat stay. Whoever watches over the page watches over the next one.
-    private func changeEngine(of model: TabModel, isProtected: Bool, keepsHistory: Bool) {
+    private func changeEngine(of model: TabModel, for url: URL, isProtected: Bool, keepsHistory: Bool) {
         guard let old = model.page else { return }
-        let next = makePage(isProtected: isProtected)
+        let next = makePage(for: url, isProtected: isProtected)
         (next as? any PageActions)?.guardian = (old.engine as? any PageActions)?.guardian
         put(next, in: model)
         if keepsHistory { model.page?.before = old.before + [old.leaf].compactMap(\.self) }
@@ -449,7 +459,7 @@ final class BrowserStore {
             let leaf = isBack ? page.before.last : page.after.first
         else { return }
         let here = [page.leaf].compactMap(\.self)
-        put(makePage(isProtected: leaf.isProtected), in: model)
+        put(makePage(for: leaf.url, isProtected: leaf.isProtected), in: model)
         guard let next = model.page else { return }
         next.player = leaf.player
         next.before = isBack ? page.before.dropLast() : page.before + here
@@ -599,6 +609,7 @@ final class BrowserStore {
                 old.page = nil
                 model.page?.engine.delegate = self
                 model.page?.engine.linkCatcher = linkCatcher
+                if let page = model.page?.engine, page is SettingsTab { tookSettings(page) }
                 model.page?.refresh()
                 models[id] = model
             }
@@ -787,9 +798,13 @@ final class BrowserStore {
     private func tellEngine() {
         for tab in tabs.all { mute(tab) }
         guard let window else { return }
+        // Settings is no page of the engine, so nobody there hears of it.
+        func pages(_ tabs: [BrowserTab]) -> [any PageEngine] {
+            tabs.compactMap { models[$0.id]?.page?.engine }.filter { !($0 is SettingsTab) }
+        }
+        let active = activePage?.engine
         engine.arrange(
-            tabs.all.compactMap { models[$0.id]?.page?.engine }, pinnedCount: pinnedPages,
-            active: activePage?.engine, in: window)
+            pages(tabs.all), pinnedCount: pages(tabs.pinned).count, active: active is SettingsTab ? nil : active, in: window)
     }
 
     // MARK: Sound
@@ -808,9 +823,6 @@ final class BrowserStore {
         models[id]?.isMutedByHand = isMuted
         if let tab = tabs[id] { mute(tab) }
     }
-
-    /// Pinned tabs without a page are not in the engine's list.
-    private var pinnedPages: Int { tabs.pinned.filter { models[$0.id]?.page != nil }.count }
 
     func holds(_ page: any PageEngine) -> Bool { id(of: page) != nil }
     private func id(of page: any PageEngine) -> TabID? { models.first { $0.value.page?.engine === page }?.key }
@@ -854,7 +866,8 @@ final class BrowserStore {
 
     /// Never the page in view, one AI works on, or one whose file is still coming.
     func mayRest(_ id: TabID) -> Bool {
-        guard let page = models[id]?.page, page.url != nil, page.failure == nil, models[id]?.place.view == .page else {
+        guard let page = models[id]?.page, page.url?.isSettings == false, page.failure == nil, models[id]?.place.view == .page
+        else {
             return false
         }
         let inView = tabs.split(of: tabs.activeID)?.panes ?? [tabs.activeID].compactMap { $0 }
@@ -862,7 +875,10 @@ final class BrowserStore {
         return !inView.contains(id) && !needsPage(id) && !isLoading
     }
 
-    var loaded: Set<TabID> { Set(models.filter { $0.value.page?.isAsleep == false }.keys) }
+    /// Settings needs little and never sleeps.
+    var loaded: Set<TabID> {
+        Set(models.filter { $0.value.page.map { !$0.isAsleep && $0.url?.isSettings != true } == true }.keys)
+    }
 
     func sleepUnused(_ saving: MemorySaving, _ pressure: MemoryPressure = .normal, now: Date = .now) async {
         // The engine then has its own rules and its own clock.

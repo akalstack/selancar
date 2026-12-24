@@ -275,7 +275,10 @@ struct TabIcon: View {
     let size: CGFloat
 
     var body: some View {
-        if let icon = shell.store.icon(of: id) {
+        if shell.store.tabs[id]?.url?.isSettings == true {
+            Image(systemName: SettingsPage.general.symbol).font(.system(size: size * 0.85)).foregroundStyle(Theme.quiet)
+                .frame(width: size, height: size).accessibilityHidden(true)
+        } else if let icon = shell.store.icon(of: id) {
             SitePicture(icon: icon, size: size)
                 .accessibilityHidden(true)
         } else {

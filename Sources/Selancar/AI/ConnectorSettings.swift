@@ -46,8 +46,11 @@ struct ConnectorSettings: View {
                 isAdding = false
                 if let added { looksAt = Looked(id: added) }
             }
+            .labeledContentStyle(.automatic)
         }
-        .sheet(item: $looksAt) { looked in ConnectorPage(connectors: connectors, id: looked.id) { looksAt = nil } }
+        .sheet(item: $looksAt) { looked in
+            ConnectorPage(connectors: connectors, id: looked.id) { looksAt = nil }.labeledContentStyle(.automatic)
+        }
     }
 }
 
@@ -121,13 +124,13 @@ struct AddConnector: View {
             TextField("Name", text: draft.name)
             switch draft.wrappedValue.place {
             case .program(let command, let args, _):
-                LabeledContent("Starts") {
+                SettingRow("Starts") {
                     Text(([command] + args).joined(separator: " ")).font(.system(size: 12, design: .monospaced))
                         .multilineTextAlignment(.trailing).textSelection(.enabled)
                 }
                 ForEach(draft.wrappedValue.names, id: \.self) { name in SecureField(name, text: value(name, of: draft)) }
             case .web(let address, let headers):
-                LabeledContent("Address") { Text(address).multilineTextAlignment(.trailing).textSelection(.enabled) }
+                SettingRow("Address") { Text(address).multilineTextAlignment(.trailing).textSelection(.enabled) }
                 if headers.isEmpty {
                     PromptField("Key", text: draft.key, prompt: "Only if it needs one", isSecret: true, at: .trailing)
                 } else {
@@ -278,10 +281,10 @@ struct ConnectorPage: View {
 
     private var app: some View {
         Section {
-            LabeledContent("Address to come back to") { Text(connectors.returnAddress).textSelection(.enabled) }
+            SettingRow("Address to come back to") { Text(connectors.returnAddress).textSelection(.enabled) }
             TextField("Client ID", text: $clientID)
             PromptField("Client secret", text: $secret, prompt: "Only if it gave you one", isSecret: true, at: .trailing)
-            LabeledContent("") {
+            SettingRow("") {
                 Button("Sign In…") { connectors.setApp(id, clientID: clientID, secret: secret) }.disabled(clientID.isEmpty)
             }
         } footer: {

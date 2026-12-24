@@ -99,7 +99,7 @@ struct MemorySettings: View {
                     .modifier(SettingsFooter())
             }
             .task { await memory.look() }
-            .sheet(isPresented: $isOpen) { MemoryPage(memory: memory) { isOpen = false } }
+            .sheet(isPresented: $isOpen) { MemoryPage(memory: memory) { isOpen = false }.labeledContentStyle(.automatic) }
         }
         // A private window never gets them.
         if !shell.space.isPrivate { notes }

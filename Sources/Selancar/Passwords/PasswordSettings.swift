@@ -84,16 +84,16 @@ private struct AppleConnection: View {
 
     var body: some View {
         if let pairing = apple.pairing, pairing.window == nil {
-            LabeledContent(AppleCodeField.text(pairing)) {
+            SettingRow(AppleCodeField.text(pairing)) {
                 HStack {
                     AppleCodeField(pairing: pairing) { code in Task { _ = await apple.pair(code: code) } }.frame(width: 90)
                     Button("Cancel") { apple.cancelPairing() }
                 }
             }
         } else if apple.state == .ready {
-            LabeledContent("Connected") { Text("Until you quit Selancar").foregroundStyle(Theme.quiet) }
+            SettingRow("Connected") { Text("Until you quit Selancar").foregroundStyle(Theme.quiet) }
         } else if apple.state == .locked {
-            LabeledContent("Not connected yet") {
+            SettingRow("Not connected yet") {
                 Button("Connect…") { Task { await apple.connect(in: nil) } }.accessibilityLabel("Connect Apple Passwords")
             }
         }
@@ -139,16 +139,16 @@ private struct SavedSection: View {
                     Text("\(found.count - Self.most) more. Search to find them.").foregroundStyle(Theme.quiet)
                 }
             } else {
-                LabeledContent("Look up, change and delete them") {
+                SettingRow("Look up, change and delete them") {
                     Button("Unlock…") { Task { await passwords.unlock() } }.accessibilityLabel("Unlock passwords")
                 }
             }
         }
-        .sheet(item: $edited) { LoginEditor(passwords: passwords, login: $0.login) }
+        .sheet(item: $edited) { LoginEditor(passwords: passwords, login: $0.login).labeledContentStyle(.automatic) }
         if passwords.isUnlocked, !passwords.logins.never.isEmpty {
             Section("Never saved") {
                 ForEach(passwords.logins.never, id: \.self) { site in
-                    LabeledContent(URL(string: site)?.siteName ?? site) {
+                    SettingRow(URL(string: site)?.siteName ?? site) {
                         Button("Ask Again") { passwords.askAgain(at: site) }.accessibilityLabel("Ask again at \(site)")
                     }
                     .help(site)
@@ -306,17 +306,17 @@ private struct ImportSection: View {
         Section {
             if !sources.isEmpty {
                 if sources.count > 1 {
-                    Picker("Chrome profile", selection: $source) {
+                    SettingPicker("Chrome profile", selection: $source) {
                         ForEach(sources) { Text($0.name).tag(String?.some($0.id)) }
                     }
                 }
-                LabeledContent(last.map(Self.text) ?? "From Chrome on this Mac") {
+                SettingRow(last.map(Self.text) ?? "From Chrome on this Mac") {
                     // Who did it before knows the question of macOS.
                     Button(last == nil ? "Import…" : "Import Again") { if last == nil { isExplaining = true } else { bring() } }
                         .accessibilityLabel(last == nil ? "Import passwords from Chrome" : "Import passwords from Chrome again")
                 }
             }
-            LabeledContent("From a file of Chrome, Google or another app") {
+            SettingRow("From a file of Chrome, Google or another app") {
                 Button("Choose File…") { chooseFile() }.accessibilityLabel("Choose a file with passwords")
             }
             ImportState(passwords: passwords)
@@ -375,7 +375,7 @@ struct ImportState: View {
     var body: some View {
         switch passwords.importing {
         case .idle: EmptyView()
-        case .working: LabeledContent("Importing…") { ProgressView().controlSize(.small) }
+        case .working: SettingRow("Importing…") { ProgressView().controlSize(.small) }
         case .done(let text): Text(text).foregroundStyle(Theme.quiet)
         case .problem(let text): Text(text).foregroundStyle(Theme.warning)
         }
@@ -397,7 +397,7 @@ struct ImportState: View {
             }
         }
         if passwords.conflicts.count > 1 {
-            LabeledContent("All \(passwords.conflicts.count)") {
+            SettingRow("All \(passwords.conflicts.count)") {
                 Button("Keep Mine") { Task { await passwords.settleAll(takesNew: false) } }
                     .accessibilityLabel("Keep all of mine")
                 Button("Use Imported") { Task { await passwords.settleAll(takesNew: true) } }

@@ -221,8 +221,8 @@ extension AppTests {
             #expect(steps > 3)
             let center = WindowCenter()
             for page in SettingsPage.allCases {
-                shell.settingsPage = page
-                await checkWindow("Settings \(page)", SettingsView(shell: shell, center: center).environment(shell.motion))
+                let settings = SettingsView(shell: shell, center: center, model: SettingsModel(page))
+                await checkWindow("Settings \(page)", settings.frame(width: 900, height: 700).environment(shell.motion))
             }
             for page in [LibraryPage.history, .bookmarks, .downloads] {
                 await checkWindow("library \(page)", LibraryView(shell: shell, start: page).environment(shell.motion))

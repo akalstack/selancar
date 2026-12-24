@@ -61,7 +61,7 @@ private struct Suggestions: View {
     var body: some View {
         let _ = WorkCount.built("Suggestions")
         let made = StartSuggestion.make(
-            tabs: shell.store.tabs.tabs, chats: chats.closedChats.map { ($0.id, $0.title) },
+            tabs: shell.tabsForAI, chats: chats.closedChats.map { ($0.id, $0.title) },
             samples: chats.core == nil ? DemoAssistant.suggestions : StartSuggestion.first, areDemo: chats.core == nil)
         ChipFlow(spacing: 8) {
             ForEach(made) { suggestion in
