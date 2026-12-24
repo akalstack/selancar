@@ -40,7 +40,8 @@ import Testing
             ("page", page), ("panel", panel), ("frame", frame), ("input", input), ("glass over white", bright),
             ("glass over black", dark), ("open tab", over(bright, Theme.highlight)), ("bubble", over(page, Theme.bubble)),
             ("address bar", over(frame, Theme.bar)), ("address bar, pointed at", over(frame, Theme.barHover)),
-            ("field on a panel", over(panel, Theme.field)), ("field on the input", over(input, Theme.field)),
+            ("field on a panel", over(panel, Theme.field)), ("field on a page", over(page, Theme.field)),
+            ("field on the input", over(input, Theme.field)),
             ("row pointed at", over(input, Theme.hover)), ("tab pointed at over white", over(bright, Theme.hover)),
             ("tab pointed at over black", over(dark, Theme.hover)), ("selected tab", over(bright, Theme.selected)),
             ("selected tab over black", over(dark, Theme.selected)),
@@ -91,6 +92,9 @@ import Testing
             check("quiet text", Theme.quiet, isStrong && !isSelected ? 5.5 : 4.5)
             check("accent text", Theme.accent, 4.5)
             check("a warning", Theme.warning, 4.5)
+            if ["field on a panel", "field on a page"].contains(name) {
+                for tint in CodeReader.Tint.allCases { check("\(tint) in code", Theme.code(tint), 4.5) }
+            }
             if hasSwitches {
                 check("a switch that is on", Theme.switchOn, 3)
                 check("a switch that is off", Theme.switchOff, 3)

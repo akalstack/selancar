@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Code in answers has colors**, the name of its language and a button to copy it. Long lines move sideways or can be wrapped, and code of more than 25 lines is folded with Show all. Changes show what was added and removed with a sign as well as a color
 - **Write while AI works.** Return sends now, and AI reads it at its next step. Command-Return sends when AI is done. Such messages stand in a small list above the input, where they can be changed, moved, deleted or sent now, also with the keyboard. Each keeps its AI, files and tabs, and what AI may do. After Stop, an error, a plan limit or a restart nothing goes out by itself
 - **Stop and Send are both there** when something is typed while AI works. Holding Send offers both ways. Settings > AI > Writing has what Return does, and "Return makes a new line"
 - The arrow up in an empty input brings back the last message

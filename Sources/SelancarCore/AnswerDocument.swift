@@ -23,22 +23,45 @@ public struct AnswerDocument: Equatable, Sendable {
             case heading(Int)
             case item(marker: String, level: Int)
             case quote
-            /// One line of code.
-            case code
+            case code(Code)
             case row(cells: [[Run]], isHeader: Bool, table: Int)
         }
 
         public var kind: Kind
         public var runs: [Run]
-        public var text: String { runs.map(\.text).joined() }
+        public var text: String {
+            if case .code(let code) = kind { return code.lines.joined(separator: "\n") }
+            return runs.map(\.text).joined()
+        }
     }
+
+    /// What stands between two fences. It grows line by line, and what it has does not change.
+    public struct Code: Equatable, Sendable {
+        /// Which one of the answer it is, from 0.
+        public var id: Int
+        /// As AI wrote it, in small letters. Empty when it said none.
+        public var language: String
+        public var lines: [String] = []
+        /// Nothing comes any more.
+        public var isClosed = false
+
+        public init(id: Int, language: String, lines: [String] = [], isClosed: Bool = false) {
+            (self.id, self.language, self.lines, self.isClosed) = (id, language, lines, isClosed)
+        }
+    }
+
+    /// How a line of code was begun, so only the same fence ends it.
+    private struct Fence: Equatable { var mark: Character, count: Int, indent: Int }
 
     public private(set) var blocks: [Block] = []
     /// How many blocks came from complete lines. They do not change any more.
     private var finished = 0
     private var source = ""
     private var usedBytes = 0
-    private var isInCode = false
+    private var fence: Fence?
+    private var codes = 0
+    /// The code before a last line that may still change was added to it.
+    private var kept: Block?
     private var tables = 0
 
     public init(_ text: String = "", isComplete: Bool = true) { update(to: text, isComplete: isComplete) }
@@ -47,6 +70,8 @@ public struct AnswerDocument: Equatable, Sendable {
     public mutating func update(to text: String, isComplete: Bool) {
         if !text.utf8.starts(with: source.utf8.prefix(usedBytes)) { self = AnswerDocument() }
         blocks.removeLast(blocks.count - finished)
+        if let kept { blocks[finished - 1] = kept }
+        kept = nil
         let bytes = text.utf8
         var rest = text[bytes.index(bytes.startIndex, offsetBy: usedBytes)...]
         while let end = rest.firstIndex(where: \.isNewline) {
@@ -56,24 +81,35 @@ public struct AnswerDocument: Equatable, Sendable {
         usedBytes = bytes.distance(from: bytes.startIndex, to: rest.startIndex)
         finished = blocks.count
         source = text
-        if !rest.isEmpty {
-            let state = (isInCode, tables)
-            add(line: rest, isWhole: isComplete)
-            (isInCode, tables) = state
-        }
+        guard isComplete || !rest.isEmpty else { return }
+        let state = (fence, tables, codes)
+        if case .code? = blocks.last?.kind { kept = blocks.last }
+        if !rest.isEmpty { add(line: rest, isWhole: isComplete) }
+        if isComplete, fence != nil { closeCode() }
+        (fence, tables, codes) = state
     }
 
     private mutating func add(line: Substring, isWhole: Bool) {
         let indent = line.prefix { $0 == " " || $0 == "\t" }.count
         let text = line.dropFirst(indent)
-        if text.hasPrefix("```") {
-            if isWhole { isInCode.toggle() }
-            return
-        }
-        if isInCode {
+        if let fence {
             // Code and tables come line by line.
-            if isWhole { blocks.append(Block(kind: .code, runs: [Run(text: String(line), style: .code)])) }
-            return
+            guard isWhole else { return }
+            let marks = text.prefix { $0 == fence.mark }.count
+            if marks >= fence.count, text.dropFirst(marks).allSatisfy(\.isWhitespace) { return closeCode() }
+            return addCode(line.dropFirst(min(indent, fence.indent)))
+        }
+        if let first = text.first, first == "`" || first == "~" {
+            let marks = text.prefix { $0 == first }.count
+            let info = text.dropFirst(marks)
+            if marks >= 3, !info.contains("`") {
+                guard isWhole else { return }
+                fence = Fence(mark: first, count: marks, indent: indent)
+                let language = info.split(whereSeparator: { $0.isWhitespace || "{},".contains($0) }).first ?? ""
+                blocks.append(Block(kind: .code(Code(id: codes, language: language.lowercased())), runs: []))
+                codes += 1
+                return
+            }
         }
         if text.isEmpty { return }
         if text.hasPrefix("|") {
@@ -97,6 +133,21 @@ public struct AnswerDocument: Equatable, Sendable {
             let runs = Self.runs(in: text, isWhole: isWhole)
             if !runs.isEmpty { blocks.append(Block(kind: .paragraph, runs: runs)) }
         }
+    }
+
+    private mutating func addCode(_ line: Substring) {
+        guard case .code(var code)? = blocks.last?.kind else { return }
+        // Out of the block first, so its lines are not copied for each new one.
+        blocks[blocks.count - 1].kind = .paragraph
+        code.lines.append(String(line))
+        blocks[blocks.count - 1].kind = .code(code)
+    }
+
+    private mutating func closeCode() {
+        fence = nil
+        guard case .code(var code)? = blocks.last?.kind else { return }
+        code.isClosed = true
+        blocks[blocks.count - 1].kind = .code(code)
     }
 
     private mutating func addRow(_ text: Substring) {
@@ -132,7 +183,7 @@ public struct AnswerDocument: Equatable, Sendable {
     }
 
     private static func couldBecomeMarker(_ text: Substring) -> Bool {
-        if text.allSatisfy({ "#`-*+>".contains($0) }) { return true }
+        if text.allSatisfy({ "#`~-*+>".contains($0) }) { return true }
         let digits = text.prefix { $0.isASCII && $0.isNumber }
         return digits.count == text.count || (digits.count < 4 && !digits.isEmpty && text.dropFirst(digits.count) == ".")
     }

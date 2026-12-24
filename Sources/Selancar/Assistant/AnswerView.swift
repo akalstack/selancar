@@ -10,6 +10,8 @@ struct AnswerView: NSViewRepresentable {
     let background: Color
     /// Where the lines are, for the scroll position.
     var register: (AnswerTextView) -> Void = { _ in }
+    /// What is open in this answer, and what the answer is called there.
+    var folds: (Folds, String)?
     let open: (URL) -> Void
     @Environment(MotionSettings.self) private var motion
 
@@ -21,6 +23,8 @@ struct AnswerView: NSViewRepresentable {
 
     func updateNSView(_ view: AnswerTextView, context: Context) {
         view.open = open
+        if let folds { (view.folds, view.name) = folds }
+        view.motion = motion
         view.paper = background
         view.show(text, isComplete: !isGrowing)
         // What was there when somebody began to look is simply there. So is everything while nobody does.
@@ -38,13 +42,18 @@ struct AnswerView: NSViewRepresentable {
 final class AnswerTextView: NSTextView, NSTextViewDelegate {
     var open: (URL) -> Void = { _ in }
     var paper = Theme.surface
+    /// Which boxes are open or wrap their lines. The chat keeps it, because only what is in view is built.
+    var folds = Folds()
+    var name = ""
+    var motion: MotionSettings?
     var fades = false
     private var document = AnswerDocument()
     /// Where each block begins in the text.
     private var starts: [Int] = []
     private var tables: [Int: NSTextTable] = [:]
     private var rowCounts: [Int: Int] = [:]
-    private var codeBox: NSTextBlock?
+    /// What stands between the words and is drawn by itself, by the number of its block of code.
+    private(set) var boxes: [Int: AnswerBox] = [:]
     private var quoteBox: NSTextBlock?
     /// How high the text is at every width somebody asked about.
     private var heights: [CGFloat: CGFloat] = [:]
@@ -80,12 +89,26 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
             return
         }
         var same = 0
-        while same < min(old.count, new.count), old[same] == new[same] { same += 1 }
+        while same < min(old.count, new.count) {
+            if old[same] == new[same] {
+                same += 1
+            } else if case .code(let before) = old[same].kind, case .code(let code) = new[same].kind, before.id == code.id,
+                let box = boxes[code.id], box.takes(code)
+            {
+                // It keeps its place and only gets more.
+                box.show(code)
+                changed(box, at: starts[same])
+                same += 1
+            } else {
+                break
+            }
+        }
+        for case .code(let code) in old[same...].map(\.kind) { boxes.removeValue(forKey: code.id)?.removeFromSuperview() }
 
         // Only what follows the last unchanged block is written again, and of that only what differs.
         let start = same == old.count ? storage.length : starts[same]
         starts.removeLast(starts.count - same)
-        if same == 0 { (tables, rowCounts, codeBox) = ([:], [:], nil) }
+        if same == 0 { (tables, rowCounts) = ([:], [:]) }
         let tail = NSMutableAttributedString()
         for index in same..<new.count {
             starts.append(start + tail.length)
@@ -95,7 +118,7 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         let after = tail.string as NSString
         var common = 0
         while common < min(after.length, storage.length - start),
-            before.character(at: start + common) == after.character(at: common)
+            before.character(at: start + common) == after.character(at: common), after.character(at: common) != Self.boxSign
         {
             common += 1
         }
@@ -106,7 +129,7 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         invalidateIntrinsicContentSize()
         // The lines are known once there is a width.
         let part = NSRange(location: start + common, length: tail.length - common)
-        arrived = arrived.map { NSUnionRange($0, part) } ?? part
+        if part.length > 0 { arrived = arrived.map { NSUnionRange($0, part) } ?? part }
         self.isComplete = isComplete
         endsLine = isComplete || text.last?.isNewline == true || document.blocks.last?.isWhole == true
     }
@@ -119,14 +142,14 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         if frame.width == 0, textContainer.size.width != width { wrap(to: width) }
         let isShown = textContainer.size.width == width
         if let known = heights[width] {
-            if isShown { appear() }
+            if isShown { settle() }
             return known
         }
         let height = isShown ? Self.height(of: layoutManager, in: textContainer) : Self.ruler.height(of: storage, for: width)
         // While somebody drags an edge, every width is a new one.
         if heights.count > 24 { heights = [:] }
         heights[width] = height
-        if isShown { appear() }
+        if isShown { settle() }
         return height
     }
 
@@ -171,6 +194,99 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
 
     private static let ruler = Ruler()
 
+    // MARK: Boxes
+
+    private static let boxSign = UInt16(NSTextAttachment.character)
+
+    private func box(for code: AnswerDocument.Code) -> AnswerBox {
+        if let box = boxes[code.id] { return box }
+        let name = "\(name).\(code.id)"
+        let box = CodeBox(
+            motion: motion ?? MotionSettings(), isOpen: folds.isOpen("code \(name)"), wraps: folds.isOpen("wrap \(name)"))
+        box.keep = { [weak self] kind in self?.folds.toggle("\(kind) \(name)") }
+        box.show(code)
+        box.resized = { [weak self, weak box] in
+            guard let self, let box, let place = place(of: box) else { return }
+            changed(box, at: place)
+        }
+        boxes[code.id] = box
+        addSubview(box)
+        return box
+    }
+
+    private func place(of box: AnswerBox) -> Int? {
+        guard let id = boxes.first(where: { $0.value === box })?.key else { return nil }
+        let index = document.blocks.firstIndex { if case .code(let code) = $0.kind { code.id == id } else { false } }
+        return index.flatMap { starts.indices.contains($0) ? starts[$0] : nil }
+    }
+
+    /// Its room is laid out anew.
+    private func changed(_ box: AnswerBox, at character: Int) {
+        layoutManager?.invalidateLayout(
+            forCharacterRange: NSRange(location: character, length: 1), actualCharacterRange: nil)
+        heights = [:]
+        invalidateIntrinsicContentSize()
+        needsDisplay = true
+    }
+
+    /// The lines have their places in the width that is shown.
+    private func settle() {
+        guard let layoutManager, let textContainer else { return }
+        for (index, block) in document.blocks.enumerated() {
+            guard case .code(let code) = block.kind, let box = boxes[code.id], index < starts.count else { continue }
+            let glyph = layoutManager.glyphIndexForCharacter(at: starts[index])
+            guard glyph < layoutManager.numberOfGlyphs else { continue }
+            let line = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+            let width = textContainer.size.width, height = box.height(for: width)
+            let place = CGRect(
+                x: 0, y: line.minY + layoutManager.location(forGlyphAt: glyph).y - height, width: width, height: height)
+            if box.frame != place { box.frame = place }
+        }
+        appear()
+    }
+
+    /// The box under the pointer has its own pointer, not the one for text.
+    private func isOverBox(_ event: NSEvent) -> Bool {
+        let point = convert(event.locationInWindow, from: nil)
+        return boxes.values.contains { $0.frame.contains(point) }
+    }
+
+    override func mouseMoved(with event: NSEvent) { if !isOverBox(event) { super.mouseMoved(with: event) } }
+    override func cursorUpdate(with event: NSEvent) {
+        if isOverBox(event) { NSCursor.arrow.set() } else { super.cursorUpdate(with: event) }
+    }
+
+    /// A box is copied as the text it was made from.
+    override func writeSelection(to pasteboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
+        guard let words = selectedWords else { return super.writeSelection(to: pasteboard, type: type) }
+        return type == .string && pasteboard.setString(words, forType: .string)
+    }
+
+    override var writablePasteboardTypes: [NSPasteboard.PasteboardType] {
+        selectedWords == nil ? super.writablePasteboardTypes : [.string]
+    }
+
+    /// The selected text with the text of the boxes in it. Nil when there is none among it.
+    var selectedWords: String? {
+        guard let storage = textStorage, !boxes.isEmpty else { return nil }
+        var words = "", hasBox = false
+        for range in selectedRanges.map(\.rangeValue) {
+            storage.enumerateAttribute(.attachment, in: range) { value, part, _ in
+                if let box = (value as? BoxRoom)?.box {
+                    words += box.words
+                    hasBox = true
+                } else {
+                    words += (storage.string as NSString).substring(with: part)
+                }
+            }
+        }
+        return hasBox ? words : nil
+    }
+
+    override func accessibilityChildren() -> [Any]? {
+        (super.accessibilityChildren() ?? []) + boxes.sorted { $0.key < $1.key }.map(\.value)
+    }
+
     // MARK: Lines, for whoever keeps them in place
 
     /// The first character of the line at a height.
@@ -208,23 +324,40 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         var due: Double
     }
 
-    /// Rows and lines of code come as a whole. Every other text is shown in the lines it was wrapped to.
+    /// Between the keys of two characters there is room for the lines of a box.
+    private static let linesInBox = 100_000
+
+    /// Rows and what is new in a box come as a whole. Every other text is shown in the lines it was wrapped to.
     private func appear() {
-        guard let range = arrived, let layoutManager, let textContainer else { return }
+        guard let layoutManager, let textContainer else { return }
+        let new = boxes.mapValues { $0.takeNew() }.filter { !$0.value.isEmpty }
+        guard arrived != nil || !new.isEmpty else { return }
+        let range = arrived ?? NSRange()
         arrived = nil
-        guard fades, range.length > 0, window?.occlusionState.contains(.visible) == true else { return appearNow() }
+        guard fades, window?.occlusionState.contains(.visible) == true else { return appearNow() }
         let width = textContainer.size.width
         var lines: [(line: Int, rect: CGRect)] = []
         for (index, start) in starts.enumerated() {
             let end = index + 1 < starts.count ? starts[index + 1] : textStorage?.length ?? start
+            guard index < document.blocks.count else { continue }
+            if case .code(let code) = document.blocks[index].kind {
+                guard let box = boxes[code.id] else { continue }
+                for (line, rect) in new[code.id] ?? [] {
+                    lines.append(
+                        (
+                            start * Self.linesInBox + min(line, Self.linesInBox - 1),
+                            rect.offsetBy(dx: box.frame.minX, dy: box.frame.minY)
+                        ))
+                }
+                continue
+            }
             let part = NSIntersectionRange(range, NSRange(location: start, length: end - start))
-            guard part.length > 0, index < document.blocks.count else { continue }
+            guard part.length > 0 else { continue }
             let glyphs = layoutManager.glyphRange(forCharacterRange: part, actualCharacterRange: nil)
-            let kind = document.blocks[index]
-            if kind.isWhole {
+            if document.blocks[index].isRow {
                 // It appears with its background.
                 let box = layoutManager.boundingRect(forGlyphRange: glyphs, in: textContainer)
-                lines.append((start, CGRect(x: 0, y: box.minY - 8, width: width, height: box.height + 16)))
+                lines.append((start * Self.linesInBox, CGRect(x: 0, y: box.minY - 8, width: width, height: box.height + 16)))
                 continue
             }
             layoutManager.enumerateLineFragments(forGlyphRange: glyphs) { rect, _, _, line, _ in
@@ -234,7 +367,7 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
                 let isWhole = new.location == line.location
                 lines.append(
                     (
-                        layoutManager.characterIndexForGlyph(at: line.location),
+                        layoutManager.characterIndexForGlyph(at: line.location) * Self.linesInBox,
                         CGRect(
                             x: isWhole ? 0 : words.minX, y: rect.minY, width: isWhole ? width : words.width + 2,
                             height: rect.height)
@@ -322,7 +455,7 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         var color = Theme.ink
         var lead = ""
         switch block.kind {
-        case .paragraph: codeBox = nil
+        case .paragraph: break
         case .heading(let level):
             size = [18, 16, 15, 14][level - 1]
             weight = .semibold
@@ -341,16 +474,18 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
             style.textBlocks = [box]
             style.paragraphSpacingBefore = previous?.kind == .quote ? 6 : 0
             color = Theme.quiet
-        case .code:
-            if previous?.kind != .code { codeBox = nil }
-            let box = codeBox ?? Self.codeBox()
-            codeBox = box
-            style.textBlocks = [box]
-            style.paragraphSpacingBefore = 0
-            style.lineSpacing = 2
+        case .code(let code):
+            style.lineSpacing = 0
+            style.paragraphSpacingBefore = isFirst ? 0 : 10
+            style.paragraphSpacing = 4
+            let text = NSMutableAttributedString(attachment: BoxRoom.room(for: box(for: code)))
+            text.append(NSAttributedString(string: "\n"))
+            text.addAttributes(
+                [.paragraphStyle: style, .font: NSFont.systemFont(ofSize: 1)], range: NSRange(location: 0, length: text.length))
+            return text
         case .row(let cells, let isHeader, let table): return row(cells, isHeader: isHeader, table: table)
         }
-        Self.fix(style, size: block.kind == .code ? size - 1.5 : size)
+        Self.fix(style, size: size)
         let text = NSMutableAttributedString()
         if !lead.isEmpty {
             text.append(
@@ -404,31 +539,6 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         return box
     }
 
-    private static func codeBox() -> NSTextBlock {
-        let box = CodeBox()
-        box.setContentWidth(100, type: .percentageValueType)
-        for edge in [NSRectEdge.minX, .maxX] { box.setWidth(12, type: .absoluteValueType, for: .padding, edge: edge) }
-        box.setWidth(8, type: .absoluteValueType, for: .padding, edge: .minY)
-        box.setWidth(12, type: .absoluteValueType, for: .padding, edge: .maxY)
-        box.setWidth(8, type: .absoluteValueType, for: .margin, edge: .minY)
-        box.setWidth(4, type: .absoluteValueType, for: .margin, edge: .maxY)
-        return box
-    }
-
-    /// The lines of code share one soft box with round corners.
-    private nonisolated final class CodeBox: NSTextBlock {
-        override func drawBackground(
-            withFrame frame: NSRect, in view: NSView?, characterRange: NSRange, layoutManager: NSLayoutManager
-        ) {
-            // Text is only drawn on the main thread.
-            MainActor.assumeIsolated { NSColor(Theme.field) }.setFill()
-            var box = frame
-            box.origin.y += 8
-            box.size.height -= 12
-            NSBezierPath(roundedRect: box, xRadius: 8, yRadius: 8).fill()
-        }
-    }
-
     /// Columns share the width evenly from the first row on, so later rows do not move them.
     private func row(_ cells: [[AnswerDocument.Run]], isHeader: Bool, table id: Int) -> NSAttributedString {
         let table =
@@ -473,5 +583,6 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
 extension AnswerDocument.Block {
     fileprivate var isRow: Bool { if case .row = kind { true } else { false } }
     /// It arrives in one piece.
-    fileprivate var isWhole: Bool { kind == .code || isRow }
+    fileprivate var isWhole: Bool { isCode || isRow }
+    private var isCode: Bool { if case .code = kind { true } else { false } }
 }

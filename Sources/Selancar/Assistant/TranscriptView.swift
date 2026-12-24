@@ -225,7 +225,7 @@ private struct EntryView: View, Equatable {
         case .answer(let text):
             AnswerView(
                 text: text, isGrowing: isGrowing, background: shell.view == .page ? Theme.panel : Theme.surface,
-                register: { reading.texts[entry.id] = Reading.Weak(view: $0) },
+                register: { reading.texts[entry.id] = Reading.Weak(view: $0) }, folds: (chat.folds, "\(entry.id)"),
                 open: { shell.openFromChat($0) })
         case .request(let request):
             RequestCard(

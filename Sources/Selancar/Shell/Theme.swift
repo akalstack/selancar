@@ -66,6 +66,18 @@ enum Theme {
     /// How much of the ink a word gets that steps back a little. With Increase Contrast nothing steps back.
     static func presence(_ opacity: Double) -> Double { DisplayNeeds.shared.increasesContrast ? 1 : opacity }
 
+    /// Code is mostly ink. Few colors, each dark or light enough for text on the box it stands in.
+    static func code(_ tint: CodeReader.Tint) -> Color {
+        switch tint {
+        case .keyword: accent
+        case .text, .added: dynamic(light: 0x2A6632, dark: 0x8CCB94, strong: (0x1D4B24, 0xB4E4BA))
+        case .number: dynamic(light: 0x8A4310, dark: 0xE8AD7C, strong: (0x66300A, 0xFFD0AC))
+        case .name: dynamic(light: 0x0D615C, dark: 0x79CEC6, strong: (0x084743, 0xA9E8E2))
+        case .comment: quiet
+        case .removed: warning
+        }
+    }
+
     static func group(_ color: TabGroup.Color) -> Color {
         switch color {
         case .blue: dynamic(light: 0x2F6FD6, dark: 0x78B4FF, strong: (0x1F55AD, 0x78B4FF))
