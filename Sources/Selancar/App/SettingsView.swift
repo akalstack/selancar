@@ -106,6 +106,18 @@ private struct GeneralSettings: View {
         }
         Section {
             LabeledContent("Setup") { Button("Show Setup Again") { shell.openSetup() } }
+            if shell.space.engine.choices != nil, let page = URL(string: "chrome://settings") {
+                LabeledContent {
+                    Button("Open") {
+                        shell.store.open(page, from: .pointer)
+                        center.windows.last { $0.shell === shell }?.window.makeKeyAndOrderFront(nil)
+                    }
+                    .accessibilityLabel("Open Chromium’s settings")
+                } label: {
+                    Text("Chromium’s settings")
+                    Text("Languages, proxy, certificates and other rare things")
+                }
+            }
         }
     }
 }

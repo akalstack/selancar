@@ -234,8 +234,10 @@ private struct SitePermissionRows: View {
         } header: {
             Text("What sites may use")
         } footer: {
-            Text("A site asks before it uses your camera, microphone or location. Notifications come later.")
-                .modifier(SettingsFooter())
+            Text(
+                "A site asks before it uses your camera, microphone or location, sends notifications, or needs something else of your Mac."
+            )
+            .modifier(SettingsFooter())
         }
     }
 }

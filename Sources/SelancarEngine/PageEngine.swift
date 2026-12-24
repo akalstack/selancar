@@ -50,7 +50,7 @@ public struct PageActivity: Equatable, Sendable {
 }
 
 /// What a page may ask the person for.
-public enum PagePermission: String, Sendable {
+public enum PagePermission: String, CaseIterable, Sendable {
     case camera, cameraMovement, microphone, location, notifications
     // Only Chromium asks for these.
     case clipboard, downloads, localNetwork, thisMac, screens, music, fonts, presence, pointer, keyboard, embedded
