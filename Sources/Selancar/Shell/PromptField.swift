@@ -38,6 +38,8 @@ struct PromptField: View {
                 TextField(title, text: $text, prompt: Text(verbatim: ""))
             }
         }
+        // A plain field outside a form drops its title when the label is hidden.
+        .accessibilityLabel(title)
         .overlay(alignment: alignment) {
             if text.isEmpty {
                 Text(prompt).foregroundStyle(Theme.quiet).lineLimit(1).padding(.horizontal, inset)
