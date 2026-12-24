@@ -18,6 +18,10 @@ nonisolated struct ThemeColor: ShapeStyle, View, Hashable, Sendable {
         case openTab(Tone)
         case pointedTab(Tone)
         case any(Shade)
+        /// On the dark side a little of the ink lies on it, because no shadow can be seen there: what is nearer is lighter.
+        case lifted(Palette.Role, Double)
+        /// Behind what is chosen. Light it is paper, dark it is a lighter ground without a color of its own.
+        case raised
     }
 
     private let source: Source
@@ -47,6 +51,8 @@ nonisolated struct ThemeColor: ShapeStyle, View, Hashable, Sendable {
         case .role(let role): shade = palette[role][side]
         case .fixed(let tone): shade = tone[palette.isOnPicture ? Side(isDark: side.isDark, isStrong: true) : side]
         case .any(let one): shade = one
+        case .lifted(let role, let share): shade = palette[role][side].lifted(share, palette, side)
+        case .raised: shade = side.isDark ? palette[.panel][side].lifted(0.13, palette, side) : palette[.highlight][side]
         case .glow(let tone):
             // On the dark side it is a deeper color, so it shows without making the ground lighter than text can bear.
             shade = side.isDark ? tone[side].blended(0.4, with: .black).opacity(0.4) : tone[side].opacity(0.17)
@@ -178,5 +184,16 @@ private struct ThemeShadow: ViewModifier {
 
     func body(content: Content) -> some View {
         content.shadow(color: color.color(palette), radius: radius, x: offset.width, y: offset.height)
+    }
+}
+
+extension Shade {
+    fileprivate nonisolated func lifted(_ share: Double, _ palette: Palette, _ side: Side) -> Shade {
+        guard side.isDark else { return self }
+        var ink = palette[.ink][side]
+        ink.alpha = 1
+        var lifted = blended(share, with: ink)
+        lifted.alpha = alpha
+        return lifted
     }
 }

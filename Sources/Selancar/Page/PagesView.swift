@@ -9,7 +9,7 @@ final class PagesView: NSView {
     /// Made when they are needed, and used again for other tabs.
     private var hosts: [PageHostView]
     private(set) var dividers: [DividerView] = []
-    private let landing = SurfaceView(fill: Theme.accent.opacity(0.16), radius: Theme.pageRadius)
+    private let landing = SurfaceView(fill: Theme.accent.opacity(0.16), radius: Theme.buttonRadius)
     /// The pages as they are shown now, also while something is held over them.
     private(set) var split: SplitLayout?
     private(set) var area: CGRect = .zero
@@ -72,6 +72,9 @@ final class PagesView: NSView {
     /// - Parameter preview: How it would be after letting go.
     func arrange(_ layout: ShellLayout, preview: SplitPreview? = nil, _ movement: PageHostView.Movement) {
         let store = shell.store
+        var layout = layout
+        // Already before letting go the pages show the place they will have.
+        if preview != nil { layout.hasCards = true }
         if movement.spring == nil { layer?.zPosition = 0 }
         area = layout.page
         let wasHeld = isPreviewed
@@ -87,6 +90,9 @@ final class PagesView: NSView {
             host.arrange(
                 tab: id, page: isPictured ? nil : shell.tab?.page, frame: area, rest: layout.pageRest,
                 offset: layout.view == .chat ? -layout.pageRest.width : 0, isHidden: layout.view == .start, movement)
+            host.setPlace(
+                layout.tabs == .horizontal ? .alone : layout.hasCards && layout.view == .page ? .card : .sheet,
+                with: movement.spring)
             host.setPart(ofSplit: false, isActive: false, isMoving: movement.spring != nil)
             host.isHeld = false
             for other in hosts where other !== host && (other !== below || movement.spring == nil) { leave(other, movement) }
@@ -94,6 +100,7 @@ final class PagesView: NSView {
         }
 
         let frames = split.frames(in: area)
+        let place: PageHostView.Place = layout.tabs == .vertical ? .card : .alone
         let shown = split.panes.filter { store.models[$0] != nil && preview?.held.contains($0) != true }
         // Pages that are here already keep their place in the window, the others take what is free.
         // A held page only turns invisible: its handle still has the mouse, and a hidden view would lose it.
@@ -108,6 +115,7 @@ final class PagesView: NSView {
             var movement = movement
             if !wasHere, case .spring = movement { movement = .none }
             host.arrange(tab: id, page: store.models[id]?.page, frame: frame, rest: frame.size, isHidden: false, movement)
+            host.setPlace(place, with: movement.spring)
             host.setPart(
                 ofSplit: true, isActive: id == store.activeID, isHeld: preview != nil, isMoving: movement.spring != nil)
             guard !wasHere, self.isShown else { continue }

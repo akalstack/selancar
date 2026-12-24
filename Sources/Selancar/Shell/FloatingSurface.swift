@@ -10,12 +10,14 @@ enum SurfaceMaterial {
     case solid
 }
 
-/// The sidebar itself, without anything in it. It looks the same beside the page and over it.
+/// The sidebar itself, without anything in it. Beside the page it is only a lighter place on the ground of the window, which
+/// shines through. Over the page it is solid enough to read on, and its shadow says that it floats.
 ///
 /// The tabs lie on it as a surface of their own. Inside the glass, macOS renders all of it again for every change,
 /// and a dragged tab followed the pointer only every 53 ms.
 struct SidebarSurface: View {
     let look: ProfileLook
+    let isBeside: () -> Bool
     @Environment(MotionSettings.self) private var motion
     @Environment(\.colorScheme) private var scheme
     @Environment(\.palette) private var palette
@@ -24,7 +26,10 @@ struct SidebarSurface: View {
     /// In the light theme a change in tone and a very soft shadow set it apart, and no line. On black a shadow cannot be
     /// seen, so there it keeps its faint edge. Increase Contrast has a clear line in both.
     private var isSoft: Bool { scheme == .light && !DisplayNeeds.shared.increasesContrast }
-    private var edge: ThemeColor { isSoft ? .clear : Theme.hairline }
+    private var edge: ThemeColor { isSoft ? .clear : isBeside() ? Theme.floatingEdge.opacity(0.6) : Theme.hairline }
+    private var cover: ThemeColor {
+        !isBeside() ? Theme.glassCover : scheme == .light ? Theme.glassCover.opacity(0.86) : Theme.chrome.opacity(0.86)
+    }
 
     private var material: SurfaceMaterial {
         if DisplayNeeds.shared.reducesTransparency || DisplayNeeds.shared.increasesContrast { return .solid }
@@ -33,15 +38,16 @@ struct SidebarSurface: View {
     }
 
     var body: some View {
-        let shape = Rounded(Theme.sidebarRadius)
-        surface(shape).background { if isSoft { SoftShadow(shape: shape) } }
+        let shape = Rounded(Theme.sheetRadius)
+        surface(shape).background { if isSoft { SoftShadow(shape: shape).opacity(isBeside() ? 0 : 1) } }
+            .animation(motion.fade, value: isBeside())
     }
 
     @ViewBuilder private func surface(_ shape: Rounded) -> some View {
         // The picture stands alone. With glass over it, neither could be seen, and both cost time.
         if look.isPictured(.sidebar) {
             shape.fill(Theme.panel)
-                .overlay { PictureBehind(look: look, place: .sidebar, radius: Theme.sidebarRadius) }
+                .overlay { PictureBehind(look: look, place: .sidebar, radius: Theme.sheetRadius) }
                 .overlay(shape.strokeBorder(edge))
         } else {
             plain(shape)
@@ -56,15 +62,15 @@ struct SidebarSurface: View {
                 if isSoft {
                     // macOS draws a grey rim around glass. It lies outside of what is shown.
                     Color.clear.glassEffect(.regular.tint(Theme.glassTint.color(palette)), in: Rectangle()).padding(-Self.rim)
-                        .overlay(shape.fill(Theme.glassCover)).clipShape(shape)
+                        .overlay(shape.fill(cover)).clipShape(shape)
                 } else {
                     Color.clear.glassEffect(.regular.tint(Theme.glassTint.color(palette)), in: shape.shape(in: style))
-                        .overlay(shape.fill(Theme.glassCover).strokeBorder(edge))
+                        .overlay(shape.fill(cover).strokeBorder(edge))
                 }
             }
         case .blurred:
             shape.fill(.regularMaterial).overlay(shape.fill(Theme.glassTint))
-                .overlay(shape.fill(Theme.glassCover).strokeBorder(edge))
+                .overlay(shape.fill(cover).strokeBorder(edge))
         case .solid:
             shape.fill(Theme.panel).strokeBorder(DisplayNeeds.shared.increasesContrast ? Theme.strongEdge : edge)
         }
@@ -108,6 +114,8 @@ struct BarSurface: View {
     let isHovering: Bool
     /// False for the list of commands. It grows out of the address, which stays below it.
     let isAddress: Bool
+    /// And not on the ground of the window, where it is with tabs on top.
+    let isOnSheet: Bool
     @Environment(MotionSettings.self) private var motion
     @Environment(\.palette) private var palette
 
@@ -115,8 +123,9 @@ struct BarSurface: View {
         ZStack {
             if isAddress {
                 // On a picture the name of the site keeps solid ground. The page below the toolbar never shines through the part that grows over it.
-                Theme.chrome.padding(.top, palette.isOnPicture ? 0 : AddressBarView.height).clipShape(shape).transition(.identity)
-                shape.fill(isHovering ? Theme.barHover : Theme.bar).animation(motion.fade, value: isHovering)
+                (isOnSheet ? Theme.surface : Theme.chrome).padding(.top, palette.isOnPicture ? 0 : AddressBarView.height)
+                    .clipShape(shape).transition(.identity)
+                shape.fill(Theme.bar(isPointedAt: isHovering, onSheet: isOnSheet)).animation(motion.fade, value: isHovering)
                     .transition(.identity)
             }
             if progress > 0 {

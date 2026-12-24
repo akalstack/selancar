@@ -37,7 +37,7 @@ final class ChatSurface: SurfaceView {
         status = host(ChatStatus(shell: shell, chats: chats), isCalm: true)
         let places = Places()
         reach = host(ReachButtons(shell: shell, chats: chats) { places.changed?($0) }, isCalm: true)
-        super.init(fill: Theme.panel, border: Theme.hairline, radius: Theme.pageRadius, clips: true)
+        super.init(fill: Theme.surface, border: Theme.sheetEdge, radius: Theme.sheetRadius, clips: true)
         for view in [paper, ground, transcript, status, reach, title, actions] { addSubview(view) }
         places.changed = { [weak self] in self?.reachable = $0 }
         reach.clickArea = { [weak self] in self?.reachable ?? .zero }
@@ -90,7 +90,10 @@ final class ChatSurface: SurfaceView {
         if isShown || layout.view == .page { isHidden = isHidden && !isShown }
 
         move(to: target, with: spring)
-        round(to: layout.view == .page ? Theme.sidebarRadius : Theme.pageRadius, with: spring)
+        // Beside a page it is a sheet of its own. Full it is the lower part of the one with the toolbar.
+        let isInSheet = layout.view != .page && layout.tabs == .vertical
+        corners = isInSheet ? .lower : .all
+        border = isInSheet ? nil : Theme.sheetEdge
         fade(to: layout.view == .start || (!slides && !isShown) ? 0 : 1, over: chatFade(layout, spring, fades))
         paper.move(to: CGRect(origin: .zero, size: CGSize(width: 4000, height: 4000)), with: nil)
         paper.fade(to: layout.view == .page ? 0 : 1, over: spring == nil ? nil : 0.25)

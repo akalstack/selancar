@@ -1,0 +1,70 @@
+# The look of Selancar
+
+The rules every view follows. The values are in the code, in one place each, and views have no numbers of their own for these things.
+
+## The idea
+
+A window is **one ground with sheets on it**. The ground belongs to the theme. The sidebar is glass on that ground, so its color shines through. The page is a solid sheet, and the toolbar is the upper part of it, because back, reload and the address belong to the page. The AI panel is a second sheet of the same kind. Nothing else has an outline.
+
+What is nearer is lighter. In the light that is a soft shadow, in the dark a little more light on the surface, because nobody sees a shadow on black. A line is the last choice, not the first.
+
+## Space
+
+4, 6, 8, 12, 16, 24, 32. Around every sheet, between two sheets, and from the edge of a sheet to the buttons in its corner it is **6** (`ShellLayout.margin`, `Corner.edge`). Between two buttons it is **4** (`Corner.gap`).
+
+The window buttons stand 26 points below the top of the window. Everything in that row has the same middle.
+
+## Corners
+
+A shape inside another one follows its corner: the outer radius less the space between them.
+
+| What | Radius | Where |
+| --- | --- | --- |
+| Sheets: sidebar, page, AI panel | 14 | `Theme.sheetRadius` |
+| In a sheet: buttons, tabs, the address, cards | 8 | `Theme.buttonRadius`, `Theme.tabRadius` |
+| Inputs and the command window | 18 | `Theme.inputRadius` |
+
+A theme can make all of them rounder or square. So a view draws `Rounded`, never a shape of SwiftUI.
+
+## Letters
+
+The system's font in 11, 12, 13, 15 and 20, always with `.words(size, weight)`, so the font of a theme reaches them. Regular for reading, medium for what is chosen, semibold for a heading. Large titles use the font of the logo with `Theme.title`.
+
+A title that is too long fades out at its end. It has no dots.
+
+## Color
+
+Every surface, line and symbol takes its color from a role in `Theme`, and never writes one. That is how a theme can color everything.
+
+| Role | For |
+| --- | --- |
+| `chrome` | The ground of the window |
+| `surface` | Every sheet |
+| `input` | What lies on a sheet and can be typed in, and what floats |
+| `highlight` | Behind the one that is chosen: white in the light, a lighter grey in the dark, never a large blue area |
+| `field`, `hover` | Quiet places to click, and the one below the pointer |
+| `accent` | The main action and what is active, in small areas only |
+| `ink`, `quiet` | Words, and words that step back |
+
+## Symbols
+
+SF Symbols at 14 points, regular, in a quieter ink. The pointer brings the full ink and a soft field of 28 by 28 points. Symbols inside a row are 12 to 13.
+
+## States
+
+| State | Look |
+| --- | --- |
+| At rest | No background |
+| Below the pointer | `hover`, and full ink |
+| Pressed | A little smaller, at once |
+| Chosen | `highlight`, and medium words |
+| Reached by keyboard | A ring in the accent color. A click never brings it |
+| Off | A quarter of the ink |
+
+## Movement
+
+The names are in `Motion.swift`, see [motion-check.md](motion-check.md). Going to another tab, chat or profile is instant. What opens, closes or makes room uses a spring. A change of color takes 0.12 s or less.
+
+## What never changes
+
+Approval cards, warnings, "Not secure", the panel of a site, questions of sites and passwords stay in the system's font on solid ground (`keepingPeopleSafe`), and no theme reaches them.

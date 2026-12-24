@@ -33,8 +33,8 @@ final class StageView: NSView, ShellStage {
     let addressHead: AddressHead
     private let extensions: NSView
     let sidePanel: ExtensionPanelView
-    /// White behind the new tab and a chat without a page.
-    private let paper = SurfaceView(fill: Theme.surface, border: Theme.hairline, radius: Theme.pageRadius)
+    /// Below the toolbar and the page. It is all there is behind a new tab and a chat without a page.
+    private let sheet = SheetView()
     private let start: NSView
     let pages: PagesView
     let ghost: GhostView
@@ -61,7 +61,7 @@ final class StageView: NSView, ShellStage {
     private(set) var picture: LivePicture?
     private(set) var panelEdge: SurfaceEdge?
     /// Under a panel that lies over the page.
-    private let panelShadow = PanelShadow(fill: Theme.panel, border: Theme.hairline, radius: Theme.sidebarRadius)
+    private let panelShadow = PanelShadow(fill: Theme.surface, border: Theme.sheetEdge, radius: Theme.sheetRadius)
     /// The page that was in view before this one.
     private var pageBefore: TabID?
 
@@ -81,7 +81,7 @@ final class StageView: NSView, ShellStage {
             .of(view, motion, shell.space.look, isCalm: isCalm, on: place)
         }
         background = host(ChromeBackground())
-        sidebar = host(SidebarSurface(look: shell.space.look))
+        sidebar = host(SidebarSurface(look: shell.space.look, isBeside: { [unowned shell] in shell.isSidebarOpen }))
         figure = host(SidebarFigure(shell: shell), isCalm: true)
         barPicture = PictureGround(shell.space.look, .bar, radius: nil)
         profileGlow = ProfileGlow(.sidebar, shell: shell)
@@ -125,9 +125,10 @@ final class StageView: NSView, ShellStage {
         // The sidebar and its tabs lie above the pages, because a hidden sidebar slides out over them.
         backstage.setAccessibilityHidden(true)
         for view in [
-            backstage, background, barPicture, barGlow, dragArea, tabBar, navigationGround, actionGround, navigation, newTab,
+            backstage, background, barPicture, barGlow, dragArea, sheet, tabBar, navigationGround, actionGround, navigation,
+            newTab,
             address,
-            addressHead, extensions, paper, pages, sidePanel,
+            addressHead, extensions, pages, sidePanel,
             panelShadow,
             backdrop, glow, start,
             input,
@@ -286,7 +287,7 @@ final class StageView: NSView, ShellStage {
         if let spring, grows, motion.effects != .reduced {
             // The page that was in view becomes the picture of it.
             picture.frame = frame
-            picture.grow(from: old.view == .page ? old.page : layout.page, radius: Theme.pageRadius, with: spring)
+            picture.grow(from: old.view == .page ? old.page : layout.page, radius: Theme.sheetRadius, with: spring)
         } else if let spring, !old.hasPanel, layout.view == .page, old.view == .page, motion.effects != .reduced {
             picture.frame = frame.offsetBy(dx: old.chat().minX - layout.assistantPanel.minX, dy: 0)
             picture.move(to: frame, with: spring)
@@ -450,8 +451,9 @@ final class StageView: NSView, ShellStage {
             button.move(to: frame, with: spring, shift: CGPoint(x: button.frame.width - frame.width, y: 0))
         }
 
-        paper.move(to: layout.card, with: spring)
-        paper.isHidden = !(layout.view == .start || (layout.view == .chat && !layout.hasPage))
+        sheet.move(to: layout.sheet, with: spring)
+        // Tabs on top have no sheet around the page, and several pages lie on the ground there.
+        sheet.isHidden = layout.tabs == .horizontal && !(layout.view == .start || (layout.view == .chat && !layout.hasPage))
         arrangeStart(from: old, with: spring)
         // From the live picture to the page itself, and back.
         let active = layout.view == .page ? shell.store.activeID : nil
@@ -748,7 +750,7 @@ final class StageView: NSView, ShellStage {
         guard motion.effects != .reduced, layout.view == .chat || layout.isAssistantOpen, let chat = shell.shownChat else {
             return
         }
-        shell.reading(of: chat).willChange(on: layout.view == .page ? Theme.panel : Theme.surface)
+        shell.reading(of: chat).willChange(on: Theme.surface)
     }
 
     func sendTyped(_ text: String) {

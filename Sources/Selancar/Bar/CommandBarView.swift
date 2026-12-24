@@ -19,8 +19,8 @@ struct CommandBarView: View {
     /// An address is typed where it was shown: same place, same size, same text.
     private var isAddress: Bool { bar.mode == .address }
     private var inputHeight: CGFloat { Self.inputHeight(bar.mode) }
-    private var radius: CGFloat { isAddress ? 10 : Theme.inputRadius }
-    private var button: CGFloat { isAddress ? 26 : 36 }
+    private var radius: CGFloat { isAddress ? AddressBarView.radius : Theme.inputRadius }
+    private var button: CGFloat { isAddress ? 24 : 36 }
     private var buttonGap: CGFloat { Corner.gap(of: button, in: inputHeight) }
 
     private static func inputHeight(_ mode: CommandBarMode) -> CGFloat {
@@ -68,7 +68,7 @@ struct CommandBarView: View {
         return MorphSurface(
             // The command window is about no address, so it does not grow out of one.
             progress: bar.progress, closed: isAddress ? layout.addressBar : open, open: open,
-            closedRadius: isAddress ? 10 : radius, openRadius: radius,
+            closedRadius: isAddress ? AddressBarView.radius : radius, openRadius: radius,
             effects: motion.effects, isOpen: bar.isOpen
         ) { progress in
             ZStack(alignment: .topLeading) {
@@ -85,7 +85,8 @@ struct CommandBarView: View {
             }
         } surface: { progress, shape in
             BarSurface(
-                shape: shape, progress: progress, isHovering: bar.isPointedAt, isAddress: isAddress)
+                shape: shape, progress: progress, isHovering: bar.isPointedAt, isAddress: isAddress,
+                isOnSheet: shell.barPlace == nil)
         }
         .animation(motion.move(.commandBarResults), value: open.height)
         // Another tab is there at once, also when it puts the bar elsewhere.

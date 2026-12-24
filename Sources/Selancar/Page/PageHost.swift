@@ -35,7 +35,7 @@ final class PageHostView: SurfaceView {
         let lying = HostView.of(PageOverlay(shell: shell, pane: pane), shell.motion, shell.space.look)
         overlay = lying
         handle = PaneHandle(shell: shell, pane: pane)
-        super.init(fill: Theme.surface, border: Theme.hairline, radius: Theme.pageRadius, clips: true)
+        super.init(fill: Theme.surface, radius: Theme.sheetRadius, clips: true)
         // Beside a list under a field, clicks are for the page.
         lying.clickArea = { [weak self, unowned shell, pane] in
             let page = pane.tab.flatMap { shell.store.models[$0]?.page }, size = self?.overlay.bounds.size ?? .zero
@@ -55,6 +55,24 @@ final class PageHostView: SurfaceView {
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
+
+    /// What the page is in the window.
+    enum Place {
+        /// The lower part of the sheet, right below the toolbar.
+        case sheet
+        /// A sheet of its own, below tabs on top.
+        case alone
+        /// One of several cards in the sheet.
+        case card
+    }
+    func setPlace(_ place: Place, with spring: LayerSpring?) {
+        guard place != self.place else { return }
+        self.place = place
+        corners = place == .sheet ? .lower : .all
+        border = place == .sheet ? nil : place == .card ? Theme.hairline : Theme.sheetEdge
+        round(to: place == .card ? Theme.buttonRadius : Theme.sheetRadius, with: spring)
+    }
+    private var place: Place?
 
     // MARK: Moving
 

@@ -196,12 +196,12 @@ struct ShellLayoutTests {
         let layout = ShellLayout(
             window: window, tabs: tabs, isSidebarOpen: true, isAssistantOpen: true, isFullScreen: isFullScreen)
         let panel = layout.assistantPanel, button = layout.assistantButton
-        #expect(button.minY - panel.minY == Corner.gap && panel.maxX - button.maxX == Corner.gap)
-        #expect(Corner.radius(in: 14) == 10)
+        #expect(button.minY - panel.minY == Corner.edge && panel.maxX - button.maxX == Corner.edge)
+        #expect(Corner.radius(in: 14) == 8)
         #expect(button.midY == layout.navigation.midY && button.midY == layout.addressBar.midY)
         // The mark macOS puts around the window buttons of a recorded window ends at 87.5.
-        let first = tabs == .vertical ? layout.sidebarButton : layout.tabArea(contentWidth: 100)
-        #expect(isFullScreen ? first.minX == ShellLayout.margin + Corner.gap : first.minX > 88)
+        let first = tabs == .vertical ? layout.sidebarButton : layout.navigation
+        #expect(isFullScreen ? first.minX == ShellLayout.margin + Corner.edge : first.minX > 88)
         var closed = layout
         closed.isAssistantOpen = false
         #expect(closed.assistantButton == button)
@@ -386,12 +386,14 @@ struct SidebarLayoutTests {
                 let ends = side == .left ? (layout.sidebar.maxX, layout.card.minX) : (layout.card.maxX, layout.sidebar.minX)
                 // A page beside the panel ends before it, so the panel is the neighbor on that side.
                 let isPanelBetween = side == .right && panel && view == .page
-                #expect(layout.sidebarEdge.midX == (isPanelBetween ? layout.sidebar.minX - 4 : (ends.0 + ends.1) / 2))
-                #expect(layout.sidebarEdge.midY == layout.card.midY)
+                #expect(
+                    layout.sidebarEdge.midX
+                        == (isPanelBetween ? layout.sidebar.minX - ShellLayout.margin / 2 : (ends.0 + ends.1) / 2))
+                #expect(layout.sidebarEdge.midY == layout.sidebar.midY)
             }
             if panel, view == .page {
                 #expect(layout.panelEdge.midX == (layout.page.maxX + layout.assistantPanel.minX) / 2)
-                #expect(layout.panelEdge.midY == layout.page.midY)
+                #expect(layout.panelEdge.midY == layout.assistantPanel.midY)
             }
         }
     }
@@ -412,7 +414,9 @@ struct SidebarLayoutTests {
             let parts = [top.navigationGroup, top.addressBar, top.actionGroup]
             for (left, right) in zip(parts, parts.dropFirst()) { #expect(left.maxX < right.minX, "\(size)") }
             #expect(top.navigationGroup.minX >= 88 && top.actionGroup.contains(top.newTabButton))
-            #expect(top.actionGroup.maxX <= (panel && hasAssistant && !top.isPanelFloating ? top.page.maxX : size.width - 8))
+            #expect(
+                top.actionGroup.maxX
+                    <= (panel && hasAssistant && !top.isPanelFloating ? top.page.maxX : size.width - ShellLayout.margin))
         }
     }
 

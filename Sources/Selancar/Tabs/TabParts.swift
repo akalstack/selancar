@@ -23,7 +23,7 @@ struct GroupHeading: View {
         let _ = WorkCount.built("GroupHeading")
         let color = Theme.group(group?.color ?? .blue)
         HStack(spacing: isRow ? 8 : 6) {
-            Rounded(3.5).fill(color).frame(width: 10, height: 10)
+            Circle().fill(color).frame(width: 9, height: 9)
                 .frame(width: isRow ? 20 : 10)
             if shell.store.renamedGroup == id {
                 NameField(name: group?.name ?? "") { shell.finishRenaming($0) }

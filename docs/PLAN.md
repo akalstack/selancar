@@ -342,9 +342,9 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 - **One bar for all tabs:** a quiet field as wide as the page, 34 points high, with the tabs in it. The open tab is raised in it: 28 points high, lighter, with a soft edge that also shows in dark. The other tabs are quieter text with a thin line between them, and a soft background under the pointer.
 - **Tabs fill the bar,** changed by the owner on 2026-12-23: they share its whole width equally and follow the window. Icon and name stand together in the middle of the tab. The close button appears at the left, and in a narrow tab it takes the place of the icon, so the name does not move.
 - **When tabs are closed one after the other with the pointer,** the others keep their width until the pointer leaves the bar, so the next close button is under it.
-- **The first row:** back, forward and reload in one round group, the address in the middle, **+** and the AI button in another round group. The bar and its open tab are fully round.
+- **The first row:** back, forward and reload, the address in the middle, **+** and the AI button. All of it stands on the ground of the window without a box around it. The open tab is a small white card.
 - **Many tabs** shrink together, down to the icon. The open tab keeps its name and its close button. When even icons do not fit, the bar scrolls with a soft edge, and the open tab always comes into view.
-- **Pinned tabs** are icons at the start. **A group** has a thin line below its tabs in its color, with its name before the first one. Folded, only the name and the number stay.
+- **Pinned tabs** are icons at the start. **A group** lies on a soft field in its color, with its name before the first one. Folded, only the name and the number stay.
 - **The AI panel** stands beside all of it at full height, as with the sidebar. The toolbar and the tabs become narrower together with the page.
 - The empty part of the bar moves the window, and a double click there does what the Mac's title bar does. With one tab the bar stays, so the page does not jump.
 
@@ -1346,9 +1346,12 @@ Decided on 2026-12-24, asked for by the owner: "customize whole browser, for exa
 **Later:** moving backgrounds, sounds, and styles for websites.
 
 ### Look: macOS glass
+The rules for space, corners, letters, colors and states are in [look.md](look.md).
+
+- **One ground, sheets on it** (redesign of 2026-12-24): the toolbar and the page are one sheet, the AI panel is another, and the sidebar is glass on the ground. Nothing else has a frame.
 - **App icon:** a layered macOS icon that uses the system's glass, and stays recognisable in default, dark, clear and tinted looks. Older macOS versions get a normal icon.
 - **In the app:** glass is for parts that float, such as the sidebar, command bar, AI panel and menus. The web page and long text stay on solid backgrounds, so they are easy to read.
-- **Sidebar:** glass both when it is fixed and when it slides out over the page. In the dark theme a near-black tint keeps it black, not grey. Tabs sit in front of the glass, never inside it, so they move smoothly. Chosen by the owner on 2026-12-22.
+- **Sidebar:** glass both when it is fixed and when it slides out over the page. Fixed, it is only a slightly lighter place on the ground and has no edge of its own. Over the page it is more solid and has a soft shadow. In the dark theme a near-black tint keeps it black, not grey. Tabs sit in front of the glass, never inside it, so they move smoothly. Chosen by the owner on 2026-12-22.
 - **Sidebar edge in the light theme:** no hard grey line. The change in tone and a very soft shadow separate it from the page. Increase Contrast brings a clear line back. Decided on 2026-12-23.
 - **Older macOS and Intel Macs:** use the standard blurred background, or a solid one in the lighter effects mode.
 - **Accessibility:** follow the Mac's Reduce Transparency and Increase Contrast settings.

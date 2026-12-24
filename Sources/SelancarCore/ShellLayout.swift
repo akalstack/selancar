@@ -12,7 +12,13 @@ public enum SidebarSide: String, CaseIterable, Sendable, Identifiable {
 
 /// Where the parts of the window rest. Pure geometry: animation happens between two of these.
 public struct ShellLayout: Equatable, Sendable {
-    public static let toolbarHeight: CGFloat = 52
+    /// From the top of the window to the page. The toolbar is the upper part of the sheet the page lies on.
+    public static let toolbarHeight: CGFloat = 46
+    /// The middle of the window buttons, as macOS places them, and of everything beside them.
+    static let rowMiddle: CGFloat = 26
+    /// Where the tabs in the sidebar begin.
+    public static let sidebarTop: CGFloat = 50
+    public static let addressHeight: CGFloat = 30
     public static let sidebarWidth: CGFloat = 240
     public static let sidebarWidths: ClosedRange<CGFloat> = 180...400
     public static let assistantWidth: CGFloat = 348
@@ -21,7 +27,8 @@ public struct ShellLayout: Equatable, Sendable {
     private static let smallestPage: CGFloat = 360
     /// Of an extension.
     public static let sidePanelWidth: CGFloat = 360
-    public static let margin: CGFloat = 8
+    /// The ground that is seen around each sheet and between two of them.
+    public static let margin: CGFloat = 6
     /// What can be seen of a toolbar button. A click counts a little around it, up to the next button.
     public static let button: CGFloat = 28
     public static let buttonReach = Corner.gap / 2
@@ -40,7 +47,7 @@ public struct ShellLayout: Equatable, Sendable {
     /// Without AI there is only one button, beside the text.
     public static let plainInputHeight: CGFloat = 56
     /// A chat's title and buttons, as high as a button with its gaps.
-    public static let chatHeader: CGFloat = button + Corner.gap * 2
+    public static let chatHeader: CGFloat = button + Corner.edge * 2
     /// The same above the full chat, which is as large as a page: its button has the wider gap to both edges.
     public static let fullChatHeader: CGFloat = button + Corner.pageGap * 2
     private static let smallestAddressBar: CGFloat = 64
@@ -79,6 +86,8 @@ public struct ShellLayout: Equatable, Sendable {
     public var extensionCount: Int
     /// An extension shows its own page beside the tab. It takes room from the page only.
     public var hasSidePanel: Bool
+    /// Several pages, or an extension's page beside the tab: smaller cards in the sheet instead of one page that fills it.
+    public var hasCards = false
     /// The letters of the profiles stand at the bottom of the sidebar.
     public var hasProfileRow: Bool
     public static let profileRowHeight: CGFloat = 40
@@ -116,12 +125,14 @@ public struct ShellLayout: Equatable, Sendable {
     }
 
     /// What tabs on top take between the toolbar, which stays where it is, and the page.
-    private var tabBarStep: CGFloat { tabs == .vertical ? 0 : HorizontalTabArrangement.height(tabSize) + 4 }
-    private var buttonTop: CGFloat { (Self.toolbarHeight - Self.button) / 2 }
+    private var tabBarStep: CGFloat { tabs == .vertical ? 0 : HorizontalTabArrangement.height(tabSize) + 8 }
+    private var buttonTop: CGFloat { Self.rowMiddle - Self.button / 2 }
+    /// Between the edge of the sheet and the buttons on it. With tabs on top they stand on the ground.
+    private var sheetEdge: CGFloat { tabs == .vertical ? Corner.edge : 0 }
     /// With tabs on top the buttons lie in round groups, which are a little larger than they are.
     private static let groupEdge = CGSize(width: 3, height: 2)
     private var beside: CGFloat { tabs == .vertical ? 8 : 8 + Self.groupEdge.width }
-    private var afterWindowButtons: CGFloat { isFullScreen ? Self.margin + Corner.gap : Self.windowButtons }
+    private var afterWindowButtons: CGFloat { isFullScreen ? Self.margin + Corner.edge : Self.windowButtons }
     private var left: CGFloat { isSidebarOpen && side == .left ? sidebarWidth : Self.margin }
     /// Something is in the panel: a chat or the list.
     public var hasPanel: Bool { isAssistantOpen || isListOpen }
@@ -167,7 +178,8 @@ public struct ShellLayout: Equatable, Sendable {
     /// The empty space between the sidebar and what is beside it, as high as that is.
     public var sidebarGap: CGRect {
         CGRect(
-            x: side == .left ? sidebar.maxX : sidebar.minX - Self.margin, y: card.minY, width: Self.margin, height: card.height)
+            x: side == .left ? sidebar.maxX : sidebar.minX - Self.margin, y: sidebar.minY, width: Self.margin,
+            height: sidebar.height)
     }
 
     /// The edge of the sidebar that changes its width: the gap, and a little of both sides so it is easy to hit.
@@ -184,7 +196,7 @@ public struct ShellLayout: Equatable, Sendable {
     public func tabArea(contentWidth: CGFloat) -> CGRect {
         switch tabs {
         case .vertical:
-            let top = Self.toolbarHeight
+            let top = Self.sidebarTop
             return CGRect(
                 x: sidebar.minX + Self.tabInset, y: top, width: sidebar.width - Self.tabInset * 2,
                 height: max(0, sidebar.maxY - top - (hasProfileRow ? Self.profileRowHeight : 0)))
@@ -205,10 +217,20 @@ public struct ShellLayout: Equatable, Sendable {
     public var tabBar: CGRect {
         let row = isPanelBeside && view == .page ? pageArea : card
         return CGRect(
-            x: row.minX, y: Self.toolbarHeight - 2, width: row.width, height: HorizontalTabArrangement.height(tabSize))
+            x: row.minX, y: Self.toolbarHeight + 2, width: row.width, height: HorizontalTabArrangement.height(tabSize))
     }
 
     // MARK: Page
+
+    /// What the toolbar and the page lie on. With tabs on top both stand on the ground, and only the page is a sheet.
+    public var sheet: CGRect {
+        guard tabs == .vertical else { return card }
+        let row = isPanelBeside && view == .page ? pageArea : card
+        return CGRect(x: row.minX, y: Self.margin, width: row.width, height: max(0, window.height - Self.margin * 2))
+    }
+
+    /// Cards leave the same space to the sheet as the sheet does to the window.
+    private var cardInset: CGFloat { hasCards && tabs == .vertical && view == .page && hasPage ? Self.margin : 0 }
 
     /// Everything below the toolbar and beside the sidebar.
     public var card: CGRect {
@@ -222,6 +244,9 @@ public struct ShellLayout: Equatable, Sendable {
 
     public var page: CGRect {
         var page = pageArea
+        page.origin.x += cardInset
+        page.size.width = max(0, page.width - cardInset * 2)
+        page.size.height = max(0, page.height - cardInset)
         if isSidePanelOpen { page.size.width = max(0, page.width - sidePanelStep) }
         return page
     }
@@ -245,8 +270,8 @@ public struct ShellLayout: Equatable, Sendable {
     /// Closed, it waits outside the window.
     public var sidePanel: CGRect {
         let width = max(0, sidePanelStep - Self.margin)
-        let x = isSidePanelOpen ? pageArea.maxX - width : window.width + Self.margin
-        return CGRect(x: x, y: card.minY, width: width, height: card.height)
+        let x = isSidePanelOpen ? pageArea.maxX - cardInset - width : window.width + Self.margin
+        return CGRect(x: x, y: card.minY, width: width, height: max(0, card.height - cardInset))
     }
 
     /// The size the page is laid out for. It is ready before the page slides in.
@@ -264,7 +289,7 @@ public struct ShellLayout: Equatable, Sendable {
     /// The buttons the person chose, such as back, forward and reload.
     public var navigation: CGRect {
         let x: CGFloat =
-            if isSidebarOpen, side == .left { left } else if tabs == .horizontal { afterWindowButtons } else {
+            if isSidebarOpen, side == .left { left + sheetEdge } else if tabs == .horizontal { afterWindowButtons } else {
                 hasSidebarButton ? sidebarButton.maxX + Corner.gap : sidebarButton.minX
             }
         let count = CGFloat(toolbarButtons)
@@ -298,7 +323,7 @@ public struct ShellLayout: Equatable, Sendable {
     }
 
     /// Of the row above the page.
-    private var edge: CGFloat { isPanelBeside ? right - assistantPanel.width - Self.margin : right }
+    private var edge: CGFloat { (isPanelBeside ? right - assistantPanel.width - Self.margin : right) - sheetEdge }
 
     /// Where the parts between the page and the buttons at the end stop.
     private var toolbarEnd: CGFloat {
@@ -334,7 +359,7 @@ public struct ShellLayout: Equatable, Sendable {
         let inTheMiddle = 2 * min(center - left, right - center)
         let width = max(Self.smallestAddressBar, min(wanted, right - left, max(Self.easyAddressBar, inTheMiddle)))
         let x = min(max(center - width / 2, left), max(left, right - width))
-        return CGRect(x: x, y: (Self.toolbarHeight - 34) / 2, width: width, height: 34)
+        return CGRect(x: x, y: Self.rowMiddle - Self.addressHeight / 2, width: width, height: Self.addressHeight)
     }
 
     /// The bar while an address is typed: in the same place, so nothing moves. Only where it is too narrow
@@ -357,7 +382,7 @@ public struct ShellLayout: Equatable, Sendable {
     }
 
     /// The icon of the site in the address bar, as large as a click needs. In the coordinates of the bar.
-    public static let siteButton = CGRect(x: 7, y: 4, width: 26, height: 26)
+    public static let siteButton = CGRect(x: 5, y: 2, width: 26, height: 26)
 
     /// The widest an input gets, in the middle of a page or of the window.
     public static let widestInput: CGFloat = 680
@@ -399,7 +424,7 @@ public struct ShellLayout: Equatable, Sendable {
 
     /// The empty space between the panel and the page, as high as the page.
     public var panelGap: CGRect {
-        CGRect(x: assistantPanel.minX - Self.margin, y: card.minY, width: Self.margin, height: card.height)
+        CGRect(x: assistantPanel.minX - Self.margin, y: assistantPanel.minY, width: Self.margin, height: assistantPanel.height)
     }
 
     /// The edge of the panel that changes its width. Not wider than the gap, or it would lie over the page's scroll bar.

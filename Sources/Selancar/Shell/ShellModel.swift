@@ -308,7 +308,7 @@ final class ShellModel {
     func forgetReading(of chat: ChatID?) { if let chat { readings[chat] = nil } else { readings = [:] } }
 
     func layout(in window: CGSize) -> ShellLayout {
-        ShellLayout(
+        var layout = ShellLayout(
             window: window, tabs: look.tabs, isSidebarOpen: isSidebarOpen, isSidebarPeeking: isPeeking, side: look.side,
             sidebarWidth: sides.sidebar, tabSize: look.tabSize, toolbarButtons: toolbarButtons.count + extraButtons,
             hasSidebarButton: look.toolbar.contains(.sidebar), isAssistantOpen: isAssistantOpen, isListOpen: isListOpen,
@@ -316,6 +316,8 @@ final class ShellModel {
             signWidth: sign.width, hasAssistant: ai.isOn(.chat), view: view, hasPage: tab?.page != nil,
             isFullScreen: isFullScreen,
             extensionCount: extensions.places, hasSidePanel: extensions.panel != nil, hasProfileRow: hasProfileRow)
+        layout.hasCards = layout.isSidePanelOpen || splitInView(in: layout.page.size) != nil
+        return layout
     }
 
     /// The buttons before the address bar. The one for the sidebar has its own place.

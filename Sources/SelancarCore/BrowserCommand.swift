@@ -115,7 +115,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
                 "Customize Theme and New Tab…", "paintpalette", nil,
                 "color background picture wallpaper look appearance dark light graphite teal forest sand copper rose violet"
             )
-        case .standardLook: ("Standard Look", "arrow.uturn.backward", nil, "theme original reset normal colors font icons")
+        case .standardLook: ("Standard Look", "arrow.counterclockwise", nil, "theme original reset normal colors font icons")
         case .setup: ("Show Setup Again", "slider.horizontal.3", nil, "welcome import")
         case .toggleAssistant: ("Open or Close AI Panel", "sidebar.right", Shortcut("e"), "chat assistant")
         case .showTasks:

@@ -225,11 +225,11 @@ struct TabArrangementTests {
         }
         let inside = TabSlot(.group(group), 2), below = TabSlot(.list, 2)
         #expect(slot(0, from: inside) == TabSlot(.group(group), 1))
-        #expect(slot(40, from: inside) == inside && slot(48, from: inside) == inside, "it stays inside")
-        #expect(slot(58, from: inside) == below, "until it is pulled out")
-        #expect(slot(44, from: below) == below && slot(36, from: below) == below, "it stays below")
-        #expect(slot(28, from: below) == inside, "until it is pulled in")
-        #expect(slot(90, from: below) == TabSlot(.list, 3))
+        #expect(slot(36, from: inside) == inside && slot(43, from: inside) == inside, "it stays inside")
+        #expect(slot(52, from: inside) == below, "until it is pulled out")
+        #expect(slot(40, from: below) == below && slot(32, from: below) == below, "it stays below")
+        #expect(slot(24, from: below) == inside, "until it is pulled in")
+        #expect(slot(80, from: below) == TabSlot(.list, 3))
     }
 
     @Test func `dropping on a folded group puts a tab into it`() throws {
@@ -267,7 +267,7 @@ struct TabArrangementTests {
         let group = list.group([ids[1], ids[2]])!
         list.openSideBySide([ids[4], ids[5]])
         let arrangement = VerticalTabArrangement(width: 220, size: size)
-        #expect(arrangement.rowHeight == (size == .compact ? 28 : 36) && arrangement.gap == (size == .compact ? 2 : 4))
+        #expect(arrangement.rowHeight == (size == .compact ? 28 : 34) && arrangement.gap == 2)
         let outline = list.outline(), frames = arrangement.frames(outline)
         let touch = outline.rows.compactMap { frames.touch[$0.id] }
         #expect(touch.count == outline.rows.count)

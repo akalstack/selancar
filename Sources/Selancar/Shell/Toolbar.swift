@@ -26,7 +26,6 @@ struct NavigationButtons: View {
                 UpdateButton(updates: updates).transition(.opacity)
             }
         }
-        .environment(\.hasRoundButtons, shell.look.tabs == .horizontal)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         // Not the letters before them: those would push all others aside. See `StageView.arrange`.
         .animation(motion.fade, value: shell.extraButtons - shell.letters)
@@ -138,7 +137,7 @@ struct TabArea: View {
         }
         .environment(\.profileColor, shell.profileColor)
         .onAppear { place.area = { [shell] in (shell.stage as? StageView)?.tabs.frame.origin ?? .zero } }
-        .environment(\.tabCorner, isVertical ? Theme.tabRadius : shell.look.tabSize == .compact ? 11 : 14)
+        .environment(\.tabCorner, Theme.tabRadius)
         .environment(\.hasTabBar, !isVertical)
         // The panel takes room from the page, and the bar goes with the page.
         .animation(isVertical ? nil : motion.move(.slide), value: shell.hasPanel)
@@ -321,10 +320,13 @@ final class TabBarView: NSView {
     override func mouseExited(with event: NSEvent) { shell.releaseTabWidths() }
 }
 
-/// Behind the tabs on top, and behind the buttons of the toolbar that belong together.
+/// Behind the tabs on top, and behind the buttons of the toolbar that belong together. They lie on the ground of the
+/// window. Only where that is a picture, or with Increase Contrast, something holds them together.
 struct BarGround: View {
+    @Environment(\.palette) private var palette
+
     var body: some View {
-        Capsule().fill(Theme.field)
+        Rounded(Theme.buttonRadius + 3).fill(palette.isOnPicture ? Theme.field : .clear)
             .strokeBorder(DisplayNeeds.shared.increasesContrast ? Theme.hairline : .clear)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
@@ -338,7 +340,6 @@ struct ToolbarNewTab: View {
     var body: some View {
         let store = shell.store
         IconButton(symbol: "plus", label: "New Tab", keys: shell.keys(.newTab)) { shell.perform(.newTab, from: .pointer) }
-            .environment(\.hasRoundButtons, true)
             .background(Circle().fill(store.isLinkOverList ? Theme.selected : .clear).padding(ShellLayout.buttonReach))
             .overlay {
                 if store.showsCursor, store.selection.cursor == .newTab {

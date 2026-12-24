@@ -53,7 +53,7 @@ struct SplitLayoutTests {
                     layout.insert(ids[3], edge, of: ids[target])
                     let frames = layout.frames(in: area)
                     #expect(frames.count == 4)
-                    #expect(frames.values.allSatisfy { abs($0.width - 596) < 1 && abs($0.height - 396) < 1 })
+                    #expect(frames.values.allSatisfy { abs($0.width - 597) < 1 && abs($0.height - 397) < 1 })
                     let hasRoom = layout.insert(ids[4], .left, of: ids[0])
                     #expect(!hasRoom, "no room for a fifth")
                 }
@@ -93,11 +93,11 @@ struct SplitLayoutTests {
         layout.move(.column(0), to: 5000, in: area)
         #expect(layout.frames(in: area)[ids[1]]!.width == SplitLayout.minimumPane.width)
         layout.equalize(.column(0))
-        #expect(layout.frames(in: area)[ids[0]]!.width == 596)
+        #expect(layout.frames(in: area)[ids[0]]!.width == 597)
         var grid = SplitLayout(Array(ids[0..<4]))
         grid.move(.row(1), to: area.minY + 300, in: area)
         let frames = grid.frames(in: area)
-        #expect(frames[ids[1]]!.height == 296 && frames[ids[0]]!.height == 396, "each column has its own line")
+        #expect(frames[ids[1]]!.height == 297 && frames[ids[0]]!.height == 397, "each column has its own line")
         #expect(grid.dividers(in: area).count == 3)
         for (_, frame) in grid.dividers(in: area) {
             #expect(frames.values.allSatisfy { !$0.intersects(frame) })

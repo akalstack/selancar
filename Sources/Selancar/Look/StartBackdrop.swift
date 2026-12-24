@@ -16,7 +16,7 @@ final class StartBackdrop: NSView {
         wantsLayer = true
         layer?.masksToBounds = true
         layer?.cornerCurve = .continuous
-        layer?.cornerRadius = Theme.pageRadius
+        layer?.cornerRadius = Theme.sheetRadius
         picture.contentsGravity = .resize
         for part in [drawing, picture, veil, figure] { layer?.addSublayer(part) }
         setAccessibilityElement(false)
@@ -32,6 +32,7 @@ final class StartBackdrop: NSView {
 
     func arrange(_ layout: ShellLayout, with spring: LayerSpring?) {
         move(to: layout.card, with: spring)
+        layer?.maskedCorners = layout.tabs == .vertical ? .lower : .all
         isShown = layout.view == .start
         fade(to: isShown ? 1 : 0, over: spring == nil ? nil : isShown ? 0.24 : 0.12)
         if isShown { isHidden = false }
@@ -49,7 +50,7 @@ final class StartBackdrop: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
-        layer?.cornerRadius = look.style.radius(Theme.pageRadius)
+        layer?.cornerRadius = look.style.radius(Theme.sheetRadius)
         let tab = look.look.newTab, side = effectiveAppearance.side
         PictureGround.show(.newTab, of: look, in: bounds, side, picture, veil)
         showFigure()

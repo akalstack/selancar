@@ -10,7 +10,7 @@ struct AssistantButton: View {
     var body: some View {
         AIItem(.chat, "button", shell.ai) {
             let isOpen = shell.hasPanel, sign = isOpen ? .rest : shell.sign
-            let shape = Rounded(shell.look.tabs == .horizontal ? ShellLayout.button / 2 : Theme.buttonRadius)
+            let shape = Rounded(Theme.buttonRadius)
             Button {
                 shell.pressAssistantButton()
             } label: {
@@ -61,8 +61,8 @@ struct AssistantButton: View {
                 .rotationEffect(.degrees(isOpen ? 0 : -60))
                 .opacity(isOpen ? 1 : 0)
         }
-        .words(13, .medium)
-        .foregroundStyle(Theme.ink.opacity(Theme.presence(0.8)))
+        .words(14)
+        .foregroundStyle(Theme.ink.opacity(isHovering ? 1 : Theme.presence(0.72)))
         .frame(width: ShellLayout.button, height: ShellLayout.button)
     }
 

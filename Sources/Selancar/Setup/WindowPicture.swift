@@ -18,7 +18,7 @@ struct WindowPicture: View {
                 hasAssistant: ai.isOn(.chat), view: showsPage ? .page : .start, hasPage: showsPage)
             ZStack(alignment: .topLeading) {
                 Theme.chrome
-                Rounded(Theme.sidebarRadius).fill(Theme.panel).strokeBorder(
+                Rounded(Theme.sheetRadius).fill(Theme.panel).strokeBorder(
                     Theme.hairline
                 )
                 .place(layout.sidebar)
@@ -28,11 +28,11 @@ struct WindowPicture: View {
                     }
                 }
                 .offset(x: 20, y: 20)
-                Rounded(Theme.pageRadius).fill(Theme.surface).strokeBorder(
+                Rounded(Theme.sheetRadius).fill(Theme.surface).strokeBorder(
                     Theme.hairline
                 )
                 .place(layout.page)
-                Rounded(Theme.pageRadius).fill(Theme.surface).place(layout.addressBar)
+                Rounded(Theme.sheetRadius).fill(Theme.surface).place(layout.addressBar)
                     .opacity(showsPage ? 1 : 0)
                 tabs(layout)
                 if showsPage { page(layout, ai).transition(.opacity) } else { newTab(layout, ai).transition(.opacity) }
@@ -156,7 +156,7 @@ struct WindowPicture: View {
         let input = layout.input()
         return ZStack(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
-                Rounded(Theme.sidebarRadius).fill(Theme.panel).strokeBorder(
+                Rounded(Theme.sheetRadius).fill(Theme.panel).strokeBorder(
                     Theme.hairline)
                 VStack(alignment: .leading, spacing: 14) {
                     Rounded(14).fill(Theme.field).frame(width: 190, height: 38)

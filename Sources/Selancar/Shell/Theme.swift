@@ -6,7 +6,8 @@ import SwiftUI
 /// Navy tints the frame. The accent is only for what is active and for the main action.
 enum Theme {
     static let chrome = ThemeColor(.chrome)
-    static let surface = ThemeColor(.surface)
+    /// Every sheet: the page with its toolbar, a new tab, a chat, the AI panel.
+    static let surface = ThemeColor(.lifted(.surface, 0.03))
     static let ink = ThemeColor(.ink)
     static let quiet = ThemeColor(.quiet)
     static let accent = ThemeColor(.accent)
@@ -21,15 +22,15 @@ enum Theme {
     static let warning = ThemeColor(.fixed(.warning))
 
     /// The sidebar and the side panel.
-    static let panel = ThemeColor(.panel)
+    static let panel = ThemeColor(.lifted(.panel, 0.03))
     /// Behind the icon of a site that would vanish: light for a dark mark, dark for a light one.
     static let iconTile = ThemeColor(.iconTile)
     /// Behind the icon of a service. The makers draw their icons for white or for near black.
     static let serviceTile = fixed(0xFFFFFF, 0x111827)
     /// The input lies on the page color and has to stand out from it.
-    static let input = ThemeColor(.input)
+    static let input = ThemeColor(.lifted(.input, 0.02))
     /// Behind the active tab.
-    static let highlight = ThemeColor(.highlight)
+    static let highlight = ThemeColor(.raised)
     /// Behind tabs that are selected together.
     static let selected = ThemeColor(.selected)
     static let hover = ThemeColor(.hover)
@@ -37,9 +38,12 @@ enum Theme {
     /// The address bar while nobody uses it, on the frame of the window.
     static let bar = ThemeColor(.bar)
     static let barHover = ThemeColor(.barHover)
+    static func bar(isPointedAt: Bool, onSheet: Bool) -> ThemeColor { !isPointedAt ? bar : onSheet ? hover : barHover }
     static let hairline = ThemeColor(.hairline)
     /// Around every surface with Increase Contrast.
     static let strongEdge = ThemeColor(.strongEdge)
+    /// Around a sheet. In the light its shadow and its color set it apart.
+    static let sheetEdge = floatingEdge
     /// Around a panel that floats. Soft enough not to read as a border.
     static let floatingEdge = ThemeColor(.floatingEdge)
     /// Behind selected text.
@@ -125,13 +129,13 @@ enum Theme {
         profile.map { ThemeColor(.pointedTab(.group($0))) } ?? hover
     }
 
-    static let sidebarRadius: CGFloat = 14
-    /// Toolbar buttons follow the corners of the sidebar and the side panel.
-    static let buttonRadius = Corner.radius(in: sidebarRadius)
-    static let pageRadius: CGFloat = 10
+    /// The sheets on the ground of the window: the sidebar, the page with its toolbar, the AI panel.
+    static let sheetRadius: CGFloat = 14
+    /// What lies in a sheet with the same space around it follows its corners: buttons, tabs, the address, cards.
+    static let buttonRadius = Corner.radius(in: sheetRadius)
     /// Where macOS lets the cards of a form begin. What stands below a form begins and ends there too.
     static let formEdge: CGFloat = 20
-    static let tabRadius: CGFloat = 9
+    static let tabRadius = buttonRadius
     /// Over the page while the command window is open. The page can still be read.
     static let veil = ThemeColor(.veil)
     static let inputRadius: CGFloat = 18

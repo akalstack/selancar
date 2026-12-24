@@ -176,15 +176,15 @@ public struct VerticalTabArrangement: TabArrangement, Equatable {
     public var gap: CGFloat
     /// Between two tiles.
     public var tileGap: CGFloat = 4
-    public var sectionGap: CGFloat = 12
+    public var sectionGap: CGFloat = 10
     /// Around the rows of a group, inside its field.
     public static let groupPadding: CGFloat = 4
 
     public init(width: CGFloat, size: TabSize = .comfortable) {
         self.width = width
-        rowHeight = size == .compact ? 28 : 36
-        tileHeight = size == .compact ? 34 : 40
-        gap = size == .compact ? 2 : 4
+        rowHeight = size == .compact ? 28 : 34
+        tileHeight = size == .compact ? 34 : 38
+        gap = 2
     }
 
     private var columns: Int { max(1, Int((width + tileGap) / (minimumTileWidth + tileGap))) }

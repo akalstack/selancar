@@ -85,7 +85,7 @@ struct ChatGround: View {
         let isSeen = shell.chatPlace == .chat
         ZStack {
             if isSeen, shell.space.look.isPictured(.chat) {
-                PictureBehind(look: shell.space.look, place: .chat, radius: Theme.sidebarRadius).transition(.opacity)
+                PictureBehind(look: shell.space.look, place: .chat, radius: Theme.sheetRadius).transition(.opacity)
             }
         }
         .animation(motion.fade, value: isSeen)

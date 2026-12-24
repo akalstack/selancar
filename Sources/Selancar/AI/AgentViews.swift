@@ -32,7 +32,7 @@ struct AgentFrame: View {
     let mark: AgentMark
 
     var body: some View {
-        Rounded(Theme.pageRadius)
+        Rounded(Theme.sheetRadius)
             .strokeBorder(Theme.accent.opacity(mark == .paused ? 0.35 : 0.9), lineWidth: 1.5)
             .accessibilityHidden(true)
     }

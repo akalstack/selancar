@@ -46,7 +46,7 @@ final class ProfileGlow: NSView {
         wantsLayer = true
         layer?.masksToBounds = true
         if place == .sidebar {
-            layer?.cornerRadius = Theme.sidebarRadius
+            layer?.cornerRadius = Theme.sheetRadius
             layer?.cornerCurve = .continuous
         }
         for gradient in [own, other] {
@@ -86,7 +86,7 @@ final class ProfileGlow: NSView {
 
     override func updateLayer() {
         quietly {
-            if place == .sidebar { layer?.cornerRadius = liveColors.style.radius(Theme.sidebarRadius) }
+            if place == .sidebar { layer?.cornerRadius = liveColors.style.radius(Theme.sheetRadius) }
             for (gradient, color) in [(own, shell.profileColor), (other, next)] {
                 gradient.isHidden = ShellModel.glow(color) == nil
                 guard let color else { continue }

@@ -65,23 +65,22 @@ struct IconButton: View {
     /// Its shortcut, for the label below the pointer.
     var keys: String?
     var size: CGFloat = ShellLayout.button
-    var iconSize: CGFloat = 13
+    var iconSize: CGFloat = 14
     var radius: CGFloat?
     /// How far around the drawn button a click still counts.
     var reach = ShellLayout.buttonReach
     let action: () -> Void
 
     @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.hasRoundButtons) private var isRound
     @State private var isHovering = false
 
     var body: some View {
         let _ = WorkCount.built("IconButton")
-        let radius = radius ?? (isRound ? size / 2 : min(Theme.buttonRadius, size * 0.36))
+        let radius = radius ?? min(Theme.buttonRadius, size * 0.36)
         Button(action: action) {
             Sign(symbol)
-                .font(.system(size: iconSize, weight: .medium))
-                .foregroundStyle(Theme.ink.opacity(isEnabled ? Theme.presence(0.8) : 0.28))
+                .font(.system(size: iconSize, weight: iconSize < 13 ? .medium : .regular))
+                .foregroundStyle(Theme.ink.opacity(!isEnabled ? 0.26 : isHovering ? 1 : Theme.presence(0.72)))
                 .frame(width: size, height: size)
                 .background(
                     Rounded(radius)
@@ -95,11 +94,6 @@ struct IconButton: View {
         .hoverLabel(label, keys: keys)
         .accessibilityLabel(label)
     }
-}
-
-extension EnvironmentValues {
-    /// In the round groups of the toolbar.
-    @Entry var hasRoundButtons = false
 }
 
 /// The small button in a row: closing a tab, taking a file out of a message, stopping a download. It belongs to the row,

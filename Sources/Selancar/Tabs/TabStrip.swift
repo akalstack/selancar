@@ -100,8 +100,6 @@ struct TabStrip: View {
                 }
                 .frame(width: frames.newTabButton.width, height: frames.newTabButton.height)
                 .offset(x: frames.newTabButton.minX, y: frames.newTabButton.minY)
-            } else {
-                TabLines(shell: shell, outline: outline, frames: frames, isDragging: held?.isDragging == true)
             }
             TidyButton(shell: shell)
                 .frame(width: 28, height: frames.newTabButton.height)
@@ -233,17 +231,10 @@ struct TabStrip: View {
         ForEach(store.tabs.groups) { group in
             if let frame = frames.groups[group.id], frame.intersects(visible) || held?.group == group.id {
                 let isHeld = held?.group == group.id && held?.isInList == true
-                Rounded(corner + 2)
-                    .fill(isVertical ? Theme.group(group.color).opacity(0.1) : .clear)
+                Rounded(isVertical ? corner + 2 : corner)
+                    .fill(Theme.group(group.color).opacity(0.08))
                     .background {
                         if isHeld { TabCard(isLifted: true) }
-                    }
-                    .overlay(alignment: .bottom) {
-                        // On top a line in its color runs below its tabs.
-                        if !isVertical {
-                            Capsule().fill(Theme.group(group.color)).frame(height: 2).padding(.horizontal, corner * 0.7)
-                                .offset(y: 2)
-                        }
                     }
                     .frame(width: frame.width, height: frame.height)
                     .modifier(LiveOffset(offset: isHeld ? held!.offset(in: frame.size) : .zero, live: nil, name: "group.grip"))
@@ -795,7 +786,6 @@ private struct TabGround: View {
 private struct TabCard: View {
     let isLifted: Bool
     @Environment(\.tabCorner) private var corner
-    @Environment(\.hasTabBar) private var isInBar
     @Environment(MotionSettings.self) private var motion
     @Environment(\.profileColor) private var profileColor
 
@@ -804,7 +794,7 @@ private struct TabCard: View {
             .fill(Theme.highlight(of: profileColor))
             // Which tab is open must not depend on a slightly lighter color.
             .strokeBorder(
-                DisplayNeeds.shared.increasesContrast ? Theme.accent : isInBar ? Theme.hairline : .clear,
+                DisplayNeeds.shared.increasesContrast ? Theme.accent : .clear,
                 lineWidth: DisplayNeeds.shared.increasesContrast ? 1.5 : 0.5
             )
             .shadow(
@@ -928,15 +918,15 @@ private struct TabCell: View {
                         isActive ? Theme.ink : Theme.ink.opacity(Theme.presence(isFaded && !isHovering ? 0.66 : 0.78))
                     )
                     .lineLimit(1)
-                    .frame(maxWidth: isInSidebar || !showsTitle ? .infinity : nil, alignment: .leading)
-                    // The cross takes no room from it. The words fade out below it.
+                    .fixedSize(horizontal: true, vertical: false)
+                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                    // A long one fades out at the end. The cross takes no room from it: then the words fade out before it.
                     .mask { TitleFade(isOn: showsClose && isInSidebar, room: Self.edge(isPart: isPart) + closeSize - 8) }
                     .opacity(showsTitle ? 1 : 0)
             }
-            .padding(.leading, showsTitle ? Self.start(size, isPart, isInSidebar) : max(0, (size.width - 20) / 2))
-            .padding(.trailing, showsTitle ? (isInSidebar ? 8 : Self.start(size, isPart, isInSidebar)) : 0)
-            // On top the icon and the name stand together in the middle.
-            .frame(width: size.width, height: size.height, alignment: isInSidebar || !showsTitle ? .leading : .center)
+            .padding(.leading, showsTitle ? Self.edge(isPart: isPart) : max(0, (size.width - 20) / 2))
+            .padding(.trailing, showsTitle ? 8 : 0)
+            .frame(width: size.width, height: size.height, alignment: .leading)
             .clipped()
         }
         .background {
@@ -952,7 +942,8 @@ private struct TabCell: View {
                         // At the start, where the next tab has it too after this one is closed.
                         RowButton(
                             symbol: "xmark", label: "Close tab", size: size,
-                            reach: EdgeReach(top: above, left: 5, bottom: above, right: 3), action: close
+                            reach: EdgeReach(
+                                top: above, left: Self.edge(isPart: isPart), bottom: above, right: 3), action: close
                         )
                         .transition(.opacity)
                     }
@@ -1015,15 +1006,8 @@ private struct TabCell: View {
         (shell.stage as? StageView)?.pointAgain()
     }
 
-    /// On top a wide tab keeps room for its cross at the start. In a narrow one the cross takes the place of the icon,
-    /// and the name stays where it is.
-    private static func start(_ size: CGSize, _ isPart: Bool, _ isInSidebar: Bool) -> CGFloat {
-        isInSidebar || !isRoomy(size, isPart) ? edge(isPart: isPart) : 28
-    }
-    private static func isRoomy(_ size: CGSize, _ isPart: Bool) -> Bool { size.width >= 150 && !isPart }
-    private func hidesIcon(_ size: CGSize) -> Bool {
-        showsClose && !isInSidebar && size.width > 72 && !Self.isRoomy(size, isPart)
-    }
+    /// On top the cross takes the place of the icon, and the name stays where it is.
+    private func hidesIcon(_ size: CGSize) -> Bool { showsClose && !isInSidebar && size.width > 72 }
 
     /// From the edge of the tab to its icon, and from the cross to the other edge.
     private static func edge(isPart: Bool) -> CGFloat { isPart ? 7 : 9 }
@@ -1061,8 +1045,8 @@ private struct TabCell: View {
     /// Only where the row does not say it all.
     private var label: HoverLabels.Label? {
         guard !isDragging else { return nil }
-        let size = place().size, around = Self.start(size, isPart, isInSidebar)
-        let room = size.width - around - 20 - (isPart ? 6 : 8) - (isInSidebar ? 8 : around)
+        let size = place().size, around = Self.edge(isPart: isPart)
+        let room = size.width - around - 20 - (isPart ? 6 : 8) - 8
         let isCut =
             isPinned || size.width <= 72 || TabTitle.width(title, isActive: isActive, in: shell.space.look.style.font) > room
         guard isCut || isFaded else { return nil }
@@ -1121,53 +1105,28 @@ private struct TabCell: View {
     }
 }
 
-/// Thin lines between tabs on top. None beside the one in view, or beside the one under the pointer.
-private struct TabLines: View {
-    let shell: ShellModel
-    let outline: TabOutline
-    let frames: TabFrames
-    let isDragging: Bool
-
-    var body: some View {
-        let store = shell.store
-        let clear = Set([store.activeID, store.hoveredID].compactMap(\.self)).union(store.selection.ids)
-        let units = outline.pinned + outline.units
-        ZStack(alignment: .topLeading) {
-            ForEach(Array(zip(units, units.dropFirst())), id: \.1.id) { before, unit in
-                if let left = frames.rows[.unit(before.id)], let right = frames.rows[.unit(unit.id)] {
-                    // Where the name of a group or the end of the pinned tabs is between them, there is no line.
-                    let isNext = right.minX - left.maxX < 4
-                    Rectangle().fill(Theme.hairline).frame(width: 1, height: 12)
-                        .opacity(isNext && !isDragging && clear.isDisjoint(with: before.tabs + unit.tabs) ? 1 : 0)
-                        .offset(x: (left.maxX + right.minX - 1) / 2, y: right.midY - 6)
-                }
-            }
-        }
-        .animation(.easeOut(duration: 0.1), value: clear)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
-
-/// Lets the end of a title fade out below the cross. The title itself keeps its place and its length.
+/// A title that is too long fades out at the end of its row, or before the cross while that is there. The title itself
+/// keeps its place and its length.
 private struct TitleFade: View {
     let isOn: Bool
     /// For the cross.
     let room: CGFloat
+    private static let length: CGFloat = 16
 
     var body: some View {
-        HStack(spacing: 0) {
-            Rectangle()
-            ZStack {
-                Rectangle().opacity(isOn ? 0 : 1)
-                HStack(spacing: 0) {
-                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 18)
-                    Color.clear.frame(width: room)
-                }
-            }
-            .frame(width: room + 18)
+        ZStack {
+            fade(before: 0).opacity(isOn ? 0 : 1)
+            fade(before: room).opacity(isOn ? 1 : 0)
         }
         .animation(.easeOut(duration: 0.1), value: isOn)
+    }
+
+    private func fade(before room: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            Rectangle()
+            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: Self.length)
+            Color.clear.frame(width: room)
+        }
     }
 }
 

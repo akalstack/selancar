@@ -6,8 +6,8 @@ import SwiftUI
 /// is laid out on the way. The moment it is used, `CommandBarView` takes over in the same place with the same look.
 /// `AddressHead` lies on both of them, so what is written there is the same all the way.
 final class AddressBarView: SurfaceView {
-    static let radius: CGFloat = 10
-    static let height: CGFloat = 34
+    static let radius = Theme.buttonRadius
+    static let height = ShellLayout.addressHeight
     private let shell: ShellModel
     let button: SiteButton
     private var isHovering = false {
@@ -97,7 +97,7 @@ final class AddressBarView: SurfaceView {
     }
 
     private func hoverChanged() {
-        fill = isHovering ? Theme.barHover : Theme.bar
+        fill = Theme.bar(isPointedAt: isHovering, onSheet: shell.barPlace == nil)
         guard let layer else { return }
         let change = CABasicAnimation(keyPath: "backgroundColor")
         change.fillMode = .backwards

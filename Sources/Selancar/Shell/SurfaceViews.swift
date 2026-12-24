@@ -178,6 +178,8 @@ class SurfaceView: NSView {
     var fill: ThemeColor? { didSet { needsDisplay = true } }
     var border: ThemeColor? { didSet { needsDisplay = true } }
     enum BorderRule { case always, withContrast }
+    /// Which corners are round. The others belong to a larger surface.
+    var corners: CACornerMask = .all { didSet { if corners != oldValue { needsDisplay = true } } }
     var showsBorder = BorderRule.always
     /// In the standard look. The theme can make corners rounder or square.
     private var radius: CGFloat = 0
@@ -206,6 +208,7 @@ class SurfaceView: NSView {
 
     override func updateLayer() {
         layer?.cornerRadius = liveColors.style.radius(radius)
+        layer?.maskedCorners = corners
         layer?.backgroundColor = fill?.cg(in: self)
         let strong = DisplayNeeds.shared.increasesContrast
         layer?.borderColor = border.map { (strong ? Theme.strongEdge : $0).cg(in: self) }
@@ -218,5 +221,28 @@ class SurfaceView: NSView {
         if isMovingOnScreen, !frameOnScreen.contains(point) { return nil }
         let hit = super.hitTest(point)
         return hit === self && fill == nil ? nil : hit
+    }
+}
+
+extension CACornerMask {
+    static let all: CACornerMask = [.layerMinXMinYCorner, .layerMaxXMinYCorner, .layerMinXMaxYCorner, .layerMaxXMaxYCorner]
+    /// In a view that counts from its top.
+    static let lower: CACornerMask = [.layerMinXMaxYCorner, .layerMaxXMaxYCorner]
+}
+
+/// The sheet that the toolbar and the page lie on. It is seen above the page, between cards, and as the paper of a new tab.
+final class SheetView: SurfaceView {
+    init() { super.init(fill: Theme.surface, border: Theme.sheetEdge, radius: Theme.sheetRadius) }
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    /// The empty space of the toolbar moves the window.
+    override func hitTest(_ point: NSPoint) -> NSView? { point.y < ShellLayout.toolbarHeight ? nil : super.hitTest(point) }
+
+    override func updateLayer() {
+        super.updateLayer()
+        layer?.shadowColor = Theme.shadow.cg(in: self)
+        layer?.shadowOpacity = effectiveAppearance.side.isDark ? 0 : 0.10
+        layer?.shadowRadius = 5
+        layer?.shadowOffset = CGSize(width: 0, height: 1)
     }
 }
