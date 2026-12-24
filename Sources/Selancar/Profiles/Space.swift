@@ -38,6 +38,7 @@ final class Space {
         self.passwords = passwords ?? Passwords(engine: engine.passwords, file: folder?.appending(path: "passwords.json"))
         self.extensions = extensions ?? Extensions(engine: engine.extensions, file: folder?.appending(path: "extensions.json"))
         archive = PageArchive(folder: folder?.appending(path: "Pages", directoryHint: .isDirectory))
+        sites.tellPermissions(engine, isPrivate: isPrivate)
         // Not for private windows: their engine can share these lists with the one of the profile.
         if !isPrivate {
             self.downloads.didForget = { [weak engine] in engine?.forgetDownloads($0) }
@@ -107,6 +108,10 @@ final class Space {
 @Observable
 final class SiteSettings {
     private(set) var rules = SiteRules()
+    /// What sites may use, by "https://meet.example". From the engine, when it remembers the answers itself.
+    var permissions: [String: [SitePermission: Bool]] { known ?? rules.permissions }
+    /// A copy to look at, and never written to the disk. Nil when the engine does not remember them.
+    private var known: [String: [SitePermission: Bool]]?
     @ObservationIgnored let file: SavedFile<SiteRules>
     /// Changed before the file was read. Then the file is older.
     @ObservationIgnored private var isChanged = false
@@ -133,6 +138,63 @@ final class SiteSettings {
             engine.setAwakeSites(rules.awake)
         }
     }
+
+    /// Also for a private window, whose answers are gone with it.
+    func tellPermissions(_ engine: any BrowserEngine, isPrivate: Bool) {
+        guard engine.keepsPermissions else { return }
+        keeper = engine
+        known = [:]
+        engine.permissionsChanged = { [weak self] in self?.look() }
+        Task {
+            await reading?.value
+            if !isPrivate {
+                let old = rules.takePermissions()
+                for (site, answers) in old { for (kind, isAllowed) in answers { send(isAllowed, kind, site) } }
+                if !old.isEmpty { file.save(rules) }
+            }
+            look()
+        }
+    }
+    /// The engine that remembers what sites may use.
+    @ObservationIgnored private weak var keeper: (any BrowserEngine)?
+    @ObservationIgnored private var looking: Task<Void, Never>?
+
+    /// Several changes come together.
+    private func look() {
+        guard looking == nil else { return }
+        looking = Task { [weak self] in
+            // Set back first: a change from now on needs another look.
+            self?.looking = nil
+            guard let found = await self?.keeper?.permissions() else { return }
+            self?.known = found.mapValues { answers in
+                Dictionary(
+                    answers.compactMap { kind, isAllowed in SitePermission(rawValue: kind.rawValue).map { ($0, isAllowed) } },
+                    uniquingKeysWith: { first, _ in first })
+            }
+        }
+    }
+
+    private func send(_ isAllowed: Bool?, _ kind: SitePermission, _ site: String) {
+        if let kind = PagePermission(rawValue: kind.rawValue) { keeper?.setPermission(isAllowed, kind, for: site) }
+    }
+
+    /// - Parameter isAllowed: Nil asks again next time.
+    func setPermission(_ isAllowed: Bool?, _ kinds: [SitePermission], for site: String) {
+        guard known != nil else { return change { $0.set(isAllowed, kinds, for: site) } }
+        for kind in kinds {
+            known?[site, default: [:]][kind] = isAllowed
+            send(isAllowed, kind, site)
+        }
+        if known?[site]?.isEmpty == true { known?[site] = nil }
+    }
+
+    /// What the person said to a page. An engine that remembers it hears it with the answer.
+    func remember(_ isAllowed: Bool, _ kinds: [SitePermission], for site: String) {
+        if known == nil { change { $0.set(isAllowed, kinds, for: site) } }
+    }
+
+    /// Nil when it has to be asked. An engine that remembers asks only then.
+    func answer(_ site: String, _ kinds: [SitePermission]) -> Bool? { known == nil ? rules.answer(site, kinds) : nil }
 
     @discardableResult
     func change<Result>(_ body: (inout SiteRules) -> Result) -> Result {

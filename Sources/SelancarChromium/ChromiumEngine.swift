@@ -74,6 +74,26 @@ public final class ChromiumEngine: BrowserEngine {
 
     public var hasMemorySaver: Bool { true }
     public var keepsZoom: Bool { true }
+    public var keepsPermissions: Bool { true }
+    public var permissionsChanged: () -> Void = {}
+
+    public func permissions() async -> [String: [PagePermission: Bool]] {
+        await ready()
+        guard let list = try? await answer({ bridge.permissions_list(id, $0, $1) }),
+            let found = try? JSONDecoder().decode([String: [String: Bool]].self, from: Data(list.utf8))
+        else { return [:] }
+        return found.mapValues { answers in
+            Dictionary(
+                answers.compactMap { name, isAllowed in PagePermission(rawValue: name).map { ($0, isAllowed) } },
+                uniquingKeysWith: { first, _ in first })
+        }
+    }
+
+    public func setPermission(_ isAllowed: Bool?, _ permission: PagePermission, for site: String) {
+        let answer =
+            isAllowed.map { $0 ? SELANCAR_PERMISSION_ALLOW : SELANCAR_PERMISSION_BLOCK } ?? SELANCAR_PERMISSION_ASK
+        whenReady { [bridge, id] in bridge.permission_set(id, site, permission.rawValue, answer) }
+    }
 
     public func setZoom(_ zoom: Double, ofHost host: String) {
         whenReady { [bridge, id] in bridge.site_zoom(id, host, zoom) }
@@ -500,6 +520,7 @@ private final class Session {
             guard let state = state?.pointee else { return }
             Session.page(context, id) { $0.changed(state) }
         }
+        client.permissions_changed = { Session.from($0).engines[$1]?.permissionsChanged() }
         client.download_changed = { context, profile, download in
             if let download = download?.pointee { Session.from(context).changed(download, in: profile) }
         }

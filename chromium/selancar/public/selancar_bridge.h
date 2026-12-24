@@ -50,8 +50,8 @@ typedef enum SelancarQuestion {
   SELANCAR_QUESTION_DOWNLOAD = 1,  // download `url` under the name in `text`
   SELANCAR_QUESTION_CONFIRM = 2,   // the page's own question, in `text`
   SELANCAR_QUESTION_ALERT = 3,     // the page says `text`. Yes when nobody has to see it
-  // Also of pages that are not guarded: the site in `url` wants what `text` lists, separated by commas:
-  // camera, microphone, location, notifications. The answer counts once.
+  // Also of pages that are not guarded: the site in `url` wants what `text` lists, separated by commas, with the names
+  // of permissions_list and "embedded", for its cookies inside other sites. Chromium keeps a yes or no for this site.
   SELANCAR_QUESTION_PERMISSION = 4,
 } SelancarQuestion;
 
@@ -98,6 +98,12 @@ typedef enum SelancarDownloadDanger {
   SELANCAR_DOWNLOAD_INSECURE = 2,  // it came without encryption
   SELANCAR_DOWNLOAD_HARMFUL = 3,   // it, or its site, is known to do harm
 } SelancarDownloadDanger;
+
+typedef enum SelancarPermission {
+  SELANCAR_PERMISSION_ASK = 0,
+  SELANCAR_PERMISSION_ALLOW = 1,
+  SELANCAR_PERMISSION_BLOCK = 2,
+} SelancarPermission;
 
 typedef struct SelancarDownload {
   uint64_t id;
@@ -242,6 +248,9 @@ typedef struct SelancarClient {
                         const char* username,
                         const char* password);
 
+  // See permissions_list. Several can come at once.
+  void (*permissions_changed)(void* context, SelancarProfileID profile);
+
   // A file is on its way, or something about it changed. The first news come once its place is chosen.
   void (*download_changed)(void* context, SelancarProfileID profile, const SelancarDownload* download);
 
@@ -346,6 +355,12 @@ typedef struct SelancarEngine {
   void (*page_mute)(SelancarPageID page, bool on);
   // In bytes. 0 while nobody knows: Chromium measures every few minutes.
   int64_t (*page_memory)(SelancarPageID page);
+
+  // What sites may use: {"https://meet.example": {"camera": true}}. What was never answered is not in it. The names:
+  // camera, cameraMovement, microphone, location, notifications, clipboard, downloads, localNetwork, thisMac, screens,
+  // music, fonts, presence, pointer, keyboard.
+  void (*permissions_list)(SelancarProfileID profile, SelancarTextDone done, void* context);
+  void (*permission_set)(SelancarProfileID profile, const char* site, const char* name, SelancarPermission answer);
 
   // Where files go, for all profiles, and whether to ask for each one.
   void (*downloads_set_place)(const char* folder, bool asks);

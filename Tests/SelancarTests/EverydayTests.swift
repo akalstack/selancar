@@ -125,19 +125,19 @@ extension AppTests {
             let question = try #require(shell.question)
             #expect(question.kinds == [.camera, .microphone])
             shell.answer(question, true)
-            #expect(await answer.value)
+            #expect(await answer.value == true)
             #expect(shell.question == nil)
-            #expect(await store.page(page, asksFor: [.camera], site: site), "no second question")
+            #expect(await store.page(page, asksFor: [.camera], site: site) == true, "no second question")
             #expect(shell.space.sites.rules.answer("https://meet.example", [.location]) == nil)
         }
 
-        @Test func `closing the tab means no, and nothing is remembered`() async throws {
+        @Test func `closing the tab is no answer, and nothing is remembered`() async throws {
             let ids = open(2)
             let page = try #require(page(ids[1])), site = URL(string: "https://meet.example/")!
             let answer = Task { await store.page(page, asksFor: [.camera], site: site) }
             await settle()
             store.close(ids[1], from: .keyboard)
-            #expect(await answer.value == false)
+            #expect(await answer.value == nil)
             #expect(shell.space.sites.rules.permissions.isEmpty)
         }
 

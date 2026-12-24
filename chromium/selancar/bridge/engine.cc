@@ -53,6 +53,7 @@
 #include "selancar/bridge/passwords.h"
 #include "selancar/bridge/side_panel.h"
 #include "selancar/bridge/site_data.h"
+#include "selancar/bridge/site_permissions.h"
 #include "selancar/bridge/suggestion_list.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
@@ -211,6 +212,20 @@ const SelancarEngine kTable = {
       Page* page = Engine::Get().Find(id);
       return page ? MemoryUse(page->contents()) : 0;
     },
+    .permissions_list =
+        [](SelancarProfileID id, SelancarTextDone done, void* context) {
+          if (SitePermissions* permissions = Engine::Get().PermissionsOf(id)) {
+            done(context, true, permissions->List().c_str());
+          } else {
+            done(context, false, "The profile is not ready.");
+          }
+        },
+    .permission_set =
+        [](SelancarProfileID id, const char* site, const char* name, SelancarPermission answer) {
+          if (SitePermissions* permissions = Engine::Get().PermissionsOf(id)) {
+            permissions->Set(site, name, answer);
+          }
+        },
     .downloads_set_place =
         [](const char* folder, bool asks) {
           WithDownloads([&](Downloads& all) { all.SetPlace(base::FilePath::FromUTF8Unsafe(folder), asks); });
@@ -502,6 +517,19 @@ Passwords* Engine::PasswordsOf(Profile* profile) {
   return nullptr;
 }
 
+SitePermissions* Engine::PermissionsOf(SelancarProfileID id) {
+  auto found = homes_.find(id);
+  Profile* profile = ProfileOf(id);
+  if (found == homes_.end() || !profile) {
+    return nullptr;
+  }
+  std::unique_ptr<SitePermissions>& permissions = found->second.permissions;
+  if (!permissions || !permissions->IsOf(profile)) {
+    permissions = std::make_unique<SitePermissions>(id, profile);
+  }
+  return permissions.get();
+}
+
 ExtensionCenter* Engine::CenterOf(SelancarProfileID id) {
   auto found = homes_.find(id);
   return found == homes_.end() ? nullptr : found->second.extensions.get();
@@ -789,6 +817,8 @@ SelancarWindow* Engine::MakeWindow(SelancarWindowID id) {
       return nullptr;
     }
     downloads_->Watch(profile, found->second.profile);
+    // Watches from now on.
+    PermissionsOf(found->second.profile);
     base::AutoReset<SelancarWindowID> making(&making_, id);
     CreateBrowserWindow(BrowserWindowCreateParams(*profile, /*from_user_gesture=*/true));
   }
