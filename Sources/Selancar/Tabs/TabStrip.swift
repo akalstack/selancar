@@ -184,7 +184,13 @@ struct TabStrip: View {
                 TabGround(isChosen: store.activeID.map(unit.tabs.contains) == true, isSoft: store.highlightGlides)
             }
             TabCard(isLifted: isLifted(unit.id)).opacity(hasCard ? 1 : 0)
+            // On the glow of a profile it would be too dark for its text, so it has the plain ground below it.
             RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous).fill(isSelected ? Theme.selected : .clear)
+                .background {
+                    if isSelected, shell.profileColor != nil {
+                        RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous).fill(Theme.panel)
+                    }
+                }
         }
         .frame(width: frame.width, height: frame.height)
         .scaleEffect(scale(of: unit.id))
@@ -567,11 +573,12 @@ private struct TabGround: View {
     let isChosen: Bool
     /// Not by keyboard, where the switch is there at once.
     let isSoft: Bool
+    @Environment(\.profileColor) private var profileColor
 
     var body: some View {
         let isMarked = isChosen && DisplayNeeds.shared.increasesContrast
         RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous)
-            .fill(isChosen ? Theme.highlight : Theme.field)
+            .fill(isChosen ? Theme.highlight(of: profileColor) : Theme.field)
             .strokeBorder(isMarked ? Theme.accent : .clear, lineWidth: 1.5)
             .animation(isSoft ? .easeOut(duration: 0.12) : nil, value: isChosen)
     }
@@ -580,10 +587,11 @@ private struct TabGround: View {
 private struct TabCard: View {
     let isLifted: Bool
     @Environment(MotionSettings.self) private var motion
+    @Environment(\.profileColor) private var profileColor
 
     var body: some View {
         RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous)
-            .fill(Theme.highlight)
+            .fill(Theme.highlight(of: profileColor))
             // Which tab is open must not depend on a slightly lighter color.
             .strokeBorder(DisplayNeeds.shared.increasesContrast ? Theme.accent : .clear, lineWidth: 1.5)
             .shadow(
@@ -699,7 +707,9 @@ private struct TabCell: View {
                 }
                 Text(title)
                     .font(.system(size: 13, weight: isActive ? .medium : .regular))
-                    .foregroundStyle(isActive ? Theme.ink : Theme.ink.opacity(Theme.presence(isFaded ? 0.66 : 0.78)))
+                    .foregroundStyle(
+                        isActive ? Theme.ink : Theme.ink.opacity(Theme.presence(isFaded && !isHovering ? 0.66 : 0.78))
+                    )
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .opacity(showsTitle ? 1 : 0)
@@ -711,7 +721,7 @@ private struct TabCell: View {
         }
         .background {
             RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous)
-                .fill(isHovering && !isActive && !isDragging ? Theme.hover : .clear)
+                .fill(isHovering && !isActive && !isDragging ? Theme.hover(of: shell.profileColor) : .clear)
         }
         .overlay(alignment: .trailing) {
             if showsClose {
@@ -860,6 +870,7 @@ private struct NewTabButton: View {
     let isTarget: Bool
     let reach: EdgeReach
     let action: () -> Void
+    @Environment(\.profileColor) private var profileColor
     @State private var isHovering = false
 
     var body: some View {
@@ -869,14 +880,15 @@ private struct NewTabButton: View {
                 Image(systemName: "plus").font(.system(size: 12, weight: .medium)).frame(width: 20)
                 Text("New Tab").font(.system(size: 13)).lineLimit(1).fixedSize()
             }
-            .foregroundStyle(Theme.quiet)
+            // The hover may lie on the glow of a profile.
+            .foregroundStyle(isHovering ? Theme.ink : Theme.quiet)
             .padding(.horizontal, 7)
             // On top there is only room for the symbol.
             .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .clipped()
             .background(
                 RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous)
-                    .fill(isTarget ? Theme.selected : isHovering ? Theme.hover : .clear)
+                    .fill(isTarget ? Theme.selected : isHovering ? Theme.hover(of: profileColor) : .clear)
             )
             .contentShape(Reaching(reach))
         }

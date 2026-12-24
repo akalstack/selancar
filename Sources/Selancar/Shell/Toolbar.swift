@@ -125,6 +125,7 @@ struct TabArea: View {
                 }
             }
         }
+        .environment(\.profileColor, shell.profileColor)
         .onAppear { place.area = { [shell] in (shell.stage as? StageView)?.tabs.frame.origin ?? .zero } }
         .onChange(of: isVertical ? nil : shell.store.outline) { (shell.stage as? StageView)?.fitTabs() }
     }

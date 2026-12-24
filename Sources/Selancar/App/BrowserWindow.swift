@@ -75,6 +75,7 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate {
         _ = makeFirstResponder(nil)
         next.shell.isFullScreen = shell.isFullScreen
         root.show(next)
+        let color = shell.profileColor
         stage.isAway = true
         next.isAway = false
         (shell, stage) = (next.shell, next)
@@ -84,6 +85,9 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate {
         }
         next.lastResponder = nil
         // The page and the chat are there at once. Under the hand the list of tabs changes over softly, in its place.
+        for glow in [next.profileGlow, next.barGlow] {
+            glow.settle(from: color, share: 1, with: origin == .pointer ? ProfileGlow.fade(over: 0.12) : nil)
+        }
         if origin == .pointer { next.tabs.fadeIn(over: 0.12) }
         shell.announce("Profile \(shell.space.profile.displayName)")
     }

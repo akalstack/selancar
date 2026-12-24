@@ -79,15 +79,38 @@ enum Theme {
         }
     }
 
-    /// A touch of it on the sidebar. Close to white in the light theme and to black in the dark one, so text stays as easy
-    /// to read, also when a page lies behind.
-    static func tint(_ color: TabGroup.Color) -> Color {
+    /// The middle of the glow of a profile. In the dark theme it is a deeper color, so it shows without making the ground
+    /// lighter than text can bear.
+    static func glow(of color: TabGroup.Color) -> Color {
         let color = NSColor(group(color))
         return Color(
             nsColor: NSColor(name: nil) { appearance in
-                let isDark = appearance.isDark
-                let mixed = color.blended(withFraction: isDark ? 0.87 : 0.88, of: isDark ? .black : .white) ?? color
-                return mixed.withAlphaComponent(isDark ? 0.6 : 0.75)
+                guard appearance.isDark else { return color.withAlphaComponent(0.19) }
+                return (color.blended(withFraction: 0.4, of: .black) ?? color).withAlphaComponent(0.43)
+            })
+    }
+
+    /// Behind the active tab. In the dark theme it has the color of its profile when there are several.
+    static func highlight(of profile: TabGroup.Color?) -> Color {
+        guard let profile else { return highlight }
+        let color = NSColor(group(profile)), plain = NSColor(highlight)
+        return Color(
+            nsColor: NSColor(name: nil) { appearance in
+                guard appearance.isDark else { return plain }
+                let ground = NSColor(srgbRed: 0x0C / 255, green: 0x11 / 255, blue: 0x19 / 255, alpha: 1)
+                return ground.blended(withFraction: 0.18, of: color) ?? plain
+            })
+    }
+
+    /// Behind a tab the pointer is on.
+    static func hover(of profile: TabGroup.Color?) -> Color {
+        guard let profile else { return hover }
+        let color = NSColor(group(profile)), plain = NSColor(hover)
+        return Color(
+            nsColor: NSColor(name: nil) { appearance in
+                var ground = plain
+                appearance.performAsCurrentDrawingAppearance { ground = plain.usingColorSpace(.sRGB) ?? plain }
+                return appearance.isDark ? color.withAlphaComponent(ground.alphaComponent) : plain
             })
     }
 

@@ -212,6 +212,63 @@ extension AppTests {
             await end()
         }
 
+        // MARK: The glow in the profile's color
+
+        @Test func `the glow stands at the top of the sidebar, only with several profiles and while it is wanted`() async throws {
+            Preferences.useScratch()
+            await center.start()
+            let shown = { (stage: StageView) in stage.profileGlow.colors.filter { $0.share > 0 }.map(\.color) }
+            let window = try #require(center.windows.first).window
+            #expect(shown(window.stage).isEmpty, "with one profile")
+            center.addProfile("Work")
+            let own = window.shell.space.profile.color
+            #expect(shown(window.stage) == [own] && window.stage.profileGlow.frame == window.stage.sidebar.frame)
+            #expect(ProfileGlow.reach(in: 750) == 250 && ProfileGlow.reach(in: 2000) == 320, "about a third")
+            #expect(window.stage.barGlow.isHidden && window.shell.profileColor == own)
+            let hidden = center.openPrivate(from: window.shell.space)
+            #expect(shown(hidden.stage).isEmpty && hidden.shell.profileColor == nil)
+            center.look.setGlowsInProfileColor(false)
+            #expect(shown(window.stage).isEmpty && window.shell.profileColor == nil)
+            center.look.setGlowsInProfileColor(true)
+            DisplayNeeds.shared.ask(for: [.contrast])
+            defer { DisplayNeeds.shared.ask(for: []) }
+            #expect(shown(window.stage).isEmpty && window.shell.profileColor == own, "the open tab still says it")
+            await end()
+        }
+
+        @Test func `with tabs on top the glow lies behind the letters`() async throws {
+            let (window, _, _) = try await start()
+            center.look.set(TabLayout.horizontal)
+            await window.rest()
+            let glow = window.stage.barGlow
+            #expect(!glow.isHidden && glow.colors.map(\.color) == [window.shell.space.profile.color])
+            #expect(glow.frame.maxX > window.stage.layout.navigation.minX && glow.frame.height == ShellLayout.toolbarHeight)
+            await end()
+        }
+
+        @Test func `the glow changes over with the fingers, and stands still afterwards`() async throws {
+            let (window, personal, work) = try await start()
+            center.motion.override(.full)
+            let swipe = window.swipe, stage = window.stage, width = stage.tabs.frame.width
+            func parts(_ stage: StageView) -> [TabGroup.Color: Float] {
+                Dictionary(stage.profileGlow.colors.map { ($0.color, $0.share) }, uniquingKeysWith: +)
+            }
+            swipe.begin(on: stage)
+            swipe.move(by: -width * 0.25, at: 1)
+            #expect(abs((parts(stage)[work.color] ?? 0) - 0.25) < 0.01 && abs((parts(stage)[personal.color] ?? 0) - 0.75) < 0.01)
+            swipe.move(by: width * 0.25, at: 2)
+            swipe.end()
+            #expect(parts(stage)[personal.color] == 1)
+            swipe.begin(on: stage)
+            swipe.move(by: -width * 0.6, at: 5)
+            swipe.end()
+            #expect(window.shell.space.profile.id == work.id && parts(window.stage)[work.color] == 1)
+            try await until("it stands still") {
+                window.stage.profileGlow.layer?.sublayers?.allSatisfy { $0.animationKeys()?.isEmpty ?? true } == true
+            }
+            await end()
+        }
+
         // MARK: Addresses in another profile
 
         @Test func `an address opens in the other profile, and nothing else goes along`() async throws {

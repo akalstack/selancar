@@ -111,8 +111,16 @@ final class ProfileSwipe {
         neighbor(offset < 0 ? 1 : -1) == nil ? offset * 0.2 : min(max(offset, -width), width)
     }
 
+    /// How much of the way to the profile beside this one is done, and its color.
+    private var share: CGFloat { width > 0 && colorBeside != nil ? abs(shown) / width : 0 }
+    private var colorBeside: TabGroup.Color? {
+        guard stage?.shell.profileColor != nil else { return nil }
+        return neighbor(offset < 0 ? 1 : -1)?.profile.color
+    }
+
     private func show() {
         guard let stage, let strip else { return }
+        stage.profileGlow.blend(with: colorBeside, share: share)
         stage.tabs.slide(to: shown)
         strip.slide(to: shown)
     }
@@ -120,15 +128,18 @@ final class ProfileSwipe {
     func end(isCancelled: Bool = false) {
         guard case .slides = state, let stage else { return }
         let step = isCancelled ? 0 : target, from = shown, width = width
+        let (share, beside, own) = (strip == nil ? 0 : share, colorBeside, stage.shell.profileColor)
         let spring = stage.shell.motion.layerSpring(.slide)
         // What the fingers still send after this belongs to the swipe that is over.
         defer { (offset, speed, self.stage) = (0, 0, nil) }
         guard step != 0, let next = neighbor(step) else {
             stage.tabs.slide(from: from, to: 0, with: spring)
+            stage.profileGlow.settle(from: beside, share: share, with: spring?.animation("opacity"))
             return leave(strip, to: 0, with: spring)
         }
         // The picture would contain how far they were moved.
         stage.tabs.slide(to: 0)
+        stage.profileGlow.settle(from: nil, share: 0, with: nil)
         let picture = strip == nil ? nil : stage.pictureOfTabs(), window = stage.window as? BrowserWindow
         strip?.removeFromSuperview()
         strip = nil
@@ -138,6 +149,7 @@ final class ProfileSwipe {
         strip.add(picture, at: 0)
         strip.slide(to: from)
         new.tabs.slide(from: from + CGFloat(step) * width, to: 0, with: spring)
+        new.profileGlow.settle(from: own, share: 1 - share, with: spring?.animation("opacity"))
         self.strip = strip
         leave(strip, to: -CGFloat(step) * width, with: spring)
     }

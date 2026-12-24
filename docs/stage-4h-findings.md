@@ -47,7 +47,7 @@ What was built, what was chosen, and what was not tested. The plan is [section 2
 | Private windows, and one profile only | No swipe, no shortcut, no rule and no menu item |
 | "Always open this site in" | Only for an address the person types, clicks or opens from another app. Clicks are told apart by the press of the mouse on the page in the last 1.5 seconds. Never for forms, forwarding, sign-ins for another site, scripts, AI or routines |
 
-- **One new setting**, the tint of the sidebar, because the plan says that it can be turned off.
+- **One new setting**, the tint of the sidebar, because the plan says that it can be turned off. Since 2026-12-24 it is **Glow in the profile's color**, and the even tint is gone.
 - On Chromium each profile is an engine of its own. When a profile moves to another window, its pages move first and only then the old window is let go.
 
 ## Not finished, and not tested

@@ -47,13 +47,21 @@ import Testing
         ]
             + TabGroup.Color.allCases.flatMap { color in
                 [("white", bright), ("black", dark)].flatMap { name, glass in
-                    let tinted = over(glass, Theme.tint(color))
+                    // As strong as it is where the first tab begins, on the tallest screen.
+                    let layout = ShellLayout(
+                        window: CGSize(width: 1200, height: 2000), isSidebarOpen: true, isAssistantOpen: false)
+                    let below = layout.tabArea(contentWidth: 0).minY - layout.sidebar.minY + ProfileGlow.rise
+                    let distance = below / (ProfileGlow.reach(in: layout.sidebar.height) + ProfileGlow.rise)
+                    let glow = Theme.glow(of: color).opacity(ProfileGlow.strength(at: distance))
+                    let bar = Theme.glow(of: color).opacity(ProfileGlow.inBar)
                     return [
-                        ("a \(color) sidebar over \(name)", tinted),
-                        ("selected tab on a \(color) sidebar over \(name)", over(tinted, Theme.selected)),
+                        ("the \(color) glow over \(name)", over(glass, glow)),
+                        ("the \(color) glow in the bar", over(frame, bar)),
+                        ("open tab of a \(color) profile", over(.black, Theme.highlight(of: color))),
                     ]
                 }
             }
+            + [("selected tab in the glow of a profile", over(.black, Theme.panel, Theme.selected))]
     }
 
     @Test(arguments: [false, true], [false, true])

@@ -100,6 +100,7 @@ struct EarlierHeading: View {
     let reach: EdgeReach
     let toggle: () -> Void
     @Environment(MotionSettings.self) private var motion
+    @Environment(\.profileColor) private var profileColor
     @State private var isHovering = false
 
     var body: some View {
@@ -115,11 +116,12 @@ struct EarlierHeading: View {
                         .rotationEffect(.degrees(isOpen ? 90 : 0)).animation(motion.move(.toggle), value: isOpen).frame(width: 14)
                 }
             }
-            .foregroundStyle(Theme.quiet)
+            .foregroundStyle(isHovering ? Theme.ink : Theme.quiet)
             .padding(.leading, isRow ? 9 : 8).padding(.trailing, 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous).fill(isHovering ? Theme.hover : .clear)
+                RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous).fill(
+                    isHovering ? Theme.hover(of: profileColor) : .clear)
             )
             .contentShape(Reaching(reach))
         }

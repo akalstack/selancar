@@ -15,6 +15,9 @@ final class StageView: NSView, ShellStage {
     private let dragArea = WindowDragView()
     let backstage = NSView()
     let sidebar: NSView
+    /// Whose window this is: at the top of the sidebar, or behind the letters in the bar.
+    let profileGlow: ProfileGlow
+    let barGlow: ProfileGlow
     let sidebarEdge: SurfaceEdge
     let tabs: TabListView
     private let sidebarButton: NSView
@@ -64,7 +67,9 @@ final class StageView: NSView, ShellStage {
 
         func host(_ view: some View, isCalm: Bool = false) -> HostView<AnyView> { .of(view, motion, isCalm: isCalm) }
         background = host(ChromeBackground())
-        sidebar = host(SidebarSurface(shell: shell))
+        sidebar = host(SidebarSurface())
+        profileGlow = ProfileGlow(.sidebar, shell: shell)
+        barGlow = ProfileGlow(.bar, shell: shell)
         sidebarEdge = SurfaceEdge(of: .sidebar, shell: shell)
         tabs = TabListView(shell: shell)
         profiles = host(ProfileRowView(shell: shell), isCalm: true)
@@ -96,10 +101,11 @@ final class StageView: NSView, ShellStage {
         // The sidebar and its tabs lie above the pages, because a hidden sidebar slides out over them.
         backstage.setAccessibilityHidden(true)
         for view in [
-            backstage, background, dragArea, navigation, address, addressHead, extensions, paper, pages, sidePanel, panelShadow,
+            backstage, background, barGlow, dragArea, navigation, address, addressHead, extensions, paper, pages, sidePanel,
+            panelShadow,
             glow, start,
             input,
-            sidebar,
+            sidebar, profileGlow,
             sidebarEdge,
             sidebarButton,
             tabs, profiles,
@@ -312,11 +318,16 @@ final class StageView: NSView, ShellStage {
 
         panelEdge?.isHidden = !layout.hasPanel
         panelEdge?.move(to: layout.panelEdge, with: spring)
-        sidebar.isHidden = false
+        [sidebar, profileGlow].forEach { $0.isHidden = false }
+        barGlow.isHidden = layout.tabs == .vertical || shell.letters == 0
+        barGlow.fill(
+            CGRect(x: 0, y: 0, width: min(bounds.width, layout.navigation.minX + 260), height: ShellLayout.toolbarHeight))
+        barGlow.stand(behind: layout.navigation.minX + ShellLayout.button / 2)
         profiles.isHidden = !layout.hasProfileRow || !(layout.isSidebarShown || old.isSidebarShown)
         sidebarEdge.isHidden = !layout.isSidebarShown
         sidebarEdge.move(to: layout.sidebarEdge, with: spring)
         sidebar.move(to: layout.sidebar, with: spring)
+        profileGlow.move(to: layout.sidebar, with: spring)
         let trades = tabsBefore != shell.look.tabs
         tabsBefore = shell.look.tabs
         tabs.move(to: layout.tabArea(contentWidth: tabContentWidth), with: trades ? nil : spring)
@@ -327,7 +338,7 @@ final class StageView: NSView, ShellStage {
         // Beside the window buttons it stays in view, also in front of a sidebar that slid out.
         sidebarButton.isHidden = !layout.hasSidebarButton
         if fades, layout.isSidebarShown, !old.isSidebarShown {
-            [sidebar, tabs, profiles].forEach { $0.fadeIn(over: MotionToken.fade) }
+            [sidebar, profileGlow, tabs, profiles].forEach { $0.fadeIn(over: MotionToken.fade) }
         }
         // The letters of the profiles come or go before the buttons, which only go to their new place.
         let step = (ShellLayout.button + Corner.gap) * CGFloat(lettersBefore - shell.letters)
@@ -392,7 +403,7 @@ final class StageView: NSView, ShellStage {
 
     /// After a movement: what cannot be seen stops drawing, and the page takes its final size.
     private func rest() {
-        sidebar.isHidden = !layout.isSidebarShown
+        [sidebar, profileGlow].forEach { $0.isHidden = !layout.isSidebarShown }
         tabs.isHidden = layout.tabs == .vertical && !layout.isSidebarShown
         profiles.isHidden = !layout.hasProfileRow || !layout.isSidebarShown
         start.isHidden = layout.view != .start

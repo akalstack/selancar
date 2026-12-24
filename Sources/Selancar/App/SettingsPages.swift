@@ -288,8 +288,11 @@ struct ProfileSettings: View {
                 }
             }
             if center.hasSeveralProfiles {
-                SwitchRow(title: "Tint the sidebar", detail: "In the color of its profile", isOn: center.look.tintsSidebar) {
-                    center.look.setTintsSidebar($0)
+                SwitchRow(
+                    title: "Glow in the profile's color", detail: "At the top of the sidebar",
+                    isOn: center.look.glowsInProfileColor
+                ) {
+                    center.look.setGlowsInProfileColor($0)
                 }
                 // Sites are added in the menu of a tab. Here they can be looked through and changed.
                 ForEach(center.profiles.sites.keys.sorted(), id: \.self) { site in
