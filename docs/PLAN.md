@@ -941,6 +941,11 @@ Decided again on 2026-12-24, asked for by the owner: one good-looking place like
   - **Skipping the sign-in is fine.** The skills are there and work on the website. The page then offers **Connect** quietly.
   - Afterwards the button is **Use**, or **Finish Setup** while something is missing. Each part keeps its own switch and can be removed alone, or all of it with **Remove**, which asks once and signs the connector out.
   - **Connector or website:** a skill of a package uses the connector when it is signed in and on in this chat, and opens the website when not. The chat says which one it uses. Its result reads the same.
+  - **One skill, several connectors** (the owner, 2026-12-24). A skill names the services it uses, each with its connector, its site or both. As with sites, it needs **one of them**, such as Jira or Linear for "My open tasks", or **all of them**, such as GitHub and Jira for "Which tickets are finished?".
+    - For each service on its own: the connector when it is signed in, else the website, else it is left out and named in the answer. Only when nothing is left does the skill ask to connect one.
+    - A skill can mark a service as needed. Without that one it does not start, and says what to connect.
+    - Before the first start it shows the icons of all services it will use. Any can be switched off for this chat.
+    - Taking something from one service to another, such as a Slack message into a Jira ticket, shows on the card what goes where, and asks as every change does.
   - **A package gives no permission.** The connector stays off in new chats until the person turns it on, unless a skill of the package is started: then it counts for that chat only. Every change asks as always.
   - **An update** that adds a part or changes what one may do waits for a yes. Nothing is added by itself.
   - The first ones: GitHub, Notion, Atlassian (Jira and Confluence), Linear, Todoist, Slack, Google (Gmail and Calendar) and Outlook. One without a connector we have read is a package of skills only.
