@@ -30,6 +30,7 @@ struct RequestCard: View {
     /// Where an answer lands. Nil without a chat around the card.
     var landing: CardLanding?
     @Environment(\.look) private var look
+    @State private var showsAll = false
 
     init(request: ChatRequest, actions: CardActions, connectors: Connectors? = nil, landing: CardLanding? = nil) {
         self.request = request
@@ -46,11 +47,31 @@ struct RequestCard: View {
         if request.kind.isOfAI {
             AskCard(request: request, actions: actions, landing: landing)
         } else {
-            VStack(alignment: .leading, spacing: 10) {
-                // No set of a theme changes this one.
-                Label("Selancar asks", systemImage: "checkmark.shield.fill").words(12, .semibold)
-                    .foregroundStyle(Theme.accent).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 8) {
+                if let answer = request.answer { answered(answer) }
+                if request.answer == nil || showsAll { card }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Selancar asks: \(request.text)")
+            // The same in every theme, so nobody has to wonder who asks.
+            .themed(nil).environment(\.look, look)
+        }
+    }
+
+    private static let radius: CGFloat = 14
+
+    /// It stands out from everything else in a chat: a surface of its own that is nearer, and the shield of Selancar.
+    private var card: some View {
+        let isOpen = request.answer == nil
+        return HStack(alignment: .top, spacing: 12) {
+            // No set of a theme changes this one.
+            Image(systemName: "checkmark.shield.fill").font(.system(size: 15, weight: .medium))
+                .foregroundStyle(isOpen ? Theme.onAccent : Theme.accent).frame(width: 30, height: 30)
+                .background(Rounded(8).fill(isOpen ? Theme.accent : Theme.accent.opacity(0.13)))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Selancar asks").words(12, .semibold).foregroundStyle(Theme.accent).accessibilityHidden(true)
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
                         if let id = request.connector {
                             ConnectorIcon(connectors: connectors, id: id, size: 16).alignmentGuide(.firstTextBaseline) {
@@ -67,23 +88,38 @@ struct RequestCard: View {
                 .fixedSize(horizontal: false, vertical: true)
                 content
             }
-            .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                Rounded(12).fill(
-                    Theme.accent.opacity(request.answer == nil ? 0.08 : 0))
-            )
-            .background(Rounded(12).fill(Theme.surface))
-            .overlay(
-                Rounded(12).strokeBorder(
-                    request.answer == nil ? Theme.accent.opacity(0.5) : Theme.hairline, lineWidth: request.answer == nil ? 1.5 : 1
-                )
-            )
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Selancar asks: \(request.text)")
-            // The same in every theme, so nobody has to wonder who asks.
-            .themed(nil).environment(\.look, look)
         }
+        .padding(14)
+        .background {
+            let shape = Rounded(Self.radius)
+            if isOpen {
+                FloatingPanel(shape: shape)
+                shape.strokeBorder(Theme.accent.opacity(DisplayNeeds.shared.increasesContrast ? 1 : 0.45))
+            } else {
+                shape.fill(Theme.field)
+            }
+        }
+    }
+
+    /// What was decided is one line. A click shows all of it again.
+    private func answered(_ answer: String) -> some View {
+        Button {
+            showsAll.toggle()
+        } label: {
+            HStack(spacing: 9) {
+                Image(systemName: "checkmark.shield").font(.system(size: 13)).foregroundStyle(Theme.accent).frame(width: 16)
+                Text(answer).words(13, .medium).foregroundStyle(Theme.ink).lineLimit(1).layoutPriority(1)
+                Text(request.text).words(13).foregroundStyle(Theme.quiet).lineLimit(1)
+                Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.quiet)
+                    .rotationEffect(.degrees(showsAll ? 90 : 0))
+            }
+            .frame(height: 24).contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(scale: 0.985))
+        .help(request.detail.isEmpty ? request.text : "\(request.text)\n\(request.detail)")
+        .accessibilityLabel("You answered: \(answer)")
+        .accessibilityValue(showsAll ? "Open" : "Folded")
     }
 
     private var isTask: Bool { request.kind == .yourTurn }
@@ -213,8 +249,7 @@ private struct AskCard: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Rounded(12).fill(isOpen ? Theme.field : .clear))
-        .overlay(Rounded(12).strokeBorder(isOpen ? .clear : Theme.hairline))
+        .background(Rounded(14).fill(Theme.field))
         .disabled(isSent)
     }
 
@@ -225,9 +260,9 @@ private struct AskCard: View {
             )
             .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink).lineLimit(1...6).onSubmit(send)
             .accessibilityLabel("Your answer")
-            .padding(.horizontal, 12).padding(.vertical, 7)
+            .padding(.horizontal, 12).padding(.vertical, 9)
             .background(
-                Rounded(8).fill(Theme.input).strokeBorder(Theme.hairline)
+                Rounded(8).fill(Theme.highlight)
             )
             .modifier(Placed(name: "", places: $places))
             if many || !own.trimmed.isEmpty {
@@ -256,10 +291,10 @@ private struct AskCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 12).padding(.vertical, 8)
+            .padding(.horizontal, 12).padding(.vertical, 9)
             .background(
                 Rounded(8).fill(
-                    isChosen ? Theme.bubble : isHovering == title ? Theme.hover : Theme.input)
+                    isChosen ? Theme.bubble : isHovering == title ? Theme.hover : Theme.highlight)
             )
             .contentShape(Rectangle())
         }

@@ -438,12 +438,11 @@ struct ChoiceButton: View {
         Button(action: action) {
             Text(title).words(13, .medium)
                 .foregroundStyle(isMain ? Theme.onAccent : Theme.ink)
-                .padding(.horizontal, 12).frame(height: 28)
-                .background(
-                    Rounded(8).fill(
-                        isMain ? Theme.accent : isHovering ? Theme.hover : Theme.input)
-                )
-                .overlay(Rounded(8).strokeBorder(isMain ? .clear : Theme.hairline))
+                .padding(.horizontal, 12).frame(height: 30)
+                .background(Rounded(8).fill(isMain ? Theme.accent : isHovering ? Theme.hover : Theme.field))
+                .overlay {
+                    if !isMain, DisplayNeeds.shared.increasesContrast { Rounded(8).strokeBorder(Theme.strongEdge) }
+                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.96))
@@ -457,7 +456,7 @@ struct ActionRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
             Sign(symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent)
-                .frame(width: 28, height: 28).background(Circle().fill(Theme.accent.opacity(0.13)))
+                .frame(width: 28, height: 28).background(Rounded(8).fill(Theme.accent.opacity(0.13)))
             VStack(alignment: .leading, spacing: 2) {
                 Text(action.title).words(14, .medium).foregroundStyle(Theme.ink)
                 if !action.detail.isEmpty { Text(action.detail).words(12).foregroundStyle(Theme.quiet) }

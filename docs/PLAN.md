@@ -670,6 +670,8 @@ Decided on 2026-12-23. Some things are easier to see than to read. There are two
 - **No code, no web page inside, and no private fields.** Passwords, cards and codes are only asked for with Private entry. Pictures load through Selancar, without cookies, and not from addresses AI made up.
 - **Limits** for size, depth and number of parts, so a card cannot slow the app down. It shows who made it when that was a connector or another AI app.
 
+**Approval cards stand out,** changed on 2026-12-24: they float above the chat with an edge and a shield in the accent color, on solid ground and in Selancar's own letters. After the answer a card folds into one line with what was decided, and a click opens all of it again. A question of AI has neither the shield nor the edge.
+
 **Look and motion:** a card has its full size before it appears, so the text around it does not jump. It fades in softly, and values change in place. **An answer becomes a message,** decided on 2026-12-23: choosing an answer or typing one moves it out of the card or the input into the chat as the person's own bubble, one thing that moves instead of one that vanishes and another that appears. The question stays above it as text. Approval cards are different: they fold into what was done, such as "Sent", because a yes goes to Selancar and is not a message to AI. Every card works by keyboard and with VoiceOver, and can be copied as text.
 
 ### Watch the AI, or keep browsing
@@ -730,7 +732,8 @@ Chosen by the owner on 2026-12-23. One place for all of AI's work, on the right,
   - On the first day, without any chat, there is only this row and the input.
 - **The list:** needs an answer first, then working, then done and other past chats, with search. It is the chat history too, so there is only one list. An order made by dragging stays for running tasks.
 - **Open a task:** its chat takes the panel, with the live picture of the page AI is using above the input. The person's own page stays open beside it.
-- **In a full chat the live picture is at the top right,** below the title row, in the free space beside the text (the owner, 2026-12-24). It is about 280 points wide, smaller in a narrower window, and stays there while the text scrolls.
+- **The name of a chat stands once,** changed on 2026-12-24: in a full chat it is in the address bar, in the middle as the name of a site is, and a click there still opens the address. Beside a page it is at the top of the panel. What can be done with the chat is behind the three points at the top right.
+- **In a full chat the live picture is at the top right,** below the buttons, in the free space beside the text (the owner, 2026-12-24). It is about 280 points wide, smaller in a narrower window, and stays there while the text scrolls.
   - It never covers or moves the text. Where less than about 180 points are free, **Watch** takes its place.
   - While it shows the page that **Show page** leads to, that button is gone, because both do the same. When AI is done, the picture fades out and **Show page** comes back.
   - When a page beside the chat gives way to the full chat, it shrinks into the picture, and grows out of it the same way back. Otherwise the picture only fades in, in its place.

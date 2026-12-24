@@ -85,7 +85,9 @@ final class AddressBarView: SurfaceView {
     private func open() { shell.openBar(.address, from: .pointer) }
 
     override func accessibilityPerformPress() -> Bool { open(); return true }
-    override func accessibilityValue() -> Any? { shell.view == .page ? shell.store.activePage?.url?.absoluteString ?? "" : "" }
+    override func accessibilityValue() -> Any? {
+        shell.view == .page ? shell.store.activePage?.url?.absoluteString ?? "" : shell.addressChat ?? ""
+    }
     override func isAccessibilityElement() -> Bool { alphaValue > 0 }
 
     /// On a picture the name of the site keeps solid ground.
@@ -200,7 +202,12 @@ extension NSView {
 
 extension ShellModel {
     private var addressPage: PageModel? { view == .page ? store.activePage : nil }
-    fileprivate var addressTitle: String { addressPage.map { AddressSite.name(of: $0, in: self) } ?? AddressSite.placeholder }
+    fileprivate var addressTitle: String {
+        addressPage.map { AddressSite.name(of: $0, in: self) } ?? addressChat ?? AddressSite.placeholder
+    }
+
+    /// A tab that is a chat has no address. Its name stands there, and a click still opens the address.
+    fileprivate var addressChat: String? { view == .chat ? shownChat?.title : nil }
 
     /// "Not secure" stands before the name and belongs to it. It leaves when another address is typed.
     var showsNotSecure: Bool {
@@ -241,12 +248,13 @@ struct AddressSite: View {
         let page = shell.view == .page ? shell.store.activePage : nil
         let isOpen = shell.bar.isOpen && shell.bar.mode == .address
         // Open, the text field shows the address, and only the words for an empty one stand here.
-        let isEmpty = isOpen ? !shell.bar.hasText : page == nil
+        let chat = isOpen ? nil : shell.addressChat
+        let isEmpty = isOpen ? !shell.bar.hasText : page == nil && chat == nil
         GeometryReader { area in
             HStack(spacing: 8) {
                 LoadingGlyph(
                     icon: page?.favicon,
-                    fallback: page == nil ? "magnifyingglass" : page?.url?.ownSymbol ?? "globe",
+                    fallback: page == nil ? chat == nil ? "magnifyingglass" : "bubble.left" : page?.url?.ownSymbol ?? "globe",
                     isLoading: page?.isLoading == true, progress: page?.progress ?? 0, hasFailed: page?.failure != nil
                 )
                 // The ring of one tab does not close over the icon of the next.

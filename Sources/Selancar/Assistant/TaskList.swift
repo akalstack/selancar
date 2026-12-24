@@ -158,11 +158,11 @@ struct TaskList: View {
                     if search.query.isEmpty { shell.endTaskSearch() } else { search.query = "" }
                 }
         }
-        .padding(.horizontal, 9).frame(height: 30)
-        .background(Rounded(9).fill(Theme.field))
+        .padding(.horizontal, 10).frame(height: 30)
+        .background(Rounded(8).fill(Theme.field))
         .overlay {
             if DisplayNeeds.shared.increasesContrast {
-                Rounded(9).strokeBorder(Theme.strongEdge)
+                Rounded(8).strokeBorder(Theme.strongEdge)
             }
         }
     }
@@ -311,7 +311,7 @@ private struct TaskRow: View {
     private var height: CGFloat { item.state.isRunning ? Self.height : 34 }
 
     var body: some View {
-        let shape = Rounded(9)
+        let shape = Rounded(Theme.buttonRadius)
         Button(action: action) {
             HStack(spacing: 10) {
                 mark.frame(width: 20)

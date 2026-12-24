@@ -429,26 +429,35 @@ struct ChatTitle: View {
 
     var body: some View {
         let _ = WorkCount.built("ChatTitle")
-        HStack(spacing: 8) {
-            if shell.view == .page { AllTasksButton(shell: shell, chats: chats).padding(.trailing, -4) }
-            Text(shell.shownChat?.title ?? "Ask")
-                .words(13, .semibold).foregroundStyle(Theme.ink).lineLimit(1)
-                .accessibilityAddTraits(.isHeader)
-            if chats.core == nil {
-                DemoTag()
-            } else if let chat = shell.shownChat {
-                ChatMenuButton(shell: shell, chats: chats, chat: chat)
+        let name = shell.shownChat?.title ?? "Ask"
+        if shell.view == .page {
+            HStack(spacing: 8) {
+                AllTasksButton(shell: shell, chats: chats).padding(.trailing, -4)
+                Text(name).words(13, .semibold).foregroundStyle(Theme.ink).lineLimit(1).accessibilityAddTraits(.isHeader)
+                ChatMark(shell: shell, chats: chats)
             }
+            .padding(.leading, Corner.gap - ShellLayout.buttonReach)
+            // The name gets shorter before it touches a button.
+            .padding(.trailing, (ShellLayout.button + Corner.gap) * 2 + 8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        } else {
+            // The toolbar right above has the name already.
+            Color.clear.accessibilityElement().accessibilityLabel(name).accessibilityAddTraits(.isHeader)
         }
-        .padding(.leading, shell.view == .page ? Corner.gap - ShellLayout.buttonReach : 16)
-        // The name gets shorter before it touches a button.
-        .padding(
-            .trailing,
-            shell.view == .page
-                ? (ShellLayout.button + Corner.gap) * 2 + 8
-                : shell.fullChatPage == nil ? 16 : ChatActions.pageButtonWidth(isNarrow: shell.isChatNarrow) + Corner.pageGap * 2
-        )
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+}
+
+/// The menu of a chat, or that no AI is connected.
+private struct ChatMark: View {
+    let shell: ShellModel
+    let chats: ChatController
+
+    var body: some View {
+        if chats.core == nil {
+            DemoTag()
+        } else if let chat = shell.shownChat {
+            ChatMenuButton(shell: shell, chats: chats, chat: chat)
+        }
     }
 }
 
@@ -487,6 +496,7 @@ struct ChatActions: View {
                         }
                         .transition(.opacity)
                     }
+                    ChatMark(shell: shell, chats: chats)
                 }
                 .padding(.trailing, Corner.pageGap)
                 .animation(motion.fade, value: shell.pictured)

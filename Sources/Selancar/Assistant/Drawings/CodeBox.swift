@@ -68,8 +68,8 @@ nonisolated final class BoxRoom: NSTextAttachment {
 final class CodeBox: AnswerBox {
     /// Longer code shows this many lines until somebody wants all.
     static let folded = 25
-    static let lineHeight: CGFloat = 17
-    private static let header: CGFloat = 32, footer: CGFloat = 34, end: CGFloat = 12, side: CGFloat = 12
+    static let lineHeight: CGFloat = 18
+    private static let header: CGFloat = 36, footer: CGFloat = 34, end: CGFloat = 12, side: CGFloat = 14
     /// Longer lines are cut for the eye. A copy has all of it.
     private static let longestLine = 5_000
     /// So many lines get their colors at once. The colors of more come a moment later.

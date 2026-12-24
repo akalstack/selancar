@@ -4,8 +4,8 @@ import SwiftUI
 
 /// What a message of the person looks like, everywhere.
 struct BubbleText: View {
-    static let inset = CGSize(width: 14, height: 9)
-    static let radius: CGFloat = 15
+    static let inset = CGSize(width: 16, height: 9)
+    static let radius: CGFloat = 18
     /// Kept free beside a bubble, for the buttons that change it.
     static let room: CGFloat = 56
     let text: String

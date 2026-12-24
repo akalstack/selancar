@@ -39,7 +39,7 @@ struct ResultTableView: View {
                 .padding(.horizontal, 12)
             }
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-            .background(Rounded(10).fill(Theme.field))
+            .background(Rounded(12).fill(Theme.field))
             HStack(spacing: 8) {
                 if table.rows.count > Self.shortest {
                     ChoiceButton(title: showsAll ? "Show Fewer" : "Show All \(table.rows.count)", isMain: false) {

@@ -523,8 +523,8 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         _ block: AnswerDocument.Block, isFirst: Bool, after previous: AnswerDocument.Block?
     ) -> NSAttributedString {
         let style = NSMutableParagraphStyle()
-        style.lineSpacing = 4
-        style.paragraphSpacingBefore = isFirst ? 0 : previous?.isRow == true ? 14 : 8
+        style.lineSpacing = 5
+        style.paragraphSpacingBefore = isFirst ? 0 : previous?.isRow == true ? 16 : 11
         var size = Self.size
         var weight = NSFont.Weight.regular
         var color = Theme.ink
@@ -532,15 +532,15 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         switch block.kind {
         case .paragraph: break
         case .heading(let level):
-            size = [18, 16, 15, 14][level - 1]
+            size = [20, 17, 15, 14][level - 1]
             weight = .semibold
-            style.paragraphSpacingBefore = isFirst ? 0 : 18
+            style.paragraphSpacingBefore = isFirst ? 0 : 22
         case .item(let marker, let level):
             let indent = 18 + CGFloat(level) * 16
             style.tabStops = [NSTextTab(textAlignment: .left, location: indent)]
             style.firstLineHeadIndent = CGFloat(level) * 16 + 2
             style.headIndent = indent
-            if case .item = previous?.kind { style.paragraphSpacingBefore = 5 }
+            if case .item = previous?.kind { style.paragraphSpacingBefore = 7 }
             lead = marker + "\t"
         case .quote:
             if previous?.kind != .quote { quoteBox = nil }
@@ -627,8 +627,8 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         let box = NSTextBlock()
         box.setContentWidth(100, type: .percentageValueType)
         box.setWidth(2, type: .absoluteValueType, for: .border, edge: .minX)
-        box.setBorderColor(Theme.quiet.opacity(0.5).ns(colors), for: .minX)
-        box.setWidth(12, type: .absoluteValueType, for: .padding, edge: .minX)
+        box.setBorderColor(Theme.quiet.opacity(0.35).ns(colors), for: .minX)
+        box.setWidth(14, type: .absoluteValueType, for: .padding, edge: .minX)
         box.setWidth(10, type: .absoluteValueType, for: .margin, edge: .minY)
         box.setWidth(4, type: .absoluteValueType, for: .margin, edge: .maxY)
         return box
@@ -655,7 +655,7 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         for column in 0..<table.numberOfColumns {
             let cell = NSTextTableBlock(table: table, startingRow: index, rowSpan: 1, startingColumn: column, columnSpan: 1)
             cell.setContentWidth(100 / CGFloat(table.numberOfColumns), type: .percentageValueType)
-            cell.setWidth(7, type: .absoluteValueType, for: .padding)
+            cell.setWidth(9, type: .absoluteValueType, for: .padding)
             cell.setWidth(0, type: .absoluteValueType, for: .padding, edge: .minX)
             cell.setWidth(1, type: .absoluteValueType, for: .border, edge: .maxY)
             cell.setBorderColor(Theme.hairline.ns(colors))
@@ -665,7 +665,8 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
             Self.fix(style, size: 13)
             let part = NSMutableAttributedString(
                 attributedString: styled(
-                    column < cells.count ? cells[column] : [], size: 13, weight: isHeader ? .semibold : .regular, color: Theme.ink
+                    column < cells.count ? cells[column] : [], size: 13, weight: isHeader ? .medium : .regular,
+                    color: isHeader ? Theme.quiet : Theme.ink
                 ))
             part.append(NSAttributedString(string: "\n", attributes: [.font: NSFont.systemFont(ofSize: 13)]))
             if Self.hasTallFormula(part) { style.maximumLineHeight = 0 }

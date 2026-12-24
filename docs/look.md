@@ -55,6 +55,12 @@ A row of a list that floats is 40 high. Its icon stands 16 from the edge of the 
 
 What lies behind the command window gets half of the veil, so that it stays readable. With Increase Contrast it gets all of it.
 
+## Chat
+
+What the person wrote is a bubble (18 round, 16 by 9 around the words). What AI writes has none: it is text on the sheet, 13 points with 5 between the lines. Headings are 20, 17, 15 and 14. Code, tables, charts and diagrams lie on `field`, 12 round, and have a quiet head at most.
+
+What needs an answer stands out from everything else: an approval card floats above the sheet, with an edge and a shield in the accent color, on solid ground. Once answered it folds into one line that opens again with a click. A question of AI itself has no shield and lies on `field`, so nobody takes one for the other.
+
 ## Symbols
 
 SF Symbols at 14 points, regular, in a quieter ink. The pointer brings the full ink and a soft field of 28 by 28 points. Symbols inside a row are 12 to 13.
