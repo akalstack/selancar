@@ -23,3 +23,6 @@ disable_fieldtrial_testing_config = true
 proprietary_codecs = true
 ffmpeg_branding = "Chromium"
 media_use_openh264 = false
+
+# The PDF viewer keeps files on the Mac, so it needs no button for Google Drive.
+enable_pdf_save_to_drive = false

@@ -120,7 +120,7 @@ fn all_tools(set: ToolSet) -> Vec<Tool> {
         (
             (false, false, true),
             "read_page",
-            "Reads a tab as text. Links, buttons and fields have numbers. Long pages come in parts.",
+            "Reads a tab as text. Links, buttons and fields have numbers. Long pages come in parts. A PDF has a heading for each page: link the one you used in your answer, as [page 5](address of the PDF#page=5).",
             object(json!({"tab": tab, "part": {"type": "integer", "description": "Which part of a long page, from 1."}}), &[]),
         ),
         ((false, false, false), "take_picture", "Takes a picture of what a tab shows now. Only when the text is not enough.", object(json!({"tab": tab}), &[])),

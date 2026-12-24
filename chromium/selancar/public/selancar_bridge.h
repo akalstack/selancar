@@ -557,6 +557,11 @@ typedef struct SelancarEngine {
   // Runs a script that gives text or a promise of it, in a world that the page cannot see. `done` gets
   // false when the page went away before the end.
   void (*page_run)(SelancarPageID page, const char* script, SelancarTextDone done, void* context);
+  // What a tab with a PDF says: {"isReady", "now": the page in view, from 1, "marked": text, "pages": [text]}, without
+  // the texts when only the number of pages matters. `isReady` is false while it loads or waits for its password.
+  // Empty for every other page.
+  void (*page_paper)(SelancarPageID page, bool with_text, SelancarTextDone done, void* context);
+  void (*page_paper_show)(SelancarPageID page, int number);  // From 1
   // A guarded page asks with page_asks before it leaves, downloads or shows a question.
   void (*page_guard)(SelancarPageID page, bool on);
   void (*page_answer)(uint64_t id, SelancarAnswer answer);

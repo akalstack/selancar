@@ -621,6 +621,7 @@ final class ShellModel {
     /// A page the person picked in the chat opens beside it.
     func openFromChat(_ url: URL) {
         guard let chats, let tab, let chat else { return }
+        if showInPaper(url) { return }
         if tab.place.isFromChat, tab.page == nil {
             store.load(url, in: tab.id)
             tab.place.addPage()
@@ -633,6 +634,20 @@ final class ShellModel {
             chats.attach(id, to: chat.id)
             store.select(id, from: .pointer)
         }
+    }
+
+    /// An answer about a PDF leads to its page in the tab where it is open already.
+    private func showInPaper(_ url: URL) -> Bool {
+        let ids = [store.activeID].compactMap { $0 } + store.tabs.tabs.map(\.id)
+        for id in ids {
+            guard let page = store.models[id]?.page?.engine as? any PaperPage & PageActions, let document = page.documentURL,
+                let number = PaperReader.page(in: url, of: document)
+            else { continue }
+            page.showPaper(page: number)
+            if id != store.activeID { store.select(id, from: .pointer) } else if view != .page { showPage(from: .pointer) }
+            return true
+        }
+        return false
     }
 
     func newChat() {

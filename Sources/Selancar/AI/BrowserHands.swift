@@ -598,10 +598,15 @@ final class BrowserHands {
         await settle(page)
         guard let json = try? await page.run(PageScript.read, [:]) else { throw BrowserError.PageChanged }
         let said = try await PageReader.page(json)
+        let paper = try await PaperReader.read(page)
         try compare(expected, said.url)
         try check(chat)
         change(chat) { $0.lastAction = .now }
-        return Outcome(tab: try await tabFacts(tab, said), page: said.parts, note: watch.takeMessages())
+        guard let paper else {
+            return Outcome(tab: try await tabFacts(tab, said), page: said.parts, note: watch.takeMessages())
+        }
+        let parts = await PaperReader.parts(paper)
+        return Outcome(tab: try await tabFacts(tab, said), page: parts, note: PaperReader.note(paper))
     }
 
     private func takePicture(_ tab: TabID, _ expected: Facts, _ chat: String) async throws -> Outcome {
@@ -619,13 +624,23 @@ final class BrowserHands {
 
     private func find(_ text: String, _ tab: TabID, _ expected: Facts, _ chat: String) async throws -> Outcome {
         let (page, watch) = try await enter(tab, chat)
+        if let paper = try await PaperReader.read(page) {
+            let found = await PaperReader.find(text, in: paper)
+            if let number = found.page { (page as? any PaperPage)?.showPaper(page: number) }
+            return try await finding(text, found.count, found.near, in: tab, expected, watch)
+        }
         let isCalm = !isInView(tab) || host.motion.effects == .reduced
         let json = try? await page.run(PageScript.find, ["text": text, "isCalm": isCalm])
         guard let found = PageReader.decode(PageReader.Found.self, json) else { throw BrowserError.PageChanged }
         if let box = found.box.flatMap(PageReader.rect), isInView(tab) { chats?.point(at: box, in: tab) }
+        return try await finding(text, found.count, found.near, in: tab, expected, watch)
+    }
+
+    private func finding(
+        _ text: String, _ count: Int, _ near: [String], in tab: TabID, _ expected: Facts, _ watch: PageWatch
+    ) async throws -> Outcome {
         let note =
-            found.count == 0
-            ? "“\(text)” is not on this page." : "Found \(found.count) times. Near it: " + found.near.joined(separator: " … ")
+            count == 0 ? "“\(text)” is not on this page." : "Found \(count) times. Near it: " + near.joined(separator: " … ")
         let outcome = try await outcome(tab, watch, note: note)
         try compare(expected, outcome.tab?.url ?? "")
         return outcome
@@ -633,6 +648,20 @@ final class BrowserHands {
 
     private func scroll(_ tab: TabID, _ to: ScrollTo, _ expected: Facts, _ chat: String) async throws -> Outcome {
         let (page, watch) = try await enter(tab, chat)
+        if let paper = try await PaperReader.read(page, withText: false), let viewer = page as? any PaperPage {
+            let last = max(1, paper.pages.count)
+            let number =
+                switch to {
+                case .up: max(1, paper.now - 1)
+                case .down: min(last, paper.now + 1)
+                case .top: 1
+                case .bottom: last
+                case .element: throw BrowserError.PageChanged
+                }
+            viewer.showPaper(page: number)
+            await settle(page, quiet: 120, limit: 600)
+            return try await outcome(tab, watch, note: "Page \(number) of \(last) is in view.")
+        }
         let isCalm = !isInView(tab) || host.motion.effects == .reduced
         let place: String
         switch to {

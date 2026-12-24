@@ -63,6 +63,9 @@ private final class HiddenPage: PageEngineDelegate, PageGuardian {
             throw BrowserError.CouldNotLoad(reason: "It could not be read.")
         }
         let said = try await PageReader.page(json)
+        if let paper = try await PaperReader.read(engine) {
+            return PageLook(url: said.url, text: await Self.lines(of: await PaperReader.parts(paper)))
+        }
         return PageLook(url: said.url, text: await Self.lines(of: said.parts))
     }
 

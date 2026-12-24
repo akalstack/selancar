@@ -57,6 +57,7 @@
 #include "selancar/bridge/page.h"
 #include "selancar/bridge/page_control.h"
 #include "selancar/bridge/page_tools.h"
+#include "selancar/bridge/paper.h"
 #include "selancar/bridge/passwords.h"
 #include "selancar/bridge/profile_tools.h"
 #include "selancar/bridge/share.h"
@@ -438,6 +439,20 @@ const SelancarEngine kTable = {
             done(context, false, "The page is closed.");
           }
         },
+    .page_paper =
+        [](SelancarPageID id, bool with_text, SelancarTextDone done, void* context) {
+          if (Page* page = Engine::Get().Find(id)) {
+            paper::Read(page->contents(), with_text,
+                        base::BindOnce([](SelancarTextDone done, void* context,
+                                          std::string said) { done(context, true, said.c_str()); },
+                                       done, context));
+          } else {
+            done(context, false, "The page is closed.");
+          }
+        },
+    .page_paper_show = [](SelancarPageID id, int number) {
+      WithPage(id, [&](Page& page) { paper::Show(page.contents(), number); });
+    },
     .page_guard = [](SelancarPageID id,
                      bool on) { WithPage(id, [&](Page& page) { page.SetGuarded(on); }); },
     .page_answer = &Page::Answer,

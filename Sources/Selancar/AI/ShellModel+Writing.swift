@@ -70,8 +70,13 @@ extension ShellModel {
     private func withSelection(_ body: @escaping (ShellModel, Draft, PageReader.Selection, TabID) -> Void) {
         guard canUseSelection, let tab, let page = store.activePage?.engine as? any PageActions else { return }
         Task {
-            let said = try? await page.run(PageScript.selection, [:])
-            guard let selection = PageReader.decode(PageReader.Selection.self, said), !selection.text.isEmpty,
+            let selection: PageReader.Selection?
+            if let paper = await (page as? any PaperPage)?.paper(withText: false) {
+                selection = PageReader.Selection(text: paper.marked, canReplace: false)
+            } else {
+                selection = PageReader.decode(PageReader.Selection.self, try? await page.run(PageScript.selection, [:]))
+            }
+            guard let selection, !selection.text.isEmpty,
                 self.tab === tab, view == .page
             else { return }
             var draft = Attachments.draft(ofText: selection.text)
