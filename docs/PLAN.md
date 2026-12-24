@@ -896,6 +896,23 @@ A skill can use a macro, and a routine can run either.
 - **A skill gives no permission.** The gate, the sites and the approval cards stay the same. What the format calls `allowed-tools` is ignored.
 - **Every AI can use them,** including local models. Only names and descriptions are sent until a skill is needed.
 
+**Finding and starting one** (the owner, 2026-12-24)
+- **`/` shows every skill that is turned on in this profile,** not only those for the page in view. Whoever types `/` is looking for something, and a skill that is missing without a word looks broken. Only what Selancar offers by itself, such as suggestions, still keeps to the page.
+- **Groups without a word typed:** **For this page**, **Used recently** (up to three), **All skills** by name. A skill stands in one group only, and an empty group has no heading. The last row, **Skills and Gallery**, always stays in view below the list.
+- **Each row:** the icon, the name, one line on what it does, and at the right the site when it is made for one. Nothing is grey, because everything can be chosen.
+- **Typing** searches the name, what it does and the site, in one list with the best match first. For equal matches the one for this page comes first. Without a match the list says so in one line and offers to look in the Gallery. Return then still sends what was typed, so a text that begins with `/` is never caught.
+- **A skill for another site** can be chosen from anywhere. Its label in the input says where it will work: the page in view when it fits, otherwise the tab of that site used last, by its name, otherwise "opens github.com". A click on that part chooses another fitting tab. AI goes there when the message is sent, not before. The gate and the approval cards stay as they are.
+- **Without knowing `/`:** the **+** of the input has **Skills** too, with the same list.
+- The command bar finds all of them in the same way.
+
+**The page of skills**
+- It opens in a tab like Settings, with **Skills** and **Gallery** at the top, instead of two windows.
+- **The list:** search, then **Yours** and **From the Gallery**. Those turned off in this profile stand pale at the end.
+- **A skill:** its icon, name and what it does, then **Use** as the main button, **Edit** and a menu for the rest. **Use** always works: it opens a new tab with the skill in the input and the text cursor behind it. When it is off in this profile, the button is **Turn On**.
+- **Facts in one quiet line** instead of a table: "github.com · /draft-a-comment · by Selancar, from the Gallery". The command can be copied with a click.
+- **Then** the switches, and **What it tells AI** with the first lines and **Show all**. Earlier versions are in the menu.
+- In a narrow window the list and the skill take turns, with Back.
+
 ### Gallery
 One place in Selancar to find skills, macros and connectors. Dia has a Skills Gallery where people copy a prompt. Ours adds with one click and shows everything first.
 
@@ -1627,6 +1644,14 @@ After real clicks and the actions of sites. Needs Chromium as the usual engine.
 - The live picture with icons, **Show all**, watching one of several, and the line in the chat
 
 **Pass when:** a task that compares four local test pages is clearly faster than one page after the other; two questions at the same time never mix, and a yes for one page does nothing on another; taking over one page leaves the others working; Stop ends all within a second; hostile pages cannot use a neighbour's permission; the picture never changes more often than every 3 seconds unless a page needs an answer; with one page nothing looks different; and four working pages with **Show all** open keep scrolling and typing smooth, and closed cost no more than without the grid.
+
+### Stage 4AB: Skills that are easy to find
+See **Finding and starting one** and **The page of skills** under Skills.
+
+- The `/` list with all skills in groups, the site in the label, and **Skills** in the **+**
+- The page of skills and the Gallery in one tab
+
+**Pass when:** `/` shows every skill that is on, on a page that fits, on another page and on a new tab; a skill for GitHub that is chosen on another page works in the open GitHub tab, or opens the site when there is none, and nothing is opened before the message is sent; the skill still cannot leave its sites; a text such as `/usr/bin is full` can be sent; everything works with the keyboard and VoiceOver; and **Use** is never grey.
 
 ### Stage 4I: Peek, small windows, translation, video and draft preview
 - The five features as in section 2, each with its motion from section 4
