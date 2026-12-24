@@ -556,6 +556,7 @@ Files, pictures, text and parts of a page can be added to any chat, in the new t
 - **Clear limits:** if a file is too large, or the chosen AI cannot read it (such as pictures with some local models), the card says so before sending.
 - **Drafts stay:** text and attachments that were not sent remain when switching tabs or restarting. Private windows forget them on close.
 - **Copy out:** answers, code and tables have a copy button, and pictures can be dragged out of the chat.
+  - **Every copy button shows that it worked** (the owner, 2026-12-24): its symbol turns into a check for 2 seconds, in the same place and size, and then back. A button with words says "Copied" in the same width. It changes only when the text is really on the clipboard. The same everywhere, also outside the chat. What is copied from a menu, such as **Copy Address**, says "Copied" in the usual short notice.
 
 ### How the chat shows its work
 The chat reads as an answer first. The steps behind it stay out of the way until someone wants them.
