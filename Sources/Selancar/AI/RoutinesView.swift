@@ -11,9 +11,10 @@ struct RoutinesView: View {
             if shell.hasRoutines, let routines = shell.center?.routines {
                 RoutinesPage(shell: shell, routines: routines)
             } else {
-                Text("Routines are off. You can turn them on in Settings, under AI.").words(13)
-                    .foregroundStyle(Theme.quiet).padding(24)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                EmptyState(
+                    symbol: BrowserCommand.showRoutines.symbol,
+                    text: "Routines are off. You can turn them on in Settings, under AI."
+                ) { Button("Open Settings") { shell.openSettings(.ai) } }
             }
         }
         .frame(minWidth: 620, idealWidth: 780, maxWidth: .infinity, minHeight: 420, idealHeight: 600, maxHeight: .infinity)
@@ -31,9 +32,9 @@ private struct RoutinesPage: View {
     var body: some View {
         Group {
             if !routines.all.isEmpty {
-                HStack(spacing: 0) {
-                    list.frame(width: 250)
-                    Rectangle().fill(Theme.hairline).frame(width: 1)
+                PanelSheet(listWidth: 236) {
+                    list
+                } content: {
                     if let info = routines.chosen {
                         RoutineDetails(shell: shell, routines: routines, info: info).id(info.routine.id)
                     }
@@ -57,17 +58,11 @@ private struct RoutinesPage: View {
     }
 
     private var empty: some View {
-        VStack(spacing: 6) {
-            Sign(BrowserCommand.showRoutines.symbol).font(.system(size: 26, weight: .light))
-                .foregroundStyle(Theme.symbol).padding(.bottom, 6).accessibilityHidden(true)
-            Text("No routine yet").words(15, .semibold).foregroundStyle(Theme.ink)
-            Text(
+        EmptyState(
+            symbol: BrowserCommand.showRoutines.symbol, title: "No routine yet",
+            text:
                 "A routine lets AI do a task again: when you click it, at set times, or when a page changes. It only opens the sites you choose. Buying, sending, posting and deleting always wait for you."
-            )
-            .words(13).foregroundStyle(Theme.quiet).multilineTextAlignment(.center).frame(maxWidth: 380)
-            Button("New Routine…") { shell.makeRoutine(from: "") }.buttonStyle(.main).padding(.top, 12)
-        }
-        .padding(32)
+        ) { Button("New Routine…") { shell.makeRoutine(from: "") }.buttonStyle(.main) }
     }
 
     private var list: some View {
@@ -79,7 +74,7 @@ private struct RoutinesPage: View {
                     Button("Resume") { withAnimation(motion.fade) { routines.resume() } }
                         .accessibilityHint("Routines run by themselves again")
                 }
-                .padding(.leading, 20).padding(.trailing, 16).padding(.top, 12).padding(.bottom, 4)
+                .padding(.leading, 9).padding(.bottom, 8)
                 .transition(.opacity)
             }
             FadingScroll {
@@ -90,13 +85,9 @@ private struct RoutinesPage: View {
                         ) { routines.chosenID = info.routine.id }
                     }
                 }
-                .padding(.horizontal, 10).padding(.vertical, 8)
+                .padding(.bottom, 8)
             }
-            HStack {
-                Button("New Routine…") { shell.makeRoutine(from: "") }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 16).padding(.vertical, 12)
+            SideListButton(title: "New Routine…", symbol: "plus", isChosen: false) { shell.makeRoutine(from: "") }
         }
     }
 }
@@ -135,11 +126,8 @@ private struct RoutineRow: View {
                 Spacer(minLength: 0)
             }
             .opacity(info.routine.on || info.isRunning ? 1 : 0.6)
-            .padding(.horizontal, 10).padding(.vertical, 7)
-            .background(
-                Rounded(8)
-                    .fill(isChosen ? Theme.field : isHovering ? Theme.hover : .clear)
-            )
+            .padding(.horizontal, 9).padding(.vertical, 8)
+            .background { if isChosen { QuietField() } else if isHovering { Rounded(Theme.buttonRadius).fill(Theme.hover) } }
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -190,11 +178,11 @@ private struct RoutineDetails: View {
                     Text(plan.task).words(13).foregroundStyle(Theme.ink).textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true).padding(.top, 14)
                 }
-                facts.padding(.top, 18)
+                facts.padding(14).frame(maxWidth: .infinity, alignment: .leading).card().padding(.top, 18)
                 runs.padding(.top, 26)
             }
-            .padding(.horizontal, 24).padding(.vertical, 18)
-            .frame(maxWidth: 640, alignment: .leading)
+            .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 24)
+            .frame(maxWidth: 680, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .confirmationDialog("Remove “\(plan.title)”?", isPresented: $isRemoving) {
@@ -207,19 +195,10 @@ private struct RoutineDetails: View {
     private var head: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(plan.title).words(18, .semibold).foregroundStyle(Theme.ink).lineLimit(2)
+                Text(plan.title).words(20, .semibold).foregroundStyle(Theme.ink).lineLimit(2)
                 Spacer(minLength: 8)
-                Toggle(
-                    "On",
-                    isOn: Binding {
-                        info.routine.on
-                    } set: {
-                        routines.set(id, isOn: $0)
-                    }
-                )
-                .toggleStyle(.switch).controlSize(.small).labelsHidden()
-                .help(info.routine.on ? "Turn off" : "Turn on")
-                .accessibilityLabel("Runs by itself")
+                SwitchButton(title: "Runs by itself", isOn: info.routine.on) { routines.set(id, isOn: $0) }
+                    .help(info.routine.on ? "Turn off" : "Turn on")
             }
             // One line for everything it does, that changes in place.
             let needsAnswer = shell.waitsForAnswer(info), problem = routines.problem.flatMap { $0.id == id ? $0.text : nil }
@@ -260,7 +239,7 @@ private struct RoutineDetails: View {
     }
 
     private var facts: some View {
-        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 7) {
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 20, verticalSpacing: 10) {
             fact("Runs", routines.whenWords(plan))
             if let often = often { fact("How often", often) }
             if !plan.justRemind { more }
@@ -301,7 +280,7 @@ private struct RoutineDetails: View {
     }
 
     @ViewBuilder private var runList: some View {
-        Text("Past runs").words(12, .semibold).foregroundStyle(Theme.quiet)
+        Text("Past runs").words(15, .semibold).foregroundStyle(Theme.ink)
             .accessibilityAddTraits(.isHeader)
         if info.runs.isEmpty {
             Text("It has not run yet.").words(13).foregroundStyle(Theme.quiet).padding(.top, 8)

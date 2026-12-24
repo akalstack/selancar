@@ -447,13 +447,11 @@ struct GalleryAdded: View {
     }
 
     private var empty: some View {
-        VStack(spacing: 6) {
-            Text("Nothing added yet").words(15, .semibold).foregroundStyle(Theme.ink)
-            Text("A skill tells AI how you want a kind of task done. A connector lets it look things up in a service you use.")
-                .words(13).foregroundStyle(Theme.quiet).multilineTextAlignment(.center).frame(maxWidth: 380)
-            Button("Discover") { model.open(.part(.discover)) }.padding(.top, 10)
-        }
-        .padding(.top, 50).frame(maxWidth: .infinity)
+        EmptyState(
+            symbol: "square.grid.2x2", title: "Nothing added yet",
+            text: "A skill tells AI how you want a kind of task done. A connector lets it look things up in a service you use."
+        ) { Button("Discover") { model.open(.part(.discover)) } }
+        .padding(.top, 40)
     }
 
     @ViewBuilder private func part(_ title: String, _ entries: [(GalleryEntry, GalleryEntry.State)]) -> some View {

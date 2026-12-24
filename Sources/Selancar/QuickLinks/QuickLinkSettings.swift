@@ -67,54 +67,47 @@ struct QuickLinkForm: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Form {
-                Section {
-                    PromptField("Address", text: $address, prompt: "https://example.com/orders/5734").autocorrectionDisabled()
-                    if let parts, parts.count > 0 {
-                        SettingRow("What changes") {
-                            Flow(spacing: 6) {
-                                ForEach(0..<parts.count, id: \.self) { index in part(index, parts) }
-                            }
-                        }
-                    }
-                    PromptField("Name", text: Binding(get: { name }, set: { (name, hasOwnNames) = ($0, true) }), prompt: "Orders")
-                    PromptField(
-                        "Short word", text: Binding(get: { word }, set: { (word, hasOwnNames) = ($0, true) }), prompt: "order"
-                    )
+        SheetForm(title: draft.link == nil ? "Make a Quick Link" : "Change the Quick Link", width: 540, height: 460) {
+            Section {
+                SettingField("Address", text: $address, prompt: "https://example.com/orders/5734", width: 330)
                     .autocorrectionDisabled()
-                } footer: {
-                    Text(footer).modifier(SettingsFooter()).foregroundStyle(problem == nil ? Theme.quiet : Theme.warning)
-                }
-                if shell.ai.isOn(.chat), !examples.isEmpty {
-                    AIItem(.chat, "quicklink", shell.ai) {
-                        Section {
-                            ForEach(examples, id: \.self) {
-                                Text($0.absoluteString).words(12).foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(
-                                    .middle)
-                            }
-                            SettingRow("") {
-                                Button(search == nil ? "Find It with AI" : "Looking…", action: askAI).disabled(search != nil)
-                            }
-                        } footer: {
-                            Text("Not sure what changes? Only the addresses above are sent, when you press the button.")
-                                .modifier(SettingsFooter())
+                if let parts, parts.count > 0 {
+                    SettingRow("What changes") {
+                        Flow(spacing: 6) {
+                            ForEach(0..<parts.count, id: \.self) { index in part(index, parts) }
                         }
                     }
                 }
+                SettingField("Name", text: Binding(get: { name }, set: { (name, hasOwnNames) = ($0, true) }), prompt: "Orders")
+                SettingField(
+                    "Short word", text: Binding(get: { word }, set: { (word, hasOwnNames) = ($0, true) }), prompt: "order"
+                )
+                .autocorrectionDisabled()
+            } footer: {
+                Text(footer).modifier(SettingsFooter()).foregroundStyle(problem == nil ? Theme.quiet : Theme.warning)
             }
-            .formStyle(.grouped).scrollContentBackground(.hidden)
-            HStack {
-                Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(draft.link == nil ? "Add" : "Save", action: save).buttonStyle(.main).keyboardShortcut(.defaultAction)
-                    .disabled(address.isEmpty || name.isEmpty)
+            if shell.ai.isOn(.chat), !examples.isEmpty {
+                AIItem(.chat, "quicklink", shell.ai) {
+                    Section {
+                        ForEach(examples, id: \.self) {
+                            Text($0.absoluteString).words(12).foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(
+                                .middle)
+                        }
+                        SettingRow("") {
+                            Button(search == nil ? "Find It with AI" : "Looking…", action: askAI).disabled(search != nil)
+                        }
+                    } footer: {
+                        Text("Not sure what changes? Only the addresses above are sent, when you press the button.")
+                            .modifier(SettingsFooter())
+                    }
+                }
             }
-            .padding(.horizontal, Theme.formEdge).padding(.vertical, 16)
+        } buttons: {
+            Spacer()
+            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+            Button(draft.link == nil ? "Add" : "Save", action: save).buttonStyle(.main).keyboardShortcut(.defaultAction)
+                .disabled(address.isEmpty || name.isEmpty)
         }
-        .frame(width: 520, height: 440)
-        .background(Theme.surface)
-        .buttonStyle(.quiet)
         .onAppear(perform: begin)
         .onDisappear { search?.cancel() }
         .onChange(of: address) { old, _ in

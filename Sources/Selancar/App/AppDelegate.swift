@@ -266,8 +266,11 @@ final class PanelWindow {
     private let title: String
     private lazy var window: ThemedWindow = {
         let window = ThemedWindow(
-            contentRect: .zero, styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+            contentRect: .zero, styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
+            backing: .buffered, defer: false)
         window.titlebarAppearsTransparent = true
+        // Its name stands on the sheet. The Window menu and Mission Control still show it.
+        window.titleVisibility = .hidden
         window.title = title
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
@@ -296,7 +299,7 @@ final class PanelWindow {
         window.liveColors = shell.space.look.live
         window.backgroundColor = Theme.surface.ns(window.liveColors)
         window.appearance = shell.space.isPrivate ? NSAppearance(named: .darkAqua) : nil
-        if isNew { window.setContentSize(CGSize(width: 720, height: 560)) }
+        if isNew { window.setContentSize(CGSize(width: 800, height: 580)) }
         if isNew { window.center() } else { window.setFrame(frame, display: true) }
         window.makeKeyAndOrderFront(nil)
         // Tab begins at the top. Until then no row looks chosen.

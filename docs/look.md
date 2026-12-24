@@ -67,6 +67,10 @@ Settings and the Gallery have the list of their parts beside the page (`SideList
 
 Something to look at before it is chosen is a `PictureCard`: the picture 12 round without a line around it, below it the name, a line and one button. In a list of many the button is only a word until the pointer is on it, so a page is not full of buttons. The main action is filled only on the page of one thing.
 
+## Windows beside the browser
+
+The library and routines are a `PanelSheet`: the list on the ground, and a sheet with a title (`PanelHead`) and what is chosen. Buttons that need a chosen row are only there with one. What is filled in over a window is a `SheetForm`: a title, cards with `SettingField` and the other rows of Settings, and the main button at the right end. Where nothing is yet stands an `EmptyState`: a quiet symbol, one sentence and one way to begin.
+
 ## Chat
 
 What the person wrote is a bubble (18 round, 16 by 9 around the words). What AI writes has none: it is text on the sheet, 13 points with 5 between the lines. Headings are 20, 17, 15 and 14. Code, tables, charts and diagrams lie on `field`, 12 round, and have a quiet head at most.

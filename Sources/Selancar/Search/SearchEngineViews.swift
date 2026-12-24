@@ -139,30 +139,24 @@ private struct SearchEngineForm: View {
     @State private var problem: SearchEngine.Problem?
 
     var body: some View {
-        VStack(spacing: 0) {
-            Form {
-                Section {
-                    PromptField("Name", text: $name, prompt: "Wikipedia")
-                    PromptField("Address", text: $address, prompt: "https://en.wikipedia.org/w/index.php?search=%s")
-                        .autocorrectionDisabled()
-                } footer: {
-                    Text(problem?.words ?? "Search for something there, copy the address, and write %s in place of your words.")
-                        .modifier(SettingsFooter())
-                        .foregroundStyle(problem == nil ? Theme.quiet : Theme.warning)
-                }
+        SheetForm(title: engine == nil ? "Add a search engine" : "Change the search engine", width: 500) {
+            Section {
+                SettingField("Name", text: $name, prompt: "Wikipedia", width: 330)
+                SettingField(
+                    "Address", text: $address, prompt: "https://en.wikipedia.org/w/index.php?search=%s", width: 330
+                )
+                .autocorrectionDisabled()
+            } footer: {
+                Text(problem?.words ?? "Search for something there, copy the address, and write %s in place of your words.")
+                    .modifier(SettingsFooter())
+                    .foregroundStyle(problem == nil ? Theme.quiet : Theme.warning)
             }
-            .formStyle(.grouped).scrollContentBackground(.hidden)
-            HStack {
-                Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(engine == nil ? "Add" : "Save", action: save).buttonStyle(.main).keyboardShortcut(.defaultAction)
-                    .disabled(name.isEmpty || address.isEmpty)
-            }
-            .padding(.horizontal, Theme.formEdge).padding(.vertical, 16)
+        } buttons: {
+            Spacer()
+            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+            Button(engine == nil ? "Add" : "Save", action: save).buttonStyle(.main).keyboardShortcut(.defaultAction)
+                .disabled(name.isEmpty || address.isEmpty)
         }
-        .frame(width: 460, height: 240)
-        .background(Theme.surface)
-        .buttonStyle(.quiet)
         .onAppear { (name, address) = (engine?.name ?? "", engine?.address ?? "") }
         .onChange(of: address) { problem = nil }
     }

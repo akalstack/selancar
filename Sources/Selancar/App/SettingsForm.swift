@@ -95,6 +95,20 @@ struct SettingsForm<Content: View>: View {
     }
 }
 
+/// Rows on cards outside of Settings.
+struct CardForm<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if #available(macOS 15, *) {
+            Form { content }.formStyle(CalmFormStyle(page: nil, query: nil))
+        } else {
+            Form { content }.formStyle(.grouped).scrollContentBackground(.hidden).scrollDisabled(true)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 enum SettingsSearch {
     /// Every word has to be there, in any order.
     static func finds(_ query: String, in text: String) -> Bool {
@@ -120,7 +134,8 @@ struct FoundSettings: PreferenceKey {
 /// What belongs together lies on one card, without lines between the rows.
 @available(macOS 15, *)
 private struct CalmFormStyle: FormStyle {
-    let page: SettingsPage
+    /// Nil is not a page of Settings.
+    let page: SettingsPage?
     let query: String?
 
     func makeBody(configuration: Configuration) -> some View {
@@ -129,7 +144,7 @@ private struct CalmFormStyle: FormStyle {
             VStack(alignment: .leading, spacing: 0) {
                 if query != nil, !found.isEmpty {
                     // What a search finds on a page is one card.
-                    heading { Text(page.title) }
+                    heading { Text(page?.title ?? "") }
                     VStack(spacing: 0) { ForEach(found, id: \.section.id) { rows($0.rows) } }.padding(.vertical, 4).card()
                 }
                 ForEach(query == nil ? found : [], id: \.section.id) { part in
@@ -158,7 +173,7 @@ private struct CalmFormStyle: FormStyle {
 
     private func rows(of section: SectionConfiguration) -> [Subview] {
         guard let query else { return Array(section.content) }
-        let about = "\(page.title) \(SettingsSearch.words(of: section.containerValues.settingsPlace))"
+        let about = "\(page?.title ?? "") \(SettingsSearch.words(of: section.containerValues.settingsPlace))"
         return section.content.filter { SettingsSearch.finds(query, in: "\(about) \($0.containerValues.settingWords)") }
     }
 

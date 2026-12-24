@@ -30,7 +30,6 @@ struct SkillEditor: View {
     var body: some View {
         VStack(spacing: 0) {
             if let suggestion { compare(suggestion) } else { form }
-            Rectangle().fill(Theme.hairline).frame(height: 1)
             HStack(spacing: 10) {
                 Text(problem ?? note).words(12).foregroundStyle(problem == nil ? Theme.quiet : Theme.warning)
                     .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("skill.note")
@@ -70,46 +69,46 @@ struct SkillEditor: View {
     }
 
     private var form: some View {
-        Form {
-            Section {
-                PromptField("Name", text: $draft.text.title, prompt: "Weekly report", at: .trailing)
-                PromptField(
-                    "When to use it", text: $draft.text.description, prompt: "Use it for…", axis: .vertical, at: .topTrailing
-                )
-                .lineLimit(1...3)
-                PromptField("Only on these sites", text: $sites, prompt: "Everywhere", at: .trailing)
-            } footer: {
-                Text("AI sees the name and when to use it. It reads the rest only when it uses the skill.")
-                    .modifier(SettingsFooter())
-            }
-            Section("What AI should do") {
-                TextEditor(text: $draft.text.text).words(13).scrollContentBackground(.hidden)
-                    .frame(minHeight: 190).accessibilityLabel("What AI should do")
-            }
-            if shell.center != nil {
+        FadingScroll {
+            CardForm {
                 Section {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        PromptField(
-                            "Let AI write", text: $wish,
-                            prompt: isEmpty || draft.chat != nil ? "Say what the skill is for" : "Say what should be better",
-                            axis: .vertical
-                        )
-                        .labelsHidden().multilineTextAlignment(.leading).lineLimit(1...3).accessibilityIdentifier("skill.wish")
-                        if asking == nil {
-                            Button(draft.chat == nil ? "Ask AI" : "Write It from the Chat", action: ask)
-                                .disabled(wish.trimmed.isEmpty && draft.chat == nil)
-                        } else {
-                            Button("Stop") { asking?.cancel() }
-                        }
-                    }
-                } header: {
-                    Text("Let AI write")
+                    SettingField("Name", text: $draft.text.title, prompt: "Weekly report", width: 330)
+                    SettingField("When to use it", text: $draft.text.description, prompt: "Use it for…", width: 330, lines: 1...3)
+                    SettingField("Only on these sites", text: $sites, prompt: "Everywhere", width: 330)
                 } footer: {
-                    Text("You see the old and the new text before anything changes.").modifier(SettingsFooter())
+                    Text("AI sees the name and when to use it. It reads the rest only when it uses the skill.")
+                        .modifier(SettingsFooter())
+                }
+                Section("What AI should do") {
+                    TextEditor(text: $draft.text.text).words(13).scrollContentBackground(.hidden)
+                        .frame(minHeight: 190).accessibilityLabel("What AI should do")
+                }
+                if shell.center != nil {
+                    Section {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            PromptField(
+                                "Let AI write", text: $wish,
+                                prompt: isEmpty || draft.chat != nil ? "Say what the skill is for" : "Say what should be better",
+                                axis: .vertical
+                            )
+                            .quietArea(1...3).accessibilityIdentifier("skill.wish")
+                            if asking == nil {
+                                Button(draft.chat == nil ? "Ask AI" : "Write It from the Chat", action: ask)
+                                    .disabled(wish.trimmed.isEmpty && draft.chat == nil)
+                            } else {
+                                Button("Stop") { asking?.cancel() }
+                            }
+                        }
+                    } header: {
+                        Text("Let AI write")
+                    } footer: {
+                        Text("You see the old and the new text before anything changes.").modifier(SettingsFooter())
+                    }
                 }
             }
+            .padding(.horizontal, Theme.formEdge).padding(.bottom, 12)
         }
-        .formStyle(.grouped).scrollContentBackground(.hidden).slimScrollBar().disabled(isSaving)
+        .disabled(isSaving)
         .opacity(asking == nil ? 1 : 0.55).animation(.easeOut(duration: 0.15), value: asking == nil)
     }
 

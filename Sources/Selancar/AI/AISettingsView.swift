@@ -207,53 +207,51 @@ private struct AddModel: View {
     ]
 
     var body: some View {
-        VStack(spacing: 0) {
-            Form {
-                Section {
-                    ForEach(local, id: \.address) { app in
-                        LabeledContent {
-                            Button("Use") { fill(app.name, app.address, tests: true) }
-                        } label: {
-                            Text(app.name)
-                            Text("Running on this Mac").words(12).foregroundStyle(Theme.quiet)
-                        }
-                    }
-                    SettingRow("Online service") {
-                        Menu("Choose") {
-                            ForEach(Self.known, id: \.0) { service in
-                                Button(service.0) { fill(service.0, service.1, tests: false) }
-                            }
-                        }
-                        .fixedSize()
+        SheetForm(title: "Add a model", width: 460, height: 500) {
+            Section {
+                ForEach(local, id: \.address) { app in
+                    LabeledContent {
+                        Button("Use") { fill(app.name, app.address, tests: true) }
+                    } label: {
+                        Text(app.name)
+                        Text("Running on this Mac").words(12).foregroundStyle(Theme.quiet)
                     }
                 }
-                Section {
-                    PromptField("Name", text: $name, prompt: "My model", at: .trailing)
-                    PromptField("Address", text: $address, prompt: "http://127.0.0.1:11434", at: .trailing)
-                    PromptField("Key", text: $key, prompt: "Only if it needs one", isSecret: true, at: .trailing)
-                } footer: {
-                    Text(destination).modifier(SettingsFooter())
-                }
-                Section { result }
-            }
-            .formStyle(.grouped).scrollContentBackground(.hidden).slimScrollBar()
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel) {
-                    work?.cancel(); close()
-                }.keyboardShortcut(.cancelAction)
-                if report?.problem == nil, report != nil {
-                    Button("Add", action: add).buttonStyle(.main).keyboardShortcut(.defaultAction)
-                } else {
-                    Button("Test", action: test).buttonStyle(.main).keyboardShortcut(.defaultAction).disabled(
-                        address.isEmpty || isBusy)
+                SettingRow("Online service") {
+                    Menu {
+                        ForEach(Self.known, id: \.0) { service in
+                            Button(service.0) { fill(service.0, service.1, tests: false) }
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            Text("Choose")
+                            Sign("chevron.up.chevron.down").font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(Theme.symbol).accessibilityHidden(true)
+                        }
+                    }
+                    .menuStyle(.button).menuIndicator(.hidden).fixedSize()
                 }
             }
-            .padding(.horizontal, Theme.formEdge).padding(.vertical, 16)
+            Section {
+                SettingField("Name", text: $name, prompt: "My model")
+                SettingField("Address", text: $address, prompt: "http://127.0.0.1:11434")
+                SettingField("Key", text: $key, prompt: "Only if it needs one", isSecret: true)
+            } footer: {
+                Text(destination).modifier(SettingsFooter())
+            }
+            Section { result }
+        } buttons: {
+            Spacer()
+            Button("Cancel", role: .cancel) {
+                work?.cancel(); close()
+            }.keyboardShortcut(.cancelAction)
+            if report?.problem == nil, report != nil {
+                Button("Add", action: add).buttonStyle(.main).keyboardShortcut(.defaultAction)
+            } else {
+                Button("Test", action: test).buttonStyle(.main).keyboardShortcut(.defaultAction).disabled(
+                    address.isEmpty || isBusy)
+            }
         }
-        .frame(width: 440, height: 480)
-        .background(Theme.surface)
-        .buttonStyle(.quiet)
         .task { local = await center.localApps() }
         .onChange(of: [address, key]) {
             report = nil

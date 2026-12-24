@@ -14,6 +14,13 @@ enum LibraryPage: Hashable {
         case .downloads: "Downloads"
         }
     }
+    fileprivate var symbol: String {
+        switch self {
+        case .history: "clock"
+        case .bookmarks, .bookmark: "bookmark"
+        case .downloads: "arrow.down.circle"
+        }
+    }
 }
 
 /// What was opened, kept and downloaded, in a window of its own.
@@ -35,26 +42,21 @@ struct LibraryView: View {
 
     var body: some View {
         let _ = WorkCount.built("LibraryView")
-        VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                Picker("Part of the library", selection: $page) {
-                    ForEach(LibraryPage.tabs, id: \.self) { Text($0.title).tag($0) }
+        PanelSheet {
+            LibraryField(search: search, name: page.title)
+            SideList(label: "Part of the library", items: LibraryPage.tabs, chosen: page, open: { page = $0 }) { hasRing in
+                ForEach(LibraryPage.tabs, id: \.self) { tab in
+                    SideListButton(title: tab.title, symbol: tab.symbol, isChosen: page == tab, hasRing: hasRing) { page = tab }
                 }
-                .pickerStyle(.segmented).labelsHidden().fixedSize()
-                Spacer(minLength: 0)
-                LibraryField(search: search, name: page.title)
             }
-            .padding(.horizontal, 16).padding(.vertical, 12)
+        } content: {
             switch page {
             case .history: HistoryList(shell: shell, search: search)
             case .bookmarks, .bookmark: BookmarkList(shell: shell, search: search, edited: $edited)
             case .downloads: DownloadList(shell: shell, search: search)
             }
         }
-        .frame(minWidth: 480, idealWidth: 680, maxWidth: .infinity, minHeight: 360, idealHeight: 560, maxHeight: .infinity)
-        .background(Theme.surface)
-        .buttonStyle(.quiet)
-        .tint(Theme.accent)
+        .frame(minWidth: 560, idealWidth: 780, maxWidth: .infinity, minHeight: 360, idealHeight: 560, maxHeight: .infinity)
         .onChange(of: page) { search.text = "" }
         .sheet(item: $edited) { BookmarkForm(shelf: shell.space.library.shelf, bookmark: $0) }
     }
@@ -71,9 +73,7 @@ private struct LibraryField: View {
     let name: String
 
     var body: some View {
-        PromptField("Search", text: Bindable(search).text, prompt: "Search", inset: 7).textFieldStyle(.roundedBorder)
-            .frame(maxWidth: 220)
-            .accessibilityLabel("Search \(name)")
+        SearchField(text: Bindable(search).text, prompt: "Search", label: "Search \(name)")
     }
 }
 
@@ -103,16 +103,16 @@ private struct SiteRow: View {
         HStack(spacing: 10) {
             Group {
                 if let icon = shell.space.icons[url.siteName] {
-                    SitePicture(icon: icon, size: 16)
+                    SitePicture(icon: icon, size: 18)
                 } else {
-                    SiteTile(name: url.siteName, size: 16)
+                    SiteTile(name: url.siteName, size: 18)
                 }
             }
-            .frame(width: 16, height: 16).accessibilityHidden(true)
+            .frame(width: 18, height: 18).accessibilityHidden(true)
             Text(title).foregroundStyle(Theme.ink).lineLimit(1).layoutPriority(1)
-            Text(url.siteName).foregroundStyle(Theme.quiet).lineLimit(1)
+            Text(url.siteName).words(12).foregroundStyle(Theme.quiet).lineLimit(1)
             Spacer(minLength: 8)
-            if let detail { Text(detail).foregroundStyle(Theme.quiet).monospacedDigit().fixedSize() }
+            if let detail { Text(detail).words(12).foregroundStyle(Theme.quiet).monospacedDigit().fixedSize() }
         }
         .words(13)
         .padding(.vertical, 3)
@@ -121,21 +121,10 @@ private struct SiteRow: View {
     }
 }
 
-private struct Empty: View {
-    let text: String
-    var body: some View {
-        Text(text).words(13).foregroundStyle(Theme.quiet).multilineTextAlignment(.center)
-            .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
-/// Below each list, always in the same place.
-private struct Foot<Content: View>: View {
-    @ViewBuilder let content: Content
-    var body: some View {
-        HStack(spacing: 8) { content }
-            .controlSize(.regular)
-            .padding(.horizontal, 16).padding(.vertical, 10)
+extension View {
+    /// Rows without lines, and room between the list and the edge of the sheet.
+    fileprivate func calmList() -> some View {
+        scrollContentBackground(.hidden).environment(\.defaultMinListRowHeight, 34).slimScrollBar()
     }
 }
 
@@ -164,32 +153,43 @@ private struct HistoryList: View {
     var body: some View {
         let _ = WorkCount.built("HistoryList")
         let rows = found.found
-        Group {
+        VStack(spacing: 0) {
+            PanelHead(title: "History") {
+                if !shell.space.isPrivate {
+                    if !chosen.isEmpty { Button("Delete") { delete(chosen) } }
+                    Button("Clear Browsing Data…") { shell.openSettings(.privacy) }
+                }
+            }
             if shell.space.isPrivate {
-                Empty(text: "A private window keeps no history.")
+                EmptyState(symbol: "eyeglasses", text: "A private window keeps no history.")
             } else if rows.days.isEmpty {
-                Empty(
-                    text: !rows.isRead
-                        ? "" : rows.query.isEmpty ? "Pages you open appear here." : "No page matches “\(rows.query)”.")
+                if rows.isRead {
+                    EmptyState(
+                        symbol: "clock",
+                        text: rows.query.isEmpty ? "Pages you open appear here." : "No page matches “\(rows.query)”.")
+                } else {
+                    Color.clear
+                }
             } else {
                 List(selection: $chosen) {
                     ForEach(rows.days) { day in
-                        Section(Self.name(day.day)) {
-                            ForEach(day.entries) { entry in
-                                SiteRow(
-                                    shell: shell, title: entry.displayTitle, url: entry.url,
-                                    detail: entry.last.formatted(date: .omitted, time: .shortened)
-                                )
-                                .tag(entry.url)
-                                // More of it, when the end comes into view.
-                                .onAppear {
-                                    if entry.id == rows.days.last?.entries.last?.id, rows.count >= limit { limit += 200 }
-                                }
+                        Text(Self.name(day.day)).words(12, .semibold).foregroundStyle(Theme.quiet)
+                            .padding(.top, day.id == rows.days.first?.id ? 0 : 12).selectionDisabled()
+                            .listRowSeparator(.hidden).accessibilityAddTraits(.isHeader)
+                        ForEach(day.entries) { entry in
+                            SiteRow(
+                                shell: shell, title: entry.displayTitle, url: entry.url,
+                                detail: entry.last.formatted(date: .omitted, time: .shortened)
+                            )
+                            .tag(entry.url).listRowSeparator(.hidden)
+                            // More of it, when the end comes into view.
+                            .onAppear {
+                                if entry.id == rows.days.last?.entries.last?.id, rows.count >= limit { limit += 200 }
                             }
                         }
                     }
                 }
-                .scrollContentBackground(.hidden)
+                .calmList()
                 .onDeleteCommand { delete(chosen) }
                 .contextMenu(forSelectionType: URL.self) { urls in
                     Button("Open") { shell.openFromLibrary(Array(urls)) }
@@ -202,13 +202,6 @@ private struct HistoryList: View {
                     }
                 } primaryAction: {
                     shell.openFromLibrary(Array($0))
-                }
-            }
-            if !shell.space.isPrivate {
-                Foot {
-                    Button("Delete") { delete(chosen) }.disabled(chosen.isEmpty)
-                    Spacer()
-                    Button("Clear Browsing Data…") { shell.openSettings(.privacy) }
                 }
             }
         }
@@ -255,21 +248,31 @@ private struct BookmarkList: View {
     var body: some View {
         let _ = WorkCount.built("BookmarkList")
         let bookmarks = shelf.bookmarks
+        PanelHead(title: "Bookmarks") {
+            if chosen.count == 1 { Button("Edit…") { edited = chosen.first.flatMap { bookmarks[$0] } } }
+            if !chosen.isEmpty { Button("Delete") { delete(chosen) } }
+            Button("New Folder") {
+                let folder = Bookmark(folder: "New Folder")
+                shelf.change { $0.insert([folder]) }
+                edited = folder
+            }
+        }
         if bookmarks.isEmpty {
-            Empty(
+            EmptyState(
+                symbol: "bookmark",
                 text:
                     "Pages you bookmark appear here. \(shell.look.shortcuts[.toggleBookmark]?.label ?? "") adds the one in view.")
         } else {
             List(selection: $chosen) {
                 if let found = found.found {
-                    ForEach(found) { row($0) }
+                    ForEach(found) { row($0).listRowSeparator(.hidden) }
                 } else {
-                    OutlineGroup(bookmarks.items, children: \.inside) { row($0) }
+                    OutlineGroup(bookmarks.items, children: \.inside) { row($0).listRowSeparator(.hidden) }
                 }
             }
             .background { Follows(search: search) { ask($0) } }
             .onChange(of: bookmarks) { ask(search.text, again: true) }
-            .scrollContentBackground(.hidden)
+            .calmList()
             .onDeleteCommand { delete(chosen) }
             .contextMenu(forSelectionType: Bookmark.ID.self) { ids in
                 let pages = pages(ids)
@@ -293,16 +296,6 @@ private struct BookmarkList: View {
             } primaryAction: { ids in
                 shell.openFromLibrary(pages(ids))
             }
-        }
-        Foot {
-            Button("New Folder") {
-                let folder = Bookmark(folder: "New Folder")
-                shelf.change { $0.insert([folder]) }
-                edited = folder
-            }
-            Spacer()
-            Button("Edit…") { edited = chosen.first.flatMap { bookmarks[$0] } }.disabled(chosen.count != 1)
-            Button("Delete") { delete(chosen) }.disabled(chosen.isEmpty)
         }
     }
 
@@ -365,32 +358,27 @@ private struct BookmarkForm: View {
     @State private var folder: Bookmark.ID?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Form {
-                TextField("Name", text: $title)
-                if !bookmark.isFolder { TextField("Address", text: $address) }
-                Picker("Folder", selection: $folder) {
+        SheetForm(title: bookmark.isFolder ? "Folder" : "Bookmark", width: 460) {
+            Section {
+                SettingField("Name", text: $title, width: 280)
+                if !bookmark.isFolder { SettingField("Address", text: $address, width: 280) }
+                SettingPicker("Folder", selection: $folder) {
                     Text("Bookmarks").tag(Bookmark.ID?.none)
                     ForEach(places, id: \.folder.id) { folder, depth in
                         Text(String(repeating: "   ", count: depth) + folder.displayTitle).tag(Bookmark.ID?.some(folder.id))
                     }
                 }
             }
-            .formStyle(.grouped).scrollContentBackground(.hidden).scrollDisabled(true)
-            HStack {
-                Button("Delete", role: .destructive) {
-                    shelf.change { $0.remove([bookmark.id]) }
-                    dismiss()
-                }
-                Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Save") { save() }.buttonStyle(.main).keyboardShortcut(.defaultAction).disabled(
-                    !bookmark.isFolder && url == nil)
+        } buttons: {
+            Button("Delete", role: .destructive) {
+                shelf.change { $0.remove([bookmark.id]) }
+                dismiss()
             }
-            .padding(.horizontal, 20).padding(.bottom, 18)
+            Spacer()
+            Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+            Button("Save") { save() }.buttonStyle(.main).keyboardShortcut(.defaultAction).disabled(
+                !bookmark.isFolder && url == nil)
         }
-        .frame(width: 420)
-        .buttonStyle(.quiet)
         .onAppear {
             title = bookmark.title
             address = bookmark.url?.absoluteString ?? ""
@@ -432,11 +420,19 @@ private struct DownloadList: View {
     var body: some View {
         let query = search.text
         let list = center.list.all.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
+        PanelHead(title: "Downloads") {
+            Button("Open Folder") { NSWorkspace.shared.open(DownloadCenter.folder) }
+            if !center.list.all.isEmpty {
+                Button("Clear List") { center.clear() }.disabled(center.list.all.allSatisfy(\.isRunning))
+            }
+        }
         if list.isEmpty {
-            Empty(text: query.isEmpty ? "Files you download appear here." : "No file matches “\(query)”.")
+            EmptyState(
+                symbol: "arrow.down.circle",
+                text: query.isEmpty ? "Files you download appear here." : "No file matches “\(query)”.")
         } else {
-            List(list, selection: $chosen) { row($0) }
-                .scrollContentBackground(.hidden)
+            List(list, selection: $chosen) { row($0).listRowSeparator(.hidden) }
+                .calmList()
                 .onDeleteCommand { center.remove(chosen) }
                 .contextMenu(forSelectionType: UUID.self) { ids in
                     if ids.count == 1, let one = ids.first.flatMap({ center.list[$0] }), one.state == .done {
@@ -448,11 +444,6 @@ private struct DownloadList: View {
                 } primaryAction: { ids in
                     if let one = ids.first.flatMap({ center.list[$0] }) { center.open(one) }
                 }
-        }
-        Foot {
-            Button("Open Folder") { NSWorkspace.shared.open(DownloadCenter.folder) }
-            Spacer()
-            Button("Clear List") { center.clear() }.disabled(center.list.all.allSatisfy(\.isRunning))
         }
     }
 

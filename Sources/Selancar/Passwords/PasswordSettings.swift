@@ -269,23 +269,21 @@ private struct LoginEditor: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(login == nil ? "Add a password" : "Change the password").font(.headline)
-            Form {
+        SheetForm(title: login == nil ? "Add a password" : "Change the password", width: 440) {
+            Section {
                 // Another site would be another password.
-                TextField("Website", text: $url, prompt: Text("example.com")).disabled(login != nil)
-                TextField("Username", text: $username)
-                SecureField("Password", text: $password)
+                SettingField("Website", text: $url, prompt: "example.com").disabled(login != nil).autocorrectionDisabled()
+                SettingField("Username", text: $username).autocorrectionDisabled()
+                SettingField("Password", text: $password, isSecret: true).autocorrectionDisabled()
+            } footer: {
+                if let problem { Text(problem).modifier(SettingsFooter()).foregroundStyle(Theme.warning) }
             }
-            .autocorrectionDisabled()
-            if let problem { Text(problem).font(.callout).foregroundStyle(Theme.warning) }
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Save") { save() }.keyboardShortcut(.defaultAction).disabled(url.isEmpty || password.isEmpty || isBusy)
-            }
+        } buttons: {
+            Spacer()
+            Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+            Button("Save") { save() }.buttonStyle(.main).keyboardShortcut(.defaultAction)
+                .disabled(url.isEmpty || password.isEmpty || isBusy)
         }
-        .padding(20).frame(width: 380)
         .background(HiddenFromRecording(isHidden: true))
         .task { if let login { password = await passwords.password(of: login)?.value ?? "" } }
         .onChange(of: passwords.isUnlocked) { if !passwords.isUnlocked { dismiss() } }

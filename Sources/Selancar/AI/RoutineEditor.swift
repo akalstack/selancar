@@ -25,21 +25,20 @@ struct RoutineEditor: View {
     private var plan: RoutinePlan { draft.plan }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Form {
+        SheetForm(title: draft.routine == nil ? "New routine" : "Change the routine", width: 560, height: 640) {
+            Group {
                 if draft.routine == nil { sentence }
                 Section {
-                    PromptField("Name", text: $draft.plan.title, prompt: "Morning news", at: .trailing)
-                    PromptField(
+                    SettingField("Name", text: $draft.plan.title, prompt: "Morning news", width: 330)
+                    SettingField(
                         "Task", text: $draft.plan.task,
                         prompt: plan.justRemind
                             ? "What you want to be reminded of"
                             : plan.skill == nil ? "What AI should do each time" : "Anything else, if you like",
-                        axis: .vertical, at: .topTrailing
+                        width: 330, lines: 2...8
                     )
-                    .lineLimit(2...8)
                     if !plan.justRemind, !routines.skills.isEmpty || plan.skill != nil {
-                        Picker("Skill", selection: skill) {
+                        SettingPicker("Skill", selection: skill) {
                             Text("None").tag(nil as String?)
                             ForEach(routines.skills, id: \.id) { Text($0.skill.title).tag($0.id as String?) }
                             if let id = plan.skill, !routines.skills.contains(where: { $0.id == id }) {
@@ -58,25 +57,19 @@ struct RoutineEditor: View {
                     limits
                 }
             }
-            .formStyle(.grouped).scrollContentBackground(.hidden).slimScrollBar()
             // It stays where it is and only pales, so nothing jumps when the fields are filled in.
             .disabled(isSaving).opacity(isReading ? 0.55 : 1).animation(.easeOut(duration: 0.15), value: isReading)
-            HStack(spacing: 10) {
-                Text(problem ?? often ?? "").words(12).foregroundStyle(problem == nil ? Theme.quiet : Theme.warning)
-                    .fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
-                    .accessibilityIdentifier("routine.note")
-                Spacer(minLength: 8)
-                Button("Cancel", action: close).keyboardShortcut(.cancelAction)
-                Button(draft.routine == nil ? "Add Routine" : "Save", action: save).buttonStyle(.main).keyboardShortcut(
-                    .defaultAction
-                )
-                .disabled(isSaving || isReading || plan.skill == nil && plan.task.trimmed.isEmpty)
-            }
-            .padding(.horizontal, Theme.formEdge).padding(.vertical, 16)
+        } buttons: {
+            Text(problem ?? often ?? "").words(12).foregroundStyle(problem == nil ? Theme.quiet : Theme.warning)
+                .fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
+                .accessibilityIdentifier("routine.note")
+            Spacer(minLength: 8)
+            Button("Cancel", action: close).keyboardShortcut(.cancelAction)
+            Button(draft.routine == nil ? "Add Routine" : "Save", action: save).buttonStyle(.main).keyboardShortcut(
+                .defaultAction
+            )
+            .disabled(isSaving || isReading || plan.skill == nil && plan.task.trimmed.isEmpty)
         }
-        .frame(width: 520, height: 600)
-        .background(Theme.surface)
-        .buttonStyle(.quiet)
         .task {
             if !draft.sentence.isEmpty { await read() }
             await routines.look()
@@ -169,50 +162,55 @@ struct RoutineEditor: View {
 
     private var when: some View {
         Section {
-            Picker("Runs", selection: kind) { ForEach(Kind.allCases, id: \.self) { Text($0.title).tag($0) } }
+            SettingPicker("Runs", selection: kind) { ForEach(Kind.allCases, id: \.self) { Text($0.title).tag($0) } }
             switch plan.when {
             case .click: EmptyView()
             case .once(let at):
-                DatePicker(
-                    "Time",
-                    selection: Binding {
-                        Date(timeIntervalSince1970: TimeInterval(at))
-                    } set: {
-                        draft.plan.when = .once(at: UInt64(max(0, $0.timeIntervalSince1970)))
-                    }, in: Date.now..., displayedComponents: [.date, .hourAndMinute])
-                Toggle(isOn: $draft.plan.justRemind) {
-                    Text("Only remind me")
-                    Text("You get a notification, and AI does nothing").words(10).foregroundStyle(Theme.quiet)
+                LabeledContent("Time") {
+                    DatePicker(
+                        "Time",
+                        selection: Binding {
+                            Date(timeIntervalSince1970: TimeInterval(at))
+                        } set: {
+                            draft.plan.when = .once(at: UInt64(max(0, $0.timeIntervalSince1970)))
+                        }, in: Date.now..., displayedComponents: [.date, .hourAndMinute]
+                    ).labelsHidden()
                 }
+                SwitchRow(
+                    title: "Only remind me", detail: "You get a notification, and AI does nothing", isOn: plan.justRemind
+                ) { draft.plan.justRemind = $0 }
             case .days(let days, let at):
                 LabeledContent("Days") { DayPicker(days: days) { draft.plan.when = .days(days: $0, at: at) } }
-                DatePicker(
-                    "Time",
-                    selection: Binding {
-                        Calendar.current.date(bySettingHour: Int(at) / 60, minute: Int(at) % 60, second: 0, of: Self.someDay)
-                            ?? Self.someDay
-                    } set: { date in
-                        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
-                        draft.plan.when = .days(days: days, at: UInt16((parts.hour ?? 9) * 60 + (parts.minute ?? 0)))
-                    }, displayedComponents: .hourAndMinute)
+                LabeledContent("Time") {
+                    DatePicker(
+                        "Time",
+                        selection: Binding {
+                            Calendar.current.date(bySettingHour: Int(at) / 60, minute: Int(at) % 60, second: 0, of: Self.someDay)
+                                ?? Self.someDay
+                        } set: { date in
+                            let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+                            draft.plan.when = .days(days: days, at: UInt16((parts.hour ?? 9) * 60 + (parts.minute ?? 0)))
+                        }, displayedComponents: .hourAndMinute
+                    ).labelsHidden()
+                }
             case .every(let minutes): pause("Every", minutes) { draft.plan.when = .every(minutes: $0) }
             case .pageChange(let url, let minutes, let words):
-                PromptField(
+                SettingField(
                     "Page",
                     text: Binding {
                         url
                     } set: {
                         draft.plan.when = .pageChange(url: $0, minutes: minutes, words: words)
                     },
-                    prompt: "https://…", at: .trailing)
-                PromptField(
+                    prompt: "https://…", width: 330)
+                SettingField(
                     "Only with these words",
                     text: Binding {
                         words
                     } set: {
                         draft.plan.when = .pageChange(url: url, minutes: minutes, words: $0)
                     },
-                    prompt: "Any change", at: .trailing)
+                    prompt: "Any change")
                 pause("Looks every", minutes) { draft.plan.when = .pageChange(url: url, minutes: $0, words: words) }
             }
         } footer: {
@@ -234,7 +232,7 @@ struct RoutineEditor: View {
     private func pause(_ title: String, _ minutes: UInt32, _ set: @escaping (UInt32) -> Void) -> some View {
         let usual: [UInt32] = [15, 30, 60, 120, 240, 480, 720, 1440]
         let all = usual.contains(minutes) ? usual : (usual + [minutes]).sorted()
-        return Picker(
+        return SettingPicker(
             title,
             selection: Binding {
                 minutes
@@ -271,9 +269,8 @@ struct RoutineEditor: View {
 
     private var notes: some View {
         Section {
-            Toggle(isOn: $draft.plan.notes) {
-                Text("May read your notes")
-                Text("From the folder you chose in Settings").words(10).foregroundStyle(Theme.quiet)
+            SwitchRow(title: "May read your notes", detail: "From the folder you chose in Settings", isOn: plan.notes) {
+                draft.plan.notes = $0
             }
         }
     }
@@ -284,24 +281,21 @@ struct RoutineEditor: View {
         Section {
             ForEach(plan.sites, id: \.self) { site in
                 LabeledContent {
-                    Button {
+                    RowButton(symbol: "xmark", label: "Remove \(site)", reach: .around(4)) {
                         draft.plan.sites.removeAll { $0 == site }
-                    } label: {
-                        Sign("minus.circle").foregroundStyle(Theme.symbol)
                     }
-                    .buttonStyle(.borderless).help("Remove").accessibilityLabel("Remove \(site)")
                 } label: {
                     Text(site).lineLimit(1).truncationMode(.middle)
                 }
             }
             HStack(spacing: 8) {
-                PromptField("Add a site", text: $newSite, prompt: "example.com", at: .trailing).onSubmit(addSite)
+                PromptField("Add a site", text: $newSite, prompt: "Add a site, such as example.com").quietField()
+                    .onSubmit(addSite)
                 Button("Add", action: addSite).disabled(newSite.trimmingCharacters(in: .whitespaces).isEmpty)
             }
-            Toggle(isOn: $draft.plan.mayAct) {
-                Text("May press and type there")
-                Text("Without this it only opens and reads pages.").foregroundStyle(Theme.quiet)
-            }
+            SwitchRow(
+                title: "May press and type there", detail: "Without this it only opens and reads pages.", isOn: plan.mayAct
+            ) { draft.plan.mayAct = $0 }
         } header: {
             Text("Sites it may open")
         } footer: {
@@ -320,14 +314,10 @@ struct RoutineEditor: View {
     private var connectors: some View {
         Section {
             ForEach(routines.connectors, id: \.id) { connector in
-                Toggle(
-                    isOn: Binding {
-                        plan.connectors.contains(connector.id)
-                    } set: { isOn in
-                        draft.plan.connectors.removeAll { $0 == connector.id }
-                        if isOn { draft.plan.connectors.append(connector.id) }
-                    }
-                ) { Text(connector.name).lineLimit(1) }
+                SwitchRow(title: connector.name, detail: "", isOn: plan.connectors.contains(connector.id)) { isOn in
+                    draft.plan.connectors.removeAll { $0 == connector.id }
+                    if isOn { draft.plan.connectors.append(connector.id) }
+                }
             }
         } header: {
             Text("Connectors it may use")
@@ -340,19 +330,19 @@ struct RoutineEditor: View {
 
     private var limits: some View {
         Section {
-            Picker("AI", selection: $draft.plan.ai) {
+            SettingPicker("AI", selection: $draft.plan.ai) {
                 Text("The one for routines · \(routines.name(of: nil))").tag(nil as AiChoice?)
                 let ready = routines.sources.filter(\.isReady).map(routines.choice(for:))
                 ForEach(ready, id: \.self) { Text(routines.name(of: $0)).tag($0 as AiChoice?) }
                 // One that is not ready now, or with a model of its own.
                 if let ai = plan.ai, !ready.contains(ai) { Text(routines.name(of: ai)).tag(ai as AiChoice?) }
             }
-            Picker("Stops after", selection: $draft.plan.minutes) {
+            SettingPicker("Stops after", selection: $draft.plan.minutes) {
                 ForEach(Self.with(plan.minutes, [2, 5, 10, 20, 30, 60]), id: \.self) {
                     Text($0 == 1 ? "1 minute" : "\($0) minutes").tag($0)
                 }
             }
-            Picker("At most", selection: $draft.plan.runsADay) {
+            SettingPicker("At most", selection: $draft.plan.runsADay) {
                 ForEach(Self.with(plan.runsADay, [1, 2, 4, 8, 12, 24, 48]), id: \.self) {
                     Text($0 == 1 ? "1 run a day" : "\($0) runs a day").tag($0)
                 }
@@ -419,7 +409,7 @@ private struct DayPicker: View {
                     Text(calendar.veryShortStandaloneWeekdaySymbols[weekday]).words(12, .medium)
                         .foregroundStyle(isOn ? Theme.onAccent : Theme.ink).frame(width: 26, height: 24)
                         .background(
-                            Rounded(6).fill(isOn ? Theme.accent : Theme.field)
+                            Rounded(6).fill(isOn ? Theme.accent : Theme.highlight)
                         )
                         .contentShape(.rect)
                 }

@@ -52,7 +52,7 @@ struct SideListButton: View {
                 if count > 0 { Text("\(count)").words(11).monospacedDigit().foregroundStyle(Theme.quiet) }
             }
             .padding(.horizontal, 9).frame(height: symbol == nil ? 28 : 32)
-            .background(shape.fill(isChosen ? Theme.field : isHovering ? Theme.hover : .clear))
+            .background { if isChosen { QuietField() } else if isHovering { shape.fill(Theme.hover) } }
             .overlay { if isChosen, hasRing { shape.strokeBorder(Theme.accent, lineWidth: 2) } }
             .contentShape(Rectangle())
         }

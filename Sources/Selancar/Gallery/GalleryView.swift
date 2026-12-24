@@ -87,7 +87,7 @@ private struct GalleryPages: View {
                     model.isAddingConnector = false
                     if let added { model.open(.connector(added)) }
                 }
-                .labeledContentStyle(.automatic).environment(motion)
+                .environment(motion)
             }
         }
     }

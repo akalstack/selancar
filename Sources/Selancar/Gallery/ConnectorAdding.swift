@@ -26,53 +26,48 @@ struct AddConnector: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Form {
-                Section {
-                    PromptField(
-                        "Command or web address", text: $text, prompt: "A command or an https:// address",
-                        axis: .vertical
-                    )
-                    .labelsHidden().multilineTextAlignment(.leading).lineLimit(2...6).autocorrectionDisabled()
-                    .accessibilityIdentifier("connector.text")
-                } footer: {
-                    Text(problem ?? "You can also paste the text that a connector's guide gives for other AI apps.")
-                        .modifier(SettingsFooter())
-                        .foregroundStyle(problem == nil ? Theme.quiet : Theme.warning)
-                }
-                ForEach($found) { $draft in fields($draft) }
+        SheetForm(title: "Add a connector", width: 480, height: 460) {
+            Section {
+                PromptField(
+                    "Command or web address", text: $text, prompt: "A command or an https:// address",
+                    axis: .vertical, at: .topLeading
+                )
+                .quietArea(2...6).autocorrectionDisabled().accessibilityIdentifier("connector.text")
+            } footer: {
+                Text(problem ?? "You can also paste the text that a connector's guide gives for other AI apps.")
+                    .modifier(SettingsFooter())
+                    .foregroundStyle(problem == nil ? Theme.quiet : Theme.warning)
             }
-            .formStyle(.grouped).scrollContentBackground(.hidden).slimScrollBar()
-            HStack {
-                Spacer()
-                Button("Cancel") { close(nil) }.keyboardShortcut(.cancelAction)
-                Button(found.count > 1 ? "Add \(found.count) Connectors" : "Add", action: add)
-                    .buttonStyle(.main).keyboardShortcut(.defaultAction).disabled(found.isEmpty || isBusy)
-            }
-            .padding(.horizontal, Theme.formEdge).padding(.vertical, 16)
+            ForEach($found) { $draft in fields($draft) }
+        } buttons: {
+            Spacer()
+            Button("Cancel") { close(nil) }.keyboardShortcut(.cancelAction)
+            Button(found.count > 1 ? "Add \(found.count) Connectors" : "Add", action: add)
+                .buttonStyle(.main).keyboardShortcut(.defaultAction).disabled(found.isEmpty || isBusy)
         }
-        .frame(width: 460, height: 460)
-        .background(Theme.surface)
-        .buttonStyle(.quiet)
         .task(id: text) { await understand() }
     }
 
     @ViewBuilder private func fields(_ draft: Binding<Draft>) -> some View {
         Section {
-            TextField("Name", text: draft.name)
+            SettingField("Name", text: draft.name)
             switch draft.wrappedValue.place {
             case .program(let command, let args, _):
                 SettingRow("Starts") {
                     Text(([command] + args).joined(separator: " ")).font(.system(size: 12, design: .monospaced))
                         .multilineTextAlignment(.trailing).textSelection(.enabled)
                 }
-                ForEach(draft.wrappedValue.names, id: \.self) { name in SecureField(name, text: value(name, of: draft)) }
+                ForEach(draft.wrappedValue.names, id: \.self) { name in
+                    SettingField(name, text: value(name, of: draft), isSecret: true)
+                }
             case .web(let address, let headers):
                 SettingRow("Address") { Text(address).multilineTextAlignment(.trailing).textSelection(.enabled) }
                 if headers.isEmpty {
-                    PromptField("Key", text: draft.key, prompt: "Only if it needs one", isSecret: true, at: .trailing)
+                    SettingField("Key", text: draft.key, prompt: "Only if it needs one", isSecret: true)
                 } else {
-                    ForEach(draft.wrappedValue.names, id: \.self) { name in SecureField(name, text: value(name, of: draft)) }
+                    ForEach(draft.wrappedValue.names, id: \.self) { name in
+                        SettingField(name, text: value(name, of: draft), isSecret: true)
+                    }
                 }
             }
         } footer: {
