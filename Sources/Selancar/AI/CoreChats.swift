@@ -326,9 +326,16 @@ final class CoreChats {
         center.engine?.pause(chat: core)
     }
 
+    /// One of several pages. AI goes on with the others.
+    func pausePage(_ tab: TabID, of core: String) { center.engine?.pausePage(chat: core, tab: tab.text) }
+    func goOnWithPage(_ tab: TabID, of core: String) { center.engine?.unpausePage(chat: core, tab: tab.text) }
+
     func goOn(_ id: ChatID) {
         guard let core = coreIDs[id] else { return }
-        if transcripts[id]?.isPaused == true { return center.engine?.unpause(chat: core) ?? () }
+        if transcripts[id]?.isPaused == true || transcripts[id]?.isHeld == true {
+            for tab in hands.works[core]?.paused ?? [] { hands.hold(tab, of: core, false) }
+            return center.engine?.unpause(chat: core) ?? ()
+        }
         run(id) { try await $0.goOn(chat: core) }
     }
 
@@ -653,7 +660,7 @@ final class CoreChats {
         let info = infos[id]
         let asked = transcript.messages.last { $0.author == .person }.map { Self.date($0.at) } ?? .now
         let title = info?.title.isEmpty == false ? info!.title : controller.book[id]?.title ?? "Chat"
-        controller.models[id]?.setPaused(transcript.isPaused)
+        controller.models[id]?.setPaused(transcript.isPaused || transcript.isHeld)
         controller.put(
             SelancarCore.Chat(
                 id: id, title: title, entries: transcript.entries, status: transcript.words,

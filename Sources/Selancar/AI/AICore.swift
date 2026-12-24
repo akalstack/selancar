@@ -73,8 +73,21 @@ final class AICore {
         defer { opening = nil }
         let core = try await task.value
         self.core = core
+        watchMemory(for: core)
         return core
     }
+
+    /// Several pages at once take memory. When the Mac runs short, AI works on fewer, and goes back to four afterwards.
+    private func watchMemory(for core: Core) {
+        let source = DispatchSource.makeMemoryPressureSource(eventMask: .all, queue: .main)
+        source.setEventHandler { [weak core, weak source] in
+            guard let event = source?.data else { return }
+            core?.setPagesAtOnce(count: event.contains(.critical) ? 1 : event.contains(.warning) ? 2 : UInt32(TaskPages.together))
+        }
+        source.activate()
+        pressure = source
+    }
+    @ObservationIgnored private var pressure: (any DispatchSourceMemoryPressure)?
 
     /// The last one to leave closes it.
     func leave(_ user: AnyObject) async {
@@ -84,6 +97,7 @@ final class AICore {
         // Somebody may have come back meanwhile.
         guard users.isEmpty, let last = core else { return await closing?.value ?? () }
         core = nil
+        pressure = nil
         settings = nil
         skills.forget()
         looking = []

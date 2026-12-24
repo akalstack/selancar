@@ -13,6 +13,11 @@ nonisolated struct Transcript: Sendable {
     private(set) var question: CoreQuestion?
     private(set) var status: CoreStatus?
     private(set) var isWorking = false
+    /// Cards that wait behind the open one.
+    private(set) var waitingQuestions = 0
+    /// Steps that ran beside each other, since the last moment when nothing did.
+    private var together: Set<String> = []
+    private var running: Set<String> = []
     /// A name of its own for everything that is shown, so it stays the same view while it changes.
     private var ids: [String: Int] = [:]
     private var nextID = 0
@@ -29,6 +34,7 @@ nonisolated struct Transcript: Sendable {
     init(_ chat: CoreChat) {
         messages = chat.messages
         question = chat.question
+        waitingQuestions = Int(chat.questionsWaiting)
         isWorking = chat.working
         if isWorking { status = chat.paused ? .paused : .thinking }
         rebuild()
@@ -70,6 +76,7 @@ nonisolated struct Transcript: Sendable {
                 }
             }
         case .stepChanged(let id, let step):
+            count(step)
             return change(id) { message in
                 let index = message.parts.lastIndex { if case .step(let old) = $0 { old.id == step.id } else { false } }
                 if let index { message.parts[index] = .step(step: step) } else { message.parts.append(.step(step: step)) }
@@ -79,6 +86,12 @@ nonisolated struct Transcript: Sendable {
             dropQuestion()
             self.question = question
             showQuestion()
+        case .questionsWait(let count):
+            waitingQuestions = Int(count)
+            guard let open = question else { return true }
+            dropQuestion()
+            question = open
+            showQuestion()
         case .questionClosed(let id):
             guard question?.id == id, let question, let entry = entries.last else { return true }
             // The answered card takes its place, so it stays where it is.
@@ -87,6 +100,7 @@ nonisolated struct Transcript: Sendable {
         case .ended(let id, let ending):
             isWorking = false
             status = nil
+            (together, running, waitingQuestions) = ([], [], 0)
             dropQuestion()
             return change(id) { $0.ending = ending }
         case .read(let id): return change(id) { $0.unread = false }
@@ -177,6 +191,27 @@ nonisolated struct Transcript: Sendable {
 
     var isPaused: Bool { status == .paused }
 
+    /// All that is left to do is on pages the person has.
+    var isHeld: Bool { status == .pagesPaused }
+
+    private mutating func count(_ step: CoreStep) {
+        guard step.state == .running || step.state == .waitingForPerson else {
+            running.remove(step.id)
+            return
+        }
+        guard step.url != nil || step.kind == .open || step.kind == .search, running.insert(step.id).inserted else { return }
+        together = running.count == 1 ? running : together.union([step.id])
+    }
+
+    /// "Reading 4 pages · 2 done", while AI works on several at once.
+    private var wordsForSeveral: String? {
+        guard !running.isEmpty, together.count > 1, let message = messages.last else { return nil }
+        let steps = message.parts.compactMap { if case .step(let step) = $0, together.contains(step.id) { step } else { nil } }
+        let reads = steps.allSatisfy { [.read, .look, .open, .search, .find].contains($0.kind) }
+        let done = together.count - running.count
+        return "\(reads ? "Reading" : "Working on") \(together.count) pages" + (done > 0 ? " · \(done) done" : "")
+    }
+
     // MARK: Making entries
 
     private mutating func change(_ id: String, _ body: (inout CoreMessage) -> Void) -> Bool {
@@ -214,6 +249,7 @@ nonisolated struct Transcript: Sendable {
             kind, question.title, detail: question.details.joined(separator: "\n"),
             options: Self.options(of: question), tab: question.tab)
         request.connector = question.connector
+        request.waiting = waitingQuestions
         entries.append(ChatEntry(id: id("question " + question.id), content: .request(request)))
     }
 
@@ -454,9 +490,10 @@ nonisolated struct Transcript: Sendable {
     /// The one status line.
     var words: String? {
         guard isWorking, let status else { return nil }
+        if ![.paused, .pagesPaused, .waitingForPerson].contains(status), let several = wordsForSeveral { return several }
         // The newest step says more than "Reading".
         if case .work(let steps) = entries.last?.content, let step = steps.steps.last, step.state == .running,
-            status != .paused, status != .waitingForPerson
+            status != .paused, status != .pagesPaused, status != .waitingForPerson
         {
             return step.words
         }
@@ -466,7 +503,7 @@ nonisolated struct Transcript: Sendable {
         case .acting(let site): site.map { "Working on \($0)" } ?? "Working"
         case .writing: Chat.writing
         case .waitingForPerson: "Needs you"
-        case .paused: "Paused. You’re in control"
+        case .paused, .pagesPaused: "Paused. You’re in control"
         }
     }
 }

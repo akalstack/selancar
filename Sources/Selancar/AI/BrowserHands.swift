@@ -34,6 +34,12 @@ struct AgentWork {
     /// The view follows AI.
     var isWatched = false
     var lastAction = Date.distantPast
+    /// Every page of the answer under way, and what goes on there.
+    var pages = TaskPages()
+    /// Which of them the live picture shows.
+    var choice = PageChoice()
+    /// Pages the person has taken over while AI goes on with the others.
+    var paused: Set<TabID> = []
     /// Tabs AI does more in than reading. Only these are marked, guarded, and given back by a click of the person.
     var touched: Set<TabID> = []
     var watches: [TabID: PageWatch] = [:]
@@ -139,7 +145,7 @@ final class BrowserHands {
 
     /// The tab is in another window now. Its page wakes up there, when it is needed.
     func didMove(_ tab: TabID) {
-        for (chat, work) in works where work.current == tab && chats?.isWorking(chat) == true { wake(tab) }
+        for (chat, work) in works where chats?.isWorking(chat) == true && isAwake(tab, in: work) { wake(tab) }
     }
 
     // MARK: Which tabs belong to AI
@@ -147,7 +153,7 @@ final class BrowserHands {
     /// From the first step in a tab until ten seconds after the last one, unless the person took over.
     func holds(_ tab: TabID, for chat: String) -> Bool {
         guard let work = works[chat], work.touched.contains(tab), work.watches[tab] != nil, turns[tab]?.isOpen != true, let chats,
-            !chats.isPaused(chat)
+            !chats.isPaused(chat), !work.paused.contains(tab)
         else { return false }
         return chats.isWorking(chat) || Date.now.timeIntervalSince(work.lastAction) < 10
     }
@@ -155,7 +161,23 @@ final class BrowserHands {
     /// The task that uses this tab right now.
     func chat(using tab: TabID) -> String? {
         guard turns[tab]?.isOpen != true else { return nil }
-        return works.first { $0.value.current == tab && $0.value.touched.contains(tab) && chats?.isWorking($0.key) == true }?.key
+        return works.first {
+            ($0.value.current == tab || $0.value.pages.isInUse(tab, at: .now)) && $0.value.touched.contains(tab)
+                && chats?.isWorking($0.key) == true
+        }?.key
+    }
+
+    /// The person took this page over while others go on. False when it is the only one, and the whole task waits.
+    func takesOneOfSeveral(_ tab: TabID, of chat: String) -> Bool {
+        works[chat]?.pages.all.contains { $0.id != tab && $0.doing != .paused && works[chat]?.pages.isInUse($0.id, at: .now) == true }
+            == true
+    }
+
+    func hold(_ tab: TabID, of chat: String, _ isHeld: Bool) {
+        change(chat) {
+            if isHeld { $0.paused.insert(tab) } else { $0.paused.remove(tab) }
+            $0.pages.set(tab, isHeld ? .paused : .done, at: .now)
+        }
     }
 
     func change(_ chat: String, _ body: (inout AgentWork) -> Void) {
@@ -172,6 +194,8 @@ final class BrowserHands {
             work.asked = tab
             work.isWatched = watches
             work.touched = []
+            // A message that joins a running answer changes nothing about its pages.
+            if chats?.isWorking(chat) != true { (work.pages, work.choice, work.paused) = (TaskPages(), PageChoice(), []) }
             if let shell { work.place = shell }
         }
         if watches, let tab { chats?.watchedID = chats?.owners[tab] }
@@ -193,6 +217,8 @@ final class BrowserHands {
         for chat in works.keys {
             works[chat]?.opened.removeAll { $0 == tab }
             works[chat]?.watches[tab] = nil
+            works[chat]?.pages.remove(tab)
+            works[chat]?.paused.remove(tab)
             if works[chat]?.current == tab { works[chat]?.current = nil }
             if works[chat]?.home == tab { works[chat]?.home = nil }
             if works[chat]?.asked == tab { works[chat]?.asked = nil }
@@ -288,7 +314,13 @@ final class BrowserHands {
 
     /// Pages that AI uses go on behind the window when their tab leaves the view.
     func viewChanged() {
-        for (chat, work) in works where chats?.isWorking(chat) == true { if let tab = work.current { wake(tab) } }
+        for (chat, work) in works where chats?.isWorking(chat) == true {
+            for tab in Set(work.pages.all.map(\.id) + [work.current].compactMap { $0 }) where isAwake(tab, in: work) { wake(tab) }
+        }
+    }
+
+    private func isAwake(_ tab: TabID, in work: AgentWork) -> Bool {
+        work.current == tab || work.pages.page(tab).map { $0.doing != .done && $0.doing != .paused } == true
     }
 
     private func rest(_ tab: TabID) {
@@ -487,7 +519,12 @@ final class BrowserHands {
     func perform(_ chat: String, _ action: BrowserAction, _ expected: Facts) async throws -> Outcome {
         // The first step of a run may come before the first word about it.
         await chats?.core?.meet(chat)
-        defer { chats?.showPlace(of: chat) }
+        let place = Self.page(of: action)
+        if let place { begin(place.tab, place.doing, chat) }
+        defer {
+            if let place { end(place.tab, chat) }
+            chats?.showPlace(of: chat)
+        }
         switch action {
         case .scroll(let tab, _), .goBack(let tab), .click(let tab, _), .typeText(let tab, _, _, _), .fillIn(let tab, _),
             .choose(let tab, _, _), .upload(let tab, _, _, _), .openAddress(.some(let tab), _), .search(.some(let tab), _),
@@ -549,6 +586,26 @@ final class BrowserHands {
         }
     }
 
+    /// The page a step is about, and whether AI does more there than reading.
+    private static func page(of action: BrowserAction) -> (tab: TabID, doing: TaskPage.Doing)? {
+        switch action {
+        case .readPage(let tab), .takePicture(let tab), .findInPage(let tab, _), .pageProblems(let tab), .findOffers(let tab),
+            .openAddress(.some(let tab), _), .search(.some(let tab), _), .goBack(let tab), .scroll(let tab, _):
+            TabID(text: tab).map { ($0, .reading) }
+        case .click(let tab, _), .typeText(let tab, _, _, _), .fillIn(let tab, _), .choose(let tab, _, _),
+            .upload(let tab, _, _, _), .useOffer(let tab, _, _, _):
+            TabID(text: tab).map { ($0, .acting) }
+        default: nil
+        }
+    }
+
+    private func begin(_ tab: TabID, _ doing: TaskPage.Doing, _ chat: String) {
+        change(chat) { $0.pages.begin(tab, doing, at: .now) }
+        chats?.showPlace(of: chat)
+    }
+
+    private func end(_ tab: TabID, _ chat: String) { change(chat) { $0.pages.end(tab, at: .now) } }
+
     @concurrent private static func file(at path: String) async throws -> (data: String, mime: String) {
         let url = URL(fileURLWithPath: path)
         guard let data = try? Data(contentsOf: url) else { throw BrowserError.NotFound(what: "the file") }
@@ -556,15 +613,16 @@ final class BrowserHands {
     }
 
     /// The person can stop or take over at any moment, also between two halves of a step.
-    func check(_ chat: String) throws {
+    /// - Parameter tab: One of several pages can be the person's while AI goes on with the others.
+    func check(_ chat: String, _ tab: TabID? = nil) throws {
         try Task.checkCancellation()
         guard let chats, chats.isWorking(chat), host.ai.isOn(.browsing) else { throw CancellationError() }
-        if chats.isPaused(chat) { throw BrowserError.PageChanged }
+        if chats.isPaused(chat) || tab.map({ works[chat]?.paused.contains($0) == true }) == true { throw BrowserError.PageChanged }
     }
 
     /// The page has to be loaded and awake, and AI is there from now on.
     func enter(_ tab: TabID, _ chat: String) async throws -> (page: any PageActions & PageEngine, watch: PageWatch) {
-        try check(chat)
+        try check(chat, tab)
         try mayLook(tab)
         if let store = host.shell(of: tab)?.store, store.models[tab]?.page == nil, let url = store.tabs[tab]?.url {
             store.load(url, in: tab)
@@ -632,7 +690,7 @@ final class BrowserHands {
             said = await readFrames(of: said, in: tab, page)
             if let check = await pageCheck(page) { said.parts.append(Self.words(about: check)) }
         }
-        try check(chat)
+        try check(chat, tab)
         change(chat) { $0.lastAction = .now }
         guard let paper else {
             var facts = try await tabFacts(tab, said)
@@ -732,7 +790,7 @@ final class BrowserHands {
             tab = given
             let now = try await tabFacts(given)
             guard now.url == expected.tab?.url else { throw BrowserError.PageChanged }
-            try await keepPace(.page, on: url) { try check(chat) }
+            try await keepPace(.page, on: url) { try check(chat, given) }
             leaveReader(given)
             let page = try page(given)
             watch(given, page, for: chat).allowed = [url]
@@ -740,7 +798,9 @@ final class BrowserHands {
         } else {
             try await keepPace(.page, on: url) { try check(chat) }
             tab = openTab(url, for: chat, in: try place(of: chat).store)
+            begin(tab, .reading, chat)
         }
+        defer { if given == nil { end(tab, chat) } }
         // The engine says that it is loading a moment later.
         try await Task.sleep(for: .milliseconds(60))
         let (page, watch) = try await enter(tab, chat)
@@ -840,7 +900,7 @@ final class BrowserHands {
         let isCalm = host.motion.effects == .reduced
         guard let box = await reveal(element, in: tab, page, isCalm: isCalm) else { return }
         await chats?.aim(at: box, in: tab, presses: presses)
-        try check(chat)
+        try check(chat, tab)
     }
 
     /// - Parameter step: The same step for a hand. Nil when only a script can do it.
@@ -849,7 +909,7 @@ final class BrowserHands {
         _ expected: Facts,
         _ chat: String
     ) async throws -> Outcome {
-        try check(chat)
+        try check(chat, tab)
         leaveReader(tab)
         let page = try page(tab)
         let watch = watch(tab, page, for: chat)
@@ -861,10 +921,10 @@ final class BrowserHands {
         let spot = try spot(of: elements, in: tab, page)
         values["expected"] = try await PageReader.expected(
             expected, in: spot.place == nil ? nil : expected.elements.first?.frameUrl)
-        try check(chat)
+        try check(chat, tab)
 
         let before = page.documentURL
-        try await keepPace(.action, on: before) { try check(chat) }
+        try await keepPace(.action, on: before) { try check(chat, tab) }
         // A form with a test in it goes out only once the person has done that.
         let sends = if case .type(_, submits: true)? = step { true } else { expected.elements.first?.submits == true }
         waitsFor[tab] = nil
@@ -876,7 +936,7 @@ final class BrowserHands {
         }
         let answer =
             if let step, let input = page as? any PageInput {
-                try await doByHand(step, elements, values, on: spot, input, watch) { try check(chat) }
+                try await doByHand(step, elements, values, on: spot, input, watch) { try check(chat, tab) }
             } else { try await run(script, values, on: spot, watch) }
         switch answer {
         case "changed": throw BrowserError.PageChanged

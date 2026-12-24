@@ -39,12 +39,12 @@ extension BrowserHands {
         guard let offering = page as? any OfferingPage, let known = expected.offer else { throw BrowserError.PageChanged }
         watch.allowed = []
         let before = page.documentURL
-        try await keepPace(.action, on: before) { try check(chat) }
+        try await keepPace(.action, on: before) { try check(chat, tab) }
         if let found = await pageCheck(page), found.blocks { throw BrowserError.PersonCheck(maker: found.maker) }
         try compare(expected, page.documentURL?.absoluteString ?? "")
         // Read again at the last moment. The yes was for exactly this.
         guard try await offer(id, in: tab) == known, page.documentURL == before else { throw BrowserError.PageChanged }
-        try check(chat)
+        try check(chat, tab)
 
         let onlyFills = known.isForm && !known.sends
         var isLate = false

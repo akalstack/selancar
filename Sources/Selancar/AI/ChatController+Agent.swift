@@ -40,7 +40,9 @@ extension ChatController {
 
     /// AI goes on in this tab. The view follows only while someone watches and does nothing else.
     func follow(_ chat: String, to tab: TabID) {
-        guard hands?.works[chat]?.isWatched == true else { return }
+        guard let hands, hands.works[chat]?.isWatched == true else { return }
+        // With several pages at once the view stays where the person is. The small icons lead to the others.
+        if hands.takesOneOfSeveral(tab, of: chat) { return }
         guard let shell = host.shell(of: tab) else { return }
         if tab == shell.store.tabs.activeID { return shell.showPageForAI(in: tab) }
         if shell.allowsSwitch { go(to: tab) } else { shell.store.models[tab]?.isPageWaiting = true }
@@ -67,7 +69,10 @@ extension ChatController {
         guard let core, let hands, let chat = hands.chat(using: tab) else { return }
         hands.signIns.personUsed(host.model(tab)?.page?.url)
         keepTabs([tab], from: .pointer)
-        core.pause(chat)
+        guard hands.takesOneOfSeveral(tab, of: chat) else { return core.pause(chat) }
+        hands.hold(tab, of: chat, true)
+        core.pausePage(tab, of: chat)
+        showPlace(of: chat)
     }
 
     // MARK: Marks and pointer
@@ -78,17 +83,63 @@ extension ChatController {
         let work = hands?.works[chat]
         // A page that is only read stays as it is. Where the chat is, a question shows as well.
         let current = work?.current.flatMap { work?.touched.contains($0) == true ? $0 : nil }
+        let question = core.question(of: id), asks = question?.tab.flatMap(TabID.init(text:))
         var next = marks.filter { owners[$0.key] != id }
-        if core.question(of: id) != nil {
+        if core.isWorking(chat), let work {
+            // What goes on beside the page that is in front.
+            for page in work.pages.all where work.touched.contains(page.id) && page.doing != .done {
+                next[page.id] = page.doing == .paused ? .paused : .working
+            }
+        }
+        if question != nil {
             // The tab may have another chat by now.
-            for tab in [current, work?.asked ?? work?.home].compactMap({ $0 }) where tab == current || owners[tab] == id {
+            let place = asks.flatMap { work?.touched.contains($0) == true ? $0 : nil } ?? current
+            for tab in [place, work?.asked ?? work?.home].compactMap({ $0 }) where tab == place || owners[tab] == id {
                 next[tab] = .needsAnswer
             }
         } else if let current, core.isWorking(chat) {
-            next[current] = core.isPaused(chat) ? .paused : .working
+            next[current] = core.isPaused(chat) || work?.paused.contains(current) == true ? .paused : .working
         }
-        setPlace(core.isWorking(chat) ? work?.current : nil, of: id)
+        showPages(of: chat, id, asks: asks)
         if next != marks { withAnimation(host.motion.fade) { marks = next } }
+    }
+
+    /// The pages of the answer, for the small icons, and the one that the live picture shows.
+    private func showPages(of chat: String, _ id: ChatID, asks: TabID?) {
+        looking.removeValue(forKey: id)?.cancel()
+        guard let core, let hands, core.isWorking(chat), let work = hands.works[chat] else {
+            if taskPages[id] != nil { taskPages[id] = nil }
+            return setPlace(nil, of: id)
+        }
+        let now = Date.now
+        var pages = work.pages
+        if let asks, pages.page(asks) != nil || host.model(asks)?.page != nil { pages.set(asks, .needsAnswer, at: now) }
+        let shown = pages.all.filter { host.model($0.id)?.page != nil }
+        if taskPages[id] != shown { taskPages[id] = shown }
+        var wait: TimeInterval?
+        hands.change(chat) { wait = $0.choice.update(shown, at: now) }
+        setPlace(hands.works[chat]?.choice.shown ?? work.current, of: id)
+        guard let wait else { return }
+        looking[id] = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait + 0.02))
+            if !Task.isCancelled { self?.showPlace(of: chat) }
+        }
+    }
+
+    /// The person chose which page the live picture shows.
+    func keepPicture(on tab: TabID, of id: ChatID) {
+        guard let chat = core?.core(id), let hands, hands.works[chat] != nil else { return }
+        hands.change(chat) { $0.choice.keep(tab, at: .now) }
+        showPlace(of: chat)
+    }
+
+    /// "Let AI continue": on one page while others go on, or in the whole task.
+    func giveBack(_ tab: TabID, of id: ChatID) {
+        guard let core, let hands, let chat = core.core(id) else { return }
+        guard hands.works[chat]?.paused.contains(tab) == true, !core.isPaused(chat) else { return core.goOn(id) }
+        hands.hold(tab, of: chat, false)
+        core.goOnWithPage(tab, of: chat)
+        showPlace(of: chat)
     }
 
     /// Where AI is in this chat, when that is a page of its own.

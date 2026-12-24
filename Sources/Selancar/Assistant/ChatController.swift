@@ -222,6 +222,10 @@ final class ChatController {
     @ObservationIgnored private(set) var core: CoreChats?
     /// Where AI is in each running chat, when that is a page.
     private(set) var places: [ChatID: TabID] = [:]
+    /// The pages of each running chat, in the order AI came to them.
+    var taskPages: [ChatID: [TaskPage]] = [:]
+    /// Looks again when a picture has rested long enough.
+    @ObservationIgnored var looking: [ChatID: Task<Void, Never>] = [:]
     /// How the person dragged running tasks.
     var taskOrder: [ChatID] = []
     /// The chat whose work the view follows.
@@ -510,6 +514,8 @@ final class ChatController {
         book.remove(id)
         models[id] = nil
         places[id] = nil
+        taskPages[id] = nil
+        looking.removeValue(forKey: id)?.cancel()
         for shell in host.visible { shell.chatIsGone(id) }
         unsent[id] = nil
         ofRoutines.remove(id)

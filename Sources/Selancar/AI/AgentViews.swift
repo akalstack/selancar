@@ -51,7 +51,7 @@ extension ShellModel {
         }
         switch mark {
         case .working: return ("Watching AI", "Stop", { [weak self] in self?.chats?.stop(chat.id) })
-        case .paused: return ("Paused. You’re in control", "Let AI continue", { [weak self] in self?.chats?.core?.goOn(chat.id) })
+        case .paused: return ("Paused. You’re in control", "Let AI continue", { [weak self] in self?.chats?.giveBack(id, of: chat.id) })
         case .needsAnswer:
             return isRead ? nil : ("Needs you", "Show me", { [weak self] in self?.showPagePanel(from: .pointer) })
         }
