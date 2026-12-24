@@ -8,6 +8,38 @@ extension EngineCheck {
         await finding()
         await zooming()
         await comingBack()
+        // WebKit's icons are fetched by us, and have tests of their own.
+        if store.space.engine.hasMemorySaver { await icons() }
+    }
+
+    /// Lines of one pixel stay lines only in an icon with all of its 32 pixels.
+    private func icons() async {
+        await show("page/1")
+        _ = await say(
+            """
+            const canvas = document.createElement('canvas'), pen = canvas.getContext('2d');
+            canvas.width = canvas.height = 32;
+            pen.fillStyle = 'white'; pen.fillRect(0, 0, 32, 32);
+            pen.fillStyle = 'black';
+            for (let x = 0; x < 32; x += 2) pen.fillRect(x, 0, 1, 32);
+            for (const old of document.querySelectorAll('link[rel~=icon]')) old.remove();
+            const link = document.createElement('link');
+            link.rel = 'icon'; link.sizes = '32x32'; link.href = canvas.toDataURL();
+            document.head.append(link);
+            return ''
+            """)
+        func lines() -> Bool {
+            guard let icon = page.favicon?.cgImage(forProposedRect: nil, context: nil, hints: nil), icon.width >= 32 else {
+                return false
+            }
+            let picture = NSBitmapImageRep(cgImage: icon)
+            let light = (8..<12).compactMap { picture.colorAt(x: $0, y: 16)?.usingColorSpace(.sRGB)?.redComponent }
+            return light.count == 4 && zip(light, light.dropFirst()).allSatisfy { abs($0 - $1) > 0.7 }
+        }
+        let isSharp = await wait { lines() }
+        check(
+            "icons of sites have every pixel of a Retina screen", isSharp,
+            "\(page.favicon?.representations.first?.pixelsWide ?? 0) pixels")
     }
 
     /// Makes the page itself, so that every number is known.
