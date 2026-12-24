@@ -103,7 +103,8 @@ extension AppTests {
             let next = list(CGRect(x: 60, y: 260, width: 300, height: 30), ["mara"])
             for wait in [nil, 0, 60, 120] {
                 shell.take(.suggestions(first), of: model)
-                let old = SuggestionList.frame(first, in: layout.page.size), new = SuggestionList.frame(next, in: layout.page.size)
+                let old = SuggestionList.frame(first, in: layout.page.size),
+                    new = SuggestionList.frame(next, in: layout.page.size)
                 await window.rest()
                 let film = try await Film.take(of: window, seconds: 0.45) {
                     if let wait {
@@ -139,7 +140,8 @@ extension AppTests {
             let one = chat("Alpha"), two = chat("Alpha")
             for (name, chat) in [("reef", one), ("cove", two)] {
                 let task = try #require(shell.chats?.task(of: chat.id))
-                store.open(try #require(URL(string: "https://\(name).example/\(name)")), activate: false, task: task, from: .pointer)
+                store.open(
+                    try #require(URL(string: "https://\(name).example/\(name)")), activate: false, task: task, from: .pointer)
             }
             await open(one)
             shell.chats?.models[one.id]?.folds.toggle("tabs")
@@ -245,10 +247,14 @@ extension AppTests {
                     }
                     let name = "\(ways[from].0) to \(ways[to].0) after \(wait) ms"
                     let input = layout.input(height: shell.inputHeight).insetBy(dx: -8, dy: -8)
-                    #expect(film.between(without: [places[from], places[to], input, layout.addressBar.insetBy(dx: -8, dy: -8)]) == [], "\(name)")
+                    #expect(
+                        film.between(without: [places[from], places[to], input, layout.addressBar.insetBy(dx: -8, dy: -8)]) == [],
+                        "\(name)")
                     // In its own place it only comes: nothing is there first that is not there at the end.
                     let new = places[to]
-                    if !new.intersects(places[from]) { #expect(film.coarse(3).flashes(in: new, tolerance: 0.12) == [], "\(name)") }
+                    if !new.intersects(places[from]) {
+                        #expect(film.coarse(3).flashes(in: new, tolerance: 0.12) == [], "\(name)")
+                    }
                     shell.closePicker()
                     shell.closeSitePanel()
                     await window.rest()
