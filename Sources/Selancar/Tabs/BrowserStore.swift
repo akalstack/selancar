@@ -49,6 +49,8 @@ final class PageModel {
     var passwordQuestion: PasswordQuestion?
     /// Whether to save an address or a card they just sent.
     var formQuestion: FormQuestion?
+    /// The person chooses a part of it for a picture.
+    var choosesPicture = false
     struct Sheet: Equatable, Identifiable {
         let id: UInt64
         let shown: PageSheet

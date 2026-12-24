@@ -8,7 +8,8 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     case toggleSidebar, switchSidebarSide, widenSidebar, narrowSidebar, toggleTabLayout, toggleTabSize
     case newWindow, newPrivateWindow, closeWindow, toggleFullScreen
     case toggleBookmark, showBookmarks, showHistory, showDownloads
-    case find, findNext, findPrevious, readerView, showPlayer, zoomIn, zoomOut, actualSize, printPage, developerTools, pageSource
+    case find, findNext, findPrevious, readerView, showPlayer, zoomIn, zoomOut, actualSize, printPage, sharePage, takePicture,
+        developerTools, pageSource
     case moveToNewWindow, sleepTab, sleepOtherTabs, pageProblems, showSite, clearSiteData, clearData, importData, checkUpdates
     case settings, customize, standardLook, setup
     case toggleAssistant, showTasks, toggleFullChat, newChat, stopAnswer, explainSelection, rewriteSelection
@@ -93,6 +94,8 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .zoomOut: ("Zoom Out", "minus.magnifyingglass", Shortcut("-"), "smaller text size")
         case .actualSize: ("Actual Size", "1.magnifyingglass", Shortcut("0"), "zoom reset normal 100")
         case .printPage: ("Print…", "printer", Shortcut("p"), "pdf paper")
+        case .sharePage: ("Share…", "square.and.arrow.up", nil, "send airdrop messages mail link")
+        case .takePicture: ("Take a Picture of the Page…", "camera.viewfinder", nil, "screenshot capture image part whole full")
         case .developerTools:
             ("Developer Tools", "hammer", Shortcut("i", [.option, .command]), "inspect element console network debug")
         case .pageSource:
@@ -192,7 +195,8 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
             .find, .findNext,
             .findPrevious, .zoomIn,
             .zoomOut,
-            .actualSize, .printPage, .developerTools, .pageSource, .showSite, .clearSiteData, .pageProblems:
+            .actualSize, .printPage, .sharePage, .takePicture, .developerTools, .pageSource, .showSite, .clearSiteData,
+            .pageProblems:
             .page
         case .showBookmarks, .showHistory, .showDownloads, .clearData, .importData: .library
         case .newWindow, .newPrivateWindow, .closeWindow, .toggleFullScreen, .openCommands, .toggleSidebar, .switchSidebarSide,
@@ -244,7 +248,8 @@ public enum ToolbarButton: String, CaseIterable, Sendable, Identifiable {
 
 /// A place in Settings that the command bar can open.
 public enum SettingsPlace: String, CaseIterable, Sendable {
-    case search, quickLinks, tabs, sidebar, earlier, sleep, privacy, permissions, passwords, extensions, profiles, start,
+    case search, quickLinks, tabUse, defaultBrowser, tabs, sidebar, earlier, sleep, privacy, permissions, passwords, extensions,
+        profiles, start,
         downloads,
         importing,
         appearance,
@@ -259,6 +264,8 @@ public enum SettingsPlace: String, CaseIterable, Sendable {
         case .sidebar: "Sidebar"
         case .earlier: "Earlier Tabs"
         case .sleep: "Memory Saving"
+        case .tabUse: "Tabs by Memory and Power"
+        case .defaultBrowser: "Default Browser"
         case .privacy: "Clear Browsing Data"
         case .permissions: "Site Permissions"
         case .passwords: "Passwords"
@@ -283,6 +290,8 @@ public enum SettingsPlace: String, CaseIterable, Sendable {
         case .tabs: "layout horizontal vertical size compact groups"
         case .sidebar: "left right hide width"
         case .earlier: "unused days tidy"
+        case .tabUse: "task manager slow battery energy ram cpu greedy"
+        case .defaultBrowser: "make standard links other apps"
         case .sleep: "sleeping tabs ram awake unload"
         case .privacy: "history cookies delete site data"
         case .permissions: "camera microphone location notifications allow block"

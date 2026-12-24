@@ -50,12 +50,35 @@ extension WebKitPage {
         if webView.url == nil { load(url) }
     }
 
-    func memoryUse() -> Int? {
+    var process: Int32? {
         // WebKit gives the number of its process only under this name. Chromium has a call for it.
         let name = "_webProcessIdentifier"
         guard webView.responds(to: Selector((name))), let process = webView.value(forKey: name) as? Int32, process > 0 else {
             return nil
         }
+        return process
+    }
+
+    func wholePicture() async -> CGImage? {
+        guard let data = try? await webView.pdf(), let document = CGPDFDocument(CGDataProvider(data: data as CFData)!),
+            let page = document.page(at: 1)
+        else { return nil }
+        let size = page.getBoxRect(.mediaBox).size,
+            scale = min(webView.window?.backingScaleFactor ?? 2, 16000 / max(1, size.height))
+        guard
+            let paper = CGContext(
+                data: nil, width: Int(size.width * scale), height: Int(size.height * scale), bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        paper.setFillColor(.white)
+        paper.fill(CGRect(x: 0, y: 0, width: paper.width, height: paper.height))
+        paper.scaleBy(x: scale, y: scale)
+        paper.drawPDFPage(page)
+        return paper.makeImage()
+    }
+
+    func memoryUse() -> Int? {
+        guard let process else { return nil }
         var usage = rusage_info_v4()
         let result = withUnsafeMutablePointer(to: &usage) {
             $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(process, RUSAGE_INFO_V4, $0) }

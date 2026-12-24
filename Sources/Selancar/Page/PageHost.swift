@@ -381,6 +381,7 @@ private struct PageOverlay: View {
                 GeometryReader { SuggestionList(shell: shell, page: page, suggestions: suggestions, size: $0.size) }
                     .transition(.opacity)
             }
+            if let page, page.choosesPicture, page.trouble == nil { PicturePart(shell: shell, page: page) }
             AIItem(.browsing, "pointer", shell.ai) {
                 if let id = pane.tab, let presence = shell.chats?.presences[id] {
                     AgentPointer(presence: presence)
@@ -391,7 +392,7 @@ private struct PageOverlay: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .allowsHitTesting(page?.trouble != nil || page?.suggestions != nil)
+        .allowsHitTesting(page?.trouble != nil || page?.suggestions != nil || page?.choosesPicture == true)
     }
 }
 

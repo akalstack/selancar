@@ -43,6 +43,8 @@ source_set("bridge") {
     "bridge/page_tools.cc",
     "bridge/page_tools.h",
     "bridge/warnings.cc",
+    "bridge/whole_picture.cc",
+    "bridge/whole_picture.h",
     "bridge/warnings.h",
     "bridge/forms.cc",
     "bridge/forms.h",

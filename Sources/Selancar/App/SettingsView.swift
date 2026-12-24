@@ -14,13 +14,13 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     init(_ place: SettingsPlace) {
         self =
             switch place {
-            case .tabs, .sidebar, .earlier, .sleep: .tabs
+            case .tabs, .sidebar, .earlier, .sleep, .tabUse: .tabs
             case .privacy, .permissions: .privacy
             case .passwords: .passwords
             case .extensions: .extensions
             case .profiles: .profiles
             case .appearance, .toolbar, .motion: .appearance
-            case .search, .quickLinks, .start, .downloads, .importing, .updates: .general
+            case .search, .quickLinks, .start, .downloads, .importing, .updates, .defaultBrowser: .general
             case .shortcuts: .shortcuts
             case .ai: .ai
             }
@@ -139,6 +139,7 @@ struct SettingsView: View {
         case .tabs:
             TabSettings(shell: shell)
             SleepSettings(look: shell.look, sites: shell.space.sites, hasClock: shell.space.engine.hasMemorySaver)
+            TabUseSettings(shell: shell, center: center)
         case .privacy:
             PrivacySettings(shell: shell, center: center)
             if isSearch, shell.space.engine.choices != nil { EngineSettingRows(shell: shell) }
@@ -206,6 +207,7 @@ private struct GeneralSettings: View {
     let center: WindowCenter
 
     var body: some View {
+        DefaultBrowserSettings()
         SearchEngineSettings(shell: shell)
         QuickLinkSettings(shell: shell)
         EverydaySettings(shell: shell, center: center)

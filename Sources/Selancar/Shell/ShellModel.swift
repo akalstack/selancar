@@ -1048,7 +1048,8 @@ final class ShellModel {
         if page?.url?.isOwnPage == true {
             switch command {
             case .find: return true
-            case .reload, .copyAddress, .toggleApp, .findNext, .findPrevious, .printPage, .showSite: return false
+            case .reload, .copyAddress, .toggleApp, .findNext, .findPrevious, .printPage, .sharePage, .takePicture, .showSite:
+                return false
             default: break
             }
         }
@@ -1088,7 +1089,8 @@ final class ShellModel {
         case .movePageUp: movedPage(.top) != nil
         case .movePageDown: movedPage(.bottom) != nil
         case .widenPage, .narrowPage, .equalPages: split != nil
-        case .find, .findNext, .findPrevious, .printPage: page != nil && page?.failure == nil
+        case .sharePage: page?.url?.host() != nil
+        case .find, .findNext, .findPrevious, .printPage, .takePicture: page != nil && page?.failure == nil
         case .developerTools: page?.engine.hasDeveloperTools == true
         case .pageSource: page?.engine.hasDeveloperTools == true && page?.failure == nil && page?.url?.host() != nil
         case .zoomIn, .zoomOut, .actualSize, .clearSiteData, .pageProblems: page?.url?.host() != nil
@@ -1191,6 +1193,8 @@ final class ShellModel {
         case .actualSize: zoom(0)
         case .developerTools: store.activePage?.engine.inspect()
         case .pageSource: store.activePage?.engine.showSource()
+        case .sharePage: share()
+        case .takePicture: beginPicture()
         case .printPage: store.activePage?.engine.printPage()
         case .toggleBookmark: toggleBookmark()
         case .showBookmarks: showLibrary(.bookmarks)

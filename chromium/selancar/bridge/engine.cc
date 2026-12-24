@@ -44,6 +44,7 @@
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/browser/unpacked_installer.h"
 #include "extensions/common/extension.h"
@@ -68,6 +69,7 @@
 #include "selancar/bridge/forms.h"
 #include "selancar/bridge/sheets.h"
 #include "selancar/bridge/suggestion_list.h"
+#include "selancar/bridge/whole_picture.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 
@@ -267,6 +269,23 @@ const SelancarEngine kTable = {
       Page* page = Engine::Get().Find(id);
       return page ? MemoryUse(page->contents()) : 0;
     },
+    .page_process = [](SelancarPageID id) -> int {
+      Page* page = Engine::Get().Find(id);
+      const base::Process* process =
+          page && page->contents()->GetPrimaryMainFrame()->GetProcess()->IsReady()
+              ? &page->contents()->GetPrimaryMainFrame()->GetProcess()->GetProcess()
+              : nullptr;
+      return process && process->IsValid() ? process->Pid() : 0;
+    },
+    .page_whole_picture =
+        [](SelancarPageID id, SelancarTextDone done, void* context) {
+          Page* page = Engine::Get().Find(id);
+          if (page && !page->HasWarning()) {
+            TakeWholePicture(page->contents(), done, context);
+          } else {
+            done(context, false, "The page cannot be drawn.");
+          }
+        },
     .permissions_list =
         [](SelancarProfileID id, SelancarTextDone done, void* context) {
           if (SitePermissions* permissions = Engine::Get().PermissionsOf(id)) {

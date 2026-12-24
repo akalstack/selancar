@@ -533,6 +533,10 @@ typedef struct SelancarEngine {
   void (*page_source)(SelancarPageID page);
   // In bytes. 0 while nobody knows: Chromium measures every few minutes.
   int64_t (*page_memory)(SelancarPageID page);
+  // The number of the process that draws it. Pages of one site can share it. 0 while it sleeps.
+  int (*page_process)(SelancarPageID page);
+  // The page from its top to its end as a PNG in base64, for the person alone.
+  void (*page_whole_picture)(SelancarPageID page, SelancarTextDone done, void* context);
 
   // What sites may use: {"https://meet.example": {"camera": true}}. What was never answered is not in it. The names:
   // camera, cameraMovement, microphone, location, notifications, clipboard, downloads, localNetwork, thisMac, screens,

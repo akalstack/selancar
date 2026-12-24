@@ -72,6 +72,8 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             menu.addItem(.separator())
             for name in [BrowserCommand.closeTab, .closeOtherTabs, .reopenTab, .closeWindow] { command(name, in: menu) }
             menu.addItem(.separator())
+            command(.sharePage, in: menu)
+            command(.takePicture, in: menu)
             command(.printPage, in: menu)
         }
         add("Edit", to: main) { menu in

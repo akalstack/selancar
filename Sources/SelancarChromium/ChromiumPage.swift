@@ -260,6 +260,19 @@ extension ChromiumPage {
         load(url)
     }
 
+    var process: Int32? {
+        guard id != 0, !state.isAsleep else { return nil }
+        let process = bridge.page_process(id)
+        return process > 0 ? process : nil
+    }
+
+    func wholePicture() async -> CGImage? {
+        guard id != 0, let text = try? await answer({ bridge.page_whole_picture(id, $0, $1) }),
+            let data = Data(base64Encoded: text), let file = CGImageSourceCreateWithData(data as CFData, nil)
+        else { return nil }
+        return CGImageSourceCreateImageAtIndex(file, 0, nil)
+    }
+
     func memoryUse() -> Int? {
         let bytes = bridge.page_memory(id)
         return bytes > 0 ? Int(bytes) : nil

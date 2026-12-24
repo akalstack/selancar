@@ -138,11 +138,17 @@ public protocol PageEngine: AnyObject {
     func restore(_ state: Data, url: URL)
     /// What the page needs right now, in bytes. Nil when nobody can tell.
     func memoryUse() -> Int?
+    /// The process that draws it. Pages of one site can share it. Nil while there is none.
+    var process: Int32? { get }
+    /// From its top to its end, also what is not in view. For the person alone.
+    func wholePicture() async -> CGImage?
     /// Ends the page for good. The engine may free everything it holds.
     func close()
 }
 
 extension PageEngine {
+    public var process: Int32? { nil }
+    public func wholePicture() async -> CGImage? { await snapshot() }
     public var ground: NSColor? { nil }
     public var playsProtected: Bool { false }
     public func waitLonger() {}
