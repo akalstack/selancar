@@ -41,6 +41,21 @@ struct SiteRulesTests {
         #expect(rules.zooms.isEmpty && none == nil)
     }
 
+    @Test func `an engine that keeps the zoom gets the old choices once, and they stay for the other engine`() throws {
+        var rules = SiteRules()
+        rules.changeZoom(of: page("https://news.example"), 1)
+        let first = rules.takeZooms()
+        rules = try JSONDecoder().decode(SiteRules.self, from: JSONEncoder().encode(rules))
+        let second = rules.takeZooms()
+        #expect(first == ["news.example": 1.1] && second.isEmpty && rules.zoom(of: page("https://news.example")) == 1.1)
+    }
+
+    @Test func `rules from before an engine kept the zoom can be read`() throws {
+        let old = Data(#"{"permissions": {}, "zooms": {"news.example": 1.5}, "awake": []}"#.utf8)
+        var rules = try JSONDecoder().decode(SiteRules.self, from: old)
+        #expect(rules.takeZooms() == ["news.example": 1.5])
+    }
+
     @Test func `a site stays awake with all of its parts`() {
         var rules = SiteRules()
         let answers = [rules.keepAwake("www.Music.example.com"), rules.keepAwake("two words")]

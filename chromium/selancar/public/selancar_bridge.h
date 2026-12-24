@@ -21,7 +21,7 @@ extern "C" {
 #endif
 
 // Change it with every change to this file. The engine refuses an interface with another version.
-#define SELANCAR_BRIDGE_VERSION 9
+#define SELANCAR_BRIDGE_VERSION 10
 
 // The same number that extensions see as the tab's id. 0 is no page.
 typedef int32_t SelancarPageID;
@@ -111,6 +111,9 @@ typedef struct SelancarPageState {
   // Unloaded from memory. It loads again when it is activated in the active window, or reloaded.
   bool is_asleep;
   uint64_t memory_saved;  // Chromium's estimate in bytes, while asleep
+  double zoom;      // 1 is the usual size
+  bool has_ground;  // the page has said which color is behind everything on it
+  uint32_t ground;  // 0xAARRGGBB
 } SelancarPageState;
 
 // 32 bits per pixel, blue first, alpha last and premultiplied.
@@ -256,6 +259,9 @@ typedef struct SelancarTask {
 typedef void (*SelancarDone)(void* context);
 typedef void (*SelancarImageDone)(void* context, const SelancarImage* image);  // NULL when it failed
 typedef void (*SelancarTextDone)(void* context, bool ok, const char* text);
+// Which place is marked, from 1, and how many there are. Both 0 when there is none.
+typedef void (*SelancarFindDone)(void* context, int current, int count);
+typedef void (*SelancarDataVisitor)(void* context, const uint8_t* data, size_t length);
 typedef void (*SelancarTaskVisitor)(void* context, const SelancarTask* task);
 typedef void (*SelancarExtensionVisitor)(void* context, const SelancarExtension* extension);
 
@@ -292,11 +298,34 @@ typedef struct SelancarEngine {
   void (*page_forward)(SelancarPageID page);
   void (*page_reload)(SelancarPageID page);
   void (*page_stop)(SelancarPageID page);
+  // Loads a page with the history that page_state gave, in place of page_open. 0 when the data cannot be read.
+  SelancarPageID (*page_restore)(SelancarWindowID window, const uint8_t* data, size_t length, bool active);
+  // Its history, where it was scrolled and what was typed, without passwords. Calls back at once, or not at all
+  // when there is nothing to keep.
+  void (*page_state)(SelancarPageID page, SelancarDataVisitor visitor, void* context);
+  // Marks the next place with this text and scrolls there. An older question is answered with 0 and 0.
+  void (*page_find)(SelancarPageID page, const char* text, bool forward, SelancarFindDone done, void* context);
+  void (*page_find_stop)(SelancarPageID page);
+  // Chromium keeps the size for each site, and changes all its pages.
+  void (*page_zoom)(SelancarPageID page, double factor);
+  void (*site_zoom)(SelancarProfileID profile, const char* host, double factor);
+  // Opens the print window of the system.
+  void (*page_print)(SelancarPageID page);
+  void (*page_mute)(SelancarPageID page, bool on);
+  // In bytes. 0 while nobody knows: Chromium measures every few minutes.
+  int64_t (*page_memory)(SelancarPageID page);
+
   // Unloads a page that is not shown. Chromium refuses when something would be lost, such as typed
   // text or a call. Then `done` gets false and Chromium's reasons.
   void (*page_sleep)(SelancarPageID page, SelancarTextDone done, void* context);
 
   void (*set_memory_saver)(SelancarMemorySaver level);
+  // Sites that never sleep, such as "example.com", separated by commas. In place of all from before.
+  void (*set_awake_sites)(SelancarProfileID profile, const char* sites);
+  // Takes addresses, separated by new lines, out of Chromium's own list of visited pages.
+  void (*history_delete)(SelancarProfileID profile, const char* urls);
+  // Every visit since then, in seconds since 1970. 0 for all.
+  void (*history_delete_since)(SelancarProfileID profile, double since);
   // Deletes what sites keep, and Chromium's own list of visited pages. since: seconds since 1970, or
   // 0 for everything. site: such as "example.com", or NULL for all of them.
   void (*data_clear)(SelancarProfileID profile,

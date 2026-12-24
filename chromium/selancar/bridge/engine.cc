@@ -20,6 +20,7 @@
 #include "chrome/browser/lifetime/application_lifetime.h"
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
 #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
+#include "chrome/browser/printing/print_view_manager_common.h"
 #include "chrome/browser/profiles/delete_profile_helper.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_destroyer.h"
@@ -47,6 +48,7 @@
 #include "selancar/bridge/native.h"
 #include "selancar/bridge/page.h"
 #include "selancar/bridge/page_control.h"
+#include "selancar/bridge/page_tools.h"
 #include "selancar/bridge/passwords.h"
 #include "selancar/bridge/side_panel.h"
 #include "selancar/bridge/site_data.h"
@@ -166,6 +168,40 @@ const SelancarEngine kTable = {
     .page_forward = [](SelancarPageID id) { WithPage(id, [](Page& page) { page.GoForward(); }); },
     .page_reload = [](SelancarPageID id) { WithPage(id, [](Page& page) { page.Reload(); }); },
     .page_stop = [](SelancarPageID id) { WithPage(id, [](Page& page) { page.Stop(); }); },
+    .page_restore = [](SelancarWindowID window, const uint8_t* data, size_t length,
+                       bool active) { return Engine::Get().Restore(window, data, length, active); },
+    .page_state =
+        [](SelancarPageID id, SelancarDataVisitor visitor, void* context) {
+          WithPage(id, [&](Page& page) { VisitState(page.contents(), visitor, context); });
+        },
+    .page_find =
+        [](SelancarPageID id, const char* text, bool forward, SelancarFindDone done, void* context) {
+          if (Page* page = Engine::Get().Find(id)) {
+            page->finder().Find(text, forward, done, context);
+          } else {
+            done(context, 0, 0);
+          }
+        },
+    .page_find_stop =
+        [](SelancarPageID id) { WithPage(id, [](Page& page) { page.finder().Stop(); }); },
+    .page_zoom = [](SelancarPageID id,
+                    double factor) { WithPage(id, [&](Page& page) { SetZoom(page.contents(), factor); }); },
+    .site_zoom =
+        [](SelancarProfileID id, const char* host, double factor) {
+          if (Profile* profile = Engine::Get().ProfileOf(id)) {
+            SetSiteZoom(profile, host, factor);
+          }
+        },
+    .page_print =
+        [](SelancarPageID id) {
+          WithPage(id, [](Page& page) { printing::StartBasicPrint(page.contents()); });
+        },
+    .page_mute = [](SelancarPageID id,
+                    bool on) { WithPage(id, [&](Page& page) { page.contents()->SetAudioMuted(on); }); },
+    .page_memory = [](SelancarPageID id) -> int64_t {
+      Page* page = Engine::Get().Find(id);
+      return page ? MemoryUse(page->contents()) : 0;
+    },
     .page_sleep =
         [](SelancarPageID id, SelancarTextDone done, void* context) {
           if (Page* page = Engine::Get().Find(id)) {
@@ -175,6 +211,24 @@ const SelancarEngine kTable = {
           }
         },
     .set_memory_saver = &SetMemorySaver,
+    .set_awake_sites =
+        [](SelancarProfileID id, const char* sites) {
+          if (Profile* profile = Engine::Get().ProfileOf(id)) {
+            SetAwakeSites(profile, sites);
+          }
+        },
+    .history_delete =
+        [](SelancarProfileID id, const char* urls) {
+          if (Profile* profile = Engine::Get().ProfileOf(id)) {
+            DeleteFromHistory(profile, urls);
+          }
+        },
+    .history_delete_since =
+        [](SelancarProfileID id, double since) {
+          if (Profile* profile = Engine::Get().ProfileOf(id)) {
+            DeleteHistorySince(profile, since);
+          }
+        },
     .data_clear =
         [](SelancarProfileID id, double since, const char* site, SelancarTextDone done,
            void* context) {
@@ -506,6 +560,8 @@ void Engine::ProfileLoaded(SelancarProfileID id, Profile* profile) {
   }
   if (profile && !found->second.profile) {
     found->second.profile = profile;
+    // Chromium's preview is a page in a dialog of Chrome's own window. Also for a page that prints by itself.
+    profile->GetPrefs()->SetBoolean(prefs::kPrintPreviewDisabled, true);
     // The interface may close its last page and go on. Without this Chromium would let go of the profile.
     found->second.keep_alive =
         std::make_unique<ScopedProfileKeepAlive>(profile, ProfileKeepAliveOrigin::kBackgroundMode);
@@ -727,6 +783,20 @@ SelancarPageID Engine::Open(SelancarWindowID window, const char* url, bool activ
   params.window_action = NavigateParams::WindowAction::kNoAction;
   Navigate(&params);
   return params.navigated_or_inserted_contents ? IdOf(params.navigated_or_inserted_contents) : 0;
+}
+
+SelancarPageID Engine::Restore(SelancarWindowID window,
+                               const uint8_t* data,
+                               size_t length,
+                               bool active) {
+  base::AutoReset<bool> acting(&interface_acts_, true);
+  SelancarWindow* place = MakeWindow(window);
+  if (!place) {
+    return 0;
+  }
+  content::WebContents* contents =
+      OpenState(place->browser(), data, length, active || TabsOf(window)->empty());
+  return contents ? IdOf(contents) : 0;
 }
 
 void Engine::Close(SelancarPageID id) {

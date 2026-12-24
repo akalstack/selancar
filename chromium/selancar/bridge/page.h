@@ -14,9 +14,12 @@
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "components/favicon/core/favicon_driver_observer.h"
+#include "components/zoom/zoom_controller.h"
+#include "components/zoom/zoom_observer.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "selancar/bridge/guard.h"
 #include "selancar/bridge/page_control.h"
+#include "selancar/bridge/page_tools.h"
 #include "selancar/public/selancar_bridge.h"
 
 class GURL;
@@ -30,7 +33,8 @@ class SkBitmap;
 namespace selancar {
 
 // Tells the interface about one tab, and passes on what the interface asks of it.
-class Page : public content::WebContentsObserver, public favicon::FaviconDriverObserver {
+class Page : public content::WebContentsObserver, public favicon::FaviconDriverObserver,
+             public zoom::ZoomObserver {
  public:
   Page(SelancarPageID id, content::WebContents* contents);
   ~Page() override;
@@ -45,6 +49,7 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   void GoForward();
   void Reload();
   void Stop();
+  PageFinder& finder() { return finder_; }
   void Sleep(SelancarTextDone done, void* context);
   // Runs a script in the world of Selancar's own scripts, which the page cannot see. It may be a
   // promise. The result has to be text.
@@ -85,6 +90,11 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   void TitleWasSet(content::NavigationEntry* entry) override;
   void NavigationEntriesDeleted() override;
   void PrimaryMainFrameRenderProcessGone(base::TerminationStatus status) override;
+  void OnBackgroundColorChanged() override;
+
+  // zoom::ZoomObserver:
+  void OnZoomControllerDestroyed(zoom::ZoomController* controller) override;
+  void OnZoomChanged(const zoom::ZoomController::ZoomChangedEventData& data) override;
 
   // favicon::FaviconDriverObserver:
   void OnFaviconUpdated(favicon::FaviconDriver* driver,
@@ -99,6 +109,8 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   bool has_changed_ = false;
   std::unique_ptr<Guard> guard_;
   std::unique_ptr<page_control::Control> control_;
+  PageFinder finder_;
+  base::ScopedObservation<zoom::ZoomController, zoom::ZoomObserver> zoom_{this};
   base::ScopedObservation<favicon::FaviconDriver, favicon::FaviconDriverObserver> icons_{this};
   base::WeakPtrFactory<Page> weak_factory_{this};
 };

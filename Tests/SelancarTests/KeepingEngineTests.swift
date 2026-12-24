@@ -1,0 +1,90 @@
+import AppKit
+import SelancarCore
+import SelancarEngine
+import Testing
+
+@testable import Selancar
+
+/// An engine that keeps the zoom, the list of visits and the sites that stay awake itself, as Chromium does.
+private final class KeepingEngine: BrowserEngine {
+    var pages: [ZoomedPage] = []
+    var zooms: [String: Double] = [:]
+    var awake: [[String]] = []
+    var deleted: [DeletedVisits] = []
+    var keepsZoom: Bool { true }
+
+    func makePage() -> any PageEngine {
+        let page = ZoomedPage()
+        pages.append(page)
+        return page
+    }
+    func clearData(since time: Date?) async {}
+    func clearData(ofSite site: String) async {}
+    func setZoom(_ zoom: Double, ofHost host: String) { zooms[host] = zoom }
+    func setAwakeSites(_ sites: [String]) { awake.append(sites) }
+    func deleteVisits(_ visits: DeletedVisits) { deleted.append(visits) }
+}
+
+private final class ZoomedPage: BlankPage {
+    /// Every size the shell asked for.
+    var asked: [Double] = []
+    override var zoom: Double {
+        get { asked.last ?? 1 }
+        set { asked.append(newValue) }
+    }
+}
+
+extension AppTests {
+    @Suite struct KeepingEngineTests {
+        private let engine = KeepingEngine()
+        private let shell: ShellModel
+
+        init() {
+            let motion = MotionSettings()
+            shell = ShellModel(store: BrowserStore(space: .temporary(engine: engine), motion: motion), motion: motion)
+        }
+
+        /// The zoom of the next site must not reach the page that is still shown.
+        @Test func `opening a site leaves the zoom to an engine that keeps it`() throws {
+            let id = shell.store.open(URL(string: "https://news.example/a")!, from: .keyboard)
+            shell.store.load(URL(string: "https://other.example/")!, in: id)
+            #expect(try #require(engine.pages.first).asked.isEmpty)
+        }
+
+        @Test func `zooming goes on from the size the engine has, and is kept only there`() throws {
+            _ = shell.store.open(URL(string: "https://news.example/a")!, from: .keyboard)
+            let page = try #require(engine.pages.first)
+            page.asked = [1.5]
+            shell.zoom(1)
+            shell.zoom(0)
+            #expect(page.asked == [1.5, 1.75, 1] && shell.space.sites.rules.zooms.isEmpty)
+        }
+
+        @Test func `a private window takes nothing out of the engine of its profile`() async throws {
+            let engine = KeepingEngine()
+            let space = Space(profile: ProfileList().first, isPrivate: true, engine: engine, folder: nil)
+            await space.library.deleteHistory(since: nil)
+            #expect(engine.deleted.isEmpty && engine.awake.isEmpty)
+        }
+
+        @Test func `the engine hears which sites stay awake, and every change of it`() async throws {
+            for _ in 0..<500 where engine.awake.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+            shell.space.sites.change { _ = $0.keepAwake("music.example") }
+            shell.space.sites.change { _ = $0.changeZoom(of: URL(string: "https://a.example"), 1) }
+            #expect(engine.awake == [[], ["music.example"]])
+        }
+
+        @Test func `what is taken out of the history is taken out of the engine too`() async throws {
+            let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let engine = KeepingEngine()
+            let space = Space(profile: ProfileList().first, isPrivate: false, engine: engine, folder: folder)
+            let library = space.library, page = URL(string: "https://news.example/a")!
+            _ = await library.add([HistoryEntry(url: page, title: "News", visits: 1, last: .now)])
+            await library.deleteHistory(of: "news.example")
+            await library.delete([page])
+            await library.deleteHistory(since: nil)
+            #expect(engine.deleted == [.pages([page]), .pages([page]), .since(nil)])
+        }
+    }
+}

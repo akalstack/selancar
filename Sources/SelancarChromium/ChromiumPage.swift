@@ -22,6 +22,11 @@ final class ChromiumPage: PageEngine {
 
     /// Until Chromium has made the page.
     var firstURL: String?
+    /// The history it begins with, from an earlier run.
+    var firstState: Data?
+    private var shownZoom = 1.0
+    private(set) var ground: NSColor?
+    var isMuted = false { didSet { if isMuted != oldValue { bridge.page_mute(id, isMuted) } } }
 
     init(engine: ChromiumEngine, size: CGSize) {
         self.engine = engine
@@ -36,6 +41,7 @@ final class ChromiumPage: PageEngine {
         self.id = id
         self.window = window
         if isInUse { control() }
+        if isMuted { bridge.page_mute(id, true) }
         guard let pointer = bridge.page_view(id) else { return }
         let page = Unmanaged<NSView>.fromOpaque(pointer).takeUnretainedValue()
         page.frame = view.bounds
@@ -78,6 +84,8 @@ final class ChromiumPage: PageEngine {
             }
         state.isAsleep = new.is_asleep
         state.memorySaved = new.memory_saved
+        shownZoom = new.zoom
+        ground = new.has_ground ? NSColor(argb: new.ground) : nil
         delegate?.pageDidChange(self)
     }
 
@@ -143,24 +151,59 @@ final class ChromiumPage: PageEngine {
     }
 }
 
-/// What the shell can ask of WebKit and the bridge cannot do yet.
+/// Find, zoom, print, and coming back to the same place.
 extension ChromiumPage {
     var zoom: Double {
-        get { 1 }
-        set {}
+        get { shownZoom }
+        set {
+            guard shownZoom != newValue else { return }
+            shownZoom = newValue
+            bridge.page_zoom(id, newValue)
+        }
     }
-    /// Always heard, until the bridge can do it. See docs/DEFERRED.md.
-    var isMuted: Bool {
-        get { false }
-        set {}
+
+    func find(_ text: String, forward: Bool) async -> FindResult {
+        guard id != 0, !text.isEmpty else { return FindResult(isFound: false) }
+        typealias Waiting = CheckedContinuation<FindResult, Never>
+        return await withCheckedContinuation { (waiting: Waiting) in
+            bridge.page_find(
+                id, text, forward,
+                { context, current, count in
+                    Box<Waiting>.take(context).resume(
+                        returning: FindResult(
+                            isFound: count > 0, count: Int(count), current: current > 0 ? Int(current) : nil))
+                }, Box.hand(over: waiting))
+        }
     }
-    func find(_ text: String, forward: Bool) async -> FindResult { FindResult(isFound: false) }
-    func endFind() {}
-    func printPage() {}
-    /// Without it a tab comes back at its address, with no history.
-    func savedState() -> Data? { nil }
-    func restore(_ state: Data, url: URL) { load(url) }
-    func memoryUse() -> Int? { nil }
+
+    func endFind() { bridge.page_find_stop(id) }
+    func printPage() { bridge.page_print(id) }
+
+    /// Before what Chromium gives, so that nobody mistakes it for the state of another engine.
+    private static let mark = Data("Selancar Chromium 1\n".utf8)
+
+    func savedState() -> Data? {
+        let state = Box<Data?>(nil)
+        withExtendedLifetime(state) {
+            bridge.page_state(
+                id,
+                { context, bytes, count in
+                    guard let bytes else { return }
+                    Box<Data?>.from(context).value = Data(bytes: bytes, count: count)
+                }, Unmanaged.passUnretained(state).toOpaque())
+        }
+        return state.value.map { Self.mark + $0 }
+    }
+
+    func restore(_ state: Data, url: URL) {
+        if id == 0, state.starts(with: Self.mark) { firstState = Data(state.dropFirst(Self.mark.count)) }
+        load(url)
+    }
+
+    func memoryUse() -> Int? {
+        let bytes = bridge.page_memory(id)
+        return bytes > 0 ? Int(bytes) : nil
+    }
 }
 
 extension ChromiumPage: PageControl {
@@ -170,4 +213,11 @@ extension ChromiumPage: PageControl {
         _ = try await answer { bridge.page_scroll(id, offset.dx, offset.dy, $0, $1) }
     }
     func click(element: Int) async throws { _ = try await answer { bridge.page_click(id, Int32(element), $0, $1) } }
+}
+
+extension NSColor {
+    fileprivate convenience init(argb: UInt32) {
+        func part(_ shift: UInt32) -> CGFloat { CGFloat(argb >> shift & 0xFF) / 255 }
+        self.init(srgbRed: part(16), green: part(8), blue: part(0), alpha: part(24))
+    }
 }
