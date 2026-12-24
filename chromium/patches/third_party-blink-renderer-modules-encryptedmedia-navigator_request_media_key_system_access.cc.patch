@@ -1,0 +1,22 @@
+diff --git a/third_party/blink/renderer/modules/encryptedmedia/navigator_request_media_key_system_access.cc b/third_party/blink/renderer/modules/encryptedmedia/navigator_request_media_key_system_access.cc
+index 1e8d7ec851..da0eb40ae3 100644
+--- a/third_party/blink/renderer/modules/encryptedmedia/navigator_request_media_key_system_access.cc
++++ b/third_party/blink/renderer/modules/encryptedmedia/navigator_request_media_key_system_access.cc
+@@ -101,6 +101,17 @@ void MediaKeySystemAccessInitializer::RequestNotSupported(
+   if (!IsExecutionContextValid())
+     return;
+ 
++  // Selancar offers another engine for this page, see
++  // selancar/bridge/page.cc. The page itself gets the usual answer.
++  if (LocalDOMWindow* window = DomWindow()) {
++    window->AddConsoleMessage(MakeGarbageCollected<ConsoleMessage>(
++        mojom::ConsoleMessageSource::kOther,
++        mojom::ConsoleMessageLevel::kInfo,
++        LocalFrame::HasTransientUserActivation(window->GetFrame())
++            ? "Protected playback is missing for what was just pressed."
++            : "Protected playback is missing."));
++  }
++
+   resolver_->Reject(MakeGarbageCollected<DOMException>(
+       DOMExceptionCode::kNotSupportedError, error_message));
+   resolver_.Clear();
