@@ -6,6 +6,7 @@ class QuietWindow: NSWindow {
     private var lastKeyHadCommand = false
 
     override func sendEvent(_ event: NSEvent) {
+        KeyboardRing.shared.note(event)
         if event.type == .keyDown { lastKeyHadCommand = event.modifierFlags.contains(.command) }
         super.sendEvent(event)
     }

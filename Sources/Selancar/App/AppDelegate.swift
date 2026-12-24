@@ -285,7 +285,7 @@ final class PanelWindow {
     func show(_ view: some View, about shell: ShellModel) {
         self.shell = shell
         let isNew = !window.isVisible, frame = window.frame
-        window.contentViewController = NSHostingController(rootView: view)
+        window.contentViewController = NSHostingController(rootView: view.ruledRing())
         if isNew { window.setContentSize(CGSize(width: 720, height: 560)) }
         if isNew { window.center() } else { window.setFrame(frame, display: true) }
         window.makeKeyAndOrderFront(nil)

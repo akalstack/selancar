@@ -687,7 +687,7 @@ final class StageView: NSView, ShellStage {
 
 extension View {
     func stageEnvironment(_ motion: MotionSettings) -> some View {
-        environment(motion).environment(\.hasHoverLabels, true).tint(Theme.accent)
+        environment(motion).environment(\.hasHoverLabels, true).tint(Theme.accent).ruledRing()
     }
 }
 

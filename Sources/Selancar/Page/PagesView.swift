@@ -215,7 +215,7 @@ struct SplitPreview: Equatable {
 // MARK: - Line
 
 /// Drags the line between two pages. A double click makes them equal.
-final class DividerView: NSView {
+final class DividerView: NSView, ShapesPointer {
     private let shell: ShellModel
     var divider: SplitLayout.Divider = .column(0) {
         didSet { if divider.isVertical != oldValue.isVertical { window?.invalidateCursorRects(for: self) } }
@@ -255,7 +255,8 @@ final class DividerView: NSView {
     }
 
     override var mouseDownCanMoveWindow: Bool { false }
-    override func resetCursorRects() { addCursorRect(bounds, cursor: divider.isVertical ? .resizeLeftRight : .resizeUpDown) }
+    var pointerShape: (area: CGRect, cursor: NSCursor)? { (bounds, divider.isVertical ? .resizeLeftRight : .resizeUpDown) }
+    override func resetCursorRects() { addPointerShape() }
 
     private func position(_ event: NSEvent) -> CGFloat {
         let point = superview?.convert(event.locationInWindow, from: nil) ?? .zero
@@ -282,7 +283,7 @@ final class DividerView: NSView {
 ///
 /// It shows when the pointer stays near, while a page is held, and for the keyboard and VoiceOver. Until then clicks there
 /// are for the page. Its grip is the mark of the page, see `PageHostView`.
-final class PaneHandle: NSView {
+final class PaneHandle: NSView, ShapesPointer {
     static let size = CGSize(width: 64, height: 18)
     static let gripTop: CGFloat = 7.5
     /// Around it, where a pointer brings it out.
@@ -336,6 +337,7 @@ final class PaneHandle: NSView {
         setAccessibilityElement(true)
         setAccessibilityEnabled(true)
         setAccessibilityRole(.popUpButton)
+        KeyboardRing.shared.rule(self)
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
@@ -372,7 +374,8 @@ final class PaneHandle: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { isShown && !isHidden && frame.contains(point) ? self : nil }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { false }
     override var mouseDownCanMoveWindow: Bool { false }
-    override func resetCursorRects() { if isShown { addCursorRect(bounds, cursor: .openHand) } }
+    var pointerShape: (area: CGRect, cursor: NSCursor)? { isShown ? (bounds, .openHand) : nil }
+    override func resetCursorRects() { addPointerShape() }
 
     // MARK: Keyboard
 

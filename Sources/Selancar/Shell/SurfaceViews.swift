@@ -8,7 +8,7 @@ protocol CatchesUp: NSView {
 }
 
 /// SwiftUI inside one of the large surfaces. The surface decides its size, never the content.
-final class HostView<Content: View>: NSHostingView<Content>, CatchesUp {
+final class HostView<Content: View>: NSHostingView<Content>, CatchesUp, FeelsPointer {
     /// Where the content really is. Nil means everywhere, so clicks beside it reach what is below.
     var clickArea: (() -> CGRect)?
     /// What it is called where work is counted.
@@ -19,6 +19,7 @@ final class HostView<Content: View>: NSHostingView<Content>, CatchesUp {
         sizingOptions = []
         safeAreaRegions = []
         wantsLayer = true
+        PointerLook.add(self)
     }
 
     override func layout() {
@@ -77,20 +78,45 @@ final class HostView<Content: View>: NSHostingView<Content>, CatchesUp {
 
     override func mouseEntered(with event: NSEvent) {
         super.mouseEntered(with: event)
+        isLit = true
         if !isOnTop(at: event.locationInWindow) { forgetPointer() }
     }
 
     override func mouseMoved(with event: NSEvent) {
-        isOnTop(at: event.locationInWindow) ? super.mouseMoved(with: event) : forgetPointer()
+        pointerIs(at: isOnTop(at: event.locationInWindow) ? event.locationInWindow : nil)
+        if isLit { super.mouseMoved(with: event) }
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        isLit = false
+    }
+
+    /// SwiftUI was told that the pointer came, and not that it left. After it heard that it left, a movement is not enough
+    /// for it: it waits to hear that the pointer came, and macOS says that only once.
+    private(set) var isLit = false
+    var pointerView: NSView? { self }
+
+    func pointerIs(at point: CGPoint?) {
+        guard let point else { return isLit ? forgetPointer() : () }
+        guard !isLit else { return }
+        isLit = true
+        tell(.mouseEntered, at: point)
     }
 
     private func forgetPointer() {
+        isLit = false
+        tell(.mouseExited, at: CGPoint(x: -1000, y: -1000))
+    }
+
+    private func tell(_ type: NSEvent.EventType, at point: CGPoint) {
         for area in trackingAreas {
-            let left = NSEvent.enterExitEvent(
-                with: .mouseExited, location: CGPoint(x: -1000, y: -1000), modifierFlags: [],
-                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window?.windowNumber ?? 0, context: nil,
-                eventNumber: 0, trackingNumber: unsafeBitCast(area, to: Int.self), userData: nil)
-            if let left { (area.owner as? NSResponder)?.mouseExited(with: left) }
+            let event = NSEvent.enterExitEvent(
+                with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window?.windowNumber ?? 0, context: nil, eventNumber: 0,
+                trackingNumber: unsafeBitCast(area, to: Int.self), userData: nil)
+            guard let event, let owner = area.owner as? NSResponder else { continue }
+            type == .mouseEntered ? owner.mouseEntered(with: event) : owner.mouseExited(with: event)
         }
     }
 

@@ -8,7 +8,7 @@ import SwiftUI
 ///
 /// It takes neither the keyboard nor clicks for the page. Out of sight it lets go of the page, and then nothing of it is
 /// left to do. A page that is in view in another window, or belongs to one, is shown as a picture that is taken anew.
-final class LivePicture: SurfaceView {
+final class LivePicture: SurfaceView, ShapesPointer {
     static let radius: CGFloat = 12
     private let shell: ShellModel
     /// Draws what lies on it smaller. The page does not know.
@@ -38,6 +38,7 @@ final class LivePicture: SurfaceView {
         setAccessibilityElement(true)
         setAccessibilityEnabled(true)
         setAccessibilityRole(.button)
+        KeyboardRing.shared.rule(self)
         setAccessibilityIdentifier(AIMark.prefix + "picture")
     }
 
@@ -152,7 +153,8 @@ final class LivePicture: SurfaceView {
     override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
-    override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+    var pointerShape: (area: CGRect, cursor: NSCursor)? { (bounds, .pointingHand) }
+    override func resetCursorRects() { addPointerShape() }
     override func mouseDown(with event: NSEvent) {}
     override func mouseUp(with event: NSEvent) {
         if bounds.contains(convert(event.locationInWindow, from: nil)) { open(from: .pointer) }

@@ -177,7 +177,7 @@ private struct HoverSpot: NSViewRepresentable {
 }
 
 /// Also for buttons that are made without SwiftUI.
-final class SpotView: NSView {
+final class SpotView: NSView, FeelsPointer {
     var label: HoverLabels.Label { didSet { if label != oldValue { stage?.labels.change(ObjectIdentifier(self), label) } } }
 
     init(_ label: HoverLabels.Label) {
@@ -185,6 +185,7 @@ final class SpotView: NSView {
         super.init(frame: .zero)
         addTrackingArea(
             NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
+        PointerLook.add(self)
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
@@ -197,10 +198,15 @@ final class SpotView: NSView {
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    override func mouseEntered(with event: NSEvent) {
+    private(set) var isLit = false
+    var pointerView: NSView? { self }
+    func pointerIs(at point: CGPoint?) {
+        isLit = point != nil
+        guard isLit else { return stage?.labels.leave(ObjectIdentifier(self)) ?? () }
         stage?.labels.enter(ObjectIdentifier(self), label) { [weak self] in self?.anchor }
     }
-    override func mouseExited(with event: NSEvent) { stage?.labels.leave(ObjectIdentifier(self)) }
+    override func mouseEntered(with event: NSEvent) { pointerIs(at: event.locationInWindow) }
+    override func mouseExited(with event: NSEvent) { pointerIs(at: nil) }
 
     override func viewWillMove(toSuperview superview: NSView?) {
         if superview == nil { stage?.labels.leave(ObjectIdentifier(self)) }

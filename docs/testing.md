@@ -145,6 +145,10 @@ days.at("2026-12-01T09:00").await;
 - Close what you open: `finish()` in the AI tests, `prepareToQuit()` for a `WindowCenter`.
 - Count work instead of time. Times depend on what else the Mac does.
 
+## What the pointer does
+
+`RealPointer` in `Tests/SelancarTests` takes the way of the real pointer: AppKit finds out what it is on. Use it for everything that lights up, has a name or changes the shape of the pointer. `Pointer` calls the views by itself and is only for tests about what a view does then. In the app `PointerLook` is the one place that decides what is below the pointer, and `KeyboardRing` when a ring shows. A new button needs nothing of its own for either.
+
 ## Look at it
 
 The app can play steps and take a picture of itself. All steps are in `Sources/Selancar/Development/Rehearsal.swift`.

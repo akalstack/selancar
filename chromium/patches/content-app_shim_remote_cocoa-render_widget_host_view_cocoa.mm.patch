@@ -1,0 +1,21 @@
+diff --git a/content/app_shim_remote_cocoa/render_widget_host_view_cocoa.mm b/content/app_shim_remote_cocoa/render_widget_host_view_cocoa.mm
+index 593a58f174..9bfd0b6e51 100644
+--- a/content/app_shim_remote_cocoa/render_widget_host_view_cocoa.mm
++++ b/content/app_shim_remote_cocoa/render_widget_host_view_cocoa.mm
+@@ -3259,6 +3259,16 @@ - (BOOL)shouldChangeCurrentCursor {
+     return NO;
+   }
+ 
++  // Selancar: what lies on top of the page decides the shape of the pointer.
++  NSView* content = self.window.contentView;
++  NSView* top = [content
++      hitTest:[content.superview
++                  convertPoint:self.window.mouseLocationOutsideOfEventStream
++                      fromView:nil]];
++  if (top && ![top isDescendantOf:self]) {
++    return NO;
++  }
++
+   return [self canChangeCurrentCursor];
+ }
+ 

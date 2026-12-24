@@ -59,6 +59,21 @@ extension MotionRoom {
 
     var host: PageHostView { all(PageHostView.self).first { !$0.isHidden }! }
 
+    /// Everything that looks different now, as rectangles.
+    func differences(from before: Film, above least: Float = 0.012) throws -> [CGRect] {
+        let now = try #require(Film.now(of: window))
+        var groups: [CGRect] = []
+        for index in 0..<now.columns * now.rows
+        where Film.difference(now.pictures[0].squares[index], before.pictures[0].squares[index]) > least {
+            var square = CGRect(x: index % now.columns * 8, y: index / now.columns * 8, width: 8, height: 8)
+            while let near = groups.firstIndex(where: { $0.insetBy(dx: -9, dy: -9).intersects(square) }) {
+                square = square.union(groups.remove(at: near))
+            }
+            groups.append(square)
+        }
+        return groups
+    }
+
     /// Everything that moves in the window now.
     func animations(_ layer: CALayer? = nil) -> [(name: String, animation: CAAnimation)] {
         guard let layer = layer ?? window.contentView?.layer, !layer.isHidden else { return [] }

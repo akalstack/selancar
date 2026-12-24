@@ -104,7 +104,7 @@ struct ProfileRowView: View {
                         if let index = all.firstIndex(where: { $0.id == id }), let place = row.shown.firstIndex(of: id) {
                             ProfileButton(shell: shell, profile: all[index], number: index + 1, count: all.count)
                                 .frame(width: row.slot, height: area.size.height)
-                                .overlay { if hasKeys, cursor == id { ring } }
+                                .overlay { if hasKeys, KeyboardRing.shared.isShown, cursor == id { ring } }
                                 .offset(x: held == id ? pointer - left - (CGFloat(place) + 0.5) * row.slot : 0)
                                 .zIndex(held == id ? 1 : 0)
                                 // The hand holds it, and only the others make room.

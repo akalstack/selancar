@@ -126,7 +126,7 @@ final class ResizeHandle: SurfaceView {
 }
 
 /// Changes the width of the sidebar or of the AI panel. A double click brings back the usual one.
-final class SurfaceEdge: NSView {
+final class SurfaceEdge: NSView, ShapesPointer {
     enum Surface { case sidebar, panel }
     private let surface: Surface
     private let shell: ShellModel
@@ -151,7 +151,8 @@ final class SurfaceEdge: NSView {
     required init?(coder: NSCoder) { fatalError("Not used") }
 
     override var isFlipped: Bool { true }
-    override func resetCursorRects() { addCursorRect(bounds, cursor: .resizeLeftRight) }
+    var pointerShape: (area: CGRect, cursor: NSCursor)? { (bounds, .resizeLeftRight) }
+    override func resetCursorRects() { addPointerShape() }
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)

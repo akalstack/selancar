@@ -175,7 +175,10 @@ private struct SettingsList: View {
             ForEach(Array(SettingsPage.groups.enumerated()), id: \.offset) { index, group in
                 if index > 0 { Color.clear.frame(height: 11).accessibilityHidden(true) }
                 ForEach(group) { page in
-                    SettingsPageButton(page: page, isChosen: model.page == page && model.query.isEmpty, hasRing: isInList) {
+                    SettingsPageButton(
+                        page: page, isChosen: model.page == page && model.query.isEmpty,
+                        hasRing: isInList && KeyboardRing.shared.isShown
+                    ) {
                         model.open(page)
                     }
                 }
@@ -196,7 +199,7 @@ private struct SettingsList: View {
 private struct SettingsPageButton: View {
     let page: SettingsPage
     let isChosen: Bool
-    /// The arrow keys are in the list.
+    /// The keyboard is in the list, and was used to move there.
     let hasRing: Bool
     let action: () -> Void
     @State private var isHovering = false

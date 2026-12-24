@@ -8,12 +8,18 @@ extension NSView {
         guard let content = window?.contentView, let above = content.superview,
             let hit = content.hitTest(above.convert(point, from: nil))
         else { return false }
-        return hit.isDescendant(of: self) || isDescendant(of: hit)
+        return isOnTop(hit)
+    }
+
+    /// - Parameter hit: What takes a click there. A name or a line inside a button never does, and is on top with it. A
+    ///   surface does, unless there is nothing of it.
+    func isOnTop(_ hit: NSView) -> Bool {
+        hit.isDescendant(of: self) || !(self is any CatchesUp) && isDescendant(of: hit)
     }
 }
 
 /// Says when the pointer comes to a view and when it leaves, for views that light up without SwiftUI.
-final class PointerWatch: NSResponder {
+final class PointerWatch: NSResponder, FeelsPointer {
     /// How long the pointer stays before something new appears for it, in seconds. Passing brings nothing.
     static let rest = 0.3
 
@@ -33,6 +39,7 @@ final class PointerWatch: NSResponder {
         view.addTrackingArea(
             NSTrackingArea(
                 rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .activeInActiveApp, .inVisibleRect], owner: self))
+        PointerLook.add(self)
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
@@ -45,6 +52,10 @@ final class PointerWatch: NSResponder {
             if !Task.isCancelled { self?.changed(true) }
         }
     }
+
+    var isLit: Bool { isOver }
+    var pointerView: NSView? { view }
+    func pointerIs(at point: CGPoint?) { isOver = point != nil }
 
     override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
     override func mouseMoved(with event: NSEvent) { isOver = view?.isOnTop(at: event.locationInWindow) ?? false }

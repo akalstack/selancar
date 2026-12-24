@@ -238,6 +238,8 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate {
         case .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel: shell.labels.hide()
         default: break
         }
+        KeyboardRing.shared.note(event)
+        if [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type) { stage.tabs.dropCursor() }
         guard event.type == .keyDown else { return super.sendEvent(event) }
         if let cancel = shell.cancelHold, event.characters == "\u{1B}" { return cancel() }
         if let setup, !event.modifierFlags.contains(.command) {

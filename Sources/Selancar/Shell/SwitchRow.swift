@@ -19,8 +19,6 @@ struct SwitchRow: View {
 
     @Environment(MotionSettings.self) private var motion
     @FocusState private var isFocused: Bool
-    /// The ring belongs to the keyboard. A click does not need it.
-    @State private var showsRing = false
     @State private var isHovering = false
 
     var body: some View {
@@ -45,7 +43,7 @@ struct SwitchRow: View {
         .background {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(isHovering && isAvailable ? Theme.hover.opacity(0.6) : .clear)
-                .strokeBorder(isFocused && showsRing ? Theme.accent : .clear, lineWidth: 2)
+                .strokeBorder(isFocused && KeyboardRing.shared.isShown ? Theme.accent : .clear, lineWidth: 2)
                 .padding(.horizontal, inset > 0 ? 5 : -7).padding(.vertical, inset > 0 ? 3 : -5)
         }
         .contentShape(Rectangle())
@@ -54,7 +52,6 @@ struct SwitchRow: View {
         .focusable(isAvailable)
         .focusEffectDisabled()
         .focused($isFocused)
-        .onChange(of: isFocused) { showsRing = NSApp.currentEvent?.type != .leftMouseDown }
         .onKeyPress(.space) {
             toggle()
             return .handled
@@ -95,20 +92,18 @@ private struct Pressable: ViewModifier {
     let reach: CGFloat
     let action: () -> Void
     @FocusState private var isFocused: Bool
-    @State private var showsRing = false
 
     func body(content: Content) -> some View {
         content
             .contentShape(Rectangle())
             .background {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(isFocused && showsRing ? Theme.accent : .clear, lineWidth: 2).padding(-reach)
+                    .strokeBorder(isFocused && KeyboardRing.shared.isShown ? Theme.accent : .clear, lineWidth: 2).padding(-reach)
             }
             .onTapGesture(perform: action)
             .focusable()
             .focusEffectDisabled()
             .focused($isFocused)
-            .onChange(of: isFocused) { showsRing = NSApp.currentEvent?.type != .leftMouseDown }
             .onKeyPress(keys: [.space, .return], phases: .down) { _ in
                 action()
                 return .handled

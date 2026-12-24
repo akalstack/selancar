@@ -66,6 +66,11 @@ final class TabListView: NSView {
         }
     }
     private var hadCursor = false
+    /// A click takes the ring away, also from a window that comes back because of it.
+    func dropCursor() {
+        hadCursor = false
+        store.showsCursor = false
+    }
 
     override func selectAll(_ sender: Any?) { store.selection.selectAll(in: store.outline) }
 

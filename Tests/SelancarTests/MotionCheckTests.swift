@@ -180,21 +180,6 @@ extension AppTests {
 
         // MARK: The light below the pointer
 
-        /// Everything that looks different now, as rectangles.
-        private func differences(from before: Film) throws -> [CGRect] {
-            let now = try #require(Film.now(of: window))
-            var groups: [CGRect] = []
-            for index in 0..<now.columns * now.rows
-            where Film.difference(now.pictures[0].squares[index], before.pictures[0].squares[index]) > 0.012 {
-                var square = CGRect(x: index % now.columns * 8, y: index / now.columns * 8, width: 8, height: 8)
-                while let near = groups.firstIndex(where: { $0.insetBy(dx: -9, dy: -9).intersects(square) }) {
-                    square = square.union(groups.remove(at: near))
-                }
-                groups.append(square)
-            }
-            return groups
-        }
-
         @Test func `what was lit when it went away comes back dark`() async throws {
             await pageAndChat()
             window.pretendsToBeActive = true

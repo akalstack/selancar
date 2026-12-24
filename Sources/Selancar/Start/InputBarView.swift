@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The one input: in the center of a new tab, below a chat, and in the side panel. The same view and the
 /// same text the whole way.
-final class InputBarView: SurfaceView {
+final class InputBarView: SurfaceView, ShapesPointer {
     let text = InputTextView.make()
     private let box: InputScrollView
     private let shell: ShellModel
@@ -45,6 +45,8 @@ final class InputBarView: SurfaceView {
         addSubview(box)
         addSubview(drop)
         drop.alphaValue = 0
+        // It only says something. What is below it takes the clicks and has the shape of the pointer.
+        drop.clickArea = { .zero }
         text.changed = { [unowned self] in
             isTyping = true
             model?.text = text.string
@@ -344,6 +346,10 @@ final class InputBarView: SurfaceView {
         trailing.move(
             to: CGRect(x: target.width - Self.trailingWidth, y: row.minY, width: Self.trailingWidth, height: row.height),
             with: moves ? spring : nil)
+        if textArea != textAreaBefore {
+            textAreaBefore = textArea
+            window?.invalidateCursorRects(for: self)
+        }
     }
 
     // MARK: Something is held over the chat
@@ -361,9 +367,14 @@ final class InputBarView: SurfaceView {
     var aimedAt: String? { drop.alphaValue == 0 ? nil : dropModel.drop?.title }
 
     override func mouseDown(with event: NSEvent) { window?.makeFirstResponder(text) }
-    override func resetCursorRects() {
-        addCursorRect(CGRect(x: 0, y: 0, width: bounds.width, height: box.frame.maxY), cursor: .iBeam)
+    /// The text and the empty room beside it. What lies above it and beside it has the arrow.
+    private var textArea: CGRect {
+        let top = cardsHeight
+        return CGRect(x: 0, y: top, width: hasAI ? bounds.width : trailing.frame.minX, height: max(0, box.frame.maxY - top))
     }
+    private var textAreaBefore = CGRect.zero
+    var pointerShape: (area: CGRect, cursor: NSCursor)? { (textArea, .iBeam) }
+    override func resetCursorRects() { addPointerShape() }
 }
 
 /// What letting go does, in the place of the text.
