@@ -1,0 +1,14 @@
+{
+  // selancar.akalstack.com: the files of this folder as static assets on Cloudflare Workers, without a Worker script.
+  // How to deploy is in README.md. What must not be served is in .assetsignore, and the headers are in _headers.
+  "name": "selancar",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": ".",
+    "not_found_handling": "404-page"
+  },
+  // Cloudflare makes the DNS record and the HTTPS certificate for this.
+  "routes": [{ "pattern": "selancar.akalstack.com", "custom_domain": true }]
+}

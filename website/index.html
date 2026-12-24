@@ -9,6 +9,17 @@
   <meta name="theme-color" content="#040609" media="(prefers-color-scheme: dark)">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'">
   <meta name="referrer" content="no-referrer">
+  <link rel="canonical" href="https://selancar.akalstack.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Selancar">
+  <meta property="og:title" content="Selancar, an open source browser for Mac">
+  <meta property="og:description" content="A calm, open source browser for Mac, with AI that you can turn off completely.">
+  <meta property="og:url" content="https://selancar.akalstack.com/">
+  <meta property="og:image" content="https://selancar.akalstack.com/images/window-light.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="768">
+  <meta property="og:image:alt" content="The window of Selancar, with tabs in a sidebar on the left and a page about waves.">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -26,7 +37,7 @@
       <p class="lead">Selancar keeps your tabs in order and stays out of the way. It is open source, and made by akalstack.</p>
       <div class="get">
         <button class="button" type="button" aria-disabled="true" aria-describedby="when">Download for Mac: not out yet</button>
-        <p id="when">There is no date yet. It will need macOS 14 or later.</p>
+        <p id="when">There is no date yet. It will need a Mac with Apple silicon and macOS 14 or later.</p>
       </div>
       <figure class="shot">
         <picture>
@@ -52,7 +63,7 @@
     <section class="wide pair">
       <div>
         <h2>AI with an off switch</h2>
-        <p>Ask about a page, or let AI click through a site while you watch. It asks before it buys, sends or deletes something.</p>
+        <p>Ask about a page, or let AI click through a site while you watch. It asks before it buys, sends or deletes something, unless you give it full access for one task.</p>
         <p>Use the AI you already have, such as Claude Code, Codex or OpenCode, or a model that runs on your own Mac.</p>
         <p>Don't want any of it? Choose <strong>No AI</strong>, and every AI button disappears.</p>
       </div>
@@ -83,10 +94,10 @@
         <h2>What you do stays on your Mac</h2>
       </div>
       <dl class="facts">
-        <div><dt>No tracking</dt><dd>Selancar does not count what you do, and has no account to sign in to.</dd></div>
+        <div><dt>No tracking</dt><dd>Selancar does not report what you do, and has no account to sign in to.</dd></div>
         <div><dt>Your history is a file on your Mac</dt><dd>Bookmarks, tabs and chats too. Deleted history is overwritten.</dd></div>
         <div><dt>AI only sees what you give it</dt><dd>If you use an online AI, your question and the pages it works with go to that company. A model on your Mac keeps them there.</dd></div>
-        <div><dt>You can check all of this</dt><dd>The source code is under the GPL-3.0 license. The <a href="privacy.html">privacy page</a> lists every connection it makes.</dd></div>
+        <div><dt>You can check all of this</dt><dd>The source code is under the GPL-3.0 license. The <a href="privacy.html">privacy page</a> says what Selancar connects to.</dd></div>
       </dl>
     </section>
 
@@ -96,11 +107,13 @@
         <p>Selancar is early. Please don't use it for banking or as your only browser.</p>
       </div>
       <ul class="not-yet">
-        <li><strong>Its own engine</strong><span>Today it shows pages with the WebKit engine of macOS. It will move to its own build of Chromium.</span></li>
-        <li><strong>Passwords</strong><span>It cannot save or fill in passwords yet, or import them.</span></li>
-        <li><strong>Extensions</strong><span>Chrome extensions need the new engine first.</span></li>
+        <li><strong>Its own engine</strong><span>Selancar normally shows pages with WebKit, the engine of macOS. A test version with our own build of Chromium runs, but is not ready to replace it.</span></li>
+        <li><strong>Passwords</strong><span>Only the test version with Chromium can save, fill in and import them. Apple Passwords does not work until Apple allows it, and Bitwarden has not been tried with a real account.</span></li>
+        <li><strong>Extensions</strong><span>Chrome extensions only work in the test version with Chromium.</span></li>
         <li><strong>Notifications</strong><span>Sites cannot send them yet.</span></li>
-        <li><strong>Protected video</strong><span>Some streaming services may not play in Selancar once it uses its own engine.</span></li>
+        <li><strong>Protected video</strong><span>Spotify and Apple TV have played in Selancar. Other services, such as Netflix, have not been tried and may not play.</span></li>
+        <li><strong>Other search engines</strong><span>Searches always go to DuckDuckGo. You cannot choose another one yet.</span></li>
+        <li><strong>Other languages</strong><span>Selancar only speaks English. Indonesian is planned.</span></li>
         <li><strong>Intel Macs</strong><span>Selancar is for Macs with Apple silicon. Intel may follow.</span></li>
         <li><strong>Windows and Linux</strong><span>Only Mac for now.</span></li>
       </ul>

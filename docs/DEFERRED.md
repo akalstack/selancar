@@ -78,7 +78,7 @@ What was built and tried is in [the findings](stage-3-findings.md), and the step
 - [ ] Sign and notarize with the real certificate. The owner has the Apple Developer account, the certificate and a key for notarization (2026-12-23). The release script is ready, and was only practiced without them. This no longer waits for the owner. Publishing still does
 - [ ] Keep a second copy of the real key for updates in another safe place, such as a password manager. The key was made on 2026-12-24 and lies on the owner's Mac, outside the repository
 - [x] An address and a host for the feed, the downloads and the website. Decided on 2026-12-24: Cloudflare, with `selancar.akalstack.com` for the website and `selancar-downloads.akalstack.com` for the feed and the files. The store for files is there and empty
-- [ ] Approve the website and the public download. The site is done in `website/`, and its download button says that it is not out yet
+- [ ] Approve the public download. The website is online since 2026-12-24 at https://selancar.akalstack.com, and its download button says that it is not out yet
 - [ ] Take the website's pictures again on a Retina screen, with `scripts/site-pictures.sh`
 - [ ] A lawyer for the contributor agreement and the privacy page. Drafts of both are there, marked as drafts. They need akalstack's legal name, a contact and the host
 - [ ] Trademark check for the name

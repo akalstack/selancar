@@ -163,3 +163,9 @@ footer a { color: inherit; padding-block: 10px; }
   .button { width: 100%; }
   footer p { width: 100%; }
 }
+
+/* The smallest phones have no room for the name and both links in one line. */
+@media (max-width: 360px) {
+  .top { flex-wrap: wrap; gap: 0 24px; padding-block: 12px; }
+  .name { width: 100%; }
+}
