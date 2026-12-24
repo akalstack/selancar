@@ -704,7 +704,7 @@ private struct SkillPlaceMenu: View {
                 } else if case .all = place {
                     ForEach(skill.services) { service in
                         // Only what they are. AI opens them when it needs them.
-                        Label(service.name, systemImage: isOpen(service) ? "checkmark" : "globe")
+                        Label(service.name, sign: isOpen(service) ? "checkmark" : "globe")
                     }
                 } else {
                     ForEach(shell.tabs(for: skill).prefix(12)) { tab in
