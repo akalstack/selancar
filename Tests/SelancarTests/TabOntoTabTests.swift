@@ -1,0 +1,125 @@
+import AppKit
+import SelancarCore
+import Testing
+
+@testable import Selancar
+
+/// A tab dropped on another tab in the list, with the mouse in the real window.
+extension AppTests {
+    @Suite struct TabOntoTabTests {
+        private let shell: ShellModel
+        private let window: BrowserWindow
+        private var store: BrowserStore { shell.store }
+        private var stage: StageView { window.stage }
+
+        init() { (shell, window) = testWindow() }
+
+        private func open(_ count: Int) async -> [TabID] {
+            let ids = (0..<count).map { store.open(URL(string: "https://site\($0).example/")!, from: .keyboard) }
+            store.select(ids[0], from: .keyboard)
+            await window.rest()
+            return ids
+        }
+
+        /// In the stage, from its top left. The list must be scrolled to its start.
+        private func point(_ id: TabID, _ part: CGFloat = 0.5) throws -> CGPoint {
+            let frame = try #require(TabArea.arrangement(for: shell).frames(store.outline).tabs[id])
+            let list = stage.tabs.frame.origin, isVertical = shell.look.tabs == .vertical
+            return CGPoint(
+                x: list.x + frame.minX + frame.width * (isVertical ? 0.4 : part),
+                y: list.y + frame.minY + frame.height * (isVertical ? part : 0.5))
+        }
+
+        private func mouse(_ type: NSEvent.EventType, _ point: CGPoint) throws {
+            let event = try #require(
+                NSEvent.mouseEvent(
+                    with: type, location: stage.convert(point, to: nil), modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                    eventNumber: 0, clickCount: 1, pressure: 1))
+            window.sendEvent(event)
+        }
+
+        /// Takes a tab to a place in small steps, as a hand that aims.
+        private func carry(_ id: TabID, to end: CGPoint) async throws {
+            let start = try point(id)
+            try mouse(.leftMouseDown, start)
+            let steps = max(4, Int(hypot(end.x - start.x, end.y - start.y) / 3))
+            for step in 1...steps {
+                let part = CGFloat(step) / CGFloat(steps)
+                let place = CGPoint(x: start.x + (end.x - start.x) * part, y: start.y + (end.y - start.y) * part)
+                try mouse(.leftMouseDragged, place)
+                try await Task.sleep(for: .milliseconds(24))
+            }
+        }
+
+        private func untilLit() async throws {
+            WorkCount.start()
+            defer { WorkCount.stop() }
+            try await until("the row to light up") { (WorkCount.take().views["JoiningIcons"] ?? 0) > 0 }
+        }
+
+        @Test(arguments: [TabLayout.vertical, .horizontal])
+        func `a tab let go on another opens beside it, and Undo brings the old order back`(layout: TabLayout) async throws {
+            shell.look.set(layout)
+            let ids = await open(4), order = store.tabs
+            let place = try point(ids[2])
+            try await carry(ids[1], to: place)
+            try await untilLit()
+            #expect(store.tabs.split(of: ids[2]) == nil && store.tabs.isArranged(like: order), "not before letting go")
+            try mouse(.leftMouseUp, place)
+            await window.rest()
+            #expect(store.tabs.split(of: ids[1])?.panes == [ids[2], ids[1]])
+            #expect(store.tabs.activeID == ids[1] && stage.pages.split?.panes.count == 2)
+            let undo = try #require(shell.notice?.action)
+            #expect(undo.title == "Undo")
+            undo.run()
+            #expect(store.tabs.split(of: ids[1]) == nil && store.tabs.tabs.map(\.id) == ids)
+        }
+
+        @Test func `Escape over the target leaves everything as it was`() async throws {
+            let ids = await open(4)
+            let place = try point(ids[2])
+            try await carry(ids[1], to: place)
+            try await untilLit()
+            shell.cancelHold?()
+            try mouse(.leftMouseUp, place)
+            await window.rest()
+            #expect(store.tabs.tabs.map(\.id) == ids && store.tabs.split(of: ids[2]) == nil)
+            #expect(store.tabs.activeID == ids[0] && shell.notice == nil)
+        }
+
+        @Test func `a full split view says why it takes no more`() async throws {
+            let ids = await open(6)
+            shell.openSideBySide(Array(ids[1...4]), from: .keyboard)
+            await window.rest()
+            let place = try point(ids[1])
+            try await carry(ids[5], to: place)
+            try await until("the reason") { shell.labels.isShown && shell.labels.label.text == ShellModel.tooMany }
+            try mouse(.leftMouseUp, place)
+            await window.rest()
+            #expect(store.tabs.split(of: ids[1])?.panes.count == 4 && !shell.labels.isShown)
+        }
+
+        @Test func `a page pressed for a moment leaves the item it shares, a quick hand takes both`() async throws {
+            let ids = await open(4)
+            shell.openSideBySide([ids[0], ids[1]], from: .keyboard)
+            await window.rest()
+            let start = try point(ids[1]), end = CGPoint(x: start.x, y: start.y + 90)
+            try mouse(.leftMouseDown, start)
+            // Longer than the hand has to be still. Nothing on screen says when that is over.
+            try await Task.sleep(for: .seconds(TabAim.pause * 2))
+            try mouse(.leftMouseDragged, end)
+            #expect(store.tabs.split(of: ids[1]) == nil)
+            shell.cancelHold?()
+            try mouse(.leftMouseUp, end)
+            await window.rest()
+            #expect(store.tabs.split(of: ids[1]) != nil, "Escape puts it back")
+
+            try mouse(.leftMouseDown, start)
+            try mouse(.leftMouseDragged, end)
+            try mouse(.leftMouseUp, end)
+            await window.rest()
+            #expect(store.tabs.split(of: ids[1])?.panes == [ids[0], ids[1]])
+        }
+    }
+}

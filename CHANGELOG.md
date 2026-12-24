@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Drop a tab on another tab** to see both side by side. Hold it still over the middle of a tab until that one lights up, then let go. Undo puts both back. Press a page of a shared item for a moment to drag only that page out
 - A question asked right after you choose a connector, another AI or what AI may do now always goes with that choice. Before, the question could be faster
 - Import from Chrome no longer takes over a password that cannot be opened. By chance it could become an empty or a wrong one
 

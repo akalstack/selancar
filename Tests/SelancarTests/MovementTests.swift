@@ -98,6 +98,37 @@ extension AppTests {
             expect("resizing", sum, views: 0)
         }
 
+        /// An empty tab cannot lie side by side with anything, so it goes through the list without any aiming. A page must
+        /// cost no more than that.
+        @Test func `a page goes through a hundred tabs as easily as before`() async throws {
+            let ids = await open(100)
+            let empty = store.openNewTab(from: .keyboard)
+            store.arrange { $0.move(empty, to: TabSlot(.list, 0)) }
+            store.select(ids[0], from: .keyboard)
+            await rest()
+            let stage = try #require(shell.stage as? StageView)
+            func through(_ id: TabID) async throws -> WorkCount.Sum {
+                let row = try #require(TabArea.arrangement(for: shell).frames(store.outline).tabs[id])
+                let start = CGPoint(x: stage.tabs.frame.minX + 60, y: stage.tabs.frame.minY + row.midY)
+                func mouse(_ type: NSEvent.EventType, _ way: CGFloat) {
+                    let point = stage.convert(CGPoint(x: start.x, y: start.y + way), to: nil)
+                    NSEvent.mouseEvent(
+                        with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+                    ).map(window.sendEvent)
+                }
+                mouse(.leftMouseDown, 0)
+                let sum = await work { for step in 1...100 { mouse(.leftMouseDragged, CGFloat(step) * 4) } }
+                shell.cancelHold?()
+                mouse(.leftMouseUp, 400)
+                await rest()
+                return sum
+            }
+            let before = try await through(empty), now = try await through(ids[0])
+            #expect(now.views["JoiningIcons"] == nil, "nothing lights up on the way")
+            #expect(now.allViews <= before.allViews * 11 / 10 + 10, "\(now.views), an empty tab \(before.views)")
+        }
+
         @Test func `something dragged over the chat builds nothing on its way`() async throws {
             _ = await open(1)
             shell.toggleAssistant(from: .pointer)

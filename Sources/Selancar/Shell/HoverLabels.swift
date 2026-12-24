@@ -53,6 +53,13 @@ final class HoverLabels {
         (self.label, self.anchor, self.isBeside, self.isNext, isShown) = (label, anchor, isBeside, isNext, true)
     }
 
+    /// Without waiting: it answers something the person is doing.
+    func showNow(_ owner: AnyHashable, _ label: Label, at anchor: CGRect) {
+        waiting?.cancel()
+        self.owner = owner
+        show(owner, label, false, isNext: false) { anchor }
+    }
+
     /// The button says something else now, such as Stop instead of Reload.
     func change(_ owner: AnyHashable, _ label: Label) {
         if self.owner == owner, isShown, self.label != label { self.label = label }

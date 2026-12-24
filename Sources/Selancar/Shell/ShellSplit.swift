@@ -3,6 +3,7 @@ import SelancarCore
 
 /// Pages side by side: what the lines, the handles and the shortcuts do.
 extension ShellModel {
+    static let tooMany = "Up to four pages fit side by side"
     static func tooNarrow(_ count: Int) -> String { "The window is too small for \(count) pages side by side" }
 
     /// The pages next to each other right now. Nil for one page alone, also when the others do not fit.
@@ -73,6 +74,48 @@ extension ShellModel {
     }
 
     func takeOut(_ id: TabID, from origin: ActionOrigin) { store.arrange(from: origin) { $0.takeOut(id) } }
+
+    // MARK: A tab onto a tab
+
+    /// Why these cannot lie side by side with a page of the list. Nil when they can.
+    func refusal(of ids: [TabID], besideAllOf pages: [TabID]) -> String? {
+        guard let last = lastPage(of: pages), let layout = store.tabs.splitting(ids, .right, of: last) else {
+            return Self.tooMany
+        }
+        guard let stage, !layout.fits(in: stage.pageArea.size) else { return nil }
+        return Self.tooNarrow(layout.panes.count)
+    }
+
+    private func lastPage(of pages: [TabID]) -> TabID? {
+        store.tabs.split(of: pages.first)?.columns.last?.panes.first ?? pages.first
+    }
+
+    /// Tabs were let go on another item of the list: they open at its right.
+    /// - Parameter before: The list before they were taken. The way there changes nothing.
+    func drop(_ ids: [TabID], onto pages: [TabID], before: TabList) {
+        guard let last = lastPage(of: pages) else { return }
+        var isDone = false
+        store.arrange {
+            $0.arrange(like: before)
+            isDone = $0.split(ids, .right, of: last)
+        }
+        guard isDone else { return }
+        let after = store.tabs, count = after.split(of: last)?.panes.count ?? 0
+        showSplit(activating: store.tabs.activeID.flatMap { ids.contains($0) ? $0 : nil } ?? ids[0])
+        notify(
+            Notice(
+                text: "\(count) pages side by side",
+                action: (
+                    "Undo",
+                    { [weak self] in
+                        self?.store.arrange { tabs in
+                            // Once the person has moved things, only these leave again.
+                            if tabs.isArranged(like: after) { return tabs.goBack(to: before) }
+                            for id in ids.reversed() { tabs.takeOut(id) }
+                        }
+                    }
+                )))
+    }
 
     /// A link opened with Option.
     func openBeside(_ id: TabID, _ page: TabID) {

@@ -43,6 +43,8 @@ struct TabStrip: View {
         /// Pressing one of several selected tabs keeps the selection until it is clear that nothing is dragged.
         var selectsOnRelease: TabID?
         var foldsOnRelease = false
+        /// Pressed for a moment, a page leaves the item it shares with others.
+        var leavesItem = false
 
         var group: TabGroup.ID? { if case .group(let id) = row { id } else { nil } }
         var isInList: Bool { isDragging && !isAway }
@@ -53,6 +55,9 @@ struct TabStrip: View {
     private static let dragThreshold: CGFloat = 3
     /// The list before something was dragged. Escape goes back to it.
     @State private var before: TabList?
+    /// The row that takes what is held, and what the hand did last.
+    @State private var target: DropTarget?
+    @State private var aim = AimKeeper()
 
     private var outline: TabOutline {
         store.tabs.outline(isEarlierOpen: store.isEarlierOpen, foldedForDrag: held?.isDragging == true ? held?.group : nil)
@@ -61,13 +66,16 @@ struct TabStrip: View {
     var body: some View {
         let _ = WorkCount.built("TabStrip")
         let outline = outline
-        let frames = arrangement.frames(outline)
+        let (frames, joining) = framesNow(outline)
         let earlier = earlierTabs(outline)
         ZStack(alignment: .topLeading) {
             groupFields(outline, frames)
             AIItem(.chat, "tab.group", shell.ai) { SharedChatGroups(shell: shell, frames: frames) }
             highlight(outline, frames)
             ForEach(outline.allUnits.filter { needsField($0) && isBuilt($0, frames) }) { unit in field(unit, frames) }
+            if let target, let frame = frames.rows[.unit(target.unit.id)] {
+                JoiningIcons(shell: shell, tabs: target.held, places: joining, row: frame)
+            }
             ForEach(store.tabs.tabs.filter { isBuilt($0.id, frames) }) { tab in
                 if let model = store.models[tab.id], let row = outline.row(of: tab.id), let unit = frames.rows[row],
                     let frame = frames.tabs[tab.id]
@@ -122,6 +130,13 @@ struct TabStrip: View {
         }
     }
 
+    /// The item that is the target already looks as it will after letting go.
+    private func framesNow(_ outline: TabOutline) -> (TabFrames, joining: [CGRect]) {
+        var frames = arrangement.frames(outline)
+        let joining = target.map { frames.makeRoom(for: $0.held.count, in: $0.unit) } ?? []
+        return (frames, joining)
+    }
+
     private func isBuilt(_ id: TabID, _ frames: TabFrames) -> Bool {
         id == store.activeID || held?.tabs.contains(id) == true || frames.tabs[id]?.intersects(visible) ?? false
     }
@@ -153,14 +168,14 @@ struct TabStrip: View {
         let step = CGFloat(min(depth, 2)) * 5
         return Spot(
             pointer: CGPoint(x: held.pointer.x + inside.x, y: held.pointer.y + inside.y),
-            grip: CGPoint(x: grip.x + step * 0.6, y: grip.y + step), depth: depth)
+            grip: CGPoint(x: grip.x + step * 0.6 + (target?.lean.x ?? 0), y: grip.y + step + (target?.lean.y ?? 0)), depth: depth)
     }
 
     private func isLifted(_ id: TabID) -> Bool { held?.isInList == true && held?.group == nil && held?.tabs.contains(id) == true }
 
     private func scale(of id: TabID) -> CGFloat {
         guard motion.effects != .reduced, let held, held.group == nil, held.unit.contains(id) else { return 1 }
-        return held.isInList ? 1.03 : held.isDragging ? 1 : 0.97
+        return target != nil ? 0.9 : held.isInList ? 1.03 : held.isDragging ? 1 : 0.97
     }
 
     // MARK: Fields
@@ -335,6 +350,14 @@ struct TabStrip: View {
             store.selection.clear()
             // Clicking pages side by side goes to the one that is clicked.
             store.select(id, from: .pointer)
+            guard unit.count > 1 else { return }
+            // Held still first, only this page comes along.
+            aim.wait {
+                guard held?.isDragging == false, held?.tabs == unit else { return }
+                held?.unit = [id]
+                held?.tabs = [id]
+                held?.leavesItem = true
+            }
         }
     }
 
@@ -380,7 +403,9 @@ struct TabStrip: View {
             guard hypot(location.x - next.start.x, location.y - next.start.y) > Self.dragThreshold else { return }
             // Take hold where it is on screen, which may be halfway through settling.
             let corner = lead.flatMap(positions.current) ?? frame.origin
-            next.grip = CGPoint(x: (location.x - corner.x) / frame.width, y: (location.y - corner.y) / frame.height)
+            let size = next.leavesItem ? lead.flatMap { arrangement.frames(outline).tabs[$0]?.size } ?? frame.size : frame.size
+            next.grip = CGPoint(x: (location.x - corner.x) / size.width, y: (location.y - corner.y) / size.height)
+            aim.reset()
             next.isDragging = true
             if let group = next.group { store.markFolding(group) }
             before = store.tabs
@@ -388,6 +413,11 @@ struct TabStrip: View {
             shell.cancelHold = { cancel(startedAt: start) }
             // The highlight may still be on its way here. It fades where it is and the card takes over.
             withAnimation(.easeOut(duration: 0.08)) { cardOwner = lead }
+            if next.leavesItem, let lead {
+                next.row = .unit(lead)
+                held = next
+                store.arrange { $0.takeOut(lead) }
+            }
         }
 
         if next.group == nil, let stage = shell.stage as? StageView {
@@ -396,6 +426,7 @@ struct TabStrip: View {
             if isAway != next.isAway {
                 next.isAway = isAway
                 if isAway {
+                    dropAim()
                     withAnimation(motion.move(.drop)) {
                         held = next
                         if let before { store.arrange { $0.arrange(like: before) } }
@@ -415,7 +446,8 @@ struct TabStrip: View {
         }
 
         let grip = next.offset(in: frame.size)
-        let bounds = arrangement.dragBounds(contentSize: arrangement.frames(outline).size)
+        let outline = outline, frames = arrangement.frames(outline)
+        let bounds = arrangement.dragBounds(contentSize: frames.size)
         let corner = CGPoint(
             x: Drag.rubberBand(location.x + grip.x, in: bounds.minX...max(bounds.minX, bounds.maxX - frame.width)),
             y: Drag.rubberBand(location.y + grip.y, in: bounds.minY...max(bounds.minY, bounds.maxY - frame.height))
@@ -427,7 +459,8 @@ struct TabStrip: View {
         exact.tracksVelocity = true
         withTransaction(exact) { held = next }
 
-        makeRoom(for: next, at: CGRect(origin: corner, size: frame.size))
+        aim.card = CGRect(origin: corner, size: frame.size)
+        take(aim(of: next, at: location, outline, frames), of: next, at: location, outline, frames)
         scrollAtEnds(location, frame: frame)
     }
 
@@ -444,7 +477,15 @@ struct TabStrip: View {
                 let speed = scrollSpeed(at: point), now = CACurrentMediaTime()
                 let moved = scroller.move(by: speed * min(now - last, 0.05), isVertical: shell.look.tabs == .vertical)
                 last = now
-                guard speed != 0, moved != 0 else { return }
+                guard speed != 0, moved != 0 else {
+                    // At the end the list stands still, and what is under the hand can become a target.
+                    if aim.isScrolling {
+                        aim.isScrolling = false
+                        follow(point, frame: frame)
+                    }
+                    return
+                }
+                aim.isScrolling = true
                 // The hand is where it was, and the list moved below it.
                 if shell.look.tabs == .vertical { point.y += moved } else { point.x += moved }
                 follow(point, frame: frame)
@@ -457,6 +498,54 @@ struct TabStrip: View {
         return shell.look.tabs == .vertical
             ? Drag.scrollSpeed(at: location.y + scroller.slide - sight.minY, length: sight.height)
             : Drag.scrollSpeed(at: location.x - sight.minX, length: sight.width)
+    }
+
+    // MARK: Onto another tab
+
+    private func aim(of held: Held, at location: CGPoint, _ outline: TabOutline, _ frames: TabFrames) -> TabAim {
+        let speed = aim.speed(to: location)
+        guard held.group == nil, !aim.isScrolling, held.tabs.allSatisfy(shell.isPage) else { return .order }
+        return TabAim.find(
+            at: location, speed: speed, held: held.tabs, in: outline, frames, isVertical: shell.look.tabs == .vertical,
+            current: aim.current, takes: { $0.tabs.allSatisfy(shell.isPage) })
+    }
+
+    private func take(
+        _ next: TabAim, of held: Held, at location: CGPoint, _ outline: TabOutline, _ frames: TabFrames
+    ) {
+        let isNew = next != aim.current
+        if isNew { dropAim() }
+        aim.current = next
+        if next == .order { return makeRoom(for: held, at: aim.card) }
+        guard aim.isStill(at: location, isNew: isNew) else { return }
+        aim.wait {
+            guard let held = self.held, held.isInList, aim.current == next else { return }
+            guard case .onto(let row) = next else { return makeRoom(for: held, at: aim.card) }
+            if target == nil { light(row, for: held, at: location, outline, frames) }
+        }
+    }
+
+    /// The row becomes the target, or a few words at the pointer say why it cannot.
+    private func light(_ row: TabOutline.RowID, for held: Held, at location: CGPoint, _ outline: TabOutline, _ frames: TabFrames)
+    {
+        guard let unit = outline.units.first(where: { .unit($0.id) == row }), let frame = frames.rows[row] else { return }
+        if let reason = shell.refusal(of: held.tabs, besideAllOf: unit.tabs) {
+            let point = CGRect(origin: place.inWindow(location), size: .zero).insetBy(dx: 0, dy: -16)
+            return shell.labels.showNow(AimKeeper.label, HoverLabels.Label(text: reason), at: point)
+        }
+        // The held one steps aside to where it came from, so the icons below it can be seen.
+        let own = held.tabs.first.flatMap { outline.row(of: $0) }.flatMap { frames.rows[$0] } ?? frame
+        let lean =
+            shell.look.tabs == .vertical
+            ? CGPoint(x: 0, y: frame.height * (own.midY < frame.midY ? -0.7 : 0.7))
+            : CGPoint(x: frame.width * (own.midX < frame.midX ? -0.7 : 0.7), y: 0)
+        withAnimation(motion.move(.pressUp)) { target = DropTarget(unit: unit, held: held.tabs, lean: lean) }
+    }
+
+    private func dropAim() {
+        aim.stop()
+        shell.labels.leave(AimKeeper.label)
+        if target != nil { withAnimation(motion.move(.pressUp)) { target = nil } }
     }
 
     /// The others close up and open a gap where it would land.
@@ -482,6 +571,9 @@ struct TabStrip: View {
     private func release() {
         guard let held else { return }
         shell.cancelHold = nil
+        let target = target
+        dropAim()
+        aim.reset()
         if held.isDragging, let group = held.group { store.markFolding(group) }
         defer {
             before = nil
@@ -493,6 +585,13 @@ struct TabStrip: View {
             return
         }
         if held.isDragging {
+            if let target, let before {
+                cardOwner = nil
+                withAnimation(motion.move(.drop)) { self.held = nil }
+                return shell.drop(held.tabs, onto: target.unit.tabs, before: before)
+            }
+            // The order may still have waited for the hand.
+            makeRoom(for: held, at: aim.card)
             // The spring starts with the speed the tab has now.
             withAnimation(motion.move(.drop)) { self.held = nil }
             store.arrange { $0.removeEmptyGroups() }
@@ -511,6 +610,8 @@ struct TabStrip: View {
         guard let held else { return }
         cancelledAt = start
         shell.cancelHold = nil
+        dropAim()
+        aim.reset()
         if held.isAway { shell.stage?.letGo(drops: false) }
         withAnimation(motion.move(.drop)) { self.held = nil }
         if let before { store.arrange { $0.arrange(like: before) } }
@@ -518,6 +619,94 @@ struct TabStrip: View {
         // Pressing the tab went to it.
         if let id = held.cameFrom, id != store.activeID { store.select(id, from: .keyboard) }
         shell.stage?.settlePeek()
+    }
+}
+
+/// The item that what is held will share.
+private struct DropTarget: Equatable {
+    var unit: TabOutline.Unit
+    var held: [TabID]
+    /// How far what is held steps aside.
+    var lean: CGPoint
+}
+
+/// What the hand did last over the list. Nothing is drawn when it changes.
+@MainActor
+private final class AimKeeper {
+    static let label = "tab.aim"
+    var current: TabAim?
+    /// Where the held card is.
+    var card: CGRect = .zero
+    /// The list moves below the hand.
+    var isScrolling = false
+    private var last: (point: CGPoint, time: Double)?
+    private var stillAt: CGPoint?
+    private var waiting: Task<Void, Never>?
+
+    func speed(to point: CGPoint) -> CGFloat {
+        let now = CACurrentMediaTime()
+        defer { last = (point, now) }
+        guard let last else { return .infinity }
+        return hypot(point.x - last.point.x, point.y - last.point.y) / max(now - last.time, 0.001)
+    }
+
+    /// Whether the hand has to be waited for anew: it moved on, or is about to do something else.
+    func isStill(at point: CGPoint, isNew: Bool) -> Bool {
+        if !isNew, let stillAt, hypot(point.x - stillAt.x, point.y - stillAt.y) <= TabAim.tremble { return false }
+        stillAt = point
+        return true
+    }
+
+    func wait(_ body: @escaping () -> Void) {
+        waiting?.cancel()
+        waiting = Task {
+            try? await Task.sleep(for: .seconds(TabAim.pause))
+            if !Task.isCancelled { body() }
+        }
+    }
+
+    func stop() {
+        waiting?.cancel()
+        waiting = nil
+    }
+
+    func reset() {
+        stop()
+        (current, last, stillAt, isScrolling) = (nil, nil, nil, false)
+    }
+}
+
+/// The target of a tab that is held over it: lit softly, with the icons of what will come.
+private struct JoiningIcons: View {
+    let shell: ShellModel
+    let tabs: [TabID]
+    let places: [CGRect]
+    let row: CGRect
+
+    var body: some View {
+        let _ = WorkCount.built("JoiningIcons")
+        ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous).fill(Theme.selected)
+                .strokeBorder(Theme.accent.opacity(Theme.presence(0.45)), lineWidth: 1)
+                .frame(width: row.width, height: row.height)
+                .offset(x: row.minX, y: row.minY)
+            ForEach(Array(zip(tabs, places)), id: \.0) { id, place in
+                icon(of: id).frame(width: 20, height: 20)
+                    // Where the tab itself will have it.
+                    .offset(x: place.minX + (place.width > 72 ? 7 : max(0, (place.width - 20) / 2)), y: place.midY - 10)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .transition(.opacity)
+    }
+
+    @ViewBuilder private func icon(of id: TabID) -> some View {
+        if let icon = shell.store.icon(of: id) {
+            LoadingGlyph(icon: icon, isLoading: false, progress: 0)
+        } else {
+            SiteTile(name: shell.store.tabs[id]?.displayTitle ?? "", size: 16)
+        }
     }
 }
 

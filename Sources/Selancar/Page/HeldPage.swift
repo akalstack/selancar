@@ -161,13 +161,13 @@ final class PageHolder {
             guard !ids.isEmpty, !ids.contains(target) else { return nil }
             held = ids
             layout = store.tabs.splitting(ids, edge, of: target)
-            if layout == nil { say("Up to four pages fit side by side") }
+            if layout == nil { say(ShellModel.tooMany) }
         case (.link, .beside(let target, let edge)):
             held = [Self.linkTab]
             var next = store.tabs.split(of: target) ?? SplitLayout([target])
             let fits = next.insert(Self.linkTab, edge, of: target)
             layout = fits ? next : nil
-            if !fits { say("Up to four pages fit side by side") }
+            if !fits { say(ShellModel.tooMany) }
         case (.pane(let id), .beside(let target, let edge)):
             held = [id]
             guard target != id, var next = store.tabs.split(of: id) else { return nil }
