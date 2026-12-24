@@ -21,6 +21,21 @@ final class VeilView: NSView {
     override var wantsUpdateLayer: Bool { true }
     override func updateLayer() { layer?.backgroundColor = Theme.veil.cg(in: self) }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    /// From where it is right now. Two fades on top of each other would make it as dark as it gets for a moment, when the
+    /// commands are closed as soon as they opened: Core Animation adds them one after the other and never goes below zero.
+    func cover(_ isOn: Bool) {
+        let next = isOn ? Self.strength : 0
+        guard alphaValue != next, let layer else { return }
+        let change = CABasicAnimation(keyPath: "opacity")
+        change.fromValue = layer.presentation()?.opacity ?? layer.opacity
+        change.duration = MotionToken.fade
+        change.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        change.fillMode = .backwards
+        change.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+        alphaValue = next
+        layer.add(change, forKey: "cover")
+    }
 }
 
 /// What was typed in the command window or a new tab goes to the address bar. A finished picture of the box does, moved by

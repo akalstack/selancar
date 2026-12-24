@@ -127,7 +127,11 @@ final class ShellModel {
         if next != sides { sides = next }
     }
     /// The hidden sidebar lies over the page right now.
-    private(set) var isPeeking = false
+    private(set) var isPeeking = false {
+        didSet { if isPeeking, !sidebarFloats { sidebarFloats = true } }
+    }
+    /// It looks like something over the page. On its way out it keeps the look it had, so nothing changes on the way.
+    private(set) var sidebarFloats = false
     /// Tabs on top keep it while they are closed one after the other.
     var keptTabWidth: CGFloat?
     var notice: Notice?
@@ -260,7 +264,10 @@ final class ShellModel {
             let next = Sides(look)
             guard next != sides else { return }
             sides = next
-            if isSidebarOpen { isPeeking = false }
+            if isSidebarOpen {
+                isPeeking = false
+                if sidebarFloats { sidebarFloats = false }
+            }
             stage?.arrange(nil)
         }
         look.didChangeFrame.listen(self) { [unowned self] in

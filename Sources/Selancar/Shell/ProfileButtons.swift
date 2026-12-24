@@ -13,7 +13,8 @@ extension ShellModel {
 
     /// The letters at the left of the toolbar, where no sidebar shows them. With more than three only the one in view.
     var toolbarProfiles: [Profile] {
-        guard look.tabs == .horizontal || !isSidebarOpen else { return [] }
+        // Asked first: with one profile, nothing has to be built when the sidebar comes or goes.
+        guard !choices.isEmpty, look.tabs == .horizontal || !isSidebarOpen else { return [] }
         return choices.count > 3 ? [space.profile] : choices
     }
 }

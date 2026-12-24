@@ -71,6 +71,8 @@ struct TabArea: View {
 
     @State private var place = ListPlace()
     @State private var ends = SoftEnds.Ends(isAtStart: true, isAtEnd: true)
+    /// What was in view before this change.
+    @State private var last: (tab: TabID?, hasPanel: Bool) = (nil, false)
     private var scroller: ListScroller { shell.list }
 
     static func arrangement(for shell: ShellModel) -> any TabArrangement {
@@ -94,7 +96,11 @@ struct TabArea: View {
 
     var body: some View {
         let _ = WorkCount.built("TabArea")
-        let isVertical = shell.look.tabs == .vertical
+        let isVertical = shell.look.tabs == .vertical, tab = isVertical ? nil : shell.store.activeID
+        // With a sidebar the list does not care, and is not built for it.
+        let hasPanel = !isVertical && shell.hasPanel
+        // Another tab is there at once, and with its panel the bar has another width.
+        let jumps = !isVertical && last.tab != tab && last.hasPanel != hasPanel
         GeometryReader { area in
             let isCut = !isVertical && shell.windowWidth > 0 && !fits(in: area.size)
             let frames = isCut ? Self.arrangement(for: shell).frames(shell.store.outline) : nil
@@ -103,7 +109,7 @@ struct TabArea: View {
             ScrollView(isVertical ? .vertical : .horizontal) {
                 TabStrip(
                     shell: shell, arrangement: arrangement(in: area.size), visible: visible(in: area.size), place: place,
-                    scroller: scroller, isCut: isCut
+                    scroller: scroller, isCut: isCut, jumps: jumps
                 )
                 .padding(.trailing, -end)
                 .modifier(LiveOffset(offset: CGPoint(x: 0, y: scroller.slide), live: nil, name: "list"))
@@ -155,8 +161,11 @@ struct TabArea: View {
         .onAppear { place.area = { [shell] in (shell.stage as? StageView)?.tabs.frame.origin ?? .zero } }
         .environment(\.tabCorner, Theme.tabRadius)
         .environment(\.hasTabBar, !isVertical)
+        .transaction { if jumps { $0.animation = nil } }
         // The panel takes room from the page, and the bar goes with the page.
-        .animation(isVertical ? nil : motion.move(.slide), value: shell.hasPanel)
+        .animation(isVertical || jumps ? nil : motion.move(.slide), value: hasPanel)
+        .onChange(of: tab, initial: true) { last = (tab, hasPanel) }
+        .onChange(of: hasPanel) { last = (tab, hasPanel) }
         .animation(isVertical ? nil : motion.move(.neighbors), value: shell.canTidy)
         .onChange(of: isVertical ? nil : Self.arrangement(for: shell).frames(shell.store.outline).size.width) {
             (shell.stage as? StageView)?.fitTabs()

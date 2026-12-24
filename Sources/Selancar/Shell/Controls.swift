@@ -221,6 +221,8 @@ struct MorphSurface<Content: View, Surface: View>: View, Animatable {
     var openRadius: CGFloat
     var effects: Effects
     var isOpen: Bool
+    /// It grows out of the control. Otherwise it appears where it belongs, whatever was shown before, and only gets higher.
+    var travels = true
     @ViewBuilder var content: (CGFloat) -> Content
     /// What it is made of, for how far it is open.
     @ViewBuilder var surface: (CGFloat, Rounded) -> Surface
@@ -229,6 +231,12 @@ struct MorphSurface<Content: View, Surface: View>: View, Animatable {
         get { .init(progress, .init(closed.animatableData, open.animatableData)) }
         set {
             progress = newValue.first
+            guard travels else {
+                var target = open.animatableData
+                target.second.second = newValue.second.second.second.second
+                open.animatableData = target
+                return closed = open
+            }
             closed.animatableData = newValue.second.first
             open.animatableData = newValue.second.second
         }

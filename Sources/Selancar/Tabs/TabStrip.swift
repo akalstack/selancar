@@ -14,6 +14,8 @@ struct TabStrip: View {
     let scroller: ListScroller
     /// There are more tabs on top than fit. The buttons after them then stand beside the list and do not scroll.
     var isCut = false
+    /// The bar has another width with this tab, so nothing travels there.
+    var jumps = false
 
     private var store: BrowserStore { shell.store }
     @Environment(MotionSettings.self) private var motion
@@ -197,8 +199,7 @@ struct TabStrip: View {
 
     /// It always has a background, so being chosen only changes the color of that one.
     private func hasGround(_ unit: [TabID]) -> Bool { unit.count > 1 || isTile(unit) }
-    /// On top the bar itself is their background.
-    private func isTile(_ unit: [TabID]) -> Bool { isVertical && unit.contains { store.tabs[$0]?.isPinned == true } }
+    private func isTile(_ unit: [TabID]) -> Bool { unit.contains { store.tabs[$0]?.isPinned == true } }
 
     private func field(_ unit: TabOutline.Unit, _ frames: TabFrames) -> some View {
         let frame = frames.rows[.unit(unit.id)] ?? .zero
@@ -325,7 +326,7 @@ struct TabStrip: View {
         // It neither travels to what has a background of its own nor comes from there. It fades where it is.
         if let id = store.activeID, let row = outline.row(of: id), let frame = frames.rows[row], !hasGround(outline.tabs(of: row))
         {
-            TabHighlight(rect: frame, glides: store.highlightGlides, scale: scale(of: id))
+            TabHighlight(rect: frame, glides: store.highlightGlides && !jumps, scale: scale(of: id))
                 .opacity(cardOwner.map(outline.tabs(of: row).contains) == true || isLifted(id) ? 0 : 1)
                 .transition(.opacity)
         }

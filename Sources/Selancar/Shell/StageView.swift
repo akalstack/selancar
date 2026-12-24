@@ -84,7 +84,7 @@ final class StageView: NSView, ShellStage {
             .of(view, motion, shell.space.look, isCalm: isCalm, on: place)
         }
         background = host(ChromeBackground())
-        sidebar = host(SidebarSurface(look: shell.space.look, isBeside: { [unowned shell] in shell.isSidebarOpen }))
+        sidebar = host(SidebarSurface(look: shell.space.look, isBeside: { [unowned shell] in !shell.sidebarFloats }))
         figure = host(SidebarFigure(shell: shell), isCalm: true)
         barPicture = PictureGround(shell.space.look, .bar, radius: nil)
         profileGlow = ProfileGlow(.sidebar, shell: shell)
@@ -315,7 +315,7 @@ final class StageView: NSView, ShellStage {
         bar.isLate = false
         bar.needsLayout = true
         bar.layoutSubtreeIfNeeded()
-        veil.fade(to: shell.bar.isOpen && shell.bar.mode == .commands ? VeilView.strength : 0, over: MotionToken.fade)
+        veil.cover(shell.bar.isOpen && shell.bar.mode == .commands)
         // The command window lies above it and leaves it as it is.
         addressHead.handOver(in: layout, bar: bar)
         address.isHidden = !shell.bar.isAtRest && shell.bar.mode == .address

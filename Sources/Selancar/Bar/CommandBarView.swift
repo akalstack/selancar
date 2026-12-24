@@ -69,7 +69,7 @@ struct CommandBarView: View {
             // The command window is about no address, so it does not grow out of one.
             progress: bar.progress, closed: isAddress ? layout.addressBar : open, open: open,
             closedRadius: isAddress ? AddressBarView.radius : radius, openRadius: radius,
-            effects: motion.effects, isOpen: bar.isOpen
+            effects: motion.effects, isOpen: bar.isOpen, travels: isAddress
         ) { progress in
             ZStack(alignment: .topLeading) {
                 Group {
