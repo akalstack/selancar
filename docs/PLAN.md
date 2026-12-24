@@ -1202,19 +1202,19 @@ Decided on 2026-12-23. A theme always has a light and a dark side that belong to
 
 ## 5. AI design
 
-There are two ways to connect an AI. The chat looks and works the same with both.
+There are two ways to connect an AI. The chat looks and works the same with both. In both, the steps are planned by an agent that exists already and is used by many people. Selancar makes none of its own (the owner, 2026-12-24: "making the harness is hard, that's why we use what is already settled").
 
 | | AI apps | Models through an API |
 |---|---|---|
 | Which | Claude Code, Codex, OpenCode. Next: Cursor, Antigravity, Muse | Local: Ollama, LM Studio, llama.cpp, vLLM and others. Online: any provider with a common API |
 | Who pays | The person's existing plan or login in that app | Free for local models. Online, the provider bills the person's key by use |
-| Who plans the steps | The app. Selancar only gives it the browser actions | Selancar itself, because an API only answers one message at a time |
+| Who plans the steps | The app. Selancar only gives it the browser actions | OpenCode, a free open source agent. An API alone only answers one message at a time |
 | Setup | Found automatically | Local ones found automatically, others by address, key and model |
 
 - **AI apps:** Selancar uses the app's own login and never reads or stores it. The app's own file and shell tools are turned off. An app where that cannot be done reliably is not offered.
 - **Plan, API key or off, for each AI** (the owner, 2026-12-24). Settings > AI has one calm row for each: its name, one line such as "Your Claude plan" or "API key", and a switch.
   - A click opens the row in place, with **Use my sign-in on this Mac** and **Use an API key**. Only what that AI supports is offered. The key is pasted once, tested right there, and kept in the Keychain. Afterwards only its last four characters are shown.
-  - With a key, the AI's own app still does the work, when it is installed and takes one. The key is given to that app for that chat only, and never written into its settings. The person's own sign-in there stays as it is.
+  - With a key, the AI's own app still does the work when it is installed and takes one. Otherwise OpenCode does it. The key is given to that app for that chat only, and never written into its settings. The person's own sign-in there stays as it is.
   - **Who pays is always clear:** the row and the list of models say "Plan" or "API key" when both exist. Selancar never goes from one to the other by itself. When a plan is used up, the chat offers the key as a choice and says that it costs money.
   - **Off:** the AI leaves the list of models, and Selancar neither starts it nor looks for it. Its key and old chats stay. A chat or routine that used it says "Claude is off", with **Turn On** and **Choose Another**. It never moves to another AI by itself.
   - What works already is on, so nobody has to open this page. Setup shows the same rows, short, with what was found on this Mac.
@@ -1224,12 +1224,9 @@ There are two ways to connect an AI. The chat looks and works the same with both
   - **Antigravity:** Google's terms allow other apps to show its unmodified program. They forbid taking its login out of it. Its tools can be refused by rules, but no single switch removes them all.
   - **Muse** from Meta works in two ways. With an API key it is a ready entry under **Add a model**, because its API speaks the common formats. With a Muse plan it needs Meta's program, Muse Code, where no way to remove its own tools was found, and Meta's terms do not clearly cover other apps.
   - One that fails the check is listed as "Not available yet", with the reason in one line. A safe choice is offered beside it where there is one, such as Muse with a key.
-- **How an API works:** Selancar sends the chat, the shared page text and the list of allowed browser actions. The model answers with text or asks for an action, such as "open this link". Selancar checks the permission, does it, sends back the result, and repeats until the task is done, stopped, or at its step limit.
-- **Our own agent loop:** a small one in the Rust core, built for browsing only. It works with Ollama alone, and needs no Claude Code, Codex or OpenCode.
-  - It keeps the task's goal and a short list of what was done, and drops old page text, so long tasks fit a small model's memory.
-  - Pages are given as short text with numbered links, buttons and fields, so the model answers "click 12" instead of guessing.
-  - A wrong or unreadable answer is returned once with the reason. After repeated mistakes, or the same step again and again, it stops and asks the person.
-  - Ollama is told how much text to keep in memory, because its default can be too small for web pages.
+- **How an API or a local model works:** OpenCode talks to it and plans the steps. It gets Selancar's browser actions and nothing else, as in a chat with OpenCode itself, and Selancar checks each action the same way.
+- **When OpenCode is missing:** Selancar says in one line that it needs this free program and offers **Download**, with its size (about 114 MB on 2026-12-24). Nothing is downloaded without that click. It is one fixed version with a checked checksum, lies in Selancar's own folder, gets updates only with Selancar, and can be removed in Settings. An OpenCode that the person installed is used first and never changed.
+- **Our own agent loop goes away.** One was built in Stage 2A for APIs and local models. It is removed once OpenCode does its work and the same tests pass: small models with little memory, broken answers, going in circles, hostile pages, and models that can only read.
 - **One general connection, not one for each app:** most local apps and many online ones offer the same OpenAI-style API. The Anthropic-style API is supported too. New apps then work without a Selancar update.
 - **Adding one:** Settings, **Add a model**. Known local apps are listed by name when they are running. For others: name, address and, if needed, a key. **Test** checks the connection, finds the models, and tries a small action and a picture.
 - **What works is shown:** a model that cannot use actions gets chat and summaries only, and says so. Long pages are shortened to fit small models.
@@ -1463,12 +1460,13 @@ Starts after Stage 4N, which makes switching calm.
 **Pass when:** pictures with 1, 4, 10, 30 and 100 tabs, with and without the panel, in light, dark and Increase Contrast, at 760 by 480 points and on a large screen were looked at; the toolbar does not move by a point when the layout changes; closing several tabs in a row keeps the close button under the pointer; every drag that works in the sidebar works here; and opening, closing and resizing with 100 tabs drops no frames.
 
 ### Stage 4W: Settings, models and memory
-Six parts, right after the model names.
+Seven parts, right after the model names.
 
 - Settings in a tab, with the list of pages, search and the page Appearance
 - The soft glow for a profile, with the selected tab in its color
 - One model for everything, or one each for chats, routines and quick jobs
 - Plan, API key or off for each AI
+- OpenCode as the agent for keys and local models, instead of our own
 - Cursor, Antigravity and Muse in the list of AIs, each only after the check of its tools
 - Memory that tidies itself, with undo
 
