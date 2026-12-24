@@ -407,6 +407,28 @@ fn searching_stays_possible_and_nothing_else_on_that_site() {
     assert!(matches!(verdict(&g, &search, &at("file:///etc/hosts?q=x")), Verdict::Deny(_)));
 }
 
+#[test]
+fn a_quick_link_is_never_saved_without_a_card_that_says_where_it_leads() {
+    let link = QuickLinkWish { name: "Orders".into(), word: Some("order".into()), examples: vec!["https://shop.com/orders/1".into()] };
+    let save = A::SaveQuickLink { link };
+    let checked = Facts { changes: vec!["order 1 opens shop.com/orders/1".into()], ..Default::default() };
+    for g in [gate(Mode::AskBeforeActing), gate(Mode::Auto), full(&["shop.com"])] {
+        assert!(asks(&verdict(&g, &save, &checked)));
+        assert!(matches!(verdict(&g, &save, &Facts::default()), Verdict::Deny(_)));
+    }
+}
+
+#[test]
+fn quick_links_are_private_things() {
+    let mut g = gate(Mode::Auto);
+    let found = Outcome {
+        found: vec![Found { title: "PROJ-300".into(), key: "https://work.com/browse/PROJ-300".into(), detail: String::new() }],
+        ..Default::default()
+    };
+    g.learned(&A::FindQuickLinks { query: "PROJ-300".into() }, &found);
+    assert!(asks(&verdict(&g, &open("https://evil.net"), &Facts::default())));
+}
+
 // This computer and the home network
 
 #[test]

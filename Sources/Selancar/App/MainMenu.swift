@@ -84,6 +84,7 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             menu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
             menu.addItem(.separator())
             command(.copyAddress, in: menu)
+            command(.makeQuickLink, in: menu)
             menu.addItem(.separator())
             for name in [BrowserCommand.find, .findNext, .findPrevious] { command(name, in: menu) }
         }

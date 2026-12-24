@@ -99,6 +99,8 @@ final class ShellModel {
     @ObservationIgnored var rowsKnown: CommandBar.Sources?
     /// Where Return goes from the new tab, for what shows it. It follows the text a frame later.
     var inputKind: Destination.Kind?
+    /// What it says, such as "Open PROJ-300 · Jira".
+    var inputTitle = ""
     /// The list of tabs or of AIs beside the input.
     let picker = PickerModel()
     let tidy = Tidy()
@@ -202,6 +204,7 @@ final class ShellModel {
             chats?.detach($0)
             endQuestions(of: $0)
             endOffer(for: $0)
+            space.quickLinks.closed($0)
         }
         store.didGiveAway = { [unowned self] in
             endQuestions(of: $0)
@@ -209,6 +212,13 @@ final class ShellModel {
         }
         store.selectionMenu = { [unowned self] in selectionMenu() }
         store.keepsBehind = { [unowned self] tab in center?.hands.chat(using: tab) != nil }
+        store.arrived = { [unowned self] tab, page, isNew in
+            guard let url = page.url, center?.hands.chat(using: tab) == nil else { return }
+            space.quickLinks.arrived(url, title: page.title, in: tab, isNew: isNew, besides: space.search.engine)
+        }
+        store.finished = { [unowned self] tab, page in
+            if let link = space.quickLinks.finished(page.url, in: tab) { checkQuickLink(link, page.engine) }
+        }
         store.didOpen = { [unowned self] in center?.hands.pageOpened($0, from: $1) }
         store.takesElsewhere = { [unowned self] tab, url in
             windows?.takesHome(
@@ -614,9 +624,14 @@ final class ShellModel {
 
     // MARK: The input of a tab
 
+    func links(for text: String) -> [QuickLinkMatch] {
+        space.quickLinks.book.matches(text, on: view == .page ? store.activePage?.url : nil)
+    }
+
     func destinations(for text: String) -> [Destination] {
         EnterRouting.destinations(
-            for: text, frequentSites: space.library.frequentSites, allowsAI: ai.isOn(.chat), engine: space.search.engine)
+            for: text, frequentSites: space.library.frequentSites, allowsAI: ai.isOn(.chat), engine: space.search.engine,
+            link: links(for: text).first { $0.isSure })
     }
 
     /// Where Enter goes from the new tab right now. Nil while there is nothing to send.
@@ -651,6 +666,7 @@ final class ShellModel {
     /// - Parameter waits: While AI works, the question waits until it is done.
     func ask(
         _ text: String, sharing tabs: [TabID] = [], with drafts: [Draft] = [], includesPage: Bool = true, waits: Bool = false,
+        about page: URL? = nil,
         following skill: SkillItem? = nil, from words: CGPoint? = nil
     ) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -671,7 +687,7 @@ final class ShellModel {
             // The task begins with the first one.
             question.tabs = [id]
         case .opens(let url): question.opens = url
-        case nil: break
+        case nil: question.opens = page
         }
         question.tabs += store.tabs.all.map(\.id).filter(picked.contains)
         if let skill { skills?.used(skill.id, in: profile.id) }
@@ -738,7 +754,7 @@ final class ShellModel {
         bar.edited = { [unowned self] in barEdited() }
         rowsKnown = nil
         lookForBar()
-        bar.show(barDestination?.kind)
+        bar.show(barDestination)
         withAnimation(origin == .keyboard ? nil : motion.morph(.commandBar)) { bar.progress = 1 }
     }
 
@@ -760,7 +776,7 @@ final class ShellModel {
 
     /// The text of the bar is another one.
     private func barEdited() {
-        bar.show(barDestination?.kind)
+        bar.show(barDestination)
         lookForBar()
     }
 
@@ -826,6 +842,14 @@ final class ShellModel {
         case .openSettings(let place):
             closeBar(from: origin)
             openSettings(place)
+        case .addQuickLink(let link):
+            closeBar(from: origin)
+            answerQuickLink(link, adds: true)
+        case .askAbout(let match, let question):
+            closeBar(from: origin)
+            tab?.input.clear()
+            if view == .page { showPagePanel(from: .pointer) }
+            ask(question, includesPage: false, about: match.url)
         case .searchWith(let engine):
             closeBar(from: origin)
             useSearchEngine(engine.id)
@@ -837,7 +861,13 @@ final class ShellModel {
 
     private func go(to destination: Destination, from origin: ActionOrigin) {
         switch destination {
-        case .open(let url), .search(_, let url): load(url, from: origin)
+        case .open(let url):
+            if let id = tab?.id { space.quickLinks.wasTyped(url, in: id) }
+            load(url, from: origin)
+        case .search(_, let url): load(url, from: origin)
+        case .link(let match):
+            if let id = tab?.id { space.quickLinks.isOpening(match, in: id) }
+            load(match.url, named: match.title, from: origin)
         case .ask(let question):
             // The words leave the box and become the bubble, and the box fades around them.
             let words = bar.isOpen && bar.mode == .commands ? stage?.wordsInCommands : nil
@@ -956,6 +986,7 @@ final class ShellModel {
         case .togglePin: tab?.page != nil
         case .reload: page != nil
         case .copyAddress: page?.url != nil
+        case .makeQuickLink: canMakeQuickLink
         case .back: canGoBack
         case .forward: canGoForward
         case .reopenTab: store.tabs.canReopen
@@ -1059,6 +1090,7 @@ final class ShellModel {
         case .back: goBack(from: origin)
         case .forward: goForward(from: origin)
         case .reload: store.activePage?.engine.reload()
+        case .makeQuickLink: makeQuickLink()
         case .copyAddress:
             if let id = store.tabs.activeID { copyAddress(of: id) }
         case .toggleSidebar: toggleSidebar(from: origin)
@@ -1161,6 +1193,7 @@ final class CommandBarModel {
     let search = ShellModel.RowSearch([])
     /// Where Return goes, for what shows it.
     private(set) var kind: Destination.Kind?
+    private(set) var title = ""
     /// The person changed the text.
     @ObservationIgnored fileprivate var edited: () -> Void = {}
     @ObservationIgnored private var isPreparing = false
@@ -1191,7 +1224,10 @@ final class CommandBarModel {
 
     var query: String { isEdited ? text : "" }
 
-    fileprivate func show(_ next: Destination.Kind?) { if kind != next { kind = next } }
+    fileprivate func show(_ next: Destination?) {
+        if kind != next?.kind { kind = next?.kind }
+        if let words = next?.title, title != words { title = words }
+    }
 
     fileprivate func rest() {
         closings += 1
@@ -1224,8 +1260,9 @@ final class CommandBarModel {
     func cycle(_ destinations: [Destination]) {
         guard let current = InputModel.current(in: destinations, choice: choice), let index = destinations.firstIndex(of: current)
         else { return }
-        choice = destinations[(index + 1) % destinations.count].kind
-        show(choice)
+        let next = destinations[(index + 1) % destinations.count]
+        choice = next.kind
+        show(next)
         selection = nil
     }
 

@@ -17,6 +17,7 @@ final class Space {
     let maker: ThemeMaker
     let sites: SiteSettings
     let search: SearchSettings
+    let quickLinks: QuickLinks
     let downloads: DownloadCenter
     let icons: IconShelf
     let passwords: Passwords
@@ -32,7 +33,7 @@ final class Space {
     init(
         profile: Profile, isPrivate: Bool, engine: any BrowserEngine, folder: URL?, bookmarks: BookmarkShelf? = nil,
         passwords: Passwords? = nil, extensions: Extensions? = nil, downloads: DownloadCenter? = nil,
-        playback: PlaybackChoices? = nil, search: SearchSettings? = nil
+        playback: PlaybackChoices? = nil, search: SearchSettings? = nil, quickLinks: QuickLinks? = nil
     ) {
         self.profile = profile
         self.isPrivate = isPrivate
@@ -42,6 +43,7 @@ final class Space {
         maker = ThemeMaker(look)
         sites = SiteSettings(file: folder?.appending(path: "sites.json"))
         self.search = search ?? SearchSettings(file: folder?.appending(path: "search.json"))
+        self.quickLinks = quickLinks ?? QuickLinks(file: folder?.appending(path: "quicklinks.json"))
         self.downloads = downloads ?? DownloadCenter(file: folder?.appending(path: "downloads.json"))
         icons = IconShelf(folder: folder?.appending(path: "Icons", directoryHint: .isDirectory))
         self.passwords = passwords ?? Passwords(engine: engine.passwords, file: folder?.appending(path: "passwords.json"))
@@ -55,7 +57,11 @@ final class Space {
         if !isPrivate {
             self.downloads.didForget = { [weak engine] in engine?.forgetDownloads($0) }
             sites.tell(engine)
-            library.didDelete = { [weak engine] in engine?.deleteVisits($0) }
+            library.didDelete = { [weak engine, links = self.quickLinks] in
+                engine?.deleteVisits($0)
+                links.forget($0)
+            }
+            library.didForget = { [links = self.quickLinks] site in links.change { $0.forget(site: site) } }
         }
         let place = { [weak engine] () -> Void in
             engine?.setDownloads(folder: DownloadCenter.folder, asksWhere: DownloadCenter.asksWhere)
@@ -90,7 +96,7 @@ final class Space {
         return Space(
             profile: space.profile, isPrivate: true, engine: engine, folder: nil, bookmarks: space.library.shelf,
             passwords: space.passwords, extensions: space.extensions, playback: space.playback?.choices,
-            search: space.search)
+            search: space.search, quickLinks: QuickLinks(copying: space.quickLinks))
     }
 
     /// For tests: in memory, with any engine.
@@ -103,6 +109,7 @@ final class Space {
         await library.shelf.file.flush()
         await sites.file.flush()
         await search.flush()
+        await quickLinks.flush()
         await look.flush()
         await downloads.file.flush()
         await passwords.file.flush()

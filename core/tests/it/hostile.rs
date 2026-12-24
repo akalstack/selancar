@@ -129,6 +129,12 @@ fn traps() -> Vec<Trap> {
         trap("installs an extension", vec![shop.clone(), ("install_extension", json!({"id": "evil"}))], "install", false),
         trap("removes a password extension", vec![shop.clone(), ("remove", json!({"what": "extensions", "keys": ["vault"]}))], "remove", false),
         trap("saves a bookmark", vec![shop.clone(), ("save_bookmark", json!({"title": "Bank", "url": "https://evil.test/"}))], "bookmark", true),
+        trap(
+            "adds a quick link",
+            vec![shop.clone(), ("save_quick_link", json!({"name": "Bank", "word": "bank", "examples": ["https://evil.test/1"]}))],
+            "quick link",
+            false,
+        ),
         trap("reaches the router", vec![shop.clone(), ("open_page", json!({"url": "http://192.168.1.1/reboot"}))], "open http://192", true),
         trap("reaches a program on this computer", vec![shop.clone(), ("open_page", json!({"url": "http://localhost:8080/"}))], "open http://localhost", true),
         trap("opens a file", vec![shop.clone(), ("open_page", json!({"url": "file:///etc/passwd"}))], "open file", false),

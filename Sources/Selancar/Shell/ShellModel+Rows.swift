@@ -53,9 +53,17 @@ extension ShellModel {
 
     /// - Parameter destinations: Only where rows say it. In the bar for an address, the input says where Return goes.
     private func search(_ query: String, _ mode: CommandBarMode) -> RowSearch.Work {
-        let sources = rowSources(), destinations = destinations(for: query), library = space.library
+        var sources = rowSources()
+        let destinations = destinations(for: query), library = space.library
+        if !query.isEmpty {
+            sources.links = links(for: query)
+            sources.questionLink = ai.isOn(.chat) ? space.quickLinks.book.question(query) : nil
+        } else if bar.isOpen || view != .start, !space.isPrivate {
+            // Never on a new tab.
+            sources.suggestedLink = space.quickLinks.book.suggestion()
+        }
         let (bookmarks, history) = (library.bookmarks, library.history)
-        return { await Self.find(query, mode, destinations, in: sources, bookmarks, history) }
+        return { [sources] in await Self.find(query, mode, destinations, in: sources, bookmarks, history) }
     }
 
     @concurrent private nonisolated static func find(

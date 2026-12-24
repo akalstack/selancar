@@ -32,6 +32,10 @@ struct NavigationButtons: View {
         .onChange(of: shell.extraButtons) { shell.makeRoomForButtons() }
         .onChange(of: shell.hasProfileRow) { shell.stage?.arrange(nil) }
         .contextMenu {
+            if shell.canMakeQuickLink {
+                Button(BrowserCommand.makeQuickLink.title) { shell.makeQuickLink() }
+                Divider()
+            }
             ForEach(ToolbarButton.allCases) { button in
                 Toggle(
                     button.title,

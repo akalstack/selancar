@@ -28,6 +28,26 @@ extension BrowserHands {
                             Found(title: found.bookmark.displayTitle, key: $0.absoluteString, detail: found.folder)
                         }
                     }))
+        case .findQuickLinks(let query):
+            let links = shell.space.quickLinks.book
+            let fits = links.matches(query, on: shell.store.activePage?.url)
+                .map { Found(title: $0.title, key: $0.url.absoluteString, detail: $0.isSure ? "" : "only a guess") }
+            let known = links.links.filter(\.isOn).compactMap { link in
+                link.example.map { Found(title: link.name, key: $0.absoluteString, detail: "typed as \(link.usage)") }
+            }
+            return Outcome(found: fits + (fits.isEmpty ? Self.match(query, known) : []))
+        case .saveQuickLink(let wish):
+            guard let link = try? QuickLinks.made(of: wish), !shell.space.isPrivate else {
+                throw BrowserError.NotPossible(reason: "This is no Quick Link.")
+            }
+            let links = shell.space.quickLinks
+            links.change { $0.keep(link) }
+            return Outcome(
+                undo: keepUndo {
+                    guard links.book[link.id] != nil else { return false }
+                    links.change { $0.remove(link.id) }
+                    return true
+                }, note: "Saved. “\(link.usage)” opens it.")
         case .saveBookmark(let address, let title):
             guard let url = URL(string: address), History.remembers(url) else {
                 throw BrowserError.NotPossible(reason: "This address cannot be a bookmark.")

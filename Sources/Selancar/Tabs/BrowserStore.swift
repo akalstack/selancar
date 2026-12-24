@@ -225,6 +225,10 @@ final class BrowserStore {
     @ObservationIgnored var splitChanged: (ActionOrigin) -> Void = { _ in }
     /// AI works in the tab that opens another one. The new one then stays behind.
     @ObservationIgnored var selectionMenu: () -> [NSMenuItem] = { [] }
+    /// A page has another address or title. The last one says whether it is another page.
+    @ObservationIgnored var arrived: (TabID, PageModel, Bool) -> Void = { _, _, _ in }
+    /// A page is there, for a Quick Link that waits for it.
+    @ObservationIgnored var finished: (TabID, PageModel) -> Void = { _, _ in }
     @ObservationIgnored var keepsBehind: (TabID) -> Bool = { _ in false }
     /// A site can belong to another profile.
     @ObservationIgnored var takesElsewhere: (TabID, URL) -> Bool = { _, _ in false }
@@ -957,6 +961,7 @@ final class BrowserStore {
             let hadFailed = page.failure != nil, wasHanging = page.isHanging
             page.refresh()
             if wasHanging != page.isHanging { didHang() }
+            if space.quickLinks.isWaiting, !page.isLoading, page.failure == nil { finished(id, page) }
             if page.wantsProtection || page.url.map({ space.playback?.hasWord(about: $0) == true }) == true { playbackChanged() }
             if let icon = page.favicon, let site = page.url?.siteName { space.icons.keep(icon, for: site) }
             if tabs[id]?.url != page.url || tabs[id]?.title != page.title {
@@ -965,6 +970,7 @@ final class BrowserStore {
                     if !keepsZoom(page) { page.engine.zoom = space.sites.rules.zoom(of: page.url) }
                 }
                 remember(page, isNew: tabs[id]?.url != page.url)
+                if page.failure == nil { arrived(id, page, tabs[id]?.url != page.url) }
                 tabs.update(id, url: page.url, title: page.title)
             }
             if hadFailed != (page.failure != nil), isInView(id) { didChangeView() }

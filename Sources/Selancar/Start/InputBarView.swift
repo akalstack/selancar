@@ -157,9 +157,10 @@ final class InputBarView: SurfaceView, ShapesPointer {
                     : shell.chat == nil ? "Ask about this page" : "Reply")
                 : shell.ai.isOn(.chat) ? "Search, open a site or ask" : "Search or open a site"
         text.setAccessibilityLabel(asks ? "Message to AI" : text.placeholder)
-        let kind = asks ? nil : shell.inputDestination?.kind
-        if shell.inputKind != kind { shell.inputKind = kind }
-        let help = kind.map { "Return: \($0.title). Tab changes it." } ?? ""
+        let destination = asks ? nil : shell.inputDestination
+        if shell.inputKind != destination?.kind { shell.inputKind = destination?.kind }
+        if let title = destination?.title, shell.inputTitle != title { shell.inputTitle = title }
+        let help = destination.map { "Return: \($0.title). Tab changes it." } ?? ""
         text.setAccessibilityHelp(help)
         // In a chat this is an AI item like any other.
         setAccessibilityIdentifier(asks ? AIMark.prefix + "input" : "input.surface")
@@ -745,7 +746,9 @@ private struct InputActions: View {
             Spacer(minLength: 0)
             if shell.view == .start {
                 if let kind = shell.inputKind {
-                    DestinationPill(kind: kind, height: button.height, radius: button.radius) { shell.submitInput() }
+                    DestinationPill(kind: kind, title: shell.inputTitle, height: button.height, radius: button.radius) {
+                        shell.submitInput()
+                    }
                 } else {
                     // Nothing to send yet, so it stays quiet.
                     Sign(shell.ai.isOn(.chat) ? "arrow.up" : "magnifyingglass").font(.system(size: 14, weight: .medium))
@@ -765,6 +768,7 @@ private struct InputActions: View {
 
 struct DestinationPill: View {
     let kind: Destination.Kind
+    let title: String
     let height: CGFloat
     let radius: CGFloat
     let action: () -> Void
@@ -777,7 +781,7 @@ struct DestinationPill: View {
                 .help("Tab changes where Return goes")
                 .accessibilityHidden(true)
             Button(action: action) {
-                Text(kind.title).words(13, .semibold).foregroundStyle(Theme.onAccent)
+                Text(title).words(13, .semibold).foregroundStyle(Theme.onAccent)
                     .padding(.horizontal, 12).frame(height: height)
                     .background(Rounded(radius).fill(Theme.accent))
                     .contentShape(Rectangle())

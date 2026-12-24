@@ -335,7 +335,10 @@ impl Gate {
         }
         let lists_own_things = match action {
             BrowserAction::FindTabs { .. } => outcome.tabs.iter().any(|t| !self.can_see(t)),
-            BrowserAction::FindHistory { .. } | BrowserAction::FindBookmarks { .. } | BrowserAction::FindDownloads { .. } => !outcome.found.is_empty(),
+            BrowserAction::FindHistory { .. }
+            | BrowserAction::FindBookmarks { .. }
+            | BrowserAction::FindDownloads { .. }
+            | BrowserAction::FindQuickLinks { .. } => !outcome.found.is_empty(),
             _ => false,
         };
         if matches!(action, BrowserAction::ReadDownload { .. }) {
@@ -491,9 +494,13 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
     let level = match action {
         A::ReadPage { .. } | A::TakePicture { .. } | A::FindInPage { .. } | A::Scroll { .. } | A::PageProblems { .. } => Level::Read,
         A::HandOver { .. } | A::TakeBack { .. } => Level::Read,
-        A::FindTabs { .. } | A::FindHistory { .. } | A::FindBookmarks { .. } | A::FindDownloads { .. } | A::FindSettings { .. } | A::ReadDownload { .. } => {
-            Level::Find
-        }
+        A::FindTabs { .. }
+        | A::FindHistory { .. }
+        | A::FindBookmarks { .. }
+        | A::FindDownloads { .. }
+        | A::FindSettings { .. }
+        | A::FindQuickLinks { .. }
+        | A::ReadDownload { .. } => Level::Find,
         A::OpenAddress { .. } | A::Search { .. } | A::GoBack { .. } => Level::Navigate,
         A::Click { .. } | A::TypeText { .. } | A::Choose { .. } | A::FillIn { .. } | A::Upload { .. } => Level::Act,
         _ => Level::Selancar,
@@ -590,7 +597,7 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
         }),
 
         A::FindHistory { .. } => needs.push(Need::History),
-        A::FindTabs { .. } | A::FindBookmarks { .. } | A::FindDownloads { .. } | A::FindSettings { .. } => {}
+        A::FindTabs { .. } | A::FindBookmarks { .. } | A::FindDownloads { .. } | A::FindSettings { .. } | A::FindQuickLinks { .. } => {}
 
         A::SaveFile { .. } => needs.push(Need::Save),
         A::ReadDownload { name } => {
@@ -615,6 +622,13 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
             Some(_) => needs.push(Need::AfterPage),
         },
         A::MakeTheme { .. } => needs.push(Need::AfterPage),
+        // It changes what Return does later, so the person always sees where it leads first.
+        A::SaveQuickLink { .. } => {
+            if facts.changes.is_empty() {
+                needs.push(Need::Never("Selancar could not check where this Quick Link leads, so it does nothing.".into()));
+            }
+            needs.push(Need::Review);
+        }
         // They can read passwords and every page, so an AI that was tricked must not even ask.
         A::InstallExtension { .. } | A::Remove { kind: RemoveKind::Extensions, .. } => {
             needs.push(Need::Never("Only the person can add, change or remove extensions. You can show them the page with the show tool.".into()));

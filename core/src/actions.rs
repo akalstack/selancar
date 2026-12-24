@@ -106,6 +106,10 @@ pub enum BrowserAction {
     FindSettings {
         query: String,
     },
+    /// Short ways to open a page, such as "PROJ-300". With what one leads to when the query fills it.
+    FindQuickLinks {
+        query: String,
+    },
     Show {
         target: ShowTarget,
     },
@@ -134,6 +138,10 @@ pub enum BrowserAction {
     SaveBookmark {
         url: String,
         title: String,
+    },
+    /// The app checks it and says on the card what it does. It is saved only after a yes.
+    SaveQuickLink {
+        link: QuickLinkWish,
     },
     /// Changes how the whole browser looks, at once and with Undo.
     MakeTheme {
@@ -181,6 +189,15 @@ pub enum FileFormat {
     Markdown,
     Csv,
     Pdf,
+}
+
+/// What an AI proposes. Only data: the app checks that it leads to exactly these addresses.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct QuickLinkWish {
+    pub name: String,
+    pub word: Option<String>,
+    /// Real pages that differ only in the part that changes.
+    pub examples: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]

@@ -13,6 +13,8 @@ struct AnswerView: NSViewRepresentable {
     /// What is open in this answer, and what the answer is called there.
     var folds: (Folds, String)?
     var openLarge: (DiagramBox) -> Void = { _ in }
+    /// The page of a code such as PROJ-300, and the icon of its site.
+    var pageOfCode: (String) -> (url: URL, icon: NSImage?)? = { _ in nil }
     let open: (URL) -> Void
     @Environment(MotionSettings.self) private var motion
     @Environment(\.look) private var look
@@ -26,6 +28,7 @@ struct AnswerView: NSViewRepresentable {
 
     func updateNSView(_ view: AnswerTextView, context: Context) {
         view.open = open
+        view.pageOfCode = pageOfCode
         view.openLarge = openLarge
         if let folds { (view.folds, view.name) = folds }
         view.motion = motion
@@ -46,6 +49,7 @@ struct AnswerView: NSViewRepresentable {
 /// paper lies over them and fades away. Core Animation does that alone, and no line can move.
 final class AnswerTextView: NSTextView, NSTextViewDelegate {
     var open: (URL) -> Void = { _ in }
+    var pageOfCode: (String) -> (url: URL, icon: NSImage?)? = { _ in nil }
     var paper = Theme.surface { didSet { for box in boxes.values where box.paper != paper { box.paper = paper } } }
     /// Shows a diagram over the whole window.
     var openLarge: (DiagramBox) -> Void = { _ in }
@@ -350,6 +354,8 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
                 } else if let formula = value as? FormulaRoom {
                     words += formula.words
                     hasBox = true
+                } else if value is CodeIcon {
+                    hasBox = true
                 } else {
                     words += (storage.string as NSString).substring(with: part)
                 }
@@ -617,7 +623,29 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
             if run.style.contains(.italic) { font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask) }
             var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color.ns(colors)]
             if let link = run.link { attributes[.link] = link }
-            text.append(NSAttributedString(string: run.text, attributes: attributes))
+            if run.link == nil {
+                text.append(linked(run.text, attributes))
+            } else {
+                text.append(NSAttributedString(string: run.text, attributes: attributes))
+            }
+        }
+        return text
+    }
+
+    /// Codes that a Quick Link knows lead to their page.
+    private func linked(_ words: String, _ attributes: [NSAttributedString.Key: Any]) -> NSAttributedString {
+        let text = NSMutableAttributedString(string: words, attributes: attributes)
+        // Most answers have none, and this runs again and again while one is written.
+        guard words.contains("-") else { return text }
+        for found in words.matches(of: /\b[A-Z][A-Z0-9_]{1,9}-[0-9]{1,7}\b/).reversed() {
+            guard let page = pageOfCode(String(found.output)) else { continue }
+            let place = NSRange(found.range, in: words)
+            text.addAttribute(.link, value: page.url, range: place)
+            guard let icon = page.icon else { continue }
+            let mark = NSMutableAttributedString(attachment: CodeIcon.of(page.url.siteName, icon))
+            mark.append(NSAttributedString(string: "\u{2009}"))
+            mark.addAttributes(attributes, range: NSRange(location: 0, length: mark.length))
+            text.insert(mark, at: place.location)
         }
         return text
     }
@@ -682,4 +710,19 @@ extension AnswerDocument.Block {
     /// It arrives in one piece.
     fileprivate var isWhole: Bool { isCode || isRow }
     private var isCode: Bool { if case .code = kind { true } else { false } }
+}
+
+/// The small icon of a site before a code. It is no part of the words, so it is not copied.
+nonisolated final class CodeIcon: NSTextAttachment {
+    @MainActor private static var known: [String: CodeIcon] = [:]
+
+    /// The same one again, so an answer that grows does not write its lines anew.
+    @MainActor static func of(_ site: String, _ image: NSImage) -> CodeIcon {
+        if let icon = known[site], icon.image === image { return icon }
+        let icon = CodeIcon()
+        icon.image = image
+        icon.bounds = CGRect(x: 0, y: -2, width: 13, height: 13)
+        known[site] = icon
+        return icon
+    }
 }

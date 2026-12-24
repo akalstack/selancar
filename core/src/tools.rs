@@ -43,7 +43,10 @@ pub struct Tool {
 
 /// Tools that are only described when an AI asks for them, so that a chat does not carry all of them along.
 pub const GROUPS: [(&str, &str); 5] = [
-    ("browser", "group, close, pin, move and split tabs, bookmarks, Selancar's settings, a theme for how the browser looks, remove things, extensions"),
+    (
+        "browser",
+        "group, close, pin, move and split tabs, bookmarks, Quick Links, Selancar's settings, a theme for how the browser looks, remove things, extensions",
+    ),
     ("make", "reminders, routines, skills, set up a connector"),
     ("results", "tables with sources, save a file, read a download, tell the person when it is done"),
     ("memory", "remember things about the person, past chats, the person's notes"),
@@ -52,7 +55,7 @@ pub const GROUPS: [(&str, &str); 5] = [
 
 fn group_of(tool: &str) -> Option<&'static str> {
     Some(match tool {
-        "organize_tabs" | "save_bookmark" | "change_setting" | "make_theme" | "remove" | "install_extension" => "browser",
+        "organize_tabs" | "save_bookmark" | "save_quick_link" | "change_setting" | "make_theme" | "remove" | "install_extension" => "browser",
         "make_routine" | "remind" | "save_skill" | "change_skill" | "set_up_connector" => "make",
         "collect" | "save_result" | "read_download" | "tell_when_done" => "results",
         "remember" | "find_chats" | "find_notes" | "read_note" | "save_note" => "memory",
@@ -180,9 +183,9 @@ fn all_tools(set: ToolSet) -> Vec<Tool> {
         (
             (false, true, false),
             "find",
-            "Searches the person's own tabs, history, bookmarks, downloads or Selancar's settings.",
+            "Searches the person's own tabs, history, bookmarks, downloads, Selancar's settings or Quick Links. Quick Links know the page of a code such as PROJ-300.",
             object(
-                json!({"where": {"type": "string", "enum": ["tabs", "history", "bookmarks", "downloads", "settings"]}, "query": text("Words to look for. Empty lists the newest.")}),
+                json!({"where": {"type": "string", "enum": ["tabs", "history", "bookmarks", "downloads", "settings", "quick_links"]}, "query": text("Words to look for. Empty lists the newest.")}),
                 &["where", "query"],
             ),
         ),
@@ -226,6 +229,16 @@ fn all_tools(set: ToolSet) -> Vec<Tool> {
             "save_bookmark",
             "Saves a bookmark.",
             object(json!({"url": text("The address."), "title": text("The title.")}), &["url", "title"]),
+        ),
+        (
+            (false, true, false),
+            "save_quick_link",
+            "Suggests a Quick Link: typing a short word and what changes opens a page, such as \"order 5734\". Only when the person asks for one. They see where it leads first.",
+            object(
+                json!({"name": text("What it opens, such as Orders."), "word": text("One short word to type first."),
+                "examples": {"type": "array", "items": {"type": "string"}, "maxItems": 3, "description": "Two or three real https addresses of one site that differ only in the part that changes. Find them first, never make them up."}}),
+                &["name", "word", "examples"],
+            ),
         ),
         (
             (false, true, false),
@@ -755,7 +768,8 @@ pub fn parse(name: &str, args: &Value, numbers: &Numbers) -> Result<Request, Str
                 "bookmarks" => BrowserAction::FindBookmarks { query },
                 "downloads" => BrowserAction::FindDownloads { query },
                 "settings" => BrowserAction::FindSettings { query },
-                _ => return Err("\"where\" must be tabs, history, bookmarks, downloads or settings.".into()),
+                "quick_links" => BrowserAction::FindQuickLinks { query },
+                _ => return Err("\"where\" must be tabs, history, bookmarks, downloads, settings or quick_links.".into()),
             }
         }
         "show" => match string(args, "what")?.as_str() {
@@ -785,6 +799,14 @@ pub fn parse(name: &str, args: &Value, numbers: &Numbers) -> Result<Request, Str
             }
         }
         "save_bookmark" => BrowserAction::SaveBookmark { url: string(args, "url")?, title: string(args, "title")? },
+        "save_quick_link" => {
+            let word = string(args, "word").ok().map(|w| clip(&visible(&w), 40)).filter(|w| !w.is_empty());
+            let examples: Vec<_> = list("examples")?.iter().filter_map(Value::as_str).take(3).map(|v| clip(v, 2000)).collect();
+            if examples.is_empty() {
+                return Err("\"examples\" is empty.".into());
+            }
+            BrowserAction::SaveQuickLink { link: QuickLinkWish { name: clip(&visible(&string(args, "name")?), 60), word, examples } }
+        }
         "make_theme" => {
             let optional = |key: &str| string(args, key).ok().map(|v| clip(&visible(&v), 80)).filter(|v| !v.is_empty());
             let pictures = args.get("pictures").and_then(Value::as_object).into_iter().flatten();

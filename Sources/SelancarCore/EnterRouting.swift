@@ -3,6 +3,7 @@ import Foundation
 /// Where Enter goes.
 public enum Destination: Hashable, Sendable {
     case open(URL)
+    case link(QuickLinkMatch)
     case search(String, URL)
     case ask(String)
 
@@ -10,10 +11,16 @@ public enum Destination: Hashable, Sendable {
 
     public var kind: Kind {
         switch self {
-        case .open: .open
+        case .open, .link: .open
         case .search: .search
         case .ask: .ask
         }
+    }
+
+    /// What Return does. A Quick Link says where it leads.
+    public var title: String {
+        guard case .link(let match) = self else { return kind.title }
+        return "Open " + (match.title.count > 40 ? match.title.prefix(39) + "…" : match.title)
     }
 }
 
@@ -33,9 +40,12 @@ extension Destination.Kind {
 /// sure the answer is search: it is fast and uses no AI plan.
 public enum EnterRouting {
     /// The first one is where Enter goes, the rest are what Tab offers, in order.
-    /// - Parameter frequentSites: Hosts the person visits often, such as "github.com".
+    /// - Parameters:
+    ///   - frequentSites: Hosts the person visits often, such as "github.com".
+    ///   - link: The Quick Link that fits for sure.
     public static func destinations(
-        for text: String, frequentSites: [String] = [], allowsAI: Bool, engine: SearchEngine = .duckDuckGo
+        for text: String, frequentSites: [String] = [], allowsAI: Bool, engine: SearchEngine = .duckDuckGo,
+        link: QuickLinkMatch? = nil
     ) -> [Destination] {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let input = AddressInput(text) else { return [] }
@@ -43,6 +53,7 @@ public enum EnterRouting {
         let ask: [Destination] = allowsAI ? [.ask(text)] : []
 
         if case .address(let url) = input { return [.open(url), search] + ask }
+        if let link { return [.link(link), search] + ask }
         if let url = addressAfterVerb(text) ?? frequentSite(text, in: frequentSites) { return [.open(url), search] + ask }
         return allowsAI && isForAI(text) ? ask + [search] : [search] + ask
     }

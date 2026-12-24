@@ -421,7 +421,23 @@ final class BrowserHands {
             guard let file = download(named: name) else { throw BrowserError.NotFound(what: "that file in the downloads") }
             return Facts(tab: nil, targetSignedIn: false, ownFile: isOwn(file, of: chat))
         case .remove(let kind, let ids): return Facts(targetSignedIn: false, changes: removals(kind, ids))
-        case .findTabs, .findHistory, .findBookmarks, .findDownloads, .findSettings, .show, .showTab, .closeTabs, .groupTabs,
+        case .saveQuickLink(let wish):
+            let link: QuickLink
+            do { link = try QuickLinks.made(of: wish) } catch {
+                throw BrowserError.NotPossible(reason: (error as? QuickLink.Problem)?.words ?? "This is no Quick Link.")
+            }
+            let shell = try place(of: chat)
+            guard !shell.space.isPrivate else { throw BrowserError.NotPossible(reason: "A private window keeps no Quick Links.") }
+            guard link.word.map({ !shell.space.quickLinks.book.words().contains($0) }) ?? true else {
+                throw BrowserError.NotPossible(reason: QuickLink.Problem.taken.words)
+            }
+            return Facts(
+                targetSignedIn: false,
+                changes: [
+                    "“\(link.usage)” opens \(link.example?.absoluteString ?? "")", "On \(link.host) only, in the address bar",
+                ])
+        case .findTabs, .findQuickLinks, .findHistory, .findBookmarks, .findDownloads, .findSettings, .show, .showTab, .closeTabs,
+            .groupTabs,
             .pinTabs, .moveTabs, .splitTabs, .saveBookmark, .installExtension, .saveFile, .tellWhenDone,
             .makeTheme:
             return Facts(targetSignedIn: false)

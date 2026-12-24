@@ -41,6 +41,8 @@ final class Library {
     @ObservationIgnored let history: History
     @ObservationIgnored private let keeps: Bool
     /// For an engine that keeps a list of its own.
+    /// All of a site is gone.
+    @ObservationIgnored var didForget: (String) -> Void = { _ in }
     @ObservationIgnored var didDelete: (DeletedVisits) -> Void = { _ in }
     /// In this run and only in memory, for private windows and tests.
     @ObservationIgnored private var visits: [String: Int] = [:]
@@ -109,6 +111,7 @@ final class Library {
     func deleteHistory(of site: String) async {
         didDelete(.pages(await history.deleteSite(site)))
         visits[site] = nil
+        didForget(site)
         await reload()
     }
 

@@ -18,6 +18,10 @@ public struct CommandBarItem: Identifiable, Equatable, Sendable {
         case moveToGroup(TabGroup.ID)
         case openSettings(SettingsPlace)
         case searchWith(SearchEngine)
+        /// One that Selancar suggests. The row also has a way to refuse it.
+        case addQuickLink(QuickLink)
+        /// A question about the page of a code.
+        case askAbout(QuickLinkMatch, String)
         case openChat(ChatID)
         case useSkill(SkillItem)
         /// What was typed sounds like something to do again and again.
@@ -90,6 +94,11 @@ public enum CommandBar {
         public var settings: [SettingsPlace] = []
         /// Those that could be used instead of the one there is.
         public var engines: [SearchEngine] = []
+        /// Quick Links that fit what is typed, the best first.
+        public var links: [QuickLinkMatch] = []
+        public var suggestedLink: QuickLink?
+        /// The page that a question begins with.
+        public var questionLink: QuickLinkMatch?
         /// Recent chats, newest first. Empty while AI chat is off.
         public var chats: [(id: ChatID, title: String)] = []
         /// Every skill that is on. Empty while AI chat is off.
@@ -211,18 +220,30 @@ public enum CommandBar {
             sources.offersRoutines && soundsLikeRoutine(query)
             ? [CommandBarItem(action: .makeRoutine(query), title: "Make a routine of this", detail: "Routine")] : []
 
+        // Where Return goes already is not listed again.
+        let entered = destinations.compactMap { if case .link(let match) = $0 { match } else { nil } }
+        let links = sources.links.filter { !entered.contains($0) }.prefix(3).map {
+            CommandBarItem(action: .go(.link($0)), title: $0.title, detail: "Quick Link")
+        }
+        let about = sources.questionLink.map {
+            [CommandBarItem(action: .askAbout($0, query), title: "Ask AI about \($0.title)", detail: "Adds the page")]
+        }
+        let suggested =
+            query.isEmpty
+            ? sources.suggestedLink.map { [CommandBarItem(action: .addQuickLink($0), title: $0.offer, detail: "Add")] } ?? [] : []
+
         switch mode {
         case .commands:
             let typed = destinations.map { CommandBarItem(action: .go($0), title: query, detail: $0.kind.title) }
             let rest =
                 query.isEmpty ? [] : Array(tabs.prefix(5)) + bookmarks.prefix(3) + pages.prefix(3) + chats.prefix(3) + typed
-            return Array((routine + actions + rest).prefix(limit))
+            return Array((links + (about ?? []) + routine + actions + rest).prefix(limit))
         case .address:
             // Places to go. A command is there once its name is typed.
             let items =
-                routine + Array(tabs.prefix(4)) + bookmarks.prefix(2) + pages.prefix(3) + chats.prefix(2)
+                links + (about ?? []) + routine + Array(tabs.prefix(4)) + bookmarks.prefix(2) + pages.prefix(3) + chats.prefix(2)
                 + actions.prefix(query.isEmpty ? 0 : 2)
-            return Array(items.prefix(visible))
+            return Array(items.prefix(visible - suggested.count)) + suggested
         }
     }
 

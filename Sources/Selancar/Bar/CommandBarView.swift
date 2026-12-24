@@ -158,10 +158,10 @@ struct CommandBarView: View {
                     }
                     .onExitCommand { shell.closeBar(from: .keyboard) }
                     .accessibilityLabel(isAddress ? "Address and search" : "Commands")
-                    .accessibilityHint(bar.kind.map { "Return: \($0.title). Tab changes it." } ?? "")
+                    .accessibilityHint(bar.kind == nil ? "" : "Return: \(bar.title). Tab changes it.")
                 if bar.isEdited, bar.selection == nil, let kind = bar.kind {
                     DestinationPill(
-                        kind: kind, height: button, radius: Corner.radius(in: radius, gap: buttonGap)
+                        kind: kind, title: bar.title, height: button, radius: Corner.radius(in: radius, gap: buttonGap)
                     ) { shell.submitBar(from: .pointer) }
                 }
             }
@@ -248,6 +248,22 @@ struct CommandBarRow: View, Equatable {
 
     var body: some View {
         let _ = WorkCount.built("CommandBarRow")
+        if case .addQuickLink(let link) = item.action {
+            HStack(spacing: 4) {
+                row
+                Button("Not Now") {
+                    shell.answerQuickLink(link, adds: false)
+                    shell.lookForBar(again: true)
+                }
+                .buttonStyle(.quiet).padding(.trailing, 4)
+            }
+            .accessibilityElement(children: .contain)
+        } else {
+            row
+        }
+    }
+
+    private var row: some View {
         Button(action: action) {
             // Icon and text stand exactly below the site's icon and the address: 16 and 44 points from the edge.
             HStack(spacing: 8) {
@@ -282,7 +298,8 @@ struct CommandBarRow: View, Equatable {
         case .run(let command): command.feature != nil
         case .openChat, .useSkill, .makeRoutine: true
         case .openSettings(let place): place == .ai
-        case .switchTo, .openPage, .moveToGroup, .switchProfile, .searchWith: false
+        case .switchTo, .openPage, .moveToGroup, .switchProfile, .searchWith, .addQuickLink: false
+        case .askAbout: true
         }
     }
 
@@ -312,12 +329,16 @@ struct CommandBarRow: View, Equatable {
     @ViewBuilder private var icon: some View {
         switch item.action {
         case .go(let destination):
-            if destination.kind == .search {
-                EngineIcon(engine: shell.space.search.engine)
+            if case .link(let match) = destination {
+                SiteIcon(site: match.url.siteName, size: 18, store: shell.store)
+            } else if destination.kind == .search {
+                EngineIcon(engine: shell.space.search.engine, size: 18)
             } else {
                 symbol(destination.kind.symbol)
             }
-        case .searchWith(let engine): EngineIcon(engine: engine)
+        case .searchWith(let engine): EngineIcon(engine: engine, size: 18)
+        case .addQuickLink(let link): SiteIcon(site: link.example?.siteName ?? link.host, size: 18, store: shell.store)
+        case .askAbout: symbol(Destination.Kind.ask.symbol)
         case .switchTo(let id): TabIcon(shell: shell, id: id, name: shell.store.tabs[id]?.url?.siteName ?? item.title, size: 18)
         case .openPage(let url): SiteIcon(site: url.siteName, size: 18, store: shell.store)
         case .run(let command): symbol(command.symbol)

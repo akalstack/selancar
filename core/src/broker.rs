@@ -742,7 +742,11 @@ impl ChatState {
             text.push(self.tab_list(&outcome.tabs, "No tab fits."));
         } else if matches!(
             action,
-            BrowserAction::FindHistory { .. } | BrowserAction::FindBookmarks { .. } | BrowserAction::FindDownloads { .. } | BrowserAction::FindSettings { .. }
+            BrowserAction::FindHistory { .. }
+                | BrowserAction::FindBookmarks { .. }
+                | BrowserAction::FindDownloads { .. }
+                | BrowserAction::FindSettings { .. }
+                | BrowserAction::FindQuickLinks { .. }
         ) {
             let lines: Vec<_> = outcome
                 .found
@@ -896,6 +900,7 @@ fn new_step(action: &BrowserAction, facts: &Facts) -> Step {
         A::FindBookmarks { .. } => (StepKind::Find, step!("Searching bookmarks", "Searched bookmarks", "Could not search bookmarks")),
         A::FindDownloads { .. } => (StepKind::Find, step!("Searching downloads", "Searched downloads", "Could not search downloads")),
         A::FindSettings { .. } => (StepKind::Find, step!("Searching settings", "Searched settings", "Could not search settings")),
+        A::FindQuickLinks { .. } => (StepKind::Find, step!("Looking at Quick Links", "Looked at Quick Links", "Could not look at Quick Links")),
         A::Show { target } => (
             StepKind::Show,
             match target {
@@ -953,6 +958,10 @@ fn new_step(action: &BrowserAction, facts: &Facts) -> Step {
         A::SaveBookmark { title, .. } => {
             (StepKind::Organize, step!("Bookmarking {page}", "Bookmarked {page}", "Could not bookmark {page}", page = name(title, 60)))
         }
+        A::SaveQuickLink { link } => (
+            StepKind::Organize,
+            step!("Adding the Quick Link {name}", "Added the Quick Link {name}", "Could not add the Quick Link {name}", name = name(&link.name, 60)),
+        ),
         A::MakeTheme { .. } => (StepKind::Setting, step!("Changing the theme", "Changed the theme", "Could not change the theme")),
         A::ChangeSetting { key, .. } => {
             let setting = facts.setting.as_ref().map(|s| &s.title).unwrap_or(key);

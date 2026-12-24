@@ -1,7 +1,7 @@
 /// Everything Selancar can do on request: from the menus, the command bar, a shortcut or a button.
 public enum BrowserCommand: String, CaseIterable, Sendable {
     case newTab, closeTab, closeOtherTabs, reopenTab, openAddress, openCommands
-    case back, forward, reload, copyAddress
+    case back, forward, reload, copyAddress, makeQuickLink
     case nextTab, previousTab, focusTabs, togglePin, toggleApp, moveTabUp, moveTabDown
     case groupTabs, ungroupTabs, nameGroup, foldGroup, tidyTabs
     case splitView, separatePages, movePageLeft, movePageRight, movePageUp, movePageDown, widenPage, narrowPage, equalPages
@@ -35,6 +35,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .forward: ("Forward", "chevron.right", Shortcut("]"), "")
         case .reload: ("Reload Page", "arrow.clockwise", Shortcut("r"), "refresh")
         case .copyAddress: ("Copy Address", "link", Shortcut("c", [.shift, .command]), "url link")
+        case .makeQuickLink: ("Make a Quick Link…", "link.badge.plus", nil, "shortcut code ticket number address")
         case .nextTab: ("Next Tab", "arrow.down.square", Shortcut("tab", .control), "")
         case .previousTab: ("Previous Tab", "arrow.up.square", Shortcut("tab", [.control, .shift]), "")
         case .focusTabs: ("Go to Tab List", "list.bullet", Shortcut("t", [.option, .command]), "select keyboard focus")
@@ -184,7 +185,8 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .splitView, .separatePages, .movePageLeft, .movePageRight, .movePageUp, .movePageDown, .widenPage, .narrowPage,
             .equalPages:
             .split
-        case .openAddress, .back, .forward, .reload, .copyAddress, .toggleBookmark, .find, .findNext, .findPrevious, .zoomIn,
+        case .openAddress, .back, .forward, .reload, .copyAddress, .makeQuickLink, .toggleBookmark, .find, .findNext,
+            .findPrevious, .zoomIn,
             .zoomOut,
             .actualSize, .printPage, .developerTools, .pageSource, .showSite, .clearSiteData, .pageProblems:
             .page
@@ -238,7 +240,8 @@ public enum ToolbarButton: String, CaseIterable, Sendable, Identifiable {
 
 /// A place in Settings that the command bar can open.
 public enum SettingsPlace: String, CaseIterable, Sendable {
-    case search, tabs, sidebar, earlier, sleep, privacy, permissions, passwords, extensions, profiles, start, downloads,
+    case search, quickLinks, tabs, sidebar, earlier, sleep, privacy, permissions, passwords, extensions, profiles, start,
+        downloads,
         importing,
         appearance,
         toolbar,
@@ -247,6 +250,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable {
     public var title: String {
         switch self {
         case .search: "Search Engine"
+        case .quickLinks: "Quick Links"
         case .tabs: "Tabs"
         case .sidebar: "Sidebar"
         case .earlier: "Earlier Tabs"
@@ -270,6 +274,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable {
 
     public var words: String {
         switch self {
+        case .quickLinks: "code ticket number short word address"
         case .search: "default google duckduckgo bing brave ecosia startpage web"
         case .tabs: "layout horizontal vertical size compact groups"
         case .sidebar: "left right hide width"

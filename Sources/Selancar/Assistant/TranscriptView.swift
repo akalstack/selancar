@@ -230,6 +230,10 @@ private struct EntryView: View, Equatable {
                 text: text, isGrowing: isGrowing, background: Theme.pageLayer,
                 register: { reading.texts[entry.id] = Reading.Weak(view: $0) }, folds: (chat.folds, "\(entry.id)"),
                 openLarge: { shell.openLarge($0, in: chat.id) },
+                pageOfCode: { code in
+                    guard let match = shell.space.quickLinks.book.matches(code).first(where: \.isSure) else { return nil }
+                    return (match.url, shell.space.icons[match.url.siteName])
+                },
                 open: { shell.openFromChat($0) })
         case .request(let request):
             RequestCard(
