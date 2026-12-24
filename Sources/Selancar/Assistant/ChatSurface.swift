@@ -7,6 +7,8 @@ import SwiftUI
 /// Its lines are wrapped once, for the width where the movement ends. The first line keeps its left edge, and the line at
 /// the top of the view stays there, so the text travels with the surface.
 final class ChatSurface: SurfaceView {
+    /// Told by SwiftUI, for a surface that is still being made.
+    private final class Places { var changed: ((CGRect) -> Void)? }
     private let shell: ShellModel
     private let paper = SurfaceView(fill: Theme.surface)
     private let transcript: HostView<AnyView>
@@ -14,6 +16,9 @@ final class ChatSurface: SurfaceView {
     private let actions: HostView<AnyView>
     /// What has to be in reach. Its place belongs to the input and not to the text.
     private let status: HostView<AnyView>
+    /// What floats over the text above it.
+    private let reach: HostView<AnyView>
+    private var reachable = CGRect.zero
     /// The transcript was laid out or scrolled.
     var moved: (_ isByHand: Bool) -> Void = { _ in }
     /// The mouse went down in the transcript and is still down.
@@ -26,13 +31,17 @@ final class ChatSurface: SurfaceView {
         title = host(ChatTitle(shell: shell, chats: chats), isCalm: true)
         actions = host(ChatActions(shell: shell, chats: chats), isCalm: true)
         status = host(ChatStatus(shell: shell, chats: chats), isCalm: true)
+        let places = Places()
+        reach = host(ReachButtons(shell: shell, chats: chats) { places.changed?($0) }, isCalm: true)
         super.init(fill: Theme.panel, border: Theme.hairline, radius: Theme.pageRadius, clips: true)
-        for view in [paper, transcript, status, title, actions] { addSubview(view) }
+        for view in [paper, transcript, status, reach, title, actions] { addSubview(view) }
+        places.changed = { [weak self] in self?.reachable = $0 }
+        reach.clickArea = { [weak self] in self?.reachable ?? .zero }
         transcript.laidOut = { [unowned self] in
             guard !isHidden, let chat = shell.shownChat else { return false }
             let reading = shell.reading(of: chat)
             reading.moved = { [weak self] in self?.moved($0) }
-            reading.bottom = shell.bottomHeight + ChatEdge.fade
+            reading.bottom = shell.bottomHeight + ChatEdge.fade + ReachButtons.room(chat)
             return reading.settle()
         }
         setAccessibilityIdentifier(AIMark.prefix + "chat")
@@ -44,9 +53,9 @@ final class ChatSurface: SurfaceView {
 
     required init?(coder: NSCoder) { fatalError("Not used") }
 
-    /// Read from the top: the name of the chat, what was said, then the buttons.
+    /// Read from the top: the name of the chat with its buttons, what was said, then what stands above the input.
     override func accessibilityChildren() -> [Any]? {
-        NSAccessibility.unignoredChildren(from: [title, transcript, status, actions])
+        NSAccessibility.unignoredChildren(from: [title, actions, transcript, status, reach])
     }
 
     static func columnLeft(_ width: CGFloat) -> CGFloat { max(16, (width - TranscriptView.columnWidth) / 2) }
@@ -59,7 +68,7 @@ final class ChatSurface: SurfaceView {
             isHidden = layout.isListOpen || !layout.isAssistantOpen
             arrange(layout, from: layout, with: nil, isShown: !isHidden, fades: false, slides: slides)
             if !isHidden, let spring {
-                for view in [transcript, status, title, actions] { view.fadeIn(over: MotionToken.fade) }
+                for view in [transcript, status, reach, title, actions] { view.fadeIn(over: MotionToken.fade) }
                 if slides { transcript.come(from: 24, with: spring) }
             }
             return
@@ -109,6 +118,17 @@ final class ChatSurface: SurfaceView {
         if spring == nil, status.frame != place { status.frame = place } else { status.move(to: place, with: spring) }
     }
 
+    /// In the middle above the input, or above the live picture that stands there. With room around it for the shadow.
+    func arrangeReach(_ layout: ShellLayout, with spring: LayerSpring?) {
+        guard layout.view != .start else { return }
+        let size = CGSize(width: min(320, layout.chat().width), height: ReachButtons.height + 20)
+        let bottom = layout.chat().height - shell.bottomHeight - ReachButtons.gap + 10
+        let place = CGRect(
+            x: ((layout.chat().width - size.width) / 2).rounded(), y: bottom - size.height, width: size.width, height: size.height
+        )
+        if spring == nil, reach.frame != place { reach.frame = place } else { reach.move(to: place, with: spring) }
+    }
+
     /// Between the input and its chat the surface looks like the paper below it, so it appears at once and
     /// only its words fade. On the way back it fades away over the paper.
     private func chatFade(_ layout: ShellLayout, _ spring: LayerSpring?, _ fades: Bool) -> Double? {
@@ -119,6 +139,11 @@ final class ChatSurface: SurfaceView {
     /// Where a point of the transcript is on the stage.
     func onStage(_ point: CGPoint) -> CGPoint {
         CGPoint(x: frame.minX + transcript.frame.minX + point.x, y: frame.minY + transcript.frame.minY + point.y)
+    }
+
+    /// For tests: where the floating buttons are on the stage, or nothing when there are none.
+    var reachOnStage: CGRect {
+        reachable.width < 1 ? .null : reachable.offsetBy(dx: frame.minX + reach.frame.minX, dy: frame.minY + reach.frame.minY)
     }
 
     /// The buttons at the top change between the panel and the full chat.

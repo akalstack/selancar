@@ -382,6 +382,28 @@ public struct ShellLayout: Equatable, Sendable {
         return CGRect(x: input.midX - width / 2, y: input.minY - 10 - size.height, width: size.width, height: size.height)
     }
 
+    /// The widest line of a chat.
+    public static let chatColumn: CGFloat = 640
+    private static let chatPictureWidths: ClosedRange<CGFloat> = 180...280
+
+    /// How wide the live picture is in a full chat: what is free beside the text. Nil where that is too little.
+    public var chatPictureWidth: CGFloat? {
+        guard view == .chat else { return nil }
+        let free = (card.width - Self.chatColumn) / 2 - 12 - 24
+        return free < Self.chatPictureWidths.lowerBound ? nil : min(free, Self.chatPictureWidths.upperBound).rounded(.down)
+    }
+
+    /// The live picture in a full chat, at the top right beside the text, in the shape of the page. No text moves for it.
+    public var chatPicture: CGRect? {
+        guard let widest = chatPictureWidth else { return nil }
+        let shape = max(0.6, pageRest.width / max(pageRest.height, 1))
+        // Most of a low window stays free.
+        let height = min(widest / shape, card.height * 0.5)
+        let size = CGSize(width: (height * shape).rounded(), height: height.rounded())
+        return CGRect(
+            x: card.maxX - 12 - size.width, y: card.minY + Self.fullChatHeader + 4, width: size.width, height: size.height)
+    }
+
     /// The transcript: it fills the tab or it is the side panel. Closed, the panel waits outside the window.
     public func chat(slidesOut: Bool = true) -> CGRect {
         guard view == .page else { return card }

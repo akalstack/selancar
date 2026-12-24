@@ -301,6 +301,21 @@ struct ShellLayoutTests {
         #expect(abs(picture.width / picture.height - layout.page.width / layout.page.height) < 0.02, "the shape of the page")
     }
 
+    @Test(arguments: [760, 1000, 1100, 1280, 1500, 2560] as [CGFloat], [true, false])
+    func `in a full chat the picture is beside the text, or not there`(width: CGFloat, hasSidebar: Bool) {
+        let layout = ShellLayout(
+            window: CGSize(width: width, height: 800), isSidebarOpen: hasSidebar, isAssistantOpen: false, view: .chat,
+            hasPage: true)
+        let text = CGRect(
+            x: layout.card.midX - ShellLayout.chatColumn / 2, y: 0, width: ShellLayout.chatColumn, height: 800)
+        let room = layout.card.maxX - text.maxX
+        guard let picture = layout.chatPicture else { return #expect(room < 180 + 36, "there would be room") }
+        #expect(room >= 180 + 36 && (120...280).contains(picture.width))
+        #expect(!picture.intersects(text.insetBy(dx: -20, dy: 0)) && layout.card.contains(picture))
+        #expect(picture.maxX == layout.card.maxX - 12 && picture.minY >= layout.card.minY + ShellLayout.fullChatHeader)
+        #expect(abs(picture.width / picture.height - layout.pageRest.width / layout.pageRest.height) < 0.03)
+    }
+
     @Test func `the button grows to the left, away from the corner`() {
         func button(_ sign: AssistantSign) -> CGRect {
             ShellLayout(window: window, isSidebarOpen: true, isAssistantOpen: false, signWidth: sign.width).assistantButton

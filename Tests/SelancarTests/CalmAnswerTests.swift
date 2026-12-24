@@ -411,11 +411,11 @@ extension AppTests {
             #expect(try end() < free + 60, "the arrow comes as soon as words go below the input")
             reading.goToNewest()
             await window.rest()
-            #expect(try end() <= free - ChatStatus.line, "the newest words are above the input")
+            #expect(try end() <= free - ChatEdge.fade, "the newest words are above the input")
         }
 
         @Test(arguments: Place.allCases, [NSAppearance.Name.aqua, .darkAqua])
-        func `nothing of the chat shows behind the input, below it or behind the line with the arrow`(
+        func `nothing of the chat shows behind the input or below it, and the text goes on beside the arrow`(
             _ place: Place, _ look: NSAppearance.Name
         ) async throws {
             var chat = try await begin(place)
@@ -439,8 +439,13 @@ extension AppTests {
                 one.area(in: part) { Film.difference(one.pictures[0].squares[$0], other.pictures[0].squares[$0]) > 0.02 }.frame
             }
             let below = CGRect(
-                x: input.minX, y: input.minY - ChatStatus.line, width: input.width, height: stage.bounds.maxY - input.minY + 40)
+                x: input.minX, y: input.minY, width: input.width, height: stage.bounds.maxY - input.minY)
             #expect(changed(below) == .null)
+            // No strip: words up to the last few points, but not where the arrow is.
+            let beside = CGRect(x: input.minX, y: input.minY - 40, width: input.width / 2 - 40, height: 30)
+            #expect(changed(beside) != .null, "the text goes down to the input")
+            let arrow = CGRect(x: input.midX - 10, y: input.minY - 35, width: 20, height: 20)
+            #expect(changed(arrow) == .null, "nothing shines through the arrow")
             #expect(
                 changed(CGRect(x: input.minX, y: input.minY - 200, width: input.width, height: 120)) != .null, "it does scroll")
         }

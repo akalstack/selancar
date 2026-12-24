@@ -5,7 +5,7 @@ import SwiftUI
 /// The words of a chat. Only the rows in view are built, and a new word changes only the last answer.
 struct TranscriptView: View {
     /// Lines longer than this are tiring to read.
-    static let columnWidth: CGFloat = 640
+    static let columnWidth = ShellLayout.chatColumn
     let shell: ShellModel
     let chats: ChatController
 
@@ -62,7 +62,7 @@ private struct ChatScroll: View {
     }
 }
 
-/// Text runs out softly below the header, and above the input with what stands there. Nothing lies over words.
+/// Text runs out softly below the header, and in the last few points above the input.
 struct ChatEdge: View {
     static let fade: CGFloat = 14
     let shell: ShellModel
@@ -95,7 +95,8 @@ private struct TurnView: View, Equatable {
         let _ = WorkCount.built("TurnView")
         let lastQuestion = isNewest && chats.core != nil ? turn.entries.last(where: \.isQuestion)?.id : nil
         TurnLayout(
-            bottom: isNewest ? shell.bottomHeight + ChatEdge.fade : 0, viewport: viewport, leadRow: isNewest ? chat.lead : nil,
+            bottom: isNewest ? shell.bottomHeight + ChatEdge.fade + ReachButtons.room(chat) : 0, viewport: viewport,
+            leadRow: isNewest ? chat.lead : nil,
             isNewest: isNewest, follows: isNewest && reading.follows, showsWork: isNewest && chat.showsWork,
             geometry: reading.geometry(of: turn.id)
         ) {
@@ -438,17 +439,26 @@ struct ChatActions: View {
     static func pageButtonWidth(isNarrow: Bool) -> CGFloat { isNarrow ? ShellLayout.button : 116 }
     let shell: ShellModel
     let chats: ChatController
+    @Environment(MotionSettings.self) private var motion
 
     var body: some View {
         let _ = WorkCount.built("ChatActions")
         ZStack(alignment: .trailing) {
             if shell.view == .chat {
-                if let page = shell.fullChatPage {
-                    ShowPageButton(page: page, isWaiting: shell.tab?.isPageWaiting == true, isNarrow: shell.isChatNarrow) {
-                        shell.showPageOfFullChat(from: .pointer)
+                HStack(spacing: Corner.gap) {
+                    if let tab = shell.watchable {
+                        ChoiceButton(title: "Watch", isMain: false) { shell.showPage(ofTask: tab, from: .pointer) }
+                            .help("Go where AI is now").transition(.opacity)
+                    } else if let page = shell.fullChatPage, !isPictured(page) {
+                        ShowPageButton(page: page, isWaiting: shell.tab?.isPageWaiting == true, isNarrow: shell.isChatNarrow) {
+                            shell.showPageOfFullChat(from: .pointer)
+                        }
+                        .transition(.opacity)
                     }
-                    .padding(.trailing, Corner.pageGap)
                 }
+                .padding(.trailing, Corner.pageGap)
+                .animation(motion.fade, value: shell.pictured)
+                .animation(motion.fade, value: shell.watchable)
             } else if shell.shownChat != nil {
                 IconButton(
                     symbol: "arrow.up.left.and.arrow.down.right", label: "Open in Full", keys: shell.keys(.toggleFullChat),
@@ -461,6 +471,11 @@ struct ChatActions: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+    }
+
+    /// The live picture shows it and leads there as well.
+    private func isPictured(_ page: PageModel) -> Bool {
+        shell.pictured.flatMap { shell.profile.model($0)?.page } === page
     }
 }
 

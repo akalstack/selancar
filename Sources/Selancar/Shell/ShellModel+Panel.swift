@@ -344,9 +344,18 @@ extension ShellModel {
 
     // MARK: The live picture
 
-    /// The page AI works on in the task in the panel, while it is not in view anyway.
-    var pictured: TabID? {
-        guard let chats, hasPanel, let id = isListOpen ? hoveredTask : chatID,
+    /// The page AI works on in the task in the panel or in the full chat, while it is not in view anyway.
+    var pictured: TabID? { view == .chat && !hasRoomForPicture ? nil : pageOfWork }
+
+    /// The same page, where there is no room for its picture: then a button leads there.
+    var watchable: TabID? { view == .chat && !hasRoomForPicture ? pageOfWork : nil }
+
+    private var hasRoomForPicture: Bool {
+        layout(in: CGSize(width: windowWidth, height: 0)).chatPictureWidth != nil
+    }
+
+    private var pageOfWork: TabID? {
+        guard let chats, hasPanel || view == .chat, let id = isListOpen ? hoveredTask : chatID,
             let tab = chats.places[id], chats.models[id]?.isRunning == true, tab != store.activeID || view != .page,
             store.tabs.split(of: store.activeID)?.panes.contains(tab) != true,
             let page = profile.model(tab)?.page, page.failure == nil

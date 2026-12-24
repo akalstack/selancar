@@ -40,9 +40,9 @@ final class PagesView: NSView {
     /// The page in view comes out of its small picture. It has its size already, and the one that was here stays below it
     /// until it has arrived.
     func arrange(_ layout: ShellLayout, growing start: CGRect, with spring: LayerSpring) {
-        guard let id = shell.store.activeID, shell.splitInView(in: layout.page.size) == nil,
-            let old = hosts.first(where: { !$0.isHidden && $0.pane.tab != id })
-        else { return arrange(layout, .none) }
+        guard let id = shell.store.activeID, shell.splitInView(in: layout.page.size) == nil else { return arrange(layout, .none) }
+        // Out of a full chat there may be none.
+        let old = hosts.first { !$0.isHidden && $0.pane.tab != id }
         area = layout.page
         split = nil
         let host =
@@ -53,7 +53,7 @@ final class PagesView: NSView {
                 return host
             }()
         for other in hosts where other !== host && other !== old { other.leave() }
-        addSubview(host, positioned: .above, relativeTo: old)
+        if let old { addSubview(host, positioned: .above, relativeTo: old) }
         host.claim(id)
         host.isHeld = false
         host.arrange(
@@ -82,8 +82,10 @@ final class PagesView: NSView {
             // One page, a chat with a page beside it, or nothing.
             let id = store.activeID
             let host = host(for: id)
+            // In a full chat its live picture has it.
+            let isPictured = layout.view == .chat && id != nil && shell.pictured == id
             host.arrange(
-                tab: id, page: shell.tab?.page, frame: area, rest: layout.pageRest,
+                tab: id, page: isPictured ? nil : shell.tab?.page, frame: area, rest: layout.pageRest,
                 offset: layout.view == .chat ? -layout.pageRest.width : 0, isHidden: layout.view == .start, movement)
             host.setPart(ofSplit: false, isActive: false, isMoving: movement.spring != nil)
             host.isHeld = false

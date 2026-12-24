@@ -90,7 +90,7 @@ final class LivePicture: SurfaceView {
         }
         fit()
         let title = page.displayTitle
-        setAccessibilityLabel("The page AI works on: \(title)")
+        setAccessibilityLabel("Watch: \(title)")
         toolTip = "Show \(title)"
     }
 
@@ -134,6 +134,20 @@ final class LivePicture: SurfaceView {
     }
 
     // MARK: Using it
+
+    override var acceptsFirstResponder: Bool { NSApp.isFullKeyboardAccessEnabled && !isHidden }
+    override var canBecomeKeyView: Bool { acceptsFirstResponder }
+    override var focusRingMaskBounds: NSRect { bounds }
+    override func drawFocusRingMask() {
+        NSBezierPath(roundedRect: bounds, xRadius: Self.radius, yRadius: Self.radius).fill()
+    }
+    override func keyDown(with event: NSEvent) {
+        if event.charactersIgnoringModifiers == " " || event.keyCode == 36 {
+            open(from: .keyboard)
+        } else {
+            super.keyDown(with: event)
+        }
+    }
 
     override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

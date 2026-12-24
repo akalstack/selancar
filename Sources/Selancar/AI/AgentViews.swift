@@ -56,25 +56,6 @@ extension ShellModel {
     }
 }
 
-/// Beside the line that says what is happening: the way to where AI is, or the way back to work.
-struct AgentButtons: View {
-    let shell: ShellModel
-    let chats: ChatController
-    let chat: ChatModel
-
-    var body: some View {
-        if let core = chats.core {
-            // On the page that AI has, the same words stand at its bottom.
-            if chat.isPaused, chats.place(of: chat.id) != shell.store.activeID || shell.view != .page {
-                ChoiceButton(title: "Let AI continue", isMain: true) { core.goOn(chat.id) }
-            } else if chat.isRunning, !chat.isPaused, let place = chats.place(of: chat.id), place != shell.store.activeID {
-                ChoiceButton(title: "Watch", isMain: false) { chats.watch(chat.id) }
-                    .help("Go where AI is now")
-            }
-        }
-    }
-}
-
 /// After a task: what AI opened goes away with one click, and comes back with Undo.
 struct CloseOpenedButton: View {
     let shell: ShellModel

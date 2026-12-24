@@ -197,13 +197,14 @@ final class StageView: NSView, ShellStage {
         observeTasks()
     }
 
-    /// Above the input of a task, or beside the row of the list that the pointer rests on.
+    /// Above the input of a task, at the top right of a full chat, or beside the row of the list that the pointer rests on.
     private func arrangePicture(from old: ShellLayout, grows: Bool = false, with spring: LayerSpring?) {
         guard let picture else { return }
+        defer { chat?.arrangeReach(layout, with: old == layout ? nil : spring) }
         let status = ChatStatus.height(shell.shownChat)
-        // The status line stays between the input and the picture.
-        let above = layout.picture(aboveInput: shell.inputHeight).offsetBy(dx: 0, dy: 6 - status)
-        var frame = above
+        // Messages that wait stand between the input and the picture.
+        let above = layout.picture(aboveInput: shell.inputHeight).offsetBy(dx: 0, dy: -status)
+        var frame = layout.chatPicture ?? above
         if shell.isListOpen {
             let row = shell.hoveredTask.flatMap { list?.rows.frames[$0] }
             let height = (300 / above.width * above.height).rounded()
@@ -214,7 +215,8 @@ final class StageView: NSView, ShellStage {
         }
         let wanted = shell.pictured
         if layout.view != .start, !shell.isListOpen {
-            let top = wanted != nil ? above.minY - 6 : layout.input(height: shell.inputHeight).minY - status
+            let top =
+                wanted != nil && layout.view == .page ? above.minY - 6 : layout.input(height: shell.inputHeight).minY - status
             let room = layout.chat().maxY - top
             if layout.hasPanel || layout.view == .chat, shell.bottomHeight != room { shell.bottomHeight = room }
         }
@@ -222,14 +224,15 @@ final class StageView: NSView, ShellStage {
             guard !picture.isHidden else { return }
             guard let spring, motion.effects != .reduced, old.hasPanel, !layout.hasPanel else {
                 // The page it showed is in its own place now, or its work is over.
-                if spring == nil || picture.tab == shell.store.activeID { return picture.hide() }
+                if spring == nil || layout.view == .page && picture.tab == shell.store.activeID { return picture.hide() }
                 return leave(picture)
             }
             // It goes out with the panel.
             return picture.move(
                 to: picture.frame.offsetBy(dx: layout.chat().minX - layout.assistantPanel.minX, dy: 0), with: spring)
         }
-        let isNew = picture.isHidden || picture.tab != wanted
+        // Between a full chat and the panel it has another place, and does not cross the text on its way there.
+        let isNew = picture.isHidden || picture.tab != wanted || old.view != layout.view
         if isNew { picture.stopMoving() }
         picture.show(wanted, at: layout.pageRest)
         picture.isHidden = false
@@ -238,8 +241,8 @@ final class StageView: NSView, ShellStage {
         if let spring, grows, motion.effects != .reduced {
             // The page that was in view becomes the picture of it.
             picture.frame = frame
-            picture.grow(from: layout.page, radius: Theme.pageRadius, with: spring)
-        } else if let spring, !old.hasPanel, motion.effects != .reduced {
+            picture.grow(from: old.view == .page ? old.page : layout.page, radius: Theme.pageRadius, with: spring)
+        } else if let spring, !old.hasPanel, layout.view == .page, old.view == .page, motion.effects != .reduced {
             picture.frame = frame.offsetBy(dx: old.chat().minX - layout.assistantPanel.minX, dy: 0)
             picture.move(to: frame, with: spring)
         } else {
@@ -385,7 +388,7 @@ final class StageView: NSView, ShellStage {
         sidePanel.rest(isOpen: layout.isSidePanelOpen)
         chat?.isHidden = layout.view == .start || (layout.view == .page && (!layout.isAssistantOpen || layout.isListOpen))
         list?.isHidden = !layout.isListOpen
-        if let picture, shell.pictured == nil, !picture.isHidden, !layout.hasPanel { picture.hide() }
+        if let picture, shell.pictured == nil, !picture.isHidden, !layout.hasPanel, layout.view != .chat { picture.hide() }
         panelShadow.isHidden = !layout.isPanelFloating
         input.isHidden = layout.view == .page && !layout.isAssistantOpen
         if holder.item == nil, !isFollowingHand { pages.rest() }

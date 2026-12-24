@@ -27,6 +27,8 @@ struct AssistantButton: View {
                     .transition(.opacity)
                 }
                 .frame(width: AssistantSign.needsAnswer(1).width, alignment: .trailing)
+                // Another tab is another place, and not a panel that opens. Inside, so it has the last word.
+                .transaction(value: shell.store.activeID) { $0.animation = nil }
                 .animation(motion.move(.slide), value: isOpen)
                 // More words come when the address has made room for them.
                 .animation(sign.width > ShellLayout.button ? motion.fade.delay(0.1) : motion.fade, value: sign)
@@ -38,8 +40,6 @@ struct AssistantButton: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle())
-            // Another tab is another place, and not a panel that opens.
-            .transaction(value: shell.store.activeID) { $0.animation = nil }
             .onHover { isHovering = $0 }
             .hoverLabel(label(isOpen, sign), keys: shell.keys(.toggleAssistant))
             .accessibilityLabel(label(isOpen, sign))

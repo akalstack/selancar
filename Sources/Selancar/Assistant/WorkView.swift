@@ -1,18 +1,16 @@
 import SelancarCore
 import SwiftUI
 
-/// What has to be in reach above the input: the messages that wait, the way to a question, the buttons of a running task
-/// and the arrow to the newest text. Its height does not change while a chat is read.
+/// The messages that wait, in rows of their own above the input.
 struct ChatStatus: View {
     let shell: ShellModel
     let chats: ChatController
 
-    static let line: CGFloat = 32
     private static let message: CGFloat = 41
 
     static func height(_ chat: ChatModel?) -> CGFloat {
         guard let chat else { return 0 }
-        return line + (chat.waiting.isEmpty ? 0 : CGFloat(min(chat.waiting.count, 2)) * message)
+        return CGFloat(min(chat.waiting.count, 2)) * message
     }
 
     var body: some View {
@@ -23,8 +21,6 @@ struct ChatStatus: View {
                     WaitingMessage(text: text, key: FlightKey(chat: chat.id, entry: nil), flights: shell.flights)
                         .frame(height: Self.message, alignment: .top)
                 }
-                ReachLine(shell: shell, chats: chats, chat: chat, reading: shell.reading(of: chat)).id(chat.id)
-                    .frame(height: Self.line)
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
             // The line in the chat is hidden while AI writes. Who listens still hears what happens, and hears it once.
@@ -54,49 +50,117 @@ private struct WaitingMessage: View {
     }
 }
 
-private struct ReachLine: View {
+/// What floats above the input, in the middle: the way to a question that is out of view, the button that lets AI go on,
+/// and the arrow to the newest text. Each has a solid shape of its own, and beside them the text can be read and clicked.
+struct ReachButtons: View {
+    static let height: CGFloat = 30
+    static let gap: CGFloat = 10
     let shell: ShellModel
     let chats: ChatController
-    let chat: ChatModel
-    let reading: Reading
+    /// Where they take clicks, in this view.
+    let placed: (CGRect) -> Void
     @Environment(MotionSettings.self) private var motion
 
+    /// Beside a paused task the last lines end above its button. Everything else is there only while more lies below.
+    static func room(_ chat: ChatModel) -> CGFloat { chat.isPaused ? height + gap : 0 }
+
     var body: some View {
-        let _ = WorkCount.built("ReachLine")
-        // In view, the card says it itself.
-        let isAsking = chat.needsAnswer && reading.hasMore
-        HStack(spacing: 9) {
-            if isAsking {
-                Button {
-                    reading.goToRequest()
-                } label: {
-                    HStack(spacing: 8) {
-                        Circle().fill(Theme.accent).frame(width: 8, height: 8)
-                        Text("Needs you").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accent)
-                    }
-                    .frame(height: 26).contentShape(Rectangle())
-                }
-                .buttonStyle(PressStyle(scale: 0.985))
-                .help("Go to the question")
-                .accessibilityHint("Goes to the question")
-                .transition(.opacity)
+        let _ = WorkCount.built("ReachButtons")
+        ZStack {
+            if let chat = shell.shownChat {
+                Row(shell: shell, chats: chats, chat: chat, reading: shell.reading(of: chat), placed: placed).id(chat.id)
             }
-            Spacer(minLength: 0)
-            AgentButtons(shell: shell, chats: chats, chat: chat)
-            // It keeps its place, so nothing beside it moves when it comes or goes.
-            ZStack {
-                if reading.hasMore, !isAsking {
-                    IconButton(
-                        symbol: "arrow.down", label: chat.isRunning ? "Follow the newest text" : "Go to the newest message",
-                        size: 26, iconSize: 11, reach: 0
-                    ) { reading.goToNewest() }
-                    .transition(.opacity)
-                }
-            }
-            .frame(width: 26)
         }
-        .animation(motion.fade, value: reading.hasMore)
-        .animation(motion.fade, value: isAsking)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .coordinateSpace(.named("reach"))
+        // Another chat has its own at once.
+        .transaction(value: shell.shownChat?.id) { $0.animation = nil }
+    }
+
+    private struct Row: View {
+        let shell: ShellModel
+        let chats: ChatController
+        let chat: ChatModel
+        let reading: Reading
+        let placed: (CGRect) -> Void
+        @Environment(MotionSettings.self) private var motion
+
+        var body: some View {
+            // In view, the card says it itself.
+            let isAsking = chat.needsAnswer && reading.hasMore
+            let goesOn = chat.isPaused && !isAsking && canGoOn
+            let hasArrow = reading.hasMore && !isAsking
+            // The button stands in the middle, with as much room on its other side as the arrow takes.
+            HStack(spacing: 0) {
+                if goesOn {
+                    if hasArrow { Color.clear.frame(width: ReachButtons.height + 8, height: 1) }
+                    FloatingButton(title: "Let AI continue", isMain: true) { chats.core?.goOn(chat.id) }.transition(.opacity)
+                    if hasArrow { arrow.padding(.leading, 8).transition(.opacity) }
+                } else if isAsking {
+                    FloatingButton(title: "Needs you", isMain: false) { reading.goToRequest() }
+                        .help("Go to the question").accessibilityHint("Goes to the question").transition(.opacity)
+                } else if hasArrow {
+                    arrow.transition(.opacity)
+                }
+            }
+            .fixedSize()
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .named("reach"))
+            } action: {
+                placed($0)
+            }
+            .animation(motion.fade, value: isAsking)
+            .animation(motion.fade, value: goesOn)
+            .animation(motion.fade, value: hasArrow)
+        }
+
+        /// On the page that AI has, the same words stand at its bottom.
+        private var canGoOn: Bool {
+            chats.core != nil && (chats.place(of: chat.id) != shell.store.activeID || shell.view != .page)
+        }
+
+        private var arrow: some View {
+            let label = chat.isRunning ? "Follow the newest text" : "Go to the newest message"
+            return Button {
+                reading.goToNewest()
+            } label: {
+                Image(systemName: "arrow.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink)
+                    .frame(width: ReachButtons.height, height: ReachButtons.height)
+                    .background(Floating(shape: Circle(), fill: Theme.input))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(PressStyle(scale: 0.94))
+            .accessibilityLabel(label).help(label)
+        }
+    }
+}
+
+/// Over text: nothing below shines through, and an edge and a soft shadow set it apart on light and on dark.
+private struct Floating<Outline: InsettableShape>: View {
+    let shape: Outline
+    let fill: Color
+    var body: some View {
+        shape.fill(fill).strokeBorder(Theme.hairline)
+            .background(shape.fill(Theme.surface).shadow(color: Theme.shadow.opacity(0.18), radius: 6, y: 2))
+    }
+}
+
+private struct FloatingButton: View {
+    let title: String
+    let isMain: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                if !isMain { Circle().fill(Theme.accent).frame(width: 8, height: 8) }
+                Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(isMain ? Theme.onAccent : Theme.accent)
+            }
+            .padding(.horizontal, 14).frame(height: ReachButtons.height)
+            .background(Floating(shape: Capsule(), fill: isMain ? Theme.accent : Theme.input))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(PressStyle(scale: 0.97))
     }
 }
 

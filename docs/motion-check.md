@@ -81,11 +81,11 @@ The commit is where a fault was fixed. "None" means no fault was found.
 | New lines fade in | `AnswerView` | measured | None. No line moves after it was seen | |
 | Steps open and fold | `WorkView` | measured | None | |
 | The light over the line about the work | `LightText` | measured | It ran on in a window nobody saw | 71a67d5 |
-| The arrow to the newest text | `WorkView` | measured | None. Nothing of the chat shows behind it or behind the input | |
+| The arrow to the newest text | `ReachButtons` | measured | None. The text goes on beside it, and nothing shows through it or behind the input | |
 | Buttons below an answer | `TranscriptView` | read only | None found | |
 | Cards of files and tabs in the input | `InputBarView` | read only | None found | |
 | Something is held over the chat | `ChatDrop` | measured | None | |
-| The live picture of a task | `LivePicture` | read only | It lit up through what covered it | 71a67d5 |
+| The live picture of a task, in the panel and at the top right of a full chat | `LivePicture` | read only | It lit up through what covered it | 71a67d5 |
 | The pointer and the mark of AI on a page | `PageHost`, `ChatController` | read only | None found | |
 
 ## Tabs, notices and cards on the page
@@ -117,7 +117,7 @@ What shows for one thing, and then for another. The tests are in `NextOneTests` 
 | Two lists over the input | `PickerView` | measured | The one that closed jumped to the place of the next, and lay over the input | a1ef1e8 |
 | What the AI button says | `AssistantButton`, `StageView` | measured | "Needs you" slid in by its whole width | a1ef1e8 |
 | The tabs of a task, with another chat | `TaskTabs` | measured | They folded or opened because the other chat had them so | a1ef1e8 |
-| The buttons beside the arrow to the newest text | `WorkView` | measured | They moved aside for it | a1ef1e8 |
+| The arrow to the newest text, and what stands beside it | `ReachButtons` | measured | The button beside it moved aside. Now the arrow floats in the middle and nothing makes room for it | a1ef1e8 |
 | Names below one field and the next | `PasswordsOnPage` | measured | None | |
 | The pointer of AI, on another page | `PageHost` | measured | None | |
 | The marks of AI on tabs | `TabStrip` | measured | None | |

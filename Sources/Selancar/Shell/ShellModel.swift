@@ -265,7 +265,7 @@ final class ShellModel {
     let taskSearch = TaskSearch()
     /// The task in the list that the pointer rests on.
     var hoveredTask: ChatID?
-    /// What the transcript keeps clear of at its bottom: the input, the status line and the live picture. Set by the stage.
+    /// What the transcript keeps clear of at its bottom: the input, the messages that wait and the live picture. Set by the stage.
     var bottomHeight: CGFloat = 0
     /// How each chat is read in this window.
     @ObservationIgnored private var readings: [ChatID: Reading] = [:]

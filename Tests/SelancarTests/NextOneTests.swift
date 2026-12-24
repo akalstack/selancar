@@ -180,37 +180,40 @@ extension AppTests {
             }
         }
 
-        @Test func `the buttons over the input stay where they are when the arrow to the newest text comes`() async throws {
-            let own = await page("bay"), other = await page("bay")
+        /// Whatever waits, the arrow floats in the middle over the text, and nothing makes room for it.
+        @Test(arguments: [0, 1, 3], [760, 1280, 2560] as [CGFloat])
+        func `the arrow to the newest text is in the middle above the input`(_ waiting: Int, _ width: CGFloat) async throws {
+            window.setContentSize(CGSize(width: width, height: 760))
             try await until("the AI core") { shell.chats?.core != nil }
             let chats = try #require(shell.chats)
             var long = chat("Alpha")
             long.ask("And then?", at: .now)
+            long.waiting = (0..<waiting).map { "Message \($0)" }
             chats.put(long)
-            chats.attach(other, to: long.id)
-            chats.marks[other] = .working
-            store.select(own, from: .keyboard)
-            await open(long)
-            try #require(chats.place(of: long.id) == other, "so there is a way to watch it")
-            let panel = layout.assistantPanel
-            let scroll = try #require(all(NSScrollView.self).first { view in (view.documentView?.frame.height ?? 0) > 800 })
-            let line = CGRect(x: panel.minX, y: layout.input(height: shell.inputHeight).minY - 40, width: panel.width, height: 36)
-            func film(_ y: CGFloat) async throws -> Film {
-                try await Film.take(of: window, seconds: 0.4) {
-                    scroll.contentView.scroll(to: CGPoint(x: 0, y: y))
-                    scroll.reflectScrolledClipView(scroll.contentView)
-                }
-            }
-            let end = scroll.contentView.bounds.minY
-            _ = try await film(max(0, end - 1500))
+            store.openNewTab(from: .keyboard)
+            shell.openChat(long.id, from: .keyboard)
+            let model = try #require(chats.models[long.id])
             await window.rest()
-            #expect(shell.reading(of: try #require(chats.models[long.id])).hasMore)
-            let watch = CGRect(x: line.minX, y: line.minY, width: line.width - 60, height: line.height)
-            let away = try await film(end)
-            #expect(!shell.reading(of: try #require(chats.models[long.id])).hasMore)
-            let (first, last) = try (#require(away.pictures.first), #require(away.pictures.last))
-            let moved = away.area(in: watch) { Film.difference(first.squares[$0], last.squares[$0]) > 0.04 }
-            #expect(moved.count == 0, "\(moved)")
+            let reading = shell.reading(of: model), surface = try #require(window.stage.chat)
+            let input = layout.input(height: shell.inputHeight)
+            let free = input.minY - ChatStatus.height(model)
+            #expect(shell.bottomHeight == layout.chat().maxY - free, "only messages that wait take room")
+            let scroll = try #require(all(NSScrollView.self).first { view in (view.documentView?.frame.height ?? 0) > 800 })
+            let end = scroll.contentView.bounds.minY
+            for y in [max(0, end - 900), end] {
+                scroll.contentView.scroll(to: CGPoint(x: 0, y: y))
+                scroll.reflectScrolledClipView(scroll.contentView)
+                await window.rest()
+                #expect(shell.bottomHeight == layout.chat().maxY - free, "nothing moves for the arrow")
+                let place = surface.reachOnStage
+                guard reading.hasMore else {
+                    #expect(place == .null)
+                    continue
+                }
+                #expect(abs(place.midX - input.midX) <= 1 && abs(place.maxY - (free - 10)) <= 1, "\(place) over \(input)")
+                #expect(place.size == CGSize(width: 30, height: 30))
+            }
+            #expect(!reading.hasMore)
         }
 
         /// The lists over the input open at the button they belong to, and the panel of a site at its icon.

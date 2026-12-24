@@ -215,6 +215,42 @@ extension AppTests {
             await finish()
         }
 
+        @Test func `in a full chat the live picture is at the top right, and a button leads there where it has no room`()
+            async throws
+        {
+            window.setContentSize(CGSize(width: 1500, height: 800))
+            _ = try await open("page/1")
+            let (chat, page) = try await beginTask()
+            let picture = try #require(stage.picture)
+            try await until("the picture") { picture.isLive }
+            shell.openChat(chat.id, from: .pointer)
+            shell.showFullChat(from: .pointer)
+            try #require(shell.view == .chat && shell.shownChat === chat)
+            try await until("the picture in the full chat") { picture.isLive && !picture.isHidden && picture.tab == page }
+            #expect(picture.frame == stage.layout.chatPicture && shell.watchable == nil)
+            let text = CGRect(x: stage.layout.card.midX - 320, y: 0, width: 640, height: 800)
+            #expect(!picture.frame.intersects(text))
+            #expect(picture.accessibilityLabel()?.hasPrefix("Watch: ") == true)
+            // The text does not end earlier for it.
+            #expect(shell.bottomHeight == stage.layout.chat().maxY - stage.layout.input(height: shell.inputHeight).minY)
+            // Too narrow: nothing of the picture is left to do, and a button is there instead.
+            window.setContentSize(CGSize(width: 900, height: 700))
+            try await until("the button") { shell.watchable == page && !picture.isLive && picture.isHidden }
+            window.setContentSize(CGSize(width: 1500, height: 800))
+            try await until("the picture again") { picture.isLive && picture.frame == stage.layout.chatPicture }
+            // The page itself, and back.
+            #expect(picture.accessibilityPerformPress())
+            try await until("the page") { stage.layout.view == .page && !picture.isLive }
+            #expect(shell.view == .page && store.activeID == page && !picture.isLive)
+            #expect(store.models[page]?.page?.engine.view.window != nil, "the page is in view itself")
+            shell.showFullChat(from: .pointer)
+            try await until("the picture once more") { shell.view == .chat && picture.isLive && picture.tab == page }
+            #expect(picture.frame == stage.layout.chatPicture && !picture.isHidden)
+            shell.stopAnswer()
+            try await until("the picture to go") { picture.isHidden && !picture.isLive }
+            await finish()
+        }
+
         @Test func `a task keeps going when the person changes the tab`() async throws {
             let mine = try await open("page/1"), other = try await open("page/3")
             let (chat, _) = try await beginTask()
