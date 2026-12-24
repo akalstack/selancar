@@ -721,7 +721,12 @@ AI works in its own tabs without getting in the way. The person can watch at any
 Chosen by the owner on 2026-12-23. One place for all of AI's work, on the right, the same with tabs in the sidebar, tabs on top and a hidden sidebar.
 
 - **The AI button** at the top right shows what goes on: a plain chat symbol at rest, an arc around it with the number of running tasks, and **Needs you** when one waits for an answer. A task that is done shows a quiet dot until it was opened.
-- **A click opens the panel.** It shows the chat of the page in view, or the list when a task needs an answer. **All tasks** at its top leads to the list, and one shortcut opens it directly.
+- **A click opens the panel.** It shows the chat of the page in view. When the page has none, or a task needs an answer, it shows the list. **All tasks** at the top of a chat leads to the list, and one shortcut opens it directly.
+- **The list is the start, with the input below it** (the owner, 2026-12-24). There is no empty chat of its own beside a page any more, with "Continue" and a few recent chats.
+  - The input stays at the bottom and has the keyboard at once. Sending starts a new chat about the page in view, and the list slides aside for it.
+  - Right above the input stands one quiet row with up to three skills that fit this site, or "Summarize this page". The others are behind "/". The switch **Suggestions** hides the row.
+  - Search is a small button at the top, and the field opens when it is needed.
+  - On the first day, without any chat, there is only this row and the input.
 - **The list:** needs an answer first, then working, then done and other past chats, with search. It is the chat history too, so there is only one list. An order made by dragging stays for running tasks.
 - **Open a task:** its chat takes the panel, with the live picture of the page AI is using above the input. The person's own page stays open beside it.
 - **In a full chat the live picture is at the top right,** below the title row, in the free space beside the text (the owner, 2026-12-24). It is about 280 points wide, smaller in a narrower window, and stays there while the text scrolls.
