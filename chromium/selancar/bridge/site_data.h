@@ -4,11 +4,16 @@
 #ifndef SELANCAR_BRIDGE_SITE_DATA_H_
 #define SELANCAR_BRIDGE_SITE_DATA_H_
 
+#include <string>
+
 #include "selancar/public/selancar_bridge.h"
 
 class Profile;
 
 namespace selancar {
+
+// What `ClearData` really clears for a site: "example.com" for "mail.example.com".
+std::string ReachOf(const char* site);
 
 // Deletes what sites keep in this profile. `since` is in seconds since 1970, 0 for everything.
 // `site` can be null for all sites.

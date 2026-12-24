@@ -148,6 +148,10 @@ public final class ChromiumEngine: BrowserEngine {
         _ = try? await answer { bridge.data_clear(id, 0, site, $0, $1) }
     }
 
+    public func reach(ofSite site: String) async -> String? {
+        try? await answer { bridge.data_reach(site, $0, $1) }
+    }
+
     public func setMemorySaver(_ level: MemorySaver) {
         bridge.set_memory_saver(SelancarMemorySaver(UInt32(level.rawValue)))
     }

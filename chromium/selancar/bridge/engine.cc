@@ -319,6 +319,10 @@ const SelancarEngine kTable = {
             done(context, false, "The profile is not ready.");
           }
         },
+    .data_reach =
+        [](const char* site, SelancarTextDone done, void* context) {
+          done(context, true, ReachOf(site).c_str());
+        },
     .cookies_list =
         [](SelancarProfileID id, const char* host, SelancarTextDone done, void* context) {
           if (Profile* profile = Engine::Get().ProfileOf(id)) {
