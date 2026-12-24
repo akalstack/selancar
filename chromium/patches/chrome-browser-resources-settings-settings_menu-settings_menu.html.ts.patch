@@ -1,0 +1,31 @@
+diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.html.ts b/chrome/browser/resources/settings/settings_menu/settings_menu.html.ts
+index a51a5ea89f..dd75467784 100644
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.html.ts
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.html.ts
+@@ -50,7 +50,7 @@ export function getHtml(this: SettingsMenuElement) {
+     </a>
+     <a role="menuitem" id="performance" href="/performance"
+         class="cr-nav-menu-item menu-item" ?hidden="${
+-            this.shouldHideMenuItem_(this.pageVisibility_?.performance)}">
++            this.shouldHideMenuItem_(false)}">
+       <cr-icon icon="${this.getRouteIcon_(routes.PERFORMANCE)}"></cr-icon>
+       <span class="menu-label">$i18n{performancePageTitle}</span>
+       <cr-ripple></cr-ripple>
+@@ -70,7 +70,7 @@ export function getHtml(this: SettingsMenuElement) {
+       <cr-ripple></cr-ripple>
+     </a>
+     ${!this.settingsRefresh2026Enabled_ ? html`
+-      <a role="menuitem" id="search" href="/search"
++      <a role="menuitem" id="search" href="/search" hidden
+           class="cr-nav-menu-item menu-item">
+         <cr-icon icon="${this.getRouteIcon_(routes.SEARCH)}"></cr-icon>
+         <span class="menu-label">$i18n{searchPageTitle}</span>
+@@ -118,7 +118,7 @@ export function getHtml(this: SettingsMenuElement) {
+       <cr-ripple></cr-ripple>
+     </a>
+     ${this.settingsRefresh2026Enabled_ ? html`
+-      <a role="menuitem" id="search" href="/search"
++      <a role="menuitem" id="search" href="/search" hidden
+           class="cr-nav-menu-item menu-item">
+         <cr-icon icon="${this.getRouteIcon_(routes.SEARCH)}"></cr-icon>
+         <span class="menu-label">$i18n{searchPageTitle}</span>

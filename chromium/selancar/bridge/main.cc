@@ -26,7 +26,7 @@ namespace {
 constexpr std::string_view kOn = "fill-on-account-select";
 // Parts that only work with Google's servers and that Selancar has no place for.
 constexpr std::string_view kOff =
-    "Glic,LensOverlay,MediaRouter,OptimizationHints,OptimizationTargetPrediction,AutofillServerCommunication";
+    "AimEnabled,Glic,LensOverlay,MediaRouter,OptimizationHints,OptimizationTargetPrediction,AutofillServerCommunication";
 
 // Chromium only reads the last switch of a name, so what a developer gives has to go into ours.
 std::string TakeSwitch(std::string_view name, std::string_view ours, std::vector<const char*>& arguments) {

@@ -14,6 +14,7 @@
 #include "base/memory/ref_counted.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
+#include "base/values.h"
 #include "components/favicon/core/favicon_driver_observer.h"
 #include "components/zoom/zoom_controller.h"
 #include "components/zoom/zoom_observer.h"
@@ -121,6 +122,8 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   SelancarFailure failure_ = SELANCAR_FAILURE_NONE;
   std::string failure_reason_;
   bool has_changed_ = false;
+  // What went wrong in this document, for whoever asks what is wrong with it. Never more than a few.
+  base::ListValue troubles_;
   bool wants_protection_ = false;
   bool needs_protection_ = false;
   // Set while the page does not answer.

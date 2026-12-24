@@ -68,7 +68,7 @@ After the run, WebKit's network and graphics processes stayed with 14 MB and 0.0
 
 ## What Chromium needs for the same
 
-Only WebKit was tried. With Chromium inside, these need a look:
+Only WebKit was tried at first. On 2026-12-24 a short try with Chromium went well for the second and the fourth point: the app went on without a window, and being opened again brought its window and page back. The other two need a look:
 
 - **The bridge holds the profile until the app quits**, because Chromium lets go of it with the last tab. So the profile and its network and graphics processes stay in memory while only the icon is there. Either that is measured and small enough, or the bridge has to let go of the profile between runs and open it again.
 - **Chromium ends the app when its last window is gone**, unless something keeps it alive. The bridge has to do that while the icon is there.

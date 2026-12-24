@@ -9,6 +9,9 @@
 
 #include "base/functional/bind.h"
 #include "base/no_destructor.h"
+#include "base/json/json_writer.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/bind_post_task.h"
@@ -157,9 +160,14 @@ void Page::Run(const char* script, SelancarTextDone done, void* context) {
     // use it to go somewhere.
     frame->NotifyUserActivation(blink::mojom::UserActivationNotificationType::kInteraction);
   }
+  // The reader finds it under the same name with every engine.
+  std::string source = script;
+  if (!troubles_.empty()) {
+    source = base::StrCat({"globalThis.selancarTrouble = ", base::WriteJson(troubles_).value_or("[]"), ";\n", source});
+  }
   // Without an answer the document went away, for example because the script pressed a link.
   frame->ExecuteJavaScriptInIsolatedWorld(
-      base::UTF8ToUTF16(script),
+      base::UTF8ToUTF16(source),
       mojo::WrapCallbackWithDefaultInvokeIfNotRun(
           base::BindOnce(
               [](SelancarTextDone done, void* context, base::Value result) {
@@ -399,12 +407,27 @@ void Page::DidStartNavigation(content::NavigationHandle* navigation) {
 
 // Chromium has no news of its own for this. Our patch in requestMediaKeySystemAccess writes one of these. A page can write
 // the same, and only gets the interface to offer something.
-void Page::OnDidAddMessageToConsole(content::RenderFrameHost*,
-                                    blink::mojom::ConsoleMessageLevel,
+void Page::OnDidAddMessageToConsole(content::RenderFrameHost* frame,
+                                    blink::mojom::ConsoleMessageLevel level,
                                     const std::u16string& message,
-                                    int32_t,
-                                    const std::u16string&,
+                                    int32_t line,
+                                    const std::u16string& source,
                                     const std::optional<std::u16string>&) {
+  if (level == blink::mojom::ConsoleMessageLevel::kError && frame->IsInPrimaryMainFrame() && troubles_.size() < 30) {
+    // Only what Chromium says itself. What a site writes there is its own business.
+    const std::string text = base::UTF16ToUTF8(message.substr(0, 400));
+    const std::string where = base::UTF16ToUTF8(source.substr(0, 400));
+    if (text.starts_with("Uncaught ")) {
+      troubles_.Append(base::DictValue()
+                           .Set("kind", "error")
+                           .Set("what", text)
+                           .Set("detail", base::StrCat({where, ":", base::NumberToString(line)})));
+    } else if (text.starts_with("Failed to load resource")) {
+      troubles_.Append(base::DictValue().Set("kind", "file").Set("what", where).Set("detail", text));
+    } else if (text.find("Content Security Policy") != std::string::npos) {
+      troubles_.Append(base::DictValue().Set("kind", "blocked").Set("what", where).Set("detail", text));
+    }
+  }
   if (!message.starts_with(u"Protected playback is missing")) {
     return;
   }
@@ -417,6 +440,7 @@ void Page::DidFinishNavigation(content::NavigationHandle* navigation) {
   if (navigation->IsInPrimaryMainFrame() && navigation->HasCommitted() &&
       !navigation->IsSameDocument()) {
     wants_protection_ = needs_protection_ = false;
+    troubles_.clear();
   }
   if (navigation->IsInPrimaryMainFrame() && navigation->HasCommitted() &&
       navigation->IsErrorPage()) {

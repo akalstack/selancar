@@ -128,6 +128,23 @@ extension EngineCheck {
 
     // MARK: Pages that are something else
 
+    /// Chromium's own page for the rare settings, in the tab of ours.
+    private func engineSettings() async {
+        let before = store.activeID
+        shell.openSettings(.privacy)
+        let tab = store.activeID
+        for setting in EngineSetting.allCases {
+            shell.openEngineSettings(setting)
+            let shown = await wait { !self.page.isLoading && self.page.url?.scheme == "chrome" && !self.page.title.isEmpty }
+            let isForAI = shell.pageIsForAI
+            shell.perform(.back, from: .keyboard)
+            let isBack = await wait { self.shell.settingsTab != nil && self.store.activeID == tab }
+            check("the engine's page for \(setting) opens, is not for AI, and Back returns", shown && !isForAI && isBack)
+        }
+        if let tab { store.close(tab, from: .keyboard) }
+        if let before { store.select(before, from: .keyboard) }
+    }
+
     func specialPages() async {
         await show("page/1")
         page.engine.load(pages.appending(path: "paper.pdf"))
@@ -144,6 +161,18 @@ extension EngineCheck {
         check("the developer tools open", await wait { tools() != nil }, tools()?.title ?? "no window")
         tools()?.performClose(nil)
         check("and close", await wait { tools() == nil })
+
+        await engineSettings()
+
+        // The page's own script, not one of ours.
+        _ = await say(
+            "const s = document.createElement('script'); s.textContent = \"setTimeout(() => { throw new Error('low tide') })\"; document.head.append(s); return ''",
+            page)
+        check(
+            "what goes wrong in a page is kept for whoever asks",
+            await eventually {
+                await self.say("return JSON.stringify(globalThis.selancarTrouble || [])", self.page).contains("low tide")
+            })
 
         store.space.engine.choices?.setSmallestText(20)
         check(

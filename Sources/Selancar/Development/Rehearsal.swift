@@ -260,6 +260,29 @@ enum Rehearsal {
         case "rename": shell.store.renamedGroup = shell.store.tabs.groups.first?.id
         case "bar": shell.openBar(value == "commands" ? .commands : .address, from: .keyboard)
         case "options": shell.openSettings(SettingsPlace(rawValue: value))
+        case "engineOptions": shell.openEngineSettings(EngineSetting(rawValue: value))
+        case "searchOptions": shell.settingsTab?.model.query = value
+        // As after Command-Q with a routine that goes on. Then how it is some seconds later.
+        case "iconOnly":
+            guard let center = shell.windows else { break }
+            await center.background.enter()
+            print(
+                "only the icon:", center.background.isActive, "work", center.background.hasWork, "windows", center.windows.count)
+            fflush(stdout)
+            await pause(Double(value) ?? 1)
+            print("after that:", center.background.isActive, "windows", center.windows.count)
+            fflush(stdout)
+        // The same event macOS sends for a click on the Dock.
+        case "openedAgain":
+            let event = NSAppleEventDescriptor(
+                eventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(kAEReopenApplication),
+                targetDescriptor: NSAppleEventDescriptor(processIdentifier: getpid()),
+                returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+            _ = try? event.sendEvent(options: .noReply, timeout: 2)
+            await pause(2)
+            print("opened again, windows", shell.windows?.windows.count ?? -1)
+            fflush(stdout)
+        case "protect": shell.space.playback?.choose(true, value)
         // Opens this many local pages behind the one in view, a few at a time: "fill:100"
         case "fill":
             guard let pages = LaunchOptions.localPages else { return print("needs --pages") }
@@ -419,7 +442,8 @@ enum Rehearsal {
                 shell.notice?.text ?? "none", "seen", window.occlusionState.contains(.visible))
             if let page = shell.store.activePage {
                 print(
-                    "  page", page.title, page.progress, page.isLoading, page.failure.map { "\($0)" } ?? "fine",
+                    "  page", page.url?.absoluteString ?? "", page.title, page.progress, page.isLoading,
+                    page.failure.map { "\($0)" } ?? "fine",
                     page.engine.view.frame)
             }
             fflush(stdout)

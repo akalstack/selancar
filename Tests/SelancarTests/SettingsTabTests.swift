@@ -101,6 +101,34 @@ extension AppTests {
             #expect(none.description.contains("Nothing found"), "\(none.description)")
         }
 
+        @Test(arguments: [
+            ("yubikey", "Secure DNS"), ("proxy", "Graphics"), ("popups", "What sites may do"), ("ssl", "Certificates"),
+        ])
+        func `the search finds what only the page of the engine has`(query: String, title: String) async {
+            let tree = await AccessibilityTree.checkWindow(
+                "Engine settings \(query)",
+                SettingsForm(page: .privacy, query: query) { EngineSettingRows(shell: shell) }.frame(width: 700, height: 600)
+                    .environment(shell.motion))
+            #expect(tree.description.contains(title), "\(tree.description)")
+            #expect(!tree.description.contains("Fonts"), "\(tree.description)")
+            // The engine of the system has no such page.
+            let plain = await words(.general, searching: query)
+            #expect(!plain.description.contains(title), "\(plain.description)")
+        }
+
+        @Test func `the page of the engine opens in the tab of Settings, is not for AI, and Back returns`() async throws {
+            shell.openSettings(.privacy)
+            let tab = try #require(store.activeID)
+            for setting in [nil] + EngineSetting.allCases.map(Optional.some) {
+                shell.openEngineSettings(setting)
+                await window.rest()
+                #expect(store.activeID == tab && store.tabs[tab]?.url?.scheme == "chrome" && !shell.pageIsForAI)
+                shell.perform(.back, from: .keyboard)
+                await window.rest()
+                #expect(shell.settingsTab?.model.page == .privacy)
+            }
+        }
+
         @Test func `every page has its rows, also with little room`() async {
             for page in SettingsPage.allCases {
                 for width in [CGFloat(420), 900] {

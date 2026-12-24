@@ -1,0 +1,34 @@
+diff --git a/chrome/browser/resources/settings/page_visibility.ts b/chrome/browser/resources/settings/page_visibility.ts
+index dc95893096..83e1e7bab1 100644
+--- a/chrome/browser/resources/settings/page_visibility.ts
++++ b/chrome/browser/resources/settings/page_visibility.ts
+@@ -46,7 +46,28 @@ export interface PrivacyPageVisibility {
+ 
+ function createPageVisibility(): PageVisibility|undefined {
+   if (!loadTimeData.getBoolean('isGuest')) {
+-    return undefined;
++    // Selancar's own Settings has these, or it does not use them.
++    return {
++      ai: false,
++      appearance: {
++        bookmarksBar: false,
++        homeButton: false,
++        hoverCard: false,
++        pageZoom: true,
++        setTheme: false,
++        sidePanel: false,
++      },
++      autofill: false,
++      defaultBrowser: false,
++      downloads: false,
++      extensions: false,
++      home: false,
++      onStartup: false,
++      people: false,
++      // Not here: other pages need the routes of performance and safetyHub.
++      reset: false,
++      yourSavedInfo: false,
++    };
+   }
+ 
+   // <if expr="not is_chromeos">

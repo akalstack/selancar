@@ -22,6 +22,7 @@ if ChromiumEngine.isBundled, !LaunchOptions.has("--webkit") {
         $0.quitAsked = { delegate?.quit() }
         delegate?.start()
         links.open = { delegate?.application(NSApp, open: $0) }
+        links.reopen = { delegate?.applicationShouldHandleReopen(NSApp, hasVisibleWindows: false) ?? false }
     }
     delegate?.cleanUp()
     exit(code)

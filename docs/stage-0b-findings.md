@@ -18,7 +18,7 @@ Finished on 2026-12-23 for Apple silicon. Intel is [put off by the owner](DEFERR
 **What the go depends on:**
 1. **A build machine with at least 32 GB of memory.** This Mac can make test builds only. Chromium brings a new version every two weeks, so this is needed before anybody outside uses it.
 2. ~~**A real signature**, so that the pretend keychain can go.~~ Done in [Stage 4L](stage-4l-findings.md).
-3. **The [known gaps](#known-gaps) are closed**, before Chromium becomes the default engine. Until then WebKit stays the default.
+3. ~~**The [known gaps](#known-gaps) are closed**, before Chromium becomes the default engine.~~ Done on 2026-12-24.
 
 **All speed numbers here come from a less optimized test build**, without link-time optimization and speed profiles. They show that Swift and Chromium fit together, not how fast Selancar will be. A released version should be faster, never compare these with Chrome.
 
@@ -177,31 +177,42 @@ Not proven: 120 Hz. The display ran at 60 Hz while it was locked.
 A script that AI runs counts as an action of the person, as in WebKit. Without that Chromium blocks new windows.
 
 ## Known gaps
-These are left for a thread of their own. What is known about how to close each one is in [the table below](#how-to-close-them).
+**Closed with Stage 4S and the first half of Stage 4X on 2026-12-24.** Tests and engine checks are written for each point. They run once when all planned parts are done, so until then only short tries say that it works.
 
-What the shell got for WebKit meanwhile and the bridge does not answer yet. Everything else of the app works, these just do nothing with Chromium. The table in [the Stage 1 findings](stage-1-findings.md#what-changes-with-chromium) says what Chromium should bring for each:
-- Find in page, zoom, printing, and coming back to the same place in the history after a restart (the tab itself comes back)
-- Downloads: Chromium handles them in its own way and not through our list
-- Permissions other than camera, microphone, location and notifications, such as reading the clipboard, are refused without a question. A yes to notifications stays in Chromium until site data is cleared
-- A link that leaves an App opens in the same tab and not in a tab of its own
+What was missing here now comes from Chromium's own parts:
+- **Pages:** find, zoom, printing, and the history of a tab after a restart
+- **Downloads** in our list, with pause, continue and a question for a dangerous file
+- **Permissions,** which only Chromium keeps now, and notifications
+- **Sleeping** with Chromium's real times, and the sites that stay awake
+- **Full screen** over the whole screen, muting, and links that leave an App or open in another space
+- **Deleting pages** from Chromium's own history together with ours
+- **What goes wrong in a page,** for AI when somebody asks what is wrong with it. It comes from Chromium's console and not from a script in the page
 
-About windows and profiles:
-- ~~Only the first profile runs on Chromium, and extensions see several windows as one.~~ Gone with [Stage 4L](stage-4l-findings.md): every profile, private window and window has its own part of Chromium
-- Pop-ups of extensions and developer tools still open in Chromium's own window
-- Sleeping follows Chromium's own times (6, 4 and 2 hours), not the shorter ones in Settings. Sites that should always stay awake are not told to Chromium yet
-- Chromium keeps its own list of visited pages beside ours. Clearing cookies and site data empties it too, deleting single pages from our history does not
+43 patches with 402 changed lines are left. None of them does what a setting can do.
 
-Other:
-- Full screen video fills only the page area
-- No address and card suggestions, and no messages from Chromium's side panel or short notices
-- The bridge's own page control does not read frames from other sites
-- Dragging a link to the edge for split view works with WebKit only
-- Chromium still loads parts of Google's own features, such as its AI assistant extension. Stage 1 should turn off what Selancar does not use
-- Chromium's timer for Memory Saver was not seen running out, see [Sleeping tabs](#sleeping-tabs)
-- ~~The app uses a pretend keychain until it is signed.~~ Gone with [Stage 4L](stage-4l-findings.md)
+**What stays, and why:**
+- Pop-ups of sites and developer tools open in Chromium's own window. They are rare, and it keeps the address in view
+- Addresses and cards in forms come with the second half of [Stage 4X](PLAN.md#stage-4x-ready-for-everyday-sites)
+- A notification of a site that is closed needs Google's push service with a key of the publisher, see [what waits for the owner](DEFERRED.md#stage-4x)
+- The bridge's own page control does not read frames from other sites. That belongs to Stage 4R
+- Chromium's timer for Memory Saver was not seen running out, see [Sleeping tabs](#sleeping-tabs). The check for it takes two hours and runs at the end
+
+### Chromium's own settings page
+The last row of Privacy opens it in the tab of Settings, and Back returns. The search of our Settings also finds nine rare things that only exist there, such as fonts, certificates and secure DNS. Two small patches hide what Selancar does itself: accounts, saved data, search engine, look, start, downloads, extensions and Google's AI. The routes of two hidden pages have to stay, because other pages need them.
+
+### What still talks to Google
+**Measured** on 2026-12-24 with Chromium's own network log, in a new profile that had one local page open for 75 seconds:
+
+| Address | What for | Why it stays |
+|---|---|---|
+| `update.googleapis.com`, `edgedl.me.gvt1.com` | Chromium's small parts, such as lists of withdrawn certificates, dangerous files and known bad extensions | Security. They carry no account |
+| `clients2.google.com/time` | The right time, to judge certificates on a Mac with a wrong clock | Security |
+| `accounts.google.com/ListAccounts` | Asks which Google accounts are signed in on the web, once at each start | No setting turns it off. It sends only what a visit to Google sends. A patch for it is possible |
+
+A request for Google's AI search (`www.google.com/async/folae`) went out too and is turned off now. Extensions from the store ask Google for their updates. Suggestions, spelling, translation, reports about pages, sync and advertising were turned off before.
 
 ### How to close them
-**Read** in the source of Chromium 160, none of it tried. Paths start at Chromium's `src/`. "Our window" is `SelancarWindow` in `chromium/selancar/bridge/browser_window.cc`. Every new call also needs a line in `selancar_bridge.h` and a new number there.
+**Kept from before the work.** Read in the source of Chromium 160, and not tried when it was written. Paths start at Chromium's `src/`. "Our window" is `SelancarWindow` in `chromium/selancar/bridge/browser_window.cc`. Every new call also needs a line in `selancar_bridge.h` and a new number there.
 
 | Gap | What to use | Good to know |
 |---|---|---|

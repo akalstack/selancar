@@ -1009,9 +1009,9 @@ void Engine::OnTabStripModelChanged(TabStripModel* model,
       break;
   }
   if (selection.active_tab_changed() && selection.new_contents) {
-    // Also when the interface acts: closing the page that is shown makes Chromium choose the next
-    // one, and the interface makes its own choice right after.
-    if (!interface_acts_ && change.type() != TabStripModelChange::kInserted) {
+    // Only when somebody chose it. Closing the page that is shown makes Chromium take the next one, often a moment after
+    // the interface asked for it, and the interface has made its own choice by then. It may be a tab Chromium does not know.
+    if (!interface_acts_ && change.type() == TabStripModelChange::kSelectionOnly) {
       client_->page_activated(context, IdOf(selection.new_contents));
     }
     ExtensionsChanged(window);

@@ -85,7 +85,7 @@ struct SettingsView: View {
                                 SettingsForm(page: model.page, query: nil) { content(of: model.page) }.id(model.page)
                             } else {
                                 ForEach(SettingsPage.allCases) { page in
-                                    SettingsForm(page: page, query: query) { content(of: page) }
+                                    SettingsForm(page: page, query: query) { content(of: page, isSearch: true) }
                                 }
                                 if found == 0 {
                                     Text("Nothing found for “\(query)”. Try another word.").font(.system(size: 13))
@@ -117,14 +117,16 @@ struct SettingsView: View {
         .transaction(value: model.page) { $0.animation = nil }
     }
 
-    @ViewBuilder private func content(of page: SettingsPage) -> some View {
+    @ViewBuilder private func content(of page: SettingsPage, isSearch: Bool = false) -> some View {
         switch page {
         case .general: GeneralSettings(shell: shell, center: center)
         case .appearance: AppearanceSettings(shell: shell)
         case .tabs:
             TabSettings(shell: shell)
             SleepSettings(look: shell.look, sites: shell.space.sites, hasClock: shell.space.engine.hasMemorySaver)
-        case .privacy: PrivacySettings(shell: shell, center: center)
+        case .privacy:
+            PrivacySettings(shell: shell, center: center)
+            if isSearch, shell.space.engine.choices != nil { EngineSettingRows(shell: shell) }
         case .passwords: PasswordSettings(shell: shell, center: center)
         case .extensions: ExtensionSettings(shell: shell, center: center)
         case .profiles: ProfileSettings(shell: shell, center: center)

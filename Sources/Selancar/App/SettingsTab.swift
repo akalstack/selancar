@@ -135,8 +135,9 @@ extension ShellModel {
     }
 
     /// Chromium's own page for the rare things, in the tab of Settings. Back returns.
-    func openEngineSettings() {
-        guard let id = store.settingsTab, let url = URL(string: "chrome://settings") else { return }
-        store.load(url, in: id)
+    func openEngineSettings(_ setting: EngineSetting? = nil) {
+        guard let id = store.settingsTab else { return }
+        store.load(setting?.address ?? EngineSetting.start, in: id)
+        stage?.focusPage()
     }
 }

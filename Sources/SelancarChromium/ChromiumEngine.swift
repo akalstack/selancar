@@ -56,7 +56,10 @@ public final class ChromiumEngine: BrowserEngine {
         get { app.quitAsked }
         set { app.quitAsked = newValue }
     }
-    public func quit() { bridge.quit() }
+    public func quit() {
+        app.isQuitting = true
+        bridge.quit()
+    }
 
     /// A page that opens in the background is laid out as it will be shown.
     private var pageSize: CGSize { pageSize(in: rows.last) }
@@ -266,7 +269,8 @@ public final class ChromiumEngine: BrowserEngine {
     func open(_ page: ChromiumPage) {
         guard hasLoaded != nil else { return whenReady { [weak self, weak page] in page.map { self?.open($0) } } }
         afterListening { [weak self, weak page] in
-            guard let self, let page, page.id == 0, let url = page.firstURL else { return }
+            // The next tab comes forward while Chromium closes the one before it. It ends the app when asked for a page then.
+            guard let self, !app.isQuitting, let page, page.id == 0, let url = page.firstURL else { return }
             let state = page.firstState
             (page.firstURL, page.firstState) = (nil, nil)
             let row = rows.first { row in row.order.contains { $0 === page } } ?? rows.last ?? backstage
@@ -347,6 +351,8 @@ public final class ChromiumEngine: BrowserEngine {
     fileprivate func closed(_ id: SelancarPageID) {
         guard let page = pages.removeValue(forKey: id) else { return }
         page.detach()
+        // The tabs stay as they were saved.
+        guard !app.isQuitting else { return }
         listen { page.delegate?.pageDidClose(page) }
     }
 
@@ -474,6 +480,8 @@ private final class Session {
     /// Not with their engines: the one of a private window is gone before its last file ends.
     private var downloads: [UInt64: ChromiumDownload] = [:]
     var quitAsked: () -> Void = {}
+    /// From now on Chromium closes everything itself.
+    var isQuitting = false
 
     init(
         table: @escaping @convention(c) () -> UnsafePointer<SelancarEngine>?, first: String,
@@ -504,6 +512,7 @@ private final class Session {
     func forget(_ engine: ChromiumEngine) { engines[engine.id] = nil }
 
     private func end() {
+        isQuitting = true
         (engines, downloads) = ([:], [:])
         bridge = nil
     }

@@ -48,7 +48,7 @@ Things that could not be finished without the owner, another device or a paid ac
 
 Waits for Chromium, see [the findings](stage-1-findings.md#what-changes-with-chromium):
 - [x] Saving and filling passwords, and importing them. Done with [Stage 4L](stage-4l-findings.md)
-- [ ] Notifications of websites
+- [x] Notifications of websites, while Selancar runs. Built with Stage 4S
 - [x] Extensions. Done with [Stage 4L](stage-4l-findings.md)
 - [ ] Chromium's own Memory Saver, and the comparison of 100 tabs with Chrome
 
@@ -120,7 +120,7 @@ What was built and tried is in [the findings](stage-4c-findings.md).
 - [ ] Turn on **Open at login** in the installed app and log in once. No window and no Dock icon should appear
 - [ ] Log out and shut down once with only the icon there. Nothing should hold it up
 - [ ] Two weeks with **Keep routines running after I quit**, with the Mac asleep at night
-- [ ] When Chromium is the engine: the four points under "What Chromium needs for the same"
+- [ ] When Chromium is the engine: the first and the third point under "What Chromium needs for the same", which are the memory it takes with only the icon there, and pages of a run without a window. The other two are built
 
 ## Stage 4D
 What was built and tried is in [the findings](stage-4d-findings.md).
@@ -130,7 +130,7 @@ What was built and tried is in [the findings](stage-4d-findings.md).
 - [ ] Read the 24 skills once, as a person who did not write them
 - [ ] Add one or two of the 10 connectors that you really use, and sign in
 - [ ] Choose your own notes folder for a week, and look at what AI finds there
-- [ ] When Chromium is the engine: the same watcher for errors of a page as `TroubleWatch` in the WebKit engine, before the page's own scripts run
+- [x] The same watcher for errors of a page with Chromium. Built with Stage 4S
 - [ ] The app's list of licenses has to name the crates of the AI core too
 
 ## Stage 4H
@@ -140,7 +140,7 @@ What was built, decided and measured is in [the findings](stage-4h-findings.md).
 - [ ] Control-1 to Control-9 do nothing when macOS uses them for its desktops. Then choose others in Settings > Shortcuts
 - [ ] Films and `make bench` with the screen unlocked. It was locked during all of Stage 4H, so web pages are white in the films and nothing was measured
 - [ ] VoiceOver: listen once to the list of tasks, the live picture and the status line
-- [ ] Waits for Chromium's bridge: muting a page, **Open Link in Work** in the menu of a link, and "Always open this site in" for a clicked link. All three work with WebKit. In the version with Chromium, typed addresses, tabs and links from other apps already follow the rule
+- [x] Built with Stage 4S. It waited for Chromium's bridge: muting a page, **Open Link in Work** in the menu of a link, and "Always open this site in" for a clicked link. All three work with WebKit. In the version with Chromium, typed addresses, tabs and links from other apps already follow the rule
 - [ ] Look at the live picture of a task's page in the version with Chromium
 
 ## Stage 4X
@@ -153,6 +153,7 @@ Checked on the web on 2026-12-23, without legal advice.
 - [ ] **Patents of H.264, AAC and HEVC before the first public download.** Selancar will use only the Mac's own players (decided on 2026-12-24). Ask the lawyer whether that is enough. Via LA's pages do not say how a browser is treated that uses the players of the system
 - [ ] **A key and terms for Google's list of dangerous sites.** The key belongs to whoever publishes the app. Check whether its free terms fit an app with a paid plan. Development goes on with Google's test pages
 - [ ] **Passkeys kept on this Mac need a provisioning profile.** Chromium keeps them behind Touch ID, in a group of the Keychain that only our app can read. macOS starts an app with the right for that (`keychain-access-groups`) only when it carries a profile from Apple's developer page, made for `com.akalstack.selancar` with our certificate. Making one needs a sign-in to the developer account. Then the group `<team>.com.akalstack.selancar.webauthn` goes into `Resources/Entitlements/Selancar.entitlements` and the profile into the app. The code reads the group from the signature, so Chromium does not have to be built again. Until then Selancar does not offer this kind. A phone and security keys do not need it
+- [ ] **Notifications of sites that are closed** go through Google's push service. It needs a key of whoever publishes the app, as the list of dangerous sites does. While Selancar runs, an open site can show them without it
 - [ ] A real call with your own camera, microphone and headphones, such as Google Meet, and sharing the screen once. macOS asks for permission first
 
 ## Tests
