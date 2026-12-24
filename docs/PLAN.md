@@ -79,6 +79,33 @@ Decided on 2026-12-23. The person chooses it during setup, and nothing is chosen
 - A website or extension cannot change it without a clear yes.
 - People who used Selancar before keep DuckDuckGo, which was built in until now.
 
+### Quick Links
+Asked for by the owner on 2026-12-24. After opening `example.atlassian.net/browse/PROJ-120` once, typing `PROJ-300` goes straight to that ticket, without the whole address.
+
+| Kind | Example of the address | What is typed |
+|---|---|---|
+| A code | `/browse/PROJ-120` | `PROJ-300`. Learned by itself after one visit |
+| A number | `/owner/app/pull/378` | `#380` while on that site, or a short word: `pr 380` |
+| A name | `/team/anna` | `team budi` |
+| A search | `?q=red+shoes` | `shop blue shoes` |
+| A date | `/report/2026-12-24` | `report yesterday` or a date |
+| Two parts | `/owner/app/issues/12` | `issue app 15` |
+| A random row of signs | a document or a note in many web apps | Nothing to type. It is found by its title in tabs, history and bookmarks |
+
+- **Where Enter goes is always shown first,** such as "Open PROJ-300 · Jira", and **Tab** changes to search. A known code opens. A plain number is only offered in the list, and Enter still searches. A code of two sites lists both, the last used first.
+- **How a pattern is found:** Selancar compares addresses of the same site that the person opened. When all is equal but one or two parts, that part is the blank. Its kind follows from what stood there. Simple rules on the Mac, without AI.
+- **A suggestion to add one** comes when the same part was changed three times in a week by hand. It is one row in the list of the address bar, "Open orders by number? Type `order 5734` next time", with **Add** and **Not now**. At most one a day, never a pop-up, and never a change of what Enter does. **Not now** counts for that site for good. One switch turns suggestions off.
+- **Make a Quick Link…** in the menu of the address and in Settings. The part that changes is marked already and can be moved. Name and short word are filled in, and an example shows where it leads.
+- **Settings** has one list, also with the learned ones: edit, turn off, remove.
+- **Private:** for each profile, only on this Mac and later in the person's own encrypted sync. Nothing is learned in private windows, nor from addresses that look secret, such as those for a new password or a login. A code that is recognized is not sent to the search engine.
+
+**With AI**
+- **Ask for one:** "make a quick link for our orders page". AI proposes it on a card with a real example, and it is saved after a yes.
+- **When the rules are not sure,** the window for a new one offers **Find it with AI**. It shows the two or three addresses that would be sent, and sends them only after that click. What AI proposes has to lead to exactly the addresses that were given, on the same site, or it is not offered.
+- **AI knows them too:** "compare PROJ-300 with PROJ-120" opens the right pages, with the same permissions as any page. In a chat, a known code becomes a small link with the icon of its site.
+- **Straight from the address bar:** `PROJ-300 what is still open?` offers **Ask AI** with that page added.
+- Never while typing, and never by itself: no letter goes to AI before Enter or a click.
+
 ### New tab
 - The logo, one large centered input with **Add tabs** and the choice of AI, up to three suggestions, and pinned Apps. No news, ads or lists of recent items; recent chats are in the chat history and the command bar.
 - **Quiet glow:** a soft blue light under the input. It grows a little with focus and typing, and moves down with the input when a message is sent. Chosen by the owner on 2026-12-22.
@@ -1634,8 +1661,9 @@ Needs the Chromium version. Comes before Stage 4J.
 Small, and starts after Stage 4C.
 
 - The step in setup, the setting for each profile, adding another engine, and all searches using it
+- Quick Links: learned codes, own ones, the suggestion, and what AI does with them
 
-**Pass when:** a new person cannot end setup without choosing, also with the keyboard only and VoiceOver, every search goes to the chosen engine also after a restart and in each profile, words with spaces, signs and other scripts arrive whole, and nothing is sent before Enter.
+**Pass when:** a new person cannot end setup without choosing, also with the keyboard only and VoiceOver, every search goes to the chosen engine also after a restart and in each profile, words with spaces, signs and other scripts arrive whole, and nothing is sent before Enter. For Quick Links: made-up addresses of every kind in the table find the right blank, and 200 mixed ones without a pattern suggest nothing; Enter never goes elsewhere than shown; a link never leads to another site or away from https; and nothing reaches AI or the search engine without a click or Enter.
 
 ### Stage 4J: Sign in for AI
 Starts when Selancar uses its own Chromium with saved passwords and a real signature, see Stage 0B and Stage 3.
