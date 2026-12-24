@@ -16,41 +16,49 @@ extension AppTests {
             (shell, window) = testWindow(ai: .temporary(api: PretendAI.shared.api))
             shell.ai.set(.all)
             window.pretendsToBeActive = true
+            shell.space.look.change { look in
+                look.newTab.sites = .chosen
+                for site in 0..<NewTabLook.mostSites {
+                    look.newTab.add(.init(name: "Site \(site)", url: URL(string: "https://site\(site).example/")!))
+                }
+            }
         }
 
-        /// On the second suggestion, where the open list lies on it. The rest of it can be seen beside the list.
-        private let suggestion = CGPoint(x: 730, y: 484)
+        /// The middle of each site below the input. The open list lies on the first ones, and the others can be seen beside it.
+        private var sites: [CGPoint] {
+            let input = layout.input(height: shell.inputHeight)
+            return (0..<NewTabLook.mostSites).map { CGPoint(x: input.midX + (CGFloat($0) - 3.5) * 60, y: input.maxY + 52) }
+        }
 
         /// What is brighter or darker than without a pointer, and is not the text cursor.
         private func lights(from dark: Film) throws -> [CGRect] {
             try differences(from: dark, above: 0.005).filter { $0.width > 8 }
         }
 
-        @Test func `the suggestions behind an open list stay dark`() async throws {
+        @Test func `the sites behind an open list stay dark`() async throws {
             window.makeFirstResponder(nil)
             await window.rest()
             let pointer = RealPointer(in: window), without = try #require(Film.now(of: window))
-            await pointer.move(to: suggestion)
+            await pointer.move(to: sites[0])
             await window.rest()
-            #expect(try !lights(from: without).isEmpty, "a suggestion lights up")
+            #expect(try !lights(from: without).isEmpty, "a site lights up")
             shell.togglePicker(.providers)
             await window.rest()
             window.makeFirstResponder(nil)
             let list = PickerView.frame(in: layout, shell: shell)
-            try #require(list.contains(suggestion))
+            try #require(list.contains(sites[0]) && !list.contains(sites[7]))
             await pointer.move(to: nil)
             await window.rest()
             let dark = try #require(Film.now(of: window))
-            // From a suggestion that can still be seen onto the list, and back.
-            for x in stride(from: 900.0, to: 600, by: -24) {
-                let place = CGPoint(x: x, y: suggestion.y)
+            // From a site that can still be seen onto the list.
+            for place in sites.reversed() {
                 await pointer.move(to: place)
                 await window.rest(quiet: .milliseconds(60))
                 let lights = try lights(from: dark)
                 if list.contains(place) {
-                    #expect(lights.allSatisfy { list.insetBy(dx: -9, dy: -9).contains($0) }, "\(x): \(lights), list \(list)")
+                    #expect(lights.allSatisfy { list.insetBy(dx: -9, dy: -9).contains($0) }, "\(place): \(lights), list \(list)")
                 } else {
-                    #expect(!lights.isEmpty, "beside the list it can still be clicked: \(x)")
+                    #expect(!lights.isEmpty, "beside the list it can still be clicked: \(place)")
                 }
             }
         }
@@ -64,7 +72,7 @@ extension AppTests {
             window.makeFirstResponder(nil)
             let list = PickerView.frame(in: layout, shell: shell), dark = try #require(Film.now(of: window))
             shell.togglePicker(.providers)
-            await pointer.move(to: suggestion)
+            await pointer.move(to: sites[0])
             await window.rest()
             shell.togglePicker(.providers)
             await window.rest()

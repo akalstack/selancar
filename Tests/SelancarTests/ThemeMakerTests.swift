@@ -18,7 +18,9 @@ extension AppTests {
         init() async throws {
             Preferences.useScratch()
             ThemeMaker.chosen = nil
-            (shell, window) = testWindow(ai: .temporary(api: ai.api))
+            // Its pictures are files.
+            let folder = FileManager.default.temporaryDirectory.appending(path: "selancar-maker-\(UUID().uuidString)")
+            (shell, window) = testWindow(ai: .temporary(api: ai.api), folder: folder)
             center = try #require(shell.center)
             _ = try await center.open()
             await center.look()

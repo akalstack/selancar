@@ -26,7 +26,7 @@ import Testing
         let first = try box(view).frame, second = try box(view, 1).frame
         let words = try #require(view.textStorage?.string as NSString?)
         func top(_ word: String) -> CGFloat { view.top(ofCharacter: words.range(of: word).location) }
-        #expect(first.minY >= 17 && first.width == 600 && first.height == 32 + 3 * CodeBox.lineHeight + 12)
+        #expect(first.minY >= 17 && first.width == 600 && first.height == 36 + 3 * CodeBox.lineHeight + 12)
         #expect(top("Between") + 8 >= first.maxY && second.minY >= top("Between") + 17)
         #expect(top("After") + 8 >= second.maxY && view.frame.height > second.maxY + 15)
     }
@@ -72,7 +72,7 @@ import Testing
     @Test func `long lines stay in one row until somebody wraps them`() throws {
         let view = shown("```\n" + String(repeating: "word ", count: 200) + "\n```")
         let box = try box(view), low = view.height(for: 600)
-        #expect(box.frame.height == 32 + CodeBox.lineHeight + 12 && box.text.frame.width > 5_000)
+        #expect(box.frame.height == 36 + CodeBox.lineHeight + 12 && box.text.frame.width > 5_000)
         box.toggleWrap()
         view.setFrameSize(CGSize(width: 600, height: view.height(for: 600)))
         view.layoutSubtreeIfNeeded()

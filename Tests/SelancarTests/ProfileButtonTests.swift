@@ -101,7 +101,9 @@ extension AppTests {
             let window = try await start(3)
             let hidden = center.openPrivate(from: window.shell.space)
             await hidden.window.rest()
-            #expect(!hidden.shell.hasProfileRow && hidden.shell.toolbarProfiles.isEmpty && hidden.shell.letters == 1)
+            #expect(
+                !hidden.shell.hasProfileRow && hidden.shell.toolbarProfiles.isEmpty
+                    && hidden.shell.letters == SpaceBadge.privatePlaces)
             await end()
         }
     }
