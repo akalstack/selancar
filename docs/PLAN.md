@@ -1292,8 +1292,12 @@ Decided on 2026-12-23. A theme always has a light and a dark side that belong to
 - **Light, dark or automatic** is one choice, the theme is another.
 - **Ready themes:** Selancar (navy, the default), Graphite, Teal, Forest, Sand, Copper, Rose and Violet. Few, and each one made and looked at by hand in both sides.
 - **Your color:** pick any color, and Selancar makes a whole theme from it, light and dark. A color that would be hard to read is moved to the nearest one that works, and the panel says so.
-- **The same rules for the ready colors and for one of your own:** the dark side stays near black, with the color only as light, selection and highlight. The light side stays almost white. No large colored areas. A slider **Color** goes from hardly any to clear, within those rules.
-- **What changes with colors alone:** window, sidebar, tabs, bars, chat, the light on the new tab, and Settings. **What never does:** the meaning of warnings, the look of approval cards that says they come from Selancar, group colors, the app icon and websites. Websites only learn whether it is light or dark.
+- **A theme colors everything, as in Discord** (the owner, 2026-12-24: "i want it like how Discord works"). This replaces "no large colored areas" for every theme except the standard one. The standard look, Selancar, stays near black and almost white.
+  - **Everywhere:** the window, sidebar, tabs, toolbar and address bar, new tab, chat, cards, inputs, menus of our own, small windows, Settings, the Gallery and setup. Nobody has to look for what changed.
+  - **One to five colors.** With two or more they run into each other over the whole window as one gradient behind everything, with a direction to choose. Panels lie over it as one lighter or darker layer, so they still stand apart.
+  - **The slider Color** goes from a breath of color to all of it. Ready themes and new ones begin clearly colored.
+  - **Icons and the logo take the color too:** the symbols in the interface, the mark on the new tab and the S in the chat. Their shapes stay, unless the theme has an icon set.
+- **What never changes:** the meaning of warnings, the look of approval cards that says they come from Selancar, group colors, the icons of websites, services and AIs, and websites themselves. Websites only learn whether it is light or dark.
 - **For each profile.** A profile with a theme of its own needs no extra glow. The others keep the soft glow in their color.
 - **Where:** the look step in setup, **Customize** on the new tab, Settings, the command bar, or by asking AI, which can be undone.
 - **Changing it** is a short fade of the whole window at once. Nothing is laid out again.
@@ -1337,7 +1341,9 @@ Decided on 2026-12-24, asked for by the owner: "customize whole browser, for exa
 
 **Sharing:** a theme is saved as one file. A font that is not open is only named in it, never copied. The Gallery takes only pictures whose maker or tool is named and that may be shared, so no known characters from films, games or series. What somebody makes for themselves stays on their Mac.
 
-**Later:** moving backgrounds, sounds, styles for websites, and a Dock icon to choose from.
+**The app icon** (2026-12-24) is a choice of its own, in Settings > Appearance and in Customize: **Selancar** (default), **Match the theme**, or one of a few ready ones. The shape stays the drops, only colors and ground change. It counts in the Dock and when switching apps while Selancar runs. Closed, the Dock shows the normal one, because changing the app itself would break its signature. With several profiles, the profile of the front window counts.
+
+**Later:** moving backgrounds, sounds, and styles for websites.
 
 ### Look: macOS glass
 - **App icon:** a layered macOS icon that uses the system's glass, and stays recognisable in default, dark, clear and tinted looks. Older macOS versions get a normal icon.
