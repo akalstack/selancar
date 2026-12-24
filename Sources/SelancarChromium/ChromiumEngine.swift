@@ -89,6 +89,10 @@ public final class ChromiumEngine: BrowserEngine {
 
     public func chooseDevice(_ device: String) { whenReady { [bridge, id] in bridge.device_choose(id, device) } }
 
+    public func chooseDevice(_ device: String, _ kind: PageDeviceKind, for site: String) {
+        whenReady { [bridge, id] in bridge.site_device_choose(id, site, kind.known, device) }
+    }
+
     public var keepsPermissions: Bool { true }
     public var permissionsChanged: () -> Void = {}
 
@@ -611,6 +615,10 @@ private final class Session {
         client.page_media_changed = { context, id, state in
             guard let state = state?.pointee else { return }
             Session.page(context, id) { $0.mediaChanged(state) }
+        }
+        client.page_device_replaced = { context, id, gone, now in
+            let (gone, now) = (String(cString: gone!), String(cString: now!))
+            Session.page(context, id) { $0.delegate?.page($0, lostDevice: gone, usesNow: now) }
         }
         client.page_media_picture = { context, id, isVideo, picture in
             Session.page(context, id) { $0.mediaPicture(picture?.pointee.image, isVideo: isVideo) }

@@ -21,7 +21,7 @@ extern "C" {
 #endif
 
 // Change it with every change to this file. The engine refuses an interface with another version.
-#define SELANCAR_BRIDGE_VERSION 11
+#define SELANCAR_BRIDGE_VERSION 12
 
 // The same number that extensions see as the tab's id. 0 is no page.
 typedef int32_t SelancarPageID;
@@ -111,6 +111,12 @@ typedef enum SelancarDownloadDanger {
   SELANCAR_DOWNLOAD_INSECURE = 2,  // it came without encryption
   SELANCAR_DOWNLOAD_HARMFUL = 3,   // it, or its site, is known to do harm
 } SelancarDownloadDanger;
+
+typedef enum SelancarDevice {
+  SELANCAR_DEVICE_CAMERA = 0,
+  SELANCAR_DEVICE_MICROPHONE = 1,
+  SELANCAR_DEVICE_SPEAKER = 2,
+} SelancarDevice;
 
 typedef enum SelancarPermission {
   SELANCAR_PERMISSION_ASK = 0,
@@ -283,6 +289,8 @@ typedef struct SelancarClient {
                             const char* url,
                             const SelancarImage* icon);
   void (*page_media_changed)(void* context, SelancarPageID page, const SelancarMediaState* state);
+  // A device the page was using is gone, and it goes on with another one. `now` is empty for the speaker of the system.
+  void (*page_device_replaced)(void* context, SelancarPageID page, const char* gone, const char* now);
   // The cover, or NULL when there is none. With is_video it is the video itself, for page_media_watch.
   void (*page_media_picture)(void* context, SelancarPageID page, bool is_video, const SelancarImage* picture);
 
@@ -452,10 +460,18 @@ typedef struct SelancarEngine {
   void (*permission_set)(SelancarProfileID profile, const char* site, const char* name, SelancarPermission answer);
 
   void (*profile_choose)(SelancarProfileID profile, SelancarChoice choice, int value);
-  // {"cameras": [{"id", "name"}], "microphones": [{"id", "name"}]}. Pages get the first one, unless they ask for another.
+  // {"cameras": [{"id", "name"}], "microphones": [{"id", "name"}], "speakers": [{"id", "name"}]}. Pages get the first
+  // one, unless they ask for another. The first speaker is the one of the system.
   void (*devices_list)(SelancarProfileID profile, SelancarTextDone done, void* context);
   // Makes it the first from now on. It stays that also when it was gone for a while.
   void (*device_choose)(SelancarProfileID profile, const char* id);
+  // The same for one site, such as "https://meet.example". It comes before the choice for all. Kept until the app quits.
+  void (*site_device_choose)(SelancarProfileID profile, const char* site, SelancarDevice kind, const char* id);
+  // What the page uses now: {"cameras": [id], "microphones": [id], "speaker": id}. The speaker is empty for the one of the
+  // system.
+  void (*page_devices)(SelancarPageID page, SelancarTextDone done, void* context);
+  // Moves the page to another one while it goes on. Nothing happens when it uses none of this kind.
+  void (*page_device_choose)(SelancarPageID page, SelancarDevice kind, const char* id);
 
   // Where files go, for all profiles, and whether to ask for each one.
   void (*downloads_set_place)(const char* folder, bool asks);

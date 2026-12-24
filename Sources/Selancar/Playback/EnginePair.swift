@@ -113,6 +113,7 @@ final class EnginePair: BrowserEngine {
     }
     func devices() async -> PageDevices? { await main.devices() }
     func chooseDevice(_ id: String) { main.chooseDevice(id) }
+    func chooseDevice(_ id: String, _ kind: PageDeviceKind, for site: String) { main.chooseDevice(id, kind, for: site) }
     var choices: (any EngineChoices)? { main.choices }
     func setAwakeSites(_ sites: [String]) { main.setAwakeSites(sites) }
     func forgetDownloads(_ downloads: DeletedVisits) { main.forgetDownloads(downloads) }

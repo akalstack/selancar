@@ -48,6 +48,7 @@
 #include "extensions/browser/unpacked_installer.h"
 #include "extensions/common/extension.h"
 #include "selancar/bridge/browser_window.h"
+#include "selancar/bridge/devices.h"
 #include "selancar/bridge/downloads.h"
 #include "selancar/bridge/extension_buttons.h"
 #include "selancar/bridge/extension_center.h"
@@ -277,7 +278,11 @@ const SelancarEngine kTable = {
     .devices_list =
         [](SelancarProfileID id, SelancarTextDone done, void* context) {
           if (Profile* profile = Engine::Get().ProfileOf(id)) {
-            done(context, true, ListDevices(profile).c_str());
+            Devices::List(profile, base::BindOnce(
+                                       [](SelancarTextDone done, void* context, std::string found) {
+                                         done(context, true, found.c_str());
+                                       },
+                                       done, context));
           } else {
             done(context, false, "The profile is not ready.");
           }
@@ -285,8 +290,31 @@ const SelancarEngine kTable = {
     .device_choose =
         [](SelancarProfileID id, const char* device) {
           if (Profile* profile = Engine::Get().ProfileOf(id)) {
-            ChooseDevice(profile, device);
+            Devices::ChooseForAll(profile, device);
           }
+        },
+    .site_device_choose =
+        [](SelancarProfileID id, const char* site, SelancarDevice kind, const char* device) {
+          Profile* profile = Engine::Get().ProfileOf(id);
+          if (Devices* devices = Engine::Get().devices(); devices && profile) {
+            devices->ChooseForSite(profile, site, kind, device);
+          }
+        },
+    .page_devices =
+        [](SelancarPageID id, SelancarTextDone done, void* context) {
+          if (Page* page = Engine::Get().Find(id)) {
+            Devices::InUse(page->contents(), base::BindOnce(
+                                                 [](SelancarTextDone done, void* context, std::string found) {
+                                                   done(context, true, found.c_str());
+                                                 },
+                                                 done, context));
+          } else {
+            done(context, false, "The page is gone.");
+          }
+        },
+    .page_device_choose =
+        [](SelancarPageID id, SelancarDevice kind, const char* device) {
+          WithPage(id, [&](Page& page) { Devices::Change(page.contents(), kind, device); });
         },
     .downloads_set_place =
         [](const char* folder, bool asks) {
@@ -556,17 +584,25 @@ std::unique_ptr<ChromeBrowserMainExtraParts> Engine::CreateMainParts() {
 void Engine::Start() {
   is_running_ = true;
   downloads_ = std::make_unique<Downloads>();
+  devices_ = std::make_unique<Devices>();
   client_->ready(client_->context);
 }
 
 void Engine::Stop() {
   is_running_ = false;
   downloads_ = nullptr;
+  devices_ = nullptr;
   task_clock_.Record(false);
   weak_factory_.InvalidateWeakPtrs();
   client_->will_quit(client_->context);
   pages_.clear();
   homes_.clear();
+}
+
+void Engine::EachPage(base::RepeatingCallback<void(Page&)> body) {
+  for (const auto& [id, page] : pages_) {
+    body.Run(*page);
+  }
 }
 
 Passwords* Engine::PasswordsOf(SelancarProfileID id) {

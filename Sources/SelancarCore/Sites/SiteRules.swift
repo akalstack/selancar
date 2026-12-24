@@ -63,6 +63,15 @@ public enum SitePermission: String, CaseIterable, Sendable, Codable, Identifiabl
     }
 }
 
+/// A camera, microphone or speaker, and the name it had when it was chosen.
+public struct SiteDevice: Equatable, Sendable, Codable {
+    public enum Kind: String, Sendable, Codable, CaseIterable, CodingKeyRepresentable { case camera, microphone, speaker }
+    public var id: String
+    public var name: String
+
+    public init(id: String, name: String) { (self.id, self.name) = (id, name) }
+}
+
 /// What the person decided for single sites: permissions, zoom, and which ones never sleep.
 public struct SiteRules: Equatable, Sendable, Codable {
     /// By the site as the engine names it, such as "https://meet.example".
@@ -70,6 +79,8 @@ public struct SiteRules: Equatable, Sendable, Codable {
     /// By host. A site with the usual size is not listed.
     public private(set) var zooms: [String: Double] = [:]
     public private(set) var awake: [String] = []
+    /// By the site as in `permissions`. Nil in older files.
+    private var chosenDevices: [String: [SiteDevice.Kind: SiteDevice]]?
     /// An engine that remembers the zoom itself has taken over what is listed here. The list stays as it was, for the
     /// engine that does not. Nil is no: older files do not have it.
     private var isZoomTaken: Bool?
@@ -111,6 +122,18 @@ public struct SiteRules: Equatable, Sendable, Codable {
         guard arePermissionsTaken != true else { return [:] }
         arePermissionsTaken = true
         return permissions
+    }
+
+    // MARK: Devices
+
+    public var devices: [String: [SiteDevice.Kind: SiteDevice]] { chosenDevices ?? [:] }
+
+    /// - Parameter device: Nil for the one that all sites get.
+    public mutating func choose(_ device: SiteDevice?, _ kind: SiteDevice.Kind, for origin: String) {
+        var all = devices, mine = all[origin] ?? [:]
+        mine[kind] = device
+        all[origin] = mine.isEmpty ? nil : mine
+        chosenDevices = all.isEmpty ? nil : all
     }
 
     // MARK: Zoom

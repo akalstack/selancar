@@ -21,6 +21,18 @@ struct SiteRulesTests {
         #expect(rules.permissions.isEmpty)
     }
 
+    @Test func `a site keeps its own camera, also in the file, and older files still open`() throws {
+        var rules = SiteRules()
+        let site = "https://meet.example", desk = SiteDevice(id: "a1", name: "Desk Camera")
+        rules.choose(desk, .camera, for: site)
+        let saved = try JSONDecoder().decode(SiteRules.self, from: JSONEncoder().encode(rules))
+        #expect(saved.devices == [site: [.camera: desk]])
+        rules.choose(nil, .camera, for: site)
+        #expect(rules.devices.isEmpty)
+        let older = try JSONDecoder().decode(SiteRules.self, from: Data(#"{"permissions":{},"zooms":{},"awake":[]}"#.utf8))
+        #expect(older.devices.isEmpty)
+    }
+
     @Test func `questions read like a sentence`() {
         #expect(SitePermission.phrase([.camera, .microphone]) == "use your camera and microphone")
         #expect(SitePermission.phrase([.location]) == "know where you are")

@@ -220,6 +220,7 @@ final class ShellModel {
             media.forget($0)
         }
         store.mediaChanged = { [unowned self] in media.changed($0) }
+        store.deviceLost = { [unowned self] in deviceLost($0, $1, now: $2) }
         store.didGiveAway = { [unowned self] in
             media.forget($0)
             endQuestions(of: $0)

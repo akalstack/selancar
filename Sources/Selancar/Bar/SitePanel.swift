@@ -46,12 +46,15 @@ final class SitePanelModel {
     var question: String { "You will be signed out of \(reach ?? "every part of this site")." }
     /// Nil where nothing can be chosen.
     fileprivate(set) var playback: PlaybackState?
+    /// Nil while the page uses none.
+    var devices: UsedDevices?
     enum PlaybackState { case normal, protected }
 
     /// What the arrow keys go through, from above.
-    enum Line: Equatable { case permission(SitePermission), always, engine, data }
+    enum Line: Equatable { case device(SiteDevice.Kind), permission(SitePermission), always, engine, data }
     var all: [Line] {
-        kinds.map(Line.permission) + (playback == .protected ? [.always] : []) + (playback == nil ? [] : [.engine])
+        (devices?.kinds ?? []).map(Line.device) + kinds.map(Line.permission) + (playback == .protected ? [.always] : [])
+            + (playback == nil ? [] : [.engine])
             + (hasData ? [.data] : [])
     }
     var lines: Int { all.count }
@@ -73,6 +76,7 @@ extension ShellModel {
         let answers = site.origin.flatMap { space.sites.permissions[$0] } ?? [:]
         sitePanel.kinds = SitePermission.allCases.filter { $0 != .embedded && (answers[$0] != nil || asked.contains($0)) }
         sitePanel.hasChanged = false
+        sitePanel.devices = nil
         sitePanel.isAsking = false
         sitePanel.isClearing = false
         sitePanel.kept = nil
@@ -203,6 +207,10 @@ extension ShellModel {
             let step = key == .upArrow || key == .tab && isBackwards ? -1 : 1
             panel.line = panel.line.map { ($0 + step + panel.lines) % panel.lines } ?? (step > 0 ? 0 : panel.lines - 1)
         case .leftArrow, .rightArrow:
+            if case .device(let kind) = panel.marked {
+                stepDevice(kind, key == .rightArrow ? 1 : -1)
+                return true
+            }
             guard case .permission(let kind) = panel.marked, let origin = panel.site?.origin else { return true }
             let all = SiteAnswer.allCases
             let now = all.firstIndex(of: SiteAnswer(space.sites.permissions[origin]?[kind])) ?? 0
@@ -213,7 +221,7 @@ extension ShellModel {
             case .always: setAlwaysProtected(!alwaysProtectsSite)
             case .engine: switchPlayback()
             case .data: if panel.kept?.isEmpty == false { panel.isAsking = true }
-            case .permission, nil: break
+            case .device, .permission, nil: break
             }
         default: return false
         }
@@ -278,7 +286,15 @@ struct SitePanelView: View {
     private func content(_ site: SitePanelModel.Site) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             header(site)
-            ForEach(Array(panel.kinds.enumerated()), id: \.element) { index, kind in permission(kind, index, site) }
+            if let devices = panel.devices {
+                ForEach(devices.kinds, id: \.self) { kind in
+                    SiteDeviceRow(shell: shell, kind: kind) { choice in
+                        row(kind.symbol, "", isMarked: panel.marked == .device(kind), end: { choice })
+                    }
+                }
+                gap
+            }
+            ForEach(panel.kinds) { permission($0, site) }
             if panel.hasChanged { reload }
             if let state = panel.playback { playback(state, site) }
             if panel.hasData { data }
@@ -290,6 +306,7 @@ struct SitePanelView: View {
         }
         .onExitCommand { _ = shell.pressInSitePanel(.escape) }
         .onAppear { Task { hasKeys = true } }
+        .task { await shell.lookAtDevices() }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("About \(site.name)")
     }
@@ -330,9 +347,9 @@ struct SitePanelView: View {
     /// Between what belongs together. A line would only be louder.
     private var gap: some View { Color.clear.frame(height: 8) }
 
-    private func permission(_ kind: SitePermission, _ index: Int, _ site: SitePanelModel.Site) -> some View {
+    private func permission(_ kind: SitePermission, _ site: SitePanelModel.Site) -> some View {
         let answer = SiteAnswer(site.origin.flatMap { shell.space.sites.permissions[$0]?[kind] })
-        return row(kind.symbol, kind.title, isMarked: panel.line == index) {
+        return row(kind.symbol, kind.title, isMarked: panel.marked == .permission(kind)) {
             SmallChoice(values: SiteAnswer.allCases, chosen: answer, title: \.rawValue) {
                 shell.setPermission(kind, $0.isAllowed)
             }
@@ -460,7 +477,9 @@ final class SiteButton: SurfaceView {
         return true
     }
     override func isAccessibilityElement() -> Bool { shell.currentSite != nil && !isHidden }
-    override func accessibilityValue() -> Any? { shell.currentSite?.connection.title }
+    override func accessibilityValue() -> Any? {
+        [shell.shownUse?.label, shell.currentSite?.connection.title].compactMap { $0 }.joined(separator: ", ")
+    }
 
     private func look() {
         fill = isHovering || isChosen ? Theme.hover : .clear

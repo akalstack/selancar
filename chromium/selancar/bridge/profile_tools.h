@@ -4,8 +4,6 @@
 #ifndef SELANCAR_BRIDGE_PROFILE_TOOLS_H_
 #define SELANCAR_BRIDGE_PROFILE_TOOLS_H_
 
-#include <string>
-
 #include "selancar/public/selancar_bridge.h"
 
 class Profile;
@@ -16,10 +14,6 @@ namespace selancar {
 void KeepToItself(Profile* profile);
 
 void Choose(Profile* profile, SelancarChoice choice, int value);
-
-// {"cameras": [{"id", "name"}], "microphones": [...]}, those the person likes most first.
-std::string ListDevices(Profile* profile);
-void ChooseDevice(Profile* profile, const std::string& id);
 
 }  // namespace selancar
 

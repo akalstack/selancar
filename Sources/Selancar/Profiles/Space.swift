@@ -58,6 +58,7 @@ final class Space {
         }
         archive = PageArchive(folder: folder?.appending(path: "Pages", directoryHint: .isDirectory))
         sites.tellPermissions(engine, isPrivate: isPrivate)
+        sites.tellDevices(engine)
         // Not for private windows: their engine can share these lists with the one of the profile.
         if !isPrivate {
             self.downloads.didForget = { [weak engine] in engine?.forgetDownloads($0) }
@@ -176,6 +177,24 @@ final class SiteSettings {
             }
             engine.setAwakeSites(rules.awake)
         }
+    }
+
+    /// Which camera, microphone and speaker single sites get. A private window begins without any.
+    func tellDevices(_ engine: any BrowserEngine) {
+        chooser = engine
+        Task {
+            await reading?.value
+            for (site, all) in rules.devices {
+                for (kind, device) in all { engine.chooseDevice(device.id, kind.known, for: site) }
+            }
+        }
+    }
+    @ObservationIgnored private weak var chooser: (any BrowserEngine)?
+
+    func choose(_ device: SiteDevice?, _ kind: SiteDevice.Kind, for site: String) {
+        guard rules.devices[site]?[kind] != device else { return }
+        change { $0.choose(device, kind, for: site) }
+        chooser?.chooseDevice(device?.id ?? "", kind.known, for: site)
     }
 
     /// Also for a private window, whose answers are gone with it.

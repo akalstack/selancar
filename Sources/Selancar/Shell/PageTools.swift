@@ -120,7 +120,9 @@ private struct QuestionCard: View {
     let shell: ShellModel
     let question: SiteQuestion
 
-    static func height(_ question: SiteQuestion) -> CGFloat { PageCardSize.height(detail: detail(question)) }
+    static func height(_ question: SiteQuestion) -> CGFloat {
+        PageCardSize.height(detail: detail(question), content: question.devices?.height ?? 0)
+    }
 
     private static func detail(_ question: SiteQuestion) -> String { "wants to \(SitePermission.phrase(question.kinds))" }
 
@@ -133,6 +135,7 @@ private struct QuestionCard: View {
                 SiteTile(name: question.name, size: PageCardSize.icon)
             }
         } content: {
+            if let devices = question.devices { QuestionDevicesView(devices: devices) }
         } buttons: {
             Button {
                 shell.answer(question, false)

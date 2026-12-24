@@ -4,12 +4,7 @@
 #include "selancar/bridge/profile_tools.h"
 
 #include <algorithm>
-#include <utility>
 
-#include "base/json/json_writer.h"
-#include "base/values.h"
-#include "chrome/browser/media/prefs/capture_device_ranking.h"
-#include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/pref_names.h"
 #include "components/embedder_support/pref_names.h"
@@ -19,20 +14,8 @@
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/spellcheck/browser/pref_names.h"
 #include "components/translate/core/browser/translate_pref_names.h"
-#include "third_party/blink/public/common/mediastream/media_stream_request.h"
 
 namespace selancar {
-namespace {
-
-base::ListValue Names(const blink::MediaStreamDevices& devices) {
-  base::ListValue list;
-  for (const blink::MediaStreamDevice& device : devices) {
-    list.Append(base::DictValue().Set("id", device.id).Set("name", device.name));
-  }
-  return list;
-}
-
-}  // namespace
 
 void KeepToItself(Profile* profile) {
   PrefService* settings = profile->GetPrefs();
@@ -68,30 +51,6 @@ void Choose(Profile* profile, SelancarChoice choice, int value) {
     case SELANCAR_CHOICE_SECURE_FIRST:
       settings->SetBoolean(prefs::kHttpsOnlyModeEnabled, value != 0);
       break;
-  }
-}
-
-std::string ListDevices(Profile* profile) {
-  auto* devices = MediaCaptureDevicesDispatcher::GetInstance();
-  blink::MediaStreamDevices cameras = devices->GetVideoCaptureDevices();
-  blink::MediaStreamDevices microphones = devices->GetAudioCaptureDevices();
-  media_prefs::PreferenceRankVideoDeviceInfos(*profile->GetPrefs(), cameras);
-  media_prefs::PreferenceRankAudioDeviceInfos(*profile->GetPrefs(), microphones);
-  return base::WriteJson(
-             base::DictValue().Set("cameras", Names(cameras)).Set("microphones", Names(microphones)))
-      .value_or("{}");
-}
-
-void ChooseDevice(Profile* profile, const std::string& id) {
-  auto* devices = MediaCaptureDevicesDispatcher::GetInstance();
-  const blink::MediaStreamDevices& cameras = devices->GetVideoCaptureDevices();
-  const blink::MediaStreamDevices& microphones = devices->GetAudioCaptureDevices();
-  if (auto camera = std::ranges::find(cameras, id, &blink::MediaStreamDevice::id);
-      camera != cameras.end()) {
-    media_prefs::UpdateVideoDevicePreferenceRanking(*profile->GetPrefs(), camera, cameras);
-  } else if (auto microphone = std::ranges::find(microphones, id, &blink::MediaStreamDevice::id);
-             microphone != microphones.end()) {
-    media_prefs::UpdateAudioDevicePreferenceRanking(*profile->GetPrefs(), microphone, microphones);
   }
 }
 

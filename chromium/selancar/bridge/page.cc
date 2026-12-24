@@ -43,6 +43,7 @@
 #include "extensions/common/constants.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "net/base/net_errors.h"
+#include "selancar/bridge/devices.h"
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/image.h"
 #include "selancar/bridge/native.h"
@@ -449,6 +450,9 @@ void Page::DidFinishNavigation(content::NavigationHandle* navigation) {
       !navigation->IsSameDocument()) {
     wants_protection_ = needs_protection_ = false;
     troubles_.clear();
+    if (Devices* devices = Engine::Get().devices()) {
+      devices->PageChanged(contents());
+    }
   }
   if (navigation->IsInPrimaryMainFrame() && navigation->HasCommitted() &&
       navigation->IsErrorPage()) {

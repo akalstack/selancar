@@ -182,12 +182,16 @@ public protocol PageEngineDelegate: AnyObject {
     func page(_ page: any PageEngine, _ event: PasswordEvent)
     /// What plays in it, or its cover, is another one now.
     func pageMediaDidChange(_ page: any PageEngine)
+    /// A camera, microphone or speaker it was using is gone, and it goes on with another one.
+    /// - Parameter now: Empty for the speaker of the system.
+    func page(_ page: any PageEngine, lostDevice gone: String, usesNow now: String)
 }
 
 extension PageEngineDelegate {
     /// A page without a tab has nobody to ask.
     public func page(_ page: any PageEngine, _ event: PasswordEvent) {}
     public func pageMediaDidChange(_ page: any PageEngine) {}
+    public func page(_ page: any PageEngine, lostDevice gone: String, usesNow now: String) {}
 }
 
 /// A file on its way.
@@ -324,6 +328,8 @@ public protocol BrowserEngine: AnyObject {
     /// Cameras and microphones, the one pages get first. Nil when the engine leaves that to macOS.
     func devices() async -> PageDevices?
     func chooseDevice(_ id: String)
+    /// The same for one site, by its scheme, host and port. An empty id is the one of all sites.
+    func chooseDevice(_ id: String, _ kind: PageDeviceKind, for site: String)
     /// Settings that only this engine has. Nil when it cannot do that.
     var choices: (any EngineChoices)? { get }
     /// Sites that its memory saver leaves alone, such as "example.com". In place of all from before.
@@ -365,6 +371,7 @@ extension BrowserEngine {
     public func setZoom(_ zoom: Double, ofHost host: String) {}
     public func devices() async -> PageDevices? { nil }
     public func chooseDevice(_ id: String) {}
+    public func chooseDevice(_ id: String, _ kind: PageDeviceKind, for site: String) {}
     public var choices: (any EngineChoices)? { nil }
     public var keepsPermissions: Bool { false }
     public func permissions() async -> [String: [PagePermission: Bool]] { [:] }
@@ -391,10 +398,32 @@ public struct PageDevices: Equatable, Sendable, Codable {
     }
     public var cameras: [Device] = []
     public var microphones: [Device] = []
+    /// The first one is the one of the system. Empty when the engine cannot choose.
+    public var speakers: [Device] = []
 
-    public init(cameras: [Device] = [], microphones: [Device] = []) {
-        (self.cameras, self.microphones) = (cameras, microphones)
+    public init(cameras: [Device] = [], microphones: [Device] = [], speakers: [Device] = []) {
+        (self.cameras, self.microphones, self.speakers) = (cameras, microphones, speakers)
     }
+}
+
+public enum PageDeviceKind: Int, CaseIterable, Sendable, Codable { case camera, microphone, speaker }
+
+/// What a page uses right now, by the names the engine has for them.
+public struct PageDevicesInUse: Equatable, Sendable, Codable {
+    public var cameras: [String] = []
+    public var microphones: [String] = []
+    /// Empty for the one of the system.
+    public var speaker = ""
+
+    public init(cameras: [String] = [], microphones: [String] = [], speaker: String = "") {
+        (self.cameras, self.microphones, self.speaker) = (cameras, microphones, speaker)
+    }
+}
+
+/// A page whose camera, microphone and speaker can change while it goes on.
+public protocol PageDeviceChanger: AnyObject {
+    func devicesInUse() async -> PageDevicesInUse
+    func use(_ device: String, _ kind: PageDeviceKind)
 }
 
 /// How the engine shows text.

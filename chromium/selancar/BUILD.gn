@@ -16,6 +16,8 @@ source_set("bridge") {
   sources = [
     "bridge/browser_window.cc",
     "bridge/browser_window.h",
+    "bridge/devices.cc",
+    "bridge/devices.h",
     "bridge/downloads.cc",
     "bridge/downloads.h",
     "bridge/engine.cc",

@@ -22,6 +22,8 @@ struct SiteQuestion: Identifiable {
     let site: String
     /// The page is of the engine that remembers the answer itself.
     var isKeptByEngine = true
+    /// For the camera and the microphone, when the engine can choose one.
+    var devices: QuestionDevices?
     /// Nil when nobody answered.
     let answer: (Bool?) -> Void
 
@@ -157,11 +159,19 @@ extension ShellModel {
     }
 
     func ask(_ tab: TabID, _ kinds: [SitePermission], _ site: String) async -> Bool? {
-        await withCheckedContinuation { done in
-            let page = store.models[tab]?.page?.engine
+        let page = store.models[tab]?.page?.engine
+        var devices: QuestionDevices?
+        if kinds.contains(.camera) || kinds.contains(.microphone), page is any PageDeviceChanger,
+            let all = await space.engine.devices()
+        {
+            devices = QuestionDevices(kinds, all, chosen: space.sites.rules.devices[site] ?? [:])
+        }
+        // Its tab can be gone by now.
+        guard store.tabs[tab] != nil else { return nil }
+        return await withCheckedContinuation { done in
             let question = SiteQuestion(
                 tab: tab, kinds: kinds, site: site,
-                isKeptByEngine: page.map { space.engine.engine(of: $0).keepsPermissions } ?? true
+                isKeptByEngine: page.map { space.engine.engine(of: $0).keepsPermissions } ?? true, devices: devices
             ) { done.resume(returning: $0) }
             withAnimation(motion.morph(.entry)) { questions.append(question) }
             announce(question.text)
@@ -171,6 +181,10 @@ extension ShellModel {
     /// Remembered for the site, and can be changed in Settings. A private window forgets it.
     func answer(_ question: SiteQuestion, _ isAllowed: Bool) {
         guard let index = questions.firstIndex(where: { $0.id == question.id }) else { return }
+        question.devices?.preview.stop()
+        if isAllowed, let devices = question.devices {
+            for (kind, device) in devices.changes { space.sites.choose(device, kind, for: question.site) }
+        }
         space.sites.remember(isAllowed, question.kinds, for: question.site, byEngine: question.isKeptByEngine)
         withAnimation(motion.morph(.entry)) { _ = questions.remove(at: index) }
         question.answer(isAllowed)

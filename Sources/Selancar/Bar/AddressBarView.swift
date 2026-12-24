@@ -217,12 +217,18 @@ extension ShellModel {
 
     /// How far from the left edge the text of the address begins, once it is open.
     func addressTextStart(in width: CGFloat) -> CGFloat {
-        38 + (showsNotSecure ? NotSecure.width(in: width) + 8 : 0) + playbackMark(in: width)
+        38 + (showsNotSecure ? NotSecure.width(in: width) + 8 : 0) + playbackMark(in: width) + useMark
     }
 
     /// Leaves like "Not secure" when another address is typed. A page with one of them never has the other.
     var showsPlaybackMark: Bool { isPlaybackProtected && !(bar.isOpen && bar.mode == .address && bar.isReplaced) }
     private func playbackMark(in width: CGFloat) -> CGFloat { showsPlaybackMark ? PlaybackMark.width(in: width) + 8 : 0 }
+
+    /// The page in view sees or hears the person.
+    var shownUse: PageUse? {
+        bar.isOpen && bar.mode == .address && bar.isReplaced ? nil : addressPage?.use
+    }
+    private var useMark: CGFloat { shownUse == nil ? 0 : UseMark.width + 8 }
 
     /// How far icon and name stand from the left edge while nobody uses the bar, so that they are in its middle.
     func addressStart(in width: CGFloat) -> CGFloat {
@@ -230,11 +236,22 @@ extension ShellModel {
         return max(0, (width - content).rounded(.down) / 2)
     }
 
-    /// In the coordinates of the bar. The mark for protected playback is a part of it.
+    /// In the coordinates of the bar. The marks for protected playback and for a camera in use are a part of it.
     func siteButton(in width: CGFloat) -> CGRect {
         var button = ShellLayout.siteButton.offsetBy(dx: addressStart(in: width), dy: 0)
-        button.size.width += playbackMark(in: width)
+        button.size.width += playbackMark(in: width) + useMark
         return button
+    }
+}
+
+/// In the address bar, while the page sees or hears the person. A click on it opens the panel of the site, where the
+/// camera, microphone and speaker can be changed.
+private struct UseMark: View {
+    static let width: CGFloat = 16
+    let use: PageUse
+
+    var body: some View {
+        Sign(use.symbol).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.warning).frame(width: Self.width)
     }
 }
 
@@ -261,6 +278,7 @@ struct AddressSite: View {
                 .id(shell.store.activeID)
                 if shell.showsNotSecure { NotSecure(bar: area.size.width) }
                 if shell.showsPlaybackMark { PlaybackMark(bar: area.size.width) }
+                if let use = shell.shownUse { UseMark(use: use) }
                 Text(isEmpty ? Self.placeholder : shell.addressTitle)
                     .words(13, .medium).foregroundStyle(isEmpty ? Theme.quiet : Theme.ink).lineLimit(1)
                     .opacity(isOpen && !isEmpty ? 0 : 1)

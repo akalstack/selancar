@@ -36,6 +36,48 @@ extension EngineCheck {
         await pause(0.3)
     }
 
+    /// The page keeps its tracks and is never asked, while the person changes what they come from.
+    private func devicesInACall(_ all: PageDevices?) async {
+        guard let all, let changer = page.engine as? any PageDeviceChanger, all.cameras.count > 1, all.microphones.count > 1
+        else { return check("there are two of each to change between", false) }
+        let first = await changer.devicesInUse()
+        let site = SiteRules.origin(page.url!)!
+        let live = "const s = document.getElementById('screen').srcObject; return s.getTracks().map(t => t.readyState).join(' ')"
+        let time = "return String(document.getElementById('screen').currentTime)"
+        for (kind, now, list) in [
+            (PageDeviceKind.camera, first.cameras.first, all.cameras), (.microphone, first.microphones.first, all.microphones),
+        ] {
+            guard let other = list.first(where: { $0.id != now }) else { continue }
+            changer.use(other.id, kind)
+            check(
+                "a call moves to another \(kind)",
+                await eventually {
+                    let used = await changer.devicesInUse()
+                    return (kind == .camera ? used.cameras : used.microphones) == [other.id]
+                }, other.name)
+            await pause(2.5)
+            check("and its tracks go on", await say(live, page) == "live live", await say(live, page))
+            let before = Double(await say(time, page)) ?? 0
+            await pause(0.5)
+            check("and so does the picture", (Double(await say(time, page)) ?? 0) > before)
+        }
+        if let speaker = all.speakers.last, all.speakers.count > 1 {
+            changer.use(speaker.id, .speaker)
+            check("the speaker can be chosen", await eventually { await changer.devicesInUse().speaker == speaker.id })
+            changer.use("", .speaker)
+        }
+        if let camera = all.cameras.last {
+            store.space.sites.choose(.init(id: camera.id, name: camera.name), .camera, for: site)
+            await tap("stop")
+            _ = await wait { self.page.use == nil }
+            await tap("camera")
+            check(
+                "the site gets the camera that was chosen for it",
+                await eventually { await changer.devicesInUse().cameras == [camera.id] }, camera.name)
+            store.space.sites.choose(nil, .camera, for: site)
+        }
+    }
+
     // MARK: Calls
 
     func calls() async {
@@ -57,6 +99,7 @@ extension EngineCheck {
         check(
             "the devices can be chosen", devices?.cameras.isEmpty == false && devices?.microphones.isEmpty == false,
             "\(devices?.cameras.map(\.name) ?? []), \(devices?.microphones.map(\.name) ?? [])")
+        await devicesInACall(devices)
         await tap("stop")
         check("the mark goes with the call", await wait { self.page.use == nil })
 

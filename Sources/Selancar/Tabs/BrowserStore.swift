@@ -263,6 +263,7 @@ final class BrowserStore {
     @ObservationIgnored var finished: (TabID, PageModel) -> Void = { _, _ in }
     /// Something plays in this tab, stopped, or is something else now.
     @ObservationIgnored var mediaChanged: (TabID) -> Void = { _ in }
+    @ObservationIgnored var deviceLost: (TabID, _ gone: String, _ now: String) -> Void = { _, _, _ in }
     @ObservationIgnored var keepsBehind: (TabID) -> Bool = { _ in false }
     /// A site can belong to another profile.
     @ObservationIgnored var takesElsewhere: (TabID, URL) -> Bool = { _, _ in false }
@@ -1112,6 +1113,10 @@ extension BrowserStore: PageEngineDelegate {
 
     func page(_ page: any PageEngine, _ event: PasswordEvent) {
         if let id = id(of: page), let model = models[id]?.page { passwordEvent(model, event) }
+    }
+
+    func page(_ page: any PageEngine, lostDevice gone: String, usesNow now: String) {
+        if let id = id(of: page) { deviceLost(id, gone, now) }
     }
 
     func pageMediaDidChange(_ page: any PageEngine) {
