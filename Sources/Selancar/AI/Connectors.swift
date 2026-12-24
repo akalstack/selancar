@@ -152,6 +152,13 @@ final class Connectors {
         }
     }
 
+    /// Where it stopped: it looks, and the person signs in when that is what is missing.
+    func goOn(_ id: String) async {
+        await lookNow(id)
+        guard needSignIn.contains(id), work[id] == nil, await signInNow(id, returnsToGallery: true) else { return }
+        await lookNow(id)
+    }
+
     private func lookNow(_ id: String) async {
         guard work[id] == nil else { return }
         work[id] = .looking

@@ -185,6 +185,9 @@ Checked on the web on 2026-12-23, without legal advice.
 - [ ] **Notifications of sites that are closed** go through Google's push service. It needs a key of whoever publishes the app, as the list of dangerous sites does. While Selancar runs, an open site can show them without it
 - [ ] A real call with your own camera, microphone and headphones, such as Google Meet, and sharing the screen once. macOS asks for permission first
 
+- [ ] **Packages with your own accounts:** set up GitHub (a key), Jira and Confluence, Linear, Notion and Todoist once from their pages in the Gallery, and start one skill of each. The new skills for Jira, Confluence, Linear, Todoist and Outlook, and those of Engineering, Product, Office and Study, were written without a real account, so none of them was tried on a real site
+- [ ] **Slack and Gmail have no connector.** The one of Slack lets in only apps that were registered there, so the skills use the website. Register an app for Selancar at Slack if you want it
+
 ## Tests
 How they work is in [testing.md](testing.md).
 

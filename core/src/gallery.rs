@@ -6,6 +6,7 @@
 
 use crate::broker::lock;
 use crate::say::say;
+use crate::site;
 use crate::skills::{self, SkillText};
 use crate::store::{private_dir, write_file};
 use crate::tools::{clip, visible};
@@ -32,23 +33,55 @@ pub struct Gallery {
 pub struct Discover {
     /// Good to start with.
     pub start: Vec<String>,
-    pub apps: Vec<GalleryApp>,
+    pub services: Vec<GalleryService>,
+    pub roles: Vec<GalleryRole>,
+    pub packages: Vec<GalleryPackage>,
     pub lists: Vec<GalleryList>,
     /// Themes that come with Selancar, by their ids.
     pub themes: Vec<String>,
 }
 
-/// A service with everything there is for it.
+/// A service people use, and the ways to it: its website, its connector or both.
 #[derive(Debug, Clone, PartialEq, Deserialize, uniffi::Record)]
-pub struct GalleryApp {
+pub struct GalleryService {
     /// Also the name of its icon.
     pub id: String,
     pub title: String,
     #[serde(default)]
-    pub site: String,
+    pub sites: Vec<String>,
+    /// Where its website begins. Empty is the front page of its first site.
+    #[serde(default)]
+    pub start: String,
     /// The id of its connector, or nothing.
     #[serde(default)]
     pub connector: String,
+}
+
+/// What a tool is for, such as tickets. The person says once which service that is.
+#[derive(Debug, Clone, PartialEq, Deserialize, uniffi::Record)]
+pub struct GalleryRole {
+    pub id: String,
+    pub title: String,
+    /// "Where are your tickets?"
+    pub question: String,
+    pub services: Vec<String>,
+}
+
+/// Skills and connectors that are set up in one go. Only a list: it holds nothing that its parts do not have.
+#[derive(Debug, Clone, PartialEq, Deserialize, uniffi::Record)]
+pub struct GalleryPackage {
+    pub id: String,
+    pub title: String,
+    /// What it is good for, in one sentence.
+    pub line: String,
+    /// For a kind of work. Otherwise for one app.
+    #[serde(default)]
+    pub is_work: bool,
+    #[serde(default)]
+    pub services: Vec<String>,
+    #[serde(default)]
+    pub roles: Vec<String>,
+    pub skills: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, uniffi::Record)]
@@ -77,6 +110,7 @@ pub struct GalleryItem {
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
+#[expect(clippy::large_enum_variant, reason = "only a few live at a time, and Swift gets them as they are")]
 pub enum GalleryThing {
     Skill {
         skill: SkillText,
@@ -131,6 +165,12 @@ struct Entry {
     #[serde(default)]
     at_once: bool,
     #[serde(default)]
+    connectors: Vec<String>,
+    #[serde(default)]
+    roles: Vec<String>,
+    #[serde(default)]
+    needs: Vec<String>,
+    #[serde(default)]
     starter: bool,
     #[serde(default)]
     example: String,
@@ -171,15 +211,28 @@ fn read(data: &[u8]) -> Result<Gallery, String> {
 fn known(mut discover: Discover, items: &[GalleryItem]) -> Discover {
     let is_there = |id: &String| items.iter().any(|i| i.id == *id);
     discover.start.retain(is_there);
-    for app in &mut discover.apps {
-        if !is_there(&app.connector) {
-            app.connector.clear();
+    for service in &mut discover.services {
+        if !is_there(&service.connector) {
+            service.connector.clear();
+        }
+        service.sites.retain(|s| crate::routines::site_name(s).as_deref() == Some(s));
+        if !site::is_on(&service.start, &service.sites) || !service.start.starts_with("https://") {
+            service.start.clear();
         }
     }
-    discover.apps.retain(|app| {
-        let has_skill = !app.site.is_empty() && items.iter().any(|i| i.sites.contains(&app.site));
-        visible(&app.title) == app.title && (has_skill || !app.connector.is_empty())
-    });
+    discover.services.retain(|s| visible(&s.title) == s.title && (!s.sites.is_empty() || !s.connector.is_empty()));
+    let services: Vec<_> = discover.services.iter().map(|s| s.id.clone()).collect();
+    for role in &mut discover.roles {
+        role.services.retain(|s| services.contains(s));
+    }
+    discover.roles.retain(|r| !r.services.is_empty() && visible(&r.title) == r.title && visible(&r.question) == r.question);
+    let roles: Vec<_> = discover.roles.iter().map(|r| r.id.clone()).collect();
+    for package in &mut discover.packages {
+        package.services.retain(|s| services.contains(s));
+        package.roles.retain(|r| roles.contains(r));
+        package.skills.retain(is_there);
+    }
+    discover.packages.retain(|p| visible(&p.title) == p.title && visible(&p.line) == p.line && !(p.skills.is_empty() && p.services.is_empty()));
     for list in &mut discover.lists {
         list.items.retain(is_there);
     }
@@ -196,6 +249,9 @@ fn item(entry: Entry) -> Option<GalleryItem> {
         starts: entry.starts,
         opens_all: entry.opens_all,
         at_once: entry.at_once,
+        connectors: entry.connectors,
+        roles: entry.roles,
+        needs: entry.needs,
         maker: entry.maker,
         license: entry.license,
         files: entry.files,
@@ -356,11 +412,20 @@ pub mod tests {
         let mut value: serde_json::Value = serde_json::from_slice(&list(1, json!({}))).unwrap();
         value["discover"] = json!({
             "start": ["s", "gone"],
-            "apps": [{"id": "a", "title": "A", "site": "a.example", "connector": "gone"}],
+            "services": [
+                {"id": "a", "title": "A", "sites": ["a.example"], "start": "https://evil.example/", "connector": "gone"},
+                {"id": "b", "title": "B", "connector": "gone"}
+            ],
+            "roles": [{"id": "docs", "title": "Docs", "question": "Where?", "services": ["a", "b"]}, {"id": "x", "title": "X", "question": "?", "services": ["b"]}],
+            "packages": [{"id": "p", "title": "P", "line": "For all.", "services": ["a", "b"], "roles": ["docs", "x"], "skills": ["s", "gone"]}],
             "lists": [{"title": "One", "items": ["gone"]}, {"title": "Two", "note": "n", "items": ["gone", "s"]}],
         });
         let discover = read(&serde_json::to_vec(&value).unwrap()).unwrap().discover;
-        assert_eq!((discover.start, discover.apps.len()), (vec!["s".to_owned()], 0));
+        assert_eq!(discover.start, ["s"]);
+        assert_eq!((discover.services.len(), discover.services[0].connector.as_str(), discover.services[0].start.as_str()), (1, "", ""));
+        assert_eq!((discover.roles.len(), &discover.roles[0].services), (1, &vec!["a".to_owned()]));
+        let package = &discover.packages[0];
+        assert_eq!((package.services.len(), package.roles.as_slice(), package.skills.as_slice()), (1, &["docs".to_owned()][..], &["s".to_owned()][..]));
         assert_eq!(discover.lists, vec![GalleryList { title: "Two".into(), note: "n".into(), items: vec!["s".into()] }]);
         value["discover"] = json!("later");
         let gallery = read(&serde_json::to_vec(&value).unwrap()).unwrap();

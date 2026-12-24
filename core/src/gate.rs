@@ -184,8 +184,8 @@ pub enum Choice {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Fence {
     pub sites: Vec<String>,
-    /// Whether the chat's connectors may be used as well.
-    pub connectors: bool,
+    /// The only connectors it may use. None are all of the chat.
+    pub connectors: Option<Vec<String>>,
     /// Pages are only opened and read there.
     pub only_looks: bool,
     pub kind: FenceKind,
@@ -198,12 +198,12 @@ pub enum FenceKind {
 }
 
 impl Fence {
-    pub fn skill(sites: Vec<String>) -> Self {
-        Self { sites, connectors: false, only_looks: false, kind: FenceKind::Skill }
+    pub fn skill(sites: Vec<String>, connectors: Vec<String>) -> Self {
+        Self { sites, connectors: Some(connectors), only_looks: false, kind: FenceKind::Skill }
     }
 
     pub fn routine(sites: Vec<String>, may_act: bool) -> Self {
-        Self { sites, connectors: true, only_looks: !may_act, kind: FenceKind::Routine }
+        Self { sites, connectors: None, only_looks: !may_act, kind: FenceKind::Routine }
     }
 
     fn holds(&self, url: &str) -> bool {
@@ -213,6 +213,7 @@ impl Fence {
     pub fn words(&self) -> String {
         let sites = self.sites.join(", ");
         match self.kind {
+            FenceKind::Skill if self.sites.is_empty() => "The person started a skill that only works with its own connectors.".into(),
             FenceKind::Skill => format!("The person started a skill that only works on {sites}."),
             FenceKind::Routine if self.sites.is_empty() => "This routine has no websites. The person can add them on the Routines page.".into(),
             FenceKind::Routine => format!("This routine only works on {sites}. The person can add a site on the Routines page."),
@@ -250,8 +251,9 @@ impl Gate {
     }
 
     /// Before a task starts.
-    pub fn stay_on(&mut self, sites: Vec<String>) {
-        self.fence = self.routine.clone().or_else(|| (!sites.is_empty()).then(|| Fence::skill(sites)));
+    pub fn stay_on(&mut self, sites: Vec<String>, connectors: Vec<String>) {
+        let has_any = !sites.is_empty() || !connectors.is_empty();
+        self.fence = self.routine.clone().or_else(|| has_any.then(|| Fence::skill(sites, connectors)));
     }
 
     pub fn grant_full_access(&mut self, sites: impl IntoIterator<Item = String>, now: u64) -> bool {
@@ -288,6 +290,18 @@ impl Gate {
     /// they chose to use it, and not to give it everything else.
     pub fn has_other_private(&self, place: &str) -> bool {
         self.memory.private_sources.iter().any(|from| from != place)
+    }
+
+    /// Where they came from, as the person knows these places.
+    pub fn private_places(&self, except: &str) -> Vec<String> {
+        let all = self.memory.private_sources.iter().filter(|from| *from != except);
+        all.map(|from| match from.as_str() {
+            OWN_BROWSER => say!("your browser"),
+            OWN_FILES => say!("your files"),
+            NOTES => say!("your notes"),
+            _ => from.strip_prefix(crate::connectors::PLACE).unwrap_or(from).to_owned(),
+        })
+        .collect()
     }
 
     /// Past chats, which hold what other pages said as well.

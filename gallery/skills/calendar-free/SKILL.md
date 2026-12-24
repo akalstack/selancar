@@ -5,11 +5,11 @@ license: GPL-3.0
 metadata:
   author: Selancar
   selancar-title: Find free time
-  selancar-sites: "calendar.google.com"
-  selancar-start: "https://calendar.google.com/calendar/r/week"
+  selancar-sites: "calendar.google.com, outlook.live.com, outlook.office.com"
+  selancar-start: "https://calendar.google.com/calendar/r/week, https://outlook.live.com/calendar/0/view/week, https://outlook.office.com/calendar/view/week"
   selancar-words: "none"
   selancar-category: Work
-  selancar-version: "2"
+  selancar-version: "3"
   selancar-starter: "yes"
   selancar-example: "When am I free this week?"
 ---

@@ -179,6 +179,16 @@ pub enum WaitReason {
 pub struct MessageSkill {
     pub id: String,
     pub title: String,
+    /// The services it uses and how it reaches each. Its connectors count for this message and no others.
+    #[serde(default)]
+    #[uniffi(default)]
+    pub ways: Vec<crate::skills::SkillWay>,
+}
+
+impl MessageSkill {
+    pub fn connectors(&self) -> Vec<String> {
+        self.ways.iter().filter_map(|w| w.connector.clone()).collect()
+    }
 }
 
 impl Message {
@@ -341,6 +351,7 @@ pub enum Status {
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
+#[expect(clippy::large_enum_variant, reason = "only a few live at a time, and Swift gets them as they are")]
 pub enum ChatEvent {
     MessageAdded {
         message: Message,

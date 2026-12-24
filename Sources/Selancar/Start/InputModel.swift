@@ -57,7 +57,9 @@ final class InputModel {
 
     func choose(_ kind: Destination.Kind) { choice = kind }
 
-    func follow(_ next: SkillItem?) { (skill, skillPlace, visitedServices, placeQuestion) = (next, nil, nil, nil) }
+    func follow(_ next: SkillItem?) { (skill, skillPlace, visitedServices, placeQuestion, leftOut) = (next, nil, nil, nil, []) }
+    /// What the skill does without, only this time.
+    var leftOut: Set<String> = []
     /// Services of the skill, the one visited last first. Nil until the history was asked.
     var visitedServices: [String]?
     /// Selancar cannot know which service is meant. Asked before anything is sent.
@@ -66,6 +68,7 @@ final class InputModel {
     struct PlaceQuestion {
         var skill: SkillItem
         var services: [SkillService]
+        var need: SkillNeed?
         /// The message goes on as it was asked for.
         var goOn: () -> Void
     }

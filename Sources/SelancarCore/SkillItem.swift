@@ -15,6 +15,14 @@ public struct SkillItem: Identifiable, Hashable, Sendable {
     public var opensAll: Bool
     /// It needs no word of the person, so it starts when it is chosen.
     public var startsAtOnce: Bool
+    /// By their ids in the Gallery. The skill uses one instead of the page of the same service, when it is ready.
+    public var connectors: [String] = []
+    /// What it needs a service for, such as "tickets".
+    public var roles: [String] = []
+    /// Those it cannot do without.
+    public var necessary: [String] = []
+    /// What the connectors and roles mean on this Mac, see `filled`.
+    public internal(set) var needs: [SkillNeed] = []
 
     public init(
         id: String, name: String, title: String, about: String = "", sites: [String] = [], starts: [URL] = [],
@@ -24,14 +32,23 @@ public struct SkillItem: Identifiable, Hashable, Sendable {
         (self.starts, self.opensAll, self.startsAtOnce) = (starts, opensAll, startsAtOnce)
     }
 
-    public func fits(_ url: URL?) -> Bool { sites.isEmpty || url.map { SiteName.isInside($0, sites) } == true }
+    /// Every site it may work on.
+    public var allSites: [String] {
+        needs.isEmpty
+            ? sites : needs.flatMap(\.services).flatMap(\.sites).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+    }
+
+    /// It has a place of its own, and is not about whatever page is in view.
+    public var hasPlace: Bool { !sites.isEmpty || !needs.isEmpty }
+
+    public func fits(_ url: URL?) -> Bool { !hasPlace || url.map { SiteName.isInside($0, allSites) } == true }
 
     /// It is made for the site in view, and not for every page.
-    public func isMade(for url: URL?) -> Bool { !sites.isEmpty && fits(url) }
+    public func isMade(for url: URL?) -> Bool { hasPlace && fits(url) }
 
     /// What Selancar offers by itself: those that fit the page in view, and first those made for it.
     public static func offered(_ all: [SkillItem], on url: URL?) -> [SkillItem] {
-        all.filter { $0.isMade(for: url) } + all.filter(\.sites.isEmpty)
+        all.filter { $0.isMade(for: url) } + all.filter { !$0.hasPlace }
     }
 
     /// A row of the list behind "/".

@@ -684,6 +684,17 @@ final class ShellModel {
                     from: words)
             }
         }
+        if let skill, case .asks(let need) = place {
+            return findPlace(of: skill, among: need.services, for: need) { [weak self] in
+                self?.ask(
+                    text, sharing: tabs, with: drafts, includesPage: includesPage, waits: waits, about: page, following: skill,
+                    from: words)
+            }
+        }
+        if case .missing(let names) = place {
+            return notify(
+                Notice(text: "This skill needs \(names.formatted(.list(type: .and))). You can set that up in the Gallery"))
+        }
         var picked = Set(input.sharedTabs + tabs)
         if pageIsForAI, includesPage, input.includesPage, chats.core != nil { picked.insert(tab.id) }
         // One that is for a site works there, and the page in view has no part in it.
@@ -698,7 +709,10 @@ final class ShellModel {
         case .all(let ids, let url):
             picked.subtract(ids)
             (question.tabs, question.opens) = (ids, url)
-        case .unclear, .closed: break
+        case .uses(let routes):
+            picked.subtract(routes.tabs)
+            (question.tabs, question.opens, question.routes) = (routes.tabs, routes.opens, routes)
+        case .unclear, .closed, .asks, .missing: break
         case nil: question.opens = page
         }
         question.tabs += store.tabs.all.map(\.id).filter(picked.contains)

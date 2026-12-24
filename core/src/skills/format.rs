@@ -13,6 +13,12 @@ pub const SITES: &str = "selancar-sites";
 pub const START: &str = "selancar-start";
 /// "all" when it needs each of its sites. Otherwise it works on one of them.
 pub const OPEN: &str = "selancar-open";
+/// The connectors it can use, by their ids in the Gallery: "github, atlassian".
+pub const CONNECTORS: &str = "selancar-connectors";
+/// What it needs whatever tool the person has for it: "tickets, mail".
+pub const ROLES: &str = "selancar-roles";
+/// Those of its connectors, roles and sites it cannot do without.
+pub const NEEDS: &str = "selancar-needs";
 /// "none" when it starts without a further word.
 pub const WORDS: &str = "selancar-words";
 

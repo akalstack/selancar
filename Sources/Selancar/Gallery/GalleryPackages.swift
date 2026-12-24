@@ -1,0 +1,426 @@
+import SelancarAI
+import SelancarCore
+import SwiftUI
+
+/// Tiles that open the page of a package.
+struct PackageTiles: View {
+    let shell: ShellModel
+    let model: GalleryModel
+    let packages: [Package]
+    let columns: Int
+
+    var body: some View {
+        let column = GridItem(.flexible(), spacing: 10, alignment: .top)
+        LazyVGrid(columns: Array(repeating: column, count: columns), spacing: 10) {
+            ForEach(packages) { package in
+                PackageTile(
+                    package: package, tools: package.isWork ? tools(of: package) : [],
+                    isSetUp: shell.space.packages.shelf.ids.contains(package.id)
+                ) {
+                    model.open(.app(package.id), from: "package " + package.id)
+                }
+                .id("package " + package.id)
+            }
+        }
+    }
+}
+
+extension PackageTiles {
+    /// One for each role: the one the person has, or the first.
+    private func tools(of package: Package) -> [SkillService] {
+        guard let book = shell.skills?.book else { return [] }
+        let chosen = shell.space.packages.shelf.roles
+        return package.roles.compactMap { role in
+            chosen[role].flatMap { book[service: $0] } ?? book[role: role]?.services.first.flatMap { book[service: $0] }
+        }
+    }
+}
+
+private struct PackageTile: View {
+    let package: Package
+    var tools: [SkillService]
+    let isSetUp: Bool
+    let open: () -> Void
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(action: open) {
+            VStack(spacing: 10) {
+                PackageIcon(package: package, size: 44)
+                VStack(spacing: 1) {
+                    Text(package.title).words(13, .medium).foregroundStyle(Theme.ink).lineLimit(1)
+                    Text(words).words(11).foregroundStyle(Theme.quiet).lineLimit(1)
+                }
+                if package.isWork {
+                    HStack(spacing: 6) { ForEach(tools) { SkillIcon(sites: $0.sites, size: 14) } }.frame(height: 14)
+                }
+            }
+            .padding(.vertical, 16).padding(.horizontal, 4).frame(maxWidth: .infinity)
+            .background {
+                Rounded(Theme.cardRadius).fill(Theme.field)
+                if isHovering { Rounded(Theme.cardRadius).fill(Theme.hover) }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(scale: 0.98, radius: Theme.cardRadius))
+        .onHover { isHovering = $0 }
+        .accessibilityLabel("\(package.title), \(words)").help(package.line)
+    }
+
+    private var words: String { isSetUp ? "Set up" : package.skills.count == 1 ? "1 skill" : "\(package.skills.count) skills" }
+}
+
+/// The icon of its app, or a symbol for the kind of work.
+struct PackageIcon: View {
+    let package: Package
+    let size: CGFloat
+
+    var body: some View {
+        if package.isWork {
+            Sign(symbol).font(.system(size: size * 0.42, weight: .medium)).foregroundStyle(Theme.accent)
+                .frame(width: size, height: size).background(Rounded(size * 0.24).fill(Theme.accent.opacity(0.14)))
+                .accessibilityHidden(true)
+        } else {
+            ServiceIcon(
+                mark: package.services.first.flatMap(ServiceMark.service(ofItem:)).map(ServiceMark.service)
+                    ?? .letter(package.title), size: size, hasTile: true)
+        }
+    }
+
+    private var symbol: String {
+        switch package.id {
+        case "engineering": "hammer"
+        case "product": "lightbulb"
+        case "office": "briefcase"
+        case "study": "graduationcap"
+        default: "shippingbox"
+        }
+    }
+}
+
+/// All of them.
+struct PackageList: View {
+    let shell: ShellModel
+    let model: GalleryModel
+    let layout: GalleryLayout
+
+    var body: some View {
+        let packages = shell.skills?.packages ?? [], columns = layout.hasOneColumn ? 2 : 4
+        VStack(alignment: .leading, spacing: 26) {
+            GalleryTitle(
+                title: "Packages", note: "Skills and the tools they work with, set up in one go. You choose what you want.")
+            GallerySection(title: "For your work") {
+                PackageTiles(shell: shell, model: model, packages: packages.filter(\.isWork), columns: columns)
+            }
+            GallerySection(title: "For the apps you use") {
+                PackageTiles(shell: shell, model: model, packages: packages.filter { !$0.isWork }, columns: columns)
+            }
+        }
+    }
+}
+
+/// What it is for and one button, what the person can do with it, and their tools. Everything is set up in place.
+struct PackagePage: View {
+    let shell: ShellModel
+    let model: GalleryModel
+    let shelf: GalleryShelf
+    let package: Package
+    let layout: GalleryLayout
+    /// What the person does not want, before they said yes.
+    @State private var left: Set<PackagePart> = []
+    @State private var isWorking = false
+    @State private var isRemoving = false
+
+    var body: some View {
+        let state = shell.state(of: package)
+        VStack(alignment: .leading, spacing: 26) {
+            VStack(alignment: .leading, spacing: 16) {
+                GalleryBack(shell: shell, model: model, else: .part(.packages))
+                head(state)
+            }
+            if state == .ready { tries }
+            GallerySection(
+                title: "What you can do",
+                note: "Skills are only words that tell AI how to do something. AI asks you before it sends, changes or deletes."
+            ) {
+                VStack(spacing: 0) { ForEach(shelf.items(package.skills)) { skill($0, state) } }.padding(4).card()
+            }
+            if !package.services.isEmpty || !package.roles.isEmpty {
+                GallerySection(
+                    title: "Your tools",
+                    note: "Without a sign-in here, a skill works on the page of the service, where you are signed in already."
+                ) {
+                    VStack(spacing: 0) {
+                        ForEach(package.services.compactMap { shell.skills?.book[service: $0] }) { tool($0, role: nil, state) }
+                        ForEach(package.roles.compactMap { shell.skills?.book[role: $0] }) { role in
+                            tool(chosen(role), role: role, state)
+                        }
+                    }
+                    .padding(4).card()
+                }
+            }
+        }
+        .task { await shell.guessServices(for: package) }
+        .confirmationDialog("Remove \(package.title)?", isPresented: $isRemoving) {
+            Button("Remove", role: .destructive) { shell.remove(package) }
+        } message: {
+            Text(shell.wordsForRemoving(package))
+        }
+    }
+
+    // MARK: The top
+
+    private func head(_ state: PackageShelf.State) -> some View {
+        let sides =
+            layout.hasOneColumn ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(spacing: 16))
+        return sides {
+            HStack(spacing: 16) {
+                PackageIcon(package: package, size: 64)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(package.title).words(20, .semibold).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+                    Text(package.line).words(13).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 8) {
+                if state != .new {
+                    Menu {
+                        Button("Remove…", role: .destructive) { isRemoving = true }
+                    } label: {
+                        Label("More for \(package.title)", sign: "ellipsis").labelStyle(.iconOnly).words(12, .semibold)
+                            .foregroundStyle(Theme.quiet).frame(width: 28, height: 28).contentShape(Rectangle())
+                    }
+                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("More")
+                }
+                Button(title(state)) { press(state) }.buttonStyle(.main).disabled(isWorking || !canPress(state))
+            }
+        }
+    }
+
+    private func title(_ state: PackageShelf.State) -> String {
+        switch state {
+        case .new: "Set Up"
+        case .unfinished: "Finish Setup"
+        case .update: "Update"
+        case .ready: "Use"
+        }
+    }
+
+    private func canPress(_ state: PackageShelf.State) -> Bool {
+        state != .new || shell.parts(of: package).contains { !left.contains($0) }
+    }
+
+    private func press(_ state: PackageShelf.State) {
+        shell.claimGallery(model)
+        let kept = shell.space.packages.shelf, parts = shell.parts(of: package)
+        var wanted = Set(parts.filter { kept.isWanted($0, in: package.id) == true })
+        switch state {
+        case .ready:
+            guard let skill = usable.first?.skill else { return }
+            return shell.useInNewTab(skill.item, from: .pointer)
+        case .new: wanted = Set(parts).subtracting(left)
+        case .update(let new): wanted.formUnion(Set(new).subtracting(left))
+        case .unfinished: break
+        }
+        isWorking = true
+        Task {
+            await shell.setUp(package, wanted: wanted)
+            isWorking = false
+        }
+    }
+
+    // MARK: Trying it
+
+    private var usable: [GalleryEntry] {
+        shelf.items(package.skills).filter { entry in entry.skill.map { !$0.offIn.contains(shell.profile.id) } == true }
+    }
+
+    @ViewBuilder private var tries: some View {
+        let some = usable.prefix(3)
+        if !some.isEmpty {
+            GallerySection(title: "Try it") {
+                Flow(spacing: 8) {
+                    ForEach(some) { entry in
+                        Button(entry.title) {
+                            if let skill = entry.skill { shell.start(skill.item, from: .pointer) }
+                        }
+                        .help("Starts in a new tab. One that needs your words waits in the input.")
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Its parts
+
+    /// Nil when it is not up to the person any more: it was set up, and has a switch.
+    private func isNew(_ part: PackagePart, _ state: PackageShelf.State) -> Bool {
+        switch state {
+        case .new: true
+        case .update(let new): new.contains(part)
+        case .unfinished, .ready: false
+        }
+    }
+
+    @ViewBuilder private func mark(_ part: PackagePart, _ title: String, _ state: PackageShelf.State) -> some View {
+        if isNew(part, state) {
+            Toggle(
+                title,
+                isOn: Binding(get: { !left.contains(part) }, set: { if $0 { left.remove(part) } else { left.insert(part) } })
+            )
+            .toggleStyle(.checkbox).labelsHidden().tint(Theme.accent).accessibilityLabel(title)
+        }
+    }
+
+    private func skill(_ entry: GalleryEntry, _ state: PackageShelf.State) -> some View {
+        let part = PackagePart.skill(entry.item?.id ?? "")
+        return GalleryRow(shell: shell, model: model, entry: entry, place: "package " + entry.id, iconSize: 32) {
+            if isNew(part, state) {
+                mark(part, entry.title, state)
+            } else {
+                SwitchButton(title: entry.title, isOn: !shell.ready([part]).isEmpty) { isOn in
+                    Task { await shell.turn(part, isOn, in: package) }
+                }
+            }
+        }
+    }
+
+    private func chosen(_ role: ServiceBook.Role) -> SkillService? {
+        let packages = shell.space.packages
+        return (packages.shelf.roles[role.id] ?? packages.guess[role.id]).flatMap { shell.skills?.book[service: $0] }
+    }
+
+    private func tool(_ service: SkillService?, role: ServiceBook.Role?, _ state: PackageShelf.State) -> some View {
+        PackageTool(shell: shell, package: package, service: service, role: role, isSetUp: state != .new, layout: layout) {
+            if let service, let id = service.connector, shell.readyConnectors[id] == nil {
+                mark(.connector(id), "Connect \(service.name)", state)
+            }
+        }
+    }
+}
+
+/// One service of the person: which one it is, how AI reaches it, and what is still missing.
+private struct PackageTool<Mark: View>: View {
+    let shell: ShellModel
+    let package: Package
+    let service: SkillService?
+    let role: ServiceBook.Role?
+    let isSetUp: Bool
+    let layout: GalleryLayout
+    @ViewBuilder let mark: Mark
+    @State private var key = ""
+
+    var body: some View {
+        let id = shell.ai.isOn(.connectors) ? service?.connector : nil, connector = id.flatMap(shell.connector(ofGallery:))
+        let work = connector.flatMap { shell.center?.connectors.work[$0.id] }
+        let waits = id.map(shell.missingConnectors(of: package).contains) == true
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                if let service {
+                    ServiceIcon(
+                        mark: ServiceMark.service(ofItem: service.id).map(ServiceMark.service) ?? .letter(service.name), size: 32,
+                        hasTile: true)
+                } else {
+                    Sign("minus").foregroundStyle(Theme.quiet).frame(width: 32, height: 32)
+                        .background(Rounded(8).fill(Theme.field)).accessibilityHidden(true)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(role?.title ?? service?.name ?? "").words(13, .medium).foregroundStyle(Theme.ink)
+                    Text(words(id, connector, waits)).words(12).foregroundStyle(waits ? Theme.warning : Theme.quiet)
+                        .fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let role { choice(role) }
+                if let id {
+                    if work == .signingIn, let connector {
+                        Button("Cancel") { shell.center?.connectors.cancelSignIn(connector.id) }
+                    } else if waits, work == nil {
+                        Button("Skip") { shell.skip(id, in: package) }
+                            .help("The skills work on its page. You can sign in later")
+                        if !shell.needsKey(id) {
+                            Button("Sign In") {
+                                Task {
+                                    await shell.signIn(id, in: package)
+                                    if shell.readyConnectors[id] != nil { await shell.signInOneByOne(package) }
+                                }
+                            }
+                        }
+                    } else if isSetUp, work == nil, shell.readyConnectors[id] == nil,
+                        shell.space.packages.shelf.isWanted(.connector(id), in: package.id) != nil
+                    {
+                        // Skipped, or left out at first.
+                        Button("Connect") {
+                            shell.want(.connector(id), true, in: package)
+                            if !shell.needsKey(id) { Task { await shell.signIn(id, in: package) } }
+                        }
+                    }
+                }
+                mark
+            }
+            if let id, waits, work == nil, shell.needsKey(id) { keyField(id) }
+        }
+        .padding(.vertical, 8).padding(.horizontal, 10)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func words(_ id: String?, _ connector: Connector?, _ waits: Bool) -> String {
+        guard let service else { return "The skills go on without it, and say so" }
+        guard let id else { return "\(service.name) works on its page" }
+        if shell.readyConnectors[id] != nil {
+            return "\(service.name) is connected. AI looks things up by itself, and asks before it changes anything"
+        }
+        if let connector, let connectors = shell.center?.connectors, waits || connectors.work[connector.id] != nil {
+            return connectors.words(for: connector)
+        }
+        if waits { return shell.needsKey(id) ? "Needs a key you make there" : "Sign in to use it without opening its page" }
+        return isSetUp
+            ? "\(service.name) works on its page"
+            : "Once connected, AI looks things up there by itself, and asks before it changes anything"
+    }
+
+    private func choice(_ role: ServiceBook.Role) -> some View {
+        ChoiceMenu(
+            role.title,
+            selection: Binding(
+                get: { service?.id ?? "" },
+                set: { id in shell.choose(id.isEmpty ? nil : shell.skills?.book[service: id], for: role.id, in: package) })
+        ) {
+            ForEach(role.services.compactMap { shell.skills?.book[service: $0] }) { Text($0.name).tag($0.id) }
+            Text("None").tag("")
+        }
+        .help("Counts for every package and skill in this profile")
+    }
+
+    private func keyField(_ id: String) -> some View {
+        let connect = {
+            guard !key.trimmed.isEmpty else { return }
+            let typed = key.trimmed
+            key = ""
+            Task { await shell.signIn(id, key: typed, in: package) }
+        }
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                PromptField(
+                    "Key for \(service?.name ?? "")", text: $key, prompt: "The key you made there", isSecret: true, inset: 10
+                )
+                .textFieldStyle(.plain).autocorrectionDisabled().onSubmit(connect).quietField(height: 32)
+                Button("Connect", action: connect).disabled(key.trimmed.isEmpty)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("It goes to the Mac’s Keychain. AI does not see it.").words(12).foregroundStyle(Theme.quiet)
+                if let about {
+                    WordLink(title: "Where to make one") { shell.store.open(about, from: .pointer) }
+                }
+            }
+        }
+        .padding(.leading, 44)
+    }
+
+    private var about: URL? {
+        guard let id = service?.connector,
+            case .connector(_, _, let about)? = shell.skills?.gallery.first(where: { $0.id == id })?.what,
+            let url = URL(string: about), url.scheme == "https"
+        else { return nil }
+        return url
+    }
+}

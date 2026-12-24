@@ -3,8 +3,10 @@
 
 use super::wish::{Undo, own_step};
 use super::*;
+use crate::connectors::ConnectorPlace;
+use crate::gallery::GalleryThing;
 use crate::say::{say, step};
-use crate::skills::{self, Skill, SkillDraft, SkillSource, SkillText};
+use crate::skills::{self, Skill, SkillDraft, SkillSource, SkillText, SkillWay};
 
 impl ChatState {
     pub fn has_skills(&self) -> bool {
@@ -19,6 +21,22 @@ impl ChatState {
         record.messages[..at].iter().rfind(|m| m.author == Author::Person)?.skill.as_ref().map(|s| s.id.clone())
     }
 
+    /// How the person's skill reaches its services. One that an AI picked gets none, and switches no connector on.
+    fn ways_of(&self, skill: &str, is_theirs: bool) -> Vec<SkillWay> {
+        let record = lock(&self.record);
+        let last = record.messages.iter().rfind(|m| m.author == Author::Person).and_then(|m| m.skill.as_ref());
+        last.filter(|s| is_theirs && s.id == skill).map(|s| s.ways.clone()).unwrap_or_default()
+    }
+
+    /// The person already chose the reviewed connector of the skill's service for this chat.
+    fn has_connector_of(&self, skill: &SkillText) -> bool {
+        let gallery = self.shared.common.gallery.gallery();
+        let known: Vec<_> = (gallery.items.iter().filter(|i| skill.connectors.contains(&i.id)))
+            .filter_map(|i| if let GalleryThing::Connector { address, .. } = &i.what { Some(address) } else { None })
+            .collect();
+        self.connectors().iter().any(|c| matches!(&c.place, ConnectorPlace::Web { address, .. } if known.contains(&address)))
+    }
+
     pub(super) async fn use_skill(self: &Arc<Self>, name: &str, file: Option<&str>) -> Reply {
         let skills = &self.shared.common.skills;
         let Some(skill) = skills.find(&self.shared.profile, name) else {
@@ -28,7 +46,7 @@ impl ChatState {
         if !skill.ai_picks && !is_theirs {
             return Reply::error("Only the person starts this skill. Do the task without it.");
         }
-        if !is_theirs && !skill.skill.sites.is_empty() {
+        if !is_theirs && !skill.skill.sites.is_empty() && !self.has_connector_of(&skill.skill) {
             let tabs =
                 self.browser_call(self.shared.browser.perform(self.id.clone(), BrowserAction::FindTabs { query: String::new() }, Facts::default())).await;
             let gate = lock(&self.gate).clone();
@@ -61,7 +79,7 @@ impl ChatState {
         }
         let step =
             own_step(StepKind::Skill, step!("Using the skill {name}", "Used the skill {name}", "Could not use the skill {name}", name = skill.skill.title));
-        self.did(step, Ok(skills::for_ai(&skill)), None)
+        self.did(step, Ok(skills::for_ai(&skill, &self.ways_of(&skill.id, is_theirs))), None)
     }
 
     pub(super) async fn save_skill(self: &Arc<Self>, text: SkillText) -> Reply {

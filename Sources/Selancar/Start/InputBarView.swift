@@ -668,7 +668,7 @@ private struct PlaceAnswers: View {
     let question: InputModel.PlaceQuestion
 
     var body: some View {
-        let words = SkillService.question(question.services)
+        let words = question.need?.question ?? SkillService.question(question.services)
         HStack(spacing: 6) {
             Text(words).words(12.5, .medium).foregroundStyle(Theme.ink).fixedSize()
             ForEach(question.services) { service in
@@ -682,6 +682,7 @@ private struct PlaceAnswers: View {
                 }
                 .buttonStyle(.quiet).fixedSize()
             }
+            if question.need?.isRole == true { Button("None") { shell.answerNone() }.buttonStyle(.quiet).fixedSize() }
             RowButton(symbol: "xmark", label: "Not now", size: RowButton.compact) { shell.answerPlace(nil) }
         }
         .accessibilityElement(children: .contain).accessibilityLabel("\(question.skill.title). \(words)")
@@ -698,7 +699,9 @@ private struct SkillPlaceMenu: View {
         if let place = shell.place(of: skill) {
             let words = words(place)
             Menu {
-                if case .all = place {
+                if !skill.needs.isEmpty {
+                    needs(routes(of: place))
+                } else if case .all = place {
                     ForEach(skill.services) { service in
                         // Only what they are. AI opens them when it needs them.
                         Label(service.name, systemImage: isOpen(service) ? "checkmark" : "globe")
@@ -719,6 +722,9 @@ private struct SkillPlaceMenu: View {
                 }
             } label: {
                 HStack(spacing: 3) {
+                    ForEach(routes(of: place).filter(\.isUsed)) { route in
+                        if let service = route.service { SkillIcon(sites: service.sites, size: 13) }
+                    }
                     Text(words).words(11.5).lineLimit(1)
                     Sign("chevron.down").font(.system(size: 7, weight: .semibold))
                 }
@@ -728,6 +734,39 @@ private struct SkillPlaceMenu: View {
             .help("Where this skill works. Click to choose another place.")
             .accessibilityLabel("Where it works").accessibilityValue(words)
         }
+    }
+
+    private func routes(of place: SkillPlace) -> [SkillRoute] { if case .uses(let routes) = place { routes } else { [] } }
+
+    /// Every service it works with, and how it gets there. Each can be left out of this message.
+    @ViewBuilder private func needs(_ routes: [SkillRoute]) -> some View {
+        ForEach(skill.needs) { need in
+            let route = routes.first { $0.id == need.id }
+            Section(need.isRole ? need.title : skill.needs.count == 1 ? "Where it works" : need.title) {
+                ForEach(need.services) { service in
+                    choice(way(service, route), route?.isUsed == true && route?.service?.id == service.id) {
+                        shell.input?.leftOut.remove(need.id)
+                        if need.isRole { shell.choose(service, for: need) } else { shell.choosePlace(service) }
+                    }
+                }
+                if skill.needs.count == 1 {
+                    ForEach(shell.tabs(for: skill).prefix(12)) { tab in
+                        choice(tab.displayTitle, shell.input?.skillPlace == .tab(tab.id)) {
+                            shell.input?.skillPlace = .tab(tab.id)
+                        }
+                    }
+                } else if !need.isNeeded {
+                    choice("Not this time", shell.input?.leftOut.contains(need.id) == true) {
+                        if shell.input?.leftOut.remove(need.id) == nil { shell.input?.leftOut.insert(need.id) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func way(_ service: SkillService, _ route: SkillRoute?) -> String {
+        if let id = service.connector, shell.readyConnectors[id] != nil { return "\(service.name), with its connector" }
+        return "\(service.name), on its page"
     }
 
     private func isOpen(_ service: SkillService) -> Bool { shell.tabs(for: skill).contains { service.has($0.url) } }
@@ -740,7 +779,13 @@ private struct SkillPlaceMenu: View {
         switch place {
         case .opens(let url): return "opens \(skill.services.first { $0.start == url }?.name ?? url.siteName)"
         case .all: return "\(skill.services.count) sites"
-        case .unclear: return "choose a site"
+        case .unclear, .asks: return "choose a site"
+        case .missing(let names): return "needs \(names.formatted(.list(type: .and)))"
+        case .uses(let routes):
+            let used = routes.filter(\.isUsed)
+            guard used.count == 1 else { return "\(used.count) services" }
+            if let tab = used[0].tab { return self.words(.tab(tab)) }
+            return used[0].way == .page ? "opens \(used[0].name)" : "uses \(used[0].name)"
         case .closed(let services):
             return "open \(services.map(\.name).formatted(.list(type: skill.opensAll ? .and : .or))) first"
         case .tab(let id) where id == shell.store.activeID && shell.view == .page: return "this page"

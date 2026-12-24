@@ -1,13 +1,40 @@
 {
   "start": ["compare-options", "check-offer", "explain-simply"],
   "themes": ["night-city", "cherry-blossom", "deep-sea"],
-  "apps": [
-    {"id": "github", "title": "GitHub", "site": "github.com", "connector": "github"},
-    {"id": "gmail", "title": "Gmail", "site": "mail.google.com"},
-    {"id": "google-calendar", "title": "Google Calendar", "site": "calendar.google.com"},
-    {"id": "notion", "title": "Notion", "site": "notion.so", "connector": "notion"},
-    {"id": "slack", "title": "Slack", "site": "app.slack.com"},
-    {"id": "outlook", "title": "Outlook", "site": "outlook.live.com"}
+  "services": [
+    {"id": "github", "title": "GitHub", "sites": ["github.com"], "connector": "github"},
+    {"id": "atlassian", "title": "Jira and Confluence", "sites": ["atlassian.net", "home.atlassian.com"], "start": "https://home.atlassian.com/", "connector": "atlassian"},
+    {"id": "linear", "title": "Linear", "sites": ["linear.app"], "connector": "linear"},
+    {"id": "todoist", "title": "Todoist", "sites": ["app.todoist.com"], "start": "https://app.todoist.com/app/today", "connector": "todoist"},
+    {"id": "slack", "title": "Slack", "sites": ["app.slack.com"]},
+    {"id": "notion", "title": "Notion", "sites": ["notion.so", "notion.com"], "connector": "notion"},
+    {"id": "gmail", "title": "Gmail", "sites": ["mail.google.com"]},
+    {"id": "google-calendar", "title": "Google Calendar", "sites": ["calendar.google.com"]},
+    {"id": "outlook", "title": "Outlook", "sites": ["outlook.live.com", "outlook.office.com", "outlook.office365.com"]},
+    {"id": "sentry", "title": "Sentry", "sites": ["sentry.io"], "connector": "sentry"}
+  ],
+  "roles": [
+    {"id": "code", "title": "Code", "question": "Where is your code?", "services": ["github"]},
+    {"id": "tickets", "title": "Tickets and tasks", "question": "Where are your tickets?", "services": ["atlassian", "linear", "todoist"]},
+    {"id": "chat", "title": "Chat", "question": "Where do you chat at work?", "services": ["slack"]},
+    {"id": "docs", "title": "Documents", "question": "Where are your documents?", "services": ["notion", "atlassian"]},
+    {"id": "mail", "title": "Mail", "question": "Where is your mail?", "services": ["gmail", "outlook"]},
+    {"id": "calendar", "title": "Calendar", "question": "Where is your calendar?", "services": ["google-calendar", "outlook"]},
+    {"id": "errors", "title": "Errors", "question": "Where do you see errors?", "services": ["sentry"]}
+  ],
+  "packages": [
+    {"id": "engineering", "title": "Engineering", "is_work": true, "line": "Reviews, tickets and errors, without looking through five tabs first.", "roles": ["code", "tickets", "chat", "errors"], "skills": ["standup", "review-pull", "waits-for-me", "error-look", "ticket-write", "release-notes"]},
+    {"id": "product", "title": "Product", "is_work": true, "line": "From loose feedback to a clear page that others can decide on.", "roles": ["tickets", "docs", "chat"], "skills": ["feedback-sum", "spec-short", "project-status", "compare-competitors"]},
+    {"id": "office", "title": "Office", "is_work": true, "line": "Your day, your mail and your meetings at a glance.", "roles": ["mail", "calendar", "tickets", "docs"], "skills": ["my-morning", "mail-waiting", "meeting-prepare", "notes-to-tasks"]},
+    {"id": "study", "title": "Study", "is_work": true, "line": "Understand what you read, and find out whether it is true.", "roles": ["docs"], "skills": ["explain-simply", "quiz-me", "check-claim", "page-notes"]},
+    {"id": "github", "title": "GitHub", "line": "See what waits for you, and understand long discussions.", "services": ["github"], "skills": ["github-waiting", "github-summary", "github-comment"]},
+    {"id": "atlassian", "title": "Jira and Confluence", "line": "Your tickets, and answers from your team's pages.", "services": ["atlassian"], "skills": ["jira-open", "jira-draft", "confluence-find"]},
+    {"id": "linear", "title": "Linear", "line": "Your issues in order, and new ones as a draft.", "services": ["linear"], "skills": ["linear-open", "linear-draft"]},
+    {"id": "notion", "title": "Notion", "line": "Long pages in short, with the to-dos that hide in them.", "services": ["notion"], "skills": ["notion-summary", "notion-tasks"]},
+    {"id": "todoist", "title": "Todoist", "line": "What today needs, and tasks out of anything you read.", "services": ["todoist"], "skills": ["todoist-today", "todoist-add"]},
+    {"id": "slack", "title": "Slack", "line": "Catch up on a channel and answer in your own tone.", "services": ["slack"], "skills": ["slack-catch-up", "slack-reply"]},
+    {"id": "google", "title": "Gmail and Calendar", "line": "Mail that needs you, and your day with its free time.", "services": ["gmail", "google-calendar"], "skills": ["mail-unread", "mail-waiting", "mail-reply", "calendar-day", "calendar-free"]},
+    {"id": "outlook", "title": "Outlook", "line": "Mail that needs you, and your day with its free time.", "services": ["outlook"], "skills": ["mail-unread", "mail-waiting", "mail-reply", "calendar-day", "calendar-free"]}
   ],
   "lists": [
     {"title": "Connect your services", "note": "AI can look things up there without opening the page. It asks before it changes anything.", "items": ["atlassian", "notion", "linear", "github", "todoist", "stripe"]},

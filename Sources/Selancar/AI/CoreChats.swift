@@ -47,6 +47,8 @@ struct Question {
     var connectors: [String] = []
     /// What AI follows. It stays on the skill's sites until it is done.
     var skill: SkillItem?
+    /// How the skill reaches the services it works with. These are the only ones it may use.
+    var routes: [SkillRoute] = []
     /// The first page of the skill's site, when no tab has one.
     var opens: URL?
     /// Waits until AI is done. Otherwise it joins at the next step.
@@ -293,8 +295,9 @@ final class CoreChats {
             attachments.append(try await engine.attach(chat: core, attachment: Attachments.forCore(draft)))
         }
         try Task.checkCancellation()
-        try await engine.send(
-            chat: core, text: question.text, attachments: attachments, skill: question.skill?.id, tabs: shared,
+        try await engine.sendSkill(
+            chat: core, text: question.text, attachments: attachments, skill: question.skill?.id,
+            ways: question.routes.map(\.forCore), tabs: shared,
             delivery: question.waits ? .whenDone : .nextStep)
         if infos[id] == nil { await refresh(id) }
     }
@@ -656,4 +659,15 @@ final class CoreChats {
     }
 
     private static func date(_ seconds: UInt64) -> Date { Date(timeIntervalSince1970: TimeInterval(seconds)) }
+}
+
+extension SkillRoute {
+    fileprivate var forCore: SkillWay {
+        let connector: String? = if case .connector(let id) = way { id } else { nil }
+        return SkillWay(
+            name: name, role: need.isRole ? need.title : "",
+            kind: connector != nil ? .connector : isUsed ? .page : .missing, connector: connector,
+            sites: isUsed ? service?.sites ?? [] : [],
+            page: isUsed && service?.sites.isEmpty == false ? service?.start.absoluteString ?? "" : "")
+    }
 }

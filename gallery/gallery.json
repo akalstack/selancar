@@ -1,20 +1,24 @@
 {
- "number": 6,
+ "number": 7,
  "items": [
   {
    "starts": [
-    "https://calendar.google.com/calendar/r/day"
+    "https://calendar.google.com/calendar/r/day",
+    "https://outlook.live.com/calendar/0/view/day",
+    "https://outlook.office.com/calendar/view/day"
    ],
    "at_once": true,
    "id": "calendar-day",
    "kind": "skill",
-   "version": 2,
+   "version": 3,
    "title": "Plan my day",
    "description": "Lists today's events with the free time in between.",
    "maker": "Selancar",
    "category": "Work",
    "sites": [
-    "calendar.google.com"
+    "calendar.google.com",
+    "outlook.live.com",
+    "outlook.office.com"
    ],
    "starter": true,
    "license": "GPL-3.0",
@@ -24,18 +28,22 @@
   },
   {
    "starts": [
-    "https://calendar.google.com/calendar/r/week"
+    "https://calendar.google.com/calendar/r/week",
+    "https://outlook.live.com/calendar/0/view/week",
+    "https://outlook.office.com/calendar/view/week"
    ],
    "at_once": true,
    "id": "calendar-free",
    "kind": "skill",
-   "version": 2,
+   "version": 3,
    "title": "Find free time",
    "description": "Lists the free hours of this week and the next.",
    "maker": "Selancar",
    "category": "Work",
    "sites": [
-    "calendar.google.com"
+    "calendar.google.com",
+    "outlook.live.com",
+    "outlook.office.com"
    ],
    "starter": true,
    "license": "GPL-3.0",
@@ -89,6 +97,21 @@
    "files": []
   },
   {
+   "id": "compare-competitors",
+   "kind": "skill",
+   "version": 1,
+   "title": "Compare competitors",
+   "description": "Compares products on the open web in a table with sources.",
+   "maker": "Selancar",
+   "category": "Work",
+   "sites": [],
+   "starter": false,
+   "license": "CC0-1.0",
+   "example": "Note-taking apps for small teams",
+   "text": "Compare the products I name, or find the four that matter. Read their own pages first, then what others write. Make a table with price, what each does best, what is missing and for whom it is. Link the source of each fact and give its date. Mark what only the maker says.",
+   "files": []
+  },
+  {
    "id": "compare-options",
    "kind": "skill",
    "version": 1,
@@ -101,6 +124,50 @@
    "license": "GPL-3.0",
    "example": "Compare the three laptops in my tabs",
    "text": "1. Take the options from the tabs and pages the person means. If it is not clear which ones, ask.\n2. Choose four to seven points that really make a difference, such as price with everything included, size, how long it lasts, and what others say.\n3. Make one table: a row for each point, a column for each option. Take every value from a page. Write \"not given\" where a page does not say it.\n4. Bring values into the same unit and currency before comparing, and say when you converted something.\n5. End with one sentence for each option: \"Take this one if …\". Name the one you would choose, and why.\n\nBuy, order and reserve nothing.",
+   "files": []
+  },
+  {
+   "connectors": [
+    "atlassian"
+   ],
+   "starts": [
+    "https://home.atlassian.com/"
+   ],
+   "id": "confluence-find",
+   "kind": "skill",
+   "version": 1,
+   "title": "Find it in Confluence",
+   "description": "Answers a question from the pages in Confluence, with links.",
+   "maker": "Selancar",
+   "category": "Work",
+   "sites": [
+    "atlassian.net",
+    "home.atlassian.com"
+   ],
+   "starter": false,
+   "license": "CC0-1.0",
+   "example": "How do we plan a release?",
+   "text": "Look for the answer to my question in our Confluence pages. Answer in a few sentences, link each page you used, and say how old it is. When pages disagree, say so. When nothing fits, say that instead of guessing. Change nothing.",
+   "files": []
+  },
+  {
+   "roles": [
+    "errors",
+    "code"
+   ],
+   "opens_all": true,
+   "id": "error-look",
+   "kind": "skill",
+   "version": 1,
+   "title": "Look into an error",
+   "description": "Finds what is known about an error and where it may come from.",
+   "maker": "Selancar",
+   "category": "Work",
+   "sites": [],
+   "starter": false,
+   "license": "CC0-1.0",
+   "example": "Checkout fails since this morning",
+   "text": "Take the error I name or share. Find how often it happens, since when, for whom, and what changed right before. Then look in the code for the place it comes from. Say what is certain and what is a guess, and suggest the next step. Change nothing.",
    "files": []
   },
   {
@@ -119,9 +186,32 @@
    "files": []
   },
   {
-   "id": "github-comment",
+   "roles": [
+    "tickets",
+    "chat"
+   ],
+   "opens_all": true,
+   "id": "feedback-sum",
    "kind": "skill",
    "version": 1,
+   "title": "Sum up feedback",
+   "description": "Sorts feedback from tickets, chats or a shared page into a few themes.",
+   "maker": "Selancar",
+   "category": "Work",
+   "sites": [],
+   "starter": false,
+   "license": "CC0-1.0",
+   "example": "What do people ask for most?",
+   "text": "Collect the feedback I name or share. Sort it into at most six themes. For each say how many people mention it, quote one of them word for word with a link, and say what they need. Name the quiet but serious ones too. Do not count one person twice. Change nothing.",
+   "files": []
+  },
+  {
+   "connectors": [
+    "github"
+   ],
+   "id": "github-comment",
+   "kind": "skill",
+   "version": 2,
    "title": "Draft a comment",
    "description": "Drafts a comment for an issue or pull request, without sending it.",
    "maker": "Selancar",
@@ -136,9 +226,12 @@
    "files": []
   },
   {
+   "connectors": [
+    "github"
+   ],
    "id": "github-summary",
    "kind": "skill",
-   "version": 1,
+   "version": 2,
    "title": "Summarize on GitHub",
    "description": "Sums up an issue, pull request or repository.",
    "maker": "Selancar",
@@ -153,13 +246,16 @@
    "files": []
   },
   {
+   "connectors": [
+    "github"
+   ],
    "starts": [
     "https://github.com/notifications"
    ],
    "at_once": true,
    "id": "github-waiting",
    "kind": "skill",
-   "version": 2,
+   "version": 3,
    "title": "What needs me on GitHub",
    "description": "Lists the notifications and reviews that wait for the person.",
    "maker": "Selancar",
@@ -171,6 +267,102 @@
    "license": "GPL-3.0",
    "example": "What needs me today?",
    "text": "Look through my notifications and review requests on GitHub. List what waits for me, the most important first, with links. Change nothing.",
+   "files": []
+  },
+  {
+   "connectors": [
+    "atlassian"
+   ],
+   "starts": [
+    "https://home.atlassian.com/"
+   ],
+   "id": "jira-draft",
+   "kind": "skill",
+   "version": 1,
+   "title": "Draft a Jira ticket",
+   "description": "Drafts a Jira ticket out of what the person says or the page they share.",
+   "maker": "Selancar",
+   "category": "Work",
+   "sites": [
+    "atlassian.net",
+    "home.atlassian.com"
+   ],
+   "starter": false,
+   "license": "CC0-1.0",
+   "example": "The export button does nothing on Safari",
+   "text": "Draft a Jira ticket from what I say or from the page I share. Give it a short title, what happens, what should happen, how to see it and what is still unknown. Look first whether there is such a ticket already, and name it. Show me the draft and ask in which project it belongs. Create it only after I say yes.",
+   "files": []
+  },
+  {
+   "connectors": [
+    "atlassian"
+   ],
+   "starts": [
+    "https://home.atlassian.com/"
+   ],
+   "at_once": true,
+   "id": "jira-open",
+   "kind": "skill",
+   "version": 1,
+   "title": "My open Jira tickets",
+   "description": "Lists the Jira tickets that are assigned to the person and still open.",
+   "maker": "Selancar",
+   "category": "Work",
+   "sites": [
+    "atlassian.net",
+    "home.atlassian.com"
+   ],
+   "starter": false,
+   "license": "CC0-1.0",
+   "example": "What should I do first?",
+   "text": "List the Jira tickets that are assigned to me and not done. Put what is due or blocked first, then the rest by priority. One line each, with its key, its state and a link. Change nothing.",
+   "files": []
+  },
+  {
+   "connectors": [
+    "linear"
+   ],
+   "starts": [
+    "https://linear.app/"
+   ],
+   "id": "linear-draft",
+   "kind": "skill",
+   "version": 1,
+   "title": "Draft a Linear issue",
+   "description": "Drafts a Linear issue out of what the person says or the page they share.",
+   "maker": "Selancar",
+   "category": "Work",
+   "sites": [
+    "linear.app"
+   ],
+   "starter": false,
+   "license": "CC0-1.0",
+   "example": "The export button does nothing on Safari",
+   "text": "Draft a Linear issue from what I say or from the page I share. Give it a short title, what happens, what should happen, how to see it and what is still unknown. Look first whether there is such an issue already, and name it. Show me the draft and ask for which team it is. Create it only after I say yes.",
+   "files": []
+  },
+  {
+   "connectors": [
+    "linear"
+   ],
+   "starts": [
+    "https://linear.app/"
+   ],
+   "at_once": true,
+   "id": "linear-open",
+   "kind": "skill",
+   "version": 1,
+   "title": "My open Linear issues",
+   "description": "Lists the Linear issues that are assigned to the person and still open.",
+   "maker": "Selancar",
+   "category": "Work",
+   "sites": [
+    "linear.app"
+   ],
+   "starter": false,
+   "license": "CC0-1.0",
+   "example": "What should I do first?",
+   "text": "List the Linear issues that are assigned to me and not done. Put what is due or blocked first, then the rest by priority. One line each, with its key, its state and a link. Change nothing.",
    "files": []
   },
   {
@@ -236,9 +428,78 @@
    "files": []
   },
   {
+   "roles": [
+    "calendar",
+    "mail",
+    "docs"
+   ],
+   "needs": [
+    "calendar"
+   ],
+   "opens_all": true,
+   "id": "meeting-prepare",
+   "kind": "skill",
+   "version": 1,
+   "title": "Prepare a meeting",
+   "description": "Collects what is known about a meeting from calendar, mail and documents.",
+   "maker": "Selancar",
+   "category": "Work",
+   "sites": [],
+   "starter": false,
+   "license": "CC0-1.0",
+   "example": "My next meeting",
+   "text": "Take the meeting I name, or my next one. Say who comes and what it is about. Find the last mails and documents on the subject, and say in a few points what was decided, what is open and what is expected of me. Suggest three questions I could ask. Link everything. Change nothing.",
+   "files": []
+  },
+  {
+   "roles": [
+    "calendar",
+    "mail",
+    "tickets"
+   ],
+   "opens_all": true,
+   "at_once": true,
+   "id": "my-morning",
+   "kind": "skill",
+   "version": 1,
+   "title": "My morning",
+   "description": "Shows the day at a glance from calendar, mail and tasks.",
+   "maker": "Selancar",
+   "category": "Daily life",
+   "sites": [],
+   "starter": false,
+   "license": "CC0-1.0",
+   "example": "Only until noon",
+   "text": "Give me my morning in one short text. Begin with today: my appointments with their times, and the free time in between. Then mail that needs an answer from me, at most five. Then tasks that are due. End with the one thing I should begin with, and why. Change and answer nothing.",
+   "files": []
+  },
+  {
+   "roles": [
+    "docs",
+    "tickets"
+   ],
+   "opens_all": true,
+   "id": "notes-to-tasks",
+   "kind": "skill",
+   "version": 1,
+   "title": "Turn notes into tasks",
+   "description": "Finds the to-dos in notes and suggests a ticket or task for each.",
+   "maker": "Selancar",
+   "category": "Work",
+   "sites": [],
+   "starter": false,
+   "license": "CC0-1.0",
+   "example": "The notes from this morning",
+   "text": "Read the notes I name or share. Find each thing somebody said they would do. List it with who does it and until when, and leave that empty when the notes do not say it. Show me the list first. Create tickets or tasks only after I say yes, and only those I want.",
+   "files": []
+  },
+  {
+   "connectors": [
+    "notion"
+   ],
    "id": "notion-summary",
    "kind": "skill",
-   "version": 2,
+   "version": 3,
    "title": "Summarize this Notion page",
    "description": "Sums up a Notion page with its open tasks.",
    "maker": "Selancar",
@@ -254,9 +515,12 @@
    "files": []
   },
   {
+   "connectors": [
+    "notion"
+   ],
    "id": "notion-tasks",
    "kind": "skill",
-   "version": 2,
+   "version": 3,
    "title": "Find the to-dos",
    "description": "Lists every open task on a Notion page.",
    "maker": "Selancar",
@@ -272,6 +536,24 @@
    "files": []
   },
   {
+   "roles": [
+    "docs"
+   ],
+   "id": "page-notes",
+   "kind": "skill",
+   "version": 1,
+   "title": "Take notes from pages",
+   "description": "Turns one or several pages into notes to learn from.",
+   "maker": "Selancar",
+   "category": "Learning",
+   "sites": [],
+   "starter": false,
+   "license": "CC0-1.0",
+   "example": "Notes from these three tabs",
+   "text": "Make notes from the pages I share. For each main idea write one line in plain words and one example. Put words I should know into a short list with what they mean. End with what the pages disagree on or leave out. Link the page of each part. Keep my own notes as they are: show the text here, and save it only after I say yes.",
+   "files": []
+  },
+  {
    "id": "page-to-table",
    "kind": "skill",
    "version": 1,
@@ -284,6 +566,27 @@
    "license": "GPL-3.0",
    "example": "Put all prices on this page into a table",
    "text": "1. Find what repeats on the page, such as products, people, dates or results. If there are several kinds, take the one the person means, or ask.\n2. Choose clear columns. When the person named some, use exactly those.\n3. Put one item in each row. Copy values as they are, and leave a cell empty when the page does not say it. Never guess.\n4. Include further pages of the list only when the person asks for all of them. Say how many rows you took and how many there are.\n5. Where each row comes from should be easy to check: keep its link.",
+   "files": []
+  },
+  {
+   "roles": [
+    "tickets",
+    "docs",
+    "chat"
+   ],
+   "opens_all": true,
+   "id": "project-status",
+   "kind": "skill",
+   "version": 1,
+   "title": "Where the project stands",
+   "description": "Says how a project is doing from its tickets, documents and chats.",
+   "maker": "Selancar",
+   "category": "Work",
+   "sites": [],
+   "starter": false,
+   "license": "CC0-1.0",
+   "example": "The new checkout",
+   "text": "Find how the project I name is doing: what is done, what is late, what blocks it and what was decided lately. Begin with one honest sentence on whether it will be ready in time, and why. Then at most eight points with links. Say what you could not see. Change nothing.",
    "files": []
   },
   {
@@ -314,6 +617,48 @@
    "license": "GPL-3.0",
    "example": "Make a shopping list for 6 people",
    "text": "1. Take only the recipe: how many it feeds, the time, what goes in, and the steps. Leave the story out.\n2. Fit the amounts to the number of people. If the person did not say it, keep the number of the page and name it.\n3. Give amounts in the units the person uses, and keep the first ones in brackets.\n4. Write the steps short, one action each, with heat and time. When the page leaves one out, give a usual value and say that it is yours.\n5. Then the shopping list, in groups as in a shop. Mark what most people have at home.\n6. Name common allergens, and a replacement for anything hard to find.",
+   "files": []
+  },
+  {
+   "roles": [
+    "code"
+   ],
+   "needs": [
+    "code"
+   ],
+   "id": "release-notes",
+   "kind": "skill",
+   "version": 1,
+   "title": "Write release notes",
+   "description": "Writes release notes from the changes since the last release.",
+   "maker": "Selancar",
+   "category": "Work",
+   "sites": [],
+   "starter": false,
+   "license": "CC0-1.0",
+   "example": "For people who do not write code",
+   "text": "Find the last release and what was changed since then. Write release notes for the people who use the product: what is new, what is better and what was fixed, one plain line each. Leave out what nobody notices. List apart what you were not sure about. Publish nothing.",
+   "files": []
+  },
+  {
+   "roles": [
+    "code"
+   ],
+   "needs": [
+    "code"
+   ],
+   "id": "review-pull",
+   "kind": "skill",
+   "version": 1,
+   "title": "Review a pull request",
+   "description": "Reads a pull request and says what to look at, without posting anything.",
+   "maker": "Selancar",
+   "category": "Work",
+   "sites": [],
+   "starter": false,
+   "license": "CC0-1.0",
+   "example": "Look at the tests most of all",
+   "text": "Read the pull request I name or share: its description, the changes and the comments. Say in two sentences what it does. Then list what could go wrong, the most important first, with the file and the line, and say how sure you are. Name what is missing, such as a test. Do not praise and do not repeat the code. Post nothing. When I ask, write the comments as drafts.",
    "files": []
   },
   {
@@ -366,6 +711,47 @@
    "files": []
   },
   {
+   "roles": [
+    "docs",
+    "tickets"
+   ],
+   "opens_all": true,
+   "id": "spec-short",
+   "kind": "skill",
+   "version": 1,
+   "title": "Write a short spec",
+   "description": "Drafts a one-page spec out of an idea and what is already written about it.",
+   "maker": "Selancar",
+   "category": "Work",
+   "sites": [],
+   "starter": false,
+   "license": "CC0-1.0",
+   "example": "Let people pause a subscription",
+   "text": "Write a spec of one page for the idea I name. Look first for what is already written or decided about it, and link it. Use these parts: the problem, for whom, what we build, what we leave out, how we know that it worked, and open questions. Keep every sentence short. Show it here. Save it only after I say yes.",
+   "files": []
+  },
+  {
+   "roles": [
+    "code",
+    "tickets"
+   ],
+   "opens_all": true,
+   "at_once": true,
+   "id": "standup",
+   "kind": "skill",
+   "version": 1,
+   "title": "What I did and what is next",
+   "description": "Sums up the last workday and what is next, from code and tickets.",
+   "maker": "Selancar",
+   "category": "Work",
+   "sites": [],
+   "starter": false,
+   "license": "CC0-1.0",
+   "example": "Keep it to five lines",
+   "text": "Look at what I did since the last workday: code I wrote or reviewed, and tickets I moved. Then look at what is assigned to me next. Write three short parts that I can read out: done, next, and what blocks me. Link each point. Leave out what you did not find and say so. Change nothing.",
+   "files": []
+  },
+  {
    "id": "summarize-page",
    "kind": "skill",
    "version": 1,
@@ -378,6 +764,74 @@
    "license": "GPL-3.0",
    "example": "Summarize this in five points",
    "text": "1. Read the whole page, also what comes below. For a long one, read on until the end.\n2. Begin with one sentence that says what it is and the most important thing in it.\n3. Then give three to six points in the order that matters to a reader, not in the order of the page. Keep numbers, dates and names exactly.\n4. When the page asks for something, such as a deadline or an answer, end with a line \"To do\".\n5. Leave out advertising, menus and comments. If a part could not be read, say which.\n\nWrite in the language of the person. Do not add what the page does not say.",
+   "files": []
+  },
+  {
+   "roles": [
+    "tickets"
+   ],
+   "needs": [
+    "tickets"
+   ],
+   "id": "ticket-write",
+   "kind": "skill",
+   "version": 1,
+   "title": "Write a ticket",
+   "description": "Drafts a ticket out of what the person says or the page they share.",
+   "maker": "Selancar",
+   "category": "Work",
+   "sites": [],
+   "starter": false,
+   "license": "CC0-1.0",
+   "example": "Make a ticket out of this chat",
+   "text": "Draft a ticket from what I say or from the page I share. Give it a short title, what happens, what should happen, how to see it and what is still unknown. Look first whether there is such a ticket already, and name it. Show me the draft. Create it only after I say yes.",
+   "files": []
+  },
+  {
+   "connectors": [
+    "todoist"
+   ],
+   "starts": [
+    "https://app.todoist.com/app/today"
+   ],
+   "id": "todoist-add",
+   "kind": "skill",
+   "version": 1,
+   "title": "Turn this into tasks",
+   "description": "Suggests Todoist tasks out of a page, a mail or notes.",
+   "maker": "Selancar",
+   "category": "Daily life",
+   "sites": [
+    "app.todoist.com"
+   ],
+   "starter": false,
+   "license": "CC0-1.0",
+   "example": "Make tasks out of these notes",
+   "text": "Find what I have to do in the page or text I share. Suggest a short task for each, with a date only when the text names one. Show me the list first. Add them to Todoist only after I say yes, and only those I want.",
+   "files": []
+  },
+  {
+   "connectors": [
+    "todoist"
+   ],
+   "starts": [
+    "https://app.todoist.com/app/today"
+   ],
+   "at_once": true,
+   "id": "todoist-today",
+   "kind": "skill",
+   "version": 1,
+   "title": "My tasks for today",
+   "description": "Lists what is due today and overdue in Todoist, in an order that makes sense.",
+   "maker": "Selancar",
+   "category": "Daily life",
+   "sites": [
+    "app.todoist.com"
+   ],
+   "starter": false,
+   "license": "CC0-1.0",
+   "example": "Which three matter most?",
+   "text": "List what is due today and what is overdue in my Todoist. Suggest an order in one line for each, and say what could move to another day. Change nothing.",
    "files": []
   },
   {
@@ -408,6 +862,28 @@
    "license": "GPL-3.0",
    "example": "Plan three days in Yogyakarta",
    "text": "1. Make sure of the place, the dates, who comes along, the budget and what they like. Ask for what is missing, all in one question.\n2. Look up what changes: opening days, holidays, weather at that time of year, papers needed to enter, and how to get around.\n3. Plan each day with no more than three fixed things, close to each other, and time to eat and rest. Name a way for each step and how long it takes.\n4. Give another idea for rain or a closed door.\n5. End with a rough sum of costs in the person's currency, and a short list of what has to be reserved, the most urgent first.\n\nIf something important is missing, make a draft with a sensible guess, say what you guessed, and ask at the end.\n\nLink the page behind each opening time and price. Book and pay nothing.",
+   "files": []
+  },
+  {
+   "roles": [
+    "code",
+    "tickets",
+    "chat"
+   ],
+   "opens_all": true,
+   "at_once": true,
+   "id": "waits-for-me",
+   "kind": "skill",
+   "version": 1,
+   "title": "What waits for me",
+   "description": "Lists what waits for the person in code, tickets and chats, in one list.",
+   "maker": "Selancar",
+   "category": "Work",
+   "sites": [],
+   "starter": false,
+   "license": "CC0-1.0",
+   "example": "Only what is new since yesterday",
+   "text": "Look for what waits for me: reviews and mentions in code, tickets assigned to me that need an answer, and messages in chats that ask me something. Make one list, the most urgent first, with who waits, since when and a link. Count something once when it appears in two places. Change and answer nothing.",
    "files": []
   },
   {
@@ -542,38 +1018,328 @@
    "cherry-blossom",
    "deep-sea"
   ],
-  "apps": [
+  "services": [
    {
     "id": "github",
     "title": "GitHub",
-    "site": "github.com",
+    "sites": [
+     "github.com"
+    ],
     "connector": "github"
    },
    {
-    "id": "gmail",
-    "title": "Gmail",
-    "site": "mail.google.com"
+    "id": "atlassian",
+    "title": "Jira and Confluence",
+    "sites": [
+     "atlassian.net",
+     "home.atlassian.com"
+    ],
+    "start": "https://home.atlassian.com/",
+    "connector": "atlassian"
    },
    {
-    "id": "google-calendar",
-    "title": "Google Calendar",
-    "site": "calendar.google.com"
+    "id": "linear",
+    "title": "Linear",
+    "sites": [
+     "linear.app"
+    ],
+    "connector": "linear"
    },
    {
-    "id": "notion",
-    "title": "Notion",
-    "site": "notion.so",
-    "connector": "notion"
+    "id": "todoist",
+    "title": "Todoist",
+    "sites": [
+     "app.todoist.com"
+    ],
+    "start": "https://app.todoist.com/app/today",
+    "connector": "todoist"
    },
    {
     "id": "slack",
     "title": "Slack",
-    "site": "app.slack.com"
+    "sites": [
+     "app.slack.com"
+    ]
+   },
+   {
+    "id": "notion",
+    "title": "Notion",
+    "sites": [
+     "notion.so",
+     "notion.com"
+    ],
+    "connector": "notion"
+   },
+   {
+    "id": "gmail",
+    "title": "Gmail",
+    "sites": [
+     "mail.google.com"
+    ]
+   },
+   {
+    "id": "google-calendar",
+    "title": "Google Calendar",
+    "sites": [
+     "calendar.google.com"
+    ]
    },
    {
     "id": "outlook",
     "title": "Outlook",
-    "site": "outlook.live.com"
+    "sites": [
+     "outlook.live.com",
+     "outlook.office.com",
+     "outlook.office365.com"
+    ]
+   },
+   {
+    "id": "sentry",
+    "title": "Sentry",
+    "sites": [
+     "sentry.io"
+    ],
+    "connector": "sentry"
+   }
+  ],
+  "roles": [
+   {
+    "id": "code",
+    "title": "Code",
+    "question": "Where is your code?",
+    "services": [
+     "github"
+    ]
+   },
+   {
+    "id": "tickets",
+    "title": "Tickets and tasks",
+    "question": "Where are your tickets?",
+    "services": [
+     "atlassian",
+     "linear",
+     "todoist"
+    ]
+   },
+   {
+    "id": "chat",
+    "title": "Chat",
+    "question": "Where do you chat at work?",
+    "services": [
+     "slack"
+    ]
+   },
+   {
+    "id": "docs",
+    "title": "Documents",
+    "question": "Where are your documents?",
+    "services": [
+     "notion",
+     "atlassian"
+    ]
+   },
+   {
+    "id": "mail",
+    "title": "Mail",
+    "question": "Where is your mail?",
+    "services": [
+     "gmail",
+     "outlook"
+    ]
+   },
+   {
+    "id": "calendar",
+    "title": "Calendar",
+    "question": "Where is your calendar?",
+    "services": [
+     "google-calendar",
+     "outlook"
+    ]
+   },
+   {
+    "id": "errors",
+    "title": "Errors",
+    "question": "Where do you see errors?",
+    "services": [
+     "sentry"
+    ]
+   }
+  ],
+  "packages": [
+   {
+    "id": "engineering",
+    "title": "Engineering",
+    "is_work": true,
+    "line": "Reviews, tickets and errors, without looking through five tabs first.",
+    "roles": [
+     "code",
+     "tickets",
+     "chat",
+     "errors"
+    ],
+    "skills": [
+     "standup",
+     "review-pull",
+     "waits-for-me",
+     "error-look",
+     "ticket-write",
+     "release-notes"
+    ]
+   },
+   {
+    "id": "product",
+    "title": "Product",
+    "is_work": true,
+    "line": "From loose feedback to a clear page that others can decide on.",
+    "roles": [
+     "tickets",
+     "docs",
+     "chat"
+    ],
+    "skills": [
+     "feedback-sum",
+     "spec-short",
+     "project-status",
+     "compare-competitors"
+    ]
+   },
+   {
+    "id": "office",
+    "title": "Office",
+    "is_work": true,
+    "line": "Your day, your mail and your meetings at a glance.",
+    "roles": [
+     "mail",
+     "calendar",
+     "tickets",
+     "docs"
+    ],
+    "skills": [
+     "my-morning",
+     "mail-waiting",
+     "meeting-prepare",
+     "notes-to-tasks"
+    ]
+   },
+   {
+    "id": "study",
+    "title": "Study",
+    "is_work": true,
+    "line": "Understand what you read, and find out whether it is true.",
+    "roles": [
+     "docs"
+    ],
+    "skills": [
+     "explain-simply",
+     "quiz-me",
+     "check-claim",
+     "page-notes"
+    ]
+   },
+   {
+    "id": "github",
+    "title": "GitHub",
+    "line": "See what waits for you, and understand long discussions.",
+    "services": [
+     "github"
+    ],
+    "skills": [
+     "github-waiting",
+     "github-summary",
+     "github-comment"
+    ]
+   },
+   {
+    "id": "atlassian",
+    "title": "Jira and Confluence",
+    "line": "Your tickets, and answers from your team's pages.",
+    "services": [
+     "atlassian"
+    ],
+    "skills": [
+     "jira-open",
+     "jira-draft",
+     "confluence-find"
+    ]
+   },
+   {
+    "id": "linear",
+    "title": "Linear",
+    "line": "Your issues in order, and new ones as a draft.",
+    "services": [
+     "linear"
+    ],
+    "skills": [
+     "linear-open",
+     "linear-draft"
+    ]
+   },
+   {
+    "id": "notion",
+    "title": "Notion",
+    "line": "Long pages in short, with the to-dos that hide in them.",
+    "services": [
+     "notion"
+    ],
+    "skills": [
+     "notion-summary",
+     "notion-tasks"
+    ]
+   },
+   {
+    "id": "todoist",
+    "title": "Todoist",
+    "line": "What today needs, and tasks out of anything you read.",
+    "services": [
+     "todoist"
+    ],
+    "skills": [
+     "todoist-today",
+     "todoist-add"
+    ]
+   },
+   {
+    "id": "slack",
+    "title": "Slack",
+    "line": "Catch up on a channel and answer in your own tone.",
+    "services": [
+     "slack"
+    ],
+    "skills": [
+     "slack-catch-up",
+     "slack-reply"
+    ]
+   },
+   {
+    "id": "google",
+    "title": "Gmail and Calendar",
+    "line": "Mail that needs you, and your day with its free time.",
+    "services": [
+     "gmail",
+     "google-calendar"
+    ],
+    "skills": [
+     "mail-unread",
+     "mail-waiting",
+     "mail-reply",
+     "calendar-day",
+     "calendar-free"
+    ]
+   },
+   {
+    "id": "outlook",
+    "title": "Outlook",
+    "line": "Mail that needs you, and your day with its free time.",
+    "services": [
+     "outlook"
+    ],
+    "skills": [
+     "mail-unread",
+     "mail-waiting",
+     "mail-reply",
+     "calendar-day",
+     "calendar-free"
+    ]
    }
   ],
   "lists": [

@@ -198,7 +198,7 @@ struct GalleryDiscover: View {
 
     var body: some View {
         let start = shelf.items(shelf.discover.start)
-        let apps = shelf.discover.apps.map { ($0, shelf.entries(of: $0)) }.filter { !$0.1.isEmpty }
+        let packages = shell.skills?.packages ?? [], apps = packages.filter { !$0.isWork }, work = packages.filter(\.isWork)
         VStack(alignment: .leading, spacing: 32) {
             if !start.isEmpty {
                 VStack(alignment: .leading, spacing: 16) {
@@ -209,15 +209,14 @@ struct GalleryDiscover: View {
                     }
                 }
             }
+            if !work.isEmpty {
+                GallerySection(title: "For your work", note: "Skills and tools for a kind of work, set up in one go") {
+                    PackageTiles(shell: shell, model: model, packages: work, columns: layout.hasOneColumn ? 2 : 4)
+                }
+            }
             if !apps.isEmpty {
                 GallerySection(title: "For the apps you use") {
-                    let column = GridItem(.flexible(), spacing: 10, alignment: .top)
-                    LazyVGrid(columns: Array(repeating: column, count: layout.hasOneColumn ? 3 : 6), spacing: 10) {
-                        ForEach(apps, id: \.0.id) { app, entries in
-                            GalleryAppTile(app: app, entries: entries) { model.open(.app(app.id), from: "app " + app.id) }
-                                .id("app " + app.id)
-                        }
-                    }
+                    PackageTiles(shell: shell, model: model, packages: apps, columns: layout.hasOneColumn ? 2 : 4)
                 }
             }
             let themes = shelf.discover.themes.compactMap(ThemeScene.init(rawValue:))
@@ -227,7 +226,7 @@ struct GalleryDiscover: View {
                 }
             }
             // A list that chose nothing still shows what it has.
-            if start.isEmpty, apps.isEmpty, shelf.discover.lists.isEmpty {
+            if start.isEmpty, packages.isEmpty, shelf.discover.lists.isEmpty {
                 GalleryRows(shell: shell, model: model, entries: shelf.entries, layout: layout)
             }
             ForEach(shelf.discover.lists, id: \.title) { list in
@@ -329,84 +328,6 @@ private struct GalleryCard: View {
     }
 }
 
-private struct GalleryAppTile: View {
-    let app: GalleryApp
-    let entries: [GalleryEntry]
-    let action: () -> Void
-    @State private var isHovering = false
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 10) {
-                ServiceIcon(
-                    mark: ServiceMark.service(ofItem: app.id).map(ServiceMark.service) ?? .letter(app.title), size: 44,
-                    hasTile: true)
-                VStack(spacing: 1) {
-                    Text(app.title).words(13, .medium).foregroundStyle(Theme.ink).lineLimit(1)
-                    Text(words).words(11).foregroundStyle(Theme.quiet).lineLimit(1).multilineTextAlignment(
-                        .center)
-                }
-            }
-            .padding(.vertical, 16).padding(.horizontal, 4).frame(maxWidth: .infinity)
-            .background {
-                Rounded(Theme.cardRadius).fill(Theme.field)
-                if isHovering { Rounded(Theme.cardRadius).fill(Theme.hover) }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressStyle(scale: 0.98, radius: Theme.cardRadius))
-        .onHover { isHovering = $0 }
-        .accessibilityLabel("\(app.title), \(words)")
-    }
-
-    private var words: String {
-        let connectors = entries.filter(\.isConnector).count, skills = entries.count - connectors
-        return [
-            skills == 0 ? nil : skills == 1 ? "1 skill" : "\(skills) skills",
-            connectors == 0 ? nil : connectors == 1 ? "1 connector" : "\(connectors) connectors",
-        ].compactMap { $0 }.joined(separator: ", ")
-    }
-}
-
-/// Everything for one service in one place.
-struct GalleryAppPage: View {
-    let shell: ShellModel
-    let model: GalleryModel
-    let shelf: GalleryShelf
-    let app: GalleryApp
-    let layout: GalleryLayout
-
-    var body: some View {
-        let entries = shelf.entries(of: app), connectors = entries.filter(\.isConnector),
-            skills = entries.filter { !$0.isConnector }
-        VStack(alignment: .leading, spacing: 26) {
-            VStack(alignment: .leading, spacing: 16) {
-                GalleryBack(shell: shell, model: model, else: .part(.discover))
-                HStack(spacing: 18) {
-                    ServiceIcon(
-                        mark: ServiceMark.service(ofItem: app.id).map(ServiceMark.service) ?? .letter(app.title),
-                        size: 64, hasTile: true)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(app.title).words(20, .semibold).foregroundStyle(Theme.ink)
-                            .accessibilityAddTraits(.isHeader)
-                        Text("Everything for \(app.title) in one place").words(13).foregroundStyle(Theme.quiet)
-                    }
-                }
-            }
-            if !connectors.isEmpty {
-                GallerySection(title: "Connector", note: "Works without opening the page") {
-                    GalleryRows(shell: shell, model: model, entries: connectors, layout: layout)
-                }
-            }
-            if !skills.isEmpty {
-                GallerySection(title: "Skills", note: "Work on the open page") {
-                    GalleryRows(shell: shell, model: model, entries: skills, layout: layout)
-                }
-            }
-        }
-    }
-}
-
 /// To where the person came from. After a restart that is the list it belongs to.
 struct GalleryBack: View {
     let shell: ShellModel
@@ -441,8 +362,14 @@ struct GalleryAdded: View {
         VStack(alignment: .leading, spacing: 26) {
             if all.isEmpty { empty } else { GalleryTitle(title: "Added") }
             part("Needs you", waiting)
-            part("Connectors", rest.filter { $0.0.isConnector })
-            part("Skills", rest.filter { !$0.0.isConnector })
+            let packages = packages, held = Set(packages.flatMap(shell.parts(of:)))
+            let isLoose = { (entry: GalleryEntry) in entry.part.map(held.contains) != true }
+            ForEach(packages) { package in
+                let own = Set(shell.parts(of: package))
+                part(package.title, rest.filter { $0.0.part.map(own.contains) == true }) { model.open(.app(package.id)) }
+            }
+            part("Connectors", rest.filter { $0.0.isConnector && isLoose($0.0) })
+            part("Skills", rest.filter { !$0.0.isConnector && isLoose($0.0) })
         }
     }
 
@@ -454,9 +381,17 @@ struct GalleryAdded: View {
         .padding(.top, 40)
     }
 
-    @ViewBuilder private func part(_ title: String, _ entries: [(GalleryEntry, GalleryEntry.State)]) -> some View {
+    /// Those the person set up.
+    private var packages: [Package] {
+        let ids = shell.space.packages.shelf.ids
+        return shell.skills?.packages.filter { ids.contains($0.id) } ?? []
+    }
+
+    @ViewBuilder private func part(
+        _ title: String, _ entries: [(GalleryEntry, GalleryEntry.State)], all: (() -> Void)? = nil
+    ) -> some View {
         if !entries.isEmpty {
-            GallerySection(title: title) {
+            GallerySection(title: title, all: all) {
                 VStack(spacing: 0) {
                     ForEach(entries, id: \.0.id) { entry, state in
                         GalleryRow(

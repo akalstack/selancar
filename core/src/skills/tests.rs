@@ -45,7 +45,7 @@ fn where_a_skill_begins_is_kept_in_its_file_and_stays_on_its_sites() {
     }
     assert_eq!(Skills::open(dir.path()).get(&made.id).unwrap(), made);
     assert_eq!(pages(&made.skill), ["https://mail.test/inbox", "https://chat.test/"]);
-    let words = for_ai(&made);
+    let words = for_ai(&made, &[]);
     assert!(words.contains("https://chat.test/") && words.contains("four at a time"), "{words}");
 
     for bad in ["https://other.test/", "http://mail.test/", "javascript:alert(1)", "https://mail.test@evil.test/", "https://mail.test.evil.test/"] {
@@ -214,7 +214,7 @@ fn a_folder_brings_its_texts_and_leaves_scripts_and_links_out() {
 
     let skills = Skills::open(&dir.path().join("ai"));
     let made = skills.add(draft).unwrap();
-    assert!(for_ai(&made).contains("Selancar never runs any"));
+    assert!(for_ai(&made, &[]).contains("Selancar never runs any"));
     assert!(!dir.path().join("ai/skills/pdf/scripts").exists());
     assert!(import::look(&dir.path().join("ai/skills/pdf/references")).is_err());
 }

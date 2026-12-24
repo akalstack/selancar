@@ -22,7 +22,7 @@ extension AppTests {
 
         private func begin() async throws -> GalleryModel {
             _ = try await shell.center?.open()
-            try await until("the Gallery") { skills.hasRead && !skills.discover.apps.isEmpty }
+            try await until("the Gallery") { skills.hasRead && !skills.packages.isEmpty }
             shell.openGallery()
             return try #require(shell.galleryTab?.model)
         }
@@ -105,15 +105,14 @@ extension AppTests {
         @Test func `everything the first page names is there, with an icon for light and dark`() async throws {
             _ = try await begin()
             let shelf = try shelf()
-            #expect(shelf.items(shelf.discover.start).count == 3 && shelf.discover.apps.count == 6)
-            #expect(shelf.discover.apps.allSatisfy { !shelf.entries(of: $0).isEmpty })
-            #expect(shelf.entries(of: try #require(shelf.app("github"))).contains(where: \.isConnector))
+            #expect(shelf.items(shelf.discover.start).count == 3 && skills.packages.count == 12)
+            #expect(skills.packages.allSatisfy { shelf.items($0.skills).count == $0.skills.count })
             for service in ServiceMark.services {
                 #expect(
                     ServiceIcon.image(service, isDark: false) != nil && ServiceIcon.image(service, isDark: true) != nil,
                     "\(service)")
             }
-            for app in shelf.discover.apps { #expect(ServiceMark.service(ofItem: app.id) != nil, "\(app.id)") }
+            for service in skills.book.services { #expect(ServiceMark.service(ofItem: service.id) != nil, "\(service.id)") }
             await shell.profile.end()
         }
 
@@ -153,6 +152,54 @@ extension AppTests {
             let model = try await begin(), github = try entry("github")
             shell.press(github, shell.state(of: github), in: model)
             #expect(model.address == .item("github") && shell.center?.connectors.all.isEmpty == true)
+            await shell.profile.end()
+        }
+
+        // MARK: Packages
+
+        private var github: Package { get throws { try #require(shell.package("github")) } }
+
+        @Test func `a package without its sign-in leaves working skills, and one left out is not added`() async throws {
+            let model = try await begin(), package = try github, connector = PackagePart.connector("github")
+            #expect(shell.state(of: package) == .new)
+            #expect(await page(model).has("Button", "GitHub, 3 skills"))
+            await shell.setUp(package, wanted: [.skill("github-waiting"), connector])
+            #expect(shell.skill(ofGallery: "github-waiting") != nil && shell.skill(ofGallery: "github-comment") == nil)
+            #expect(shell.state(of: package) == .unfinished && shell.missingConnectors(of: package) == ["github"])
+            #expect(shell.center?.connectors.all.isEmpty == true, "its key is typed by the person")
+            shell.skip("github", in: package)
+            #expect(shell.state(of: package) == .ready)
+            let skill = try #require(shell.usableSkills.first { $0.name == "github-waiting" })
+            shell.input?.follow(skill)
+            guard case .uses(let routes)? = shell.place(of: skill) else { throw Missing() }
+            #expect(routes.map(\.way) == [.page], "it works on the page")
+            await shell.profile.end()
+        }
+        private struct Missing: Error {}
+
+        @Test func `removing a package leaves a skill that was there before`() async throws {
+            let model = try await begin(), package = try github
+            shell.press(try entry("github-summary"), .new, in: model)
+            try await until("the skill") { shell.skill(ofGallery: "github-summary") != nil }
+            await shell.setUp(package, wanted: Set(package.skills.map(PackagePart.skill)))
+            #expect(shell.state(of: package) == .ready)
+            shell.remove(package)
+            try await until("the others are gone") { shell.skill(ofGallery: "github-waiting") == nil }
+            #expect(shell.skill(ofGallery: "github-summary") != nil && shell.state(of: package) == .new)
+            await shell.profile.end()
+        }
+
+        @Test func `a tool chosen in one package counts for the others and for every skill`() async throws {
+            _ = try await begin()
+            let work = try #require(shell.package("engineering")), product = try #require(shell.package("product"))
+            let linear = try #require(skills.book[service: "linear"])
+            shell.choose(linear, for: "tickets", in: work)
+            #expect(shell.services(of: product).contains { $0.id == "linear" })
+            await shell.setUp(work, wanted: [.skill("ticket-write")])
+            let skill = try #require(shell.usableSkills.first { $0.name == "ticket-write" })
+            shell.input?.follow(skill)
+            guard case .uses(let routes)? = shell.place(of: skill) else { throw Missing() }
+            #expect(routes.first?.service?.id == "linear")
             await shell.profile.end()
         }
 

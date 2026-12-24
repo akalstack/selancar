@@ -42,8 +42,8 @@ struct GalleryDetail: View {
     }
 
     private var more: String {
-        guard let service = entry.service, let app = shelf.app(service) else { return "More like this" }
-        return "More for \(app.title)"
+        guard let service = entry.service, let known = shell.skills?.book[service: service] else { return "More like this" }
+        return "More for \(known.name)"
     }
 
     private func remove() {

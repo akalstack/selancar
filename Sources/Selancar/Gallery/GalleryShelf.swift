@@ -35,6 +35,8 @@ struct GalleryEntry: Identifiable {
     var service: String? {
         isConnector ? item.flatMap { ServiceMark.service(ofItem: $0.id) } : ServiceMark.service(ofSites: sites)
     }
+    /// As a package names it.
+    var part: PackagePart? { item.map { isConnector ? .connector($0.id) : .skill($0.id) } }
     /// A key or an app of the person comes first, so its page opens instead.
     var signIn: ConnectorSignIn? { if case .connector(_, let signIn, _)? = item?.what { signIn } else { nil } }
     var asksForMore: Bool { signIn == .key || signIn == .app }
@@ -93,22 +95,10 @@ struct GalleryShelf {
     func of(_ part: GalleryAddress.Part) -> [GalleryEntry] {
         switch part {
         case .discover: entries
-        case .themes: []
+        case .themes, .packages: []
         case .skills: entries.filter { !$0.isConnector && $0.item != nil }
         case .connectors: entries.filter { $0.isConnector && $0.item != nil }
         case .added: entries.filter(\.isAdded).sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
-        }
-    }
-
-    func app(_ id: String) -> GalleryApp? { discover.apps.first { $0.id == id } }
-
-    /// Its connector and its skills.
-    func entries(of app: GalleryApp) -> [GalleryEntry] {
-        entries.filter { entry in
-            guard entry.item != nil else { return false }
-            return entry.isConnector
-                ? entry.item?.id == app.connector
-                : !app.site.isEmpty && entry.sites.contains { $0 == app.site || $0.hasSuffix("." + app.site) }
         }
     }
 

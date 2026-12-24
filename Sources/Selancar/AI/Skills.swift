@@ -9,7 +9,7 @@ final class Skills {
     @ObservationIgnored private unowned let shared: AICore
     private(set) var all: [Skill] = []
     private(set) var gallery: [GalleryItem] = []
-    private(set) var discover = Discover(start: [], apps: [], lists: [], themes: [])
+    private(set) var discover = Discover(start: [], services: [], roles: [], packages: [], lists: [], themes: [])
     /// The Gallery the person used last. What waits to be read or written opens there, and not in every window.
     weak var shownIn: GalleryModel?
     private(set) var hasRead = false
@@ -99,7 +99,16 @@ final class Skills {
 
     private func show(_ list: Gallery) {
         if gallery != list.items { gallery = list.items }
-        if discover != list.discover { discover = list.discover }
+        guard discover != list.discover else { return }
+        discover = list.discover
+        book = ServiceBook(
+            services: list.discover.services.map { one in
+                let start = URL(string: one.start.isEmpty ? "https://\(one.sites.first ?? "")/" : one.start)
+                return SkillService(
+                    id: one.id, name: one.title, sites: one.sites, start: start ?? URL(string: "about:blank")!,
+                    connector: one.connector.isEmpty ? nil : one.connector)
+            },
+            roles: list.discover.roles.map { .init(id: $0.id, title: $0.title, question: $0.question, services: $0.services) })
     }
 
     private static let startedKey = "startedSkills", beforeKey = "promptsBefore"
@@ -137,7 +146,13 @@ final class Skills {
     subscript(id: String?) -> Skill? { id.flatMap { id in all.first { $0.id == id } } }
     var chosen: Skill? { self[chosenID] ?? all.first }
 
-    func items(in profile: String) -> [SkillItem] { all.filter { !$0.offIn.contains(profile) }.map(\.item) }
+    func items(in profile: String) -> [SkillItem] { all.filter { !$0.offIn.contains(profile) }.map(item) }
+
+    /// With the services it works with, as the Gallery knows them.
+    func item(_ skill: Skill) -> SkillItem { skill.item.filled(from: book) }
+
+    /// What the Gallery knows about services and roles.
+    private(set) var book = ServiceBook()
 
     func title(of id: String?) -> String? { self[id]?.skill.title }
 
@@ -295,6 +310,12 @@ final class Skills {
         return added
     }
 
+    /// One of several, so nothing is said for each.
+    func addForPackage(_ id: String) async -> Bool {
+        guard let item = gallery.first(where: { $0.id == id }) else { return false }
+        return await change { try await $0.addFromGallery(item: item.id, version: item.version) } != nil
+    }
+
     /// The person read it.
     func add(_ review: Review) async -> Bool {
         let added = await change { core in
@@ -347,9 +368,11 @@ final class Skills {
 
 extension Skill {
     var item: SkillItem {
-        SkillItem(
+        var item = SkillItem(
             id: id, name: name, title: skill.title, about: skill.description, sites: skill.sites,
             starts: skill.starts.compactMap(URL.init(string:)), opensAll: skill.opensAll, startsAtOnce: skill.atOnce)
+        (item.connectors, item.roles, item.necessary) = (skill.connectors, skill.roles, skill.needs)
+        return item
     }
 
     /// Where it came from, in a few words.
@@ -367,14 +390,16 @@ extension Skill {
 extension SkillText {
     init(_ title: String = "", about: String = "", text: String = "", sites: [String] = []) {
         self.init(
-            title: title, description: about, text: text, sites: sites, starts: [], opensAll: false, atOnce: false, maker: "",
-            license: "", files: [])
+            title: title, description: about, text: text, sites: sites, starts: [], opensAll: false, atOnce: false,
+            connectors: [],
+            roles: [], needs: [], maker: "", license: "", files: [])
     }
 
     nonisolated var words: SkillWords {
         SkillWords(
             title: title, about: description, text: text, sites: sites,
-            begins: starts + (opensAll ? ["Opens all of its sites"] : []) + (atOnce ? ["Starts as soon as it is chosen"] : []),
+            begins: connectors.map { "Connector: \($0)" } + roles.map { "Works with your \($0)" } + starts
+                + (opensAll ? ["Opens all of its sites"] : []) + (atOnce ? ["Starts as soon as it is chosen"] : []),
             maker: maker, files: files.map(\.path))
     }
 }
@@ -404,9 +429,9 @@ extension ShellModel {
     /// With one click, and without a word. One for another site waits in the input, which says where it will work, unless
     /// it needs no words. Then it opens its site.
     func use(_ skill: SkillItem, from origin: ActionOrigin) {
-        guard usableSkills.contains(skill) else { return }
+        guard let skill = usableSkills.first(where: { $0.id == skill.id }) else { return }
         showPagePanel(from: origin)
-        guard skill.startsAtOnce || skill.fits(pageInView) else { return hold(skill) }
+        guard skill.startsAtOnce || skill.fits(pageInView), !showsWaysFirst(skill) else { return hold(skill) }
         // Another task goes on in its own chat.
         if chat?.isRunning == true { newChat() }
         ask("", following: skill)
@@ -414,13 +439,27 @@ extension ShellModel {
 
     /// Whatever is in view stays there.
     func useInNewTab(_ skill: SkillItem, from origin: ActionOrigin) {
-        guard usableSkills.contains(skill) else { return }
+        guard let skill = usableSkills.first(where: { $0.id == skill.id }) else { return }
         perform(.newTab, from: origin)
         hold(skill)
     }
 
+    /// In a new tab, and at once when it needs no words.
+    func start(_ skill: SkillItem, from origin: ActionOrigin) {
+        guard let skill = usableSkills.first(where: { $0.id == skill.id }) else { return }
+        guard skill.startsAtOnce, !showsWaysFirst(skill) else { return useInNewTab(skill, from: origin) }
+        perform(.newTab, from: origin)
+        ask("", following: skill)
+    }
+
+    /// Before a skill with several services starts for the first time, the person sees them and can leave some out.
+    private func showsWaysFirst(_ skill: SkillItem) -> Bool {
+        skill.needs.count > 1 && !space.packages.shelf.started.contains(skill.id)
+    }
+
     private func hold(_ skill: SkillItem) {
         input?.follow(skill)
+        if skill.needs.count > 1 { space.packages.start(skill.id) }
         Task { await lookUpVisits(of: skill) }
         stage?.focusInput(selectingAll: false)
     }
@@ -442,7 +481,7 @@ extension ShellModel {
 
     /// See `SkillPlace.of`. Nil for a skill that works everywhere.
     func place(of skill: SkillItem) -> SkillPlace? {
-        guard !skill.sites.isEmpty, let input else { return nil }
+        guard skill.hasPlace, let input else { return nil }
         let inView = pageIsForAI && input.includesPage ? store.activeID : nil
         // The page in view is left out while the person keeps it from AI.
         let tabs = tabs(for: skill).filter { view != .page || $0.id != store.activeID || $0.id == inView }
@@ -451,7 +490,22 @@ extension ShellModel {
             .init(
                 chosen: input.skillPlace, inView: inView, tabs: tabs.compactMap { tab in tab.url.map { (tab.id, $0) } },
                 added: input.sharedTabs, chosenBefore: space.skillMemory.choices.services,
-                visited: input.visitedServices ?? [], mayOpen: ai.isOn(.browsing)))
+                visited: input.visitedServices ?? [], mayOpen: ai.isOn(.browsing), connectors: readyConnectors,
+                roles: space.packages.shelf.roles, off: input.leftOut))
+    }
+
+    /// Those that can be used right now, by their ids in the Gallery. One that was added by its address counts only when
+    /// that is letter for letter the reviewed one.
+    var readyConnectors: [String: String] {
+        guard ai.isOn(.connectors), let connectors = center?.connectors, let skills else { return [:] }
+        var ready: [String: String] = [:]
+        for item in skills.gallery {
+            guard case .connector(let address, let signIn, _) = item.what, let connector = connectors.at(address) else {
+                continue
+            }
+            if connectors.isReady(connector.id), signIn != .browser || connector.signedIn { ready[item.id] = connector.id }
+        }
+        return ready
     }
 
     /// The service chosen here counts for every skill with it, from now on.
@@ -463,8 +517,10 @@ extension ShellModel {
     /// Which of its services was visited last, for the label and the choice.
     func lookUpVisits(of skill: SkillItem) async {
         guard let input, input.visitedServices == nil else { return }
-        let services = skill.services
-        guard services.count > 1, !skill.opensAll else { return }
+        let services =
+            skill.needs.isEmpty
+            ? (skill.opensAll ? [] : skill.services) : skill.needs.map(\.services).filter { $0.count > 1 }.flatMap { $0 }
+        guard services.count > 1 else { return }
         var visits: [(id: String, last: Date)] = []
         for service in services {
             if let last = await space.library.history.lastVisit(on: service.sites) { visits.append((service.id, last)) }
@@ -473,7 +529,10 @@ extension ShellModel {
     }
 
     /// Asks which service is meant, unless the history knows it, and then goes on.
-    func findPlace(of skill: SkillItem, among services: [SkillService], then goOn: @escaping () -> Void) {
+    /// - Parameter need: What the services are for, when the skill names that.
+    func findPlace(
+        of skill: SkillItem, among services: [SkillService], for need: SkillNeed? = nil, then goOn: @escaping () -> Void
+    ) {
         guard let input else { return }
         guard input.visitedServices != nil else {
             Task {
@@ -482,15 +541,28 @@ extension ShellModel {
             }
             return
         }
-        withAnimation(motion.fade) { input.placeQuestion = .init(skill: skill, services: services, goOn: goOn) }
+        withAnimation(motion.fade) { input.placeQuestion = .init(skill: skill, services: services, need: need, goOn: goOn) }
     }
 
     func answerPlace(_ service: SkillService?) {
         guard let question = input?.placeQuestion else { return }
         withAnimation(motion.fade) { input?.placeQuestion = nil }
         guard let service else { return stage?.focusInput(selectingAll: false) ?? () }
-        choosePlace(service)
+        if let need = question.need, need.isRole { choose(service, for: need) } else { choosePlace(service) }
         question.goOn()
+    }
+
+    /// The person has nothing for this role. It counts for every skill, until another choice is made.
+    func answerNone() {
+        guard let question = input?.placeQuestion, let need = question.need else { return }
+        withAnimation(motion.fade) { input?.placeQuestion = nil }
+        choose(nil, for: need)
+        question.goOn()
+    }
+
+    func choose(_ service: SkillService?, for need: SkillNeed) {
+        space.packages.choose(service?.id, for: need.id)
+        if let service { space.skillMemory.choose(service) }
     }
 
     /// A file from the Finder. It is only shown.

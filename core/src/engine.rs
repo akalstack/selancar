@@ -17,6 +17,7 @@ use crate::routines::time::{Clock, SystemClock};
 use crate::routines::{Pace, Routines};
 use crate::say::say;
 use crate::site;
+use crate::skills::{SkillWay, SkillWayKind};
 use crate::store::*;
 use crate::{now, random_id};
 use std::collections::{BTreeMap, HashMap};
@@ -347,14 +348,55 @@ impl Engine {
         tabs: Vec<TabFacts>,
         delivery: Delivery,
     ) -> Result<()> {
+        self.send_skill(chat, text, attachments, skill, vec![], tabs, delivery).await
+    }
+
+    /// The same for a skill that uses connectors, or tools the person chose. `ways` is all it may use: the chat's other
+    /// connectors are out of its reach, and so is every other site.
+    #[expect(clippy::too_many_arguments, reason = "the app names each of them")]
+    pub async fn send_skill(
+        &self,
+        chat: String,
+        text: String,
+        attachments: Vec<Attachment>,
+        skill: Option<String>,
+        ways: Vec<SkillWay>,
+        tabs: Vec<TabFacts>,
+        delivery: Delivery,
+    ) -> Result<()> {
         let inner = self.inner.clone();
         self.on_core(async move {
             let skill = skill.map(|id| inner.skill(&id)).transpose()?;
+            let mut only_sites = skill.as_ref().map(|s| s.skill.sites.clone()).unwrap_or_default();
+            if skill.is_some() && !ways.is_empty() {
+                only_sites.clear();
+                for way in &ways {
+                    let known = way.connector.as_ref().map(|id| inner.connector(id)).transpose()?;
+                    if known.is_some() != (way.kind == SkillWayKind::Connector) {
+                        return Err(other("A way of this skill does not fit.".to_owned()));
+                    }
+                    if way.kind != SkillWayKind::Missing {
+                        only_sites.extend(way.sites.iter().filter_map(|s| crate::routines::site_name(s)));
+                    }
+                }
+                if ways.iter().all(|w| w.kind == SkillWayKind::Missing) {
+                    // Without any, nothing would hold it anywhere.
+                    return Err(other("This skill has none of its services here.".to_owned()));
+                }
+                // From here on the person sees them in this chat, and in no other.
+                let session = inner.session(&chat)?;
+                let mut record = lock(&session.state.record);
+                for id in ways.iter().filter_map(|w| w.connector.clone()) {
+                    if !record.connectors.contains(&id) {
+                        record.connectors.push(id);
+                    }
+                }
+            }
             let new = Outgoing {
                 text,
                 attachments,
-                only_sites: skill.as_ref().map(|s| s.skill.sites.clone()).unwrap_or_default(),
-                skill: skill.map(|s| MessageSkill { id: s.id, title: s.skill.title }),
+                only_sites,
+                skill: skill.map(|s| MessageSkill { id: s.id, title: s.skill.title, ways }),
                 tabs,
                 ..Default::default()
             };
@@ -935,7 +977,7 @@ impl Inner {
     fn start(&self, session: &Arc<Session>, new: Outgoing, extra: Option<String>) -> Result<()> {
         let state = &session.state;
         // Read now and not when it was sent, so it is what the person sees on the Skills page.
-        let words = new.skill.as_ref().map(|s| self.skill(&s.id)).transpose()?.map(|s| crate::skills::for_ai(&s));
+        let words = new.skill.as_ref().map(|s| self.skill(&s.id)).transpose()?.map(|s| crate::skills::for_ai(&s, new.skill.as_ref().map_or(&[], |m| &m.ways)));
         let extra = [words, extra].into_iter().flatten().reduce(|all, more| format!("{all}\n\n{more}"));
         let (steer, steered) = mpsc::unbounded_channel();
         let stop = Stop::default();
@@ -962,7 +1004,7 @@ impl Inner {
             record.messages.extend([question.clone(), answer.clone()]);
             {
                 let mut gate = lock(&state.gate);
-                gate.stay_on(only_sites);
+                gate.stay_on(only_sites, skill.as_ref().map(MessageSkill::connectors).unwrap_or_default());
                 gate.memory.used_skill |= skill.is_some();
                 if let Some(mode) = mode {
                     gate.keep_to(mode);

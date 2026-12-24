@@ -19,6 +19,7 @@ final class Space {
     let search: SearchSettings
     let quickLinks: QuickLinks
     let skillMemory: SkillMemory
+    let packages: Packages
     let downloads: DownloadCenter
     let icons: IconShelf
     let passwords: Passwords
@@ -35,7 +36,7 @@ final class Space {
         profile: Profile, isPrivate: Bool, engine: any BrowserEngine, folder: URL?, bookmarks: BookmarkShelf? = nil,
         passwords: Passwords? = nil, extensions: Extensions? = nil, downloads: DownloadCenter? = nil,
         playback: PlaybackChoices? = nil, search: SearchSettings? = nil, quickLinks: QuickLinks? = nil,
-        skillMemory: SkillMemory? = nil
+        skillMemory: SkillMemory? = nil, packages: Packages? = nil
     ) {
         self.profile = profile
         self.isPrivate = isPrivate
@@ -47,6 +48,7 @@ final class Space {
         self.search = search ?? SearchSettings(file: folder?.appending(path: "search.json"))
         self.quickLinks = quickLinks ?? QuickLinks(file: folder?.appending(path: "quicklinks.json"))
         self.skillMemory = skillMemory ?? SkillMemory(file: folder?.appending(path: "skillplaces.json"))
+        self.packages = packages ?? Packages(file: folder?.appending(path: "packages.json"))
         self.downloads = downloads ?? DownloadCenter(file: folder?.appending(path: "downloads.json"))
         icons = IconShelf(folder: folder?.appending(path: "Icons", directoryHint: .isDirectory))
         self.passwords = passwords ?? Passwords(engine: engine.passwords, file: folder?.appending(path: "passwords.json"))
@@ -101,7 +103,8 @@ final class Space {
             profile: space.profile, isPrivate: true, engine: engine, folder: nil, bookmarks: space.library.shelf,
             passwords: space.passwords, extensions: space.extensions, playback: space.playback?.choices,
             search: space.search, quickLinks: QuickLinks(copying: space.quickLinks),
-            skillMemory: SkillMemory(copying: space.skillMemory))
+            skillMemory: SkillMemory(copying: space.skillMemory),
+            packages: Packages(copying: space.packages))
     }
 
     /// For tests: in memory, with any engine. Own pictures need a folder.

@@ -2,21 +2,31 @@ import Foundation
 
 /// One service a skill can work on. Several addresses of the same service are one, such as those of Outlook.
 ///
-/// Everything here chooses between services and not between sites, so a service can be reached in another way than by its
-/// page later on, such as by a connector.
+/// Everything here chooses between services and not between sites, because a connector leads to one as well as its page.
 public struct SkillService: Identifiable, Hashable, Sendable {
     public let id: String
     public var name: String
     public var sites: [String]
     /// Where the skill begins there.
     public var start: URL
+    /// The id of its connector in the Gallery.
+    public var connector: String?
+
+    public init(id: String, name: String, sites: [String], start: URL, connector: String? = nil) {
+        (self.id, self.name, self.sites, self.start, self.connector) = (id, name, sites, start, connector)
+    }
+
+    /// Of a service without a page.
+    static let nowhere = URL(string: "about:blank")!
 
     /// Asked once, before anything is sent.
     public static func question(_ services: [SkillService]) -> String {
         Set(services.map(\.id)).isSubset(of: ["gmail", "outlook"]) ? "Where is your mail?" : "Where should it work?"
     }
 
-    public func has(_ url: URL?) -> Bool { url.map { SiteName.isInside($0, sites) } == true }
+    public func has(_ url: URL?) -> Bool { !sites.isEmpty && url.map { SiteName.isInside($0, sites) } == true }
+
+    func isSame(as other: SkillService) -> Bool { id == other.id || !Set(sites).isDisjoint(with: other.sites) }
 }
 
 extension SkillItem {
@@ -55,6 +65,12 @@ public enum SkillPlace: Hashable, Sendable {
     case unclear([SkillService])
     /// AI may not open pages, so the person has to.
     case closed([SkillService])
+    /// For a skill that names connectors or roles: the way to each of them.
+    case uses([SkillRoute])
+    /// Nothing says which service the person has for it.
+    case asks(SkillNeed)
+    /// It cannot do without these, and nothing leads there.
+    case missing([String])
 
     /// What is known when a skill is chosen.
     public struct Known: Sendable {
@@ -71,11 +87,19 @@ public enum SkillPlace: Hashable, Sendable {
         /// The one visited last first.
         public var visited: [String]
         public var mayOpen: Bool
+        /// The connectors that are ready, by their ids in the Gallery, and the id the person's own has.
+        public var connectors: [String: String]
+        /// The service the person has for each role. An empty one means none.
+        public var roles: [String: String]
+        /// What the person left out of this message.
+        public var off: Set<String>
 
         public init(
             chosen: SkillPlace? = nil, inView: TabID? = nil, tabs: [(id: TabID, url: URL)] = [], added: [TabID] = [],
-            chosenBefore: [String] = [], visited: [String] = [], mayOpen: Bool = true
+            chosenBefore: [String] = [], visited: [String] = [], mayOpen: Bool = true,
+            connectors: [String: String] = [:], roles: [String: String] = [:], off: Set<String> = []
         ) {
+            (self.connectors, self.roles, self.off) = (connectors, roles, off)
             (self.chosen, self.inView, self.tabs, self.added) = (chosen, inView, tabs, added)
             (self.chosenBefore, self.visited, self.mayOpen) = (chosenBefore, visited, mayOpen)
         }
@@ -84,6 +108,7 @@ public enum SkillPlace: Hashable, Sendable {
     /// The page chosen by hand, the page in view, a tab that was added, the tab used last, the site chosen last time, the
     /// site visited last. When nothing says it, the person is asked. Nil for a skill that works everywhere.
     public static func of(_ skill: SkillItem, _ known: Known) -> SkillPlace? {
+        if !skill.needs.isEmpty { return routes(skill, known) }
         let services = skill.services
         guard let first = services.first else { return nil }
         let fitting = known.tabs.filter { skill.isMade(for: $0.url) }

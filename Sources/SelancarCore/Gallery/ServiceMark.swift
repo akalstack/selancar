@@ -19,7 +19,8 @@ public enum ServiceMark: Hashable, Sendable {
         "notion.com": "notion", "outlook.office365.com": "outlook",
         "app.slack.com": "slack", "slack.com": "slack", "outlook.live.com": "outlook", "outlook.office.com": "outlook",
         "linear.app": "linear", "stripe.com": "stripe", "sentry.io": "sentry", "todoist.com": "todoist",
-        "atlassian.net": "atlassian", "cloudflare.com": "cloudflare",
+        "atlassian.net": "atlassian", "home.atlassian.com": "atlassian", "app.todoist.com": "todoist",
+        "cloudflare.com": "cloudflare",
     ]
 
     /// Only for the address of the service itself. Two companies at the same service are two sites.
@@ -27,7 +28,9 @@ public enum ServiceMark: Hashable, Sendable {
 
     /// As people write it.
     static func name(_ service: String) -> String {
-        let written = ["github": "GitHub", "gmail": "Gmail", "google-calendar": "Google Calendar"]
+        let written = [
+            "github": "GitHub", "gmail": "Gmail", "google-calendar": "Google Calendar", "atlassian": "Jira and Confluence",
+        ]
         return written[service] ?? service.capitalized
     }
 
@@ -59,6 +62,19 @@ public enum ServiceMark: Hashable, Sendable {
         case "mail-reply", "mail-unread", "mail-waiting": "envelope"
         case "calendar-day", "calendar-free": "calendar"
         case "check-claim": "checkmark.seal"
+        case "standup": "person.wave.2"
+        case "review-pull": "arrow.triangle.pull"
+        case "waits-for-me": "tray.full"
+        case "error-look": "ladybug"
+        case "ticket-write", "notes-to-tasks": "checklist"
+        case "release-notes": "megaphone"
+        case "feedback-sum": "bubble.left.and.text.bubble.right"
+        case "spec-short": "doc.text"
+        case "project-status": "chart.bar"
+        case "compare-competitors": "rectangle.split.2x1"
+        case "my-morning": "sun.max"
+        case "meeting-prepare": "person.2"
+        case "page-notes": "note.text"
         case "check-offer": "checkmark.shield"
         case "clearer-text": "pencil.line"
         case "compare-options": "rectangle.split.2x1"

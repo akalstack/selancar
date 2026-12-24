@@ -13,8 +13,11 @@ A folder in `skills/` with a `SKILL.md`, in the open [Agent Skills](https://agen
 | `selancar-category` | Reading, Writing, Shopping, Daily life, Learning, Work or Mail |
 | `selancar-version` | A number that goes up with every change |
 | `selancar-sites` | Only when it is for certain sites, with commas |
+| `selancar-connectors` | Connectors it can use instead of a page, by their ids, with commas. With a site of the same service it uses the connector when the person is signed in, and the page when not |
+| `selancar-roles` | Tools by what they are for, such as `"tickets, code"`. The person says once which service that is |
+| `selancar-needs` | Those of its connectors, roles and sites it cannot do without |
 | `selancar-start` | Where it begins, when that is not the front page: https addresses on its sites, with commas |
-| `selancar-open` | `"all"` when it needs all of its sites. Otherwise it works on one of them |
+| `selancar-open` | `"all"` when it needs all of its services. Otherwise it works with one of them |
 | `selancar-words` | `"none"` when it starts without a further word, as soon as somebody chooses it |
 | `selancar-example` | What a person could write to try it, with at most 60 characters |
 | `selancar-starter` | `"yes"` when it comes with Selancar |
@@ -46,7 +49,11 @@ A file `macros/<id>.json`. Macros come with a later version. Until then there ar
 
 ## The first page
 
-`discover.json` has what Discover shows, chosen by hand and the same for everybody: `start` with three skills, `apps` with their site and connector, `lists`, and `themes`, the names of ready themes that come with Selancar. The icon of an app has its `id` as its name in `Resources/Services`. There are no numbers of downloads and no ratings, because Selancar does not count its users.
+`discover.json` has what Discover shows, chosen by hand and the same for everybody: `start` with three skills, `services` with their sites and connector, `roles` with the services that can fill them, `packages`, `lists`, and `themes`, the names of ready themes that come with Selancar. The icon of a service has its `id` as its name in `Resources/Services`. A package is only a list of skills, services and roles that are set up in one go, for one app or, with `is_work`, for a kind of work. It holds nothing that its parts do not have.
+
+A skill that uses services says what to find out and not where to click, because it has to work with the connector and on the website. It reads first, and changes something only as a draft or after a yes.
+
+There are no numbers of downloads and no ratings, because Selancar does not count its users.
 
 ## What is looked at
 

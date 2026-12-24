@@ -125,6 +125,7 @@ private struct GalleryPages: View {
             switch model.address {
             case .part(.discover): GalleryDiscover(shell: shell, model: model, shelf: shelf, layout: layout)
             case .part(.added): GalleryAdded(shell: shell, model: model, shelf: shelf, layout: layout)
+            case .part(.packages): PackageList(shell: shell, model: model, layout: layout)
             case .part(.themes): GalleryThemes(shell: shell, model: model, layout: layout)
             case .part(let part): list(part, layout)
             case .theme(let id):
@@ -134,8 +135,8 @@ private struct GalleryPages: View {
                     gone
                 }
             case .app(let id):
-                if let app = shelf.app(id) {
-                    GalleryAppPage(shell: shell, model: model, shelf: shelf, app: app, layout: layout)
+                if let package = shell.package(id) {
+                    PackagePage(shell: shell, model: model, shelf: shelf, package: package, layout: layout).id(id)
                 } else {
                     gone
                 }
@@ -218,6 +219,7 @@ extension GalleryAddress.Part {
     fileprivate var symbol: String {
         switch self {
         case .discover: "square.grid.2x2"
+        case .packages: "shippingbox"
         case .skills: "book"
         case .connectors: "powerplug"
         case .themes: "paintpalette"
@@ -238,7 +240,10 @@ private struct GalleryList: View {
     @State private var isOnAdd = false
 
     private var parts: [GalleryAddress.Part] {
-        GalleryAddress.Part.allCases.filter { $0 == .discover || $0 == .added || $0 == .themes || !shelf.of($0).isEmpty }
+        GalleryAddress.Part.allCases.filter {
+            $0 == .discover || $0 == .added || $0 == .themes || ($0 == .packages && !skills.packages.isEmpty)
+                || !shelf.of($0).isEmpty
+        }
     }
 
     var body: some View {

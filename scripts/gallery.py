@@ -81,7 +81,8 @@ def skill(folder):
     for name, words in (("selancar-open", ("one", "all")), ("selancar-words", ("needed", "none"))):
         need(more.get(name, words[0]) in words, f"{name} is one of: {', '.join(words)}")
     # Only those a skill has, so the others stay as they are.
-    begins = {"starts": starts, "opens_all": more.get("selancar-open") == "all", "at_once": more.get("selancar-words") == "none"}
+    lists = {name: [s for s in re.split(r"[ ,]+", more.get(f"selancar-{name}", "")) if s] for name in ("connectors", "roles", "needs")}
+    begins = {**lists, "starts": starts, "opens_all": more.get("selancar-open") == "all", "at_once": more.get("selancar-words") == "none"}
     return {
         **{name: value for name, value in begins.items() if value},
         "id": folder.name, "kind": "skill", "version": int(more.get("selancar-version", "0")), "title": more.get("selancar-title", ""),
@@ -103,7 +104,10 @@ def check(entry):
     for start in entry.get("starts", []):
         host = (urllib.parse.urlsplit(start).hostname or "") if re.match(r"https://[a-z0-9.-]+/", start) else ""
         need(any(host == s or host.endswith("." + s) for s in entry["sites"]), f"{start} is not a secure address on one of its sites")
-    need(not entry.get("opens_all") or len(entry["sites"]) > 1, "only a skill with several sites opens all of them")
+    uses = entry.get("connectors", []) + entry.get("roles", []) + entry.get("sites", [])
+    need(all(ID.fullmatch(s) for s in entry.get("connectors", []) + entry.get("roles", [])), "a connector or a role is named by its id")
+    need(not entry.get("opens_all") or len(uses) > 1, "only a skill with several services uses all of them")
+    need(set(entry.get("needs", [])) <= set(uses), "it can only need what it names")
     words = "\n".join([entry["title"], entry["description"], entry.get("text", ""), *(f["text"] for f in entry.get("files", []))])
     found = SUSPICIOUS.search(words)
     need(not found, f"“{found and found[0]}” does not belong into a skill")
@@ -147,24 +151,50 @@ def collect(root):
 
 def discover(root, entries):
     """The first page. Everything it names has to be there, and no numbers or ratings."""
-    kinds, sites = {e["id"]: e["kind"] for e in entries}, {s for e in entries for s in e.get("sites", [])}
+    kinds = {e["id"]: e["kind"] for e in entries}
     page = json.loads((root / "discover.json").read_text()) if (root / "discover.json").exists() else {}
-    need(set(page) <= {"start", "apps", "lists", "themes"}, "it has only start, apps, lists and themes")
+    need(set(page) <= {"start", "services", "roles", "packages", "lists", "themes"}, "it holds something unknown")
     names = page.get("themes", [])
     need(len(names) <= 6 and len(set(names)) == len(names) and all(ID.fullmatch(i) for i in names), "themes are up to six names of ready themes")
     need(len(page.get("start", [])) in (0, 3) and all(kinds.get(i) == "skill" for i in page.get("start", [])), "start has three skills")
-    for app in page.get("apps", []):
-        need(set(app) <= {"id", "title", "site", "connector"} and ID.fullmatch(app["id"]) and 0 < len(app["title"]) <= 40, "an app has id, title, site and connector")
-        clean(app["title"], "The title")
-        need("site" not in app or app["site"] in sites, f"no skill is for {app.get('site')}")
-        need("connector" not in app or kinds.get(app["connector"]) == "connector", f"{app.get('connector')} is no connector")
-        need("site" in app or "connector" in app, f"there is nothing for {app['title']}")
+    services, roles = {}, {}
+    for one in page.get("services", []):
+        need(set(one) <= {"id", "title", "sites", "start", "connector"} and ID.fullmatch(one["id"]) and one["id"] not in services, f"{one.get('id')} is no service, or is there twice")
+        named(one["title"], 40)
+        need("connector" not in one or kinds.get(one["connector"]) == "connector", f"{one.get('connector')} is no connector")
+        need(one.get("sites") or "connector" in one, f"there is no way to {one['title']}")
+        need(all(SITE.fullmatch(s) for s in one.get("sites", [])), f"{one['title']} has something that is no site")
+        need("start" not in one or any(one["start"].startswith(f"https://{s}/") for s in one["sites"]), f"{one['title']} begins somewhere else")
+        services[one["id"]] = one
+    for one in page.get("roles", []):
+        need(set(one) == {"id", "title", "question", "services"} and ID.fullmatch(one["id"]) and one["id"] not in roles, f"{one.get('id')} is no role, or is there twice")
+        named(one["title"], 40)
+        named(one["question"], 60)
+        need(one["services"] and all(s in services for s in one["services"]), f"{one['title']} names a service that is not there")
+        roles[one["id"]] = one
+    ids = set()
+    for one in page.get("packages", []):
+        need(set(one) <= {"id", "title", "line", "is_work", "services", "roles", "skills"} and ID.fullmatch(one["id"]) and one["id"] not in ids, f"{one.get('id')} is no package, or is there twice")
+        named(one["title"], 40)
+        named(one["line"], 90)
+        need(all(s in services for s in one.get("services", [])) and all(r in roles for r in one.get("roles", [])), f"{one['title']} names a service or a role that is not there")
+        need(one["skills"] and all(kinds.get(s) == "skill" for s in one["skills"]), f"{one['title']} names a skill that is not there")
+        ids.add(one["id"])
+    connectors = {s.get("connector") for s in services.values()}
+    for entry in entries:
+        need(all(r in roles for r in entry.get("roles", [])), f"{entry['id']} needs a role that is not there")
+        need(all(c in connectors for c in entry.get("connectors", [])), f"{entry['id']} uses a connector that belongs to no service")
     for part in page.get("lists", []):
         need(set(part) <= {"title", "note", "items"} and 0 < len(part["title"]) <= 40 and len(part.get("note", "")) <= 140, "a list has title, note and items")
         clean(part["title"] + part.get("note", ""), "A list")
         need(2 <= len(part["items"]) <= 8 and len(set(part["items"])) == len(part["items"]), f"{part['title']} has two to eight entries")
         need(len({kinds.get(i) for i in part["items"]} - {None}) == 1 and all(i in kinds for i in part["items"]), f"{part['title']} names something that is not there, or mixes kinds")
     return page
+
+
+def named(text, most):
+    need(0 < len(text) <= most and "\n" not in text, f"“{text[:40]}” is empty or longer than {most} characters")
+    clean(text, "A name")
 
 
 def words(entry):

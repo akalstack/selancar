@@ -5,11 +5,11 @@ license: GPL-3.0
 metadata:
   author: Selancar
   selancar-title: Plan my day
-  selancar-sites: "calendar.google.com"
-  selancar-start: "https://calendar.google.com/calendar/r/day"
+  selancar-sites: "calendar.google.com, outlook.live.com, outlook.office.com"
+  selancar-start: "https://calendar.google.com/calendar/r/day, https://outlook.live.com/calendar/0/view/day, https://outlook.office.com/calendar/view/day"
   selancar-words: "none"
   selancar-category: Work
-  selancar-version: "2"
+  selancar-version: "3"
   selancar-starter: "yes"
   selancar-example: "What does my day look like?"
 ---

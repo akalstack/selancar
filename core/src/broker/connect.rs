@@ -7,8 +7,13 @@ use crate::gate::ToolNeed;
 use crate::say::{count, say};
 
 impl ChatState {
-    /// The connectors the person chose for this chat, as they are now.
+    /// The connectors the person chose for this chat, as they are now. While a skill of the person runs, only its own.
     pub fn connectors(&self) -> Vec<Connector> {
+        let only = lock(&self.gate).fence.as_ref().and_then(|f| f.connectors.clone());
+        self.chosen_connectors().into_iter().filter(|c| only.as_ref().is_none_or(|ids| ids.contains(&c.id))).collect()
+    }
+
+    fn chosen_connectors(&self) -> Vec<Connector> {
         let settings = lock(&self.shared.settings);
         if !self.shared.common.settings().connectors_on {
             return vec![];
@@ -19,7 +24,12 @@ impl ChatState {
 
     fn connector(&self, name: &str) -> Result<Connector, Reply> {
         let mine = self.connectors();
-        let found = mine.iter().find(|c| c.name.eq_ignore_ascii_case(name.trim())).cloned();
+        let is_named = |c: &&Connector| c.name.eq_ignore_ascii_case(name.trim());
+        let found = mine.iter().find(is_named).cloned();
+        if found.is_none() && self.chosen_connectors().iter().any(|c| is_named(&c)) {
+            // The chat has it, and the skill does not.
+            return Err(Reply::error(lock(&self.gate).fence.as_ref().map(|f| f.words()).unwrap_or_default()));
+        }
         found.ok_or_else(|| {
             let names: Vec<_> = mine.iter().map(|c| c.name.as_str()).collect();
             Reply::mistake(match names.is_empty() {
@@ -33,9 +43,6 @@ impl ChatState {
     fn never(&self, needs: Vec<Need>) -> Option<Reply> {
         let gate = lock(&self.gate);
         let mut check = Check { level: Level::Act, needs };
-        if let Some(fence) = gate.fence.as_ref().filter(|f| !f.connectors) {
-            check.needs.push(Need::Never(fence.words()));
-        }
         check.needs.retain(|n| matches!(n, Need::Never(_)));
         match gate.check(&check, &self.shared.rules(), &[], now()) {
             Verdict::Deny(why) => Some(Reply::error(why)),
@@ -116,7 +123,9 @@ impl ChatState {
                 }
                 details.extend(show(&arguments));
                 if needs.iter().any(|n| matches!(n, Need::Leave(_))) && !matches!(gate::main_need(&needs), Some(Need::Leave(_))) {
-                    details.push(say!("This task has read private things from elsewhere, and this goes to {connector}.", connector = connector.name));
+                    // The person sees both ends, such as from a chat into a ticket.
+                    let from = lock(&self.gate).private_places(&place).join(", ");
+                    details.push(say!("This task has read private things in {from}, and this goes to {connector}.", from = from, connector = connector.name));
                 }
                 if !self.ask_card(Card { title, details, connector: Some(connector.id.clone()), ..Default::default() }, &needs, choices).await {
                     refused(&mut step);
