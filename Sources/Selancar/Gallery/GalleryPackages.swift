@@ -309,6 +309,9 @@ private struct PackageTool<Mark: View>: View {
     let layout: GalleryLayout
     @ViewBuilder let mark: Mark
     @State private var key = ""
+    /// Nobody chose yet, and nothing on this Mac tells.
+    private static var open: String { "?" }
+    private var isNone: Bool { role.flatMap { shell.space.packages.shelf.roles[$0.id] } == "" }
 
     var body: some View {
         let id = shell.ai.isOn(.connectors) ? service?.connector : nil, connector = id.flatMap(shell.connector(ofGallery:))
@@ -364,7 +367,9 @@ private struct PackageTool<Mark: View>: View {
     }
 
     private func words(_ id: String?, _ connector: Connector?, _ waits: Bool) -> String {
-        guard let service else { return "The skills go on without it, and say so" }
+        guard let service else {
+            return isNone ? "The skills go on without it, and say so" : "Choose one, or a skill asks when it needs it"
+        }
         guard let id else { return "\(service.name) works on its page" }
         if shell.readyConnectors[id] != nil {
             return "\(service.name) is connected. AI looks things up by itself, and asks before it changes anything"
@@ -382,11 +387,12 @@ private struct PackageTool<Mark: View>: View {
         ChoiceMenu(
             role.title,
             selection: Binding(
-                get: { service?.id ?? "" },
-                set: { id in shell.choose(id.isEmpty ? nil : shell.skills?.book[service: id], for: role.id, in: package) })
+                get: { service?.id ?? (isNone ? "" : Self.open) },
+                set: { id in guard id != Self.open else { return }; shell.choose(id.isEmpty ? nil : shell.skills?.book[service: id], for: role.id, in: package) })
         ) {
             ForEach(role.services.compactMap { shell.skills?.book[service: $0] }) { Text($0.name).tag($0.id) }
             Text("None").tag("")
+            if service == nil, !isNone { Text("Not chosen yet").tag(Self.open) }
         }
         .help("Counts for every package and skill in this profile")
     }

@@ -203,6 +203,18 @@ extension AppTests {
             await shell.profile.end()
         }
 
+        @Test func `a tool nobody chose is asked for when a skill needs it`() async throws {
+            _ = try await begin()
+            let work = try #require(shell.package("office"))
+            await shell.setUp(work, wanted: Set(work.skills.map(PackagePart.skill)))
+            #expect(shell.space.packages.shelf.roles.isEmpty)
+            let skill = try #require(shell.usableSkills.first { $0.name == "my-morning" })
+            shell.input?.follow(skill)
+            guard case .asks(let need)? = shell.place(of: skill) else { throw Missing() }
+            #expect(need.id == "calendar")
+            await shell.profile.end()
+        }
+
         // MARK: Pictures from outside
 
         @Test func `what a connector sends is drawn once, small, or not at all`() throws {

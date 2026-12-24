@@ -142,8 +142,8 @@ extension ShellModel {
         guard let skills else { return }
         let parts = parts(of: package), here = Set(parts.filter(isHere))
         for role in package.roles where space.packages.shelf.roles[role] == nil {
-            // What stood there when the person said yes counts from now on.
-            space.packages.choose(guess[role], for: role)
+            // What stood there when the person said yes counts from now on. Without any, the first skill asks.
+            if let service = guess[role] { space.packages.choose(service, for: role) }
         }
         space.packages.change { $0.setUp(package.id, wanted: wanted, all: Set(parts), here: here) }
         for case .skill(let id) in parts where wanted.contains(.skill(id)) && !here.contains(.skill(id)) {

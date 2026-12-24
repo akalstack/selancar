@@ -161,6 +161,16 @@ enum Rehearsal {
         case "readSkill": shell.skills?.open(URL(filePath: value))
         // "gallery:connectors", "gallery:item/github"
         case "gallery": shell.openGallery(GalleryAddress(URL(string: "selancar:gallery/\(value)")) ?? .part(.discover))
+        // Sets it up without its sign-ins, and says how it is: "package:office"
+        case "package":
+            guard let package = shell.package(value) else { return print("no such package") }
+            await shell.setUp(package, wanted: Set(package.skills.map(PackagePart.skill)))
+            print("  package", shell.state(of: package), shell.services(of: package).map(\.name))
+        // Answers what a skill asks about its services: "place:gmail", or "none"
+        case "place":
+            guard let question = shell.input?.placeQuestion else { return print("  nothing is asked") }
+            print("  asks", question.need?.question ?? "", question.services.map(\.name))
+            if value == "none" { shell.answerNone() } else { shell.answerPlace(question.services.first { $0.id == value }) }
         case "action": shell.read(action: URL(filePath: value))
         case "list":
             let kinds: [String: PickerModel.Kind] = [
