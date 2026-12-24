@@ -293,6 +293,8 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 
 - Switching layouts keeps every tab, group and pin, and takes effect at once: tabs glide from the sidebar to the top and back.
 - The handle between two parts is the same everywhere (sidebar, AI panel, pages side by side or above each other), and stands exactly in the middle of the gap that can be seen, in both directions.
+  - **It does not show when the pointer only passes** (the owner, 2026-12-24). It fades in after the pointer has stayed on the gap for 0.3 seconds, or at once when the mouse is pressed there. Leaving earlier shows nothing.
+  - The pointer turns into the resize arrows right away, and dragging works from the first moment, without waiting for the bar.
 **Tabs on top**, designed again on 2026-12-23 with Safari as a reference, not as a copy
 
 - **Order:** the row with the window buttons, back, forward, the address bar and the AI button is on top. The tabs are below it, right above the page. So the toolbar is in the same place as with tabs in the sidebar, and changing the layout moves only the tabs.
