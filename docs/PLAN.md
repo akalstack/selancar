@@ -184,7 +184,7 @@ Decided on 2026-12-23. Everyday help that works without AI and stays out of the 
 - **Always translate this language** and **Never for this site** can be chosen.
 
 **Floating video**
-- A video that plays with sound moves into a small floating window when its tab is left, and back into the page when the tab is opened again. With Chromium it uses Chromium's own automatic picture in picture.
+- A video that plays with sound moves into a small floating window when its tab is left, and back into the page when the tab is opened again. The window is Chromium's own, with Chromium's buttons. Selancar decides when it opens, because Chromium's automatic way asks the page first and most pages never answer.
 - Never for silent videos, ads next to a text or tabs AI opened. One switch turns it off, and closing the floating video keeps it closed for that tab.
 
 ### Media controls
@@ -197,7 +197,7 @@ Decided on 2026-12-23. Music, a video or a call in another tab can be controlled
 - **Several at once:** each gets its own line, the newest at the bottom. More than three scroll.
 - **Tabs on top or a hidden sidebar:** a small button with moving sound bars appears beside the AI button. It opens the same player below it.
 - **On the tab:** small sound bars show that it plays. Pointing at them shows a speaker, and a click mutes the tab.
-- **Floating video** has the same buttons and look, and its picture is then not shown a second time in the player.
+- **Floating video** can do the same, and its picture is then not shown a second time in the player. Its window keeps Chromium's look: another one would need a patch for a window that Chromium often changes.
 - **The Mac's own controls:** the media keys, headphones and Control Center control the same thing.
 - **Private windows** show it only in their own window, and keep the name out of the Mac's own controls. Tabs AI opened are muted and never appear in it.
 - **Look:** the position is one slim plain bar in the text color, without a knob or a wave. It grows a little when the pointer is on it. A soft glow takes its color from the cover, kept weak enough that text stays easy to read. Everything else follows the sidebar.
@@ -1251,7 +1251,7 @@ This is the main thing that should make Selancar feel special.
 | Peek | The panel grows from the link, and shrinks back to it when closed. **Open as Tab** lets it grow into the page while its tab appears in the list |
 | Small window to tab | It glides into the main window, and the new tab lights up briefly |
 | Translate a page | The words in view fade to the new language in place. Nothing scrolls or jumps |
-| Floating video | The video glides from its place in the page to the corner, and back into its place |
+| Floating video | The video glides from the page to the corner. On the way back the window closes at once, because it is Chromium's |
 | Media player | It rises from the bottom of the sidebar and folds away again. It opens upward from its small line. The position bar grows under the pointer without moving anything around it |
 | Draft preview | The card grows from the chat's line, and folds into "Sent" when it is done |
 | Result card | It fades in at its full size, and values change in place |

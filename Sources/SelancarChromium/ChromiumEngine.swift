@@ -608,6 +608,13 @@ private final class Session {
         client.page_icon_changed = { context, id, url, icon in
             Session.page(context, id) { $0.iconChanged(icon?.pointee.image, url: url.map { String(cString: $0) }) }
         }
+        client.page_media_changed = { context, id, state in
+            guard let state = state?.pointee else { return }
+            Session.page(context, id) { $0.mediaChanged(state) }
+        }
+        client.page_media_picture = { context, id, isVideo, picture in
+            Session.page(context, id) { $0.mediaPicture(picture?.pointee.image, isVideo: isVideo) }
+        }
         client.suggestions_shown = { context, id, field, items, count in
             let rows = (0..<Int(count)).compactMap { items?[$0] }.map {
                 PasswordSuggestions.Row(name: String(cString: $0.name), kind: $0.is_passkey ? .passkey : .password)

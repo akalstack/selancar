@@ -185,6 +185,7 @@ struct TabMenu: View {
         if isOne, let page = store.models[id]?.page {
             Button("Reload") { page.engine.reload() }
             Button("Copy Address") { shell.copyAddress(of: id) }
+            Button(store.isMuted(id) ? "Turn On Sound" : "Mute Tab") { store.setMuted(!store.isMuted(id), id) }
             Divider()
         }
         if hasPages {

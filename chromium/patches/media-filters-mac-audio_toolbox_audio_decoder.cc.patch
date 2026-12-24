@@ -1,0 +1,159 @@
+diff --git a/media/filters/mac/audio_toolbox_audio_decoder.cc b/media/filters/mac/audio_toolbox_audio_decoder.cc
+index 03c8cf1b0e..067bf9da4f 100644
+--- a/media/filters/mac/audio_toolbox_audio_decoder.cc
++++ b/media/filters/mac/audio_toolbox_audio_decoder.cc
+@@ -40,13 +40,62 @@ bool CanUseAudioToolbox(const AudioDecoderConfig& config) {
+     return true;
+   }
+ #endif
+-  // We use AudioToolbox for decoding xHE-AAC content and that's available on
+-  // macOS 10.15 or higher.
+-  return config.profile() == AudioCodecProfile::kXHE_AAC;
++  // Selancar: every AAC, not only xHE-AAC. FFmpeg is built without it.
++  return config.codec() == AudioCodec::kAAC;
++}
++
++// The length of the ADTS header in front of an AAC packet, 0 without one. A
++// packet without a header never begins with twelve set bits: that would be an
++// empty packet with something behind it.
++size_t AdtsHeaderSize(base::span<const uint8_t> data) {
++  if (data.size() <= 7 || data[0] != 0xff || (data[1] & 0xf6) != 0xf0) {
++    return 0;
++  }
++  const size_t length =
++      ((data[3] & 3u) << 11) | (data[4] << 3) | (data[5] >> 5);
++  const size_t header = (data[1] & 1) ? 7 : 9;
++  return length == data.size() && length > header ? header : 0;
++}
++
++// What the description of a stream says about AAC. HE-AAC is also used for a
++// low sample rate that does not announce it, because such streams often do not
++// say so. The Mac's decoder then plays plain AAC as well.
++bool DescribeAac(const AudioDecoderConfig& config,
++                 const std::vector<uint8_t>& magic_cookie,
++                 AudioStreamBasicDescription* format) {
++  AudioFormatListItem items[8] = {};
++  AudioFormatInfo info = {};
++  info.mASBD.mFormatID = kAudioFormatMPEG4AAC;
++  info.mMagicCookie = magic_cookie.data();
++  info.mMagicCookieSize = magic_cookie.size();
++  UInt32 size = sizeof(items);
++  if (!magic_cookie.empty() &&
++      AudioFormatGetProperty(kAudioFormatProperty_FormatList, sizeof(info),
++                             &info, &size, items) == noErr &&
++      size >= sizeof(items[0])) {
++    // The richest form comes first.
++    *format = items[0].mASBD;
++  } else {
++    format->mFormatID = kAudioFormatMPEG4AAC;
++    format->mSampleRate = config.samples_per_second();
++    format->mChannelsPerFrame = config.channels();
++    format->mFramesPerPacket = 1024;
++  }
++  if (format->mFormatID == kAudioFormatMPEG4AAC &&
++      format->mFramesPerPacket == 1024 && format->mChannelsPerFrame <= 2 &&
++      (format->mSampleRate <= 24000 ||
++       config.samples_per_second() == 2 * format->mSampleRate)) {
++    format->mFormatID = kAudioFormatMPEG4AAC_HE;
++    format->mSampleRate *= 2;
++    format->mFramesPerPacket = 2048;
++  }
++  return format->mSampleRate > 0 && format->mChannelsPerFrame > 0 &&
++         format->mFramesPerPacket > 0;
+ }
+ 
+ struct InputData {
+   raw_ptr<DecoderBuffer> buffer = nullptr;
++  size_t skip = 0;
+   AudioStreamPacketDescription packet = {};
+ };
+ 
+@@ -67,11 +116,13 @@ OSStatus ProvideInputCallback(AudioConverterRef decoder,
+ 
+   *num_packets = buffer_list->mNumberBuffers = 1;
+   buffer_list->mBuffers[0].mNumberChannels = 0;
+-  buffer_list->mBuffers[0].mDataByteSize = input_data->buffer->size();
++  buffer_list->mBuffers[0].mDataByteSize =
++      input_data->buffer->size() - input_data->skip;
+ 
+   // No const version of this API unfortunately, so we need const_cast().
+   buffer_list->mBuffers[0].mData =
+-      const_cast<uint8_t*>(base::span(*input_data->buffer).data());
++      const_cast<uint8_t*>(
++          base::span(*input_data->buffer).subspan(input_data->skip).data());
+ 
+   if (packets)
+     *packets = &input_data->packet;
+@@ -116,7 +167,7 @@ void AudioToolboxAudioDecoder::Initialize(const AudioDecoderConfig& config,
+                                           const WaitingCB& waiting_cb) {
+   if (!CanUseAudioToolbox(config)) {
+     DLOG(WARNING)
+-        << "Only xHE-AAC/AC3/E-AC3 decoding is supported by this decoder.";
++        << "Only AAC/AC3/E-AC3 decoding is supported by this decoder.";
+     std::move(init_cb).Run(DecoderStatus::Codes::kUnsupportedCodec);
+     return;
+   }
+@@ -171,7 +222,10 @@ void AudioToolboxAudioDecoder::Decode(scoped_refptr<DecoderBuffer> buffer,
+       return;
+     }
+     last_input_timestamp_ = buffer->timestamp();
+-    input_data.packet.mDataByteSize = buffer->size();
++    if (is_aac_) {
++      input_data.skip = AdtsHeaderSize(base::span(*buffer));
++    }
++    input_data.packet.mDataByteSize = buffer->size() - input_data.skip;
+   }
+ 
+   // Must be filled in each time in case AudioConverterFillComplexBuffer()
+@@ -261,19 +315,29 @@ void AudioToolboxAudioDecoder::Reset(base::OnceClosure reset_cb) {
+ }
+ 
+ bool AudioToolboxAudioDecoder::NeedsBitstreamConversion() const {
+-  // AAC shouldn't have an ADTS header for xHE-AAC since the AOT for xHE-AAC
+-  // doesn't fit within the ADTS header limitations.
++  // Selancar: packets may come with an ADTS header or without. Decode() takes
++  // it off, because the Mac's decoder wants none.
+   return false;
+ }
+ 
+ bool AudioToolboxAudioDecoder::CreateDecoder(const AudioDecoderConfig& config) {
+   AudioStreamBasicDescription input_format = {};
+   std::vector<uint8_t> magic_cookie;
++  is_aac_ = config.codec() == AudioCodec::kAAC;
+ 
+   switch (config.codec()) {
+     case AudioCodec::kAAC: {
++      if (config.profile() != AudioCodecProfile::kXHE_AAC) {
++        if (!config.extra_data().empty()) {
++          magic_cookie = mp4::ESDescriptor::CreateEsds(config.extra_data());
++        }
++        if (!DescribeAac(config, magic_cookie, &input_format)) {
++          MEDIA_LOG(ERROR, media_log_) << "The Mac does not know this AAC.";
++          return false;
++        }
++        break;
++      }
+       // Input is xHE-AAC / USAC.
+-      CHECK_EQ(config.profile(), AudioCodecProfile::kXHE_AAC);
+       input_format.mFormatID = kAudioFormatMPEGD_USAC;
+       magic_cookie = mp4::ESDescriptor::CreateEsds(config.extra_data());
+ 
+@@ -414,7 +478,7 @@ bool AudioToolboxAudioDecoder::CreateDecoder(const AudioDecoderConfig& config) {
+     return false;
+   }
+ 
+-  if (config.codec() == AudioCodec::kAAC) {
++  if (!magic_cookie.empty()) {
+     // Instill the magic!
+     result = AudioConverterSetProperty(
+         decoder_.get(), kAudioConverterDecompressionMagicCookie,
+@@ -424,7 +488,9 @@ bool AudioToolboxAudioDecoder::CreateDecoder(const AudioDecoderConfig& config) {
+           << "AudioConverterSetProperty() failed";
+       return false;
+     }
++  }
+ 
++  if (config.profile() == AudioCodecProfile::kXHE_AAC) {
+     // macOS doesn't provide a default target loudness. Use the value
+     // recommended by Fraunhofer. AC3/E-AC3 doesn't support set this,
+     // so limit this to xHE-AAC only.

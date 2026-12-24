@@ -21,7 +21,7 @@ extern "C" {
 #endif
 
 // Change it with every change to this file. The engine refuses an interface with another version.
-#define SELANCAR_BRIDGE_VERSION 10
+#define SELANCAR_BRIDGE_VERSION 11
 
 // The same number that extensions see as the tab's id. 0 is no page.
 typedef int32_t SelancarPageID;
@@ -185,6 +185,47 @@ typedef struct SelancarImage {
   size_t bytes_per_row;
 } SelancarImage;
 
+// What plays in a page, as the page's own media session tells it.
+typedef struct SelancarMediaState {
+  bool is_there;  // false: nothing any more, and the rest says nothing
+  bool is_playing;
+  bool has_video;
+  bool is_call;
+  bool is_floating;
+  bool microphone_is_on;
+  bool camera_is_on;
+  // What the page lets us do.
+  bool can_play;
+  bool can_go_back;
+  bool can_go_on;
+  bool can_seek;
+  bool can_seek_by;
+  bool can_float;
+  bool has_microphone;
+  bool has_camera;
+  bool can_hang_up;
+  const char* title;
+  const char* artist;
+  // In seconds, as it is now. Below 0 when there is none, as with something live.
+  double position;
+  double duration;
+  double rate;  // 0 while it stands still
+} SelancarMediaState;
+
+typedef enum SelancarMediaAction {
+  SELANCAR_MEDIA_PLAY = 0,
+  SELANCAR_MEDIA_PAUSE = 1,
+  SELANCAR_MEDIA_STOP = 2,
+  SELANCAR_MEDIA_PREVIOUS = 3,
+  SELANCAR_MEDIA_NEXT = 4,
+  SELANCAR_MEDIA_SEEK_BY = 5,  // seconds
+  SELANCAR_MEDIA_SEEK_TO = 6,  // seconds
+  SELANCAR_MEDIA_MICROPHONE = 7,
+  SELANCAR_MEDIA_CAMERA = 8,
+  SELANCAR_MEDIA_HANG_UP = 9,
+  SELANCAR_MEDIA_FLOAT = 10,  // 1 into a floating window, 0 back. 2 only when the video is what the page is about
+} SelancarMediaAction;
+
 typedef struct SelancarExtension {
   const char* id;
   const char* name;
@@ -241,6 +282,9 @@ typedef struct SelancarClient {
                             SelancarPageID page,
                             const char* url,
                             const SelancarImage* icon);
+  void (*page_media_changed)(void* context, SelancarPageID page, const SelancarMediaState* state);
+  // The cover, or NULL when there is none. With is_video it is the video itself, for page_media_watch.
+  void (*page_media_picture)(void* context, SelancarPageID page, bool is_video, const SelancarImage* picture);
 
   // Passwords. None of these comes for a page that is guarded or controlled.
   // A list belongs under `field`. Again for the same page: the list has changed.
@@ -387,6 +431,9 @@ typedef struct SelancarEngine {
   // Opens the print window of the system.
   void (*page_print)(SelancarPageID page);
   void (*page_mute)(SelancarPageID page, bool on);
+  void (*page_media)(SelancarPageID page, SelancarMediaAction action, double value);
+  // Sends pictures of the video of a page that is not shown, until it is turned off.
+  void (*page_media_watch)(SelancarPageID page, bool on);
   // Ends what the page shows over the whole screen.
   void (*fullscreen_end)(SelancarWindowID window);
   // For one that hangs: gives it more time, or ends its process, which then counts as a crash.

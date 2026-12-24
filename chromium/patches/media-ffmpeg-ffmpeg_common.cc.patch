@@ -1,0 +1,18 @@
+diff --git a/media/ffmpeg/ffmpeg_common.cc b/media/ffmpeg/ffmpeg_common.cc
+index e178a079ab..7cc8cd9cdf 100644
+--- a/media/ffmpeg/ffmpeg_common.cc
++++ b/media/ffmpeg/ffmpeg_common.cc
+@@ -424,6 +424,13 @@ bool AVCodecContextToAudioDecoderConfig(const AVCodecContext* codec_context,
+ #else
+       NOTREACHED();
+ #endif
++#if BUILDFLAG(IS_MAC)
++    // Selancar: without a decoder FFmpeg does not know the form of the samples.
++    // The Mac's decoder gives floats.
++    case AudioCodec::kAAC:
++      sample_format = kSampleFormatPlanarF32;
++      break;
++#endif
+ #if BUILDFLAG(ENABLE_PLATFORM_MPEG_H_AUDIO)
+     case AudioCodec::kMpegHAudio:
+       channel_layout = CHANNEL_LAYOUT_BITSTREAM;

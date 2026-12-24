@@ -925,8 +925,15 @@ private struct TabCell: View {
                     .fixedSize(horizontal: true, vertical: false)
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                     // A long one fades out at the end. The cross takes no room from it: then the words fade out before it.
-                    .mask { TitleFade(isOn: showsClose && isInSidebar, room: Self.edge(isPart: isPart) + closeSize - 8) }
+                    .mask {
+                        TitleFade(
+                            isOn: showsClose && isInSidebar && !showsSound, room: Self.edge(isPart: isPart) + closeSize - 8)
+                    }
                     .opacity(showsTitle ? 1 : 0)
+                if showsTitle, showsSound {
+                    // The mark itself lies above the row, because it takes clicks. The cross stands beside it.
+                    Color.clear.frame(width: RowButton.size + (showsClose && isInSidebar ? closeSize : 0), height: 1)
+                }
             }
             .padding(.leading, showsTitle ? Self.edge(isPart: isPart) : max(0, (size.width - 20) / 2))
             .padding(.trailing, showsTitle ? 8 : 0)
@@ -965,6 +972,11 @@ private struct TabCell: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isInSidebar ? .trailing : .leading)
                 .animation(.easeOut(duration: 0.1), value: showsClose)
+                if showsSound, !isPinned, tab.size.width > 72 {
+                    SoundMark(isMuted: isMuted, isPlaying: page?.hasSound == true) { shell.store.setMuted(!isMuted, model.id) }
+                        .padding(.trailing, 6 + (showsClose && isInSidebar ? closeSize : 0))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                }
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -972,6 +984,8 @@ private struct TabCell: View {
                 CountBadge(count: badge).offset(x: 7, y: -7)
             } else if isPinned, let unread = page?.unread {
                 UnreadBadge(unread: unread).padding(3)
+            } else if isPinned, showsSound {
+                SoundBars(isMoving: page?.hasSound == true && !isMuted).padding(3)
             }
         }
         // Between its page and its chat it has another name and icon.
@@ -998,6 +1012,7 @@ private struct TabCell: View {
         .accessibilityAction(named: isPinned ? "Unpin tab" : "Pin tab") {
             shell.store.setPinned(!isPinned, [model.id], from: .keyboard)
         }
+        .accessibilityAction(named: isMuted ? "Turn on sound" : "Mute tab") { shell.store.setMuted(!isMuted, model.id) }
         .accessibilityAction(named: isSelected ? "Remove from selection" : "Add to selection") {
             guard let row = shell.store.outline.row(of: model.id) else { return }
             shell.store.selection.toggle(row, in: shell.store.outline, active: shell.store.activeID)
@@ -1031,6 +1046,7 @@ private struct TabCell: View {
         if let use = page?.use { facts.append(use.label) }
         if isProtected { facts.append(PlaybackMark.title) }
         if let unread = page?.unread { facts.append(unread.spoken) }
+        if showsSound { facts.append(isMuted ? "Muted" : "Plays sound") }
         if isFaded { facts.append(sleeping) }
         return facts.joined(separator: ", ")
     }
@@ -1068,6 +1084,9 @@ private struct TabCell: View {
 
     private var showsClose: Bool { !isPinned && isHovering && !isDragging }
 
+    private var isMuted: Bool { shell.store.isMuted(model.id) }
+    /// Also silent when the person muted it, so there is a way back. AI's tabs are silent without a word.
+    private var showsSound: Bool { showsPage && (model.isMutedByHand == true || (page?.hasSound == true && !isMuted)) }
     private var page: PageModel? { model.page }
     private var chat: ChatModel? { shell.chats?.model(of: model.id) }
     private var showsPage: Bool { page != nil && model.place.view != .start }

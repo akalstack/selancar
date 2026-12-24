@@ -19,6 +19,9 @@ final class PageModel {
     private(set) var wantsProtection = false
     private(set) var needsProtection = false
     private(set) var isPlaying = false
+    /// The same for the mark on the tab, without the short silences between two words.
+    private(set) var hasSound = false
+    @ObservationIgnored private var silence: Task<Void, Never>?
     private(set) var url: URL?
     private(set) var title = ""
     private(set) var isLoading = false
@@ -64,6 +67,7 @@ final class PageModel {
         if wantsProtection != state.wantsProtection { wantsProtection = state.wantsProtection }
         if needsProtection != state.needsProtection { needsProtection = state.needsProtection }
         if isPlaying != state.isPlaying { isPlaying = state.isPlaying }
+        hear(state.isPlaying || (engine as? any PageMediaSource)?.media?.isPlaying == true)
         if favicon !== state.favicon { favicon = state.favicon }
         let unread = Unread(title: state.title, icon: state.faviconURL)
         if self.unread != unread { self.unread = unread }
@@ -80,6 +84,21 @@ final class PageModel {
 
     /// For pictures of a page that failed, without waiting for one to do so.
     func pretend(_ failure: PageState.Failure) { self.failure = failure }
+
+    private func hear(_ isHeard: Bool) {
+        if isHeard {
+            silence?.cancel()
+            silence = nil
+            if !hasSound { hasSound = true }
+        } else if hasSound, silence == nil {
+            silence = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(1.5))
+                guard !Task.isCancelled else { return }
+                self?.silence = nil
+                self?.hasSound = false
+            }
+        }
+    }
 
     /// One place a tab was at, with the history before it.
     struct Leaf {
@@ -242,6 +261,8 @@ final class BrowserStore {
     @ObservationIgnored var arrived: (TabID, PageModel, Bool) -> Void = { _, _, _ in }
     /// A page is there, for a Quick Link that waits for it.
     @ObservationIgnored var finished: (TabID, PageModel) -> Void = { _, _ in }
+    /// Something plays in this tab, stopped, or is something else now.
+    @ObservationIgnored var mediaChanged: (TabID) -> Void = { _ in }
     @ObservationIgnored var keepsBehind: (TabID) -> Bool = { _ in false }
     /// A site can belong to another profile.
     @ObservationIgnored var takesElsewhere: (TabID, URL) -> Bool = { _, _ in false }
@@ -1091,6 +1112,12 @@ extension BrowserStore: PageEngineDelegate {
 
     func page(_ page: any PageEngine, _ event: PasswordEvent) {
         if let id = id(of: page), let model = models[id]?.page { passwordEvent(model, event) }
+    }
+
+    func pageMediaDidChange(_ page: any PageEngine) {
+        guard let id = id(of: page) else { return }
+        models[id]?.page?.refresh()
+        mediaChanged(id)
     }
 
     func pageDidActivate(_ page: any PageEngine) {

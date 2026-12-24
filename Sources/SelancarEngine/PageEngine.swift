@@ -180,11 +180,14 @@ public protocol PageEngineDelegate: AnyObject {
     /// An extension moved or pinned this page. The index counts all tabs, pinned ones first.
     func page(_ page: any PageEngine, didMoveTo index: Int, isPinned: Bool)
     func page(_ page: any PageEngine, _ event: PasswordEvent)
+    /// What plays in it, or its cover, is another one now.
+    func pageMediaDidChange(_ page: any PageEngine)
 }
 
 extension PageEngineDelegate {
     /// A page without a tab has nobody to ask.
     public func page(_ page: any PageEngine, _ event: PasswordEvent) {}
+    public func pageMediaDidChange(_ page: any PageEngine) {}
 }
 
 /// A file on its way.

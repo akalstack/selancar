@@ -30,6 +30,7 @@
 #include "components/performance_manager/public/graph/page_node.h"
 #include "components/performance_manager/public/performance_manager.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
+#include "content/public/browser/media_session.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/common/result_codes.h"
@@ -89,7 +90,14 @@ Page::Page(SelancarPageID id, content::WebContents* contents)
   if (auto* zoom = zoom::ZoomController::FromWebContents(contents)) {
     zoom_.Observe(zoom);
   }
+  if (auto* session = content::MediaSession::GetIfExists(contents)) {
+    MediaSessionCreated(session);
+  }
   Changed();
+}
+
+void Page::MediaSessionCreated(content::MediaSession* session) {
+  media_ = std::make_unique<PageMedia>(id_, contents(), session);
 }
 
 Page::~Page() = default;

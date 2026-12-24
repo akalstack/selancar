@@ -93,6 +93,13 @@ public struct ShellLayout: Equatable, Sendable {
     /// The letters of the profiles stand at the bottom of the sidebar.
     public var hasProfileRow: Bool
     public static let profileRowHeight: CGFloat = 40
+    /// What the closed player takes at the bottom of the sidebar. The list of tabs ends above it.
+    public var playerHeight: CGFloat = 0
+    /// Something plays, and there is no sidebar to say it.
+    public var hasMediaButton = false
+    /// One line of the closed player.
+    public static let playerRow: CGFloat = 52
+    public static let playerWidth: CGFloat = 300
 
     public init(
         window: CGSize, tabs: TabLayout = .vertical, isSidebarOpen: Bool, isSidebarPeeking: Bool = false,
@@ -220,12 +227,34 @@ public struct ShellLayout: Equatable, Sendable {
             let top = Self.sidebarTop
             return CGRect(
                 x: sidebar.minX + Self.tabInset, y: top, width: sidebar.width - Self.tabInset * 2,
-                height: max(0, sidebar.maxY - top - (hasProfileRow ? Self.profileRowHeight : 0)))
+                height: max(
+                    0,
+                    sidebar.maxY - top - (hasProfileRow ? Self.profileRowHeight : 0)
+                        - (playerHeight > 0 ? playerHeight + playerEdge : 0)))
         case .horizontal:
             var bar = tabBar
             bar.size.width = min(contentWidth, bar.width)
             return bar
         }
+    }
+
+    /// The row of profiles has space of its own above it.
+    private var playerEdge: CGFloat { hasProfileRow ? 0 : Self.tabInset }
+
+    /// Where the player may be: at the bottom of the sidebar, and open upward over the tabs. It leaves together with it.
+    public var playerInSidebar: CGRect {
+        let top = Self.sidebarTop
+        return CGRect(
+            x: sidebar.minX + Self.tabInset, y: top, width: sidebar.width - Self.tabInset * 2,
+            height: max(0, sidebar.maxY - top - (hasProfileRow ? Self.profileRowHeight : 0) - playerEdge))
+    }
+
+    /// Or it hangs below its button, when there is no sidebar.
+    public var playerBelowButton: CGRect {
+        let width = min(Self.playerWidth, window.width - Self.margin * 2), top = mediaButton.maxY + Self.margin
+        return CGRect(
+            x: min(max(mediaButton.maxX - width, Self.margin), window.width - Self.margin - width), y: top, width: width,
+            height: max(0, window.height - top - Self.margin))
     }
 
     /// Below the tabs, as wide as the sidebar. The list of tabs ends above it.
@@ -326,10 +355,24 @@ public struct ShellLayout: Equatable, Sendable {
         return button
     }
 
+    private var endBesideAssistant: CGFloat {
+        if isPanelBeside || !hasAssistant { return edge - (tabs == .horizontal ? Self.groupEdge.width : 0) }
+        return assistantButton.minX - Corner.gap
+    }
+
+    /// Beside the AI button. It opens the player.
+    public var mediaButton: CGRect {
+        CGRect(x: endBesideAssistant - Self.button, y: buttonTop, width: Self.button, height: Self.button)
+    }
+
     /// The round field behind back, forward and the others.
     public var navigationGroup: CGRect { Self.group(navigation) }
     /// The one behind the buttons at the other end.
-    public var actionGroup: CGRect { Self.group(hasPanel || !hasAssistant ? .zero : assistantButton) }
+    public var actionGroup: CGRect {
+        let own = hasMediaButton ? mediaButton : .zero
+        if hasPanel || !hasAssistant { return Self.group(own) }
+        return Self.group(hasMediaButton ? own.union(assistantButton) : assistantButton)
+    }
     private static func group(_ buttons: CGRect) -> CGRect {
         buttons.width > 0 ? buttons.insetBy(dx: -groupEdge.width, dy: -groupEdge.height) : .zero
     }
@@ -339,6 +382,7 @@ public struct ShellLayout: Equatable, Sendable {
 
     /// Where the parts between the page and the buttons at the end stop.
     private var toolbarEnd: CGFloat {
+        if hasMediaButton { return mediaButton.minX - (tabs == .horizontal ? beside : 8) }
         // Under a panel that floats nothing moves.
         return isPanelBeside || !hasAssistant ? edge : assistantButton.minX - 8
     }

@@ -1,0 +1,38 @@
+diff --git a/media/filters/audio_file_reader.cc b/media/filters/audio_file_reader.cc
+index 629b7dc221..9bba94c163 100644
+--- a/media/filters/audio_file_reader.cc
++++ b/media/filters/audio_file_reader.cc
+@@ -89,6 +89,12 @@ bool AudioFileReader::OpenDecoder() {
+         nullptr, OpusAudioDecoder::ExecutionMode::kSynchronous);
+   }
+ 
++  if (!decoder_ && config.codec() == AudioCodec::kAAC &&
++      platform_decoder_factory_) {
++    decoder_ = platform_decoder_factory_.Run();
++    uses_platform_decoder_ = !!decoder_;
++  }
++
+   // By default, use the FFmpegAudioDecoder.
+   if (!decoder_) {
+     decoder_ = std::make_unique<FFmpegAudioDecoder>(
+@@ -322,6 +328,20 @@ void AudioFileReader::OnOutput(scoped_refptr<AudioBuffer> buffer) {
+     return;
+   }
+ 
++  // Selancar: HE-AAC often says only half its sample rate, and mono with
++  // parametric stereo becomes stereo. The first buffer has the truth.
++  if (uses_platform_decoder_ && !num_frames_emitted_ &&
++      !pending_output_buffer_ &&
++      (buffer->sample_rate() != config_->samples_per_second() ||
++       buffer->channel_count() != config_->channels())) {
++    config_->Initialize(
++        config_->codec(), buffer->sample_format(),
++        ChannelLayoutConfig(buffer->channel_layout(), buffer->channel_count()),
++        buffer->sample_rate(), config_->extra_data(),
++        EncryptionScheme::kUnencrypted, config_->seek_preroll(),
++        config_->codec_delay());
++  }
++
+   // Ensure that there are no unsupported midstream configuration changes.
+   // We allow channel layout changes as long as the channel count remains the
+   // same, to handle cases where FFmpeg refines the layout during decoding.

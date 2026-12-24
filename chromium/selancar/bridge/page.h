@@ -20,6 +20,7 @@
 #include "components/zoom/zoom_observer.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "selancar/bridge/guard.h"
+#include "selancar/bridge/media.h"
 #include "selancar/bridge/page_control.h"
 #include "selancar/bridge/page_tools.h"
 #include "selancar/public/selancar_bridge.h"
@@ -65,6 +66,8 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   void SetGuarded(bool on);
   Guard* guard() { return guard_.get(); }
   void SetControlled(bool on);
+  // Nothing before the page has played something.
+  PageMedia* media() { return media_.get(); }
   page_control::Control* control() { return control_.get(); }
   // Then nothing about passwords is shown in it.
   bool is_used_by_ai() const { return guard_ || control_; }
@@ -99,6 +102,7 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   void PrimaryMainFrameRenderProcessGone(base::TerminationStatus status) override;
   void OnBackgroundColorChanged() override;
   void OnAudioStateChanged(bool audible) override;
+  void MediaSessionCreated(content::MediaSession* session) override;
   void OnRendererResponsive(content::RenderProcessHost* process) override;
   void OnDidAddMessageToConsole(content::RenderFrameHost* frame,
                                 blink::mojom::ConsoleMessageLevel level,
@@ -130,6 +134,7 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   base::RepeatingClosure wait_;
   std::unique_ptr<Guard> guard_;
   std::unique_ptr<page_control::Control> control_;
+  std::unique_ptr<PageMedia> media_;
   PageFinder finder_;
   base::ScopedObservation<zoom::ZoomController, zoom::ZoomObserver> zoom_{this};
   base::ScopedObservation<favicon::FaviconDriver, favicon::FaviconDriverObserver> icons_{this};

@@ -106,6 +106,8 @@ final class LookSettings {
     /// Days until an unused tab goes to Earlier. 0 is never.
     private(set) var earlierDays: Int
     private(set) var suggestsGroups: Bool
+    /// A video goes on in a small window when its tab is left.
+    private(set) var floatsVideos: Bool
     /// Automatic Tidy.
     private(set) var tidiesItself: Bool
     private(set) var memorySaving: MemorySaving
@@ -148,6 +150,7 @@ final class LookSettings {
         earlierDays = store.object(forKey: "earlierDays") as? Int ?? 3
         tidiesItself = store.bool(forKey: "tidiesItself")
         suggestsGroups = store.object(forKey: "suggestsGroups") as? Bool ?? true
+        floatsVideos = store.object(forKey: "floatsVideos") as? Bool ?? true
         memorySaving = saved("memorySaving", .balanced)
         sendsWhenDone = store.bool(forKey: "sendsWhenDone")
         returnMakesNewLine = store.bool(forKey: "returnMakesNewLine")
@@ -252,6 +255,11 @@ final class LookSettings {
     func setTidiesItself(_ tidies: Bool) {
         tidiesItself = tidies
         Preferences.store.set(tidies, forKey: "tidiesItself")
+    }
+
+    func setFloatsVideos(_ floats: Bool) {
+        floatsVideos = floats
+        Preferences.store.set(floats, forKey: "floatsVideos")
     }
 
     func setSuggestsGroups(_ suggests: Bool) {

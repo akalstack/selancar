@@ -358,6 +358,11 @@ private struct TabSettings: View {
                 }
             }
             SwitchRow(
+                title: "Float videos when their tab is left",
+                detail: "A video that plays with sound goes on in a small window, and back into its page when you return",
+                isOn: look.floatsVideos
+            ) { look.setFloatsVideos($0) }
+            SwitchRow(
                 title: "Suggest groups", detail: "Offers to group tabs that came from one search or page",
                 isOn: look.suggestsGroups
             ) { look.setSuggestsGroups($0) }

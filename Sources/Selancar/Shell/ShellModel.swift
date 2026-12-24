@@ -68,6 +68,10 @@ protocol ShellStage: AnyObject {
     func letGo(drops: Bool) -> Bool
     /// Nothing keeps a hidden sidebar out any more, unless the pointer is on it.
     func settlePeek()
+    /// The player opens or closes below its button.
+    func showPlayer(_ isOpen: Bool)
+    func isInPlayer(_ event: NSEvent) -> Bool
+    func focusPlayer()
 }
 
 /// What is open in the window, and the commands that change it.
@@ -78,6 +82,8 @@ final class ShellModel {
     /// Find in the page in view.
     let find = FindModel()
     let sitePanel = SitePanelModel()
+    /// What plays in the other tabs of this window.
+    @ObservationIgnored private(set) lazy var media = MediaPlayer(shell: self)
     /// Of what the pointer rests on.
     let labels = HoverLabels()
     /// Sites that wait for a yes or a no, the first one first.
@@ -107,6 +113,7 @@ final class ShellModel {
 
     /// The sidebar has its own place beside the page.
     var isSidebarOpen: Bool { !sides.hidesSidebar }
+    var isSidebarInView: Bool { look.tabs == .vertical && (isSidebarOpen || isPeeking) }
 
     /// How wide the parts of this window are. Everything in it reads this and never the setting, which another window may
     /// just have changed: tabs of one width must not stand in a sidebar of another.
@@ -196,6 +203,7 @@ final class ShellModel {
         lastID = store.tabs.activeID
         store.viewChanged = { [unowned self] in
             tabCameIntoView()
+            media.viewChanged()
             pageMayHang()
             playbackMayTell()
         }
@@ -209,8 +217,11 @@ final class ShellModel {
             endQuestions(of: $0)
             endOffer(for: $0)
             space.quickLinks.closed($0)
+            media.forget($0)
         }
+        store.mediaChanged = { [unowned self] in media.changed($0) }
         store.didGiveAway = { [unowned self] in
+            media.forget($0)
             endQuestions(of: $0)
             endOffer(for: $0)
         }
@@ -250,6 +261,7 @@ final class ShellModel {
         store.splitChanged = { [unowned self] origin in
             // Without "self" it is the one given to init, and the store would hold itself for good.
             self.store.wakeActive()
+            media.viewChanged()
             stage?.arrange(motion.layerSpring(.makeRoom, from: origin))
         }
         extensions.didChange = { [unowned self] in stage?.arrange(nil) }
@@ -292,6 +304,7 @@ final class ShellModel {
         questions = []
         if !isBehind { profile.leave(self, keepsUnsent: keepsUnsent) }
         if ownsProfile { endingAI = Task { await profile.end() } }
+        media.shutDown()
         store.shutDown()
     }
 
@@ -335,6 +348,8 @@ final class ShellModel {
             extensionCount: extensions.places, hasSidePanel: extensions.panel != nil, hasProfileRow: hasProfileRow)
         layout.isCustomizing = customizer.isOpen && view == .start
         layout.hasCards = layout.isSidePanelOpen || splitInView(in: layout.page.size) != nil
+        layout.playerHeight = layout.isSidebarShown && !media.isPanelOpen ? media.closedHeight : 0
+        layout.hasMediaButton = !media.rows.isEmpty && !layout.isSidebarOpen
         return layout
     }
 
@@ -1034,6 +1049,7 @@ final class ShellModel {
         case .standardLook: !space.look.isFixed && !space.look.isOriginal
         case .skillFromChat: canMakeSkillOfChat
         case .showGallery: false
+        case .showPlayer: !media.rows.isEmpty
         case .explainSelection, .rewriteSelection: canUseSelection
         case .closeOtherTabs: !otherTabs.isEmpty
         case .nextTab, .previousTab: store.tabs.tabs.count > 1
@@ -1185,6 +1201,7 @@ final class ShellModel {
         case .newSkill: makeSkill()
         case .skillFromChat: makeSkillOfChat()
         case .showGallery: openGallery()
+        case .showPlayer: media.focus()
         }
     }
 

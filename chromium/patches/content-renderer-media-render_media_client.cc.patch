@@ -1,0 +1,23 @@
+diff --git a/content/renderer/media/render_media_client.cc b/content/renderer/media/render_media_client.cc
+index f53f8ef940..4da771592e 100644
+--- a/content/renderer/media/render_media_client.cc
++++ b/content/renderer/media/render_media_client.cc
+@@ -11,6 +11,7 @@
+ #include "base/time/default_tick_clock.h"
+ #include "content/public/common/content_client.h"
+ #include "content/public/renderer/content_renderer_client.h"
++#include "content/renderer/media/audio_decoder.h"
+ #include "content/renderer/render_thread_impl.h"
+ #include "media/base/audio_parameters.h"
+ #include "media/base/media_switches.h"
+@@ -116,6 +117,10 @@ RenderMediaClient::RenderMediaClient()
+ #endif  // BUILDFLAG(PLATFORM_HAS_OPTIONAL_HEVC_DECODE_SUPPORT)
+ 
+ #if BUILDFLAG(ENABLE_MOJO_AUDIO_DECODER)
++  mojo::PendingRemote<media::mojom::InterfaceFactory> audio_file_service;
++  RenderThreadImpl::current()->BindHostReceiver(
++      audio_file_service.InitWithNewPipeAndPassReceiver());
++  SetMediaServiceForAudioFiles(std::move(audio_file_service));
+   interface_factory_for_supported_profiles_->CreateAudioDecoder(
+       audio_decoder_for_supported_configs_.BindNewPipeAndPassReceiver());
+   audio_decoder_for_supported_configs_.set_disconnect_handler(

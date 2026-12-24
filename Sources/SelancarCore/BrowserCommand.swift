@@ -8,7 +8,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     case toggleSidebar, switchSidebarSide, widenSidebar, narrowSidebar, toggleTabLayout, toggleTabSize
     case newWindow, newPrivateWindow, closeWindow, toggleFullScreen
     case toggleBookmark, showBookmarks, showHistory, showDownloads
-    case find, findNext, findPrevious, zoomIn, zoomOut, actualSize, printPage, developerTools, pageSource
+    case find, findNext, findPrevious, showPlayer, zoomIn, zoomOut, actualSize, printPage, developerTools, pageSource
     case moveToNewWindow, sleepTab, sleepOtherTabs, pageProblems, showSite, clearSiteData, clearData, importData, checkUpdates
     case settings, customize, standardLook, setup
     case toggleAssistant, showTasks, toggleFullChat, newChat, stopAnswer, explainSelection, rewriteSelection
@@ -85,6 +85,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .showDownloads: ("Show Downloads", "arrow.down.circle", Shortcut("j", [.shift, .command]), "library files")
         case .find: ("Find in Page…", "doc.text.magnifyingglass", Shortcut("f"), "search text")
         case .findNext: ("Find Next", "chevron.down", Shortcut("g"), "search again")
+        case .showPlayer: ("Show Media Player", "play.circle", nil, "music video call song pause play sound what plays")
         case .findPrevious: ("Find Previous", "chevron.up", Shortcut("g", [.shift, .command]), "search again back")
         case .zoomIn: ("Zoom In", "plus.magnifyingglass", Shortcut("="), "larger bigger text size")
         case .zoomOut: ("Zoom Out", "minus.magnifyingglass", Shortcut("-"), "smaller text size")
@@ -185,7 +186,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .splitView, .separatePages, .movePageLeft, .movePageRight, .movePageUp, .movePageDown, .widenPage, .narrowPage,
             .equalPages:
             .split
-        case .openAddress, .back, .forward, .reload, .copyAddress, .makeQuickLink, .toggleBookmark, .find, .findNext,
+        case .openAddress, .back, .forward, .reload, .copyAddress, .makeQuickLink, .toggleBookmark, .showPlayer, .find, .findNext,
             .findPrevious, .zoomIn,
             .zoomOut,
             .actualSize, .printPage, .developerTools, .pageSource, .showSite, .clearSiteData, .pageProblems:

@@ -1,0 +1,186 @@
+diff --git a/content/renderer/media/audio_decoder.cc b/content/renderer/media/audio_decoder.cc
+index d7ca1c3111..e554deb942 100644
+--- a/content/renderer/media/audio_decoder.cc
++++ b/content/renderer/media/audio_decoder.cc
+@@ -9,18 +9,31 @@
+ #include <vector>
+ 
+ #include "base/containers/span_writer.h"
++#include "base/functional/bind.h"
++#include "base/functional/function_ref.h"
+ #include "base/logging.h"
+ #include "base/memory/ptr_util.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/strings/string_util.h"
+ #include "base/strings/to_string.h"
++#include "base/no_destructor.h"
++#include "base/synchronization/waitable_event.h"
++#include "base/task/sequenced_task_runner.h"
++#include "base/task/thread_pool.h"
+ #include "base/time/time.h"
+ #include "media/base/audio_bus.h"
++#include "media/base/audio_decoder.h"
++#include "media/base/audio_decoder_config.h"
+ #include "media/base/audio_timestamp_helper.h"
++#include "media/base/decoder_buffer.h"
+ #include "media/base/limits.h"
++#include "media/base/media_util.h"
+ #include "media/filters/audio_file_reader.h"
+ #include "media/filters/in_memory_url_protocol.h"
+ #include "media/media_buildflags.h"
++#include "media/mojo/clients/mojo_audio_decoder.h"
++#include "media/mojo/mojom/interface_factory.mojom.h"
++#include "mojo/public/cpp/bindings/shared_remote.h"
+ #include "third_party/blink/public/platform/web_audio_bus.h"
+ 
+ using media::AudioBus;
+@@ -31,6 +44,121 @@ using blink::WebAudioBus;
+ 
+ namespace content {
+ 
++namespace {
++
++mojo::SharedRemote<media::mojom::InterfaceFactory>& MediaService() {
++  static base::NoDestructor<mojo::SharedRemote<media::mojom::InterfaceFactory>>
++      service;
++  return *service;
++}
++
++// Selancar: decodes in the media service, which alone may use the Mac's AAC,
++// and lets the caller wait. Web Audio calls this on a thread of its own.
++class WaitingPlatformDecoder final : public media::AudioDecoder {
++ public:
++  explicit WaitingPlatformDecoder(
++      mojo::PendingRemote<media::mojom::AudioDecoder> remote)
++      : runner_(base::ThreadPool::CreateSequencedTaskRunner(
++            {base::TaskPriority::USER_VISIBLE})),
++        decoder_(new media::MojoAudioDecoder(runner_,
++                                             &media_log_,
++                                             std::move(remote)),
++                 base::OnTaskRunnerDeleter(runner_)) {}
++
++  ~WaitingPlatformDecoder() override {
++    // The decoder uses `media_log_`, so it has to be gone first.
++    decoder_.reset();
++    Wait([](media::MojoAudioDecoder*, base::OnceClosure done) {
++      std::move(done).Run();
++    });
++  }
++
++  media::AudioDecoderType GetDecoderType() const override {
++    return media::AudioDecoderType::kAudioToolbox;
++  }
++
++  void Initialize(const media::AudioDecoderConfig& config,
++                  media::CdmContext* cdm_context,
++                  InitCB init_cb,
++                  const OutputCB& output_cb,
++                  const media::WaitingCB& waiting_cb) override {
++    media::DecoderStatus result = media::DecoderStatus::Codes::kFailed;
++    Wait([&](media::MojoAudioDecoder* decoder, base::OnceClosure done) {
++      decoder->Initialize(config, nullptr, Keep(&result, std::move(done)),
++                          output_cb, waiting_cb);
++    });
++    std::move(init_cb).Run(result);
++  }
++
++  void Decode(scoped_refptr<media::DecoderBuffer> buffer,
++              DecodeCB decode_cb) override {
++    media::DecoderStatus result = media::DecoderStatus::Codes::kFailed;
++    Wait([&](media::MojoAudioDecoder* decoder, base::OnceClosure done) {
++      decoder->Decode(std::move(buffer), Keep(&result, std::move(done)));
++    });
++    std::move(decode_cb).Run(result);
++  }
++
++  void Reset(base::OnceClosure closure) override {
++    Wait([](media::MojoAudioDecoder* decoder, base::OnceClosure done) {
++      decoder->Reset(std::move(done));
++    });
++    std::move(closure).Run();
++  }
++
++ private:
++  static base::OnceCallback<void(media::DecoderStatus)> Keep(
++      media::DecoderStatus* result,
++      base::OnceClosure done) {
++    return base::BindOnce(
++        [](media::DecoderStatus* result, base::OnceClosure done,
++           media::DecoderStatus status) {
++          *result = std::move(status);
++          std::move(done).Run();
++        },
++        result, std::move(done));
++  }
++
++  // Runs `work` where the decoder lives, until it calls its closure.
++  void Wait(base::FunctionRef<void(media::MojoAudioDecoder*, base::OnceClosure)>
++                work) {
++    base::WaitableEvent event;
++    runner_->PostTask(
++        FROM_HERE,
++        base::BindOnce(
++            [](base::FunctionRef<void(media::MojoAudioDecoder*,
++                                      base::OnceClosure)> work,
++               media::MojoAudioDecoder* decoder, base::WaitableEvent* event) {
++              work(decoder, base::BindOnce(&base::WaitableEvent::Signal,
++                                           base::Unretained(event)));
++            },
++            work, base::Unretained(decoder_.get()), base::Unretained(&event)));
++    event.Wait();
++  }
++
++  media::NullMediaLog media_log_;
++  scoped_refptr<base::SequencedTaskRunner> runner_;
++  std::unique_ptr<media::MojoAudioDecoder, base::OnTaskRunnerDeleter> decoder_;
++};
++
++std::unique_ptr<media::AudioDecoder> MakePlatformDecoder() {
++  if (!MediaService()) {
++    return nullptr;
++  }
++  mojo::PendingRemote<media::mojom::AudioDecoder> remote;
++  MediaService()->CreateAudioDecoder(remote.InitWithNewPipeAndPassReceiver());
++  return std::make_unique<WaitingPlatformDecoder>(std::move(remote));
++}
++
++}  // namespace
++
++void SetMediaServiceForAudioFiles(
++    mojo::PendingRemote<media::mojom::InterfaceFactory> media_service) {
++  MediaService() = mojo::SharedRemote<media::mojom::InterfaceFactory>(
++      std::move(media_service),
++      base::ThreadPool::CreateSequencedTaskRunner({}));
++}
++
+ // Decode in-memory audio file data.
+ std::unique_ptr<blink::WebAudioBus> DecodeAudioFileData(
+     base::span<const char> data) {
+@@ -39,6 +167,8 @@ std::unique_ptr<blink::WebAudioBus> DecodeAudioFileData(
+ 
+   InMemoryUrlProtocol url_protocol(base::as_byte_span(data), false);
+   auto reader = std::make_unique<AudioFileReader>(&url_protocol);
++  reader->set_platform_decoder_factory(
++      base::BindRepeating(&MakePlatformDecoder));
+   bool open_success = reader->Open();
+   base::UmaHistogramBoolean("Media.ContentAudioDecoder.CreateReaderSuccess",
+                             open_success);
+@@ -46,6 +176,9 @@ std::unique_ptr<blink::WebAudioBus> DecodeAudioFileData(
+     return nullptr;
+   }
+ 
++  // Selancar: read first, because only the decoder knows the real sample rate.
++  std::vector<std::unique_ptr<AudioBus>> decoded_audio_packets;
++  const size_t number_of_frames = reader->Read(&decoded_audio_packets);
+   const size_t number_of_channels = reader->channels();
+   const double sample_rate = reader->sample_rate();
+ 
+@@ -58,8 +191,6 @@ std::unique_ptr<blink::WebAudioBus> DecodeAudioFileData(
+     return nullptr;
+   }
+ 
+-  std::vector<std::unique_ptr<AudioBus>> decoded_audio_packets;
+-  const size_t number_of_frames = reader->Read(&decoded_audio_packets);
+   if (number_of_frames == 0) {
+     return nullptr;
+   }

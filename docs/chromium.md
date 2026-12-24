@@ -62,6 +62,16 @@ Edit in `CHROMIUM_ROOT/src`, run `build.sh`, then `scripts/chromium/patch.sh --e
 
 Keep each patch as small as a hook. Our own logic belongs in `chromium/selancar`.
 
+## H.264, HEVC and AAC
+
+They are patented, so the build has no decoder or encoder of its own for them. The Mac's parts do it: VideoToolbox for pictures, also in calls and recordings, and AudioToolbox for sound.
+
+- FFmpeg is built as in plain Chromium, without them. It only takes files apart, which needs its parser for AAC (`chromium/patches/ffmpeg`).
+- OpenH264 is off (`media_use_openh264 = false`), also the one in WebRTC.
+- `decodeAudioData` runs inside the page's process, where the Mac's decoder is not reachable. It asks the process that has it.
+- What the Mac cannot decode does not play: H.264 with 10 bits or full color, which almost no site uses.
+- `scripts/chromium/codecs.sh arm64` checks the finished build, and the page `/media/codecs` of `Tools/demo/server.py` tries each of them.
+
 ## Move to a newer Chromium
 ```sh
 scripts/chromium/patch.sh --remove

@@ -20,6 +20,7 @@
 /ads        asks for an advertisement script, and writes in its title whether it came
 /cookie     keeps a cookie, and says in its title whether it was there
 /opener     a click opens a tab that closes itself
+/media/<kind>  song, plain, film, silent, aside, live, call or codecs, see media.py
 /links      new windows, background tabs and a script that closes its own tab
 """
 import os
@@ -27,6 +28,8 @@ import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import media
 
 COLORS = ["#0b7a75", "#c2492b", "#3d5a98", "#8a5a00", "#6b4d8f", "#2f7d3b", "#a23b63", "#4a5a5e"]
 NAMES = ["Tide tables", "Board shapes", "Reef map", "Wind forecast", "Travel notes", "Swell history", "Wax guide", "Beach log"]
@@ -268,6 +271,8 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         if path.startswith("/page/"):
             self.send(page(int(path[6:] or 0)))
+        elif path.startswith("/media/"):
+            media.answer(self, path[7:])
         elif path.startswith("/work/"):
             self.send(page(int(path[6:] or 0)) + WORK)
         elif path.startswith("/reloading/"):

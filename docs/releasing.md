@@ -42,7 +42,7 @@ scripts/release.sh
 
 ### Checklist
 
-- [ ] The app contains **no player of its own for H.264, AAC and HEVC**, see the plan
+- [ ] The app contains **no player of its own for H.264, AAC and HEVC**: `scripts/chromium/codecs.sh` passes for each built Chromium
 - [ ] The newest **Chromium security release** is in it (see below), once Selancar runs on Chromium
 - [ ] `make build`, `make test-all` and `make try-update` pass on the commit
 - [ ] CHANGELOG names the version and says what changed in plain words

@@ -17,7 +17,9 @@ chrome_pgo_phase = 0
 # the process of a closed page for another 23 seconds.
 disable_fieldtrial_testing_config = true
 
-# H.264 and AAC, which most video on the web needs. With them Chromium also turns on HEVC through the
-# Mac's own decoder. Before a public download they need licenses, see docs/DEFERRED.md, Stage 4X.
+# H.264, AAC and HEVC, which most video on the web needs. They come only from the Mac's own
+# VideoToolbox and AudioToolbox: FFmpeg is built without them and OpenH264 not at all.
+# scripts/chromium/codecs.sh checks that in the finished framework.
 proprietary_codecs = true
-ffmpeg_branding = "Chrome"
+ffmpeg_branding = "Chromium"
+media_use_openh264 = false

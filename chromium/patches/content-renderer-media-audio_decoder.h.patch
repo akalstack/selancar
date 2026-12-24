@@ -1,0 +1,22 @@
+diff --git a/content/renderer/media/audio_decoder.h b/content/renderer/media/audio_decoder.h
+index 4336e2ecd0..456f9d55b0 100644
+--- a/content/renderer/media/audio_decoder.h
++++ b/content/renderer/media/audio_decoder.h
+@@ -9,11 +9,17 @@
+ 
+ #include "base/containers/span.h"
+ #include "content/common/content_export.h"
++#include "media/mojo/mojom/interface_factory.mojom-forward.h"
++#include "mojo/public/cpp/bindings/pending_remote.h"
+ 
+ namespace blink { class WebAudioBus; }
+ 
+ namespace content {
+ 
++// Selancar: where decodeAudioData finds the Mac's decoder for AAC.
++void SetMediaServiceForAudioFiles(
++    mojo::PendingRemote<media::mojom::InterfaceFactory> media_service);
++
+ // Decodes encoded audio information passed in `data`. Returned a populated
+ // audio bus if decoding was successful, otherwise nullptr.
+ CONTENT_EXPORT

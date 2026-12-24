@@ -1,0 +1,37 @@
+diff --git a/media/filters/audio_file_reader.h b/media/filters/audio_file_reader.h
+index 99e6f506cf..7c5ae30ac6 100644
+--- a/media/filters/audio_file_reader.h
++++ b/media/filters/audio_file_reader.h
+@@ -9,6 +9,7 @@
+ #include <memory>
+ #include <vector>
+ 
++#include "base/functional/callback.h"
+ #include "base/memory/raw_ptr.h"
+ #include "media/base/media_export.h"
+ #include "media/base/media_util.h"
+@@ -93,6 +94,14 @@ class MEDIA_EXPORT AudioFileReader {
+     return codec_context_.get();
+   }
+ 
++ // Selancar: gives a decoder for what FFmpeg is built without, that is AAC on
++  // the Mac. It must do its work before each call returns.
++  using PlatformDecoderFactory =
++      base::RepeatingCallback<std::unique_ptr<AudioDecoder>()>;
++  void set_platform_decoder_factory(PlatformDecoderFactory factory) {
++    platform_decoder_factory_ = std::move(factory);
++  }
++
+  private:
+   bool OpenDemuxer();
+   bool OpenDecoder();
+@@ -116,6 +125,9 @@ class MEDIA_EXPORT AudioFileReader {
+   // Set once the demuxer is opened.
+   std::optional<int> stream_index_;
+ 
++  PlatformDecoderFactory platform_decoder_factory_;
++  bool uses_platform_decoder_ = false;
++
+   // Set once the decoder is opened.
+   std::optional<AudioDecoderConfig> config_;
+ 

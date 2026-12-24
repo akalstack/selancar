@@ -26,6 +26,11 @@ final class ChromiumPage: PageEngine {
     private var shownZoom = 1.0
     private(set) var ground: NSColor?
     private weak var gate: LinkGate?
+    // What plays, see ChromiumMedia.
+    var media: PageMedia?
+    var mediaCover: CGImage?
+    var watching: ((CGImage) -> Void)?
+
     var isMuted = false { didSet { if isMuted != oldValue { bridge.page_mute(id, isMuted) } } }
 
     init(engine: ChromiumEngine, size: CGSize) {

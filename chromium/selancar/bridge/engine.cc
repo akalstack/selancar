@@ -15,6 +15,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
+#include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/chrome_browser_main_extra_parts.h"
 #include "chrome/browser/devtools/devtools_window.h"
@@ -36,6 +37,8 @@
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/pref_names.h"
+#include "components/content_settings/core/common/content_settings.h"
+#include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/performance_manager/public/user_tuning/prefs.h"
 #include "components/prefs/pref_service.h"
 #include "components/sessions/content/session_tab_helper.h"
@@ -212,6 +215,22 @@ const SelancarEngine kTable = {
         },
     .page_mute = [](SelancarPageID id,
                     bool on) { WithPage(id, [&](Page& page) { page.contents()->SetAudioMuted(on); }); },
+    .page_media =
+        [](SelancarPageID id, SelancarMediaAction action, double value) {
+          WithPage(id, [&](Page& page) {
+            if (page.media()) {
+              page.media()->Do(action, value);
+            }
+          });
+        },
+    .page_media_watch =
+        [](SelancarPageID id, bool on) {
+          WithPage(id, [&](Page& page) {
+            if (page.media()) {
+              page.media()->Watch(on);
+            }
+          });
+        },
     .fullscreen_end =
         [](SelancarWindowID id) {
           if (SelancarWindow* window = Engine::Get().WindowFor(id)) {
@@ -663,6 +682,9 @@ void Engine::ProfileLoaded(SelancarProfileID id, Profile* profile) {
     KeepToItself(profile);
     // Chromium's preview is a page in a dialog of Chrome's own window. Also for a page that prints by itself.
     profile->GetPrefs()->SetBoolean(prefs::kPrintPreviewDisabled, true);
+    // The interface decides when a video floats, by its own switch. Two would answer each other.
+    HostContentSettingsMapFactory::GetForProfile(profile)->SetDefaultContentSetting(
+        ContentSettingsType::AUTO_PICTURE_IN_PICTURE, CONTENT_SETTING_BLOCK);
     // The interface may close its last page and go on. Without this Chromium would let go of the profile.
     found->second.keep_alive =
         std::make_unique<ScopedProfileKeepAlive>(profile, ProfileKeepAliveOrigin::kBackgroundMode);

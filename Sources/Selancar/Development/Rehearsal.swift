@@ -536,6 +536,32 @@ enum Rehearsal {
             }
         case "models":
             for row in shell.picker.models { print(row.id, row.source?.models.count ?? 0, row.kind) }
+        // What the player shows, or a button of one of its rows: "media:0 pause", "media:1 float", "media:0 open".
+        case "media":
+            let words = value.split(separator: " "), player = shell.media
+            if let row = words.first.flatMap({ Int($0) }), player.rows.indices.contains(row), let word = words.last {
+                let id = player.rows[row]
+                switch word {
+                case "open": player.show(id)
+                case "toggle": player.toggle(id)
+                case "next": player.send(.next, to: id)
+                case "previous": player.send(.previous, to: id)
+                case "jump": player.send(.seek(to: 12), to: id)
+                case "microphone": player.send(.microphone, to: id)
+                case "camera": player.send(.camera, to: id)
+                case "leave": player.send(.hangUp, to: id)
+                case "float": player.toggleFloating(id)
+                case "close": player.close(id)
+                case "go": player.go(to: id)
+                default: print("no button \(word)")
+                }
+            } else {
+                print("media", player.rows.count, "rows, height", player.height, player.open == nil ? "closed" : "open")
+                for item in player.rows.compactMap({ player.items[$0] }) { print("  row", item.facts) }
+                for window in NSApp.windows where window.isVisible && window.level == .floating {
+                    print("  floating", window.className, window.frame, window.title)
+                }
+            }
         case "print":
             print(
                 "view \(shell.view), tabs \(shell.store.tabs.tabs.count), panel \(shell.isAssistantOpen), list \(shell.isListOpen), focus",

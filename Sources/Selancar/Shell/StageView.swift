@@ -44,6 +44,8 @@ final class StageView: NSView, ShellStage {
     private let notice: HostView<AnyView>
     private let tools: HostView<AnyView>
     let profiles: HostView<AnyView>
+    let player: HostView<AnyView>
+    private let mediaButton: NSView
     private var lettersBefore = 0
     private lazy var holder = PageHolder(shell: shell, stage: self)
     private lazy var peek = PeekWatch(shell: shell, stage: self)
@@ -104,6 +106,8 @@ final class StageView: NSView, ShellStage {
         tabBar = TabBarView(shell: shell)
         navigationGround = host(BarGround(), on: onBar)
         actionGround = host(BarGround(), on: onBar)
+        player = host(MediaPlayerView(shell: shell), isCalm: true)
+        mediaButton = host(MediaButton(shell: shell), on: onBar)
         address = AddressBarView(shell: shell)
         addressHead = AddressHead(shell: shell)
         extensions = host(ExtensionButtons(shell: shell), isCalm: true, on: onBar)
@@ -129,6 +133,7 @@ final class StageView: NSView, ShellStage {
         for view in [
             backstage, frameGround, background, barPicture, barGlow, dragArea, sheet, sheetGround, tabBar, navigationGround,
             actionGround, navigation,
+            mediaButton,
             address,
             addressHead, extensions, pages, sidePanel,
             panelShadow,
@@ -137,13 +142,16 @@ final class StageView: NSView, ShellStage {
             sidebarGround, sidebar, profileGlow, figure,
             sidebarEdge,
             sidebarButton,
-            tabs, profiles,
+            tabs, profiles, player,
             notice, tools, sitePanel, picker, veil, bar, ghost,
             customizing, labelArea,
         ] {
             addSubview(view)
         }
         tools.clickArea = { [unowned self] in PageTools.frame(in: layout, shell: shell) }
+        player.isHidden = true
+        mediaButton.isHidden = true
+        player.clickArea = { [unowned self] in playerArea }
         notice.clickArea = { [unowned self] in NoticeArea.frame(in: layout, shell: shell) }
         shell.store.linkCatcher = holder
         peek.start()
@@ -425,6 +433,7 @@ final class StageView: NSView, ShellStage {
             view.move(to: frame, with: trades ? nil : spring)
             if trades, spring != nil, !view.isHidden { view.fadeIn(over: MotionToken.fade, after: 0.16) }
         }
+        arrangePlayer(from: old, with: trades ? nil : spring)
         // From the side to the top, or back. The page still makes room for them.
         if trades, spring != nil { tabs.fadeIn(over: MotionToken.fade, after: 0.16) }
         sidebarButton.move(to: Self.reach(layout.sidebarButton), with: spring)
@@ -506,6 +515,7 @@ final class StageView: NSView, ShellStage {
         [sidebar, sidebarGround, profileGlow].forEach { $0.isHidden = !layout.isSidebarShown }
         tabs.isHidden = layout.tabs == .vertical && !layout.isSidebarShown
         profiles.isHidden = !layout.hasProfileRow || !layout.isSidebarShown
+        player.isHidden = !layout.isSidebarShown && !shell.media.hangs
         start.isHidden = layout.view != .start
         backdrop.rest()
         sidePanel.rest(isOpen: layout.isSidePanelOpen)
@@ -549,6 +559,63 @@ final class StageView: NSView, ShellStage {
     /// The row of the list of tasks under a point.
     func task(at point: CGPoint) -> ChatID? { list?.task(at: point) }
     func aim(atTask id: ChatID?) { if let rows = list?.rows, rows.aimedAt != id { rows.aimedAt = id } }
+
+    // MARK: What plays
+
+    private func arrangePlayer(from old: ShellLayout, with spring: LayerSpring?) {
+        // The sidebar shows it now.
+        if layout.isSidebarOpen { shell.media.closePanel() }
+        let isNew = mediaButton.isHidden && layout.hasMediaButton
+        mediaButton.isHidden = !layout.hasMediaButton
+        mediaButton.move(to: Self.reach(layout.mediaButton), with: isNew ? nil : spring)
+        if isNew { mediaButton.fadeIn(over: MotionToken.fade) }
+        if shell.media.hangs {
+            player.move(to: layout.playerBelowButton, with: nil)
+        } else {
+            if layout.isSidebarShown || old.isSidebarShown { player.isHidden = false }
+            player.move(to: layout.playerInSidebar, with: spring)
+        }
+    }
+
+    func showPlayer(_ isOpen: Bool) {
+        layout = shell.layout(in: bounds.size)
+        if isOpen {
+            player.move(to: layout.playerBelowButton, with: nil)
+            player.isHidden = false
+            player.layoutSubtreeIfNeeded()
+            player.fadeIn(over: MotionToken.fade)
+        } else {
+            player.fade(to: 0, over: MotionToken.fade)
+            DispatchQueue.main.asyncAfter(deadline: .now() + MotionToken.fade) { [weak self] in
+                guard let self, !shell.media.isPanelOpen else { return }
+                shell.media.panelIsGone()
+                player.isHidden = true
+                player.fade(to: 1, over: nil)
+                arrange(nil)
+            }
+        }
+    }
+
+    /// Only the player itself. What is free above or below it is for the tabs and the page.
+    private var playerArea: CGRect {
+        guard !player.isHidden, !shell.media.rows.isEmpty else { return .zero }
+        let height = min(shell.media.height, player.frame.height)
+        var area = player.frame
+        if !shell.media.hangs { area.origin.y = area.maxY - height }
+        area.size.height = height
+        return area
+    }
+
+    func isInPlayer(_ event: NSEvent) -> Bool {
+        guard event.window === window else { return false }
+        let point = convert(event.locationInWindow, from: nil)
+        return playerArea.contains(point) || mediaButton.frame.contains(point)
+    }
+
+    func focusPlayer() { if !isAway { window?.makeFirstResponder(player) } }
+
+    /// Where the page is on the screen, for a video that leaves it.
+    var pageOnScreen: CGRect? { window?.convertToScreen(convert(layout.page, to: nil)) }
 
     // MARK: Pages
 
