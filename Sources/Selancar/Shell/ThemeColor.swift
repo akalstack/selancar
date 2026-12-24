@@ -61,7 +61,9 @@ nonisolated struct ThemeColor: ShapeStyle, View, Hashable, Sendable {
         case .any(let one): shade = one
         case .lifted(let role, let share): shade = palette[role][side].lifted(share, palette, side)
         // A theme with colors has all of it worked out already, and so that text can be read on it.
-        case .raised: shade = side.isDark && !palette.isColored ? palette[.panel][side].lifted(0.13, palette, side) : palette[.highlight][side]
+        case .raised:
+            shade =
+                side.isDark && !palette.isColored ? palette[.panel][side].lifted(0.13, palette, side) : palette[.highlight][side]
         case .glow(let tone):
             // On the dark side it is a deeper color, so it shows without making the ground lighter than text can bear.
             shade = side.isDark ? tone[side].blended(0.4, with: .black).opacity(0.4) : tone[side].opacity(0.17)

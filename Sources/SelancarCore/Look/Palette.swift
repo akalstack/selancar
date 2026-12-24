@@ -128,7 +128,8 @@ public struct Palette: Hashable, Sendable {
                 ("frame at an end", end), ("panel at an end", panel), ("page at an end", page),
                 ("address bar at an end", over(end, .bar)), ("address bar at an end, pointed at", over(end, .barHover)),
                 ("field on a panel at an end", over(panel, .field)), ("row pointed at, at an end", over(panel, .hover)),
-                ("field on a page at an end", over(page, .field)), ("pointed at on a page at an end", over(page, .hover)), ("selected row at an end", over(panel, .selected)),
+                ("field on a page at an end", over(page, .field)), ("pointed at on a page at an end", over(page, .hover)),
+                ("selected row at an end", over(panel, .selected)),
             ]
         }
         return ends + [
