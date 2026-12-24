@@ -945,7 +945,8 @@ Decided again on 2026-12-24, asked for by the owner: one good-looking place like
   - **An update** that adds a part or changes what one may do waits for a yes. Nothing is added by itself.
   - The first ones: GitHub, Notion, Atlassian (Jira and Confluence), Linear, Todoist, Slack, Google (Gmail and Calendar) and Outlook. One without a connector we have read is a package of skills only.
   - A package is only a list in the Gallery's file. It holds nothing that its parts do not have, and one skill can be in several.
-  - **Later:** packages for a kind of work, such as "Developer", and own ones to share.
+  - **Packages for a kind of work** (the owner, 2026-12-24: "add all your recommendation"): **Developer** (GitHub, Jira, Linear, Slack), **Office day** (mail, calendar, Slack, Notion) and **Study** (explain, quiz, check a claim, notes). **Set Up** first asks which of its apps the person uses, with nothing ticked but those that are set up already, and then goes through their sign-ins one after the other. Each can be skipped. Each brings one skill over several sites, such as "My morning", see "A skill opens its site".
+  - **Later:** own packages to share.
 - **A row:** icon, name, one line, one button. **Add** or **Connect** turns into **Use**. The kinds stand below their part in the list beside the page.
 - **One page for each item,** the same before and after adding it: a large icon, the button, who made it, where it works, who checked it, an example that can be tried, what AI may do by itself and what it asks first, and for a skill **What it tells AI** in full.
 - **Added:** first what needs the person, such as signing in again or an update with its changes, then the theme in use, connectors with their state, and skills with a switch for this profile.
