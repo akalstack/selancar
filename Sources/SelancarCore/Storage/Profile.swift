@@ -61,6 +61,14 @@ public struct ProfileList: Equatable, Sendable, Codable {
         if let index = all.firstIndex(where: { $0.id == profile.id }) { all[index] = profile }
     }
 
+    /// To the place of another one. Shortcuts follow the order.
+    public mutating func move(_ id: Profile.ID, to other: Profile.ID) {
+        guard let from = all.firstIndex(where: { $0.id == id }), let to = all.firstIndex(where: { $0.id == other }) else {
+            return
+        }
+        all.insert(all.remove(at: from), at: to)
+    }
+
     /// The last one stays.
     /// - Returns: False when nothing was removed.
     @discardableResult

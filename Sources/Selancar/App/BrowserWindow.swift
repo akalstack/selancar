@@ -83,6 +83,8 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate {
             shell.focusForView()
         }
         next.lastResponder = nil
+        // The page and the chat are there at once. Under the hand the list of tabs changes over softly, in its place.
+        if origin == .pointer { next.tabs.fadeIn(over: 0.12) }
         shell.announce("Profile \(shell.space.profile.displayName)")
     }
 

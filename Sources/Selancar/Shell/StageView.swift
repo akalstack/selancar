@@ -30,6 +30,8 @@ final class StageView: NSView, ShellStage {
     let ghost: GhostView
     private let notice: HostView<AnyView>
     private let tools: HostView<AnyView>
+    let profiles: HostView<AnyView>
+    private var lettersBefore = 0
     private lazy var holder = PageHolder(shell: shell, stage: self)
     private lazy var peek = PeekWatch(shell: shell, stage: self)
     let input: InputBarView
@@ -65,6 +67,7 @@ final class StageView: NSView, ShellStage {
         sidebar = host(SidebarSurface(shell: shell))
         sidebarEdge = SurfaceEdge(of: .sidebar, shell: shell)
         tabs = TabListView(shell: shell)
+        profiles = host(ProfileRowView(shell: shell), isCalm: true)
         ghost = GhostView(shell: shell)
         notice = host(NoticeArea(shell: shell))
         tools = host(PageTools(shell: shell))
@@ -99,7 +102,7 @@ final class StageView: NSView, ShellStage {
             sidebar,
             sidebarEdge,
             sidebarButton,
-            tabs,
+            tabs, profiles,
             notice, tools, sitePanel, picker, bar, ghost,
             labelArea,
         ] {
@@ -310,19 +313,26 @@ final class StageView: NSView, ShellStage {
         panelEdge?.isHidden = !layout.hasPanel
         panelEdge?.move(to: layout.panelEdge, with: spring)
         sidebar.isHidden = false
+        profiles.isHidden = !layout.hasProfileRow || !(layout.isSidebarShown || old.isSidebarShown)
         sidebarEdge.isHidden = !layout.isSidebarShown
         sidebarEdge.move(to: layout.sidebarEdge, with: spring)
         sidebar.move(to: layout.sidebar, with: spring)
         let trades = tabsBefore != shell.look.tabs
         tabsBefore = shell.look.tabs
         tabs.move(to: layout.tabArea(contentWidth: tabContentWidth), with: trades ? nil : spring)
+        profiles.move(to: layout.profileRow, with: trades ? nil : spring)
         // From the side to the top, or back. The address is still where the tabs go.
         if trades, spring != nil { tabs.fadeIn(over: MotionToken.fade, after: 0.16) }
         sidebarButton.move(to: Self.reach(layout.sidebarButton), with: spring)
         // Beside the window buttons it stays in view, also in front of a sidebar that slid out.
         sidebarButton.isHidden = !layout.hasSidebarButton
-        if fades, layout.isSidebarShown, !old.isSidebarShown { [sidebar, tabs].forEach { $0.fadeIn(over: MotionToken.fade) } }
-        navigation.move(to: Self.reach(layout.navigation), with: spring)
+        if fades, layout.isSidebarShown, !old.isSidebarShown {
+            [sidebar, tabs, profiles].forEach { $0.fadeIn(over: MotionToken.fade) }
+        }
+        // The letters of the profiles come or go before the buttons, which only go to their new place.
+        let step = (ShellLayout.button + Corner.gap) * CGFloat(lettersBefore - shell.letters)
+        lettersBefore = shell.letters
+        navigation.move(to: Self.reach(layout.navigation), with: spring, shift: CGPoint(x: step, y: 0))
         address.arrange(layout, with: spring)
         addressHead.arrange(layout, with: spring)
         // What these show follows the view. SwiftUI would draw all of them on every frame of the movement for that.
@@ -384,6 +394,7 @@ final class StageView: NSView, ShellStage {
     private func rest() {
         sidebar.isHidden = !layout.isSidebarShown
         tabs.isHidden = layout.tabs == .vertical && !layout.isSidebarShown
+        profiles.isHidden = !layout.hasProfileRow || !layout.isSidebarShown
         start.isHidden = layout.view != .start
         sidePanel.rest(isOpen: layout.isSidePanelOpen)
         chat?.isHidden = layout.view == .start || (layout.view == .page && (!layout.isAssistantOpen || layout.isListOpen))

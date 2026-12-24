@@ -79,6 +79,9 @@ public struct ShellLayout: Equatable, Sendable {
     public var extensionCount: Int
     /// An extension shows its own page beside the tab. It takes room from the page only.
     public var hasSidePanel: Bool
+    /// The letters of the profiles stand at the bottom of the sidebar.
+    public var hasProfileRow: Bool
+    public static let profileRowHeight: CGFloat = 40
 
     public init(
         window: CGSize, tabs: TabLayout = .vertical, isSidebarOpen: Bool, isSidebarPeeking: Bool = false,
@@ -86,7 +89,7 @@ public struct ShellLayout: Equatable, Sendable {
         toolbarButtons: Int = 3, hasSidebarButton: Bool = true, isAssistantOpen: Bool, isListOpen: Bool = false,
         assistantWidth: CGFloat = Self.assistantWidth, signWidth: CGFloat = Self.button, hasAssistant: Bool = true,
         view: TabPlace.View = .page, hasPage: Bool = true, isFullScreen: Bool = false,
-        extensionCount: Int = 0, hasSidePanel: Bool = false
+        extensionCount: Int = 0, hasSidePanel: Bool = false, hasProfileRow: Bool = false
     ) {
         self.window = window
         self.tabs = tabs
@@ -109,6 +112,7 @@ public struct ShellLayout: Equatable, Sendable {
         self.isFullScreen = isFullScreen
         self.extensionCount = extensionCount
         self.hasSidePanel = hasSidePanel
+        self.hasProfileRow = hasProfileRow && tabs == .vertical
     }
 
     /// How far the toolbar moves down to make room for tabs on top.
@@ -180,13 +184,19 @@ public struct ShellLayout: Equatable, Sendable {
             let top = Self.toolbarHeight
             return CGRect(
                 x: sidebar.minX + Self.tabInset, y: top, width: sidebar.width - Self.tabInset * 2,
-                height: max(0, sidebar.maxY - top))
+                height: max(0, sidebar.maxY - top - (hasProfileRow ? Self.profileRowHeight : 0)))
         case .horizontal:
             let height = HorizontalTabArrangement.height(tabSize)
             return CGRect(
                 x: afterWindowButtons, y: (Self.toolbarHeight - height) / 2, width: min(contentWidth, tabRowWidth), height: height
             )
         }
+    }
+
+    /// Below the tabs, as wide as the sidebar. The list of tabs ends above it.
+    public var profileRow: CGRect {
+        CGRect(
+            x: sidebar.minX, y: sidebar.maxY - Self.profileRowHeight, width: sidebar.width, height: Self.profileRowHeight)
     }
 
     /// All the room tabs on top may use.

@@ -10,7 +10,7 @@ struct NavigationButtons: View {
         let _ = WorkCount.built("NavigationButtons")
         // Each button brings half of the gap.
         HStack(spacing: 0) {
-            if SpaceBadge.isShown(shell) { SpaceBadge(shell: shell) }
+            ToolbarProfiles(shell: shell)
             ForEach(shell.toolbarButtons) { button in
                 switch button {
                 case .reload: reload
@@ -27,8 +27,10 @@ struct NavigationButtons: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .animation(motion.fade, value: shell.extraButtons)
+        // Not the letters before them: those would push all others aside. See `StageView.arrange`.
+        .animation(motion.fade, value: shell.extraButtons - shell.letters)
         .onChange(of: shell.extraButtons) { shell.makeRoomForButtons() }
+        .onChange(of: shell.hasProfileRow) { shell.stage?.arrange(nil) }
         .contextMenu {
             ForEach(ToolbarButton.allCases) { button in
                 Toggle(

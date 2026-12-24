@@ -288,7 +288,7 @@ final class ShellModel {
             assistantWidth: sides.panel,
             signWidth: sign.width, hasAssistant: ai.isOn(.chat), view: view, hasPage: tab?.page != nil,
             isFullScreen: isFullScreen,
-            extensionCount: extensions.places, hasSidePanel: extensions.panel != nil)
+            extensionCount: extensions.places, hasSidePanel: extensions.panel != nil, hasProfileRow: hasProfileRow)
     }
 
     /// The buttons before the address bar. The one for the sidebar has its own place.
@@ -296,8 +296,11 @@ final class ShellModel {
 
     /// The profile before them, and downloads and updates after them, when there is something to show.
     var extraButtons: Int {
-        [SpaceBadge.isShown(self), space.downloads.isUsed, windows?.updates.readyVersion != nil].count { $0 }
+        letters + [space.downloads.isUsed, windows?.updates.readyVersion != nil].count { $0 }
     }
+
+    /// How many places the profiles take there, or the sign of a private window.
+    var letters: Int { space.isPrivate ? 1 : toolbarProfiles.count }
 
     /// A download or an update shows its button at any time, also when nothing else moves.
     func makeRoomForButtons() { stage?.arrange(motion.layerSpring(.makeRoom)) }

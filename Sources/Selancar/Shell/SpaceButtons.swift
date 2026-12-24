@@ -1,13 +1,11 @@
 import SelancarCore
 import SwiftUI
 
-/// Whose window this is. Only there when it makes a difference: with several profiles, and in a private window.
+/// Whose window this is, in the toolbar: a private one, or one of so many profiles that their letters need a list.
 struct SpaceBadge: View {
     let shell: ShellModel
     @State private var isHovering = false
     @Environment(MotionSettings.self) private var motion
-
-    static func isShown(_ shell: ShellModel) -> Bool { shell.space.isPrivate || shell.windows?.hasSeveralProfiles == true }
 
     var body: some View {
         let _ = WorkCount.built("SpaceBadge")

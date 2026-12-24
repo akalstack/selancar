@@ -530,6 +530,11 @@ final class WindowCenter {
         return profile
     }
 
+    func moveProfile(_ id: Profile.ID, to other: Profile.ID) {
+        profiles.move(id, to: other)
+        profileFile.save(profiles)
+    }
+
     func update(_ profile: Profile) {
         profiles.update(profile)
         profileFile.save(profiles)

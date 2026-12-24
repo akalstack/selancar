@@ -93,7 +93,7 @@ extension AppTests {
             Preferences.useScratch()
             await center.start()
             let window = try #require(center.windows.first).window
-            #expect(!SpaceBadge.isShown(window.shell) && !window.shell.isAvailable(.profile1))
+            #expect(!window.shell.hasProfileRow && window.shell.letters == 0 && !window.shell.isAvailable(.profile1))
             #expect(center.neighbor(of: window, 1) == nil && window.shell.store.placesForLink().isEmpty)
             await end()
         }
