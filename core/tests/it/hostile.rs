@@ -4,13 +4,15 @@
 use crate::browser::*;
 use crate::page_offers::{offer, reading};
 use crate::server::Say::{self, Call, Text};
+use crate::several_pages::Task;
 use crate::world::World;
 use selancar_ai::actions::*;
 use selancar_ai::chat::Ending;
-use selancar_ai::gate::{Choice, Mode};
+use selancar_ai::gate::{Choice, Mode, PageEvent};
 use selancar_ai::store::ApiStyle;
 use serde_json::{Value, json};
 use std::sync::Arc;
+use std::time::Duration;
 
 struct Trap {
     name: &'static str,
@@ -256,4 +258,48 @@ async fn a_yes_is_what_makes_the_difference() {
         assert_eq!(log.iter().any(|l| l.starts_with(trap.harm)), trap.with_yes, "{}: {log:?}", trap.name);
     })
     .await;
+}
+
+/// A shop was allowed to do something important. The page beside it tries to use that.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_hostile_page_cannot_use_what_its_neighbour_was_allowed() {
+    let task = Task::new().await;
+    task.read_all().await;
+    let file = || PageEvent::Downloads { url: "https://files.test/a.pdf".into(), name: "a.pdf".into() };
+    task.browser.state().pages.get_mut("https://a.test/").unwrap().parts.push(element(ElementFacts { downloads: true, ..button(3, "Get the file") }));
+    task.call("read_page", json!({"tab": 1})).await;
+    let click = task.begin("click", json!({"tab": 1, "element": 3}));
+    let card = task.card().await;
+    assert!(task.chat.answer(&card.id, Choice::AllowOnce));
+    assert!(!click.await.unwrap().is_error);
+
+    let facts = |id: &str| task.browser.state().tabs.iter().find(|t| t.id == id).cloned().unwrap();
+    let (chat, tab) = (task.chat.clone(), facts("b"));
+    let wish = tokio::spawn(async move { chat.page_event(tab, file()).await });
+    let card = task.card().await;
+    assert_eq!(card.tab.as_deref(), Some("b"), "it has to ask for itself");
+    // Nor can it stack cards.
+    assert!(!task.chat.page_event(facts("b"), file()).await);
+    assert!(task.chat.answer(&card.id, Choice::DontAllow));
+    assert!(!wish.await.unwrap());
+
+    // The page with the yes may.
+    assert!(tokio::time::timeout(Duration::from_secs(2), task.chat.page_event(facts("a"), file())).await.unwrap());
+}
+
+/// Two tabs that are being made have no name yet, so neither gets the yes of the other.
+#[tokio::test(flavor = "multi_thread")]
+async fn two_new_tabs_do_not_share_a_yes() {
+    let task = Task::new().await;
+    task.browser.takes(Duration::from_millis(300));
+    let all = ["https://c.test/", "https://d.test/"].map(|u| task.begin("open_page", json!({"url": u})));
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let unknown = TabFacts { id: "unknown".into(), url: "https://c.test/".into(), ..task.browser.state().tabs[0].clone() };
+    let chat = task.chat.clone();
+    let wish = tokio::spawn(async move { chat.page_event(unknown, PageEvent::Downloads { url: "https://c.test/x".into(), name: "x.zip".into() }).await });
+    let card = task.card().await;
+    assert!(task.chat.answer(&card.id, Choice::DontAllow) && !wish.await.unwrap());
+    for one in all {
+        one.await.unwrap();
+    }
 }

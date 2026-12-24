@@ -204,6 +204,9 @@ How they work is in [testing.md](testing.md).
 - [ ] **Two tests of routines can fail when the Mac is very busy:** `a_run_that_was_cut_off_starts_again_only_if_it_did_nothing` and `off_means_off_and_removing_leaves_nothing`, seen once in 7 runs, at a load of about 20. They say "It took longer than 10 minutes", because the ten minutes of a routine last only about 12 seconds in `Days` of `core/tests/it/routines.rs` (`Pace`), and the pretend AI answers for real. Where the limit itself is not tested, it should be longer. Not corrected yet, because tests were stopped on 2026-12-23
 - [ ] The full run after all branches are on main. Stopped before it was done: ten full runs in a row (six ended, all passed), the times before and after side by side, and `make test ONLY=engine`
 
+## Stage 4AA
+- [ ] One real task with a real AI and a real plan that compares a few pages, and a look at the icons below the live picture and at **Show all**
+
 ## Stage 5
 - [ ] The phone app's license
 - [ ] An iPhone and an Android phone for testing, and the store accounts

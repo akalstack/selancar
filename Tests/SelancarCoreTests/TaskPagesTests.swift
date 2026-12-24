@@ -94,7 +94,22 @@ import Testing
 
     @Test func `four are shown together, and the ones that work are among them`() {
         let more = (0..<4).map { _ in TabID() }
-        let pages = TaskPages([page(a, .needsAnswer), page(b, .done), page(c, .reading)] + more.map { page($0, .done) })
-        #expect(pages.together.map(\.id) == [a, c, more[2], more[3]])
+        let pages = [page(a, .needsAnswer), page(b, .done), page(c, .reading)] + more.map { page($0, .done) }
+        #expect(pages.together(after: [], at: at(0)).pages.map(\.id) == [a, c, more[2], more[3]])
+    }
+
+    @Test func `a page beside the others gives way only after a rest`() {
+        let d = TabID(), e = TabID()
+        let shown = [a, b, c, d]
+        var pages = [page(a, .reading), page(b, .done, 10), page(c, .acting), page(d, .reading), page(e, .reading, 10)]
+        let early = pages.together(after: shown, at: at(11))
+        #expect(early.pages.map(\.id) == shown && early.wait == 2)
+        #expect(pages.together(after: shown, at: at(13)).pages.map(\.id) == [a, c, d, e])
+        // A question does not wait, also when all others work.
+        pages[1] = page(b, .reading)
+        pages[4] = page(e, .needsAnswer, 10)
+        #expect(pages.together(after: shown, at: at(10)).pages.map(\.id) == [a, b, c, e])
+        // One that was closed leaves its place.
+        #expect(pages.dropFirst().map { $0 }.together(after: shown, at: at(10)).pages.count == 4)
     }
 }

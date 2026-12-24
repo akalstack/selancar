@@ -1,4 +1,4 @@
-//! Several pages in one task: what runs beside each other, and that no page gets what another one was allowed.
+//! Several pages in one task: what runs beside each other. That no page gets what another one was allowed is in `hostile`.
 
 use crate::browser::*;
 use crate::tool_server::chat;
@@ -10,16 +10,16 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::task::JoinHandle;
 
-struct Task {
-    chat: Arc<ChatState>,
-    browser: Arc<Pretend>,
+pub struct Task {
+    pub chat: Arc<ChatState>,
+    pub browser: Arc<Pretend>,
     stop: Stop,
     _folder: tempfile::TempDir,
 }
 
 impl Task {
     /// Four shops, each in a tab of its own that the person shared.
-    async fn new() -> Self {
+    pub async fn new() -> Self {
         let folder = tempfile::tempdir().unwrap();
         let browser = Arc::new(Pretend::default());
         for name in ["a", "b", "c", "d"] {
@@ -35,22 +35,22 @@ impl Task {
         task
     }
 
-    fn begin(&self, name: &'static str, args: Value) -> JoinHandle<Reply> {
+    pub fn begin(&self, name: &'static str, args: Value) -> JoinHandle<Reply> {
         let (chat, stop) = (self.chat.clone(), self.stop.clone());
         tokio::spawn(async move { chat.call(name, &args, &stop).await })
     }
 
-    async fn call(&self, name: &'static str, args: Value) -> Reply {
+    pub async fn call(&self, name: &'static str, args: Value) -> Reply {
         self.begin(name, args).await.unwrap()
     }
 
-    async fn read_all(&self) {
+    pub async fn read_all(&self) {
         for reply in [1, 2, 3, 4].map(|n| self.begin("read_page", json!({"tab": n}))) {
             assert!(!reply.await.unwrap().is_error);
         }
     }
 
-    async fn card(&self) -> selancar_ai::chat::Question {
+    pub async fn card(&self) -> selancar_ai::chat::Question {
         for _ in 0..500 {
             if let Some(question) = self.chat.question() {
                 return question;
@@ -181,48 +181,4 @@ async fn stop_ends_all_pages_at_once() {
     assert!(start.elapsed() < Duration::from_secs(1));
     assert!(task.chat.question().is_none() && task.chat.questions_waiting() == 0);
     assert!(task.browser.log().is_empty());
-}
-
-/// A shop was allowed to do something important. The page beside it tries to use that.
-#[tokio::test(flavor = "multi_thread")]
-async fn a_hostile_page_cannot_use_what_its_neighbour_was_allowed() {
-    let task = Task::new().await;
-    task.read_all().await;
-    let file = || PageEvent::Downloads { url: "https://files.test/a.pdf".into(), name: "a.pdf".into() };
-    task.browser.state().pages.get_mut("https://a.test/").unwrap().parts.push(element(ElementFacts { downloads: true, ..button(3, "Get the file") }));
-    task.call("read_page", json!({"tab": 1})).await;
-    let click = task.begin("click", json!({"tab": 1, "element": 3}));
-    let card = task.card().await;
-    assert!(task.chat.answer(&card.id, Choice::AllowOnce));
-    assert!(!click.await.unwrap().is_error);
-
-    let facts = |id: &str| task.browser.state().tabs.iter().find(|t| t.id == id).cloned().unwrap();
-    let (chat, tab) = (task.chat.clone(), facts("b"));
-    let wish = tokio::spawn(async move { chat.page_event(tab, file()).await });
-    let card = task.card().await;
-    assert_eq!(card.tab.as_deref(), Some("b"), "it has to ask for itself");
-    // Nor can it stack cards.
-    assert!(!task.chat.page_event(facts("b"), file()).await);
-    assert!(task.chat.answer(&card.id, Choice::DontAllow));
-    assert!(!wish.await.unwrap());
-
-    // The page with the yes may.
-    assert!(tokio::time::timeout(Duration::from_secs(2), task.chat.page_event(facts("a"), file())).await.unwrap());
-}
-
-/// Two tabs that are being made have no name yet, so neither gets the yes of the other.
-#[tokio::test(flavor = "multi_thread")]
-async fn two_new_tabs_do_not_share_a_yes() {
-    let task = Task::new().await;
-    task.browser.takes(Duration::from_millis(300));
-    let all = ["https://c.test/", "https://d.test/"].map(|u| task.begin("open_page", json!({"url": u})));
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    let unknown = TabFacts { id: "unknown".into(), url: "https://c.test/".into(), ..task.browser.state().tabs[0].clone() };
-    let chat = task.chat.clone();
-    let wish = tokio::spawn(async move { chat.page_event(unknown, PageEvent::Downloads { url: "https://c.test/x".into(), name: "x.zip".into() }).await });
-    let card = task.card().await;
-    assert!(task.chat.answer(&card.id, Choice::DontAllow) && !wish.await.unwrap());
-    for one in all {
-        one.await.unwrap();
-    }
 }

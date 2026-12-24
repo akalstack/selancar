@@ -333,6 +333,47 @@ extension AppTests {
             await finish()
         }
 
+        @Test func `the pages of a task are icons, and beside each other they keep to the place of the page`() async throws {
+            window.setContentSize(CGSize(width: 1500, height: 900))
+            let mine = try await open("page/1")
+            try await ai.will(
+                .call("open_page", ["url": ai.pages.appending(path: "page/2").absoluteString]),
+                .call("open_page", ["url": ai.pages.appending(path: "page/3").absoluteString]), .endless)
+            shell.showPagePanel(from: .keyboard)
+            shell.input?.includesPage = true
+            shell.ask("Look around")
+            let chat = try #require(shell.chat), picture = try #require(stage.picture)
+            try await until("two pages") { chats.taskPages[chat.id]?.count == 2 && picture.isLive }
+            let icons = try #require(stage.pageIcons)
+            try await until("the icons") { !icons.isHidden && icons.frame.minY >= picture.frame.maxY }
+            // A click on an icon brings its page into the picture, and leaves the view alone.
+            let other = try #require(chats.taskPages[chat.id]?.map(\.id).first { $0 != picture.tab })
+            chats.keepPicture(on: other, of: chat.id)
+            try await until("the other page") { picture.tab == other }
+            #expect(store.activeID == mine)
+
+            shell.showAllPages(of: chat.id, from: .keyboard)
+            let grid = try #require(stage.allPages)
+            #expect(grid.frame == stage.layout.page && grid.pictures.count == 2 && grid.pictures.allSatisfy(\.isLive))
+            #expect(store.activeID == mine)
+            let escape = try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                    context: nil, characters: "\u{1B}", charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53))
+            window.sendEvent(escape)
+            try await until("it closes") { stage.allPages == nil }
+            #expect(grid.pictures.allSatisfy { !$0.isLive } && shell.pagesTogether.isEmpty)
+            // Another tab ends it as well, and so does the end of the task.
+            shell.showAllPages(of: chat.id, from: .keyboard)
+            let one = try #require(stage.allPages?.pictures.first)
+            #expect(one.accessibilityPerformPress())
+            #expect(stage.allPages == nil && chats.taskPages[chat.id]?.map(\.id).contains(store.activeID ?? mine) == true)
+            shell.showAllPages(of: chat.id, from: .keyboard)
+            shell.stopAnswer()
+            try await until("the end") { stage.allPages == nil && icons.isHidden }
+            await finish()
+        }
+
         @Test func `a task keeps going when the person changes the tab`() async throws {
             let mine = try await open("page/1"), other = try await open("page/3")
             let (chat, _) = try await beginTask()

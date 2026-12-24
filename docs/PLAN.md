@@ -1790,6 +1790,8 @@ Right after real clicks, because both use the same gate and the same bridge to C
 ### Stage 4AA: Several pages in one task
 After real clicks and the actions of sites. Needs Chromium as the usual engine.
 
+Built. What was tried is in [the findings](stage-4aa-findings.md).
+
 - Steps of one task on up to four pages at once, with the gate, the pace and take over for each page
 - The live picture with icons, **Show all**, watching one of several, and the line in the chat
 
