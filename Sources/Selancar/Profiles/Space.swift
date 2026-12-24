@@ -24,6 +24,7 @@ final class Space {
     let downloads: DownloadCenter
     let icons: IconShelf
     let passwords: Passwords
+    let proxy: ProfileProxy
     let extensions: Extensions
     @ObservationIgnored let archive: PageArchive
     /// Nil when there is only one engine.
@@ -37,7 +38,7 @@ final class Space {
         profile: Profile, isPrivate: Bool, engine: any BrowserEngine, folder: URL?, bookmarks: BookmarkShelf? = nil,
         passwords: Passwords? = nil, extensions: Extensions? = nil, downloads: DownloadCenter? = nil,
         playback: PlaybackChoices? = nil, search: SearchSettings? = nil, quickLinks: QuickLinks? = nil,
-        skillMemory: SkillMemory? = nil, packages: Packages? = nil
+        skillMemory: SkillMemory? = nil, packages: Packages? = nil, proxy: ProfileProxy? = nil
     ) {
         self.profile = profile
         self.isPrivate = isPrivate
@@ -57,6 +58,9 @@ final class Space {
         self.playback = (engine as? EnginePair).map {
             Playback(engines: $0, file: folder?.appending(path: "playback.json"), choices: playback)
         }
+        self.proxy = proxy ?? .of(profile, folder: folder)
+        self.proxy.lead(engine)
+        maker.proxy = { [proxy = self.proxy] in proxy.engineProxy }
         archive = PageArchive(folder: folder?.appending(path: "Pages", directoryHint: .isDirectory))
         sites.tellPermissions(engine, isPrivate: isPrivate)
         sites.tellDevices(engine)
@@ -106,7 +110,7 @@ final class Space {
             passwords: space.passwords, extensions: space.extensions, playback: space.playback?.choices,
             search: space.search, quickLinks: QuickLinks(copying: space.quickLinks),
             skillMemory: SkillMemory(copying: space.skillMemory),
-            packages: Packages(copying: space.packages))
+            packages: Packages(copying: space.packages), proxy: space.proxy)
     }
 
     /// For tests: in memory, with any engine. Own pictures need a folder.

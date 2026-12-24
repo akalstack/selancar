@@ -1,4 +1,5 @@
 import AppKit
+import Network
 import SelancarEngine
 import WebKit
 
@@ -30,6 +31,20 @@ public final class WebKitEngine: BrowserEngine {
         case .memory: self.init(keepingIn: .nonPersistent())
         case .profile(let id): self.init(keepingIn: WKWebsiteDataStore(forIdentifier: id))
         }
+    }
+
+    /// Video calls have no way through a proxy here, and would show the address of the Mac looking for one. So they are off.
+    private func setCalls(_ isOn: Bool) {
+        let preferences = configuration.preferences
+        if preferences.responds(to: NSSelectorFromString("_setPeerConnectionEnabled:")) {
+            preferences.setValue(isOn, forKey: "_peerConnectionEnabled")
+        }
+    }
+
+    public func setProxy(_ proxy: EngineProxy?, done: @escaping () -> Void) {
+        data.proxyConfigurations = proxy.map { [$0.configuration] } ?? []
+        setCalls(proxy == nil)
+        done()
     }
 
     public func privateSibling() -> (any BrowserEngine)? {
@@ -282,6 +297,8 @@ final class WebKitPage: NSObject, ReaderPage {
         {
             candidates.append(fallback.absoluteString)
         }
+        let icons = URLSession.favicons(through: webView.configuration.websiteDataStore.proxyConfigurations)
+        defer { icons.finishTasksAndInvalidate() }
         for link in candidates {
             if link.hasPrefix("data:") {
                 if let image = Self.inlineImage(link) { return (image, nil) }
@@ -289,7 +306,7 @@ final class WebKitPage: NSObject, ReaderPage {
             }
             guard !Task.isCancelled else { return nil }
             guard let url = URL(string: link), ["http", "https"].contains(url.scheme),
-                let (data, response) = try? await URLSession.favicons.data(from: url),
+                let (data, response) = try? await icons.data(from: url),
                 (response as? HTTPURLResponse)?.statusCode ?? 200 == 200,
                 let image = NSImage(data: data), image.isValid, image.size.width > 0
             else { continue }
@@ -490,16 +507,18 @@ extension WKContentWorld {
 }
 
 extension URLSession {
-    fileprivate static let favicons: URLSession = {
+    /// - Parameter proxies: Of the profile, so its icons take the same way as its pages.
+    fileprivate static func favicons(through proxies: [ProxyConfiguration] = []) -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 10
-        // All profiles and private windows share this, so nothing may stay in it.
+        configuration.proxyConfigurations = proxies
+        // Pages of all sites share this, so nothing may stay in it.
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
         configuration.urlCache = nil
         configuration.urlCredentialStorage = nil
         return URLSession(configuration: configuration)
-    }()
+    }
 }
 
 extension WebKitPage: WKNavigationDelegate {

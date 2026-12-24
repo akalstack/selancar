@@ -9,6 +9,7 @@ final class EnginePair: BrowserEngine {
     let main: any BrowserEngine
     private let makeSystem: () -> any BrowserEngine
     private var madeSystem: (any BrowserEngine)?
+    private var proxy: EngineProxy?
     private var windows: [ObjectIdentifier: () -> NSWindow?] = [:]
 
     init(main: any BrowserEngine, system: @escaping () -> any BrowserEngine) {
@@ -21,6 +22,8 @@ final class EnginePair: BrowserEngine {
         let engine = makeSystem()
         madeSystem = engine
         engine.delegate = main.delegate
+        // Before its first page.
+        engine.setProxy(proxy) {}
         for window in windows.values { if let window = window() { engine.attach(to: window) } }
         return engine
     }
@@ -80,6 +83,12 @@ final class EnginePair: BrowserEngine {
         windows[ObjectIdentifier(window)] = nil
         main.detach(from: window)
         madeSystem?.detach(from: window)
+    }
+
+    func setProxy(_ proxy: EngineProxy?, done: @escaping () -> Void) {
+        self.proxy = proxy
+        guard let madeSystem else { return main.setProxy(proxy, done: done) }
+        main.setProxy(proxy) { madeSystem.setProxy(proxy, done: done) }
     }
 
     func setDownloads(folder: URL, asksWhere: Bool) {

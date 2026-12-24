@@ -9,7 +9,9 @@ struct PageTroubleTests {
     @Test(arguments: [
         ("ERR_INTERNET_DISCONNECTED", PageTrouble.offline), ("ERR_NAME_NOT_RESOLVED", .notFound),
         ("ERR_CONNECTION_REFUSED", .silent), ("net::ERR_TIMED_OUT", .silent), ("ERR_CERT_DATE_INVALID", .notPrivate),
-        ("ERR_SSL_PROTOCOL_ERROR", .notPrivate), ("ERR_TOO_MANY_REDIRECTS", .other), ("", .other),
+        ("ERR_SSL_PROTOCOL_ERROR", .notPrivate),
+        ("ERR_PROXY_CONNECTION_FAILED", .proxy), ("ERR_TUNNEL_CONNECTION_FAILED", .proxy),
+        ("ERR_SOCKS_CONNECTION_FAILED", .proxy), ("ERR_TOO_MANY_REDIRECTS", .other), ("", .other),
     ])
     func `a name of Chromium says what is wrong`(_ reason: String, _ expected: PageTrouble) {
         #expect(trouble(reason) == expected)

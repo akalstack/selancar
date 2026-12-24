@@ -43,6 +43,7 @@ extension PageState.Failure {
         case .notFound: "No site has this name. Look for a typo in the address."
         case .silent: "The site does not answer. It may be busy or down."
         case .notPrivate: words(of: .notPrivate)
+        case .proxy: "The proxy of this profile does not let the page through. Nothing was loaded around it."
         case .crashed: "Load it again to go on."
         case .other:
             if case .couldNotLoad(_, let reason) = self, !reason.isEmpty, name == nil {
@@ -119,6 +120,7 @@ struct TroubleView: View {
         case .offline: "wifi.slash"
         case .notFound: "magnifyingglass"
         case .silent, .other: "globe"
+        case .proxy: "network.slash"
         case .notPrivate: "exclamationmark.triangle.fill"
         case .crashed: "exclamationmark.triangle"
         }

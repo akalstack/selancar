@@ -541,6 +541,13 @@ typedef struct SelancarEngine {
   void (*permission_set)(SelancarProfileID profile, const char* site, const char* name, SelancarPermission answer);
 
   void (*profile_choose)(SelancarProfileID profile, SelancarChoice choice, int value);
+  // Everything of the profile and its private windows goes through `server`, such as "socks5://proxy.example:1080", or
+  // stops. Empty for no proxy. `done` comes when nothing is left on the old way. The password is not kept.
+  void (*profile_set_proxy)(SelancarProfileID profile, const char* server, const char* name, const char* password,
+                            SelancarDone done, void* context);
+  // Who looks up the names of sites, for all profiles: "off", "automatic", or "secure" with a server such as
+  // "https://dns.example/dns-query". False when that is none.
+  bool (*set_secure_names)(const char* mode, const char* server);
   // {"cameras": [{"id", "name"}], "microphones": [{"id", "name"}], "speakers": [{"id", "name"}]}. Pages get the first
   // one, unless they ask for another. The first speaker is the one of the system.
   void (*devices_list)(SelancarProfileID profile, SelancarTextDone done, void* context);

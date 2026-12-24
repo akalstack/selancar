@@ -89,7 +89,7 @@ public struct PasswordField: Equatable {
 }
 
 /// A secret that a careless `print` or an error text cannot give away.
-public struct Secret: Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+nonisolated public struct Secret: Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     public let value: String
     public init(_ value: String) { self.value = value }
     public var description: String { "•••" }

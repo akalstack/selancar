@@ -347,6 +347,9 @@ public protocol BrowserEngine: AnyObject {
     func setAwakeSites(_ sites: [String])
     /// Where files go, for an engine that keeps them, and whether it asks for each one.
     func setDownloads(folder: URL, asksWhere: Bool)
+    /// All pages from now on go through it, also when it does not work. Nil goes straight to the network. `done` comes when
+    /// nothing is left on the old way.
+    func setProxy(_ proxy: EngineProxy?, done: @escaping () -> Void)
     /// They are out of the list. The files stay.
     func forgetDownloads(_ downloads: DeletedVisits)
     /// The person took these out of the history. The engine may have a list of its own.
@@ -394,6 +397,8 @@ extension BrowserEngine {
     public func setAwakeSites(_ sites: [String]) {}
     public func deleteVisits(_ visits: DeletedVisits) {}
     public func setDownloads(folder: URL, asksWhere: Bool) {}
+    /// Only for pretended ones, which never open anything.
+    public func setProxy(_ proxy: EngineProxy?, done: @escaping () -> Void) { done() }
     public func forgetDownloads(_ downloads: DeletedVisits) {}
     public func recordWork(_ isOn: Bool) {}
     public func recordedWork() -> [EngineWork] { [] }
@@ -444,6 +449,8 @@ public protocol EngineChoices: AnyObject {
     /// In points. 0 for no limit.
     func setSmallestText(_ size: Int)
     func setSecureFirst(_ first: SecureFirst)
+    /// - Returns: False when this is no such server, and then nothing changed.
+    func setSecureNames(_ names: SecureNames) -> Bool
 }
 
 /// What the person took out of the history.

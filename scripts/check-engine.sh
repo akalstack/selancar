@@ -12,7 +12,7 @@ python3 Tools/demo/server.py ${CHECK_PORT:-8126} & server=$!
 profile="$(mktemp -d)"
 # A home of its own, with a made-up helper program in it for extensions, as apps put theirs there for Chrome.
 home="$(mktemp -d)"
-trap 'kill $server ${vault:-} ${locked:-} 2>/dev/null || true; rm -rf "$profile" "$home"' EXIT INT TERM
+trap 'kill $server ${vault:-} ${locked:-} ${proxy:-} 2>/dev/null || true; rm -rf "$profile" "$home"' EXIT INT TERM
 Tools/demo/helper.py --install "$home"
 # A made-up Chrome to import from. The real one is never opened.
 python3 Tools/demo/browsers.py "$home/library" > /dev/null
@@ -50,6 +50,10 @@ port="${CHECK_PORT:-8126}"
 python3 -B Tools/demo/locked.py $((port + 2)) "$home" & locked=$!
 set -- --locked "https://locked.example:$((port + 2))/" "--mark_as_phishing=http://trap.example:$port/page/1" \
   "--mark_as_malware=http://harm.example:$port/page/1" "$@"
+# A made-up proxy, and Chromium's own log of what it asked the network for.
+python3 -B Tools/demo/proxy.py $((port + 3)) "$port" "$home/proxy.log" & proxy=$!
+case " $* " in *proxy*) case " $* " in *" --webkit "*) ;; *) set -- "--log-net-log=$home/net.json" "$@" ;; esac ;; esac
+set -- --proxy $((port + 3)) --proxy-log "$home/proxy.log" "$@"
 # Made-up sites, for what depends on the name of one. "insecure.example" is not on this Mac, so it counts as plain http.
 set -- "--host-resolver-rules=MAP *.example 127.0.0.1$names" "$@"
 CFFIXED_USER_HOME="$home" arch -"${ENGINE_ARCH:-arm64}" "${APP:-build/Selancar.app}"/Contents/MacOS/Selancar --check-engine "build/check/$name.json" \
@@ -59,6 +63,11 @@ CFFIXED_USER_HOME="$home" arch -"${ENGINE_ARCH:-arm64}" "${APP:-build/Selancar.a
 if grep -q -- "-made-up-secret" "build/check/$name.log" "build/check/$name.json"; then
   echo "a password is in the log or the report"
   exit 1
+fi
+# After the pages without a proxy, no name of theirs may be looked up here.
+if [ -s "$home/net.json" ]; then
+  python3 Tools/demo/leaks.py "$home/net.json" one.sea.test
+  python3 Tools/demo/leaks.py "$home/net.json" two.sea.test
 fi
 # Swift only warns when code of the main thread runs elsewhere.
 if grep "data race detected" "build/check/$name.log"; then exit 1; fi

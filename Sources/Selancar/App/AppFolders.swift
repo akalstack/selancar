@@ -11,6 +11,8 @@ enum AppFolders {
     /// has, no matter what it does first.
     static var isTheApp = false
 
+    /// Not the browser somebody uses every day. Nothing real is read or written then.
+    static var isApart: Bool { usesScratch || LaunchOptions.dataFolder != nil || isTestBuild }
     static var usesScratch: Bool { !isTheApp || LaunchOptions.usesScratch }
 
     /// A test build with a name of its own, as scripts/try-update.sh makes, never sees the person's data.
@@ -31,7 +33,7 @@ enum AppFolders {
     /// The folder "Library", where other browsers keep their data. Only looked at when the person imports. Tests never see the real one.
     static var otherBrowsers: URL {
         if let folder = LaunchOptions.browsersFolder { return folder }
-        return usesScratch || LaunchOptions.dataFolder != nil || isTestBuild
+        return isApart
             ? scratch.appending(path: "Browsers", directoryHint: .isDirectory) : .libraryDirectory
     }
 

@@ -34,7 +34,9 @@ class FormFieldData;
 namespace content {
 struct ContextMenuParams;
 struct DesktopMediaID;
+class BrowserContext;
 class JavaScriptDialogManager;
+class LoginDelegate;
 class NavigationThrottleRegistry;
 class RenderFrameHost;
 class WebContents;
@@ -47,6 +49,11 @@ class InstallPromptData;
 namespace gfx {
 class RectF;
 }
+
+namespace net {
+class AuthChallengeInfo;
+class AuthCredentials;
+}  // namespace net
 
 namespace permissions {
 class ChooserController;
@@ -139,6 +146,11 @@ struct Hooks {
   std::unique_ptr<DesktopMediaPicker> (*create_share_picker)() = nullptr;
   std::unique_ptr<MediaStreamUI> (*create_share_mark)(content::WebContents* contents,
                                                       const content::DesktopMediaID& shared) = nullptr;
+
+  // A proxy wants a password. Null for Chromium's own question, and only then `answer` is still there.
+  std::unique_ptr<content::LoginDelegate> (*answer_proxy)(
+      content::BrowserContext* context, const net::AuthChallengeInfo& asks, bool is_first,
+      base::OnceCallback<void(const std::optional<net::AuthCredentials>&)>* answer) = nullptr;
 };
 
 Hooks& GetHooks();

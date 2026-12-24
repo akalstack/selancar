@@ -45,10 +45,15 @@ extension ShellModel {
 /// At the end of the address bar. Only an article has them, so everywhere else nothing stands there.
 struct ReaderButtons: View {
     let shell: ShellModel
-    static func width(_ shell: ShellModel) -> CGFloat { shell.canRead ? shell.isReading ? 56 : 28 : 0 }
+    static func width(_ shell: ShellModel) -> CGFloat {
+        (shell.proxyMark == nil ? 0 : 28) + (shell.canRead ? shell.isReading ? 56 : 28 : 0)
+    }
 
     var body: some View {
         HStack(spacing: 0) {
+            if let mark = shell.proxyMark {
+                IconButton(symbol: "network", label: mark, size: 28, iconSize: 12) { shell.openSettings(.profiles) }
+            }
             if shell.isReading {
                 IconButton(symbol: "textformat.size", label: "How Articles Look", size: 28, iconSize: 12) {
                     shell.toggleReaderPanel()

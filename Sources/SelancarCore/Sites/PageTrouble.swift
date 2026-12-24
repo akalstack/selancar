@@ -8,6 +8,8 @@ public enum PageTrouble: CaseIterable, Sendable {
     case silent
     /// It could not be made sure that this is the real site.
     case notPrivate
+    /// The proxy of the profile does not answer, or does not let anything through.
+    case proxy
     case crashed
     case other
 
@@ -32,6 +34,9 @@ public enum PageTrouble: CaseIterable, Sendable {
         case "INTERNET_DISCONNECTED": .offline
         case "NAME_NOT_RESOLVED", "NAME_RESOLUTION_FAILED": .notFound
         case "TIMED_OUT", "ADDRESS_UNREACHABLE", "EMPTY_RESPONSE", "NETWORK_CHANGED", "SOCKET_NOT_CONNECTED": .silent
+        case let rest
+        where ["PROXY_", "TUNNEL_", "SOCKS_", "UNEXPECTED_PROXY", "NO_SUPPORTED_PROXIES"].contains(where: rest.hasPrefix):
+            .proxy
         case let rest where rest.hasPrefix("CONNECTION_"): .silent
         case let rest where rest.hasPrefix("CERT_") || rest.hasPrefix("SSL_") || rest.hasPrefix("BAD_SSL_"): .notPrivate
         default: .other
@@ -41,6 +46,7 @@ public enum PageTrouble: CaseIterable, Sendable {
     /// The numbers of macOS, from NSURLError.
     private static let numbers: [(PageTrouble, [Int])] = [
         (.offline, [-1009]), (.notFound, [-1003, -1006]), (.silent, [-1001, -1004, -1005]),
+        (.proxy, [306, 310, 311, 312]),
         (.notPrivate, [-1200, -1201, -1202, -1203, -1204, -1205, -1206]),
     ]
 }

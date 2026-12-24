@@ -31,11 +31,23 @@ enum PageChoices {
         }
     }
 
+    static var names: NameChoice {
+        get {
+            Preferences.store.data(forKey: "secureNames").flatMap { try? JSONDecoder().decode(NameChoice.self, from: $0) }
+                ?? NameChoice()
+        }
+        set {
+            Preferences.store.set(try? JSONEncoder().encode(newValue), forKey: "secureNames")
+            changed()
+        }
+    }
+
     static func tell(_ engine: (any BrowserEngine)?) {
         guard let choices = engine?.choices else { return }
         choices.setSpelling(checksSpelling)
         choices.setSmallestText(smallestText)
         choices.setSecureFirst(secureFirst)
+        _ = choices.setSecureNames(names.names)
     }
 }
 

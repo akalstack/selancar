@@ -60,6 +60,7 @@
 #include "selancar/bridge/paper.h"
 #include "selancar/bridge/passwords.h"
 #include "selancar/bridge/profile_tools.h"
+#include "selancar/bridge/proxy.h"
 #include "selancar/bridge/share.h"
 #include "selancar/bridge/side_panel.h"
 #include "selancar/bridge/site_data.h"
@@ -286,6 +287,16 @@ const SelancarEngine kTable = {
             Choose(profile, choice, value);
           }
         },
+    .profile_set_proxy =
+        [](SelancarProfileID id, const char* server, const char* name, const char* password, SelancarDone done,
+           void* context) {
+          if (Profile* profile = Engine::Get().ProfileOf(id)) {
+            SetProxy(profile, server, name, password, base::BindOnce(done, context));
+          } else {
+            done(context);
+          }
+        },
+    .set_secure_names = [](const char* mode, const char* server) { return SetSecureNames(mode, server); },
     .devices_list =
         [](SelancarProfileID id, SelancarTextDone done, void* context) {
           if (Profile* profile = Engine::Get().ProfileOf(id)) {

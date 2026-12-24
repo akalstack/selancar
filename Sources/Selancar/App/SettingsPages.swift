@@ -180,6 +180,7 @@ struct PrivacySettings: View {
         .onChange(of: kinds) { isDone = false }
         if let playback = space.playback { PlaybackSettings(playback: playback) { _ = shell.store.open($0, from: .pointer) } }
         WarningSettings(engine: space.engine)
+        NameSettings(engine: space.engine)
         DeviceSettings(engine: space.engine)
         SitePermissionRows(sites: space.sites)
         // Chromium's own page has what people seldom need. Every value is there only once, so the two never disagree.
@@ -258,6 +259,7 @@ struct ProfileSettings: View {
     let shell: ShellModel
     let center: WindowCenter
     @State private var removed: Profile?
+    @State private var proxied: Profile?
 
     var body: some View {
         Section {
@@ -273,6 +275,7 @@ struct ProfileSettings: View {
                     .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
                     .accessibilityLabel("Color of \(profile.displayName)")
                     ProfileName(name: profile.name) { name in change(profile) { $0.name = name } }
+                    Button("Proxy…") { proxied = profile }.accessibilityLabel("Proxy of \(profile.displayName)")
                     Button("Open") { center.show(profile.id) }.accessibilityLabel("Open \(profile.displayName)")
                     if center.hasSeveralProfiles {
                         Button("Delete…") { removed = profile }.accessibilityLabel("Delete \(profile.displayName)")
@@ -311,6 +314,9 @@ struct ProfileSettings: View {
             .modifier(SettingsFooter())
         }
         .settings(.profiles)
+        .sheet(item: $proxied) { profile in
+            ProxyEditor(profile: profile, proxy: center.proxy(of: profile)) { center.proxyChanged(of: profile.id) }
+        }
         .confirmationDialog(
             "Delete \(removed?.displayName ?? "")?",
             isPresented: Binding(get: { removed != nil }, set: { if !$0 { removed = nil } }),

@@ -1,6 +1,7 @@
 import AppKit
 import SelancarAI
 import SelancarCore
+import SelancarEngine
 
 /// The core has a record of the same name, with words that nobody has looked at yet.
 typealias ThemeWish = SelancarCore.ThemeWish
@@ -48,6 +49,8 @@ final class ThemeMaker {
     private(set) var name: String?
 
     @ObservationIgnored private let look: ProfileLook
+    /// Of the profile, for free pictures.
+    @ObservationIgnored var proxy: () -> EngineProxy? = { nil }
     /// Changes when something new begins, so that a late picture of before finds nothing to change.
     @ObservationIgnored private var round = UUID()
     @ObservationIgnored private var tasks: [String: Task<Void, Never>] = [:]
@@ -240,11 +243,11 @@ final class ThemeMaker {
             return (try await pictures.add(ThemeWish.drawing(in: answer), for: part.spot), nil)
         case .web:
             if found[part.shows] == nil {
-                found[part.shows] = try await FreePictures.search(part.shows, isWide: Self.isWide(part.spot))
+                found[part.shows] = try await FreePictures.search(part.shows, isWide: Self.isWide(part.spot), through: proxy())
             }
             guard let all = found[part.shows], !all.isEmpty else { throw FreePictures.Problem.nothing }
             let one = all[part.turn % all.count]
-            return (try await pictures.add(FreePictures.load(one), isFigure: isFigure).picture, one.credit)
+            return (try await pictures.add(FreePictures.load(one, through: proxy()), isFigure: isFigure).picture, one.credit)
         }
     }
 

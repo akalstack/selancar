@@ -4,10 +4,15 @@ import SelancarAI
 
 /// API keys in the Keychain of this Mac. They are readable only while the Mac is unlocked, and never go to iCloud.
 nonisolated final class KeychainKeys: KeyStorage {
-    private static let service = "com.akalstack.selancar.api-keys"
+    private let service: String
+    private let label: String
+
+    init(service: String = "com.akalstack.selancar.api-keys", label: String = "Selancar API key") {
+        (self.service, self.label) = (service, label)
+    }
 
     private func query(_ id: String) -> [CFString: Any] {
-        [kSecClass: kSecClassGenericPassword, kSecAttrService: Self.service, kSecAttrAccount: id]
+        [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: id]
     }
 
     func read(id: String) -> String? {
@@ -24,7 +29,7 @@ nonisolated final class KeychainKeys: KeyStorage {
         item[kSecValueData] = Data(key.utf8)
         item[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         item[kSecAttrSynchronizable] = false
-        item[kSecAttrLabel] = "Selancar API key"
+        item[kSecAttrLabel] = label
         return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 

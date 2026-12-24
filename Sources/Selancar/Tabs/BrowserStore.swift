@@ -1067,6 +1067,9 @@ final class BrowserStore {
         }
     }
 
+    /// Everything that is loaded. What sleeps loads by itself when it is shown.
+    func reloadAll() { for model in models.values { if let page = model.page, !page.isAsleep { page.engine.reload() } } }
+
     /// Once more, after it could not be shown.
     func tryAgain(_ id: TabID) { again(id) { $0.reload() } }
 

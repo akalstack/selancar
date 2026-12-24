@@ -165,6 +165,16 @@ final class WindowCenter {
         return space
     }
 
+    /// Without waking the engine of a profile nobody opened yet.
+    func proxy(of profile: Profile) -> ProfileProxy {
+        spaces[profile.id]?.proxy ?? .of(profile, folder: AppFolders.profile(profile.id))
+    }
+
+    /// What was loaded on the old way loads again, also in private windows.
+    func proxyChanged(of id: Profile.ID) {
+        for window in windows where window.shell.space.profile.id == id { window.shell.store.reloadAll() }
+    }
+
     private func aiOf(_ profile: Profile) -> ProfileAI {
         if let known = profileAIs[profile.id] { return known }
         let new = ProfileAI(
@@ -594,6 +604,7 @@ final class WindowCenter {
         for open in mine { close(open) }
         await space.engine.deleteProfile()
         await space.flush()
+        space.proxy.forget()
         spaces[id] = nil
         let folder = AppFolders.profile(id)
         await Task.detached { try? FileManager.default.removeItem(at: folder) }.value

@@ -18,6 +18,7 @@
 #include "selancar/bridge/passwords.h"
 #include "selancar/bridge/permission_prompt.h"
 #include "selancar/bridge/share.h"
+#include "selancar/bridge/proxy.h"
 #include "selancar/bridge/sheets.h"
 #include "selancar/bridge/suggestion_list.h"
 #include "selancar/hooks.h"
@@ -90,7 +91,8 @@ int SelancarMain(int argc, const char** argv, const SelancarClient* client) {
                           .ask_about_extension = &selancar::ExtensionCenter::Ask,
                           .extension_failed = &selancar::ExtensionCenter::Failed,
                           .create_share_picker = &selancar::CreateSharePicker,
-                          .create_share_mark = &selancar::CreateShareMark};
+                          .create_share_mark = &selancar::CreateShareMark,
+                          .answer_proxy = &selancar::AnswerProxy};
 
   selancar::create_permission_prompt = &selancar::CreatePermissionPrompt;
 

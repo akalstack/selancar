@@ -131,6 +131,14 @@ public final class ChromiumEngine: BrowserEngine {
         }
     }
 
+    public func setProxy(_ proxy: EngineProxy?, done: @escaping () -> Void) {
+        whenReady { [bridge, id] in
+            bridge.profile_set_proxy(
+                id, proxy?.server ?? "", proxy?.name ?? "", proxy?.password.value ?? "",
+                { Box<() -> Void>.take($0)() }, Box.hand(over: done))
+        }
+    }
+
     public func setDownloads(folder: URL, asksWhere: Bool) {
         bridge.downloads_set_place(folder.path(percentEncoded: false), asksWhere)
     }
@@ -418,6 +426,14 @@ public final class ChromiumEngine: BrowserEngine {
 extension ChromiumEngine: EngineChoices {
     public func setSpelling(_ isOn: Bool) { choose(SELANCAR_CHOICE_SPELLING, isOn ? 1 : 0) }
     public func setSmallestText(_ size: Int) { choose(SELANCAR_CHOICE_SMALLEST_TEXT, size) }
+
+    public func setSecureNames(_ names: SecureNames) -> Bool {
+        switch names {
+        case .off: bridge.set_secure_names("off", "")
+        case .automatic: bridge.set_secure_names("automatic", "")
+        case .server(let address): bridge.set_secure_names("secure", address)
+        }
+    }
 
     public func setSecureFirst(_ first: SecureFirst) { choose(SELANCAR_CHOICE_SECURE_FIRST, first.rawValue) }
 
