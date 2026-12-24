@@ -35,7 +35,7 @@ struct StartView: View {
                         .offset(y: input.minY - ShellLayout.startGap - ShellLayout.startLogo)
                 }
 
-                VStack(spacing: 28) {
+                VStack(spacing: ShellLayout.startGap) {
                     if shell.space.isPrivate {
                         Text(
                             "Private window. History, cookies and searches are forgotten when it closes. Downloads and bookmarks stay."
@@ -45,7 +45,7 @@ struct StartView: View {
                     }
                     if shell.hasStartSites, card.size.height > 480 { StartSites(shell: shell, isOnPicture: isOnPicture) }
                 }
-                .offset(y: input.maxY + 28)
+                .offset(y: input.maxY + ShellLayout.startGap)
                 // Matches appear here while typing.
                 .opacity(isTyping ? 0 : 1)
                 .allowsHitTesting(!isTyping)
@@ -88,13 +88,15 @@ extension ShellModel {
 /// A row of sites, large enough to hit without looking: pinned tabs, chosen by hand, or visited most. The icon says which
 /// one it is, and its name comes below the pointer.
 private struct StartSites: View {
+    /// More icon than box around it.
+    static let icon: CGFloat = 32
     let shell: ShellModel
     let isOnPicture: Bool
 
     var body: some View {
         let _ = WorkCount.built("Apps")
         let tab = shell.space.look.look.newTab
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             switch tab.sites {
             case .pinned:
                 ForEach(shell.store.tabs.pinned.prefix(NewTabLook.mostSites)) { tab in
@@ -103,9 +105,9 @@ private struct StartSites: View {
                         shell.run(.switchTo(tab.id), from: .pointer)
                     } icon: {
                         if let icon = shell.store.icon(of: tab.id) {
-                            SitePicture(icon: icon, size: 26)
+                            SitePicture(icon: icon, size: StartSites.icon)
                         } else {
-                            SiteTile(name: name, size: 26)
+                            SiteTile(name: name, size: StartSites.icon)
                         }
                     }
                 }
@@ -119,7 +121,7 @@ private struct StartSites: View {
         StartSite(name: name, isOnPicture: isOnPicture) {
             shell.openSite(url)
         } icon: {
-            StartSiteIcon(shell: shell, url: url, name: name, size: 26)
+            StartSiteIcon(shell: shell, url: url, name: name, size: StartSites.icon)
         }
     }
 }
@@ -131,18 +133,19 @@ private struct StartSite<Icon: View>: View {
     let open: () -> Void
     @ViewBuilder let icon: Icon
     @State private var isHovering = false
+    static var size: CGFloat { 52 }
 
     var body: some View {
-        let shape = Rounded(13)
+        let shape = Rounded(14)
         Button(action: open) {
-            icon.frame(width: 48, height: 48)
-                .background(shape.fill(isHovering ? Theme.hover : Theme.field)).background {
+            icon.frame(width: Self.size, height: Self.size)
+                .background(shape.fill(isHovering ? Theme.hover : Theme.bar)).background {
                     if isOnPicture { shape.fill(Theme.surface.opacity(0.75)) }
                 }
                 .overlay(alignment: .topTrailing) { if let unread { UnreadBadge(unread: unread).offset(x: 4, y: -4) } }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(PressStyle(scale: 0.94, radius: 13))
+        .buttonStyle(PressStyle(scale: 0.94, radius: 14))
         .onHover { isHovering = $0 }
         .hoverLabel(name)
         .accessibilityLabel(name)
@@ -160,7 +163,7 @@ struct StartSiteIcon: View {
         if let icon = shell.space.icons[url.siteName] {
             SitePicture(icon: icon, size: size)
         } else {
-            SiteTile(name: name, size: size + 2)
+            SiteTile(name: name, size: size)
         }
     }
 }

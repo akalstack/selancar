@@ -41,7 +41,7 @@ public struct ShellLayout: Equatable, Sendable {
     public static let inputHeight: CGFloat = 96
     /// The logo of a new tab, and how close it is above the input.
     public static let startLogo: CGFloat = 64
-    public static let startGap: CGFloat = 24
+    public static let startGap: CGFloat = 28
     /// Where the middle of the two is in the page.
     static let startMiddle: CGFloat = 0.4
     /// Without AI there is only one button, beside the text.
