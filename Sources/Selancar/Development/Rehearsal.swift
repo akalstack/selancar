@@ -14,6 +14,8 @@ enum Rehearsal {
     static func startIfRequested(center: WindowCenter, shell: ShellModel, window: BrowserWindow) {
         guard let steps = LaunchOptions.value(after: "--steps") else { return }
         MotionBench.pretendToBeActive(window)
+        // What is copied on the way leaves the clipboard of the person alone.
+        Clipboard.board = .withUniqueName()
         Task {
             var shell = shell, window = window
             await pause(0.8)
@@ -64,6 +66,35 @@ enum Rehearsal {
         shell.chats?.put(chat)
         if kind == "news" { shell.chats?.models[chat.id]?.setNews(true) }
         return chat.id
+    }
+
+    private static func showCard(_ kind: String, _ shell: ShellModel) {
+        guard let page = shell.store.activePage, let tab = shell.store.activeID, let url = page.url else { return }
+        (page.passwordQuestion, page.suggestions, shell.playbackOffer) = (nil, nil, nil)
+        switch kind {
+        case "password", "newPassword":
+            page.passwordQuestion = PasswordQuestion(
+                id: 1, isUpdate: kind == "newPassword", site: url.absoluteString, username: "ann@example.com")
+        case "names":
+            var names = PasswordSuggestions(
+                rows: [.init(name: "ann@example.com"), .init(name: "ann.work@example.com")],
+                field: CGRect(x: 60, y: 120, width: 280, height: 36))
+            names.selected = 0
+            page.suggestions = names
+        case "playback": shell.playbackOffer = PlaybackOffer(tab: tab, place: url.playbackHost)
+        case "extension":
+            shell.space.extensions.take(
+                .asks(
+                    ExtensionQuestion(
+                        id: 1, kind: .install, name: "Tide Table",
+                        permissions: [
+                            ExtensionPermission(text: "Read and change what you see on all sites"),
+                            ExtensionPermission(text: "Show notifications"),
+                            ExtensionPermission(text: "Know which tabs are open"),
+                        ])))
+        case "noExtension": shell.space.extensions.questions.first.map { shell.answer($0, false) }
+        default: break
+        }
     }
 
     private static func play(_ name: String, _ value: String, _ shell: ShellModel, _ window: BrowserWindow) async {
@@ -415,6 +446,8 @@ enum Rehearsal {
             let kinds = value.split(separator: " ").compactMap { PagePermission(rawValue: String($0)) }
             Task { print("answered", await shell.store.page(page, asksFor: kinds, site: site)) }
             await pause(0.5)
+        // The other cards over a page, with made-up content: "card:password"
+        case "card": showCard(value, shell)
         // Answers what a site asks for: "decide:yes"
         case "decide": if let question = shell.question { shell.answer(question, value == "yes") }
         case "profile": shell.windows?.addProfile(value)

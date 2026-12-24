@@ -141,30 +141,22 @@ extension ShellModel {
 struct AppleCodeCard: View {
     let shell: ShellModel
     let pairing: ApplePasswords.Pairing
-    static let height: CGFloat = 142
+
+    static func height(_ pairing: ApplePasswords.Pairing) -> CGFloat {
+        PageCardSize.height(detail: AppleCodeField.text(pairing), content: 44)
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                Sign("key.fill").font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.accent)
-                    .frame(width: 22).accessibilityHidden(true)
-                Text(AppleCodeField.text(pairing)).words(13).foregroundStyle(Theme.ink).lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 8)
+        PageCard(title: "Apple Passwords", detail: AppleCodeField.text(pairing)) {
+            PageCardSign(symbol: "key.fill")
+        } content: {
             AppleCodeField(pairing: pairing, isLarge: true) { code in Task { await shell.pairApple(code: code) } }
-            Spacer(minLength: 8)
-            HStack {
-                Spacer(minLength: 0)
-                NoticeButton(title: "Cancel", isMain: false) {
-                    withAnimation(shell.motion.morph(.entry)) { shell.applePasswords.cancelPairing() }
-                }
-            }
+                .padding(.top, 12)
+        } buttons: {
+            Spacer(minLength: 0)
+            Button("Cancel") { withAnimation(shell.motion.morph(.entry)) { shell.applePasswords.cancelPairing() } }
+                .buttonStyle(.quiet)
         }
-        .padding(14)
-        .frame(maxHeight: .infinity)
-        .background(FloatingPanel(shape: Rounded(12)))
-        .accessibilityElement(children: .contain)
         .accessibilityLabel("Connect Apple Passwords")
     }
 }
@@ -185,8 +177,7 @@ struct AppleCodeField: View {
         PromptField("Six digits", text: $code, prompt: "000000").labelsHidden().accessibilityLabel("Six digits")
             .textFieldStyle(.plain).font(.system(size: isLarge ? 15 : 13).monospacedDigit()).foregroundStyle(Theme.ink)
             .autocorrectionDisabled().focused($isFocused).disabled(pairing.isWaiting)
-            .padding(.horizontal, 10).frame(height: 30)
-            .background(Rounded(8).fill(Theme.field))
+            .padding(.horizontal, 10).frame(height: isLarge ? 32 : 28).background { QuietField() }
             .onChange(of: code) {
                 let digits = String(code.filter { $0.isASCII && $0.isNumber }.prefix(6))
                 if digits != code { code = digits }

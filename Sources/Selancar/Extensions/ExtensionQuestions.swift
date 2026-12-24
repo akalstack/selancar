@@ -60,18 +60,12 @@ struct ExtensionCard: View {
 
     /// More than this can be scrolled to.
     private static let mostText: CGFloat = 156
-    private static let textFont = NSFont.systemFont(ofSize: 12.5)
-    static let width: CGFloat = 340
 
     static func height(_ question: ExtensionQuestion) -> CGFloat {
         // Without the edges, the point before each line and a scroll bar.
-        let room = CGSize(width: width - 28 - 12 - 12 - 16, height: .greatestFiniteMagnitude)
-        let text = lines(question).reduce(0) { sum, line in
-            let size = (line.text as NSString).boundingRect(
-                with: room, options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: textFont])
-            return sum + max(22, ceil(size.height) + 7)
-        }
-        return 14 + 34 + 10 + min(text, mostText) + 12 + 28 + 14
+        let room = PageCardSize.width - PageCardSize.inset * 2 - 12 - 16
+        let text = lines(question).reduce(0) { $0 + max(22, PageCardSize.text($1.text, width: room) + 7) }
+        return PageCardSize.height(detail: "", content: text == 0 ? 0 : 12 + min(text, mostText))
     }
 
     static func title(_ question: ExtensionQuestion) -> String {
@@ -89,55 +83,44 @@ struct ExtensionCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                Group {
-                    if let icon = question.icon {
-                        Image(nsImage: icon).resizable().interpolation(.high)
-                    } else {
-                        Sign("puzzlepiece.extension").foregroundStyle(Theme.accent)
-                    }
-                }
-                .frame(width: 28, height: 28).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(Self.title(question)).words(13, .medium).foregroundStyle(Theme.ink).lineLimit(1)
-                        .truncationMode(.middle)
-                    Text(question.permissions.isEmpty ? "It needs no permission" : "It can")
-                        .words(12).foregroundStyle(Theme.quiet)
-                }
+        let lines = Self.lines(question)
+        PageCard(
+            title: Self.title(question), detail: question.permissions.isEmpty ? "It needs no permission" : "It can",
+            help: question.name, cutsTitle: .middle
+        ) {
+            if let icon = question.icon {
+                Image(nsImage: icon).resizable().interpolation(.high).padding(2)
+            } else {
+                PageCardSign(symbol: "puzzlepiece.extension")
             }
-            .frame(height: 34)
-            .help(question.name)
-            FadingScroll {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(Self.lines(question).enumerated()), id: \.offset) { _, line in
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Circle().fill(line.isDetail ? .clear : Theme.quiet).frame(width: 4, height: 4)
-                                .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 2 }
-                            Text(line.text).font(Font(Self.textFont)).foregroundStyle(line.isDetail ? Theme.quiet : Theme.ink)
-                                .fixedSize(horizontal: false, vertical: true).padding(.vertical, 3)
-                        }
-                        .frame(minHeight: 22)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.leading, 12).padding(.top, 10)
-            Spacer(minLength: 12)
-            HStack(spacing: 6) {
-                Spacer(minLength: 0)
-                NoticeButton(title: "Cancel", isMain: false) { answer(false) }
-                NoticeButton(title: yes, isMain: true) { answer(true) }.disabled(!isReady)
-            }
+        } content: {
+            if !lines.isEmpty { list(lines).padding(.leading, 12).padding(.top, 12) }
+        } buttons: {
+            Spacer(minLength: 0)
+            Button("Cancel") { answer(false) }.buttonStyle(.quiet)
+            Button(yes) { answer(true) }.buttonStyle(.main).disabled(!isReady)
         }
-        .padding(14)
-        .frame(maxHeight: .infinity)
-        .background(FloatingPanel(shape: Rounded(12)))
-        .accessibilityElement(children: .contain)
         .accessibilityLabel(Self.title(question))
         .task {
             try? await Task.sleep(for: .milliseconds(500))
             isReady = true
+        }
+    }
+
+    private func list(_ lines: [(text: String, isDetail: Bool)]) -> some View {
+        FadingScroll {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Circle().fill(line.isDetail ? .clear : Theme.quiet).frame(width: 4, height: 4)
+                            .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 2 }
+                        Text(line.text).font(Font(PageCardSize.font)).foregroundStyle(line.isDetail ? Theme.quiet : Theme.ink)
+                            .fixedSize(horizontal: false, vertical: true).padding(.vertical, 3)
+                    }
+                    .frame(minHeight: 22)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

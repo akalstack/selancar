@@ -77,7 +77,7 @@ struct SuggestionList: View {
             .padding(Self.inset)
         }
         .frame(width: frame.width, height: frame.height)
-        .background(FloatingPanel(shape: Rounded(12)))
+        .background(FloatingPanel(shape: Rounded(Theme.cardRadius)))
         .offset(x: frame.minX, y: frame.minY)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Saved passwords")
@@ -142,7 +142,14 @@ struct PasswordCard: View {
         _username = State(initialValue: question.username)
     }
 
-    static func height(_ question: PasswordQuestion) -> CGFloat { question.isUpdate ? 104 : 142 }
+    static func height(_ question: PasswordQuestion) -> CGFloat {
+        PageCardSize.height(detail: detail(question), content: question.isUpdate ? 0 : 44)
+    }
+
+    private static func detail(_ question: PasswordQuestion) -> String {
+        let site = URL(string: question.site)?.siteName ?? question.site
+        return question.isUpdate && !question.username.isEmpty ? "\(question.username) on \(site)" : "For \(site)"
+    }
 
     static func text(_ question: PasswordQuestion) -> String {
         let site = URL(string: question.site)?.siteName ?? question.site
@@ -152,35 +159,23 @@ struct PasswordCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                Sign("key.fill").font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.accent)
-                    .frame(width: 22).accessibilityHidden(true)
-                Text(Self.text(question)).words(13).foregroundStyle(Theme.ink).lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .help(question.site)
-            Spacer(minLength: 8)
+        PageCard(
+            title: question.isUpdate ? "Update your password?" : "Save your password?", detail: Self.detail(question),
+            help: question.site
+        ) {
+            PageCardSign(symbol: "key.fill")
+        } content: {
             if !question.isUpdate {
-                PromptField("Username", text: $username, prompt: "Username").labelsHidden().textFieldStyle(.plain)
-                    .accessibilityLabel("Username")
-                    .words(13).foregroundStyle(Theme.ink).autocorrectionDisabled()
-                    .onSubmit { answer(.save) }
-                    .padding(.horizontal, 10).frame(height: 30)
-                    .background(Rounded(8).fill(Theme.field))
-                Spacer(minLength: 8)
+                PromptField("Username", text: $username, prompt: "Username").accessibilityLabel("Username")
+                    .autocorrectionDisabled().onSubmit { answer(.save) }
+                    .quietField(height: 32).padding(.top, 12)
             }
-            HStack(spacing: 6) {
-                if !question.isUpdate { NoticeButton(title: "Never Here", isMain: false) { answer(.never) } }
-                Spacer(minLength: 0)
-                NoticeButton(title: "Not Now", isMain: false) { answer(.later) }
-                NoticeButton(title: question.isUpdate ? "Update" : "Save", isMain: true) { answer(.save) }
-            }
+        } buttons: {
+            if !question.isUpdate { Button("Never Here") { answer(.never) }.buttonStyle(.quiet) }
+            Spacer(minLength: 0)
+            Button("Not Now") { answer(.later) }.buttonStyle(.quiet)
+            Button(question.isUpdate ? "Update" : "Save") { answer(.save) }.buttonStyle(.main)
         }
-        .padding(14)
-        .frame(maxHeight: .infinity)
-        .background(FloatingPanel(shape: Rounded(12)))
-        .accessibilityElement(children: .contain)
         .accessibilityLabel(Self.text(question))
     }
 

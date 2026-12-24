@@ -135,7 +135,7 @@ struct QuickLinkForm: View {
         ) {
             Text(parts.text(index)).lineLimit(1).truncationMode(.middle)
         }
-        .toggleStyle(.button)
+        .toggleStyle(.chip)
         .accessibilityHint("Marks the part that changes")
     }
 

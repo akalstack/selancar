@@ -46,7 +46,7 @@ final class Extensions {
 
     var isPossible: Bool { engine != nil }
 
-    private func take(_ event: ExtensionEvent) {
+    func take(_ event: ExtensionEvent) {
         switch event {
         case .asks(let question):
             questions.append(question)

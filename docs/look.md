@@ -71,6 +71,12 @@ Something to look at before it is chosen is a `PictureCard`: the picture 12 roun
 
 The library and routines are a `PanelSheet`: the list on the ground, and a sheet with a title (`PanelHead`) and what is chosen. Buttons that need a chosen row are only there with one. What is filled in over a window is a `SheetForm`: a title, cards with `SettingField` and the other rows of Settings, and the main button at the right end. Where nothing is yet stands an `EmptyState`: a quiet symbol, one sentence and one way to begin.
 
+## Cards over the page
+
+What asks for an answer over a page is a `PageCard`, 360 wide with 16 around: a sign of 36 points, a title in semibold, what it is about in the quiet ink, and the answers at the end. A site has its own icon there, Selancar a symbol on the accent color. The answers to a site are equally large and look the same, because Selancar does not say which one is right. Elsewhere the usual answer is the main button. On a white or black card the ground of a button is made of the ink (`isFloating`), so it can always be seen. Its height is counted (`PageCardSize`), because the page has to know where the card takes clicks.
+
+A notice is one line with at most one button on a ground of its own. A page that did not open is an `EmptyState`.
+
 ## Chat
 
 What the person wrote is a bubble (18 round, 16 by 9 around the words). What AI writes has none: it is text on the sheet, 13 points with 5 between the lines. Headings are 20, 17, 15 and 14. Code, tables, charts and diagrams lie on `field`, 12 round, and have a quiet head at most.

@@ -4,19 +4,18 @@ import SwiftUI
 /// In the corner over the page: find, what a site asks for, and saving a password.
 struct PageTools: View {
     let shell: ShellModel
-    private static let width: CGFloat = 340
+    private static let width = PageCardSize.width
     private static let findHeight: CGFloat = 44
-    private static let questionHeight: CGFloat = 104
 
     /// Where it takes clicks.
     static func frame(in layout: ShellLayout, shell: ShellModel) -> CGRect {
-        let hasFind = shell.find.isOpen && shell.view == .page, hasQuestion = shell.question != nil
+        let hasFind = shell.find.isOpen && shell.view == .page, question = shell.question
         let asked = shell.passwordQuestion?.question
         let height = max(0, layout.page.height - 24)
         let heights = [
-            hasFind ? findHeight : nil, hasQuestion ? questionHeight : nil,
-            shell.playbackOfferInView.map { _ in PlaybackCard.height }, asked.map(PasswordCard.height),
-            shell.applePairing.map { _ in AppleCodeCard.height },
+            hasFind ? findHeight : nil, question.map(QuestionCard.height),
+            shell.playbackOfferInView.map(PlaybackCard.height), asked.map(PasswordCard.height),
+            shell.applePairing.map(AppleCodeCard.height),
             shell.extensionQuestion.map { min(ExtensionCard.height($0), height) },
         ].compactMap { $0 }
         guard !heights.isEmpty else { return .zero }
@@ -35,11 +34,11 @@ struct PageTools: View {
                     FindBar(shell: shell).frame(height: Self.findHeight).transition(enters)
                 }
                 if let question = shell.question {
-                    QuestionCard(shell: shell, question: question).frame(height: Self.questionHeight).id(question.id)
+                    QuestionCard(shell: shell, question: question).frame(height: QuestionCard.height(question)).id(question.id)
                         .transition(enters)
                 }
                 if let offer = shell.playbackOfferInView {
-                    PlaybackCard(shell: shell, offer: offer).frame(height: PlaybackCard.height).id(offer.place)
+                    PlaybackCard(shell: shell, offer: offer).frame(height: PlaybackCard.height(offer)).id(offer.place)
                         .transition(enters)
                 }
                 if let (page, question) = shell.passwordQuestion {
@@ -47,7 +46,7 @@ struct PageTools: View {
                         .id(question.id).transition(enters)
                 }
                 if let pairing = shell.applePairing {
-                    AppleCodeCard(shell: shell, pairing: pairing).frame(height: AppleCodeCard.height).transition(enters)
+                    AppleCodeCard(shell: shell, pairing: pairing).frame(height: AppleCodeCard.height(pairing)).transition(enters)
                 }
                 if let question = shell.extensionQuestion {
                     ExtensionCard(question: question) { shell.answer(question, $0) }
@@ -103,7 +102,7 @@ private struct FindBar: View {
         }
         .padding(.leading, 14).padding(.trailing, 6)
         .frame(maxHeight: .infinity)
-        .background(FloatingPanel(shape: Rounded(12)))
+        .background(FloatingPanel(shape: Rounded(Theme.sheetRadius)))
         .onChange(of: find.text) { shell.findTyped() }
         .onChange(of: find.focus, initial: true) {
             isFocused = true
@@ -115,32 +114,44 @@ private struct FindBar: View {
     }
 }
 
-/// The page waits for the answer. It is never given by a key that was meant for the page.
+/// The page waits for the answer. It is never given by a key that was meant for the page. Both answers look the same:
+/// Selancar does not say which one is right.
 private struct QuestionCard: View {
     let shell: ShellModel
     let question: SiteQuestion
 
+    static func height(_ question: SiteQuestion) -> CGFloat { PageCardSize.height(detail: detail(question)) }
+
+    private static func detail(_ question: SiteQuestion) -> String { "wants to \(SitePermission.phrase(question.kinds))" }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                // The site asks, and not Selancar.
-                SiteIcon(site: URL(string: "https://\(question.site)")?.siteName ?? question.site, size: 20, store: shell.store)
-                    .frame(width: 22).accessibilityHidden(true)
-                Text(question.text).words(13).foregroundStyle(Theme.ink).lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
+        PageCard(title: question.name, detail: Self.detail(question), help: question.site, cutsTitle: .head) {
+            // The site asks, and not Selancar.
+            if let icon {
+                SitePicture(icon: icon, size: 32)
+            } else {
+                SiteTile(name: question.name, size: PageCardSize.icon)
             }
-            .help(question.site)
-            Spacer(minLength: 8)
-            HStack(spacing: 6) {
-                Spacer(minLength: 0)
-                NoticeButton(title: "Don’t Allow", isMain: false) { shell.answer(question, false) }
-                NoticeButton(title: "Allow", isMain: true) { shell.answer(question, true) }
+        } content: {
+        } buttons: {
+            Button {
+                shell.answer(question, false)
+            } label: {
+                Text("Don’t Allow").frame(maxWidth: .infinity)
+            }
+            Button {
+                shell.answer(question, true)
+            } label: {
+                Text("Allow").frame(maxWidth: .infinity)
             }
         }
-        .padding(14)
-        .frame(maxHeight: .infinity)
-        .background(FloatingPanel(shape: Rounded(12)))
-        .accessibilityElement(children: .contain)
+        .buttonStyle(.quiet)
         .accessibilityLabel(question.text)
+    }
+
+    /// The icon of the page only when the page itself asks, and not something of another site inside it.
+    private var icon: NSImage? {
+        let isPage = shell.store.tabs[question.tab]?.url?.host() == URL(string: question.site)?.host()
+        return isPage ? shell.store.icon(of: question.tab) : shell.space.icons[question.name]
     }
 }

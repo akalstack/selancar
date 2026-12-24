@@ -143,7 +143,7 @@ struct AIRows: View {
 
     /// Only for a model that has them.
     @ViewBuilder private var choices: some View {
-        Rectangle().fill(Theme.hairline).frame(height: 1)
+        Color.clear.frame(height: 1)
         if let model = shell.pickedModel {
             if !model.efforts.isEmpty {
                 HStack(spacing: 10) {
@@ -296,8 +296,7 @@ private struct FullAccessForm: View {
                 FadingScroll {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(draft.sites, id: \.self) { site in
-                            Toggle(site, isOn: isChosen(site)).toggleStyle(.checkbox).words(13).tint(Theme.accent)
-                                .frame(height: 30)
+                            Toggle(site, isOn: isChosen(site)).toggleStyle(.tick)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -307,8 +306,7 @@ private struct FullAccessForm: View {
                     PromptField("Add a site", text: typed, prompt: "Add a site, such as example.com")
                         .accessibilityLabel("Add a site")
                         .textFieldStyle(.plain).words(13).focused($isTyping).onSubmit(submit)
-                        .padding(.horizontal, 10).frame(height: 30)
-                        .background(Rounded(8).fill(Theme.field))
+                        .padding(.horizontal, 10).frame(height: 30).background { QuietField() }
                     Button("Allow") { shell.confirmFullAccess() }
                         .buttonStyle(GoButton()).disabled(draft.chosen.isEmpty)
                 }

@@ -85,12 +85,13 @@ private struct NoticeCard<Buttons: View>: View {
     @ViewBuilder let buttons: Buttons
 
     var body: some View {
-        HStack(spacing: 8) {
-            Text(text).words(13).foregroundStyle(Theme.ink).lineLimit(1).padding(.trailing, 6)
+        HStack(spacing: 4) {
+            Text(text).words(13).foregroundStyle(Theme.ink).lineLimit(1).padding(.trailing, 10)
             buttons
         }
         .padding(.leading, 16).padding(.trailing, 8).frame(minHeight: 44)
-        .background(FloatingPanel(shape: Rounded(12)))
+        .environment(\.isFloating, true)
+        .background(FloatingPanel(shape: Rounded(Theme.sheetRadius)))
         .accessibilityElement(children: .contain)
     }
 }
@@ -104,10 +105,7 @@ private struct AdjustMenu: View {
         Menu {
             ForEach(choices, id: \.title) { choice in Button(choice.title, action: choice.run) }
         } label: {
-            Text("Adjust").words(12.5, .medium).foregroundStyle(Theme.quiet).fixedSize()
-                .padding(.horizontal, 10).frame(height: 28)
-                .background(Rounded(8).fill(isHovering ? Theme.hover : Theme.field))
-                .contentShape(Rectangle())
+            NoticeWords(title: "Adjust", isMain: false, isHovering: isHovering)
         }
         .menuStyle(.button).buttonStyle(PressStyle(scale: 0.96)).menuIndicator(.hidden).fixedSize()
         .onHover { isHovering = $0 }
@@ -122,14 +120,28 @@ struct NoticeButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title).words(12.5, .medium).foregroundStyle(isMain ? Theme.accent : Theme.quiet)
-                .fixedSize()
-                .padding(.horizontal, 10).frame(height: 28)
-                .background(Rounded(8).fill(isHovering ? Theme.hover : Theme.field))
-                .contentShape(Rectangle())
+            NoticeWords(title: title, isMain: isMain, isHovering: isHovering)
         }
         .buttonStyle(PressStyle(scale: 0.96))
         .onHover { isHovering = $0 }
+    }
+}
+
+/// The answer most people want lies on a field of its own, and the others are only words until the pointer is there.
+private struct NoticeWords: View {
+    let title: String
+    let isMain: Bool
+    let isHovering: Bool
+
+    var body: some View {
+        Text(title).words(12.5, .medium).foregroundStyle(isMain || isHovering ? Theme.ink : Theme.quiet)
+            .lineLimit(1).fixedSize()
+            .padding(.horizontal, isMain ? 12 : 10).frame(height: 28)
+            .background {
+                if isMain { QuietField() }
+                if isHovering { Rounded(Theme.buttonRadius).fill(Theme.hover) }
+            }
+            .contentShape(Rectangle())
     }
 }
 
@@ -151,10 +163,11 @@ struct SuggestionCard: View {
                 NoticeButton(title: "Not Now", isMain: false) { shell.store.answerSuggestion(false) }
             }
         }
-        .padding(10)
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Rounded(Theme.tabRadius).fill(Theme.panel))
-        .background(Rounded(Theme.tabRadius).fill(Theme.field))
+        .environment(\.isOnCard, true)
+        .background(Rounded(Theme.cardRadius).fill(Theme.field))
+        .background(Rounded(Theme.cardRadius).fill(Theme.panel))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Suggestion")
     }

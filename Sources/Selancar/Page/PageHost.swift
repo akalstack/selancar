@@ -424,22 +424,18 @@ private struct FailureView: View {
     let retry: () -> Void
 
     var body: some View {
-        VStack(spacing: 8) {
-            Text(title).words(20, .semibold).foregroundStyle(Theme.ink)
-            Text(detail).words(13).foregroundStyle(Theme.quiet)
-                .multilineTextAlignment(.center).frame(maxWidth: 380)
-            Button(action: retry) {
-                Text("Try Again").words(13, .medium).foregroundStyle(Theme.ink)
-                    .padding(.horizontal, 14).frame(height: 32)
-                    .background(Rounded(9).fill(Theme.field))
-            }
-            .buttonStyle(PressStyle(scale: 0.96))
-            .padding(.top, 8)
+        EmptyState(symbol: symbol, title: title, text: detail) {
+            Button("Try Again", action: retry).buttonStyle(.quiet)
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         // A page that drew nothing is white in every theme.
         .background(Theme.surface)
+    }
+
+    private var symbol: String {
+        switch failure {
+        case .couldNotLoad: "globe"
+        case .crashed: "exclamationmark.triangle"
+        }
     }
 
     private var title: String {

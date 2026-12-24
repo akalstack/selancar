@@ -76,3 +76,45 @@ struct ChoiceBar<Value: Hashable, Choices: View>: View {
         }
     }
 }
+
+/// A row with a tick, where several can be chosen.
+struct TickStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            configuration.isOn.toggle()
+        } label: {
+            HStack(spacing: 10) {
+                ZStack {
+                    if configuration.isOn { Rounded(5).fill(Theme.accent) } else { Rounded(5).strokeBorder(Theme.strongEdge) }
+                    Sign("checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.onAccent)
+                        .opacity(configuration.isOn ? 1 : 0)
+                }
+                .frame(width: 16, height: 16)
+                configuration.label.words(13).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.head)
+                Spacer(minLength: 0)
+            }
+            .frame(height: 30).contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(scale: 0.99))
+        .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
+    }
+}
+
+/// One of several words side by side, each on or off by itself.
+struct ChipStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            configuration.isOn.toggle()
+        } label: {
+            configuration.label.words(12, .medium).foregroundStyle(configuration.isOn ? Theme.onAccent : Theme.ink)
+                .padding(.horizontal, 10).frame(height: 26)
+                .background { if configuration.isOn { Rounded(Theme.buttonRadius).fill(Theme.accent) } else { QuietField() } }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(scale: 0.97))
+        .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
+    }
+}
+
+extension ToggleStyle where Self == TickStyle { static var tick: TickStyle { TickStyle() } }
+extension ToggleStyle where Self == ChipStyle { static var chip: ChipStyle { ChipStyle() } }

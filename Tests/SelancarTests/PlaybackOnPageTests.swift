@@ -126,7 +126,7 @@ extension AppTests {
             #expect(shell.notice == nil)
             await window.rest()
             let area = PageTools.frame(in: window.stage.layout, shell: shell)
-            #expect(area.height == PlaybackCard.height, "it can be clicked")
+            #expect(area.height == PlaybackCard.height(try #require(shell.playbackOfferInView)), "it can be clicked")
 
             shell.answer(try #require(shell.playbackOfferInView), true)
             try await until("the other engine") { shell.store.activePage?.engine.playsProtected == true }

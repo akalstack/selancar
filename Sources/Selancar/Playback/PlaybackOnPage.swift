@@ -150,36 +150,20 @@ extension ShellModel {
 }
 
 struct PlaybackCard: View {
-    static let height: CGFloat = 136
     let shell: ShellModel
     let offer: PlaybackOffer
 
+    static func height(_ offer: PlaybackOffer) -> CGFloat { PageCardSize.height(detail: offer.text) }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 10) {
-                Sign(PlaybackMark.symbol).font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Theme.accent).frame(width: 22).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(offer.title).words(13, .medium).foregroundStyle(Theme.ink)
-                    Text(offer.text)
-                        .words(12).foregroundStyle(Theme.quiet).lineLimit(3)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .help(offer.place)
-            Spacer(minLength: 8)
-            HStack(spacing: 6) {
-                Spacer(minLength: 0)
-                NoticeButton(title: offer.kind == .fails ? "OK" : "Not Now", isMain: false) { shell.answer(offer, false) }
-                if offer.kind != .fails {
-                    NoticeButton(title: "Play Here", isMain: true) { shell.answer(offer, true) }
-                }
-            }
+        PageCard(title: offer.title, detail: offer.text, help: offer.place) {
+            PageCardSign(symbol: PlaybackMark.symbol)
+        } content: {
+        } buttons: {
+            Spacer(minLength: 0)
+            Button(offer.kind == .fails ? "OK" : "Not Now") { shell.answer(offer, false) }.buttonStyle(.quiet)
+            if offer.kind != .fails { Button("Play Here") { shell.answer(offer, true) }.buttonStyle(.main) }
         }
-        .padding(14)
-        .frame(maxHeight: .infinity)
-        .background(FloatingPanel(shape: Rounded(12)))
-        .accessibilityElement(children: .contain)
         .accessibilityLabel(offer.title)
     }
 }
