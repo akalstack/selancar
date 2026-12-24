@@ -41,6 +41,10 @@ case " $* " in *bitwarden*) if [ -d "$bitwarden" ]; then
 fi ;; esac
 # Chromium stops drawing a window that others cover, which happens to a check behind a locked screen.
 set -- --disable-backgrounding-occluded-windows "$@"
+# Pretend devices, so the real camera and microphone are never used, and only the page itself can be shared.
+set -- --use-fake-device-for-media-stream --auto-accept-this-tab-capture "$@"
+# A pretend key for passkeys can only be plugged in through Chromium's tools.
+case " $* " in *passkeys*) set -- --remote-debugging-port=0 "$@" ;; esac
 # Made-up sites, for what depends on the name of one. "insecure.example" is not on this Mac, so it counts as plain http.
 set -- "--host-resolver-rules=MAP *.example 127.0.0.1$names" "$@"
 CFFIXED_USER_HOME="$home" arch -"${ENGINE_ARCH:-arm64}" "${APP:-build/Selancar.app}"/Contents/MacOS/Selancar --check-engine "build/check/$name.json" \

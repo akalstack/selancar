@@ -21,6 +21,8 @@
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSCameraUsageDescription</key><string>Sites you allow can use the camera, for example for a video call.</string>
 	<key>NSMicrophoneUsageDescription</key><string>Sites you allow can use the microphone, for example for a call.</string>
+	<key>NSAudioCaptureUsageDescription</key><string>When you share your screen or a window, its sound can be shared too.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key><string>Your phone can sign you in to a site with a passkey, and has to be near for that.</string>
 	<key>NSLocationUsageDescription</key><string>Sites you allow can use your location, for example for a map.</string>
 	<key>NSLocationWhenInUseUsageDescription</key><string>Sites you allow can use your location, for example for a map.</string>
 	<!-- What makes it a browser for macOS: links of other apps, and the choice of the default browser. -->

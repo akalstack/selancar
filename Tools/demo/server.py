@@ -204,6 +204,58 @@ LOGINS = {"/login": login(), "/login/unseen": login("opacity:0"), "/login/nothin
           "/signed-in": "<!doctype html><title>Signed in</title><h1>Welcome back</h1>"}
 
 
+# What sites with calls, video and sign-ins do, one button for each. What came of it stands in the page.
+STUDIO = """<!doctype html><title>Studio</title><style>button, a { display: inline-block; margin: 6px; padding: 8px }</style>
+<h1>Studio</h1><video id=screen width=320 height=180 muted playsinline></video><p id=small style="font-size: 6px">Small print</p>
+<script>
+const say = (text) => document.body.dataset.said = text;
+const attempt = (work) => async () => { say('…'); try { say(await work() || 'done'); } catch (e) { say(e.name + ': ' + e.message); } };
+let stream;
+const show = async (wanted) => { stream = await wanted; screen_.srcObject = stream; await screen_.play();
+  return 'live ' + stream.getTracks().map((track) => track.kind).sort().join(' '); };
+const screen_ = document.getElementById('screen');
+const key = () => { const site = { id: location.hostname, name: 'Studio' }, challenge = crypto.getRandomValues(new Uint8Array(32));
+  return { challenge, rp: site, rpId: site.id, user: { id: new Uint8Array(8), name: 'ann', displayName: 'Ann' }, timeout: 20000,
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }], authenticatorSelection: { residentKey: 'required', userVerification: 'required' } }; };
+const acts = {
+  camera: () => show(navigator.mediaDevices.getUserMedia({ video: true, audio: true })),
+  share: () => show(navigator.mediaDevices.getDisplayMedia({ video: true, audio: true, preferCurrentTab: true })),
+  stop: () => { stream.getTracks().forEach((track) => track.stop()); return 'stopped'; },
+  protected: () => navigator.requestMediaKeySystemAccess('com.widevine.alpha',
+    [{ initDataTypes: ['cenc'], videoCapabilities: [{ contentType: 'video/mp4; codecs="avc1.42E01E"' }] }]),
+  full: () => screen_.requestFullscreen(),
+  hang: () => { setTimeout(() => { for (;;) {} }, 50); },
+  news: () => Notification.requestPermission(),
+  place: () => new Promise((yes, no) => navigator.geolocation.getCurrentPosition(() => yes('here'), (e) => no(new Error(e.message)))),
+  makekey: async () => 'made ' + (await navigator.credentials.create({ publicKey: key() })).type,
+  usekey: async () => 'used ' + (await navigator.credentials.get({ publicKey: key() })).type,
+};
+for (const [name, work] of Object.entries(acts)) {
+  const button = document.createElement('button');
+  button.id = name; button.textContent = name; button.onclick = attempt(work);
+  document.body.append(button);
+}
+</script><a id=link href="/page/2">Another page</a>"""
+
+
+def paper():
+    """A small PDF with two pages, made here so that every byte is known."""
+    texts = [b"BT /F1 24 Tf 72 700 Td (Tide tables) Tj ET", b"BT /F1 24 Tf 72 700 Td (Second page) Tj ET"]
+    parts = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>"]
+    for text in (5, 6):
+        parts.append(b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents %d 0 R "
+                     b"/Resources << /Font << /F1 7 0 R >> >> >>" % text)
+    parts += [b"<< /Length %d >>\nstream\n%s\nendstream" % (len(text), text) for text in texts]
+    parts.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    body, places = b"%PDF-1.4\n", []
+    for number, part in enumerate(parts, 1):
+        places.append(len(body))
+        body += b"%d 0 obj\n%s\nendobj\n" % (number, part)
+    table = b"".join(b"%010d 00000 n \n" % place for place in places)
+    return body + b"xref\n0 %d\n0000000000 65535 f \n%strailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (
+        len(parts) + 1, table, len(parts) + 1, len(body))
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         self.rfile.read(int(self.headers.get("Content-Length") or 0))
@@ -257,6 +309,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send(BROKEN)
         elif path == "/links":
             self.send(LINKS)
+        elif path == "/studio":
+            self.send(STUDIO)
+        elif path == "/paper.pdf":
+            body = paper()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
         elif path == "/tall":
             self.send(TALL)
         elif path == "/ask":
