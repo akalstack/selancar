@@ -255,6 +255,7 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate, HasLiveColors {
         if [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type) { stage.tabs.dropCursor() }
         guard event.type == .keyDown else { return super.sendEvent(event) }
         if let cancel = shell.cancelHold, event.characters == "\u{1B}" { return cancel() }
+        if event.keyCode == 53, !shell.bar.isOpen, stage.checkPanel?.escape() == true { return }
         if let setup, !event.modifierFlags.contains(.command) {
             if !setup.handle(event) { super.sendEvent(event) }
             return

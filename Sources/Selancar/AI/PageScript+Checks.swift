@@ -38,6 +38,18 @@ extension PageScript {
           return true;
         };
         const answers = 'textarea[name^=g-recaptcha-response], textarea[name^=h-captcha-response], input[name^=cf-turnstile-response], input[name=fc-token]';
+        const allOf = boxes => {
+          if (!boxes.length) return null;
+          const left = Math.min(...boxes.map(b => b[0])), top = Math.min(...boxes.map(b => b[1]));
+          const right = Math.max(...boxes.map(b => b[0] + b[2])), bottom = Math.max(...boxes.map(b => b[1] + b[3]));
+          return [left, top, right - left, bottom - top];
+        };
+        /// What a person presses on a page that is nothing but a test, so the small window can show that part.
+        const controls = 'button, iframe, input:not([type=hidden]), input[name^=cf-turnstile-response]';
+        const control = e => {
+          const seen = e.type === 'hidden' ? e.closest('.cf-turnstile') || e.parentElement : e;
+          return seen && isSeen(seen) ? [boxOf(seen)] : [];
+        };
         /// - e: Only a box in the form of this element counts then, and one that covers everything.
         const checks = e => {
           const found = [], area = e && (e.form || e.closest('form, dialog, [role=dialog]') || document.body);
@@ -45,7 +57,7 @@ extension PageScript {
             const box = at ? boxOf(at) : null;
             found.push({ maker, blocks, box });
           };
-          if (isAllCheck()) return { maker: 'Cloudflare', blocks: true, isPage: true, box: null };
+          if (isAllCheck()) return { maker: 'Cloudflare', blocks: true, isPage: true, box: allOf([...document.querySelectorAll(controls)].flatMap(control)) };
           for (const root of roots()) {
             for (const frame of root.querySelectorAll('iframe')) {
               const part = partOf(frame);
@@ -65,10 +77,7 @@ extension PageScript {
           }
           if (!found.length) return null;
           const first = found.find(f => f.blocks) || found[0];
-          const boxes = found.filter(f => f.maker === first.maker && f.box).map(f => f.box);
-          const left = Math.min(...boxes.map(b => b[0])), top = Math.min(...boxes.map(b => b[1]));
-          const right = Math.max(...boxes.map(b => b[0] + b[2])), bottom = Math.max(...boxes.map(b => b[1] + b[3]));
-          return { maker: first.maker, blocks: first.blocks, isPage: false, box: [left, top, right - left, bottom - top] };
+          return { maker: first.maker, blocks: first.blocks, isPage: false, box: allOf(found.filter(f => f.maker === first.maker && f.box).map(f => f.box)) };
         };
         """#
 }

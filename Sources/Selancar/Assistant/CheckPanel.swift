@@ -21,7 +21,6 @@ final class CheckPanel: SurfaceView {
     private let bottom: NSView
     private var pageView: NSView?
     private var shown: String?
-    private var keys: Any?
     private var isClosing = false
     var closed: () -> Void = {}
 
@@ -64,11 +63,6 @@ final class CheckPanel: SurfaceView {
             } else {
                 fadeIn(over: MotionToken.fade)
             }
-            keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-                guard let self, event.window === window, event.keyCode == 53, !isClosing else { return event }
-                checks.close()
-                return nil
-            }
         }
         if let pageView { window?.makeFirstResponder(pageView) }
         if let words = checks.open?.words {
@@ -81,8 +75,6 @@ final class CheckPanel: SurfaceView {
     func close(to end: CGRect?) {
         guard !isClosing else { return }
         isClosing = true
-        if let keys { NSEvent.removeMonitor(keys) }
-        keys = nil
         letGo()
         closed()
         let now = frameOnScreen
@@ -105,6 +97,13 @@ final class CheckPanel: SurfaceView {
 
     /// Another part of the window takes no keys while the person is in here.
     var hasKeyboard: Bool { (window?.firstResponder as? NSView)?.isDescendant(of: self) == true }
+
+    /// Escape puts it away, also while the site's own test has the keyboard. The task still waits.
+    func escape() -> Bool {
+        guard !isClosing else { return false }
+        checks.close()
+        return true
+    }
 
     // MARK: The page
 
@@ -136,7 +135,8 @@ final class CheckPanel: SurfaceView {
         let test = checks.open?.place
         let wanted =
             test.map { CGSize(width: max($0.width + 48, 440), height: max($0.height + 48, 400)) }
-            ?? CGSize(width: 760, height: 480)
+            // Nobody knows where it is, so nothing at the sides may be cut off.
+            ?? CGSize(width: page.width, height: 480)
         let size = CGSize(
             width: min(wanted.width, page.width, room.width).rounded(),
             height: min(wanted.height, page.height, room.height).rounded())

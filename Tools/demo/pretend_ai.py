@@ -100,6 +100,9 @@ SCENES = [
                      {"values": ["Balangan", "High", "1–2.5 m", "Long lefts"], "source": PAGES + "/page/1"},
                      {"values": ["Dreamland", "Any", "1 m", "Beginners"]}]}}},
         {"text": "Dreamland is the calmest. I did not find a page for its numbers, so they have no source.", "slow": 0.04}]),
+    # A page that wants to know whether a person is there.
+    ("closed shop", [{"call": "open_page", "args": {"url": PAGES + "/hands/wall"}}, {"call": "read_page", "args": {}},
+                     {"text": "I read it.", "slow": 0.02}]),
     ("remember", [
         {"call": "read_page", "args": {}},
         {"call": "remember", "args": {"text": "Surfs with a 7'2 board and prefers mornings"}},

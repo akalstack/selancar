@@ -65,12 +65,22 @@ extension AppTests {
             let panel = try #require(panel)
             #expect(view.isDescendant(of: panel) && view.frame.size == size, "the site sees no other window")
             #expect(shell.store.activeID == mine && shell.store.activePage?.engine.view.frame == before)
+            // The button stands at the left edge of a wide page.
+            try await until("the place of the button") { (try? self.checks)?.items.first?.place != nil }
+            await window.rest()
+            let place = try #require(try checks.items.first?.place)
+            let hole = try #require(view.superview)
+            #expect(hole.bounds.contains(view.convert(place, to: hole)), "the button can be pressed")
             #expect(panel.frame.minX >= 0 && window.contentView!.bounds.contains(panel.frame))
             #expect(
                 shell.chat?.isRunning == true && shell.chat?.isPaused == false)
 
             // Escape puts it away. The test still waits.
-            try checks.close()
+            window.sendEvent(
+                try #require(
+                    NSEvent.keyEvent(
+                        with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                        context: nil, characters: "\u{1B}", charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53)))
             let left = try checks.items.count
             #expect(self.panel == nil && left == 1 && !view.isDescendant(of: panel))
             try checks.solve(item.chat, in: shell)
