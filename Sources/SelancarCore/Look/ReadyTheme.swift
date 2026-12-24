@@ -13,11 +13,11 @@ public enum ReadyTheme: String, CaseIterable, Identifiable, Sendable, Codable {
         case .selancar: nil
         case .graphite: Blend(Shade(0x5E6672))
         case .teal: Blend([Shade(0x0F7C78), Shade(0x2A6FB0)])
-        case .forest: Blend([Shade(0x2F7A45), Shade(0x6E8A2C)])
-        case .sand: Blend([Shade(0x8C6A2F), Shade(0xB07A4A)])
-        case .copper: Blend([Shade(0xB0532A), Shade(0xA83A5E)])
-        case .rose: Blend([Shade(0xB83A6B), Shade(0xC2653A)])
-        case .violet: Blend([Shade(0x6B4BC4), Shade(0xB04A9A), Shade(0x3F62D0)])
+        case .forest: Blend([Shade(0x2C6E49), Shade(0x6A7F3C)])
+        case .sand: Blend([Shade(0x86692F), Shade(0x9A8466)])
+        case .copper: Blend([Shade(0xAE5226), Shade(0xB98232)])
+        case .rose: Blend([Shade(0xB83A6B), Shade(0xB25C86)])
+        case .violet: Blend([Shade(0x6B4BC4), Shade(0x8A5FC8), Shade(0x3F62D0)])
         }
     }
 

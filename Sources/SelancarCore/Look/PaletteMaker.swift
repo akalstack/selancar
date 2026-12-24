@@ -102,8 +102,9 @@ public struct PaletteMaker: Sendable {
         let light = side.isDark ? between(0.003, 0.034) : between(0.86, 0.71)
         func tone(_ color: SeenColor, _ luminance: Double) -> Shade {
             var color = color
-            // Near white and near black a screen has less room, so the hue is what counts there.
-            color.strength *= 0.12 + 0.88 * share
+            // Near white and near black a screen has less room, so the hue is what counts there. Large areas are calmer than
+            // the color itself. Only with the slider at its end they have all of it.
+            color.strength *= (0.12 + 0.88 * share) * (0.4 + 0.6 * part * part)
             return color.shade(luminance: luminance)
         }
         let stops = colors.map { tone($0, light) }

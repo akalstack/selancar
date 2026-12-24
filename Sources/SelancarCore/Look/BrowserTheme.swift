@@ -208,14 +208,15 @@ extension ThemeScene {
         }
     }
 
-    private var color: UInt32 {
+    /// The first says what is active. The others are those of the picture, so that what lies on it belongs to it.
+    private var colors: [UInt32] {
         switch self {
-        case .nightCity: 0xC04A9A
-        case .cherryBlossom: 0xC9447C
-        case .rainyDay: 0x1F7F8C
-        case .arcade: 0xA13BC4
-        case .paper: 0xB4532C
-        case .deepSea: 0x0E7C86
+        case .nightCity: [0xC04A9A, 0x5A4FC0, 0x4350B0]
+        case .cherryBlossom: [0xC9447C, 0x8A62B4, 0x6E6CB8]
+        case .rainyDay: [0x1F7F8C, 0x55788A]
+        case .arcade: [0xA13BC4, 0x5F48C8]
+        case .paper: [0xB4532C, 0x8E7448, 0x86734F]
+        case .deepSea: [0x0E7C86, 0x1F6FA6]
         }
     }
 
@@ -232,8 +233,8 @@ extension ThemeScene {
 
     /// - Parameter pictures: The drawn ones for a place, light and dark.
     public func theme(_ pictures: [PicturePlace: ThemePicture] = [:]) -> BrowserTheme {
-        var look = Look(colors: .own(Blend(Shade(color))))
-        look.amount = 0.7
+        var look = Look(colors: .own(Blend(colors.map { Shade($0) })))
+        look.amount = 0.6
         look.style = style
         for (place, picture) in pictures { look.setPicture(picture, at: place) }
         return BrowserTheme(id: "selancar-" + rawValue, name: name, maker: "Selancar", line: line, look: look)

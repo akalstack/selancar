@@ -38,6 +38,8 @@ Every surface, line and symbol takes its color from a role in `Theme`, and never
 
 In a theme with colors the ground is one gradient over the whole window. The sidebar and every sheet show that gradient through a layer of their own: `panelLayer` and `pageLayer` instead of a flat color (`WindowGround`, or `ground:` of a `SurfaceView`). In the standard look both are the flat colors they always were. `FixedColorTests` names every color a view writes itself.
 
+Large areas are calmer than the color a person picks: they have its hue and less of its strength, and only the slider **Color** at its end gives them all of it (`PaletteMaker`). What is small, such as the accent, a symbol and the logo, keeps the full color. A theme with pictures takes its colors from them. The ready themes are chosen by eye, in the light and in the dark, never by formula.
+
 | Role | For |
 | --- | --- |
 | `chrome` | The ground of the window |

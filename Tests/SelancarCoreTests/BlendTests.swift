@@ -11,7 +11,8 @@ import Testing
                 let side = Side(isDark: isDark), palette = theme.palette
                 for role in [Palette.Role.chrome, .panel, .surface] {
                     let strength = SeenColor(palette[role][side]).strength
-                    #expect(strength > (isDark ? 0.03 : 0.012), "\(theme.name) \(role) \(side.isDark): \(strength)")
+                    // Calm, but nobody takes it for grey.
+                    #expect(strength > (isDark ? 0.015 : 0.008), "\(theme.name) \(role) \(side.isDark): \(strength)")
                 }
             }
         }
