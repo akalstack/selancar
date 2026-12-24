@@ -15,6 +15,8 @@ public struct AnswerDocument: Equatable, Sendable {
         public var text: String
         public var style: Style = []
         public var link: URL?
+        /// A formula, without the signs around it. `text` has them, for copying.
+        public var formula: String?
     }
 
     public struct Block: Equatable, Sendable {
@@ -51,7 +53,14 @@ public struct AnswerDocument: Equatable, Sendable {
     }
 
     /// How a line of code was begun, so only the same fence ends it.
-    private struct Fence: Equatable { var mark: Character, count: Int, indent: Int }
+    private struct Fence: Equatable {
+        var mark: Character, count: Int, indent: Int
+        /// The end of a formula.
+        var end: String?
+    }
+
+    /// The language of a formula that stands alone.
+    public static let formula = "math"
 
     public private(set) var blocks: [Block] = []
     /// How many blocks came from complete lines. They do not change any more.
@@ -92,6 +101,10 @@ public struct AnswerDocument: Equatable, Sendable {
     private mutating func add(line: Substring, isWhole: Bool) {
         let indent = line.prefix { $0 == " " || $0 == "\t" }.count
         let text = line.dropFirst(indent)
+        if let fence, let end = fence.end {
+            guard isWhole else { return }
+            return addFormula(text, until: end)
+        }
         if let fence {
             // Code and tables come line by line.
             guard isWhole else { return }
@@ -112,6 +125,20 @@ public struct AnswerDocument: Equatable, Sendable {
             }
         }
         if text.isEmpty { return }
+        if let end = FormulaFinder.end(for: text), text.count < Formula.longest {
+            guard isWhole else { return }
+            // The name of an environment belongs to the formula.
+            let inside = end.hasPrefix("\\end") ? text : text.dropFirst(end.count)
+            // What has more words after it is a formula within a line.
+            let after = inside.range(of: end).map { inside[$0.upperBound...] }
+            if after?.allSatisfy({ $0.isWhitespace || $0.isPunctuation }) ?? true {
+                fence = Fence(mark: "$", count: end.count, indent: indent, end: end)
+                blocks.append(Block(kind: .code(Code(id: codes, language: Self.formula)), runs: []))
+                codes += 1
+                return addFormula(inside, until: end)
+            }
+        }
+        if !isWhole, text.count < 40, text.hasPrefix("\\begin{") || text == "\\" || "\\begin{".hasPrefix(text) { return }
         if text.hasPrefix("|") {
             if isWhole { addRow(text) }
             return
@@ -143,6 +170,17 @@ public struct AnswerDocument: Equatable, Sendable {
         blocks[blocks.count - 1].kind = .code(code)
     }
 
+    private mutating func addFormula(_ line: Substring, until end: String) {
+        let isEnvironment = end.hasPrefix("\\end")
+        guard let found = line.range(of: end) else {
+            if !line.allSatisfy(\.isWhitespace) { addCode(line) }
+            return
+        }
+        let last = isEnvironment ? line[..<found.upperBound] : line[..<found.lowerBound]
+        if !last.allSatisfy(\.isWhitespace) { addCode(last) }
+        closeCode()
+    }
+
     private mutating func closeCode() {
         fence = nil
         guard case .code(var code)? = blocks.last?.kind else { return }
@@ -151,7 +189,7 @@ public struct AnswerDocument: Equatable, Sendable {
     }
 
     private mutating func addRow(_ text: Substring) {
-        var cells = text.split(separator: "|", omittingEmptySubsequences: false).dropFirst()
+        var cells = FormulaFinder.cells(text).dropFirst()
         if cells.last?.allSatisfy(\.isWhitespace) == true { cells = cells.dropLast() }
         let trimmed = cells.map { $0.drop(while: \.isWhitespace) }
         if !trimmed.isEmpty, trimmed.allSatisfy({ cell in cell.allSatisfy { "-: ".contains($0) } && cell.contains("-") }) {
@@ -190,7 +228,7 @@ public struct AnswerDocument: Equatable, Sendable {
 
     // MARK: Inside a line
 
-    /// Bold, italic, code and links. While the line is still arriving, an open mark already counts and an unfinished one
+    /// Bold, italic, code, links and formulas. While the line is still arriving, an open mark already counts and an unfinished one
     /// waits, so no symbol shows and later words change nothing before them.
     static func runs(in text: Substring, isWhole: Bool) -> [Run] {
         var runs: [Run] = []
@@ -198,13 +236,24 @@ public struct AnswerDocument: Equatable, Sendable {
         var rest = text
         func add(_ part: some StringProtocol, _ style: Style, link: URL? = nil) {
             guard !part.isEmpty else { return }
-            if let last = runs.last, last.style == style, last.link == link {
+            if let last = runs.last, last.style == style, last.link == link, last.formula == nil {
                 runs[runs.count - 1].text += part
             } else {
                 runs.append(Run(text: String(part), style: style, link: link))
             }
         }
         while let first = rest.first {
+            if first == "$" || first == "\\" {
+                let before = rest.startIndex > text.startIndex ? text[text.index(before: rest.startIndex)] : nil
+                switch FormulaFinder.find(in: rest, after: before, isWhole: isWhole) {
+                case .formula(let formula, let next):
+                    runs.append(Run(text: String(rest[..<next.startIndex]), style: style, formula: formula))
+                    rest = next
+                    continue
+                case .maybe: return runs
+                case .none: break
+                }
+            }
             switch first {
             case "\\" where rest.count == 1 && !isWhole: rest = ""
             case "\\" where rest.count > 1:
@@ -241,7 +290,9 @@ public struct AnswerDocument: Equatable, Sendable {
                 rest = after
             case "[":
                 if let (label, url, next) = link(in: rest) {
-                    for run in Self.runs(in: label, isWhole: true) { add(run.text, style.union(run.style), link: url) }
+                    for run in Self.runs(in: label, isWhole: true) {
+                        if run.formula != nil { runs.append(run) } else { add(run.text, style.union(run.style), link: url) }
+                    }
                     rest = next
                 } else if !isWhole, couldBecomeLink(rest) {
                     rest = ""
@@ -250,7 +301,7 @@ public struct AnswerDocument: Equatable, Sendable {
                     rest = rest.dropFirst()
                 }
             default:
-                let end = rest.firstIndex { "\\`*[".contains($0) } ?? rest.endIndex
+                let end = rest.firstIndex { "\\`*[$".contains($0) } ?? rest.endIndex
                 if end == rest.startIndex {
                     add(rest.prefix(1), style)
                     rest = rest.dropFirst()

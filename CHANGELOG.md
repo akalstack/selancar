@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Formulas in answers** are set as in a book, between the words and on lines of their own. A copy has the text they were written with, and VoiceOver says them in words
 - **Charts in answers** for numbers AI read or worked out: lines, bars, parts of a whole and points. Pointing at one shows its value, Show as table has all of them, and the page they are from is linked
 - **Diagrams in answers.** AI draws one when it explains better than text, or when you ask: steps, who talks to whom, states, a structure, data, a timeline or a mind map. Selancar draws it by itself, in its own look, without loading anything. A click opens it large: zoom, copy, save as a picture, SVG or PDF, see its text, or say what should be different, with Undo
 - **Code in answers has colors**, the name of its language and a button to copy it. Long lines move sideways or can be wrapped, and code of more than 25 lines is folded with Show all. Changes show what was added and removed with a sign as well as a color

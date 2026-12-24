@@ -282,7 +282,8 @@ private struct Grammar: Sendable {
         "conf": "ini", "env": "ini", "properties": "ini", "html": "html", "htm": "html", "xml": "xml", "svg": "xml",
         "plist": "xml", "vue": "html", "svelte": "html", "css": "css", "scss": "css", "sass": "css", "less": "css",
         "lua": "lua", "r": "r", "dockerfile": "docker", "docker": "docker", "makefile": "make", "make": "make",
-        "diff": "diff", "patch": "diff", "markdown": "markdown", "md": "markdown", "mermaid": "mermaid",
+        "math": "math", "latex": "math", "tex": "math", "diff": "diff", "patch": "diff", "markdown": "markdown", "md": "markdown",
+        "mermaid": "mermaid",
     ]
 
     private static func set(_ words: String) -> Set<String> { Set(words.split(separator: " ").map(String.init)) }
@@ -450,6 +451,7 @@ private struct Grammar: Sendable {
         all["diff"] = Grammar(name: "Changes", form: .changes)
         all["markdown"] = Grammar(name: "Markdown", form: .plain)
         all["mermaid"] = Grammar(name: "Diagram", lineComments: [sign("%%")], quotes: [Sign.double], hasCalls: false)
+        all["math"] = Grammar(name: "Formula", lineComments: [sign("%")], hasCalls: false)
         return all
     }()
 }

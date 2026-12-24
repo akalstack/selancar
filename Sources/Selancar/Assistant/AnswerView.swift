@@ -122,13 +122,16 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         let after = tail.string as NSString
         var common = 0
         while common < min(after.length, storage.length - start),
-            before.character(at: start + common) == after.character(at: common), after.character(at: common) != Self.boxSign
+            before.character(at: start + common) == after.character(at: common),
+            after.character(at: common) != Self.boxSign || isSame(storage, at: start + common, as: tail, at: common)
         {
             common += 1
         }
         let range = NSRange(location: start + common, length: storage.length - start - common)
         storage.replaceCharacters(
             in: range, with: tail.attributedSubstring(from: NSRange(location: common, length: tail.length - common)))
+        // A high formula makes room in all lines of its paragraph.
+        if common > 0 { fitLines(of: storage, from: start, to: tail, count: common) }
         heights = [:]
         invalidateIntrinsicContentSize()
         // The lines are known once there is a width.
@@ -136,6 +139,25 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         if part.length > 0 { arrived = arrived.map { NSUnionRange($0, part) } ?? part }
         self.isComplete = isComplete
         endsLine = isComplete || text.last?.isNewline == true || document.blocks.last?.isWhole == true
+    }
+
+    /// Whether the same formula stands there. It keeps its place, so nothing after it is new either.
+    private func isSame(_ old: NSAttributedString, at place: Int, as new: NSAttributedString, at index: Int) -> Bool {
+        guard let before = old.attribute(.attachment, at: place, effectiveRange: nil) as? FormulaRoom,
+            let after = new.attribute(.attachment, at: index, effectiveRange: nil) as? FormulaRoom
+        else { return false }
+        return before.words == after.words
+    }
+
+    private func fitLines(of storage: NSTextStorage, from start: Int, to new: NSAttributedString, count: Int) {
+        new.enumerateAttribute(.paragraphStyle, in: NSRange(location: 0, length: count)) { value, range, _ in
+            guard let style = value as? NSParagraphStyle, style.maximumLineHeight == 0, style.minimumLineHeight > 0 else {
+                return
+            }
+            let place = NSRange(location: start + range.location, length: range.length)
+            let old = storage.attribute(.paragraphStyle, at: place.location, effectiveRange: nil) as? NSParagraphStyle
+            if old?.maximumLineHeight != 0 { storage.addAttribute(.paragraphStyle, value: style, range: place) }
+        }
     }
 
     /// How high the text would be at a width. SwiftUI asks for several and then chooses one, so a question changes nothing
@@ -208,6 +230,7 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
             switch Drawing.of(code) {
             case .diagram: diagramBox()
             case .chart: chartBox(code.id)
+            case .formula: FormulaBox()
             case .code: codeBox(code.id)
             }
         box.paper = paper
@@ -285,7 +308,7 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         if isOverBox(event) { NSCursor.arrow.set() } else { super.cursorUpdate(with: event) }
     }
 
-    /// A box is copied as the text it was made from.
+    /// A box or a formula is copied as the text it was made from.
     override func writeSelection(to pasteboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
         guard let words = selectedWords else { return super.writeSelection(to: pasteboard, type: type) }
         return type == .string && pasteboard.setString(words, forType: .string)
@@ -297,12 +320,15 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
 
     /// The selected text with the text of the boxes in it. Nil when there is none among it.
     var selectedWords: String? {
-        guard let storage = textStorage, !boxes.isEmpty else { return nil }
+        guard let storage = textStorage else { return nil }
         var words = "", hasBox = false
         for range in selectedRanges.map(\.rangeValue) {
             storage.enumerateAttribute(.attachment, in: range) { value, part, _ in
                 if let box = (value as? BoxRoom)?.box {
                     words += box.words
+                    hasBox = true
+                } else if let formula = value as? FormulaRoom {
+                    words += formula.words
                     hasBox = true
                 } else {
                     words += (storage.string as NSString).substring(with: part)
@@ -526,8 +552,17 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         }
         text.append(styled(block.runs, size: size, weight: weight, color: color))
         text.append(NSAttributedString(string: "\n", attributes: [.font: NSFont.systemFont(ofSize: size)]))
+        if Self.hasTallFormula(text) { style.maximumLineHeight = 0 }
         text.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: text.length))
         return text
+    }
+
+    private static func hasTallFormula(_ text: NSAttributedString) -> Bool {
+        var isTall = false
+        text.enumerateAttribute(.attachment, in: NSRange(location: 0, length: text.length)) { value, _, _ in
+            if (value as? FormulaRoom)?.isTall == true { isTall = true }
+        }
+        return isTall
     }
 
     private static var lineHeights: [CGFloat: CGFloat] = [:]
@@ -544,6 +579,17 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
     ) -> NSAttributedString {
         let text = NSMutableAttributedString()
         for run in runs {
+            if let formula = run.formula,
+                let room = FormulaRoom.room(for: formula, words: run.text, size: size, color: color)
+            {
+                let part = NSMutableAttributedString(attachment: room)
+                let spoken = FormulaShelf.shared.formula(formula)?.words ?? run.text
+                part.addAttributes(
+                    [.font: NSFont.systemFont(ofSize: size), .accessibilityCustomText: [spoken]],
+                    range: NSRange(location: 0, length: part.length))
+                text.append(part)
+                continue
+            }
             var font =
                 run.style.contains(.code)
                 ? NSFont.monospacedSystemFont(ofSize: size - 1.5, weight: weight)
@@ -602,6 +648,7 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
                     column < cells.count ? cells[column] : [], size: 13, weight: isHeader ? .semibold : .regular, color: Theme.ink
                 ))
             part.append(NSAttributedString(string: "\n", attributes: [.font: NSFont.systemFont(ofSize: 13)]))
+            if Self.hasTallFormula(part) { style.maximumLineHeight = 0 }
             part.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: part.length))
             text.append(part)
         }

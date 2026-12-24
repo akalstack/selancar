@@ -449,7 +449,7 @@ struct DiagramPainter {
 
 /// What becomes of a block of code in an answer.
 enum Drawing {
-    case code, diagram, chart
+    case code, diagram, chart, formula
 
     /// While it is written, what it will most likely be. What cannot be read stays code.
     static func of(_ code: AnswerDocument.Code) -> Drawing {
@@ -465,6 +465,9 @@ enum Drawing {
             } else if case .success = DiagramShelf.shared.diagram(source) {
                 return .diagram
             }
+        case AnswerDocument.formula:
+            guard code.isClosed else { return .formula }
+            if FormulaShelf.shared.picture(code.lines.joined(separator: "\n"), size: 17, isAlone: true) != nil { return .formula }
         default: break
         }
         return .code
