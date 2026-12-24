@@ -364,6 +364,8 @@ struct ProviderIcon: View {
                 Image(systemName: "testtube.2").font(.system(size: size * 0.8)).foregroundStyle(Theme.quiet)
             } else if let image = Self.image(provider, isDark: scheme == .dark) {
                 Image(nsImage: image).resizable().interpolation(.high).scaledToFit()
+            } else if provider != .other {
+                Image(systemName: "terminal").font(.system(size: size * 0.8)).foregroundStyle(Theme.quiet)
             } else {
                 Image(systemName: "server.rack").font(.system(size: size * 0.8)).foregroundStyle(Theme.quiet)
             }
@@ -380,7 +382,8 @@ struct ProviderIcon: View {
         case .claude: name = "claude"
         case .codex: name = isDark ? "openai-dark" : "openai"
         case .openCode: name = isDark ? "opencode-dark" : "opencode"
-        case .demo, .other: return nil
+        // Their names stand as plain text until it is clear that their marks may be used.
+        case .grokBuild, .antigravity, .muse, .demo, .other: return nil
         }
         if let image = images[name] { return image }
         let image = Bundle.main.url(forResource: name, withExtension: "svg", subdirectory: "Providers").flatMap(

@@ -30,6 +30,10 @@ struct AIAppRow: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 if isShort { name } else { opener }
+                if source?.isMissing == true, let page = provider.installPage {
+                    Link("How to Install", destination: page).font(.callout)
+                        .accessibilityLabel("How to install \(provider.title)")
+                }
                 if isLooking { ProgressView().controlSize(.small) }
                 SwitchButton(title: provider.title, isOn: way != .off) { isOn in Task { await center.setOn(isOn, provider) } }
             }
@@ -46,6 +50,9 @@ struct AIAppRow: View {
                 Text(provider.title).foregroundStyle(Theme.ink)
                 Text(line).font(.caption).foregroundStyle(source?.isUsedUp == true ? Theme.warning : Theme.quiet)
                     .monospacedDigit().lineLimit(isOpen ? nil : 2).fixedSize(horizontal: false, vertical: true)
+                if source?.isReady == true, way == .signIn, let note = provider.planNote {
+                    Text(note).font(.caption).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer(minLength: 0)
         }
@@ -72,7 +79,7 @@ struct AIAppRow: View {
         VStack(alignment: .leading, spacing: 10) {
             if takesKey(kind: AIModels.kind(of: provider)) {
                 WayRow(
-                    title: "Use my sign-in on this Mac", detail: "What \(provider.title) is signed in with",
+                    title: "Use my sign-in on this Mac", detail: signIn,
                     isChosen: way == .signIn
                 ) {
                     Task { await center.setWay(.signIn, provider) }
@@ -101,11 +108,16 @@ struct AIAppRow: View {
                 }
             }
             HStack {
-                Button("Add Another Login…", action: addLogin)
+                if provider.hasLoginFolders { Button("Add Another Login…", action: addLogin) }
                 Spacer()
                 if let version = source?.version { Text("Version \(version)").font(.caption).foregroundStyle(Theme.quiet) }
             }
         }
+    }
+
+    /// Muse is the AI, and Muse Code the program that is signed in.
+    private var signIn: String {
+        provider == .muse ? "Uses Muse Code on this Mac" : "What \(provider.title) is signed in with"
     }
 
     private var keyDetail: String {

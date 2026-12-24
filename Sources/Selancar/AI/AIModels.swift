@@ -30,6 +30,8 @@ nonisolated struct AISource: Codable, Identifiable, Equatable, Sendable {
     var connection: String?
     var name: String
     var version: String?
+    /// Nil when nobody has looked since an older Selancar.
+    var isInstalled: Bool?
     var isReady = false
     /// One line on how to fix it.
     var problem: String?
@@ -47,6 +49,8 @@ nonisolated struct AISource: Codable, Identifiable, Equatable, Sendable {
 
     var isOff: Bool { way == .off }
     var isByKey: Bool { way == .key }
+    /// Its program is not on this Mac, and nothing else does its work.
+    var isMissing: Bool { isInstalled == false && !isReady }
     var id: String { provider.rawValue + (connection.map { ":\($0)" } ?? "") }
     var kind: AiKind { AIModels.kind(of: provider) }
 
@@ -64,6 +68,9 @@ nonisolated enum AIModels {
         case .claude: .claudeCode
         case .codex: .codex
         case .openCode: .openCode
+        case .grokBuild: .grokBuild
+        case .antigravity: .antigravity
+        case .muse: .muse
         case .other, .demo: .api
         }
     }
@@ -73,6 +80,9 @@ nonisolated enum AIModels {
         case .claudeCode: .claude
         case .codex: .codex
         case .openCode: .openCode
+        case .grokBuild: .grokBuild
+        case .antigravity: .antigravity
+        case .muse: .muse
         case .api: .other
         }
     }

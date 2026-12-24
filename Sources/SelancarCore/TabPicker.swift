@@ -83,7 +83,7 @@ extension URL {
 
 /// Who can answer. The demo is only for development and tests.
 public enum AIProvider: String, CaseIterable, Identifiable, Codable, Sendable {
-    case demo, claude, codex, openCode, other
+    case demo, claude, codex, openCode, grokBuild, antigravity, muse, other
     public var id: Self { self }
 
     public var title: String {
@@ -92,7 +92,32 @@ public enum AIProvider: String, CaseIterable, Identifiable, Codable, Sendable {
         case .claude: "Claude"
         case .codex: "Codex"
         case .openCode: "OpenCode"
+        case .grokBuild: "Grok Build"
+        case .antigravity: "Antigravity"
+        case .muse: "Muse"
         case .other: "Added models"
         }
     }
+
+    /// Where its makers tell how to install it. Selancar never installs one of these.
+    public var installPage: URL? {
+        switch self {
+        case .grokBuild: URL(string: "https://docs.x.ai/build/overview")
+        case .antigravity: URL(string: "https://antigravity.google/download")
+        case .muse: URL(string: "https://dev.meta.ai/docs/muse-code")
+        case .demo, .claude, .codex, .openCode, .other: nil
+        }
+    }
+
+    /// What its makers may do with the chats of a plan, where that is on until the person turns it off.
+    public var planNote: String? {
+        switch self {
+        case .antigravity: "With a personal account, Google may use your chats to improve its products unless you opt out there."
+        case .muse: "With a plan, Meta may train its models with your chats until you turn off Contributor mode in Muse Code."
+        case .demo, .claude, .codex, .openCode, .grokBuild, .other: nil
+        }
+    }
+
+    /// Whether a second account of it can live in a settings folder of its own.
+    public var hasLoginFolders: Bool { self != .antigravity && self != .muse }
 }

@@ -268,7 +268,8 @@ final class CoreChats {
             guard let ai = await center.readyChoice(question.ai) else {
                 throw NobodyThere(
                     words:
-                        "No AI is ready yet. Install and sign in to Claude Code, Codex or OpenCode, or add a model in Settings.")
+                        "No AI is ready yet. Install and sign in to an AI app, such as Claude Code or Codex, or add a model in Settings."
+                )
             }
             try Task.checkCancellation()
             core = try await engine.newChat(ai: ai, mode: question.mode)

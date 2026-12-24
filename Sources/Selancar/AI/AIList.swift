@@ -46,7 +46,9 @@ nonisolated enum AIList {
         -> [Row]
     {
         // One that is off is only in Settings.
-        let sources = sources.filter { !$0.isOff }
+        var sources = sources.filter { !$0.isOff }
+        // With an AI to choose, one that is not on this Mac is only in Settings too.
+        if sources.contains(where: \.isReady) { sources.removeAll(where: \.isMissing) }
         let words = query.lowercased().split(separator: " ")
         if !words.isEmpty { SearchCount.began("models") }
         func fits(_ source: AISource, _ model: AISource.Model) -> Bool {

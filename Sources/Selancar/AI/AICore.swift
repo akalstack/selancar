@@ -211,7 +211,7 @@ final class AICore {
 
     // MARK: Looking who is there
 
-    static let apps: [AIProvider] = [.claude, .codex, .openCode]
+    static let apps: [AIProvider] = [.claude, .codex, .openCode, .grokBuild, .antigravity, .muse]
 
     /// Asks the installed AI apps. This starts each of them for a moment, so it only happens when someone needs it.
     /// Whoever asks while it is under way waits for the same answer.
@@ -248,6 +248,7 @@ final class AICore {
         var source = AISource(provider: provider, connection: login?.id, name: login?.name ?? provider.title)
         if let info {
             source.version = info.version
+            source.isInstalled = info.installed
             source.isReady = info.ready
             source.problem = info.ready ? nil : info.problem?.text ?? "Not ready"
             source.models = info.models.map {

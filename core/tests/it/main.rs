@@ -6,6 +6,7 @@ mod connectors;
 mod hostile;
 mod installed;
 mod keys;
+mod more_apps;
 mod open_code;
 mod people;
 mod profiles;

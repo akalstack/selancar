@@ -51,6 +51,27 @@ extension AppTests {
             #expect(AIList.rows([claude(.off)], isLooking: [], query: "opus").isEmpty)
         }
 
+        @Test func `an app that is not on this Mac is only in Settings while another one can answer`() {
+            var muse = AISource(provider: .muse, name: "Muse", problem: "Muse Code is not installed.")
+            muse.isInstalled = false
+            #expect(!AIList.rows([claude(), muse], isLooking: [], query: "").contains { $0.source?.provider == .muse })
+            #expect(AIList.rows([muse], isLooking: [], query: "").first?.kind == .problem("Muse Code is not installed."))
+            muse.isInstalled = true
+            #expect(AIList.rows([claude(), muse], isLooking: [], query: "").contains { $0.source?.provider == .muse })
+            // OpenCode does its work with a key.
+            (muse.isInstalled, muse.isReady, muse.way) = (false, true, .key)
+            #expect(!muse.isMissing)
+        }
+
+        @Test func `the three newer apps say what they need and where it is`() {
+            for provider in [AIProvider.grokBuild, .antigravity, .muse] {
+                #expect(AIModels.provider(of: AIModels.kind(of: provider)) == provider)
+                #expect(provider.installPage?.scheme == "https")
+            }
+            #expect(
+                AIProvider.antigravity.planNote?.contains("Google") == true && AIProvider.muse.planNote?.contains("Meta") == true)
+        }
+
         @Test func `an app is turned off and on again without starting it`() async throws {
             await center.setOn(false, .codex)
             #expect(center.sources.first { $0.provider == .codex }?.isOff == true)
@@ -95,7 +116,7 @@ extension AppTests {
                 "Plan, key or off",
                 SettingsView(shell: shell, center: WindowCenter(), model: SettingsModel(.ai)).frame(width: 900, height: 3000)
                     .environment(shell.motion))
-            for app in ["Claude", "Codex", "OpenCode"] {
+            for app in ["Claude", "Codex", "OpenCode", "Grok Build", "Antigravity", "Muse"] {
                 #expect(tree.has("CheckBox", app) || tree.has("Switch", app), "\(tree)")
             }
         }

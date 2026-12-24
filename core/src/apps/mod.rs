@@ -1,13 +1,16 @@
 //! AI apps that are installed on this computer. Each keeps its own login. The core never reads or stores it.
 
 use crate::say::say;
+pub mod acp;
 pub mod claude;
 pub mod codex;
 pub mod get;
 pub mod key;
 pub mod mcp;
+pub mod muse;
 pub mod opencode;
 pub mod own;
+pub mod pipe;
 pub mod probe;
 pub mod process;
 
@@ -84,6 +87,10 @@ pub fn program_name(kind: AiKind) -> Option<&'static str> {
         AiKind::ClaudeCode => Some("claude"),
         AiKind::Codex => Some("codex"),
         AiKind::OpenCode => Some("opencode"),
+        // Never `agent`: an older program of the same maker has that name too, and is not used.
+        AiKind::GrokBuild => Some("grok"),
+        AiKind::Antigravity => Some("agy"),
+        AiKind::Muse => Some("muse"),
         AiKind::Api => None,
     }
 }
@@ -93,8 +100,26 @@ pub fn display_name(kind: AiKind) -> &'static str {
         AiKind::ClaudeCode => "Claude Code",
         AiKind::Codex => "Codex",
         AiKind::OpenCode => "OpenCode",
+        AiKind::GrokBuild => "Grok Build",
+        AiKind::Antigravity => "Antigravity",
+        // The AI is called Muse. This is the program.
+        AiKind::Muse => "Muse Code",
         AiKind::Api => "API",
     }
+}
+
+/// Whether a tool an app names is one of ours, in the form this app gives it.
+pub fn is_ours(kind: AiKind, tool: &str) -> bool {
+    let forms: &[&str] = match kind {
+        AiKind::ClaudeCode => &["mcp__selancar__"],
+        AiKind::OpenCode => &["selancar_"],
+        AiKind::GrokBuild => &["selancar__"],
+        AiKind::Antigravity => &["mcp_selancar_"],
+        AiKind::Muse => &["mcp__selancar__", "selancar__"],
+        AiKind::Codex | AiKind::Api => &[""],
+    };
+    let ours = crate::tools::tools(crate::tools::ToolSet::ALL);
+    forms.iter().filter_map(|form| tool.strip_prefix(form)).any(|name| ours.iter().any(|t| t.name == name))
 }
 
 /// Everything the list needs about one app. Costs nothing of the person's plan.
@@ -118,6 +143,8 @@ pub async fn look_at(kind: AiKind, login: Option<String>, launch: Option<Launch>
         AiKind::Codex => codex::about(&launch).await.map(|a| (a.signed_in, a.models, a.usage)),
         // Free models work in OpenCode without a login, so having a model is what counts.
         AiKind::OpenCode => opencode::about(&launch.program, launch.login.as_deref(), &launch.folder).await.map(|m| (!m.is_empty(), m, None)),
+        AiKind::GrokBuild | AiKind::Antigravity => acp::about(kind, &launch).await.map(|a| (a.signed_in, a.models, None)),
+        AiKind::Muse => muse::about(&launch).await.map(|a| (a.signed_in, a.models, a.usage)),
         AiKind::Api => return info,
     };
     match about {
@@ -126,10 +153,7 @@ pub async fn look_at(kind: AiKind, login: Option<String>, launch: Option<Launch>
             (info.signed_in, info.models, info.usage) = (signed_in, models, usage);
             info.ready = signed_in;
             if !signed_in {
-                info.problem = Some(launch.problem(Problem::new(
-                    ProblemKind::NotSignedIn,
-                    say!("{name} is not signed in. Open Terminal, run {program} and sign in there.", name, program = program_name(kind).unwrap_or_default()),
-                )));
+                info.problem = Some(launch.problem(pipe::not_signed_in(kind)));
             }
         }
     }
@@ -204,6 +228,23 @@ mod tests {
         assert_eq!(seconds_of("2026-12-23T00:00:00.123Z"), Some(1_797_984_000));
         assert_eq!(seconds_of("2026-12-23T07:00:00+07:00"), Some(1_797_984_000));
         assert_eq!(seconds_of("soon"), None);
+    }
+
+    #[test]
+    fn each_app_has_its_own_form_of_our_tools() {
+        for (kind, name) in [
+            (AiKind::ClaudeCode, "mcp__selancar__read_page"),
+            (AiKind::Codex, "read_page"),
+            (AiKind::OpenCode, "selancar_read_page"),
+            (AiKind::GrokBuild, "selancar__read_page"),
+            (AiKind::Antigravity, "mcp_selancar_read_page"),
+            (AiKind::Muse, "mcp__selancar__read_page"),
+        ] {
+            assert!(is_ours(kind, name), "{kind:?}");
+            for other in ["Bash", "selancar__shell", "mcp__other__read_page", "other__read_page", "mcp_other_read_page", ""] {
+                assert!(!is_ours(kind, other), "{kind:?} {other}");
+            }
+        }
     }
 
     #[test]

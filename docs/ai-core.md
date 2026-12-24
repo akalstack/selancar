@@ -226,10 +226,13 @@ With their own folders the person's normal login takes no part and is not change
 | Claude Code | `claude -p` with `--tools ""`, `--strict-mcp-config`, no settings, hooks, commands or plugins, and `dontAsk` for everything else | Private tool server (MCP) |
 | OpenCode | `opencode serve` on this computer with a random password. "Deny everything, then allow ours" is set on the session, because rules in the configuration lose against the person's own | Private tool server (MCP) |
 | Codex | `codex app-server` with a thread of isolated dynamic tools and no environment | Codex's own pipe |
+| Grok Build | `grok … agent stdio` with `--tools ""`, no subagents, memory, plan mode or web search, and nothing taken over from Claude Code. **Not tried**, it is not installed here | Private tool server (MCP) |
+| Antigravity | `agy acp` with an agent of ours that leaves the standard parts out, and an empty folder for settings and chats that goes with the chat | Private tool server (MCP) |
+| Muse | `muse serve --preset empty` without shell, writing and session log. **Not tried**, it is not installed here | Private tool server (MCP) |
 
 **Why Codex does not use MCP:** with an MCP server, Codex still offers its model `exec_command`, `apply_patch` and web search, even without an environment. That was tested. With isolated dynamic tools it offers ours and nothing else, and no server is needed that another program could try to reach. This interface is marked as experimental, so an update may change it. The check below would then notice and Codex would become unavailable.
 
-**The proof.** Options can change with any update, so the core does not trust them. Before an app is used, it is started exactly as for a chat, but against a pretend model on this computer. What it sends there lists every tool its model gets. Only if that list holds our tools and nothing else is the app used. Otherwise it is shown as not available, with the name of the tool. This needs no login and costs nothing. It is repeated for every new version, and for OpenCode at every start, because the person's configuration takes part there.
+**The proof.** Options can change with any update, so the core does not trust them. Before an app is used, it is started exactly as for a chat, but against a pretend model on this computer. What it sends there lists every tool its model gets. Only if that list holds our tools and nothing else is the app used. Otherwise it is shown as not available, with the name of the tool. This needs no login and costs nothing. It is repeated for every new version. For OpenCode, and for Grok Build and Muse Code with a login, it is repeated at every start, because the person's configuration takes part there.
 
 While a chat runs there is a second guard: if an app names a tool that is not ours, it is ended at once.
 
@@ -238,6 +241,18 @@ While a chat runs there is a second guard: if an app names a tool that is not ou
 **The private tool server** listens only on `127.0.0.1` and has three locks: a random secret for each start, the connection must come from the started app or a helper of it, and requests from web pages are refused. It works only while an answer is under way.
 
 **OpenCode keeps sessions in its own database.** The core deletes its session when the chat's app ends. After a crash it does so the next time OpenCode is used or a chat is deleted.
+
+**Antigravity 1.6.2 does not pass**, tried on 2026-12-24 with an empty folder and a made-up key. Files, commands and the web are gone, but three tools of its own stay whatever is set: `manage_task`, `list_resources` and `read_resource`. They could do little in an empty folder, but the rule is "ours and nothing else". So it says "Not available yet" and names the tool. A version that passes is used by itself.
+
+**Grok Build and Muse** (`apps/acp.rs`, `apps/muse.rs`) are written from their documents:
+
+- Only the program `grok` is looked for. `agent` and `cursor-agent` belong to an older one and are never started.
+- Grok Build and Antigravity share one client for the [Agent Client Protocol](https://agentclientprotocol.com). We offer them no files and no terminal. A request for one ends the task.
+- Muse Code speaks its [session protocol](https://github.com/meta-models/muse-code-sdk). Its approvals are answered with yes only for our tools.
+- Not the documents but the check decides. If one does not know an option we start it with, it ends, and the row says "Not available yet".
+- Selancar never starts a login. It names the command: `grok login`, `agy acp --login` or `muse`.
+- `XAI_API_KEY`, `GEMINI_API_KEY` and `META_API_KEY` of the environment stay out. With a key from Settings and no program, OpenCode does the work. Antigravity takes no key.
+- What a real Grok Build keeps of a chat in `~/.grok` has to be looked at when it is installed.
 
 Models that run another AI app inside OpenCode (Claude Agent) are left out, since their tools were not checked.
 
@@ -256,6 +271,12 @@ Read on 2026-12-23. This is not legal advice, and the owner has to confirm it be
 - The [terms of use](https://openai.com/policies/terms-of-use/) forbid sharing an account and pulling out data by program. Selancar does neither: the person starts each task.
 
 **OpenCode: allowed.** It is MIT licensed. Each provider that the person connected to it has terms of its own. Its [Claude Agent](https://opencode.ai/docs/claude-agent.md) provider has the same open question as Claude Code.
+
+**Google, Antigravity: allowed.** Section 6 of the [terms](https://antigravity.google/terms) permits the unmodified program with another interface over the Agent Client Protocol. It forbids taking its login out, changing it, and using it as a bare model. With a personal account Google may use chats to improve its products unless the person opts out. Settings says so.
+
+**Meta, Muse Code: ask first.** The [login of a plan](https://dev.meta.ai/docs/muse-code/subscriptions) is "for use with Muse Code only". Selancar starts the unmodified Muse Code and never reads its login. Plans begin in Contributor mode, in which Meta may train on the content. Settings says so.
+
+**Grok Build: open.** Its documents describe `grok agent stdio` for use from other programs. No terms were found that say more.
 
 **Until it is confirmed:** the app names these programs only to say what is installed, uses no logos of theirs, and never suggests that a plan is part of Selancar. APIs and local models have no such question.
 

@@ -12,7 +12,7 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 | Phone app | Companion to the desktop browser, after Mac 1.0 and before Windows | Decided |
 | Phone connection | Works like Ramu Link | Decided |
 | License | GPL-3.0 | Decided |
-| AI | Claude Code, Codex, OpenCode, and any local model or API the person adds. Next: Grok Build, Antigravity and Muse | Decided |
+| AI | Claude Code, Codex, OpenCode, Grok Build, Antigravity, Muse, and any local model or API the person adds. The last three count only once the check of their tools passes | Decided |
 | Engine | Our own Chromium build, without CEF | Decided |
 | Mac interface | SwiftUI first, with AppKit only where it is needed | Decided |
 | Shared logic | Rust core for the AI part, added in Stage 2 | Proposed |
@@ -1282,7 +1282,7 @@ There are two ways to connect an AI. The chat looks and works the same with both
 
 | | AI apps | Models through an API |
 |---|---|---|
-| Which | Claude Code, Codex, OpenCode. Next: Grok Build, Antigravity, Muse | Local: Ollama, LM Studio, llama.cpp, vLLM and others. Online: any provider with a common API |
+| Which | Claude Code, Codex, OpenCode, Grok Build, Antigravity, Muse | Local: Ollama, LM Studio, llama.cpp, vLLM and others. Online: any provider with a common API |
 | Who pays | The person's existing plan or login in that app | Free for local models. Online, the provider bills the person's key by use |
 | Who plans the steps | The app. Selancar only gives it the browser actions | OpenCode, a free open source agent. An API alone only answers one message at a time |
 | Setup | Found automatically | Local ones found automatically, others by address, key and model |

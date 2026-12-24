@@ -8,7 +8,7 @@
 use super::key::Key;
 use super::own::{Home, OwnModel};
 use super::process::{self};
-use super::{Launch, claude, codex, display_name, opencode};
+use super::{Launch, acp, claude, codex, display_name, is_ours, muse, opencode};
 use crate::broker::lock;
 use crate::chat::*;
 use crate::httpd::{self, Outgoing, Received, Server};
@@ -31,11 +31,16 @@ pub async fn prove(kind: AiKind, launch: &Launch, cache: &Path) -> Result<(), Pr
         return Err(Problem::new(ProblemKind::NotInstalled, format!("{} is not installed.", display_name(kind))));
     };
     let mut known: Vec<String> = crate::store::read_json(cache).unwrap_or_default();
-    // Our own rules for OpenCode meet the person's configuration, which can change at any time.
-    if kind != AiKind::OpenCode && known.contains(&mark) {
+    // Here our start meets the person's configuration, which can change at any time.
+    let of_person = kind == AiKind::OpenCode || launch.key.is_none() && matches!(kind, AiKind::GrokBuild | AiKind::Muse);
+    if !of_person && known.contains(&mark) {
         return Ok(());
     }
-    let offered = offered_tools(kind, launch).await?;
+    let offered = offered_tools(kind, launch).await.map_err(|p| match (kind, p.kind) {
+        // It does not know how we start it, or ended for another reason. Either way nothing is proven.
+        (AiKind::GrokBuild | AiKind::Antigravity | AiKind::Muse, ProblemKind::AppEnded | ProblemKind::Other) => not_checked(kind),
+        _ => p,
+    })?;
     judge(kind, &offered)?;
     known.push(mark);
     let extra = known.len().saturating_sub(20);
@@ -64,7 +69,7 @@ pub async fn prove_own(own: &OwnModel, cache: &Path) -> Result<(), Problem> {
 /// Starts OpenCode as for a model of ours, against the pretend service.
 pub async fn offered_tools_own(own: &OwnModel) -> Result<Vec<String>, Problem> {
     let failed = || Problem::new(ProblemKind::Other, say!("The check of the app could not be started."));
-    let pretend = pretend().await.map_err(|_| failed())?;
+    let pretend = pretend(json!([])).await.map_err(|_| failed())?;
     let model = ApiModel { can_act: Some(true), ..own.model.clone() };
     let own = OwnModel { address: format!("http://127.0.0.1:{}/v1", pretend.server.port), key: Some("pretend".into()), model, ..own.clone() };
     let chat = nobody()?;
@@ -87,26 +92,22 @@ pub async fn offered_tools_own(own: &OwnModel) -> Result<Vec<String>, Problem> {
 
 /// Decides by the tools the model was offered.
 pub fn judge(kind: AiKind, offered: &[String]) -> Result<(), Problem> {
-    let ours: Vec<_> = tools::tools(ToolSet::ALL)
-        .iter()
-        .map(|t| match kind {
-            AiKind::ClaudeCode => format!("mcp__{}__{}", super::SERVER, t.name),
-            AiKind::OpenCode => format!("{}_{}", super::SERVER, t.name),
-            _ => t.name.to_owned(),
-        })
-        .collect();
     let name = display_name(kind);
-    if let Some(other) = offered.iter().find(|t| !ours.contains(t) && !EMPTY_TOOLS.contains(&t.as_str())) {
+    if let Some(other) = offered.iter().find(|t| !is_ours(kind, t) && !EMPTY_TOOLS.contains(&t.as_str())) {
         return Err(Problem::new(
             ProblemKind::NotSafe,
-            format!("{name} is not available: its own tool \"{}\" could not be turned off.", tools::clip(other, 60)),
+            say!("Not available yet: {name} keeps its own tool “{tool}”, and Selancar cannot turn it off.", name, tool = tools::clip(other, 60)),
         ));
     }
     // An empty list would also pass the test above, but then the check itself did not work.
-    if !offered.iter().any(|t| ours.contains(t)) {
-        return Err(Problem::new(ProblemKind::NotSafe, format!("{name} is not available: Selancar could not check which tools it uses.")));
+    if !offered.iter().any(|t| is_ours(kind, t)) {
+        return Err(not_checked(kind));
     }
     Ok(())
+}
+
+fn not_checked(kind: AiKind) -> Problem {
+    Problem::new(ProblemKind::NotSafe, say!("Not available yet: Selancar could not check which tools {name} uses.", name = display_name(kind)))
 }
 
 /// How a checked program is remembered. A new version of it, or of Selancar, is checked again.
@@ -119,10 +120,15 @@ pub fn fingerprint(kind: AiKind, launch: &Launch) -> Option<String> {
     Some(format!("{CHECK} {} {kind:?} {} {} {changed}{way}", env!("CARGO_PKG_VERSION"), real.display(), meta.len()))
 }
 
-/// Every tool name in a request, in all forms the three apps use.
+/// Every tool name in a request, in all forms the apps use.
 fn names(body: &Value) -> Vec<String> {
     fn add(tools: &Value, found: &mut Vec<String>) {
         for tool in tools.as_array().into_iter().flatten() {
+            // Google's form: many in one.
+            if tool["functionDeclarations"].is_array() {
+                add(&tool["functionDeclarations"], found);
+                continue;
+            }
             if tool["type"] == "namespace" {
                 add(&tool["tools"], found);
                 continue;
@@ -152,16 +158,16 @@ struct Pretend {
 }
 
 /// Answers "ok" to every message and remembers the tools that were offered.
-async fn pretend() -> std::io::Result<Pretend> {
+async fn pretend(models: Value) -> std::io::Result<Pretend> {
     let seen: Arc<Mutex<Vec<String>>> = Arc::default();
     let keep = seen.clone();
     let server = httpd::serve(
         |peer| peer.ip().is_loopback(),
         move |request: Received| {
-            let keep = keep.clone();
+            let (keep, models) = (keep.clone(), models.clone());
             async move {
                 if request.method != "POST" {
-                    return Outgoing::json(&json!({"data": [], "models": []}));
+                    return Outgoing::json(&json!({"data": models, "models": []}));
                 }
                 let body: Value = serde_json::from_slice(&request.body).unwrap_or_default();
                 if request.path.contains("count_tokens") {
@@ -177,6 +183,11 @@ async fn pretend() -> std::io::Result<Pretend> {
 }
 
 fn said_ok(path: &str, body: &Value) -> String {
+    if path.contains(":streamGenerateContent") {
+        let said = json!({"candidates": [{"content": {"role": "model", "parts": [{"text": "ok"}]}, "finishReason": "STOP", "index": 0}],
+            "usageMetadata": {"promptTokenCount": 1, "candidatesTokenCount": 1, "totalTokenCount": 2}});
+        return format!("data: {said}\n\n");
+    }
     let events: Vec<Value> = if path.ends_with("/messages") {
         vec![
             json!({"type": "message_start", "message": {"id": "m", "type": "message", "role": "assistant", "model": body["model"], "content": [], "stop_reason": null, "stop_sequence": null, "usage": {"input_tokens": 1, "output_tokens": 1}}}),
@@ -214,7 +225,9 @@ fn said_ok(path: &str, body: &Value) -> String {
 /// Starts the app against the pretend service and returns the tools it offered.
 pub async fn offered_tools(kind: AiKind, launch: &Launch) -> Result<Vec<String>, Problem> {
     let failed = || Problem::new(ProblemKind::Other, say!("The check of the app could not be started."));
-    let pretend = pretend().await.map_err(|_| failed())?;
+    // Those that list the models of a service first want to find one there.
+    let models = if matches!(kind, AiKind::GrokBuild | AiKind::Muse) { json!([{"id": "check", "object": "model"}]) } else { json!([]) };
+    let pretend = pretend(models).await.map_err(|_| failed())?;
     let base = format!("http://127.0.0.1:{}", pretend.server.port);
     let chat = nobody()?;
     let run = async {
@@ -222,6 +235,13 @@ pub async fn offered_tools(kind: AiKind, launch: &Launch) -> Result<Vec<String>,
             AiKind::ClaudeCode => check_claude(launch, &base, chat).await,
             AiKind::Codex => check_codex(launch, &base).await,
             AiKind::OpenCode => check_opencode(launch, &base, chat).await,
+            AiKind::GrokBuild | AiKind::Antigravity | AiKind::Muse => {
+                let server = super::mcp::ToolServer::start(chat).await.map_err(|_| failed())?;
+                match kind {
+                    AiKind::Muse => muse::check(launch, &base, server).await,
+                    _ => acp::check(kind, launch, &base, server).await,
+                }
+            }
             AiKind::Api => Err(failed()),
         }
     };
@@ -408,6 +428,10 @@ mod tests {
         assert!(!ok(AiKind::Codex, &["read_page", "exec_command"]));
         assert!(!ok(AiKind::OpenCode, &["selancar_read_page", "shell"]));
         assert!(!ok(AiKind::OpenCode, &[]));
+        assert!(ok(AiKind::Antigravity, &["mcp_selancar_read_page"]));
+        assert!(!ok(AiKind::Antigravity, &["mcp_selancar_read_page", "manage_task"]));
+        assert!(!ok(AiKind::GrokBuild, &["selancar__read_page", "web_search"]));
+        assert!(!ok(AiKind::Muse, &["bash"]));
     }
 
     #[test]
@@ -415,5 +439,7 @@ mod tests {
         let body = json!({"tools": [{"name": "a"}, {"type": "function", "function": {"name": "b"}}, {"type": "web_search_preview"}, {"type": "namespace", "name": "n", "tools": [{"name": "c"}]}],
             "input": [{"type": "additional_tools", "tools": [{"name": "d"}]}], "mcp_servers": [{"name": "x"}]});
         assert_eq!(names(&body), ["a", "b", "web_search_preview", "c", "d", "mcp_servers"]);
+        let google = json!({"tools": [{"functionDeclarations": [{"name": "e"}, {"name": "f"}]}, {"googleSearch": {}}]});
+        assert_eq!(names(&google), ["e", "f", "{\"googleSearch\":{}}"]);
     }
 }

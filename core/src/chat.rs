@@ -13,6 +13,10 @@ pub enum AiKind {
     ClaudeCode,
     Codex,
     OpenCode,
+    GrokBuild,
+    Antigravity,
+    /// Through Muse Code.
+    Muse,
     /// A model behind an address, on this computer or online.
     Api,
 }

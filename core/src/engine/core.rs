@@ -685,7 +685,7 @@ impl Core {
     pub async fn remove_open_code(&self) -> Result<()> {
         let house = self.house.clone();
         self.on_core(async move {
-            for kind in [AiKind::Api, AiKind::ClaudeCode, AiKind::Codex] {
+            for kind in [AiKind::Api, AiKind::ClaudeCode, AiKind::Codex, AiKind::GrokBuild, AiKind::Muse] {
                 house.end_waiting(kind).await;
             }
             let root = house.common.root().to_owned();
@@ -699,7 +699,7 @@ impl Core {
     /// How each installed app is used, in the order of the list.
     pub async fn app_uses(&self) -> Result<Vec<AppUse>> {
         let settings = self.house.common.settings();
-        Ok([AiKind::ClaudeCode, AiKind::Codex, AiKind::OpenCode].map(|kind| settings.app(kind)).into())
+        Ok([AiKind::ClaudeCode, AiKind::Codex, AiKind::OpenCode, AiKind::GrokBuild, AiKind::Antigravity, AiKind::Muse].map(|kind| settings.app(kind)).into())
     }
 
     /// Turns an app off or on, or changes between its login and the key. Counts from the next message on.

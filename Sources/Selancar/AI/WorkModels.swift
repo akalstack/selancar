@@ -219,7 +219,7 @@ private struct ModelRow: View {
             let line = problem ?? [detail, effort].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
             if !line.isEmpty { Text(line).font(.caption).foregroundStyle(problem == nil ? Theme.quiet : Theme.warning) }
         }
-        .setting("\(title) \(detail) model AI Claude Codex effort default")
+        .setting("\(title) \(detail) model AI Claude Codex OpenCode Grok Build Antigravity Muse effort default")
     }
 }
 

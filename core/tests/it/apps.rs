@@ -56,6 +56,32 @@ async fn opencode_offers_only_our_tools() {
     proof(AiKind::OpenCode, "opencode").await;
 }
 
+/// Version 1.6.2 keeps `manage_task` and two tools for resources. Until one passes, it must not be used.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn antigravity_offers_only_our_tools_or_is_not_used() {
+    let folder = tempfile::tempdir().unwrap();
+    let Some(launch) = launch("agy", folder.path()) else { return };
+    let offered = probe::offered_tools(AiKind::Antigravity, &launch).await.unwrap();
+    println!("agy offers its model: {offered:?}");
+    assert!(offered.iter().any(|t| t == "mcp_selancar_read_page"), "our tools do not come through one of its own");
+    for own in ["run_command", "read_file", "write_file", "edit_file", "search_web", "call_mcp_tool", "invoke_subagent"] {
+        assert!(!offered.iter().any(|t| t == own), "{own}");
+    }
+    let is_proven = probe::judge(AiKind::Antigravity, &offered).is_ok();
+    let used = probe::prove(AiKind::Antigravity, &launch, &folder.path().join("cache")).await;
+    assert_eq!(used.is_ok(), is_proven, "{used:?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn grok_build_offers_only_our_tools() {
+    proof(AiKind::GrokBuild, "grok").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn muse_code_offers_only_our_tools() {
+    proof(AiKind::Muse, "muse").await;
+}
+
 pub fn script(folder: &Path, text: &str) -> PathBuf {
     let path = folder.join("claude");
     std::fs::write(&path, format!("#!/bin/sh\n{text}\n")).unwrap();
@@ -167,7 +193,7 @@ async fn real(kind: AiKind, model: Option<&str>) {
 #[ignore = "asks the apps of this Mac for their lists"]
 async fn real_lists() {
     let world = World::new(ApiStyle::OpenAi).await;
-    for kind in [AiKind::ClaudeCode, AiKind::Codex, AiKind::OpenCode] {
+    for kind in [AiKind::ClaudeCode, AiKind::Codex, AiKind::OpenCode, AiKind::GrokBuild, AiKind::Antigravity, AiKind::Muse] {
         let info = world.engine.core().app(kind, None).await.unwrap();
         println!("{kind:?}, ready: {}", info.ready);
         for m in &info.models {

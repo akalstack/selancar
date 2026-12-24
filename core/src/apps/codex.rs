@@ -331,19 +331,23 @@ async fn problem(error: &Value, codex: &mut Connection) -> Problem {
     }
 }
 
+/// "5 hours" or "Week", for the time a limit counts.
+pub fn length_name(minutes: Option<u64>) -> String {
+    match minutes {
+        Some(m) if m % 10_080 == 0 => count!(m / 10_080, "Week", "{n} weeks"),
+        Some(m) if m % 1_440 == 0 => count!(m / 1_440, "Day", "{n} days"),
+        Some(m) if m % 60 == 0 => count!(m / 60, "1 hour", "{n} hours"),
+        Some(m) => count!(m, "1 minute", "{n} minutes"),
+        None => say!("Plan"),
+    }
+}
+
 pub fn usage(limits: &Value) -> Option<PlanUsage> {
     let windows: Vec<_> = ["primary", "secondary"]
         .iter()
         .filter_map(|k| {
             let w = &limits[*k];
-            let minutes = w["windowDurationMins"].as_u64();
-            let name = match minutes {
-                Some(m) if m % 10_080 == 0 => count!(m / 10_080, "Week", "{n} weeks"),
-                Some(m) if m % 1_440 == 0 => count!(m / 1_440, "Day", "{n} days"),
-                Some(m) if m % 60 == 0 => count!(m / 60, "1 hour", "{n} hours"),
-                Some(m) => count!(m, "1 minute", "{n} minutes"),
-                None => say!("Plan"),
-            };
+            let name = length_name(w["windowDurationMins"].as_u64());
             Some(UsageWindow { name, used_percent: w["usedPercent"].as_f64()?.clamp(0.0, 100.0), resets_at: w["resetsAt"].as_u64() })
         })
         .collect();

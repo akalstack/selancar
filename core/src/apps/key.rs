@@ -32,8 +32,10 @@ pub fn service(kind: AiKind) -> Option<&'static str> {
     match kind {
         AiKind::ClaudeCode => Some("https://api.anthropic.com"),
         AiKind::Codex => Some("https://api.openai.com/v1"),
-        // Its sign-ins live in OpenCode itself.
-        AiKind::OpenCode | AiKind::Api => None,
+        AiKind::GrokBuild => Some("https://api.x.ai/v1"),
+        AiKind::Muse => Some("https://api.meta.ai/v1"),
+        // Their sign-ins live in the programs themselves.
+        AiKind::OpenCode | AiKind::Antigravity | AiKind::Api => None,
     }
 }
 
@@ -66,7 +68,7 @@ impl Key {
         let mut models: Vec<_> = list
             .iter()
             .filter_map(|m| {
-                let id = m["id"].as_str().filter(|id| kind != AiKind::Codex || is_for_chats(id))?;
+                let id = m["id"].as_str().filter(|id| is_for_chats(kind, id))?;
                 Some(ModelInfo {
                     id: id.into(),
                     name: m["display_name"].as_str().unwrap_or(id).into(),
@@ -111,11 +113,31 @@ impl Launch {
     }
 }
 
-/// OpenAI lists everything it has: also voices, pictures and models for searching.
-fn is_for_chats(id: &str) -> bool {
-    const OTHER: [&str; 12] = ["audio", "realtime", "transcribe", "tts", "image", "search", "embedding", "moderation", "instruct", "whisper", "dall-e", "sora"];
+/// These services list everything they have: also voices, pictures and models for searching.
+fn is_for_chats(kind: AiKind, id: &str) -> bool {
+    const OTHER: [&str; 15] = [
+        "imagine",
+        "video",
+        "voice",
+        "audio",
+        "realtime",
+        "transcribe",
+        "tts",
+        "image",
+        "search",
+        "embedding",
+        "moderation",
+        "instruct",
+        "whisper",
+        "dall-e",
+        "sora",
+    ];
+    let is_other = OTHER.iter().any(|word| id.contains(word));
+    if kind != AiKind::Codex {
+        return kind == AiKind::ClaudeCode || !is_other;
+    }
     let thinks = id.strip_prefix('o').is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()));
-    (id.starts_with("gpt-") || thinks) && !OTHER.iter().any(|word| id.contains(word))
+    (id.starts_with("gpt-") || thinks) && !is_other
 }
 
 /// Whether a model an app names is one of those the key may use. One of the two names can end in a date.
@@ -143,12 +165,18 @@ mod tests {
     }
 
     #[test]
+    fn pictures_and_voices_of_other_services_are_left_out() {
+        assert!(is_for_chats(AiKind::GrokBuild, "grok-5") && !is_for_chats(AiKind::GrokBuild, "grok-imagine-2"));
+        assert!(is_for_chats(AiKind::Muse, "muse-spark-1.3") && !is_for_chats(AiKind::Muse, "muse-voice-1"));
+    }
+
+    #[test]
     fn only_models_that_chat_are_offered() {
         for id in ["gpt-6", "gpt-6-mini", "o5", "gpt-5.5-2026-04-01"] {
-            assert!(is_for_chats(id), "{id}");
+            assert!(is_for_chats(AiKind::Codex, id), "{id}");
         }
         for id in ["gpt-realtime-2", "gpt-image-2", "omni-moderation-latest", "text-embedding-3-large", "whisper-1", "gpt-4o-search-preview"] {
-            assert!(!is_for_chats(id), "{id}");
+            assert!(!is_for_chats(AiKind::Codex, id), "{id}");
         }
     }
 

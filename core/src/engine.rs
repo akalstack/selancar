@@ -7,7 +7,7 @@ use crate::actions::*;
 use crate::agent::{self, ApiAgent, Limits};
 use crate::api::discover::{self, LocalApp, TestReport};
 use crate::api::{Endpoint, api_address};
-use crate::apps::{self, AppInfo, Launch, claude::Claude, codex::Codex, opencode::OpenCode, probe, process};
+use crate::apps::{self, AppInfo, Launch, acp::Acp, claude::Claude, codex::Codex, muse::Muse, opencode::OpenCode, probe, process};
 use crate::backend::{Backend, File, Input, Work, system};
 use crate::broker::*;
 use crate::chat::*;
@@ -1048,6 +1048,8 @@ impl Inner {
         Ok(match ai.kind {
             AiKind::ClaudeCode => Box::new(Claude::new(launch)),
             AiKind::Codex => Box::new(Codex::new(launch)),
+            AiKind::GrokBuild | AiKind::Antigravity => Box::new(Acp::new(ai.kind, launch)),
+            AiKind::Muse => Box::new(Muse::new(launch)),
             _ => {
                 self.remove_leftovers(&launch).await;
                 Box::new(OpenCode::new(launch))
