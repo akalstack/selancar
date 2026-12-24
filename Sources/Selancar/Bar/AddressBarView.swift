@@ -88,6 +88,14 @@ final class AddressBarView: SurfaceView {
     override func accessibilityValue() -> Any? { shell.view == .page ? shell.store.activePage?.url?.absoluteString ?? "" : "" }
     override func isAccessibilityElement() -> Bool { alphaValue > 0 }
 
+    /// On a picture the name of the site keeps solid ground.
+    override func updateLayer() {
+        super.updateLayer()
+        guard let place = shell.barPlace, shell.space.look.isPictured(place) else { return }
+        let side = effectiveAppearance.side, palette = shell.space.look.palette
+        layer?.backgroundColor = palette[isHovering ? .barHover : .bar][side].over(palette[.chrome][side]).cgColor
+    }
+
     private func hoverChanged() {
         fill = isHovering ? Theme.barHover : Theme.bar
         guard let layer else { return }

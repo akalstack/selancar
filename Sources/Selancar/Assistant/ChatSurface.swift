@@ -11,6 +11,7 @@ final class ChatSurface: SurfaceView {
     private final class Places { var changed: ((CGRect) -> Void)? }
     private let shell: ShellModel
     private let paper = SurfaceView(fill: Theme.surface)
+    private let ground: HostView<AnyView>
     private let transcript: HostView<AnyView>
     private let title: HostView<AnyView>
     private let actions: HostView<AnyView>
@@ -27,8 +28,9 @@ final class ChatSurface: SurfaceView {
     init(shell: ShellModel, chats: ChatController) {
         self.shell = shell
         func host(_ view: some View, isCalm: Bool = false) -> HostView<AnyView> {
-            .of(view, shell.motion, shell.space.look, isCalm: isCalm)
+            .of(view, shell.motion, shell.space.look, isCalm: isCalm) { [unowned shell] in shell.chatPlace }
         }
+        ground = host(ChatGround(shell: shell))
         transcript = host(TranscriptView(shell: shell, chats: chats))
         title = host(ChatTitle(shell: shell, chats: chats), isCalm: true)
         actions = host(ChatActions(shell: shell, chats: chats), isCalm: true)
@@ -36,7 +38,7 @@ final class ChatSurface: SurfaceView {
         let places = Places()
         reach = host(ReachButtons(shell: shell, chats: chats) { places.changed?($0) }, isCalm: true)
         super.init(fill: Theme.panel, border: Theme.hairline, radius: Theme.pageRadius, clips: true)
-        for view in [paper, transcript, status, reach, title, actions] { addSubview(view) }
+        for view in [paper, ground, transcript, status, reach, title, actions] { addSubview(view) }
         places.changed = { [weak self] in self?.reachable = $0 }
         reach.clickArea = { [weak self] in self?.reachable ?? .zero }
         transcript.laidOut = { [unowned self] in
@@ -94,6 +96,7 @@ final class ChatSurface: SurfaceView {
         paper.fade(to: layout.view == .page ? 0 : 1, over: spring == nil ? nil : 0.25)
         if fades, isShown { fadeIn(over: MotionToken.fade) }
 
+        ground.move(to: CGRect(origin: .zero, size: target.size), with: spring)
         // Everything inside belongs to one of the edges of the surface and moves with it.
         let bar = layout.view == .page ? ShellLayout.chatHeader : ShellLayout.fullChatHeader
         let header = bar + 6

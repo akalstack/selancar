@@ -3,14 +3,15 @@ import SelancarCore
 import SwiftUI
 
 /// Holds the tab list. SwiftUI draws it; this takes the keyboard for it, and links that are dropped on it.
-final class TabListView: NSView {
+final class TabListView: NSView, StandsOnPicture {
     private let shell: ShellModel
     private let host: NSView
     private var store: BrowserStore { shell.store }
+    var placeColors: LiveColors { shell.space.look.live(at: shell.tabPlace) }
 
     init(shell: ShellModel) {
         self.shell = shell
-        host = HostView.of(TabArea(shell: shell), shell.motion, shell.space.look)
+        host = HostView.of(TabArea(shell: shell), shell.motion, shell.space.look) { [unowned shell] in shell.tabPlace }
         super.init(frame: .zero)
         wantsLayer = true
         addSubview(host)

@@ -84,7 +84,7 @@ struct GalleryShelf {
         case .item(let id): entries.first { $0.item?.id == id }
         case .skill(let id): entries.first { $0.skill?.id == id }
         case .connector(let id): entries.first { $0.connector?.id == id }
-        case .part, .app: nil
+        case .part, .app, .theme: nil
         }
     }
 
@@ -93,6 +93,7 @@ struct GalleryShelf {
     func of(_ part: GalleryAddress.Part) -> [GalleryEntry] {
         switch part {
         case .discover: entries
+        case .themes: []
         case .skills: entries.filter { !$0.isConnector && $0.item != nil }
         case .connectors: entries.filter { $0.isConnector && $0.item != nil }
         case .added: entries.filter(\.isAdded).sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }

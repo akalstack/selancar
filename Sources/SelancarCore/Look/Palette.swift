@@ -60,6 +60,8 @@ public struct Palette: Hashable, Sendable {
     }
 
     private var tones: [Tone]
+    /// What means something and is the same in every theme is then as strong as with Increase Contrast.
+    public internal(set) var isOnPicture = false
 
     public subscript(role: Role) -> Tone {
         get { tones[role.rawValue] }

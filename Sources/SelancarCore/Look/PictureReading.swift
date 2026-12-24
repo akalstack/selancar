@@ -52,23 +52,6 @@ public struct PictureReading: Equatable, Sendable {
 }
 
 extension Palette {
-    /// How much of the page color lies over a picture, so that text on it can be read. Not more than it needs.
-    public func veil(over picture: PlacedPicture, _ side: Side) -> Double {
-        let ground = side.isDark ? picture.brightest : picture.darkest
-        // A color and a grey of the same brightness do not mix the same way with the page color. The rest is for that.
-        let grey = SeenColor(lightness: 0, strength: 0, hue: 0).shade(luminance: ground.luminance)
-        let least = side.isStrong ? 7.0 : 4.6
-        let need =
-            [ground, grey].map { ground in
-                share(from: 0, to: 1) {
-                    self[.surface][side].opacity($0).over(ground)
-                } reaches: { ground in
-                    self[.ink][side].contrast(to: ground) >= least
-                }
-            }.max() ?? 1
-        return need == 0 ? 0 : min(1, need + 0.02)
-    }
-
     /// How much of the accent the drawn backgrounds may lay over the page, all of their shapes together.
     public func mostColor(_ side: Side) -> Double {
         let most = side.isStrong ? 0.1 : side.isDark ? 0.24 : 0.2
@@ -85,7 +68,7 @@ extension Palette {
     }
 
     /// The smallest share that is enough, or `to` when none is.
-    private func share(from: Double, to: Double, _ ground: (Double) -> Shade, reaches: (Shade) -> Bool) -> Double {
+    func share(from: Double, to: Double, _ ground: (Double) -> Shade, reaches: (Shade) -> Bool) -> Double {
         if reaches(ground(from)) { return from }
         var (low, high) = (from, to)
         for _ in 0..<14 {

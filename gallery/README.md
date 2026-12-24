@@ -43,7 +43,7 @@ A file `macros/<id>.json`. Macros come with a later version. Until then there ar
 
 ## The first page
 
-`discover.json` has what Discover shows, chosen by hand and the same for everybody: `start` with three skills, `apps` with their site and connector, and `lists`. The icon of an app has its `id` as its name in `Resources/Services`. There are no numbers of downloads and no ratings, because Selancar does not count its users.
+`discover.json` has what Discover shows, chosen by hand and the same for everybody: `start` with three skills, `apps` with their site and connector, `lists`, and `themes`, the names of ready themes that come with Selancar. The icon of an app has its `id` as its name in `Resources/Services`. There are no numbers of downloads and no ratings, because Selancar does not count its users.
 
 ## What is looked at
 

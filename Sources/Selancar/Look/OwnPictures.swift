@@ -1,3 +1,4 @@
+import CoreImage
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -21,6 +22,13 @@ nonisolated struct OwnPictures: Sendable {
         }
     }
 
+    /// Ready to be drawn. What would make text hard to read is covered already.
+    struct Ready: Sendable {
+        let image: CGImage
+        /// With the colors at the two ends of what is left.
+        let placed: PlacedPicture
+    }
+
     struct Added: Sendable {
         let picture: PlacedPicture
         /// What a theme could take from it.
@@ -29,17 +37,31 @@ nonisolated struct OwnPictures: Sendable {
 
     /// The longer side, in pixels. As wide as the largest built-in screen of a Mac.
     static let side = 3456
+    static let figureSide = 900
     /// Below this it looks soft on a large window.
     static let small = 800
 
-    @concurrent func add(_ original: URL) async throws(Problem) -> Added {
+    @concurrent func add(_ original: URL, isFigure: Bool = false) async throws(Problem) -> Added {
         let isOpen = original.startAccessingSecurityScopedResource()
         defer { if isOpen { original.stopAccessingSecurityScopedResource() } }
         let size = (try? original.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
         guard size <= 200_000_000 else { throw .tooLarge }
-        guard let source = CGImageSourceCreateWithURL(original as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
-            // Drawings and documents can hold more than a picture.
-            let type = CGImageSourceGetType(source).flatMap({ UTType($0 as String) }), type.conforms(to: .image),
+        guard let source = CGImageSourceCreateWithURL(original as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary)
+        else { throw .notAPicture }
+        return try add(source, isFigure: isFigure)
+    }
+
+    /// One that came in a theme, or that an AI made.
+    @concurrent func add(_ data: Data, isFigure: Bool = false) async throws(Problem) -> Added {
+        guard data.count <= 200_000_000 else { throw .tooLarge }
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary)
+        else { throw .notAPicture }
+        return try add(source, isFigure: isFigure)
+    }
+
+    private func add(_ source: CGImageSource, isFigure: Bool) throws(Problem) -> Added {
+        // Drawings and documents can hold more than a picture.
+        guard let type = CGImageSourceGetType(source).flatMap({ UTType($0 as String) }), type.conforms(to: .image),
             !type.conforms(to: .pdf), !type.conforms(to: .svg),
             let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
             let width = facts[kCGImagePropertyPixelWidth] as? Int, let height = facts[kCGImagePropertyPixelHeight] as? Int,
@@ -47,28 +69,79 @@ nonisolated struct OwnPictures: Sendable {
         else { throw .notAPicture }
         guard width.multipliedReportingOverflow(by: height).partialValue <= 250_000_000, width < 65_536, height < 65_536
         else { throw .tooLarge }
-        guard let picture = Self.read(source, side: Self.side), let sample = Self.read(source, side: 512) else {
-            throw .notAPicture
-        }
-        let reading = PictureReading(pixels: Self.pixels(sample))
-        let name = "\(UUID().uuidString).jpg", file = folder.appending(path: name)
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        // Only the pixels and their color space are handed over, so nothing else of the original can come along.
-        guard let copy = Self.flat(picture),
-            let target = CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil)
-        else { throw .notSaved }
-        CGImageDestinationAddImage(target, copy, [kCGImageDestinationLossyCompressionQuality: 0.88] as CFDictionary)
-        guard CGImageDestinationFinalize(target), let placed = PlacedPicture(file: name, reading: reading) else {
-            try? FileManager.default.removeItem(at: file)
-            throw .notSaved
-        }
+        guard let picture = Self.read(source, side: isFigure ? Self.figureSide : Self.side) else { throw .notAPicture }
+        return try add(picture, isFigure: isFigure)
+    }
+
+    /// Only the pixels and their color space are kept, so nothing else of the original can come along.
+    func add(_ picture: CGImage, isFigure: Bool = false) throws(Problem) -> Added {
+        let reading = PictureReading(pixels: Self.pixels(Self.small(picture)))
+        let name = "\(UUID().uuidString).\(isFigure ? "png" : "jpg")", file = folder.appending(path: name)
+        try write(picture, to: file, isFigure: isFigure)
+        guard let placed = PlacedPicture(file: name, reading: reading) else { throw .notSaved }
         return Added(picture: placed, colors: reading.colors)
     }
 
-    /// Ready to be drawn. Nil when it is missing or broken.
-    @concurrent func load(_ picture: PlacedPicture) async -> CGImage? {
-        guard let source = CGImageSourceCreateWithURL(folder.appending(path: picture.file) as CFURL, nil) else { return nil }
-        return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+    private func write(_ picture: CGImage, to file: URL, isFigure: Bool) throws(Problem) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        guard let copy = Self.flat(picture, isFigure: isFigure),
+            let target = CGImageDestinationCreateWithURL(
+                file as CFURL, (isFigure ? UTType.png : .jpeg).identifier as CFString, 1, nil)
+        else { throw .notSaved }
+        CGImageDestinationAddImage(target, copy, [kCGImageDestinationLossyCompressionQuality: 0.88] as CFDictionary)
+        guard CGImageDestinationFinalize(target) else {
+            try? FileManager.default.removeItem(at: file)
+            throw .notSaved
+        }
+    }
+
+    /// Enough to know its colors.
+    private static func small(_ picture: CGImage) -> CGImage {
+        let share = 512 / Double(max(picture.width, picture.height, 1))
+        guard share < 1,
+            let context = CGContext(
+                data: nil, width: max(1, Int(Double(picture.width) * share)), height: max(1, Int(Double(picture.height) * share)),
+                bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return picture }
+        context.interpolationQuality = .medium
+        context.draw(picture, in: CGRect(x: 0, y: 0, width: context.width, height: context.height))
+        return context.makeImage() ?? picture
+    }
+
+    /// - Parameter size: The longer side, in pixels, at most.
+    @concurrent func load(
+        _ file: String, side size: Int, for palette: Palette, at place: PicturePlace, _ side: Side
+    ) async -> Ready? {
+        guard let source = CGImageSourceCreateWithURL(folder.appending(path: file) as CFURL, nil),
+            let image = Self.read(source, side: size), let covered = Self.cover(image, with: Veils(palette, at: place, side)),
+            let placed = PlacedPicture(file: file, reading: PictureReading(pixels: Self.pixels(Self.small(covered))))
+        else { return nil }
+        return Ready(image: covered, placed: placed)
+    }
+
+    @concurrent func figure(_ file: String) async -> CGImage? {
+        guard let source = CGImageSourceCreateWithURL(folder.appending(path: file) as CFURL, nil) else { return nil }
+        return Self.read(source, side: Self.figureSide)
+    }
+
+    private static let graphics = CIContext(options: [.cacheIntermediates: false])
+    /// Steps of each channel in the table. Between them the colors are mixed.
+    private static let steps = 48
+
+    /// Every color gets as much of the ground as it needs, by the graphics card. A large picture takes 25 ms.
+    static func cover(_ picture: CGImage, with veils: Veils) -> CGImage? {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+            let filter = CIFilter(
+                name: "CIColorCubeWithColorSpace",
+                parameters: [
+                    "inputCubeDimension": steps, "inputCubeData": veils.table(steps).withUnsafeBufferPointer { Data(buffer: $0) },
+                    "inputColorSpace": space, kCIInputImageKey: CIImage(cgImage: picture),
+                ]), let output = filter.outputImage
+        else { return nil }
+        return graphics.createCGImage(
+            output, from: CGRect(x: 0, y: 0, width: picture.width, height: picture.height), format: .BGRA8, colorSpace: space)
     }
 
     @concurrent func colors(of picture: PlacedPicture) async -> [Shade] {
@@ -78,11 +151,67 @@ nonisolated struct OwnPictures: Sendable {
         return PictureReading(pixels: Self.pixels(sample)).colors
     }
 
+    // MARK: Drawn by Selancar
+
+    /// They are drawn once and stay, so every use of the theme has the same ones. The number goes up when a drawing changes.
+    static func name(_ scene: ThemeScene, _ place: PicturePlace, isDark: Bool) -> String {
+        "scene-\(scene.rawValue)-\(place == .newTab ? "wide" : "tall")-\(isDark ? "dark" : "light")-1.jpg"
+    }
+
+    @concurrent func draw(_ scene: ThemeScene) async throws(Problem) -> BrowserTheme {
+        var pictures: [PicturePlace: ThemePicture] = [:]
+        for place in ThemeScene.places {
+            let light = try picture(scene, place, isDark: false), dark = try picture(scene, place, isDark: true)
+            pictures[place] = ThemePicture(light, dark: dark)
+        }
+        return scene.theme(pictures)
+    }
+
+    private func picture(_ scene: ThemeScene, _ place: PicturePlace, isDark: Bool) throws(Problem) -> PlacedPicture {
+        let name = Self.name(scene, place, isDark: isDark), file = folder.appending(path: name)
+        if !FileManager.default.fileExists(atPath: file.path) {
+            guard let image = Self.drawn(scene, place, isDark: isDark, scale: 2) else { throw .notAPicture }
+            try write(image, to: file, isFigure: false)
+        }
+        // Read from the file also the first time, so it is the same one afterwards.
+        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil), let small = Self.read(source, side: 512),
+            // A photo of a sky has more than one color, so where it lies matters less than that nothing is cut at the bottom.
+            let picture = PlacedPicture(file: name, reading: PictureReading(pixels: Self.pixels(small)))
+        else { throw .notSaved }
+        return picture
+    }
+
+    private static func drawn(_ scene: ThemeScene, _ place: PicturePlace, isDark: Bool, scale: Double) -> CGImage? {
+        let size = ThemeScene.size(of: place)
+        return try? ThemeDrawing(scene.drawing(width: size.width, height: size.height, isDark: isDark))
+            .picture(width: Int(size.width * scale), height: Int(size.height * scale))
+    }
+
+    /// The pictures of a theme in small, for a list of themes.
+    @concurrent func small(_ theme: BrowserTheme) async -> SmallPictures {
+        var small = SmallPictures()
+        let scene = ThemeScene.allCases.first { $0.theme().id == theme.id }
+        for isDark in [false, true] {
+            func image(_ place: PicturePlace) -> CGImage? {
+                if let scene { return Self.drawn(scene, place, isDark: isDark, scale: 0.36) }
+                guard let picture = theme.look.picture(at: place)?[Side(isDark: isDark)],
+                    let source = CGImageSourceCreateWithURL(folder.appending(path: picture.file) as CFURL, nil)
+                else { return nil }
+                return Self.read(source, side: 500)
+            }
+            small.sidebar[isDark] = image(.sidebar)
+            small.page[isDark] = image(.newTab)
+        }
+        return small
+    }
+
     /// Ones that no look uses any more.
     func removeAll(but kept: Set<String>) {
         for file in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where !kept.contains(file) {
             // Only what this wrote.
-            guard file.hasSuffix(".jpg"), UUID(uuidString: String(file.dropLast(4))) != nil else { continue }
+            guard file.hasSuffix(".jpg") || file.hasSuffix(".png"), UUID(uuidString: String(file.dropLast(4))) != nil else {
+                continue
+            }
             try? FileManager.default.removeItem(at: folder.appending(path: file))
         }
     }
@@ -97,17 +226,20 @@ nonisolated struct OwnPictures: Sendable {
             ] as CFDictionary)
     }
 
-    /// On white where it lets something through, in its own wide colors.
-    private static func flat(_ picture: CGImage) -> CGImage? {
+    /// On white where it lets something through, in its own wide colors. A figure stays clear there.
+    private static func flat(_ picture: CGImage, isFigure: Bool) -> CGImage? {
         let own = picture.colorSpace.flatMap { $0.model == .rgb && $0.supportsOutput ? $0 : nil }
         guard let space = own ?? CGColorSpace(name: CGColorSpace.sRGB),
             let context = CGContext(
                 data: nil, width: picture.width, height: picture.height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
-                bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+                bitmapInfo: (isFigure ? CGImageAlphaInfo.premultipliedFirst : .noneSkipFirst).rawValue
+                    | CGBitmapInfo.byteOrder32Little.rawValue)
         else { return nil }
         let whole = CGRect(x: 0, y: 0, width: picture.width, height: picture.height)
-        context.setFillColor(.white)
-        context.fill(whole)
+        if !isFigure {
+            context.setFillColor(.white)
+            context.fill(whole)
+        }
         context.draw(picture, in: whole)
         return context.makeImage()
     }

@@ -5,7 +5,7 @@ import SelancarCore
 /// it is seen. The quiet glow is a view of its own, because it goes with the input.
 final class StartBackdrop: NSView {
     private let look: ProfileLook
-    private let picture = CALayer(), veil = CALayer(), drawing = CALayer()
+    private let picture = CALayer(), veil = CALayer(), drawing = CALayer(), figure = CALayer()
     /// What the drawing was made for.
     private var drawn: (kind: DrawnBackground, size: CGSize)?
     private var isShown = false
@@ -18,7 +18,7 @@ final class StartBackdrop: NSView {
         layer?.cornerCurve = .continuous
         layer?.cornerRadius = Theme.pageRadius
         picture.contentsGravity = .resize
-        for part in [drawing, picture, veil] { layer?.addSublayer(part) }
+        for part in [drawing, picture, veil, figure] { layer?.addSublayer(part) }
         setAccessibilityElement(false)
         setAccessibilityHidden(true)
         look.changed.listen(self) { [unowned self] in needsDisplay = true }
@@ -51,14 +51,8 @@ final class StartBackdrop: NSView {
         defer { CATransaction.commit() }
         layer?.cornerRadius = look.style.radius(Theme.pageRadius)
         let tab = look.look.newTab, side = effectiveAppearance.side
-        let image = tab.background == .picture ? look.picture : nil
-        [picture, veil].forEach { $0.isHidden = image == nil }
-        if let image, let placed = tab.picture {
-            if picture.contents as! CGImage? !== image { picture.contents = image }
-            picture.frame = placed.rect(of: CGSize(width: image.width, height: image.height), in: bounds.size)
-            veil.frame = bounds
-            veil.backgroundColor = look.palette[.surface][side].opacity(look.palette.veil(over: placed, side)).cgColor
-        }
+        PictureGround.show(.newTab, of: look, in: bounds, side, picture, veil)
+        showFigure()
         guard case .drawn(let kind) = tab.background, bounds.width > 0 else {
             drawing.isHidden = true
             return
@@ -70,6 +64,22 @@ final class StartBackdrop: NSView {
             drawn = (kind, bounds.size)
         }
         BackdropDrawing.paint(drawing, in: look.palette, side)
+    }
+}
+
+extension StartBackdrop {
+    /// In the corner at the left, as large as the room beside the input allows.
+    private func showFigure() {
+        let wanted = look.look.figure.flatMap { $0.isOnNewTab ? $0 : nil }
+        let image = wanted == nil ? nil : look.figureImage
+        let room = (bounds.width - ShellLayout.widestInput) / 2 - 40
+        let height = min(bounds.height * 0.42, 340) * (wanted?.size ?? 1)
+        let fit = image.map { min(height / Double($0.height), room / Double($0.width)) } ?? 0
+        guard let image, Double(image.height) * fit > 70 else { return figure.isHidden = true }
+        figure.isHidden = false
+        if figure.contents as! CGImage? !== image { figure.contents = image }
+        let size = CGSize(width: Double(image.width) * fit, height: Double(image.height) * fit)
+        figure.frame = CGRect(x: 20, y: bounds.height - size.height - 14, width: size.width, height: size.height)
     }
 }
 

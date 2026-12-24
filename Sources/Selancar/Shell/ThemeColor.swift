@@ -45,7 +45,7 @@ nonisolated struct ThemeColor: ShapeStyle, View, Hashable, Sendable {
         let shade: Shade
         switch source {
         case .role(let role): shade = palette[role][side]
-        case .fixed(let tone): shade = tone[side]
+        case .fixed(let tone): shade = tone[palette.isOnPicture ? Side(isDark: side.isDark, isStrong: true) : side]
         case .any(let one): shade = one
         case .glow(let tone):
             // On the dark side it is a deeper color, so it shows without making the ground lighter than text can bear.
@@ -117,12 +117,22 @@ nonisolated extension EnvironmentValues {
     @Entry var palette = Palette.selancar
     /// The look of the profile, for views of AppKit inside of SwiftUI. Nil for what belongs to none.
     @Entry var look: ProfileLook?
-    var liveColors: LiveColors { look?.live ?? .standard }
+    @Entry fileprivate(set) var placeColors: LiveColors?
+    /// Those of the place it stands on.
+    var liveColors: LiveColors {
+        get { placeColors ?? look?.live ?? .standard }
+        set { placeColors = newValue }
+    }
 }
 
 /// A window that shows one profile.
 protocol HasLiveColors: NSWindow {
     var liveColors: LiveColors { get }
+}
+
+/// A view that can lie on a picture of the theme, with all that is in it.
+protocol StandsOnPicture: NSView {
+    var placeColors: LiveColors { get }
 }
 
 extension NSWindow {
@@ -133,7 +143,14 @@ extension NSWindow {
 }
 
 extension NSView {
-    var liveColors: LiveColors { window?.foundColors ?? .standard }
+    var liveColors: LiveColors {
+        var view: NSView? = self
+        while let one = view {
+            if let place = one as? any StandsOnPicture { return place.placeColors }
+            view = one.superview
+        }
+        return window?.foundColors ?? .standard
+    }
 }
 
 nonisolated extension NSAppearance {

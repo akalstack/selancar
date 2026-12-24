@@ -1,4 +1,5 @@
 import AppKit
+import SelancarCore
 import SwiftUI
 
 /// A surface that is worked out a little later, because nobody sees it.
@@ -136,8 +137,11 @@ extension HostView<AnyView> {
     /// Any view of the shell, with what all of them need.
     /// - Parameter isCalm: It only plays animations of its own. A spring that moves the tabs would otherwise have it laid
     ///   out on every frame too, for a change nobody can see.
-    static func of(_ view: some View, _ motion: MotionSettings, _ look: ProfileLook?, isCalm: Bool = false) -> HostView<AnyView> {
-        let content = view.stageEnvironment(motion, look)
+    static func of(
+        _ view: some View, _ motion: MotionSettings, _ look: ProfileLook?, isCalm: Bool = false,
+        on place: @escaping () -> PicturePlace? = { nil }
+    ) -> HostView<AnyView> {
+        let content = view.stageEnvironment(motion, look, on: place)
         let host = HostView(rootView: isCalm ? AnyView(content.transaction { $0.animation = nil }) : AnyView(content))
         host.name = name(of: view)
         return host

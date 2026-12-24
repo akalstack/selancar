@@ -15,6 +15,9 @@ public struct Look: Equatable, Sendable {
     /// The slider **Color**, from hardly any to clear. Only for an own color.
     public var amount = PaletteMaker.usualAmount
     public var style = LookStyle.standard
+    /// Of the browser itself. The one of a new tab belongs to `newTab`.
+    public private(set) var pictures: [PicturePlace: ThemePicture] = [:]
+    public var figure: ThemeFigure?
     public var newTab = NewTabLook()
 
     public init() {}
@@ -29,8 +32,34 @@ public struct Look: Equatable, Sendable {
         }
     }
 
+    public func picture(at place: PicturePlace) -> ThemePicture? {
+        place == .newTab ? newTab.background == .picture ? newTab.picture : nil : pictures[place]
+    }
+
+    public mutating func setPicture(_ picture: ThemePicture?, at place: PicturePlace) {
+        guard place == .newTab else { return pictures[place] = picture }
+        if let picture {
+            newTab.picture = picture
+            newTab.background = .picture
+        } else if newTab.background == .picture {
+            newTab.background = .glow
+        }
+    }
+
+    /// Moves or enlarges the one that is seen on a side.
+    public mutating func placePicture(at place: PicturePlace, _ side: Side, _ body: (inout PlacedPicture) -> Void) {
+        guard var picture = picture(at: place) else { return }
+        body(&picture[side])
+        setPicture(picture, at: place)
+    }
+
+    /// Files in the folder of the profile that it needs.
+    public var files: Set<String> {
+        Set(pictures.values.flatMap(\.files) + (newTab.picture?.files ?? []) + [figure?.file].compactMap(\.self))
+    }
+
     /// A profile with a theme of its own needs no extra glow.
-    public var hasOwnColors: Bool { colors != .ready(.selancar) }
+    public var hasOwnColors: Bool { colors != .ready(.selancar) || !pictures.isEmpty }
 
     public var name: String {
         switch colors {
@@ -66,7 +95,7 @@ public struct NewTabLook: Equatable, Sendable {
 
     public var background = Background.glow
     /// It stays also while another background is chosen.
-    public var picture: PlacedPicture?
+    public var picture: ThemePicture?
     public var showsLogo = true, showsSites = true, showsSuggestions = true
     public var sites = Sites.pinned
     /// Chosen by hand.
@@ -181,7 +210,7 @@ public enum DrawnBackground: String, CaseIterable, Identifiable, Sendable, Codab
 // MARK: The file
 
 extension Look: Codable {
-    private enum Key: String, CodingKey { case theme, color, amount, font, icons, corners, newTab }
+    private enum Key: String, CodingKey { case theme, color, amount, font, icons, corners, pictures, figure, newTab }
 
     public init(from decoder: any Decoder) throws {
         let file = try decoder.container(keyedBy: Key.self)
@@ -195,6 +224,11 @@ extension Look: Codable {
             font: (try? file.decode(String.self, forKey: .font)).flatMap(ThemeFont.init(name:)) ?? .system,
             icons: (try? file.decode(IconSet.self, forKey: .icons)) ?? .standard,
             corners: (try? file.decode(Double.self, forKey: .corners)) ?? 1)
+        for (place, picture) in (try? file.decode([String: Lenient<ThemePicture>].self, forKey: .pictures)) ?? [:] {
+            guard let place = PicturePlace(rawValue: place), place != .newTab else { continue }
+            pictures[place] = picture.value
+        }
+        figure = try? file.decode(ThemeFigure.self, forKey: .figure)
         if let newTab = try? file.decode(NewTabLook.self, forKey: .newTab) { self.newTab = newTab }
     }
 
@@ -208,8 +242,18 @@ extension Look: Codable {
         if style.font != .system { try file.encode(style.font.name, forKey: .font) }
         if style.icons != .standard { try file.encode(style.icons, forKey: .icons) }
         if style.corners != 1 { try file.encode(style.corners, forKey: .corners) }
+        if !pictures.isEmpty {
+            try file.encode(Dictionary(uniqueKeysWithValues: pictures.map { ($0.key.rawValue, $0.value) }), forKey: .pictures)
+        }
+        try file.encodeIfPresent(figure, forKey: .figure)
         try file.encode(newTab, forKey: .newTab)
     }
+}
+
+/// One wrong part does not take the others with it.
+public struct Lenient<Value: Decodable>: Decodable {
+    public let value: Value?
+    public init(from decoder: any Decoder) throws { value = try? Value(from: decoder) }
 }
 
 extension NewTabLook: Codable {
@@ -217,9 +261,7 @@ extension NewTabLook: Codable {
 
     public init(from decoder: any Decoder) throws {
         let file = try decoder.container(keyedBy: Key.self)
-        if let place = try? file.decode(PlacedPicture.self, forKey: .picture) {
-            picture = place.checked
-        }
+        picture = try? file.decode(ThemePicture.self, forKey: .picture)
         switch try? file.decode(String.self, forKey: .background) {
         case "plain": background = .plain
         case "picture": if picture != nil { background = .picture }

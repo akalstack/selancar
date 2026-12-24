@@ -34,6 +34,8 @@ pub struct Discover {
     pub start: Vec<String>,
     pub apps: Vec<GalleryApp>,
     pub lists: Vec<GalleryList>,
+    /// Themes that come with Selancar, by their ids.
+    pub themes: Vec<String>,
 }
 
 /// A service with everything there is for it.

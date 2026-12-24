@@ -7,16 +7,26 @@ import UniformTypeIdentifiers
 @Observable
 final class Customizer {
     fileprivate(set) var isOpen = false
+    /// How the browser looked when it was opened, for Discard.
+    fileprivate(set) var before: Look?
     /// What went wrong with a picture.
     fileprivate(set) var problem: String?
     fileprivate(set) var isReading = false
     @ObservationIgnored fileprivate var moved: () -> Void = {}
 
-    fileprivate func use(_ file: URL, in look: ProfileLook) {
+    func use(_ file: URL, in look: ProfileLook, at place: PicturePlace, isForDark: Bool) {
+        read { () async throws(OwnPictures.Problem) in try await look.usePicture(file, at: place, isForDark: isForDark) }
+    }
+
+    func useFigure(_ file: URL, in look: ProfileLook) {
+        read { () async throws(OwnPictures.Problem) in try await look.useFigure(file) }
+    }
+
+    private func read(_ body: @escaping () async throws(OwnPictures.Problem) -> Void) {
         problem = nil
         isReading = true
         Task {
-            do throws(OwnPictures.Problem) { try await look.usePicture(file) } catch { problem = error.words }
+            do throws(OwnPictures.Problem) { try await body() } catch { problem = error.words }
             isReading = false
         }
     }
@@ -28,6 +38,7 @@ extension ShellModel {
         guard !space.look.isFixed, !customizer.isOpen else { return }
         if view != .start { perform(.newTab, from: origin) }
         customizer.problem = nil
+        customizer.before = space.look.look
         customizer.isOpen = true
         customizer.moved()
     }
@@ -125,19 +136,31 @@ private struct CustomizeView: View {
                         ThemeGrid(look: look, width: 126, height: 70)
                         OwnColorRow(look: look)
                     }
+                    CustomizePart("Whole themes") { WholeThemeRow(shell: shell) }
                     CustomizePart("Light or dark") { AppearancePicker(look: shell.look) }
                     CustomizePart("Letters, icons and corners") { StyleChoice(look: look) }
-                    CustomizePart("Background") { BackgroundChoice(look: look, customizer: shell.customizer) }
+                    CustomizePart("New tab") { BackgroundChoice(look: look) }
+                    CustomizePart("Pictures") { PicturesChoice(look: look, customizer: shell.customizer) }
+                    CustomizePart("Figure") { FigureChoice(look: look, customizer: shell.customizer) }
                     CustomizePart("Show") { PartSwitches(shell: shell, look: look) }
                     if look.look.newTab.showsSites { CustomizePart("Sites") { SiteChoice(shell: shell, look: look) } }
+                    Button("Back to the Original") { look.goBackToOriginal() }.disabled(look.isOriginal)
+                        .buttonStyle(WordButtonStyle())
                 }
                 .padding(.horizontal, 18).padding(.top, 4).padding(.bottom, 22)
             }
             Rectangle().fill(Theme.hairline).frame(height: 1)
             HStack {
                 Button("Undo") { look.undo() }.disabled(!look.canUndo)
+                if let before = shell.customizer.before {
+                    Button("Discard") { look.goBack(to: before) }.disabled(before == look.look)
+                        .help("Back to how it was when you opened this")
+                }
                 Spacer()
-                Button("Back to the Original") { look.goBackToOriginal() }.disabled(look.isOriginal)
+                Button("Keep…") {
+                    if let name = shell.askThemeName("Keep this as a theme", "My theme", button: "Keep") { look.keep(as: name) }
+                }
+                .disabled(look.isKept).help("Saves it under Themes in this profile")
             }
             .buttonStyle(WordButtonStyle()).padding(.horizontal, 14).frame(height: 52)
         }
@@ -157,6 +180,41 @@ private struct CustomizePart<Content: View>: View {
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// All whole themes, in one line that scrolls.
+private struct WholeThemeRow: View {
+    let shell: ShellModel
+    @State private var busy: String?
+
+    var body: some View {
+        let look = shell.space.look
+        ScrollView(.horizontal) {
+            HStack(spacing: 10) {
+                PictureChoice(name: "Standard", isChosen: look.isOriginal, height: 66) {
+                    look.goBackToOriginal()
+                } picture: {
+                    SlantedWindow().environment(\.palette, .selancar).environment(\.style, .standard)
+                }
+                .frame(width: 118)
+                ForEach(look.themes) { theme in
+                    PictureChoice(name: busy == theme.id ? "Drawing…" : theme.name, isChosen: look.isWearing(theme), height: 66) {
+                        busy = theme.id
+                        Task {
+                            await shell.wear(theme)
+                            busy = nil
+                        }
+                    } picture: {
+                        ThemePreview(look: look, theme: theme)
+                    }
+                    .frame(width: 118)
+                }
+            }
+            .padding(.bottom, 8)
+        }
+        .scrollIndicators(.hidden)
+        .accessibilityElement(children: .contain).accessibilityLabel("Whole themes")
     }
 }
 
@@ -207,8 +265,7 @@ struct ChoiceRow<Value: Hashable>: View {
 
 private struct BackgroundChoice: View {
     let look: ProfileLook
-    let customizer: Customizer
-    @State private var isAimedAt = false
+    @Environment(\.colorScheme) private var scheme
 
     private var tab: NewTabLook { look.look.newTab }
 
@@ -223,64 +280,13 @@ private struct BackgroundChoice: View {
             }
             if tab.picture != nil {
                 choice("Picture", .picture) {
-                    if let picture = look.picture {
+                    if let picture = look.picture(at: .newTab, Side(isDark: scheme == .dark))?.image {
                         Image(decorative: picture, scale: 1).resizable().scaledToFill()
                     } else {
                         Sign("photo").foregroundStyle(Theme.quiet)
                     }
                 }
             }
-        }
-        if tab.background == .picture, let image = look.picture, let placed = tab.picture {
-            PicturePlacer(look: look, image: image, placed: placed)
-            if !look.pictureColors.isEmpty {
-                HStack(spacing: 8) {
-                    Text("Theme from it").words(13).foregroundStyle(Theme.ink)
-                    Spacer(minLength: 4)
-                    ForEach(Array(look.pictureColors.enumerated()), id: \.offset) { index, color in
-                        let isChosen = look.look.colors == .own(Shade(color.hex))
-                        Button {
-                            look.change { $0.colors = .own(Shade(color.hex)) }
-                        } label: {
-                            Circle().fill(ThemeColor(.any(color))).frame(width: 22, height: 22)
-                                .overlay { Circle().strokeBorder(Theme.hairline) }
-                                .padding(3).overlay { if isChosen { Circle().strokeBorder(Theme.accent, lineWidth: 2) } }
-                        }
-                        .buttonStyle(PressStyle(scale: 0.94))
-                        .accessibilityLabel("Color \(index + 1) of the picture")
-                        .accessibilityAddTraits(isChosen ? .isSelected : [])
-                    }
-                }
-            }
-        }
-        Button {
-            choosePicture()
-        } label: {
-            HStack(spacing: 8) {
-                Sign("photo.badge.plus").font(.system(size: 13)).foregroundStyle(Theme.accent)
-                Text(customizer.isReading ? "Reading the picture…" : tab.picture == nil ? "Your picture…" : "Another picture…")
-                    .words(13).foregroundStyle(Theme.ink)
-                Spacer(minLength: 4)
-                Text("or drop one").words(12).foregroundStyle(Theme.quiet)
-            }
-            .padding(.horizontal, 12).frame(height: 38)
-            .background(Rounded(9).fill(isAimedAt ? Theme.selected : Theme.field))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain).disabled(customizer.isReading)
-        .dropDestination(for: URL.self) { files, _ in
-            guard let file = files.first, file.isFileURL else { return false }
-            customizer.use(file, in: look)
-            return true
-        } isTargeted: {
-            isAimedAt = $0
-        }
-        if let problem = customizer.problem {
-            Text(problem).words(12).foregroundStyle(Theme.warning).fixedSize(horizontal: false, vertical: true)
-        }
-        if let image = look.picture, tab.background == .picture, max(image.width, image.height) < OwnPictures.small {
-            Text("This picture is small, so it looks soft in a large window.").words(12)
-                .foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -294,15 +300,6 @@ private struct BackgroundChoice: View {
                 picture
             }
         }
-    }
-
-    private func choosePicture() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.image]
-        panel.message = "A copy stays in this profile, on this Mac."
-        panel.prompt = "Use"
-        guard panel.runModal() == .OK, let file = panel.url else { return }
-        customizer.use(file, in: look)
     }
 }
 
@@ -337,56 +334,6 @@ private struct DrawnPicture: NSViewRepresentable {
     func updateNSView(_ view: Canvas, context: Context) {
         (view.kind, view.palette) = (kind, palette)
         view.needsDisplay = true
-    }
-}
-
-/// The picture in the shape of the window: drag it, and make it larger.
-private struct PicturePlacer: View {
-    let look: ProfileLook
-    let image: CGImage
-    let placed: PlacedPicture
-    @State private var last = CGSize.zero
-
-    var body: some View {
-        let size = CGSize(width: image.width, height: image.height)
-        GeometryReader { area in
-            let frame = placed.rect(of: size, in: area.size)
-            Image(decorative: image, scale: 1).resizable().frame(width: frame.width, height: frame.height)
-                .offset(x: frame.minX, y: frame.minY)
-                .gesture(
-                    DragGesture(minimumDistance: 1).onChanged { drag in
-                        let step = CGSize(
-                            width: drag.translation.width - last.width, height: drag.translation.height - last.height)
-                        last = drag.translation
-                        look.change("picture") { $0.newTab.picture?.drag(by: step, of: size, in: area.size) }
-                    }
-                    .onEnded { _ in last = .zero })
-        }
-        .aspectRatio(1.55, contentMode: .fit)
-        .clipShape(Rounded(10))
-        .overlay { Rounded(10).strokeBorder(Theme.hairline) }
-        .accessibilityElement().accessibilityLabel("Place of the picture")
-        .accessibilityHint("The arrow keys move it")
-        .focusable()
-        .onMoveCommand { way in
-            let step = 0.05
-            look.change("picture") {
-                guard var picture = $0.newTab.picture else { return }
-                let (x, y) = (way == .left ? -step : way == .right ? step : 0, way == .up ? -step : way == .down ? step : 0)
-                picture.place(scale: picture.scale, x: picture.x + x, y: picture.y + y)
-                $0.newTab.picture = picture
-            }
-        }
-        HStack(spacing: 10) {
-            Text("Size").words(12).foregroundStyle(Theme.quiet).accessibilityHidden(true)
-            Slider(
-                value: Binding(
-                    get: { placed.scale },
-                    set: { scale in look.change("size") { $0.newTab.picture?.place(scale: scale, x: placed.x, y: placed.y) } }),
-                in: PlacedPicture.scales
-            ) { Text("Size of the picture") }
-            .labelsHidden().controlSize(.small)
-        }
     }
 }
 

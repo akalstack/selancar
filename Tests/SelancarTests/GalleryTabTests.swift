@@ -72,7 +72,7 @@ extension AppTests {
             let model = try await begin()
             for address in [
                 .part(.discover), .part(.skills), .part(.connectors), .part(.added), .app("github"), .item("check-offer"),
-                .item("notion"), .item("github"),
+                .item("notion"), .item("github"), .part(.themes), .theme("selancar-paper"), .theme("gone"),
             ] as [GalleryAddress] {
                 model.open(address)
                 for width in [1000.0, 620] {
@@ -80,6 +80,23 @@ extension AppTests {
                     #expect(tree.has("Button", "Discover") && tree.has("Button", "Skills"), "\(address)\n\(tree.description)")
                 }
             }
+            await shell.profile.end()
+        }
+
+        @Test func `a theme is put on from its page, and its files can be kept, renamed and removed`() async throws {
+            let model = try await begin(), look = shell.space.look
+            #expect(try shelf().discover.themes.allSatisfy { ThemeScene(rawValue: $0) != nil })
+            model.open(.part(.themes))
+            let tree = await page(model)
+            for scene in ThemeScene.allCases { #expect(tree.has("Button", "Use \(scene.theme().name)"), "\(tree.description)") }
+            await shell.wear(ThemeScene.deepSea.theme())
+            let worn = await page(model)
+            #expect(worn.has("Button", "\(ThemeScene.deepSea.theme().name) is in use"))
+            let kept = try #require(look.keep(as: "Mine"))
+            look.rename(kept.id, "Really mine")
+            #expect(look.saved.map(\.name) == ["Really mine"])
+            look.remove(kept.id)
+            #expect(look.saved.isEmpty && look.look.pictures[.sidebar] != nil, "removing it does not take it off")
             await shell.profile.end()
         }
 

@@ -213,6 +213,19 @@ enum Rehearsal {
                 if let hex = UInt32(value, radix: 16) { look.colors = .own(Shade(hex)) }
             }
             print("theme", shell.space.look.look.name, shell.space.look.made.isMovedInLight, shell.space.look.made.isMovedInDark)
+        // One that comes with Selancar or a kept one: "wear:selancar-night-city"
+        case "wear":
+            if let theme = shell.space.look.theme(value) { await shell.wear(theme) }
+            let look = shell.space.look, side = window.stage.effectiveAppearance.side
+            try? await Task.sleep(for: .seconds(1))
+            print("wears", look.themes.filter(look.isWearing).map(\.name), look.look.pictures.keys.map(\.rawValue).sorted())
+            for place in PicturePlace.allCases {
+                if let ready = look.picture(at: place, side) {
+                    print(place, ready.image.width, ready.image.height, look.veil(at: place, side))
+                }
+            }
+        case "keeptheme": print("kept", shell.space.look.keep(as: value)?.id ?? "-", shell.space.look.saved.count)
+        case "opentheme": await shell.openTheme(at: URL(filePath: value))
         // "style:Quicksand,pixel,0.4"
         case "style":
             let parts = value.split(separator: ",").map(String.init)

@@ -3,7 +3,7 @@ import Foundation
 /// The Gallery is a page in a tab too, so each part of it has an address: "selancar:gallery/skills". Like Settings it has
 /// no host, so nothing that is kept for sites can take it for one.
 public enum GalleryAddress: Hashable, Sendable {
-    public enum Part: String, CaseIterable, Sendable { case discover, skills, connectors, added }
+    public enum Part: String, CaseIterable, Sendable { case discover, skills, connectors, themes, added }
 
     case part(Part)
     /// Everything for one service.
@@ -13,6 +13,7 @@ public enum GalleryAddress: Hashable, Sendable {
     /// One of the person's own that is not in the Gallery.
     case skill(String)
     case connector(String)
+    case theme(String)
 
     private static let start = "selancar:gallery"
 
@@ -28,6 +29,7 @@ public enum GalleryAddress: Hashable, Sendable {
         case "item": self = .item(parts[1])
         case "skill": self = .skill(parts[1])
         case "connector": self = .connector(parts[1])
+        case "theme": self = .theme(parts[1])
         default: self = .part(.discover)
         }
     }
@@ -40,6 +42,7 @@ public enum GalleryAddress: Hashable, Sendable {
             case .item(let id): ("item", id)
             case .skill(let id): ("skill", id)
             case .connector(let id): ("connector", id)
+            case .theme(let id): ("theme", id)
             }
         let end = id.map { "/" + ($0.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "") } ?? ""
         return URL(string: "\(Self.start)/\(name)\(end)")!

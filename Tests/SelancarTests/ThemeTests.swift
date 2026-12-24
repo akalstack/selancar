@@ -167,7 +167,9 @@ extension AppTests {
             let before = try Data(contentsOf: file)
             let shelf = OwnPictures(folder: folder.appending(path: "Pictures"))
             let added = try await shelf.add(file)
-            let image = try #require(await shelf.load(added.picture))
+            let written = shelf.folder.appending(path: added.picture.file)
+            let image = try #require(
+                CGImageSourceCreateWithURL(written as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) })
             #expect(image.width < image.height && image.height == OwnPictures.side, "it stood on its side")
             #expect(image.colorSpace?.name == CGColorSpace.displayP3)
             let copy = shelf.folder.appending(path: added.picture.file)
@@ -202,17 +204,128 @@ extension AppTests {
             let next = ProfileLook(file: file, isPrivate: false)
             #expect(next.look.newTab.background == .picture)
             try await Task.sleep(for: .milliseconds(50))
-            #expect(next.picture == nil)
+            #expect(next.picture(at: .newTab, Side(isDark: false)) == nil)
         }
 
-        @Test func `a new tab with a large picture is ready within a tenth of a second`() async throws {
+        @Test func `a new tab with pictures everywhere is ready within a tenth of a second`() async throws {
+            let (shell, window) = testWindow()
+            defer { window.close() }
+            let file = try picture(6000, 4000), look = shell.space.look
+            for place in PicturePlace.allCases { try await look.usePicture(file, at: place) }
+            shell.store.open(try #require(URL(string: "about:blank")), from: .keyboard)
+            await window.rest()
+            let side = window.stage.effectiveAppearance.side
+            try await until("the picture") { look.picture(at: .newTab, side) != nil }
+            let backdrop = try #require(window.stage.subviews.first { $0 is StartBackdrop })
+            let time = ContinuousClock().measure {
+                shell.perform(.newTab, from: .keyboard)
+                window.contentView?.layoutSubtreeIfNeeded()
+                backdrop.displayIfNeeded()
+            }
+            #expect(!backdrop.isHidden && backdrop.layer?.sublayers?.contains { $0.contents != nil && !$0.isHidden } == true)
+            #expect(time < .milliseconds(100), "\(time)")
+        }
+
+        @Test(arguments: PicturePlace.allCases) func `all text can be read on a real noisy picture, light and dark`(
+            place: PicturePlace
+        ) async throws {
+            var chance = SystemRandomNumberGenerator()
+            let shelf = OwnPictures(folder: folder.appending(path: "Pictures"))
+            let bytes = Data((0..<200 * 200 * 4).map { _ in UInt8.random(in: 0...255, using: &chance) })
+            let noise = try #require(
+                CGDataProvider(data: bytes as CFData).flatMap {
+                    CGImage(
+                        width: 200, height: 200, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 800,
+                        space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                        provider: $0, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+                })
+            let added = try shelf.add(noise).picture
+            for theme in [ReadyTheme.selancar, .copper, .violet] {
+                for side in [Side(isDark: false), Side(isDark: true)] {
+                    let ready = try #require(await shelf.load(added.file, side: 200, for: theme.palette, at: place, side))
+                    // What is left needs no veil any more, or hardly any.
+                    let more = theme.palette.veil(over: ThemePicture(ready.placed), at: place, side)
+                    #expect(more <= 0.06, "\(theme.name) \(side)")
+                }
+            }
+        }
+
+        // MARK: Whole themes
+
+        @Test func `a theme changes the whole browser, and Undo, Discard and Standard Look bring it back`() async throws {
+            let (shell, window) = testWindow()
+            defer { window.close() }
+            let look = shell.space.look
+            shell.customize(from: .pointer)
+            let before = try #require(shell.customizer.before), theme = ThemeScene.nightCity.theme()
+            await shell.wear(theme)
+            #expect(look.isWearing(theme) && look.style.icons == .filled && look.look.pictures[.sidebar]?.dark != nil)
+            look.undo()
+            #expect(look.look == before && !look.isWearing(theme))
+            await shell.wear(theme)
+            look.goBack(to: before)
+            #expect(look.look == before)
+            await shell.wear(theme)
+            shell.perform(.standardLook, from: .keyboard)
+            #expect(look.palette == .selancar && look.style == .standard && look.look.pictures.isEmpty && look.look.figure == nil)
+        }
+
+        @Test func `a theme goes to somebody else as a file, with pictures made anew`() async throws {
+            let mine = ProfileLook(file: folder.appending(path: "a/look.json"), isPrivate: false)
+            try await mine.usePicture(picture(900, 700), at: .sidebar)
+            try await mine.useFigure(picture(300, 300, .png))
+            let kept = try #require(mine.keep(as: "Orange"))
+            let data = try await mine.file(of: kept)
+            let theirs = ProfileLook(file: folder.appending(path: "b/look.json"), isPrivate: false)
+            let theme = try #require(try await theirs.open(data))
+            try await theirs.wear(theme)
+            #expect(theirs.isWearing(theme) && theme.name == "Orange" && theirs.look.figure != nil)
+            let file = try #require(theirs.look.pictures[.sidebar]?.light.file)
+            #expect(file != mine.look.pictures[.sidebar]?.light.file)
+            #expect(FileManager.default.fileExists(atPath: folder.appending(path: "b/Pictures/\(file)").path))
+            await theirs.flush()
+            #expect(ProfileLook(file: folder.appending(path: "b/look.json"), isPrivate: false).saved.map(\.name) == ["Orange"])
+        }
+
+        @Test func `a picture in a theme that is none is left out`() async throws {
             let look = ProfileLook(file: folder.appending(path: "look.json"), isPrivate: false)
-            try await look.usePicture(picture(6000, 4000))
-            try await until("the picture") { look.picture != nil }
-            let placed = try #require(look.look.newTab.picture)
-            let shelf = OwnPictures(folder: folder.appending(path: "Pictures", directoryHint: .isDirectory))
-            let time = await ContinuousClock().measure { _ = await shelf.load(placed) }
-            #expect(time < .milliseconds(100), "reading it: \(time)")
+            var hostile = Look.standard
+            hostile.setPicture(ThemePicture(try #require(PlacedPicture(file: "a.jpg"))), at: .sidebar)
+            hostile.style = LookStyle(corners: 0)
+            for bytes in [
+                Data("<svg><script/></svg>".utf8), Data(count: 40),
+                try Data(contentsOf: URL(filePath: "/System/Library/CoreServices/SystemVersion.plist")),
+            ] {
+                let file = ThemeFile(BrowserTheme(name: "x", look: hostile), pictures: ["a.jpg": bytes])
+                let theme = try #require(try await look.open(file.data()))
+                #expect(theme.look.pictures.isEmpty && theme.look.style.corners == 0)
+            }
+        }
+
+        @Test func `with a picture behind the tabs their colors change, and what keeps people safe does not`() async throws {
+            let (shell, window) = testWindow()
+            defer { window.close() }
+            let look = shell.space.look
+            #expect(look.palette(at: .sidebar) == look.palette)
+            try await look.usePicture(picture(500, 900), at: .sidebar)
+            #expect(
+                look.palette(at: .sidebar).isOnPicture && !look.palette(at: nil).isOnPicture
+                    && !look.palette(at: .bar).isOnPicture)
+            DisplayNeeds.shared.ask(for: [.transparency])
+            defer { DisplayNeeds.shared.ask(for: []) }
+            #expect(!look.isPictured(.sidebar) && look.picture(at: .sidebar, Side(isDark: false)) == nil)
+        }
+
+        @Test func `the figure hides when the tabs need its place, and never takes a click`() async throws {
+            let (shell, window) = testWindow()
+            defer { window.close() }
+            try await shell.space.look.useFigure(picture(300, 300, .png))
+            await window.rest()
+            let place = CGPoint(x: window.stage.layout.sidebar.midX, y: window.stage.layout.sidebar.maxY - 60)
+            let hit = window.stage.hitTest(window.stage.convert(place, to: window.stage.superview))
+            #expect(
+                hit == nil || hit?.isDescendant(of: window.stage) == true && !String(describing: hit).contains("SidebarFigure"))
         }
 
         // MARK: The editor

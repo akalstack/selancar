@@ -138,7 +138,9 @@ def discover(root, entries):
     """The first page. Everything it names has to be there, and no numbers or ratings."""
     kinds, sites = {e["id"]: e["kind"] for e in entries}, {s for e in entries for s in e.get("sites", [])}
     page = json.loads((root / "discover.json").read_text()) if (root / "discover.json").exists() else {}
-    need(set(page) <= {"start", "apps", "lists"}, "it has only start, apps and lists")
+    need(set(page) <= {"start", "apps", "lists", "themes"}, "it has only start, apps, lists and themes")
+    names = page.get("themes", [])
+    need(len(names) <= 6 and len(set(names)) == len(names) and all(ID.fullmatch(i) for i in names), "themes are up to six names of ready themes")
     need(len(page.get("start", [])) in (0, 3) and all(kinds.get(i) == "skill" for i in page.get("start", [])), "start has three skills")
     for app in page.get("apps", []):
         need(set(app) <= {"id", "title", "site", "connector"} and ID.fullmatch(app["id"]) and 0 < len(app["title"]) <= 40, "an app has id, title, site and connector")

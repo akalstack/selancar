@@ -1,5 +1,6 @@
 {
   "start": ["compare-options", "check-offer", "explain-simply"],
+  "themes": ["night-city", "cherry-blossom", "deep-sea"],
   "apps": [
     {"id": "github", "title": "GitHub", "site": "github.com", "connector": "github"},
     {"id": "gmail", "title": "Gmail", "site": "mail.google.com"},

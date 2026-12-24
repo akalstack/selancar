@@ -51,7 +51,7 @@ public struct Shade: Hashable, Sendable {
     }
 
     fileprivate static func linear(_ c: Double) -> Double { c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
-    fileprivate static func curved(_ c: Double) -> Double { c <= 0.0031308 ? c * 12.92 : 1.055 * pow(c, 1 / 2.4) - 0.055 }
+    static func curved(_ c: Double) -> Double { c <= 0.0031308 ? c * 12.92 : 1.055 * pow(c, 1 / 2.4) - 0.055 }
 }
 
 /// A color as people see it: how light, how colorful, and which color. Steps of the same size look the same size.

@@ -15,8 +15,24 @@ final class ProfileLook {
 
     /// A private window has one look, and nothing of the person.
     let isFixed: Bool
-    /// The own picture, ready to be drawn. Nil while it is read, and when it is missing or broken.
-    private(set) var picture: CGImage?
+    /// The same colors for what stands on a picture.
+    @ObservationIgnored private let livePictured: LiveColors
+    /// The picture of each place, ready to be drawn. One that is missing here is being read, or it is missing or broken in
+    /// the folder too.
+    private var shown: [PicturePlace: Shown] = [:]
+    @ObservationIgnored private var asked: [PicturePlace: Wanted] = [:]
+
+    /// What a picture was made ready for.
+    private struct Wanted: Equatable {
+        let file: String
+        let side: Side
+        let palette: Palette
+    }
+    private struct Shown {
+        let of: Wanted
+        let ready: OwnPictures.Ready
+    }
+    private(set) var figureImage: CGImage?
     /// What a theme could take from it.
     private(set) var pictureColors: [Shade] = []
     @ObservationIgnored private var reading: Task<Void, Never>?
@@ -33,6 +49,8 @@ final class ProfileLook {
     init(file url: URL?, isPrivate: Bool) {
         isFixed = isPrivate
         file = SavedFile(url)
+        let themes = url.map { $0.deletingLastPathComponent().appending(path: "Themes.json") }
+        savedFile = SavedFile(themes)
         pictures = url.map {
             OwnPictures(folder: $0.deletingLastPathComponent().appending(path: "Pictures", directoryHint: .isDirectory))
         }
@@ -40,10 +58,15 @@ final class ProfileLook {
         self.palette = palette
         made = .init(palette: palette)
         live = LiveColors(palette)
+        livePictured = LiveColors(palette.onPicture())
         // Read at once: it is small, and a window must not show other colors first.
         guard !isPrivate, let url, let data = try? Data(contentsOf: url) else { return }
         if let look = try? JSONDecoder().decode(Look.self, from: data) { show(look) }
-        let kept = Set([look.newTab.picture?.file].compactMap(\.self))
+        if let themes, let data = try? Data(contentsOf: themes) {
+            // One that cannot be read stays in the file as long as nothing is saved, and the others are there.
+            saved = (try? JSONDecoder().decode([Lenient<BrowserTheme>].self, from: data))?.compactMap(\.value) ?? []
+        }
+        let kept = saved.reduce(look.files) { $0.union($1.look.files) }
         Task.detached(priority: .background) { [pictures] in pictures?.removeAll(but: kept) }
     }
 
@@ -70,6 +93,9 @@ final class ProfileLook {
         set(before, fades: true)
     }
 
+    /// Back to what it was at some moment, in one step that Undo takes back.
+    func goBack(to look: Look) { change { $0 = look } }
+
     /// Back to the look Selancar comes with. Sites chosen by hand and the picture are kept, only not in view.
     func goBackToOriginal() {
         change { $0 = original }
@@ -80,10 +106,94 @@ final class ProfileLook {
         var original = Look.standard
         look.newTab.chosen.forEach { original.newTab.add($0) }
         original.newTab.picture = look.newTab.picture
+        original.newTab.sites = look.newTab.sites
         return original
     }
 
-    func flush() async { await file.flush() }
+    // MARK: Whole themes
+
+    /// The person's own, the newest first.
+    private(set) var saved: [BrowserTheme] = []
+    @ObservationIgnored private let savedFile: SavedFile<[BrowserTheme]>
+
+    var themes: [BrowserTheme] { ThemeScene.allCases.map { $0.theme() } + saved }
+    func theme(_ id: String) -> BrowserTheme? { themes.first { $0.id == id } }
+
+    /// Changes the whole browser at once. Undo brings back what was there.
+    func wear(_ theme: BrowserTheme) async throws(OwnPictures.Problem) {
+        guard !isFixed else { return }
+        let theme = try await ready(theme)
+        change { $0 = $0.wearing(theme) }
+    }
+
+    /// The pictures of a theme that comes with Selancar are drawn when somebody uses it for the first time.
+    private func ready(_ theme: BrowserTheme) async throws(OwnPictures.Problem) -> BrowserTheme {
+        guard let pictures, let scene = ThemeScene.allCases.first(where: { $0.theme().id == theme.id }) else { return theme }
+        return try await pictures.draw(scene)
+    }
+
+    func isWearing(_ theme: BrowserTheme) -> Bool {
+        guard let scene = ThemeScene.allCases.first(where: { $0.theme().id == theme.id }) else { return look.isWearing(theme) }
+        let plain = scene.theme().look
+        return look.colors == plain.colors && look.style == plain.style
+            && look.pictures[.sidebar]?.light.file == OwnPictures.name(scene, .sidebar, isDark: false)
+    }
+
+    /// Whether what is seen now is one of the themes there are.
+    var isKept: Bool { isOriginal || themes.contains(where: isWearing) }
+
+    @discardableResult
+    func keep(as name: String, maker: String = "", credits: [BrowserTheme.Credit] = []) -> BrowserTheme? {
+        guard !isFixed else { return nil }
+        let theme = BrowserTheme(name: name, maker: maker, look: look, credits: credits)
+        setSaved([theme] + saved)
+        return theme
+    }
+
+    func rename(_ id: BrowserTheme.ID, _ name: String) { setSaved(saved.map { $0.id == id ? $0.renamed(name) : $0 }) }
+    func remove(_ id: BrowserTheme.ID) { setSaved(saved.filter { $0.id != id }) }
+
+    private func setSaved(_ themes: [BrowserTheme]) {
+        guard themes != saved else { return }
+        saved = Array(themes.prefix(200))
+        savedFile.save(saved)
+    }
+
+    /// A theme somebody else made. Its pictures are made anew, and one that is broken is left out.
+    func open(_ data: Data) async throws -> BrowserTheme? {
+        guard let pictures, !isFixed else { return nil }
+        let file = try await Task.detached { try ThemeFile(data) }.value
+        var new: [String: PlacedPicture] = [:]
+        for (name, picture) in file.pictures {
+            new[name] = try? await pictures.add(picture, isFigure: name == file.theme.look.figure?.file).picture
+        }
+        let theme = BrowserTheme(
+            name: file.theme.name, maker: file.theme.maker, line: file.theme.line, look: file.theme.look.withFiles(new),
+            credits: file.theme.credits)
+        setSaved([theme] + saved)
+        return theme
+    }
+
+    /// The theme as a file, with copies of its pictures.
+    func file(of theme: BrowserTheme) async throws -> Data {
+        let theme = try await ready(theme), folder = pictures?.folder
+        return try await Task.detached {
+            var pictures: [String: Data] = [:]
+            for name in theme.look.files { pictures[name] = try folder.map { try Data(contentsOf: $0.appending(path: name)) } }
+            return try ThemeFile(theme, pictures: pictures).data()
+        }.value
+    }
+
+    /// The pictures of a theme in small.
+    func small(_ theme: BrowserTheme) async -> SmallPictures {
+        guard let pictures else { return SmallPictures() }
+        return await pictures.small(theme)
+    }
+
+    func flush() async {
+        await file.flush()
+        await savedFile.flush()
+    }
 
     private func set(_ look: Look, fades: Bool) {
         show(look, fades: fades)
@@ -93,9 +203,10 @@ final class ProfileLook {
     private func show(_ look: Look, fades: Bool = false) {
         let before = self.look
         self.look = look
-        if look.newTab.picture?.file != before.newTab.picture?.file { readPicture() }
+        if look.files != before.files { readPictures() }
+        if look.figure?.file != before.figure?.file { readFigure() }
         if look.colors != before.colors || look.amount != before.amount || look.style != before.style { showColors(fades: fades) }
-        if look.newTab != before.newTab { changed() }
+        if look.newTab != before.newTab || look.pictures != before.pictures { changed() }
     }
 
     private func showColors(fades: Bool) {
@@ -103,6 +214,8 @@ final class ProfileLook {
         guard made.palette != palette || look.style != style else { return }
         live.set(made.palette)
         live.set(look.style)
+        livePictured.set(made.palette.onPicture())
+        livePictured.set(look.style)
         if fades { eachWindow { $0.dissolve() } }
         palette = made.palette
         style = look.style
@@ -130,28 +243,83 @@ final class ProfileLook {
     // MARK: The own picture
 
     /// Copies it into the profile and shows it.
-    func usePicture(_ original: URL) async throws(OwnPictures.Problem) {
+    /// - Parameter isForDark: Only on the dark side, beside the one that is there.
+    func usePicture(
+        _ original: URL, at place: PicturePlace = .newTab, isForDark: Bool = false
+    ) async throws(OwnPictures.Problem) {
         guard let pictures, !isFixed else { return }
-        let added = try await pictures.add(original)
+        let added = try await pictures.add(original).picture
         change {
-            $0.newTab.picture = added.picture
-            $0.newTab.background = .picture
+            var picture = $0.picture(at: place) ?? ThemePicture(added)
+            if isForDark { picture.dark = added } else { picture = ThemePicture(added, strength: picture.strength) }
+            $0.setPicture(picture, at: place)
         }
     }
 
-    private func readPicture() {
-        reading?.cancel()
-        guard let pictures, let placed = look.newTab.picture else {
-            (picture, pictureColors) = (nil, [])
-            return
+    func useFigure(_ original: URL) async throws(OwnPictures.Problem) {
+        guard let pictures, !isFixed else { return }
+        let added = try await pictures.add(original, isFigure: true).picture
+        change { $0.figure = ThemeFigure(file: added.file, size: $0.figure?.size ?? 1) }
+    }
+
+    /// A picture with its place, when it can be drawn. The first time it is only asked for.
+    func picture(at place: PicturePlace, _ side: Side) -> (picture: ThemePicture, image: CGImage)? {
+        guard isPictured(place), let picture = look.picture(at: place), let pictures else { return nil }
+        let wanted = Wanted(file: picture[side].file, side: side, palette: palette)
+        if shown[place]?.of != wanted, asked[place] != wanted {
+            asked[place] = wanted
+            Task { [weak self] in
+                let size = place == .newTab || place == .bar ? OwnPictures.side : 1800
+                let ready = await pictures.load(wanted.file, side: size, for: wanted.palette, at: place, side)
+                guard let self, asked[place] == wanted else { return }
+                shown[place] = ready.map { Shown(of: wanted, ready: $0) }
+                changed()
+            }
         }
+        return shown[place].flatMap { $0.of.file == wanted.file ? (picture, $0.ready.image) : nil }
+    }
+
+    /// How much of the ground lies over all of it. What has to be covered is in the picture already. Only while the colors
+    /// of the theme change, an even veil is there until the picture has followed.
+    func veil(at place: PicturePlace, _ side: Side) -> Double {
+        guard let shown = shown[place], let picture = look.picture(at: place) else { return 0 }
+        let least = 1 - picture.strength
+        if shown.of.palette == palette, shown.of.side == side { return least }
+        return max(least, palette.veil(over: ThemePicture(shown.ready.placed), at: place, side))
+    }
+
+    /// Whoever asked macOS for calm surfaces has pictures only on a new tab, where little stands on them.
+    func isPictured(_ place: PicturePlace) -> Bool {
+        guard !isFixed, look.picture(at: place) != nil else { return false }
+        return place == .newTab || !(DisplayNeeds.shared.reducesTransparency || DisplayNeeds.shared.increasesContrast)
+    }
+
+    func palette(at place: PicturePlace?) -> Palette { isWrittenOnPicture(place) ? palette.onPicture() : palette }
+    func live(at place: PicturePlace?) -> LiveColors { isWrittenOnPicture(place) ? livePictured : live }
+    private func isWrittenOnPicture(_ place: PicturePlace?) -> Bool { place.map { $0 != .newTab && isPictured($0) } ?? false }
+
+    private func readPictures() {
+        // Those that no place has any more go. Undo reads them again.
+        for place in PicturePlace.allCases where look.picture(at: place) == nil { (shown[place], asked[place]) = (nil, nil) }
+        // Before they are asked for, so that a window has them from the first moment.
+        let side = NSApp?.effectiveAppearance.side ?? Side(isDark: false)
+        for place in PicturePlace.allCases where place != .chat { _ = picture(at: place, side) }
+        reading?.cancel()
+        guard let pictures, let picture = look.newTab.picture else { return pictureColors = [] }
         reading = Task { [weak self] in
-            let image = await pictures.load(placed)
-            guard !Task.isCancelled, let self else { return }
-            picture = image
+            let colors = await pictures.colors(of: picture.light)
+            if !Task.isCancelled { self?.pictureColors = colors }
+        }
+    }
+
+    private func readFigure() {
+        figureImage = nil
+        guard let pictures, let figure = look.figure else { return }
+        Task { [weak self] in
+            let image = await pictures.figure(figure.file)
+            guard let self, look.figure?.file == figure.file else { return }
+            figureImage = image
             changed()
-            let colors = await pictures.colors(of: placed)
-            if !Task.isCancelled { pictureColors = colors }
         }
     }
 }

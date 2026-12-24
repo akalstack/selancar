@@ -214,6 +214,12 @@ struct GalleryDiscover: View {
                     }
                 }
             }
+            let themes = shelf.discover.themes.compactMap(ThemeScene.init(rawValue:))
+            if !themes.isEmpty {
+                GallerySection(title: "Another look", all: { model.open(.part(.themes)) }) {
+                    ThemeCards(shell: shell, model: model, themes: themes.prefix(3).map { $0.theme() }, layout: layout)
+                }
+            }
             // A list that chose nothing still shows what it has.
             if start.isEmpty, apps.isEmpty, shelf.discover.lists.isEmpty {
                 GalleryRows(shell: shell, model: model, entries: shelf.entries, layout: layout)

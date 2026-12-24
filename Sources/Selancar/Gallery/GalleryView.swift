@@ -115,7 +115,14 @@ private struct GalleryPages: View {
             switch model.address {
             case .part(.discover): GalleryDiscover(shell: shell, model: model, shelf: shelf, layout: layout)
             case .part(.added): GalleryAdded(shell: shell, model: model, shelf: shelf, layout: layout)
+            case .part(.themes): GalleryThemes(shell: shell, model: model, layout: layout)
             case .part(let part): list(shelf.of(part))
+            case .theme(let id):
+                if let theme = shell.space.look.theme(id) {
+                    GalleryThemePage(shell: shell, model: model, theme: theme, layout: layout).id(id)
+                } else {
+                    gone
+                }
             case .app(let id):
                 if let app = shelf.app(id) {
                     GalleryAppPage(shell: shell, model: model, shelf: shelf, app: app, layout: layout)
@@ -194,7 +201,7 @@ private struct GalleryBar: View {
     @FocusState private var searches: Bool
 
     private var parts: [GalleryAddress.Part] {
-        GalleryAddress.Part.allCases.filter { $0 == .discover || $0 == .added || !shelf.of($0).isEmpty }
+        GalleryAddress.Part.allCases.filter { $0 == .discover || $0 == .added || $0 == .themes || !shelf.of($0).isEmpty }
     }
 
     var body: some View {
@@ -239,6 +246,7 @@ private struct GalleryBar: View {
         case .discover: "Discover"
         case .skills: "Skills"
         case .connectors: "Connectors"
+        case .themes: "Themes"
         case .added: "Added"
         }
     }
@@ -251,6 +259,10 @@ private struct GalleryBar: View {
             if shell.canMakeSkillOfChat { Button("Skill from This Chat…") { shell.makeSkillOfChat() } }
             if shell.ai.isOn(.connectors), shell.center != nil {
                 Button("Connector by Address…") { model.isAddingConnector = true }
+            }
+            if !shell.space.look.isFixed {
+                Button("New Theme…") { shell.customize(from: .pointer) }
+                Button("Theme from a File…") { shell.openThemeFile() }
             }
             if shell.skills != nil {
                 Divider()

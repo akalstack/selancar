@@ -18,6 +18,8 @@ final class StageView: NSView, ShellStage {
     /// Whose window this is: at the top of the sidebar, or behind the letters in the bar.
     let profileGlow: ProfileGlow
     let barGlow: ProfileGlow
+    private let barPicture: PictureGround
+    private let figure: HostView<AnyView>
     let sidebarEdge: SurfaceEdge
     let tabs: TabListView
     private let sidebarButton: NSView
@@ -73,31 +75,36 @@ final class StageView: NSView, ShellStage {
         self.motion = motion
         layout = shell.layout(in: .zero)
 
-        func host(_ view: some View, isCalm: Bool = false) -> HostView<AnyView> {
-            .of(view, motion, shell.space.look, isCalm: isCalm)
+        func host(
+            _ view: some View, isCalm: Bool = false, on place: @escaping () -> PicturePlace? = { nil }
+        ) -> HostView<AnyView> {
+            .of(view, motion, shell.space.look, isCalm: isCalm, on: place)
         }
         background = host(ChromeBackground())
-        sidebar = host(SidebarSurface())
+        sidebar = host(SidebarSurface(look: shell.space.look))
+        figure = host(SidebarFigure(shell: shell), isCalm: true)
+        barPicture = PictureGround(shell.space.look, .bar, radius: nil)
         profileGlow = ProfileGlow(.sidebar, shell: shell)
         barGlow = ProfileGlow(.bar, shell: shell)
         sidebarEdge = SurfaceEdge(of: .sidebar, shell: shell)
         tabs = TabListView(shell: shell)
-        profiles = host(ProfileRowView(shell: shell), isCalm: true)
+        profiles = host(ProfileRowView(shell: shell), isCalm: true) { .sidebar }
         ghost = GhostView(shell: shell)
         notice = host(NoticeArea(shell: shell))
         tools = host(PageTools(shell: shell))
         sidebarButton = host(
             IconButton(symbol: "sidebar.left", label: "Show or hide sidebar", keys: shell.keys(.toggleSidebar)) {
                 shell.toggleSidebar(from: .pointer)
-            })
-        navigation = host(NavigationButtons(shell: shell), isCalm: true)
+            }, on: { [unowned shell] in shell.sidebarButtonPlace })
+        let onBar: () -> PicturePlace? = { [unowned shell] in shell.barPlace }
+        navigation = host(NavigationButtons(shell: shell), isCalm: true, on: onBar)
         tabBar = TabBarView(shell: shell)
-        navigationGround = host(BarGround())
-        actionGround = host(BarGround())
-        newTab = host(ToolbarNewTab(shell: shell))
+        navigationGround = host(BarGround(), on: onBar)
+        actionGround = host(BarGround(), on: onBar)
+        newTab = host(ToolbarNewTab(shell: shell), on: onBar)
         address = AddressBarView(shell: shell)
         addressHead = AddressHead(shell: shell)
-        extensions = host(ExtensionButtons(shell: shell), isCalm: true)
+        extensions = host(ExtensionButtons(shell: shell), isCalm: true, on: onBar)
         sidePanel = ExtensionPanelView(shell: shell)
         backdrop = StartBackdrop(shell.space.look)
         customizing = CustomizePanel(shell: shell)
@@ -118,12 +125,13 @@ final class StageView: NSView, ShellStage {
         // The sidebar and its tabs lie above the pages, because a hidden sidebar slides out over them.
         backstage.setAccessibilityHidden(true)
         for view in [
-            backstage, background, barGlow, dragArea, tabBar, navigationGround, actionGround, navigation, newTab, address,
+            backstage, background, barPicture, barGlow, dragArea, tabBar, navigationGround, actionGround, navigation, newTab,
+            address,
             addressHead, extensions, paper, pages, sidePanel,
             panelShadow,
             backdrop, glow, start,
             input,
-            sidebar, profileGlow,
+            sidebar, profileGlow, figure,
             sidebarEdge,
             sidebarButton,
             tabs, profiles,
@@ -391,6 +399,10 @@ final class StageView: NSView, ShellStage {
         sidebarEdge.move(to: layout.sidebarEdge, with: spring)
         sidebar.move(to: layout.sidebar, with: spring)
         profileGlow.move(to: layout.sidebar, with: spring)
+        figure.move(to: layout.sidebar, with: spring)
+        figure.isHidden = sidebar.isHidden
+        barPicture.isHidden = layout.tabs == .vertical
+        barPicture.fill(CGRect(x: 0, y: 0, width: bounds.width, height: layout.card.minY))
         let trades = tabsBefore != shell.look.tabs
         tabsBefore = shell.look.tabs
         // On top they get narrower one by one, inside a view that is as large as it will be.
@@ -410,7 +422,7 @@ final class StageView: NSView, ShellStage {
         // Beside the window buttons it stays in view, also in front of a sidebar that slid out.
         sidebarButton.isHidden = !layout.hasSidebarButton
         if fades, layout.isSidebarShown, !old.isSidebarShown {
-            [sidebar, profileGlow, tabs, profiles].forEach { $0.fadeIn(over: MotionToken.fade) }
+            [sidebar, profileGlow, figure, tabs, profiles].forEach { $0.fadeIn(over: MotionToken.fade) }
         }
         // The letters of the profiles come or go before the buttons, which only go to their new place.
         let step = (ShellLayout.button + Corner.gap) * CGFloat(lettersBefore - shell.letters)
@@ -614,7 +626,9 @@ final class StageView: NSView, ShellStage {
             surface.frame = layout.chat()
             surface.alphaValue = 0
 
-            let button = HostView(rootView: AssistantButton(shell: shell).stageEnvironment(motion, shell.space.look))
+            let button = HostView(
+                rootView: AssistantButton(shell: shell).stageEnvironment(
+                    motion, shell.space.look, on: { [unowned shell] in shell.barPlace }))
             button.name = "AssistantButton"
             button.frame = Self.reach(layout.assistantButton)
             assistantButton = button
@@ -794,21 +808,29 @@ final class StageView: NSView, ShellStage {
 
 extension View {
     /// - Parameter look: The one of the profile it belongs to.
-    func stageEnvironment(_ motion: MotionSettings, _ look: ProfileLook?) -> some View {
-        environment(motion).environment(\.hasHoverLabels, true).ruledRing().themed(look)
+    /// - Parameter place: What it stands on, when that can have a picture.
+    func stageEnvironment(
+        _ motion: MotionSettings, _ look: ProfileLook?, on place: @escaping () -> PicturePlace? = { nil }
+    ) -> some View {
+        environment(motion).environment(\.hasHoverLabels, true).ruledRing().themed(look, on: place)
     }
 
     /// The colors of a profile for everything inside.
-    func themed(_ look: ProfileLook?) -> some View { modifier(Themed(look: look)) }
+    func themed(_ look: ProfileLook?, on place: @escaping () -> PicturePlace? = { nil }) -> some View {
+        modifier(Themed(look: look, place: place))
+    }
 }
 
 private struct Themed: ViewModifier {
     let look: ProfileLook?
+    let place: () -> PicturePlace?
 
     func body(content: Content) -> some View {
-        let palette = look?.palette ?? .selancar
+        let place = place()
+        let palette = look?.palette(at: place) ?? .selancar
         content.tint(Theme.accent.color(palette)).environment(\.palette, palette).environment(\.look, look)
             .environment(\.style, look?.style ?? .standard)
+            .environment(\.liveColors, look?.live(at: place) ?? .standard)
     }
 }
 

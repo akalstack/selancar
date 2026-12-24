@@ -161,6 +161,9 @@ What was built, decided and measured is in [the findings](stage-4h-findings.md).
 ## Stage 4P
 - [ ] **Look at the eight themes**, light and dark: View > Customize Theme and New Tab. Their colors were chosen by numbers and every one can be read, but nobody has looked at them, because no pictures were wanted meanwhile. Say which ones to change or drop
 
+## Stage 4AC
+- [ ] **Look at the six whole themes**, light and dark: Gallery > Themes. We drew their pictures ourselves with lines and shapes. Say which ones to change or drop
+
 ## Stage 4X
 Checked on the web on 2026-12-23, without legal advice.
 

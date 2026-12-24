@@ -1,5 +1,5 @@
 {
- "number": 4,
+ "number": 5,
  "items": [
   {
    "id": "calendar-day",
@@ -522,6 +522,11 @@
    "compare-options",
    "check-offer",
    "explain-simply"
+  ],
+  "themes": [
+   "night-city",
+   "cherry-blossom",
+   "deep-sea"
   ],
   "apps": [
    {

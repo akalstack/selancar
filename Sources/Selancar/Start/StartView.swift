@@ -7,9 +7,11 @@ import SwiftUI
 struct StartView: View {
     let shell: ShellModel
     @Environment(MotionSettings.self) private var motion
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let _ = WorkCount.built("StartView")
+        let side = Side(isDark: scheme == .dark, isStrong: DisplayNeeds.shared.increasesContrast)
         GeometryReader { card in
             // The same place the stage gives the input.
             let layout = ShellLayout(
@@ -17,7 +19,7 @@ struct StartView: View {
                 isSidebarOpen: false, isAssistantOpen: false, view: .start, hasPage: false)
             let input = layout.input(height: shell.inputHeight).offsetBy(dx: -ShellLayout.margin, dy: -ShellLayout.toolbarHeight)
             let tab = shell.space.look.look.newTab
-            let isOnPicture = tab.background == .picture && shell.space.look.picture != nil
+            let isOnPicture = shell.space.look.picture(at: .newTab, side) != nil
             let isTyping = !(shell.tab?.input.isEmpty ?? true)
             ZStack(alignment: .top) {
                 if !tab.showsLogo {

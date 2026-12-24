@@ -4,6 +4,10 @@ import SwiftUI
 
 /// The Selancar window in small, in the real colors of a theme: a new tab with its light, and the sidebar.
 struct SmallWindow: View {
+    /// What lies behind its sidebar and its page.
+    var pictures = SmallPictures()
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
         HStack(spacing: 5) {
             VStack(alignment: .leading, spacing: 4) {
@@ -19,8 +23,12 @@ struct SmallWindow: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(5).frame(width: 40).background(Rounded(5).fill(Theme.panel))
-            Rounded(5).fill(Theme.surface)
+            .padding(5).frame(width: 40)
+            .background {
+                Rounded(5).fill(Theme.panel).overlay { SmallPicture(image: pictures.sidebar[scheme == .dark]) }.clipShape(
+                    Rounded(5))
+            }
+            Rounded(5).fill(Theme.surface).overlay { SmallPicture(image: pictures.page[scheme == .dark]) }
                 .overlay {
                     VStack(spacing: 5) {
                         Circle().fill(Theme.logoLowerFlat).frame(width: 7, height: 7)
@@ -36,15 +44,30 @@ struct SmallWindow: View {
     }
 }
 
+/// The pictures of a theme in small, by whether they are for the dark side.
+struct SmallPictures {
+    var sidebar: [Bool: CGImage] = [:], page: [Bool: CGImage] = [:]
+}
+
+private struct SmallPicture: View {
+    let image: CGImage?
+
+    var body: some View {
+        if let image { Color.clear.overlay { Image(decorative: image, scale: 1).resizable().scaledToFill() }.clipped() }
+    }
+}
+
 /// Both sides of a theme in one picture, cut at a slant, or one of them.
 struct SlantedWindow: View {
     var sides = Appearance.automatic
+    var pictures = SmallPictures()
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         ZStack {
-            if sides != .dark { SmallWindow().environment(\.colorScheme, .light) }
+            if sides != .dark { SmallWindow(pictures: pictures).environment(\.colorScheme, .light) }
             if sides != .light {
-                SmallWindow().environment(\.colorScheme, .dark).clipShape(Slanted(isWhole: sides == .dark))
+                SmallWindow(pictures: pictures).environment(\.colorScheme, .dark).clipShape(Slanted(isWhole: sides == .dark))
             }
         }
     }

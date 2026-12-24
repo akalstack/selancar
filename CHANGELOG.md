@@ -4,6 +4,9 @@
 
 - **Themes:** eight ready ones, each with a light and a dark side, or a whole theme made from any color, with a slider for how much of it is seen. A color that would be hard to read is moved to the nearest one that works. Each profile has its own, and a change is a short fade of the window
 - **Customize the new tab** with the button in its corner: a theme, the quiet glow, a plain or a drawn background, or your own picture, which you can move and enlarge. Logo, sites and suggestions can be hidden, and the sites can be the pinned ones, your own or the ones you visit most. Undo and Back to the Original are always there
+- **Themes for the whole browser:** Night City, Cherry Blossom, Rainy Day, Arcade, Paper and Deep Sea change colors, pictures, letters, icons and corners at once. They are in the Gallery under Themes, and Undo or Discard brings back what was before
+- **Your own pictures** also behind the tabs, the chat and the bar, one for light and one for dark, and a small figure at the lower end of the sidebar. Where text stands on a picture, only the colors that would make it hard to read are changed. With Reduce Transparency or Increase Contrast only the new tab keeps its picture
+- **Keep a theme**, save it as a file and open the file of somebody else. Such a file has only colors, names and pictures, which are made anew when it is opened. It cannot run or load anything
 - **Letters, icons and corners** belong to a theme too: seven fonts to begin with or any on this Mac, five sets of icons, and corners from square to very round. Text is never higher or wider than before. Questions, warnings, passwords and the name of the site always keep the normal ones
 - **View > Standard Look** brings the normal look back
 - Your own picture stays on this Mac as a copy without the place it was taken. Selancar lightens or darkens it just enough for the text on it, and offers a theme in its colors

@@ -15,6 +15,7 @@ enum SurfaceMaterial {
 /// The tabs lie on it as a surface of their own. Inside the glass, macOS renders all of it again for every change,
 /// and a dragged tab followed the pointer only every 53 ms.
 struct SidebarSurface: View {
+    let look: ProfileLook
     @Environment(MotionSettings.self) private var motion
     @Environment(\.colorScheme) private var scheme
     @Environment(\.palette) private var palette
@@ -37,6 +38,17 @@ struct SidebarSurface: View {
     }
 
     @ViewBuilder private func surface(_ shape: Rounded) -> some View {
+        // The picture stands alone. With glass over it, neither could be seen, and both cost time.
+        if look.isPictured(.sidebar) {
+            shape.fill(Theme.panel)
+                .overlay { PictureBehind(look: look, place: .sidebar, radius: Theme.sidebarRadius) }
+                .overlay(shape.strokeBorder(edge))
+        } else {
+            plain(shape)
+        }
+    }
+
+    @ViewBuilder private func plain(_ shape: Rounded) -> some View {
         switch material {
         case .glass:
             if #available(macOS 26, *) {
@@ -97,12 +109,13 @@ struct BarSurface: View {
     /// False for the list of commands. It grows out of the address, which stays below it.
     let isAddress: Bool
     @Environment(MotionSettings.self) private var motion
+    @Environment(\.palette) private var palette
 
     var body: some View {
         ZStack {
             if isAddress {
-                // The page below the toolbar never shines through the part that grows over it.
-                Theme.chrome.padding(.top, AddressBarView.height).clipShape(shape).transition(.identity)
+                // On a picture the name of the site keeps solid ground. The page below the toolbar never shines through the part that grows over it.
+                Theme.chrome.padding(.top, palette.isOnPicture ? 0 : AddressBarView.height).clipShape(shape).transition(.identity)
                 shape.fill(isHovering ? Theme.barHover : Theme.bar).animation(motion.fade, value: isHovering)
                     .transition(.identity)
             }

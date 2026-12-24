@@ -9,7 +9,7 @@ final class Skills {
     @ObservationIgnored private unowned let shared: AICore
     private(set) var all: [Skill] = []
     private(set) var gallery: [GalleryItem] = []
-    private(set) var discover = Discover(start: [], apps: [], lists: [])
+    private(set) var discover = Discover(start: [], apps: [], lists: [], themes: [])
     /// The Gallery the person used last. What waits to be read or written opens there, and not in every window.
     weak var shownIn: GalleryModel?
     private(set) var hasRead = false
