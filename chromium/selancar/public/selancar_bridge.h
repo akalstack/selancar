@@ -21,7 +21,7 @@ extern "C" {
 #endif
 
 // Change it with every change to this file. The engine refuses an interface with another version.
-#define SELANCAR_BRIDGE_VERSION 13
+#define SELANCAR_BRIDGE_VERSION 14
 
 // The same number that extensions see as the tab's id. 0 is no page.
 typedef int32_t SelancarPageID;
@@ -221,6 +221,9 @@ typedef struct SelancarPageState {
   bool uses_camera;
   bool uses_microphone;
   bool shares_screen;  // or a window or tab
+  int http_status;     // of the page itself, 0 when it has none
+  int retry_after;     // In seconds, when the site said how long to wait. Else 0
+  int refused;         // How often the page heard "too many requests" for something it loaded
   bool is_hanging;     // It does not answer. See page_wait and page_end
   // The page wanted to play something protected, which this engine cannot. It may only have looked.
   bool wants_protection;
@@ -624,12 +627,28 @@ typedef struct SelancarEngine {
   void (*page_scroll)(SelancarPageID page, double dx, double dy, SelancarTextDone done, void* context);
   // Types into the element that has the focus inside the page.
   void (*page_type)(SelancarPageID page, const char* text, SelancarTextDone done, void* context);
+  // What is at this place of the page, in its own points, gets a press as from a mouse. The real pointer stays.
+  void (*page_press)(SelancarPageID page, double x, double y, SelancarTextDone done, void* context);
+  void (*page_key)(SelancarPageID page, const char* name, SelancarTextDone done, void* context);  // "Enter", "Backspace"
+  // The same place is a list. Takes the entry with these words, the `number`th of several, from 0.
+  void (*page_choose)(SelancarPageID page,
+                      double x,
+                      double y,
+                      const char* words,
+                      int number,
+                      SelancarTextDone done,
+                      void* context);
   // Scrolls an element from the last read into view and clicks it as a person would.
   void (*page_click)(SelancarPageID page, int element, SelancarTextDone done, void* context);
 
   // Runs a script that gives text or a promise of it, in a world that the page cannot see. `done` gets
   // false when the page went away before the end.
   void (*page_run)(SelancarPageID page, const char* script, SelancarTextDone done, void* context);
+  // The frames of the page that another site or another part of the same one is in: [{"id", "parent", "url"}]. The parent of
+  // one on the page itself is 0.
+  void (*page_frames)(SelancarPageID page, SelancarTextDone done, void* context);
+  // The same as page_run, in one of them. An id of another page is refused.
+  void (*page_run_in)(SelancarPageID page, int frame, const char* script, SelancarTextDone done, void* context);
   // What a tab with a PDF says: {"isReady", "now": the page in view, from 1, "marked": text, "pages": [text]}, without
   // the texts when only the number of pages matters. `isReady` is false while it loads or waits for its password.
   // Empty for every other page.

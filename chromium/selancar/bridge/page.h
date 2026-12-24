@@ -61,7 +61,9 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   void Sleep(SelancarTextDone done, void* context);
   // Runs a script in the world of Selancar's own scripts, which the page cannot see. It may be a
   // promise. The result has to be text.
-  void Run(const char* script, SelancarTextDone done, void* context);
+  // `frame` is 0 for the page itself.
+  void Run(const char* script, SelancarTextDone done, void* context, int frame = 0);
+  std::string Frames();
   // Asks the interface something that the page waits for. The answer never comes inside of this call.
   using Answered = base::OnceCallback<void(SelancarAnswer)>;
   void Ask(SelancarQuestion question, const GURL& url, const std::string& text, Answered next);
@@ -99,6 +101,10 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   void DidStartNavigation(content::NavigationHandle* navigation) override;
   void DidFinishNavigation(content::NavigationHandle* navigation) override;
   void DidStartLoading() override;
+  void ResourceLoadComplete(content::RenderFrameHost* frame,
+                            const content::GlobalRequestID& request,
+                            const GURL& address,
+                            const blink::mojom::ResourceLoadInfo& info) override;
   void DidStopLoading() override;
   void LoadProgressChanged(double progress) override;
   void TitleWasSet(content::NavigationEntry* entry) override;
@@ -128,6 +134,9 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
 
   const SelancarPageID id_;
   SelancarFailure failure_ = SELANCAR_FAILURE_NONE;
+  int http_status_ = 0;
+  int retry_after_ = 0;
+  int refused_ = 0;
   std::string failure_reason_;
   Warning warning_;
   // What is shown while something else is on its way.

@@ -14,6 +14,7 @@
 #include "selancar/bridge/forms.h"
 #include "selancar/bridge/guard.h"
 #include "selancar/bridge/page.h"
+#include "selancar/bridge/page_control.h"
 #include "selancar/bridge/page_menu.h"
 #include "selancar/bridge/passwords.h"
 #include "selancar/bridge/permission_prompt.h"
@@ -92,7 +93,8 @@ int SelancarMain(int argc, const char** argv, const SelancarClient* client) {
                           .extension_failed = &selancar::ExtensionCenter::Failed,
                           .create_share_picker = &selancar::CreateSharePicker,
                           .create_share_mark = &selancar::CreateShareMark,
-                          .answer_proxy = &selancar::AnswerProxy};
+                          .answer_proxy = &selancar::AnswerProxy,
+                          .choose_in_list = &selancar::page_control::Control::InList};
 
   selancar::create_permission_prompt = &selancar::CreatePermissionPrompt;
 

@@ -10,6 +10,7 @@
 #include "base/base64.h"
 #include "base/functional/bind.h"
 #include "base/no_destructor.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/json/json_writer.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -44,11 +45,16 @@
 #include "extensions/common/constants.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "net/base/net_errors.h"
+#include "net/base/registry_controlled_domains/registry_controlled_domain.h"
+#include "net/http/http_response_headers.h"
+#include "net/http/http_status_code.h"
+#include "net/http/http_util.h"
 #include "selancar/bridge/devices.h"
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/image.h"
 #include "selancar/bridge/native.h"
 #include "selancar/bridge/warnings.h"
+#include "third_party/blink/public/mojom/loader/resource_load_info.mojom.h"
 #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkCanvas.h"
@@ -178,9 +184,33 @@ void Page::Sleep(SelancarTextDone done, void* context) {
   done(context, is_asleep, is_asleep ? "" : reasons.c_str());
 }
 
-void Page::Run(const char* script, SelancarTextDone done, void* context) {
-  content::RenderFrameHost* frame = contents()->GetPrimaryMainFrame();
-  if (!frame->IsRenderFrameLive()) {
+std::string Page::Frames() {
+  base::ListValue all;
+  content::RenderFrameHost* page = contents()->GetPrimaryMainFrame();
+  page->ForEachRenderFrameHost([&](content::RenderFrameHost* frame) {
+    if (frame == page || !frame->IsRenderFrameLive() || !frame->IsActive() || !frame->GetParent()) {
+      return;
+    }
+    content::RenderFrameHost* parent = frame->GetParent();
+    all.Append(base::DictValue()
+                   .Set("id", frame->GetFrameTreeNodeId().value())
+                   .Set("parent", parent == page ? 0 : parent->GetFrameTreeNodeId().value())
+                   .Set("url", frame->GetLastCommittedURL().spec()));
+  });
+  return base::WriteJson(all).value_or("[]");
+}
+
+void Page::Run(const char* script, SelancarTextDone done, void* context, int number) {
+  content::RenderFrameHost* page = contents()->GetPrimaryMainFrame();
+  content::RenderFrameHost* frame = number ? nullptr : page;
+  if (number) {
+    page->ForEachRenderFrameHost([&](content::RenderFrameHost* one) {
+      if (one->GetFrameTreeNodeId().value() == number && one->IsActive()) {
+        frame = one;
+      }
+    });
+  }
+  if (!frame || !frame->IsRenderFrameLive()) {
     done(context, false, "The page is gone.");
     return;
   }
@@ -426,6 +456,9 @@ void Page::SendIfChanged() {
       .shares_screen =
           indicator->IsCapturingDisplay(contents()) || indicator->IsCapturingWindow(contents()) ||
           indicator->IsCapturingTab(contents()),
+      .http_status = http_status_,
+      .retry_after = retry_after_,
+      .refused = refused_,
       .is_hanging = !wait_.is_null(),
       .wants_protection = wants_protection_,
       .needs_protection = needs_protection_,
@@ -482,6 +515,15 @@ void Page::DidFinishNavigation(content::NavigationHandle* navigation) {
       !navigation->IsSameDocument()) {
     wants_protection_ = needs_protection_ = false;
     troubles_.clear();
+    http_status_ = retry_after_ = refused_ = 0;
+    if (const net::HttpResponseHeaders* headers = navigation->GetResponseHeaders()) {
+      http_status_ = headers->response_code();
+      base::TimeDelta wait;
+      const std::string said = headers->GetNormalizedHeader("Retry-After").value_or("");
+      if (net::HttpUtil::ParseRetryAfterHeader(said, base::Time::Now(), &wait)) {
+        retry_after_ = base::saturated_cast<int>(wait.InSeconds());
+      }
+    }
     if (Devices* devices = Engine::Get().devices()) {
       devices->PageChanged(contents());
     }
@@ -505,6 +547,23 @@ void Page::DidFinishNavigation(content::NavigationHandle* navigation) {
     before_.reset();
   }
   Changed();
+}
+
+void Page::ResourceLoadComplete(content::RenderFrameHost*,
+                                const content::GlobalRequestID&,
+                                const GURL& address,
+                                const blink::mojom::ResourceLoadInfo& info) {
+  if (info.http_status_code != net::HTTP_TOO_MANY_REQUESTS ||
+      info.request_destination == network::mojom::RequestDestination::kDocument) {
+    return;
+  }
+  // What another site refuses, such as an advertisement, says nothing about this one.
+  if (net::registry_controlled_domains::SameDomainOrHost(
+          address, web_contents()->GetLastCommittedURL(),
+          net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES)) {
+    ++refused_;
+    Changed();
+  }
 }
 
 void Page::DidStartLoading() {

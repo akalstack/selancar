@@ -464,6 +464,25 @@ const SelancarEngine kTable = {
             control->Type(text, done, context);
           }
         },
+    .page_press =
+        [](SelancarPageID id, double x, double y, SelancarTextDone done, void* context) {
+          if (auto* control = ControlOf(id, done, context)) {
+            control->Press(x, y, done, context);
+          }
+        },
+    .page_key =
+        [](SelancarPageID id, const char* name, SelancarTextDone done, void* context) {
+          if (auto* control = ControlOf(id, done, context)) {
+            control->Key(name, done, context);
+          }
+        },
+    .page_choose =
+        [](SelancarPageID id, double x, double y, const char* words, int number, SelancarTextDone done,
+           void* context) {
+          if (auto* control = ControlOf(id, done, context)) {
+            control->Choose(x, y, base::UTF8ToUTF16(words), number, done, context);
+          }
+        },
     .page_click =
         [](SelancarPageID id, int element, SelancarTextDone done, void* context) {
           if (auto* control = ControlOf(id, done, context)) {
@@ -474,6 +493,20 @@ const SelancarEngine kTable = {
         [](SelancarPageID id, const char* script, SelancarTextDone done, void* context) {
           if (Page* page = Engine::Get().Find(id)) {
             page->Run(script, done, context);
+          } else {
+            done(context, false, "The page is closed.");
+          }
+        },
+    .page_frames =
+        [](SelancarPageID id, SelancarTextDone done, void* context) {
+          Page* page = Engine::Get().Find(id);
+          done(context, page != nullptr, page ? page->Frames().c_str() : "The page is closed.");
+        },
+    .page_run_in =
+        [](SelancarPageID id, int frame, const char* script, SelancarTextDone done, void* context) {
+          Page* page = Engine::Get().Find(id);
+          if (page && frame) {
+            page->Run(script, done, context, frame);
           } else {
             done(context, false, "The page is closed.");
           }

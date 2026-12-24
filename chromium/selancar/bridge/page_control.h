@@ -5,6 +5,7 @@
 #define SELANCAR_BRIDGE_PAGE_CONTROL_H_
 
 #include <deque>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -12,12 +13,14 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/devtools_agent_host_client.h"
 #include "selancar/public/selancar_bridge.h"
 
 namespace content {
+class RenderFrameHost;
 class WebContents;
 }
 
@@ -46,8 +49,18 @@ class Control : public content::DevToolsAgentHostClient {
 
   void Scroll(double dx, double dy, SelancarTextDone done, void* context);
   void Type(const std::string& text, SelancarTextDone done, void* context);
+  // A place in the page, in its own points. What is there gets the press as from a mouse.
+  void Press(double x, double y, SelancarTextDone done, void* context);
+  // "Enter", "Backspace" or "Escape".
+  void Key(const std::string& name, SelancarTextDone done, void* context);
+  // Opens the list at this place and takes the entry with these words, the `number`th of its kind from 0. The list is
+  // never seen.
+  void Choose(double x, double y, const std::u16string& words, int number, SelancarTextDone done, void* context);
   // An element from the last Read, by its number.
   void Click(int element, SelancarTextDone done, void* context);
+
+  // A list of the page wants to open. Nothing: it is the person's. -1: it stays closed.
+  static std::optional<int> InList(content::RenderFrameHost* frame, const std::vector<std::u16string>& entries);
 
  private:
   struct Job {
@@ -78,6 +91,13 @@ class Control : public content::DevToolsAgentHostClient {
   const scoped_refptr<content::DevToolsAgentHost> host_;
   bool is_attached_ = false;
   std::deque<Job> jobs_;
+  struct Wish {
+    std::u16string words;
+    int number = 0;
+    bool was_found = false;
+  };
+  std::optional<Wish> wish_;
+  base::TimeTicks last_press_;
   int last_id_ = 0;
   base::WeakPtrFactory<Control> weak_factory_{this};
 };

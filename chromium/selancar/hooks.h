@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
@@ -151,6 +152,10 @@ struct Hooks {
   std::unique_ptr<content::LoginDelegate> (*answer_proxy)(
       content::BrowserContext* context, const net::AuthChallengeInfo& asks, bool is_first,
       base::OnceCallback<void(const std::optional<net::AuthCredentials>&)>* answer) = nullptr;
+
+  // A list of a page is about to open. Nothing opens it. -1 leaves it closed, and another number takes that entry.
+  std::optional<int> (*choose_in_list)(content::RenderFrameHost* frame,
+                                       const std::vector<std::u16string>& entries) = nullptr;
 };
 
 Hooks& GetHooks();

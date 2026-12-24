@@ -13,14 +13,18 @@
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_util.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_view_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
 #include "components/performance_manager/public/decorators/page_live_state_decorator.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "selancar/bridge/engine.h"
+#include "selancar/bridge/page.h"
 #include "ui/gfx/geometry/size.h"
 
 namespace selancar::page_control {
@@ -115,6 +119,13 @@ base::DictValue Mouse(const char* type, double x, double y) {
   return base::DictValue().Set("type", type).Set("x", x).Set("y", y);
 }
 
+void AddPress(double x, double y, std::vector<Command>& commands) {
+  commands.push_back({kMouse, Mouse("mouseMoved", x, y)});
+  for (const char* type : {"mousePressed", "mouseReleased"}) {
+    commands.push_back({kMouse, Mouse(type, x, y).Set("button", "left").Set("clickCount", 1)});
+  }
+}
+
 // One key press. Characters without a key of their own arrive the way an input method sends them.
 void AddKeys(std::u16string_view text, std::vector<Command>& commands) {
   std::u16string other;
@@ -126,19 +137,22 @@ void AddKeys(std::u16string_view text, std::vector<Command>& commands) {
     }
   };
   for (char16_t letter : text) {
-    const bool is_return = letter == '\n';
-    if (!is_return && (letter < ' ' || letter > '~')) {
+    // A new line is only text here. As a key it would send the message in most chats.
+    if ((letter < ' ' || letter > '~')) {
       other.push_back(letter);
       continue;
     }
     flush();
-    const std::string key = is_return ? "Enter" : std::string(1, static_cast<char>(letter));
+    const std::string key(1, static_cast<char>(letter));
     base::DictValue down;
     down.Set("type", "keyDown");
     down.Set("key", key);
-    down.Set("text", is_return ? "\r" : key);
-    if (is_return) {
-      down.Set("windowsVirtualKeyCode", 13);
+    down.Set("text", key);
+    if (base::IsAsciiAlphaNumeric(letter)) {
+      down.Set("windowsVirtualKeyCode", base::ToUpperASCII(static_cast<char>(letter)));
+    } else if (letter == ' ') {
+      down.Set("windowsVirtualKeyCode", 32);
+      down.Set("code", "Space");
     }
     commands.push_back({"Input.dispatchKeyEvent", std::move(down)});
     commands.push_back(
@@ -208,6 +222,77 @@ void Control::Type(const std::string& text, SelancarTextDone done, void* context
   Add(std::move(job));
 }
 
+void Control::Press(double x, double y, SelancarTextDone done, void* context) {
+  wish_.reset();
+  last_press_ = base::TimeTicks::Now();
+  Job job;
+  job.done = done;
+  job.context = context;
+  AddPress(x, y, job.commands);
+  Add(std::move(job));
+}
+
+void Control::Key(const std::string& name, SelancarTextDone done, void* context) {
+  const int code = name == "Enter" ? 13 : name == "Backspace" ? 8 : name == "Escape" ? 27 : 0;
+  if (!code) {
+    Fail(done, context, "There is no such key.");
+    return;
+  }
+  Job job;
+  job.done = done;
+  job.context = context;
+  base::DictValue down;
+  down.Set("type", code == 13 ? "keyDown" : "rawKeyDown");
+  if (code == 13) {
+    down.Set("text", "\r");
+  }
+  for (base::DictValue* event : {&down}) {
+    event->Set("key", name);
+    event->Set("code", name);
+    event->Set("windowsVirtualKeyCode", code);
+  }
+  base::DictValue up;
+  up.Set("type", "keyUp");
+  up.Set("key", name);
+  up.Set("code", name);
+  up.Set("windowsVirtualKeyCode", code);
+  job.commands.push_back({"Input.dispatchKeyEvent", std::move(down)});
+  job.commands.push_back({"Input.dispatchKeyEvent", std::move(up)});
+  Add(std::move(job));
+}
+
+void Control::Choose(double x,
+                     double y,
+                     const std::u16string& words,
+                     int number,
+                     SelancarTextDone done,
+                     void* context) {
+  Press(x, y, done, context);
+  wish_ = Wish{words, number};
+}
+
+// static
+std::optional<int> Control::InList(content::RenderFrameHost* frame,
+                                   const std::vector<std::u16string>& entries) {
+  Page* page = Engine::Get().Find(content::WebContents::FromRenderFrameHost(frame));
+  Control* self = page ? page->control() : nullptr;
+  // Right after a press of AI it is AI's list, which over the person's work would hold everything up.
+  if (!self || base::TimeTicks::Now() - self->last_press_ > base::Seconds(1)) {
+    return std::nullopt;
+  }
+  if (!self->wish_) {
+    return -1;
+  }
+  const Wish wish = *std::exchange(self->wish_, std::nullopt);
+  int number = 0;
+  for (size_t index = 0; index < entries.size(); ++index) {
+    if (base::CollapseWhitespace(entries[index], true) == wish.words && number++ == wish.number) {
+      return static_cast<int>(index);
+    }
+  }
+  return -1;
+}
+
 void Control::Click(int element, SelancarTextDone done, void* context) {
   if (!contents_) {
     Fail(done, context, "The page is closed.");
@@ -237,10 +322,7 @@ void Control::ClickAt(base::WeakPtr<Control> self,
   Job job;
   job.done = done;
   job.context = context;
-  job.commands.push_back({kMouse, Mouse("mouseMoved", x, y)});
-  for (const char* type : {"mousePressed", "mouseReleased"}) {
-    job.commands.push_back({kMouse, Mouse(type, x, y).Set("button", "left").Set("clickCount", 1)});
-  }
+  AddPress(x, y, job.commands);
   self->Add(std::move(job));
 }
 
