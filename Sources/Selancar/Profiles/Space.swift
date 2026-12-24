@@ -99,9 +99,9 @@ final class Space {
             search: space.search, quickLinks: QuickLinks(copying: space.quickLinks))
     }
 
-    /// For tests: in memory, with any engine.
-    static func temporary(engine: any BrowserEngine) -> Space {
-        Space(profile: ProfileList().first, isPrivate: false, engine: engine, folder: nil)
+    /// For tests: in memory, with any engine. Own pictures need a folder.
+    static func temporary(engine: any BrowserEngine, folder: URL? = nil) -> Space {
+        Space(profile: ProfileList().first, isPrivate: false, engine: engine, folder: folder)
     }
 
     /// Returns once everything is on the disk.

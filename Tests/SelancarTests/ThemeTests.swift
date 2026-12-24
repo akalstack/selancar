@@ -260,7 +260,7 @@ extension AppTests {
         }
 
         @Test func `a new tab with pictures everywhere is ready within a tenth of a second`() async throws {
-            let (shell, window) = testWindow()
+            let (shell, window) = testWindow(folder: folder)
             defer { window.close() }
             let file = try picture(6000, 4000), look = shell.space.look
             for place in PicturePlace.allCases { try await look.usePicture(file, at: place) }
@@ -306,7 +306,7 @@ extension AppTests {
         // MARK: Whole themes
 
         @Test func `a theme changes the whole browser, and Undo, Discard and Standard Look bring it back`() async throws {
-            let (shell, window) = testWindow()
+            let (shell, window) = testWindow(folder: folder)
             defer { window.close() }
             let look = shell.space.look
             shell.customize(from: .pointer)
@@ -356,7 +356,7 @@ extension AppTests {
         }
 
         @Test func `with a picture behind the tabs their colors change, and what keeps people safe does not`() async throws {
-            let (shell, window) = testWindow()
+            let (shell, window) = testWindow(folder: folder)
             defer { window.close() }
             let look = shell.space.look
             #expect(look.palette(at: .sidebar) == look.palette)
@@ -370,7 +370,7 @@ extension AppTests {
         }
 
         @Test func `the figure hides when the tabs need its place, and never takes a click`() async throws {
-            let (shell, window) = testWindow()
+            let (shell, window) = testWindow(folder: folder)
             defer { window.close() }
             try await shell.space.look.useFigure(picture(300, 300, .png))
             await window.rest()
@@ -388,7 +388,8 @@ extension AppTests {
             shell.customize(from: .pointer)
             let panel = window.stage.customizing
             #expect(shell.customizer.isOpen && !panel.isHidden)
-            #expect(window.stage.layout.card.contains(panel.frame))
+            await window.rest()
+            #expect(!panel.frame.isEmpty && !panel.frame.intersects(window.stage.layout.sheet))
             shell.endCustomizing()
             try await until("it is gone") { panel.isHidden }
         }

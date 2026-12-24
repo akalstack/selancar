@@ -17,12 +17,15 @@ enum AppTests {}
 ///   - engine: `BlankEngine` has pages that show nothing and load at once. `WebKitEngine` shows real ones, such as those
 ///     of `PretendAI.shared.pages`.
 ///   - ai: `.temporary(api: PretendAI.shared.api)` for the real core with a pretend AI behind it.
-func testWindow(engine: any BrowserEngine = BlankEngine(), ai: AICenter.Home? = nil) -> (ShellModel, BrowserWindow) {
+func testWindow(
+    engine: any BrowserEngine = BlankEngine(), ai: AICenter.Home? = nil, folder: URL? = nil
+) -> (ShellModel, BrowserWindow) {
     Preferences.useScratch()
     _ = NSApplication.shared
     let motion = MotionSettings()
     motion.override(.reduced)
-    let shell = ShellModel(store: BrowserStore(engine: engine, motion: motion), motion: motion, aiHome: ai)
+    let shell = ShellModel(
+        store: BrowserStore(space: .temporary(engine: engine, folder: folder), motion: motion), motion: motion, aiHome: ai)
     let window = BrowserWindow(shell: shell)
     window.setContentSize(CGSize(width: 1200, height: 800))
     window.orderFrontRegardless()
