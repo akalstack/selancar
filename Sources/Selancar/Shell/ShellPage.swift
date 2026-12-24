@@ -228,6 +228,21 @@ extension ShellModel {
         }
     }
 
+    // MARK: A page that hangs
+
+    /// Said for the page in view, for as long as it does not answer.
+    func pageMayHang() {
+        guard let page = store.activePage, page.isHanging else {
+            if notice?.kind == "hanging" { closeNotice() }
+            return
+        }
+        guard notice?.kind != "hanging" else { return }
+        notify(
+            Notice(
+                text: "\(page.displayTitle) does not answer", kind: "hanging", lasts: .infinity,
+                action: ("Stop Page", { page.engine.end() }), other: ("Wait", { page.engine.waitLonger() })))
+    }
+
     // MARK: Downloads
 
     /// The answer itself is given in the list, where the warning can be read.

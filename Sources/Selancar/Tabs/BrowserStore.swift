@@ -18,6 +18,10 @@ final class PageModel {
     private(set) var failure: PageState.Failure?
     /// Unloaded by an engine that keeps the page.
     private(set) var isAsleep = false
+    /// What it takes from the person right now.
+    private(set) var use: PageUse?
+    /// It does not answer.
+    private(set) var isHanging = false
     /// Names for the field the person is in.
     var suggestions: PasswordSuggestions?
     /// Whether to save what they just signed in with.
@@ -43,9 +47,38 @@ final class PageModel {
         if self.unread != unread { self.unread = unread }
         if failure != state.failure { failure = state.failure }
         if isAsleep != state.isAsleep { isAsleep = state.isAsleep }
+        let use = PageUse(state)
+        if self.use != use { self.use = use }
+        if isHanging != state.isHanging { isHanging = state.isHanging }
     }
 
     var displayTitle: String { title.isEmpty ? (url?.siteName ?? "Untitled") : title }
+}
+
+/// A page that sees or hears the person. The one that matters most, because there is room for one mark.
+enum PageUse {
+    case screen, camera, microphone
+
+    init?(_ state: PageState) {
+        guard state.sharesScreen || state.usesCamera || state.usesMicrophone else { return nil }
+        self = state.sharesScreen ? .screen : state.usesCamera ? .camera : .microphone
+    }
+
+    var symbol: String {
+        switch self {
+        case .screen: "rectangle.inset.filled.and.person.filled"
+        case .camera: "video.fill"
+        case .microphone: "mic.fill"
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .screen: "Sees your screen"
+        case .camera: "Uses your camera"
+        case .microphone: "Uses your microphone"
+        }
+    }
 }
 
 /// One tab: what it shows, its page if it has one, and what is typed in its input.
@@ -130,6 +163,8 @@ final class BrowserStore {
     @ObservationIgnored private(set) var hoveredID: TabID?
     /// Another tab came into view, or the one in view has a different page.
     @ObservationIgnored var viewChanged: () -> Void = {}
+    /// A page stopped answering, or answers again.
+    @ObservationIgnored var didHang: () -> Void = {}
     @ObservationIgnored var didClose: (TabID) -> Void = { _ in }
     /// It went to another window, and is not closed.
     @ObservationIgnored var didGiveAway: (TabID) -> Void = { _ in }
@@ -758,8 +793,9 @@ final class BrowserStore {
         self.changed = []
         for id in changed {
             guard let model = models[id], let page = model.page else { continue }
-            let hadFailed = page.failure != nil
+            let hadFailed = page.failure != nil, wasHanging = page.isHanging
             page.refresh()
+            if wasHanging != page.isHanging { didHang() }
             if let icon = page.favicon, let site = page.url?.siteName { space.icons.keep(icon, for: site) }
             if tabs[id]?.url != page.url || tabs[id]?.title != page.title {
                 if let site = page.url?.siteName, site != tabs[id]?.url?.siteName, page.url?.host() != nil {
@@ -807,6 +843,10 @@ extension BrowserStore: PageEngineDelegate {
     }
 
     /// An App keeps to its own site. A sign-in that already led elsewhere goes on where it is.
+    func page(_ page: any PageEngine, goesBeside newPage: any PageEngine) {
+        if let opener = id(of: page), let new = id(of: newPage), !keepsBehind(opener) { openBeside(new, opener) }
+    }
+
     func page(_ page: any PageEngine, opensApart url: URL) -> Bool {
         guard let id = id(of: page), let home = tabs[id]?.home, let here = page.state.url else { return false }
         return url.host() != nil && here.isSameSite(as: home) && !url.isSameSite(as: home)

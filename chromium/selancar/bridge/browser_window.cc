@@ -101,6 +101,13 @@ bool SelancarWindow::IsActive() const { return is_active_; }
 bool SelancarWindow::IsMaximized() const { return false; }
 bool SelancarWindow::IsMinimized() const { return false; }
 bool SelancarWindow::IsFullscreen() const { return is_page_fullscreen_; }
+
+void SelancarWindow::SetPageFullscreen(bool on) {
+  if (std::exchange(is_page_fullscreen_, on) != on) {
+    const SelancarClient& client = Engine::Get().client();
+    client.fullscreen_changed(client.context, id_, on);
+  }
+}
 gfx::NativeWindow SelancarWindow::GetNativeWindow() const {
   return anchor_ ? anchor_->GetNativeWindow() : gfx::NativeWindow();
 }
@@ -294,9 +301,9 @@ bool PageFullscreen::IsFullscreen() const { return window_->IsFullscreen(); }
 void PageFullscreen::EnterFullscreen(const url::Origin&,
                                      ExclusiveAccessBubbleType,
                                      FullscreenTabParams) {
-  window_->set_page_fullscreen(true);
+  window_->SetPageFullscreen(true);
 }
-void PageFullscreen::ExitFullscreen() { window_->set_page_fullscreen(false); }
+void PageFullscreen::ExitFullscreen() { window_->SetPageFullscreen(false); }
 void PageFullscreen::UpdateExclusiveAccessBubble(const ExclusiveAccessBubbleParams&,
                                                  ExclusiveAccessBubbleHideCallback callback) {
   if (callback) {

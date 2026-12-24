@@ -53,11 +53,29 @@ class Throttle : public content::NavigationThrottle {
  public:
   using content::NavigationThrottle::NavigationThrottle;
 
-  ThrottleCheckResult WillStartRequest() override { return Check(); }
+  ThrottleCheckResult WillStartRequest() override {
+    return IsLinkByHand() ? AskAboutLink() : Check();
+  }
   ThrottleCheckResult WillRedirectRequest() override { return Check(); }
   const char* GetNameForLogging() override { return "SelancarGuard"; }
 
  private:
+  // An ordinary click on an ordinary link. The interface may want it in another tab.
+  bool IsLinkByHand() {
+    content::NavigationHandle& navigation = *navigation_handle();
+    return navigation.IsInPrimaryMainFrame() && navigation.IsRendererInitiated() &&
+           navigation.WasInitiatedByLinkClick() && navigation.HasUserGesture() &&
+           !navigation.IsFormSubmission() && navigation.GetURL().SchemeIsHTTPOrHTTPS() &&
+           !GuardOf(navigation) && Engine::Get().Find(navigation.GetWebContents());
+  }
+
+  ThrottleCheckResult AskAboutLink() {
+    Engine::Get().Find(navigation_handle()->GetWebContents())
+        ->Ask(SELANCAR_QUESTION_LINK, navigation_handle()->GetURL(), std::string(),
+              base::BindOnce(&Throttle::Answered, weak_factory_.GetWeakPtr()));
+    return DEFER;
+  }
+
   ThrottleCheckResult Check() {
     Guard* guard = GuardOf(*navigation_handle());
     if (!guard) {

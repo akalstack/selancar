@@ -65,6 +65,10 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   page_control::Control* control() { return control_.get(); }
   // Then nothing about passwords is shown in it.
   bool is_used_by_ai() const { return guard_ || control_; }
+  // For a page that does not answer.
+  static bool Hangs(content::WebContents* contents, base::RepeatingClosure wait);
+  void Wait();
+  void End();
   void Activity(bool* is_playing, bool* is_capturing, bool* is_edited);
   void Snapshot(SelancarImageDone done, void* context);
   void DidRender(SelancarDone done, void* context);
@@ -91,6 +95,8 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   void NavigationEntriesDeleted() override;
   void PrimaryMainFrameRenderProcessGone(base::TerminationStatus status) override;
   void OnBackgroundColorChanged() override;
+  void OnAudioStateChanged(bool audible) override;
+  void OnRendererResponsive(content::RenderProcessHost* process) override;
 
   // zoom::ZoomObserver:
   void OnZoomControllerDestroyed(zoom::ZoomController* controller) override;
@@ -107,6 +113,8 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   SelancarFailure failure_ = SELANCAR_FAILURE_NONE;
   std::string failure_reason_;
   bool has_changed_ = false;
+  // Set while the page does not answer.
+  base::RepeatingClosure wait_;
   std::unique_ptr<Guard> guard_;
   std::unique_ptr<page_control::Control> control_;
   PageFinder finder_;

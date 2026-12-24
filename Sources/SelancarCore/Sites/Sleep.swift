@@ -17,13 +17,19 @@ public enum MemorySaving: String, CaseIterable, Sendable, Identifiable {
         }
     }
 
-    public var summary: String {
+    /// Chromium's Memory Saver has a clock of its own, which cannot be set.
+    public var chromiumIdle: TimeInterval? {
         switch self {
-        case .off: "Tabs never sleep"
-        case .light: "Tabs sleep after 4 hours"
-        case .balanced: "Tabs sleep after 1 hour"
-        case .maximum: "Tabs sleep after 10 minutes"
+        case .off: nil
+        case .light: 6 * 3_600
+        case .balanced: 4 * 3_600
+        case .maximum: 2 * 3_600
         }
+    }
+
+    public func summary(byChromium: Bool) -> String {
+        guard let time = byChromium ? chromiumIdle : idle else { return "Tabs never sleep" }
+        return "Tabs sleep after \(Duration.seconds(time).formatted(.units(allowed: [.hours, .minutes], width: .wide)))"
     }
 }
 

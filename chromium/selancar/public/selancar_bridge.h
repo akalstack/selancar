@@ -44,7 +44,7 @@ typedef enum SelancarMemorySaver {
   SELANCAR_MEMORY_SAVER_MAXIMUM = 3,
 } SelancarMemorySaver;
 
-// What a page asks before it goes on. All but the last only while it is guarded.
+// What a page asks before it goes on. The first four only while it is guarded.
 typedef enum SelancarQuestion {
   SELANCAR_QUESTION_OPEN = 0,      // go to `url`
   SELANCAR_QUESTION_DOWNLOAD = 1,  // download `url` under the name in `text`
@@ -53,6 +53,9 @@ typedef enum SelancarQuestion {
   // Also of pages that are not guarded: the site in `url` wants what `text` lists, separated by commas, with the names
   // of permissions_list and "embedded", for its cookies inside other sites. Chromium keeps a yes or no for this site.
   SELANCAR_QUESTION_PERMISSION = 4,
+  // Also of pages that are not guarded, and only of these: the person clicked a link to `url`. No when the interface
+  // opened it somewhere else.
+  SELANCAR_QUESTION_LINK = 5,
 } SelancarQuestion;
 
 typedef enum SelancarAnswer {
@@ -82,6 +85,13 @@ typedef enum SelancarExtensionQuestion {
   // One that is on asks for something it left out before.
   SELANCAR_EXTENSION_ALLOW_MORE = 2,
 } SelancarExtensionQuestion;
+
+// Settings of a profile that belong to Chromium alone.
+typedef enum SelancarChoice {
+  SELANCAR_CHOICE_SPELLING = 0,       // 1 marks wrong words while typing
+  SELANCAR_CHOICE_SMALLEST_TEXT = 1,  // in points, 0 for no limit
+  SELANCAR_CHOICE_SECURE_FIRST = 2,   // 1 asks before a page without encryption
+} SelancarChoice;
 
 typedef enum SelancarDownloadState {
   SELANCAR_DOWNLOAD_RUNNING = 0,
@@ -131,6 +141,8 @@ typedef struct SelancarSuggestion {
   bool is_passkey;
 } SelancarSuggestion;
 
+#define SELANCAR_MENU_TAG -1
+
 typedef struct SelancarPageState {
   const char* url;
   // The document that is in the page now, while `url` may be one that is still on its way.
@@ -149,6 +161,13 @@ typedef struct SelancarPageState {
   double zoom;      // 1 is the usual size
   bool has_ground;  // the page has said which color is behind everything on it
   uint32_t ground;  // 0xAARRGGBB
+  // What it does right now.
+  bool is_playing;  // with sound that can be heard, or that is muted
+  bool is_muted;
+  bool uses_camera;
+  bool uses_microphone;
+  bool shares_screen;  // or a window or tab
+  bool is_hanging;     // It does not answer. See page_wait and page_end
 } SelancarPageState;
 
 // 32 bits per pixel, blue first, alpha last and premultiplied.
@@ -189,6 +208,12 @@ typedef struct SelancarClient {
                       SelancarPageID opener,
                       int index,
                       bool active);
+  // The person wants this new page, just reported with page_opened, side by side with the one that opened it.
+  void (*page_beside)(void* context, SelancarPageID id, SelancarPageID opener);
+  // A right click in a page. `menu` is the NSMenu, not shown yet. The interface may put items of its own into it: after
+  // `link_item` for the link to `link`, and after `copy_item` for the selected text. Both are NSMenuItems or null.
+  // Its items need the tag SELANCAR_MENU_TAG, because Chromium counts its own.
+  void (*menu_opens)(void* context, SelancarPageID id, void* menu, const char* link, void* link_item, void* copy_item);
   // The engine closed a page. Its view is gone after this call.
   void (*page_closed)(void* context, SelancarPageID page);
   // An extension or script chose, moved or pinned a page.
@@ -248,6 +273,8 @@ typedef struct SelancarClient {
                         const char* username,
                         const char* password);
 
+  // A page wants the whole screen, or is done with it. The page changes at once: its view has to fill the screen soon.
+  void (*fullscreen_changed)(void* context, SelancarWindowID window, bool on);
   // See permissions_list. Several can come at once.
   void (*permissions_changed)(void* context, SelancarProfileID profile);
 
@@ -353,6 +380,14 @@ typedef struct SelancarEngine {
   // Opens the print window of the system.
   void (*page_print)(SelancarPageID page);
   void (*page_mute)(SelancarPageID page, bool on);
+  // Ends what the page shows over the whole screen.
+  void (*fullscreen_end)(SelancarWindowID window);
+  // For one that hangs: gives it more time, or ends its process, which then counts as a crash.
+  void (*page_wait)(SelancarPageID page);
+  void (*page_end)(SelancarPageID page);
+  // Chromium's developer tools, and the text a page is made of in a new tab.
+  void (*page_inspect)(SelancarPageID page);
+  void (*page_source)(SelancarPageID page);
   // In bytes. 0 while nobody knows: Chromium measures every few minutes.
   int64_t (*page_memory)(SelancarPageID page);
 
@@ -361,6 +396,12 @@ typedef struct SelancarEngine {
   // music, fonts, presence, pointer, keyboard.
   void (*permissions_list)(SelancarProfileID profile, SelancarTextDone done, void* context);
   void (*permission_set)(SelancarProfileID profile, const char* site, const char* name, SelancarPermission answer);
+
+  void (*profile_choose)(SelancarProfileID profile, SelancarChoice choice, int value);
+  // {"cameras": [{"id", "name"}], "microphones": [{"id", "name"}]}. Pages get the first one, unless they ask for another.
+  void (*devices_list)(SelancarProfileID profile, SelancarTextDone done, void* context);
+  // Makes it the first from now on. It stays that also when it was gone for a while.
+  void (*device_choose)(SelancarProfileID profile, const char* id);
 
   // Where files go, for all profiles, and whether to ask for each one.
   void (*downloads_set_place)(const char* folder, bool asks);

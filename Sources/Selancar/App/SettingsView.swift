@@ -41,7 +41,8 @@ struct SettingsView: View {
                 case .general: GeneralSettings(shell: shell, center: center)
                 case .tabs:
                     TabSettings(shell: shell)
-                    SleepSettings(look: shell.look, sites: shell.space.sites)
+                    SleepSettings(
+                        look: shell.look, sites: shell.space.sites, hasClock: shell.space.engine.hasMemorySaver)
                 case .privacy: PrivacySettings(shell: shell, center: center)
                 case .passwords: PasswordSettings(shell: shell, center: center)
                 case .extensions: ExtensionSettings(shell: shell, center: center)
@@ -72,6 +73,7 @@ private struct GeneralSettings: View {
             }
         }
         UpdateSettings(updates: center.updates)
+        PageSettings(engine: shell.space.engine)
         EverydaySettings(shell: shell, center: center)
         Section {
             ForEach(ToolbarButton.allCases) { button in

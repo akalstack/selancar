@@ -42,6 +42,8 @@ source_set("bridge") {
     "bridge/passwords.h",
     "bridge/permission_prompt.cc",
     "bridge/permission_prompt.h",
+    "bridge/profile_tools.cc",
+    "bridge/profile_tools.h",
     "bridge/side_panel.cc",
     "bridge/side_panel.h",
     "bridge/site_data.cc",
@@ -57,7 +59,11 @@ source_set("bridge") {
     "public/selancar_bridge.h",
   ]
   if (is_mac) {
-    sources += [ "bridge/native_mac.mm" ]
+    sources += [
+      "bridge/native_mac.mm",
+      "bridge/page_menu.h",
+      "bridge/page_menu.mm",
+    ]
     frameworks = [ "AppKit.framework" ]
   }
   deps = [
@@ -68,6 +74,7 @@ source_set("bridge") {
     "//chrome/browser/affiliations",
     "//chrome/browser/browsing_data:constants",
     "//chrome/browser/content_settings:content_settings_factory",
+    "//chrome/browser/devtools",
     "//chrome/browser/download",
     "//chrome/browser/extensions",
     "//chrome/browser/history",
@@ -104,6 +111,7 @@ source_set("bridge") {
     "//components/content_settings/core/common",
     "//components/download/content/public",
     "//components/download/public/common:public",
+    "//components/embedder_support",
     "//components/favicon/content",
     "//components/favicon/core",
     "//components/find_in_page",
@@ -118,7 +126,12 @@ source_set("bridge") {
     "//components/performance_manager",
     "//components/permissions",
     "//components/prefs",
+    "//components/privacy_sandbox:privacy_sandbox_prefs",
+    "//components/safe_browsing/core/common:safe_browsing_prefs",
     "//components/sessions",
+    "//components/signin/public/base",
+    "//components/spellcheck/browser",
+    "//components/translate/core/browser:translate_pref_names",
     "//components/viz/common",
     "//components/web_modal",
     "//components/zoom",
@@ -135,6 +148,7 @@ source_set("bridge") {
     "//ui/color",
     "//ui/content_accelerators",
     "//ui/gfx",
+    "//ui/menus",
     "//ui/native_theme",
     "//ui/views",
     "//url",

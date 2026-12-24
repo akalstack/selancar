@@ -78,6 +78,14 @@ struct SiteRulesTests {
 struct SleepTests {
     private let start = Date(timeIntervalSince1970: 1_800_000_000)
 
+    /// The person reads these, and Chromium's cannot be changed.
+    @Test func `settings say the times that are true for the engine`() {
+        #expect(MemorySaving.balanced.summary(byChromium: false) == "Tabs sleep after 1 hour")
+        #expect(MemorySaving.balanced.summary(byChromium: true) == "Tabs sleep after 4 hours")
+        #expect(MemorySaving.maximum.summary(byChromium: false) == "Tabs sleep after 10 minutes")
+        #expect(MemorySaving.off.summary(byChromium: true) == "Tabs never sleep")
+    }
+
     /// Tab 0 is the oldest, and every next one was used a minute later.
     private func tabs(_ count: Int) -> (TabList, [TabID]) {
         var list = TabList()

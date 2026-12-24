@@ -243,7 +243,7 @@ final class BlankEngine: BrowserEngine {
 class BlankPage: PageEngine {
     let view: NSView
     init(view: NSView = NSView()) { self.view = view }
-    private(set) var state = PageState()
+    var state = PageState()
     weak var delegate: (any PageEngineDelegate)?
     weak var linkCatcher: (any PageLinkCatcher)?
     var activityNow = PageActivity()
@@ -263,6 +263,8 @@ class BlankPage: PageEngine {
         state.title = title
         delegate?.pageDidChange(self)
     }
+    func waitLonger() {}
+    func end() {}
     func goBack() {}
     func goForward() {}
     func reload() {}

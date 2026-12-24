@@ -34,6 +34,12 @@ struct NoticeArea: View {
                 if let notice = shell.notice {
                     NoticeCard(text: notice.text) {
                         if !notice.choices.isEmpty { AdjustMenu(choices: notice.choices) }
+                        if let other = notice.other {
+                            NoticeButton(title: other.title, isMain: false) {
+                                shell.closeNotice()
+                                other.run()
+                            }
+                        }
                         if let action = notice.action {
                             NoticeButton(title: action.title, isMain: true) {
                                 shell.closeNotice()
