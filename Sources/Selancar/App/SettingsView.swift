@@ -156,7 +156,6 @@ private struct SettingsList: View {
     @Bindable var model: SettingsModel
     let isNarrow: Bool
     @FocusState private var isSearching: Bool
-    @FocusState private var isInList: Bool
 
     var body: some View {
         let layout = isNarrow ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
@@ -186,56 +185,19 @@ private struct SettingsList: View {
     }
 
     private var pages: some View {
-        VStack(alignment: .leading, spacing: 1) {
+        SideList(
+            label: "Parts of Settings", items: SettingsPage.allCases, chosen: model.page, open: model.open
+        ) { hasRing in
             ForEach(Array(SettingsPage.groups.enumerated()), id: \.offset) { index, group in
                 if index > 0 { Color.clear.frame(height: 11).accessibilityHidden(true) }
                 ForEach(group) { page in
-                    SettingsPageButton(
-                        page: page, isChosen: model.page == page && model.query.isEmpty,
-                        hasRing: isInList && KeyboardRing.shared.isShown
-                    ) {
-                        model.open(page)
-                    }
+                    SideListButton(
+                        title: page.title, symbol: page.symbol, isChosen: model.page == page && model.query.isEmpty,
+                        hasRing: hasRing
+                    ) { model.open(page) }
                 }
             }
         }
-        .focusable().focusEffectDisabled().focused($isInList)
-        .onKeyPress(keys: [.upArrow, .downArrow]) { press in
-            let all = SettingsPage.allCases, now = all.firstIndex(of: model.page) ?? 0
-            let next = now + (press.key == .downArrow ? 1 : -1)
-            if all.indices.contains(next) { model.open(all[next]) }
-            return .handled
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Parts of Settings")
-    }
-}
-
-private struct SettingsPageButton: View {
-    let page: SettingsPage
-    let isChosen: Bool
-    /// The keyboard is in the list, and was used to move there.
-    let hasRing: Bool
-    let action: () -> Void
-    @State private var isHovering = false
-
-    var body: some View {
-        let shape = Rounded(Theme.buttonRadius)
-        Button(action: action) {
-            HStack(spacing: 10) {
-                Sign(page.symbol).font(.system(size: 13)).frame(width: 18)
-                    .foregroundStyle(isChosen ? Theme.ink : Theme.symbol)
-                Text(page.title).words(13, isChosen ? .medium : .regular).foregroundStyle(Theme.ink)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 9).frame(height: 32)
-            .background(shape.fill(isChosen ? Theme.field : isHovering ? Theme.hover : .clear))
-            .overlay { if isChosen, hasRing { shape.strokeBorder(Theme.accent, lineWidth: 2) } }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { isHovering = $0 }
-        .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }
 

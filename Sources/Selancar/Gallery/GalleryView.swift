@@ -2,12 +2,20 @@ import SelancarAI
 import SelancarCore
 import SwiftUI
 
-/// The measures of the Gallery. In a narrow window everything stands below each other.
+/// The measures of the Gallery: the list of its parts beside the page, both in the middle together. In a narrow window
+/// everything stands below each other.
 struct GalleryLayout: Equatable {
-    var width: CGFloat = 0
-    var isNarrow: Bool { width < 820 }
-    var edge: CGFloat { isNarrow ? 16 : 24 }
-    var inner: CGFloat { max(0, min(1000, width) - edge * 2) }
+    let width: CGFloat
+    static let list: CGFloat = 200
+    static let column: CGFloat = 860
+    /// The list stands above the page.
+    var isNarrow: Bool { width < 720 }
+    var gap: CGFloat { isNarrow ? 16 : 28 }
+    /// What is left for the page.
+    var inner: CGFloat { max(0, min(Self.column, width - gap * 2 - (isNarrow ? 0 : Self.list))) }
+    var lead: CGFloat { isNarrow ? 0 : max(0, (width - Self.list - gap * 2 - inner) / 2) }
+    /// Two lists beside each other would cut every line.
+    var hasOneColumn: Bool { inner < 560 }
 }
 
 /// Everything that can be added, and everything that was.
@@ -40,38 +48,19 @@ private struct GalleryPages: View {
     let shelf: GalleryShelf
     let skills: Skills
     @Environment(MotionSettings.self) private var motion
-    @State private var layout = GalleryLayout()
 
     private var query: String { model.query.trimmed }
 
     var body: some View {
-        VStack(spacing: 0) {
-            GalleryBar(shell: shell, model: model, shelf: shelf, skills: skills, layout: layout)
-            ScrollViewReader { scroll in
-                FadingScroll {
-                    VStack(alignment: .leading, spacing: 26) {
-                        if let problem { GalleryProblem(text: problem) }
-                        page
-                    }
-                    // As wide as the bar above. A scroll bar that is always there lies in the margin and moves nothing.
-                    .frame(width: layout.inner, alignment: .leading)
-                    .padding(.top, 10).padding(.bottom, 40)
-                    .frame(maxWidth: .infinity)
-                }
-                // Each page begins at its top, and one that was left at the row that was opened.
-                .id(query.isEmpty ? model.address.url.absoluteString : "found")
-                .onAppear { if query.isEmpty, let row = model.left[model.address] { scroll.scrollTo(row, anchor: .center) } }
-                .onChange(of: model.address) { _, now in
-                    guard let row = model.left[now] else { return }
-                    Task { scroll.scrollTo(row, anchor: .center) }
-                }
+        GeometryReader { area in
+            let layout = GalleryLayout(width: area.size.width)
+            let sides =
+                layout.isNarrow ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
+            sides {
+                GalleryList(shell: shell, model: model, shelf: shelf, skills: skills, layout: layout)
+                    .padding(.leading, layout.lead)
+                pages(layout)
             }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .onGeometryChange(for: CGFloat.self) {
-            $0.size.width
-        } action: {
-            layout.width = $0
         }
         .task {
             if skills.shownIn == nil { shell.claimGallery(model) }
@@ -103,20 +92,41 @@ private struct GalleryPages: View {
         }
     }
 
+    private func pages(_ layout: GalleryLayout) -> some View {
+        ScrollViewReader { scroll in
+            FadingScroll {
+                VStack(alignment: .leading, spacing: 26) {
+                    if let problem { GalleryProblem(text: problem) }
+                    page(layout)
+                }
+                .frame(width: layout.inner, alignment: .leading)
+                .padding(.top, layout.isNarrow ? 16 : 22).padding(.bottom, 40).padding(.leading, layout.gap)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            // Each page begins at its top, and one that was left at the row that was opened.
+            .id(query.isEmpty ? model.address.url.absoluteString : "found")
+            .onAppear { if query.isEmpty, let row = model.left[model.address] { scroll.scrollTo(row, anchor: .center) } }
+            .onChange(of: model.address) { _, now in
+                guard let row = model.left[now] else { return }
+                Task { scroll.scrollTo(row, anchor: .center) }
+            }
+        }
+    }
+
     private var problem: String? {
         if skills.draft == nil, skills.review == nil, !model.asksAddress, let problem = skills.problem { return problem }
         return skills.galleryProblem
     }
 
-    @ViewBuilder private var page: some View {
+    @ViewBuilder private func page(_ layout: GalleryLayout) -> some View {
         if !query.isEmpty {
-            found
+            found(layout)
         } else {
             switch model.address {
             case .part(.discover): GalleryDiscover(shell: shell, model: model, shelf: shelf, layout: layout)
             case .part(.added): GalleryAdded(shell: shell, model: model, shelf: shelf, layout: layout)
             case .part(.themes): GalleryThemes(shell: shell, model: model, layout: layout)
-            case .part(let part): list(shelf.of(part))
+            case .part(let part): list(part, layout)
             case .theme(let id):
                 if let theme = shell.space.look.theme(id) {
                     GalleryThemePage(shell: shell, model: model, theme: theme, layout: layout).id(id)
@@ -139,7 +149,7 @@ private struct GalleryPages: View {
         }
     }
 
-    @ViewBuilder private var found: some View {
+    @ViewBuilder private func found(_ layout: GalleryLayout) -> some View {
         let entries = shelf.search(query)
         if entries.isEmpty {
             VStack(spacing: 12) {
@@ -148,24 +158,21 @@ private struct GalleryPages: View {
             }
             .padding(.top, 60).frame(maxWidth: .infinity)
         } else {
-            GallerySection(title: "\(entries.count) found") {
+            VStack(alignment: .leading, spacing: 16) {
+                GalleryTitle(title: "\(entries.count) found")
                 GalleryRows(shell: shell, model: model, entries: entries, layout: layout)
             }
         }
     }
 
-    private func list(_ all: [GalleryEntry]) -> some View {
-        var names: [String] = []
-        for entry in all where !names.contains(entry.category) { names.append(entry.category) }
-        return VStack(alignment: .leading, spacing: 16) {
-            if names.count > 1 {
-                Flow(spacing: 6) {
-                    GalleryChip(title: "All", isOn: model.category == nil) { model.category = nil }
-                    ForEach(names, id: \.self) { name in
-                        GalleryChip(title: name, isOn: model.category == name) { model.category = name }
-                    }
-                }
-            }
+    private func list(_ part: GalleryAddress.Part, _ layout: GalleryLayout) -> some View {
+        let all = shelf.of(part)
+        return VStack(alignment: .leading, spacing: 18) {
+            GalleryTitle(
+                title: model.category ?? part.title,
+                note: part == .connectors
+                    ? "A connector lets AI look things up in a service you use, without opening its page."
+                    : "A skill tells AI how you want a kind of task done.")
             GalleryRows(
                 shell: shell, model: model, entries: all.filter { model.category == nil || $0.category == model.category },
                 layout: layout)
@@ -190,15 +197,45 @@ private struct GalleryProblem: View {
     }
 }
 
-// MARK: - Above the page
+/// What a page is about.
+struct GalleryTitle: View {
+    let title: String
+    var note = ""
 
-private struct GalleryBar: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).words(20, .semibold).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+            if !note.isEmpty {
+                Text(note).words(13).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+extension GalleryAddress.Part {
+    var title: String { rawValue.capitalized }
+
+    fileprivate var symbol: String {
+        switch self {
+        case .discover: "square.grid.2x2"
+        case .skills: "book"
+        case .connectors: "powerplug"
+        case .themes: "paintpalette"
+        case .added: "checkmark.circle"
+        }
+    }
+}
+
+// MARK: - Beside the page
+
+private struct GalleryList: View {
     let shell: ShellModel
     @Bindable var model: GalleryModel
     let shelf: GalleryShelf
     let skills: Skills
     let layout: GalleryLayout
     @FocusState private var searches: Bool
+    @State private var isOnAdd = false
 
     private var parts: [GalleryAddress.Part] {
         GalleryAddress.Part.allCases.filter { $0 == .discover || $0 == .added || $0 == .themes || !shelf.of($0).isEmpty }
@@ -206,49 +243,65 @@ private struct GalleryBar: View {
 
     var body: some View {
         Group {
-            if layout.isNarrow {
-                VStack(spacing: 10) {
-                    HStack(spacing: 10) {
-                        title; Spacer(minLength: 8); search.frame(maxWidth: 230); add
-                    }
-                    tabs.frame(maxWidth: .infinity, alignment: .leading)
-                }
-            } else {
-                // The tabs stand in the middle, whatever is beside them.
-                HStack(spacing: 10) {
-                    title; Spacer(minLength: 8); search.frame(width: 230); add
-                }.overlay { tabs }
-            }
+            if layout.isNarrow { narrow.padding(.horizontal, 16).padding(.top, 12) } else { wide }
         }
-        .frame(width: layout.inner).padding(.top, 14).padding(.bottom, 10)
         .onChange(of: model.searches) { searches = true }
     }
 
-    private var title: some View {
-        Text("Gallery").words(17, .semibold).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
-    }
-
-    private var tabs: some View {
-        HStack(spacing: 2) {
-            ForEach(parts, id: \.self) { part in
-                GalleryPartButton(
-                    title: Self.title(of: part), count: part == .added ? shelf.of(.added).count : nil, isOn: model.part == part
-                ) { model.open(.part(part)) }
+    private var wide: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            search
+            SideList(label: "Parts of the Gallery", items: parts, chosen: model.part, open: { model.open(.part($0)) }) {
+                hasRing in
+                ForEach(parts, id: \.self) { part in
+                    let isOpen = model.part == part, names = isOpen ? categories(of: part) : []
+                    SideListButton(
+                        title: part.title, symbol: part.symbol, count: count(of: part),
+                        isChosen: isOpen && model.category == nil, hasRing: hasRing
+                    ) {
+                        model.category = nil
+                        model.open(.part(part))
+                    }
+                    ForEach(names, id: \.self) { name in
+                        SideListButton(title: name, isChosen: model.category == name) { model.category = name }
+                    }
+                }
+                Color.clear.frame(height: 11).accessibilityHidden(true)
+                add
             }
         }
-        .padding(3)
-        .background(Rounded(10).fill(Theme.field))
-        .accessibilityElement(children: .contain).accessibilityLabel("Parts of the Gallery")
+        .padding(.leading, 14).padding(.top, 20).frame(width: GalleryLayout.list)
     }
 
-    static func title(of part: GalleryAddress.Part) -> String {
-        switch part {
-        case .discover: "Discover"
-        case .skills: "Skills"
-        case .connectors: "Connectors"
-        case .themes: "Themes"
-        case .added: "Added"
+    private var narrow: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                search
+                add
+            }
+            Flow(spacing: 4) {
+                ForEach(parts, id: \.self) { part in
+                    GalleryWord(title: part.title, count: count(of: part), isOn: model.part == part) { model.open(.part(part)) }
+                }
+            }
+            .accessibilityElement(children: .contain).accessibilityLabel("Parts of the Gallery")
+            if let part = model.part, !categories(of: part).isEmpty {
+                ChoiceMenu("Kind", selection: $model.category) {
+                    Text("All").tag(String?.none)
+                    ForEach(categories(of: part), id: \.self) { Text($0).tag(String?.some($0)) }
+                }
+            }
         }
+    }
+
+    private func count(of part: GalleryAddress.Part) -> Int { part == .added ? shelf.of(.added).count : 0 }
+
+    /// In the order of the list. One alone tells nothing.
+    private func categories(of part: GalleryAddress.Part) -> [String] {
+        guard part == .skills || part == .connectors else { return [] }
+        var names: [String] = []
+        for entry in shelf.of(part) where !names.contains(entry.category) { names.append(entry.category) }
+        return names.count > 1 ? names : []
     }
 
     private var search: some View { SearchField(text: $model.query, prompt: "Search").focused($searches) }
@@ -276,17 +329,26 @@ private struct GalleryBar: View {
                 }
             }
         } label: {
-            Label("Add your own", sign: "plus").labelStyle(.iconOnly).words(13, .semibold)
-                .foregroundStyle(Theme.ink).frame(width: 28, height: 28).background(Circle().fill(Theme.field))
-                .contentShape(Circle())
+            HStack(spacing: 10) {
+                Sign("plus").font(.system(size: 13)).frame(width: 18).foregroundStyle(Theme.symbol)
+                if !layout.isNarrow {
+                    Text("Add your own").words(13).foregroundStyle(Theme.ink)
+                    Spacer(minLength: 0)
+                }
+            }
+            .padding(.horizontal, layout.isNarrow ? 7 : 9).frame(height: 32)
+            .background(Rounded(Theme.buttonRadius).fill(isOnAdd ? Theme.hover : layout.isNarrow ? Theme.field : .clear))
+            .contentShape(Rectangle())
         }
-        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("Add your own")
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize(horizontal: layout.isNarrow, vertical: true)
+        .onHover { isOnAdd = $0 }.accessibilityLabel("Add your own")
     }
 }
 
-private struct GalleryPartButton: View {
+/// A part, where there is no room for the list.
+private struct GalleryWord: View {
     let title: String
-    let count: Int?
+    let count: Int
     let isOn: Bool
     let action: () -> Void
     @State private var isHovering = false
@@ -294,41 +356,15 @@ private struct GalleryPartButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 5) {
-                Text(title).words(12.5, .medium).foregroundStyle(isOn ? Theme.ink : Theme.quiet)
-                if let count, count > 0 {
-                    Text("\(count)").font(.system(size: 11, weight: .medium).monospacedDigit()).foregroundStyle(Theme.quiet)
-                }
+                Text(title).words(13, isOn ? .medium : .regular).foregroundStyle(isOn ? Theme.ink : Theme.quiet)
+                if count > 0 { Text("\(count)").words(11).monospacedDigit().foregroundStyle(Theme.quiet) }
             }
-            .lineLimit(1).fixedSize()
-            .padding(.horizontal, 11).frame(height: 26)
-            .background(
-                Rounded(7)
-                    .fill(isOn ? Theme.input : isHovering ? Theme.hover : .clear)
-            )
+            .lineLimit(1).fixedSize().padding(.horizontal, 10).frame(height: 28)
+            .background(Rounded(Theme.buttonRadius).fill(isOn ? Theme.field : isHovering ? Theme.hover : .clear))
             .contentShape(Rectangle())
         }
-        .buttonStyle(PressStyle(scale: 0.97, radius: 7))
-        .onHover { isHovering = $0 }
-        .accessibilityLabel(count.map { "\(title), \($0)" } ?? title).accessibilityAddTraits(isOn ? .isSelected : [])
-    }
-}
-
-private struct GalleryChip: View {
-    let title: String
-    let isOn: Bool
-    let action: () -> Void
-    @State private var isHovering = false
-
-    var body: some View {
-        Button(action: action) {
-            Text(title).words(12.5, .medium).foregroundStyle(isOn ? Theme.onAccent : Theme.ink)
-                .padding(.horizontal, 12).frame(height: 28)
-                .background(Capsule().fill(isOn ? Theme.accent : isHovering ? Theme.hover : Theme.field))
-                .contentShape(Capsule())
-        }
-        .buttonStyle(PressStyle(scale: 0.96, radius: 14))
-        .onHover { isHovering = $0 }
-        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .buttonStyle(PressStyle(scale: 0.98)).onHover { isHovering = $0 }
+        .accessibilityLabel(count > 0 ? "\(title), \(count)" : title).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 

@@ -13,12 +13,13 @@ struct GalleryThemes: View {
         let look = shell.space.look
         VStack(alignment: .leading, spacing: 30) {
             if look.isFixed {
+                GalleryTitle(title: "Themes")
                 Text("A private window always has the same look.").words(13).foregroundStyle(Theme.quiet)
             } else {
-                GallerySection(
-                    title: "The whole browser",
-                    note: "A theme changes colors, pictures, letters, icons and corners. Each has a light and a dark side."
-                ) {
+                VStack(alignment: .leading, spacing: 18) {
+                    GalleryTitle(
+                        title: "Themes",
+                        note: "A theme changes colors, pictures, letters, icons and corners. Each has a light and a dark side.")
                     ThemeCards(
                         shell: shell, model: model, themes: ThemeScene.allCases.map { $0.theme() }, layout: layout, canMake: true)
                 }
@@ -39,8 +40,8 @@ struct ThemeCards: View {
     var canMake = false
 
     var body: some View {
-        let column = GridItem(.flexible(), spacing: 14, alignment: .top)
-        LazyVGrid(columns: Array(repeating: column, count: layout.isNarrow ? 2 : 3), spacing: 14) {
+        let column = GridItem(.flexible(), spacing: 16, alignment: .top)
+        LazyVGrid(columns: Array(repeating: column, count: layout.hasOneColumn ? 2 : 3), spacing: 20) {
             if canMake { MakeCard { shell.customize(from: .pointer) } }
             ForEach(themes) { ThemeCard(shell: shell, model: model, theme: $0) }
         }
@@ -49,27 +50,14 @@ struct ThemeCards: View {
 
 private struct MakeCard: View {
     let action: () -> Void
-    @State private var isHovering = false
 
     var body: some View {
-        let shape = Rounded(14)
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 10) {
-                Rounded(10).fill(Theme.field).frame(height: 128).overlay {
-                    Sign("paintpalette").font(.system(size: 28, weight: .light)).foregroundStyle(Theme.accent)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Make your own").words(14, .semibold).foregroundStyle(Theme.ink)
-                    Text("Colors, pictures, letters and icons").words(12).foregroundStyle(Theme.quiet).lineLimit(1)
-                }
-                .frame(height: 36)
+        PictureCard(title: "Make your own", line: "Colors, pictures, letters and icons", hint: "", open: action) {
+            Theme.field.overlay {
+                Sign("paintpalette").font(.system(size: 28, weight: .light)).foregroundStyle(Theme.accent)
             }
-            .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-            .background(shape.fill(isHovering ? Theme.hover : Theme.input).strokeBorder(Theme.hairline))
-            .contentShape(shape)
+        } trailing: {
         }
-        .buttonStyle(PressStyle(scale: 0.99, radius: 14)).onHover { isHovering = $0 }
-        .accessibilityElement(children: .ignore).accessibilityLabel("Make your own theme").accessibilityAddTraits(.isButton)
     }
 }
 
@@ -79,29 +67,16 @@ private struct ThemeCard: View {
     let theme: BrowserTheme
 
     var body: some View {
-        let shape = Rounded(14)
-        VStack(alignment: .leading, spacing: 10) {
-            Button {
-                model.open(.theme(theme.id), from: theme.id)
-            } label: {
-                ThemePreview(look: shell.space.look, theme: theme).frame(height: 128).clipShape(Rounded(10))
-                    .overlay(Rounded(10).strokeBorder(Theme.hairline)).contentShape(Rectangle())
-            }
-            .buttonStyle(PressStyle(scale: 0.99, radius: 10))
-            .accessibilityLabel("\(theme.name). \(theme.line)").accessibilityHint("Opens its page")
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(theme.name).words(14, .semibold).foregroundStyle(Theme.ink)
-                    Text(theme.line.isEmpty ? theme.maker.isEmpty ? "Yours" : "By \(theme.maker)" : theme.line).words(12)
-                        .foregroundStyle(Theme.quiet)
-                }
-                .lineLimit(1).accessibilityHidden(true)
-                Spacer(minLength: 4)
-                UseTheme(shell: shell, theme: theme)
-            }
-            .frame(height: 36)
+        PictureCard(
+            title: theme.name, line: theme.line.isEmpty ? theme.maker.isEmpty ? "Yours" : "By \(theme.maker)" : theme.line
+        ) {
+            model.open(.theme(theme.id), from: theme.id)
+        } picture: {
+            ThemePreview(look: shell.space.look, theme: theme)
+        } trailing: {
+            UseTheme(shell: shell, theme: theme)
         }
-        .padding(10).background(shape.fill(Theme.input).strokeBorder(Theme.hairline)).id(theme.id)
+        .id(theme.id)
         .contextMenu { ThemeActions(shell: shell, theme: theme, model: model) }
     }
 }
@@ -177,7 +152,7 @@ struct GalleryThemePage: View {
             }
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(theme.name).words(22, .semibold).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+                    Text(theme.name).words(20, .semibold).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
                     if !theme.line.isEmpty { Text(theme.line).words(13).foregroundStyle(Theme.quiet) }
                 }
                 Spacer(minLength: 8)
@@ -185,19 +160,16 @@ struct GalleryThemePage: View {
                     ThemeActions(shell: shell, theme: theme, model: model)
                 } label: {
                     Label("More", sign: "ellipsis").labelStyle(.iconOnly).words(13, .semibold)
-                        .foregroundStyle(Theme.ink).frame(width: 28, height: 28).background(Circle().fill(Theme.field))
-                        .contentShape(Circle())
+                        .foregroundStyle(Theme.symbol).frame(width: 28, height: 28).contentShape(Rectangle())
                 }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
                 UseTheme(shell: shell, theme: theme)
             }
-            Flow(spacing: 28) {
-                fact("By", theme.maker.isEmpty ? "You" : theme.maker)
-                fact("Letters", theme.look.style.font.name)
-                fact("Icons", theme.look.style.icons.name)
-                fact("Corners", corners)
-                fact("Pictures", pictures)
-            }
+            FactRows(facts: [
+                Fact("By", theme.maker.isEmpty ? "You" : theme.maker), Fact("Letters", theme.look.style.font.name),
+                Fact("Icons", theme.look.style.icons.name), Fact("Corners", corners), Fact("Pictures", pictures),
+            ])
+            .padding(.vertical, 6).card()
             if !theme.credits.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Where the pictures are from").words(13, .semibold).foregroundStyle(Theme.ink)
@@ -229,14 +201,6 @@ struct GalleryThemePage: View {
         if ThemeScene.allCases.contains(where: { $0.theme().id == theme.id }) { return "Sidebar and new tab, drawn for Selancar" }
         let names = PicturePlace.allCases.filter { theme.look.picture(at: $0) != nil }.map(\.name)
         return names.isEmpty ? "None" : names.formatted(.list(type: .and))
-    }
-
-    private func fact(_ name: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(name).words(12).foregroundStyle(Theme.quiet)
-            Text(value).words(13, .medium).foregroundStyle(Theme.ink)
-        }
-        .accessibilityElement(children: .combine)
     }
 }
 

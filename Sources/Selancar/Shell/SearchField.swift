@@ -7,13 +7,13 @@ struct SearchField: View {
 
     var body: some View {
         HStack(spacing: 7) {
-            Sign("magnifyingglass").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.symbol)
+            Sign("magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.symbol)
                 .accessibilityHidden(true)
             PromptField(prompt, text: $text, prompt: prompt).textFieldStyle(.plain).labelsHidden().words(13)
                 .foregroundStyle(Theme.ink).autocorrectionDisabled().accessibilityLabel(prompt)
                 .onExitCommand { text = "" }
         }
-        .padding(.horizontal, 9).frame(height: 28)
-        .background(Rounded(8).fill(Theme.field))
+        .padding(.horizontal, 10).frame(height: 32)
+        .background(Rounded(Theme.buttonRadius).fill(Theme.field))
     }
 }

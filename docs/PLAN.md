@@ -926,10 +926,10 @@ A skill can use a macro, and a routine can run either.
 Decided again on 2026-12-24, asked for by the owner: one good-looking place like the stores of other apps. One page in one tab, for everything that can be added and everything that was. It replaces the windows for skills and for the Gallery, and the list of connectors in Settings, which only links to it. Dia, Raycast, ClawHub and Claude were looked at. The common parts are one page, a few kinds as tabs, real icons, and one button for each row.
 
 **The page**
-- **Tabs:** **Discover**, **Themes**, **Skills**, **Connectors** and **Added**. Macros get theirs when there are some. Beside them search over everything, and **+** for a new theme or skill, a connector by address, a file or a GitHub address.
+- **A list beside the page,** as in Settings: search over everything, **Discover**, **Skills**, **Connectors**, **Themes** and **Added**, and **Add your own** for a new theme or skill, a connector by address, a file or a GitHub address. Macros get their part when there are some. In a narrow window it is a row of words above the page.
 - **Discover:** three large cards that are good to start with, two themes and **Make your own**, then **For the apps you use** with their icons, then short lists by what people want to do. Chosen by hand, the same for everybody. Nothing about the person is counted or sent.
 - **An app's page,** such as GitHub, shows its connector and its skills together.
-- **A row:** icon, name, one line, one button. **Add** or **Connect** turns into **Use**. Categories stand above the list.
+- **A row:** icon, name, one line, one button. **Add** or **Connect** turns into **Use**. The kinds stand below their part in the list beside the page.
 - **One page for each item,** the same before and after adding it: a large icon, the button, who made it, where it works, who checked it, an example that can be tried, what AI may do by itself and what it asks first, and for a skill **What it tells AI** in full.
 - **Added:** first what needs the person, such as signing in again or an update with its changes, then the theme in use, connectors with their state, and skills with a switch for this profile.
 - In a narrow window a page takes the whole width, with Back. All of it works with the keyboard and VoiceOver.

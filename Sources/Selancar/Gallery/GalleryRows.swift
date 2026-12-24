@@ -14,7 +14,7 @@ struct GallerySection<Content: View>: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(title).words(17, .semibold).foregroundStyle(Theme.ink)
+                    Text(title).words(15, .semibold).foregroundStyle(Theme.ink)
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 8)
                     if let all {
@@ -51,6 +51,8 @@ struct GalleryIcon: View {
     let entry: GalleryEntry
     let connectors: Connectors?
     let size: CGFloat
+    /// On ground of its own color.
+    var isStrong = false
 
     var body: some View {
         if let connector = entry.connector {
@@ -63,7 +65,7 @@ struct GalleryIcon: View {
             let color = Theme.category(entry.category)
             Sign(symbol).font(.system(size: size * 0.42, weight: .medium)).foregroundStyle(color)
                 .frame(width: size, height: size)
-                .background(Rounded(size * 0.24).fill(color.opacity(0.14)))
+                .background(Rounded(size * 0.24).fill(isStrong ? Theme.input : color.opacity(0.14)))
                 .accessibilityHidden(true)
         }
     }
@@ -82,24 +84,26 @@ struct GalleryButton: View {
     /// Large, on its own page.
     var isLarge = false
     var row: String?
+    /// In a list it is only a word, until the pointer is on its row. So a page of them stays calm.
+    var isQuiet = false
     @State private var isHovering = false
 
     var body: some View {
         let state = shell.state(of: entry), isWorking = state == .connecting || state == .signingIn
-        let isMain = isLarge || state.needsPerson
+        let isMain = isLarge || state.needsPerson, shape = Rounded(Theme.buttonRadius)
         Button {
             shell.press(entry, state, in: model, from: row)
         } label: {
-            Text(Self.title(entry, state)).words(isLarge ? 13.5 : 12.5, .semibold).lineLimit(1).fixedSize()
-                .foregroundStyle(isMain ? Theme.onAccent : state == .new ? Theme.accent : Theme.ink)
-                .padding(.horizontal, isLarge ? 20 : 14).frame(minWidth: isLarge ? 88 : 62).frame(height: isLarge ? 34 : 28)
+            Text(Self.title(entry, state)).words(isLarge ? 13 : 12.5, isMain ? .semibold : .medium).lineLimit(1).fixedSize()
+                .foregroundStyle(isMain ? Theme.onAccent : state == .new ? Theme.accent : isQuiet ? Theme.quiet : Theme.ink)
+                .padding(.horizontal, isLarge ? 18 : 12).frame(minWidth: isLarge ? 84 : 52).frame(height: isLarge ? 32 : 28)
                 .background {
-                    Capsule().fill(isMain ? Theme.accent : Theme.field)
-                    if !isMain, isHovering { Capsule().fill(Theme.hover) }
+                    if isMain { shape.fill(Theme.accent) } else if !isQuiet { QuietField() }
+                    if !isMain, isHovering { shape.fill(Theme.hover) }
                 }
-                .contentShape(Capsule())
+                .contentShape(shape)
         }
-        .buttonStyle(PressStyle(scale: 0.96, radius: isLarge ? 17 : 14))
+        .buttonStyle(PressStyle(scale: 0.96))
         .onHover { isHovering = $0 }
         .disabled(isWorking).opacity(isWorking ? 0.6 : 1)
         .accessibilityLabel("\(Self.title(entry, state)) \(entry.title)")
@@ -129,6 +133,7 @@ struct GalleryRow<Trailing: View>: View {
     var isWarning = false
     /// Where it stands, because one entry may stand in two lists of a page.
     let place: String
+    var iconSize: CGFloat = 40
     @ViewBuilder let trailing: Trailing
     @State private var isHovering = false
 
@@ -138,10 +143,10 @@ struct GalleryRow<Trailing: View>: View {
                 model.open(entry.address, from: place)
             } label: {
                 HStack(spacing: 12) {
-                    GalleryIcon(entry: entry, connectors: shell.center?.connectors, size: 44)
+                    GalleryIcon(entry: entry, connectors: shell.center?.connectors, size: iconSize)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(entry.title).words(13.5, .semibold).foregroundStyle(Theme.ink).lineLimit(1)
-                        Text(line ?? entry.line).words(12.5)
+                        Text(entry.title).words(13, .medium).foregroundStyle(Theme.ink).lineLimit(1)
+                        Text(line ?? entry.line).words(12)
                             .foregroundStyle(isWarning ? Theme.warning : Theme.quiet).lineLimit(1)
                     }
                     Spacer(minLength: 0)
@@ -154,7 +159,7 @@ struct GalleryRow<Trailing: View>: View {
             trailing
         }
         .padding(.vertical, 8).padding(.horizontal, 10)
-        .background(Rounded(12).fill(isHovering ? Theme.hover.opacity(0.6) : .clear))
+        .background(Rounded(Theme.cardRadius).fill(isHovering ? Theme.hover.opacity(0.6) : .clear))
         .onHover { isHovering = $0 }
         .accessibilityElement(children: .contain)
         .id(place)
@@ -170,11 +175,11 @@ struct GalleryRows: View {
 
     var body: some View {
         let column = GridItem(.flexible(), spacing: 16, alignment: .top)
-        LazyVGrid(columns: Array(repeating: column, count: layout.isNarrow ? 1 : 2), alignment: .leading, spacing: 2) {
+        LazyVGrid(columns: Array(repeating: column, count: layout.hasOneColumn ? 1 : 2), alignment: .leading, spacing: 2) {
             ForEach(entries) { entry in
                 let place = name + entry.id
                 GalleryRow(shell: shell, model: model, entry: entry, place: place) {
-                    GalleryButton(shell: shell, model: model, entry: entry, row: place)
+                    GalleryButton(shell: shell, model: model, entry: entry, row: place, isQuiet: true)
                 }
             }
         }
@@ -194,11 +199,12 @@ struct GalleryDiscover: View {
     var body: some View {
         let start = shelf.items(shelf.discover.start)
         let apps = shelf.discover.apps.map { ($0, shelf.entries(of: $0)) }.filter { !$0.1.isEmpty }
-        VStack(alignment: .leading, spacing: 30) {
+        VStack(alignment: .leading, spacing: 32) {
             if !start.isEmpty {
-                GallerySection(title: "Good to start with") {
-                    let column = GridItem(.flexible(), spacing: 14, alignment: .top)
-                    LazyVGrid(columns: Array(repeating: column, count: layout.isNarrow ? 1 : 3), spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
+                    GalleryTitle(title: "Good to start with")
+                    let column = GridItem(.flexible(), spacing: 16, alignment: .top)
+                    LazyVGrid(columns: Array(repeating: column, count: layout.hasOneColumn ? 1 : 3), spacing: 20) {
                         ForEach(start.prefix(3)) { GalleryCard(shell: shell, model: model, entry: $0) }
                     }
                 }
@@ -206,7 +212,7 @@ struct GalleryDiscover: View {
             if !apps.isEmpty {
                 GallerySection(title: "For the apps you use") {
                     let column = GridItem(.flexible(), spacing: 10, alignment: .top)
-                    LazyVGrid(columns: Array(repeating: column, count: layout.isNarrow ? 3 : 6), spacing: 10) {
+                    LazyVGrid(columns: Array(repeating: column, count: layout.hasOneColumn ? 3 : 6), spacing: 10) {
                         ForEach(apps, id: \.0.id) { app, entries in
                             GalleryAppTile(app: app, entries: entries) { model.open(.app(app.id), from: "app " + app.id) }
                                 .id("app " + app.id)
@@ -237,51 +243,88 @@ struct GalleryDiscover: View {
     }
 }
 
-/// One of the large ones at the top.
-private struct GalleryCard: View {
-    @Environment(\.palette) private var palette
-    let shell: ShellModel
-    let model: GalleryModel
-    let entry: GalleryEntry
+/// A picture of what it is, and below it the name, one line and one button. The picture opens its page.
+struct PictureCard<Picture: View, Trailing: View>: View {
+    let title: String
+    let line: String
+    /// Two lines in every card of a row, so their names stand beside each other.
+    var lines = 1
+    var hint = "Opens its page"
+    let open: () -> Void
+    @ViewBuilder let picture: Picture
+    @ViewBuilder let trailing: Trailing
     @State private var isHovering = false
 
     var body: some View {
-        let shape = Rounded(16), place = "start " + entry.id
+        let shape = Rounded(Theme.cardRadius)
         VStack(alignment: .leading, spacing: 10) {
-            Button {
-                model.open(entry.address, from: place)
-            } label: {
-                VStack(alignment: .leading, spacing: 10) {
-                    GalleryIcon(entry: entry, connectors: shell.center?.connectors, size: 44)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(entry.title).words(16, .semibold).foregroundStyle(Theme.ink).lineLimit(1)
-                        Text(entry.line).words(12.5).foregroundStyle(Theme.quiet).lineLimit(3)
-                            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: 0)
+            Button(action: open) {
+                picture.frame(maxWidth: .infinity).frame(height: 136).clipShape(shape)
+                    .overlay { if isHovering { shape.fill(Theme.hover) } }
+                    .overlay { if DisplayNeeds.shared.increasesContrast { shape.strokeBorder(Theme.hairline) } }
+                    .contentShape(shape)
+            }
+            .buttonStyle(PressStyle(scale: 0.99, radius: Theme.cardRadius)).onHover { isHovering = $0 }
+            .accessibilityLabel("\(title). \(line)").accessibilityHint(hint)
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).words(13, .semibold).foregroundStyle(Theme.ink).lineLimit(1)
+                    Text(line).words(12).foregroundStyle(Theme.quiet).lineLimit(lines, reservesSpace: true)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).contentShape(Rectangle())
+                .frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(true)
+                trailing
             }
-            .buttonStyle(PressStyle(scale: 0.99, radius: 10))
-            .accessibilityLabel("\(entry.title). \(entry.line)").accessibilityHint("Opens its page")
-            HStack(alignment: .bottom, spacing: 10) {
-                Text(entry.item.map { $0.example.isEmpty ? "" : "“\($0.example)”" } ?? "").words(12)
-                    .foregroundStyle(Theme.ink).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-                GalleryButton(shell: shell, model: model, entry: entry, row: place)
-            }
+            .padding(.leading, 2)
         }
-        .padding(18).frame(minHeight: 196)
-        .background {
-            shape.fill(Theme.field)
-            shape.fill(
-                LinearGradient(
-                    colors: [.clear, Theme.category(entry.category).opacity(isHovering ? 0.2 : 0.14).color(palette)],
-                    startPoint: .center,
-                    endPoint: .bottom))
-            shape.strokeBorder(Theme.hairline)
-        }
-        .onHover { isHovering = $0 }
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// What a person says to use the skill, and that something comes back, in the color of its category.
+struct SkillPicture: View {
+    let entry: GalleryEntry
+    let example: String
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let color = Theme.category(entry.category)
+        VStack(spacing: 0) {
+            if !example.isEmpty {
+                Text(example).words(12.5).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.leading)
+                    .padding(.horizontal, 12).padding(.vertical, 8).background(Rounded(14).fill(Theme.input))
+                    .frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 28)
+            }
+            Spacer(minLength: 8)
+            HStack(alignment: .top, spacing: 10) {
+                GalleryIcon(entry: entry, connectors: nil, size: 32, isStrong: true)
+                VStack(alignment: .leading, spacing: 7) {
+                    ForEach([118.0, 84, 100], id: \.self) { Capsule().fill(color.opacity(0.28)).frame(width: $0, height: 5) }
+                }
+                .padding(.top, 2)
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(color.opacity(0.13).color(palette))
+        .accessibilityHidden(true)
+    }
+}
+
+/// One of the large ones at the top.
+private struct GalleryCard: View {
+    let shell: ShellModel
+    let model: GalleryModel
+    let entry: GalleryEntry
+
+    var body: some View {
+        let place = "start " + entry.id
+        PictureCard(title: entry.title, line: entry.line, lines: 3) {
+            model.open(entry.address, from: place)
+        } picture: {
+            SkillPicture(entry: entry, example: entry.item?.example ?? "")
+        } trailing: {
+            GalleryButton(shell: shell, model: model, entry: entry, row: place)
+        }
         .id(place)
     }
 }
@@ -294,21 +337,24 @@ private struct GalleryAppTile: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 9) {
+            VStack(spacing: 10) {
                 ServiceIcon(
-                    mark: ServiceMark.service(ofItem: app.id).map(ServiceMark.service) ?? .letter(app.title), size: 52,
+                    mark: ServiceMark.service(ofItem: app.id).map(ServiceMark.service) ?? .letter(app.title), size: 44,
                     hasTile: true)
                 VStack(spacing: 1) {
-                    Text(app.title).words(13, .semibold).foregroundStyle(Theme.ink).lineLimit(1)
-                    Text(words).words(11.5).foregroundStyle(Theme.quiet).lineLimit(2).multilineTextAlignment(
+                    Text(app.title).words(13, .medium).foregroundStyle(Theme.ink).lineLimit(1)
+                    Text(words).words(11).foregroundStyle(Theme.quiet).lineLimit(1).multilineTextAlignment(
                         .center)
                 }
             }
-            .padding(.vertical, 14).padding(.horizontal, 6).frame(maxWidth: .infinity)
-            .background(Rounded(14).fill(isHovering ? Theme.hover : .clear))
+            .padding(.vertical, 16).padding(.horizontal, 4).frame(maxWidth: .infinity)
+            .background {
+                Rounded(Theme.cardRadius).fill(Theme.field)
+                if isHovering { Rounded(Theme.cardRadius).fill(Theme.hover) }
+            }
             .contentShape(Rectangle())
         }
-        .buttonStyle(PressStyle(scale: 0.97, radius: 14))
+        .buttonStyle(PressStyle(scale: 0.98, radius: Theme.cardRadius))
         .onHover { isHovering = $0 }
         .accessibilityLabel("\(app.title), \(words)")
     }
@@ -339,11 +385,11 @@ struct GalleryAppPage: View {
                 HStack(spacing: 18) {
                     ServiceIcon(
                         mark: ServiceMark.service(ofItem: app.id).map(ServiceMark.service) ?? .letter(app.title),
-                        size: layout.isNarrow ? 64 : 84, hasTile: true)
+                        size: 64, hasTile: true)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(app.title).words(25, .semibold).foregroundStyle(Theme.ink)
+                        Text(app.title).words(20, .semibold).foregroundStyle(Theme.ink)
                             .accessibilityAddTraits(.isHeader)
-                        Text("Everything for \(app.title) in one place").words(13.5).foregroundStyle(Theme.quiet)
+                        Text("Everything for \(app.title) in one place").words(13).foregroundStyle(Theme.quiet)
                     }
                 }
             }
@@ -393,7 +439,7 @@ struct GalleryAdded: View {
         let all = shelf.of(.added).map { ($0, shell.state(of: $0)) }
         let waiting = all.filter { $0.1.needsPerson }, rest = all.filter { !$0.1.needsPerson }
         VStack(alignment: .leading, spacing: 26) {
-            if all.isEmpty { empty }
+            if all.isEmpty { empty } else { GalleryTitle(title: "Added") }
             part("Needs you", waiting)
             part("Connectors", rest.filter { $0.0.isConnector })
             part("Skills", rest.filter { !$0.0.isConnector })
@@ -413,11 +459,11 @@ struct GalleryAdded: View {
     @ViewBuilder private func part(_ title: String, _ entries: [(GalleryEntry, GalleryEntry.State)]) -> some View {
         if !entries.isEmpty {
             GallerySection(title: title) {
-                VStack(spacing: 2) {
+                VStack(spacing: 0) {
                     ForEach(entries, id: \.0.id) { entry, state in
                         GalleryRow(
                             shell: shell, model: model, entry: entry, line: line(entry, state), isWarning: state.needsPerson,
-                            place: entry.id
+                            place: entry.id, iconSize: 32
                         ) {
                             if let skill = entry.skill, !state.needsPerson {
                                 SwitchButton(title: "\(entry.title) in this profile", isOn: state != .off) {
@@ -429,7 +475,7 @@ struct GalleryAdded: View {
                         }
                     }
                 }
-                .padding(.horizontal, -10)
+                .padding(4).card()
             }
         }
     }

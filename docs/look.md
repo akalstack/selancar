@@ -61,6 +61,12 @@ In Settings and in everything that is filled in, rows that belong together lie o
 
 On a card, what can be clicked or typed in is lighter than the card (`QuietField`). Two or three short choices stand side by side (`ChoiceBar`), more are a menu (`ChoiceMenu`), and on or off is a switch. No control is the one of macOS, so all of them follow a theme.
 
+## Pages with parts
+
+Settings and the Gallery have the list of their parts beside the page (`SideList`, 200 wide), and both stand in the middle together. In a narrow window the list becomes a menu or a row of words above. A page begins with its title in 20 points, and its parts have headings of 15.
+
+Something to look at before it is chosen is a `PictureCard`: the picture 12 round without a line around it, below it the name, a line and one button. In a list of many the button is only a word until the pointer is on it, so a page is not full of buttons. The main action is filled only on the page of one thing.
+
 ## Chat
 
 What the person wrote is a bubble (18 round, 16 by 9 around the words). What AI writes has none: it is text on the sheet, 13 points with 5 between the lines. Headings are 20, 17, 15 and 14. Code, tables, charts and diagrams lie on `field`, 12 round, and have a quiet head at most.

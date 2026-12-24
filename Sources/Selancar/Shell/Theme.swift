@@ -32,7 +32,7 @@ enum Theme {
     /// Behind the icon of a site that would vanish: light for a dark mark, dark for a light one.
     static let iconTile = ThemeColor(.iconTile)
     /// Behind the icon of a service. The makers draw their icons for white or for near black.
-    static let serviceTile = fixed(0xFFFFFF, 0x111827)
+    static let serviceTile = fixed(0xFFFFFF, 0x20242D)
     /// The input lies on the page color and has to stand out from it.
     static let input = ThemeColor(.lifted(.input, 0.02))
     /// Behind the active tab.
