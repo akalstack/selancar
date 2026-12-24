@@ -48,6 +48,8 @@ source_set("bridge") {
     "bridge/permission_prompt.h",
     "bridge/profile_tools.cc",
     "bridge/profile_tools.h",
+    "bridge/share.cc",
+    "bridge/share.h",
     "bridge/side_panel.cc",
     "bridge/side_panel.h",
     "bridge/site_data.cc",

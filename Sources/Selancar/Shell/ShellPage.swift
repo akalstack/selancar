@@ -195,6 +195,9 @@ extension ShellModel {
         let mine = questions.filter { $0.tab == tab }
         questions.removeAll { $0.tab == tab }
         for question in mine { question.answer(nil) }
+        let shares = shareQuestions.filter { $0.tab == tab }
+        shareQuestions.removeAll { $0.tab == tab }
+        for asked in shares { asked.question.answer(.no) }
     }
 
     // MARK: Sleeping

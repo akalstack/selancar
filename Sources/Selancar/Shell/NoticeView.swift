@@ -8,7 +8,9 @@ struct NoticeArea: View {
     private static let height: CGFloat = 44
 
     static func frame(in layout: ShellLayout, shell: ShellModel) -> CGRect {
-        guard shell.notice != nil || shell.agentBar != nil || showsSuggestion(shell) else { return .zero }
+        guard shell.notice != nil || shell.shareText != nil || shell.agentBar != nil || showsSuggestion(shell) else {
+            return .zero
+        }
         let area = area(in: layout), width = min(440, area.width - 32)
         return CGRect(x: area.midX - width / 2, y: bottom(in: layout, shell) - height, width: width, height: height)
     }
@@ -22,7 +24,8 @@ struct NoticeArea: View {
     }
 
     private static func showsSuggestion(_ shell: ShellModel) -> Bool {
-        shell.notice == nil && shell.agentBar == nil && shell.look.tabs == .horizontal && shell.view == .page
+        shell.notice == nil && shell.shareText == nil && shell.agentBar == nil && shell.look.tabs == .horizontal
+            && shell.view == .page
             && shell.store.suggestion != nil
     }
 
@@ -61,6 +64,12 @@ struct NoticeArea: View {
     private var ofTheTab: some View {
         ZStack {
             if shell.notice != nil {
+            } else if let text = shell.shareText {
+                NoticeCard(text: text) {
+                    NoticeButton(title: "Stop", isMain: true) { shell.space.sharing.current?.stop() }
+                }
+                .id(text)
+                .transition(.opacity)
             } else if let agent = shell.agentBar {
                 AIItem(.browsing, "watching", shell.ai) {
                     NoticeCard(text: agent.text) { NoticeButton(title: agent.button, isMain: true, action: agent.run) }

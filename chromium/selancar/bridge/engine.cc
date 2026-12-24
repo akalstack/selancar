@@ -59,6 +59,7 @@
 #include "selancar/bridge/page_tools.h"
 #include "selancar/bridge/passwords.h"
 #include "selancar/bridge/profile_tools.h"
+#include "selancar/bridge/share.h"
 #include "selancar/bridge/side_panel.h"
 #include "selancar/bridge/site_data.h"
 #include "selancar/bridge/site_permissions.h"
@@ -316,6 +317,9 @@ const SelancarEngine kTable = {
         [](SelancarPageID id, SelancarDevice kind, const char* device) {
           WithPage(id, [&](Page& page) { Devices::Change(page.contents(), kind, device); });
         },
+    .share_list = &ListForShare,
+    .share_answer = &AnswerShare,
+    .share_stop = &StopShare,
     .downloads_set_place =
         [](const char* folder, bool asks) {
           WithDownloads([&](Downloads& all) { all.SetPlace(base::FilePath::FromUTF8Unsafe(folder), asks); });

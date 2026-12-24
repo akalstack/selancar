@@ -88,6 +88,7 @@ final class ShellModel {
     let labels = HoverLabels()
     /// Sites that wait for a yes or a no, the first one first.
     var questions: [SiteQuestion] = []
+    var shareQuestions: [SiteShareQuestion] = []
     var playbackOffer: PlaybackOffer?
     /// The other windows and profiles. Nil in tests.
     @ObservationIgnored weak var windows: WindowCenter?
@@ -220,6 +221,7 @@ final class ShellModel {
             media.forget($0)
         }
         store.mediaChanged = { [unowned self] in media.changed($0) }
+        store.askToShare = { [unowned self] in ask($0, $1) }
         store.deviceLost = { [unowned self] in deviceLost($0, $1, now: $2) }
         store.didGiveAway = { [unowned self] in
             media.forget($0)
@@ -303,6 +305,8 @@ final class ShellModel {
         pressure?.cancel()
         for question in questions { question.answer(false) }
         questions = []
+        for asked in shareQuestions { asked.question.answer(.no) }
+        shareQuestions = []
         if !isBehind { profile.leave(self, keepsUnsent: keepsUnsent) }
         if ownsProfile { endingAI = Task { await profile.end() } }
         media.shutDown()

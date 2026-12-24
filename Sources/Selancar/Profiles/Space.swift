@@ -16,6 +16,7 @@ final class Space {
     let look: ProfileLook
     let maker: ThemeMaker
     let sites: SiteSettings
+    let sharing = Sharing()
     let search: SearchSettings
     let quickLinks: QuickLinks
     let skillMemory: SkillMemory

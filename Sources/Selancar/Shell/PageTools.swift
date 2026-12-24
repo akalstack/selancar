@@ -14,6 +14,7 @@ struct PageTools: View {
         let height = max(0, layout.page.height - 24)
         let heights = [
             hasFind ? findHeight : nil, question.map(QuestionCard.height),
+            shell.shareQuestion.map { _ in ShareCard.height },
             shell.playbackOfferInView.map(PlaybackCard.height), asked.map(PasswordCard.height),
             shell.applePairing.map(AppleCodeCard.height),
             shell.extensionQuestion.map { min(ExtensionCard.height($0), height) },
@@ -36,6 +37,9 @@ struct PageTools: View {
                 if let question = shell.question {
                     QuestionCard(shell: shell, question: question).frame(height: QuestionCard.height(question)).id(question.id)
                         .transition(enters)
+                }
+                if let asked = shell.shareQuestion {
+                    ShareCard(shell: shell, asked: asked).frame(height: ShareCard.height).id(asked.id).transition(enters)
                 }
                 if let offer = shell.playbackOfferInView {
                     PlaybackCard(shell: shell, offer: offer).frame(height: PlaybackCard.height(offer)).id(offer.place)

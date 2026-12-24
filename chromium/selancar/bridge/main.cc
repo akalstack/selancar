@@ -15,6 +15,7 @@
 #include "selancar/bridge/page_menu.h"
 #include "selancar/bridge/passwords.h"
 #include "selancar/bridge/permission_prompt.h"
+#include "selancar/bridge/share.h"
 #include "selancar/bridge/suggestion_list.h"
 #include "selancar/hooks.h"
 #include "selancar/permission_hook.h"
@@ -26,7 +27,9 @@ namespace {
 constexpr std::string_view kOn = "fill-on-account-select";
 // Parts that only work with Google's servers and that Selancar has no place for.
 constexpr std::string_view kOff =
-    "AimEnabled,Glic,LensOverlay,MediaRouter,OptimizationHints,OptimizationTargetPrediction,AutofillServerCommunication";
+    "AimEnabled,Glic,LensOverlay,MediaRouter,OptimizationHints,OptimizationTargetPrediction,AutofillServerCommunication,"
+    // The window of macOS for sharing cannot leave out private windows, and knows no tabs.
+    "UseSCContentSharingPicker";
 
 // Chromium only reads the last switch of a name, so what a developer gives has to go into ours.
 std::string TakeSwitch(std::string_view name, std::string_view ours, std::vector<const char*>& arguments) {
@@ -71,7 +74,9 @@ int SelancarMain(int argc, const char** argv, const SelancarClient* client) {
                           .hide_other_passwords = &selancar::Passwords::HideOther,
                           .create_suggestions = &selancar::SuggestionList::Create,
                           .ask_about_extension = &selancar::ExtensionCenter::Ask,
-                          .extension_failed = &selancar::ExtensionCenter::Failed};
+                          .extension_failed = &selancar::ExtensionCenter::Failed,
+                          .create_share_picker = &selancar::CreateSharePicker,
+                          .create_share_mark = &selancar::CreateShareMark};
 
   selancar::create_permission_prompt = &selancar::CreatePermissionPrompt;
 

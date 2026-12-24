@@ -185,6 +185,10 @@ public protocol PageEngineDelegate: AnyObject {
     /// A camera, microphone or speaker it was using is gone, and it goes on with another one.
     /// - Parameter now: Empty for the speaker of the system.
     func page(_ page: any PageEngine, lostDevice gone: String, usesNow now: String)
+    /// The site wants to see a tab, a window or the screen. The question needs one answer.
+    func page(_ page: any PageEngine, asksToSee question: ShareQuestion)
+    /// It does from now on, until `share` is over.
+    func page(_ page: any PageEngine, sees share: PageShare)
 }
 
 extension PageEngineDelegate {
@@ -192,6 +196,8 @@ extension PageEngineDelegate {
     public func page(_ page: any PageEngine, _ event: PasswordEvent) {}
     public func pageMediaDidChange(_ page: any PageEngine) {}
     public func page(_ page: any PageEngine, lostDevice gone: String, usesNow now: String) {}
+    public func page(_ page: any PageEngine, asksToSee question: ShareQuestion) { question.answer(.no) }
+    public func page(_ page: any PageEngine, sees share: PageShare) {}
 }
 
 /// A file on its way.

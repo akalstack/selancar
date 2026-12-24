@@ -262,6 +262,7 @@ final class BrowserStore {
     /// A page is there, for a Quick Link that waits for it.
     @ObservationIgnored var finished: (TabID, PageModel) -> Void = { _, _ in }
     /// Something plays in this tab, stopped, or is something else now.
+    @ObservationIgnored var askToShare: (TabID, ShareQuestion) -> Void = { $1.answer(.no) }
     @ObservationIgnored var mediaChanged: (TabID) -> Void = { _ in }
     @ObservationIgnored var deviceLost: (TabID, _ gone: String, _ now: String) -> Void = { _, _, _ in }
     @ObservationIgnored var keepsBehind: (TabID) -> Bool = { _ in false }
@@ -1118,6 +1119,13 @@ extension BrowserStore: PageEngineDelegate {
     func page(_ page: any PageEngine, lostDevice gone: String, usesNow now: String) {
         if let id = id(of: page) { deviceLost(id, gone, now) }
     }
+
+    func page(_ page: any PageEngine, asksToSee question: ShareQuestion) {
+        guard let id = id(of: page) else { return question.answer(.no) }
+        askToShare(id, question)
+    }
+
+    func page(_ page: any PageEngine, sees share: PageShare) { space.sharing.began(share) }
 
     func pageMediaDidChange(_ page: any PageEngine) {
         guard let id = id(of: page) else { return }

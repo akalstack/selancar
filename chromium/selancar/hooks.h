@@ -13,8 +13,10 @@
 class BrowserWindow;
 class BrowserWindowInterface;
 class ChromeBrowserMainExtraParts;
+class DesktopMediaPicker;
 class ExclusiveAccessContext;
 class GURL;
+class MediaStreamUI;
 class Profile;
 
 namespace autofill {
@@ -26,6 +28,7 @@ class FormFieldData;
 
 namespace content {
 struct ContextMenuParams;
+struct DesktopMediaID;
 class JavaScriptDialogManager;
 class NavigationThrottleRegistry;
 class WebContents;
@@ -104,6 +107,11 @@ struct Hooks {
                               base::OnceCallback<void(bool)> done) = nullptr;
   // Instead of Chromium's infobar.
   void (*extension_failed)(Profile* profile, const std::u16string& message) = nullptr;
+
+  // Instead of Chromium's dialog for sharing the screen, and of the bars it shows meanwhile.
+  std::unique_ptr<DesktopMediaPicker> (*create_share_picker)() = nullptr;
+  std::unique_ptr<MediaStreamUI> (*create_share_mark)(content::WebContents* contents,
+                                                      const content::DesktopMediaID& shared) = nullptr;
 };
 
 Hooks& GetHooks();

@@ -397,7 +397,8 @@ void Page::SendIfChanged() {
       .uses_microphone = indicator->IsCapturingAudio(contents()),
       // What another program or tab gets to see of this page is told by the page that asked for it.
       .shares_screen =
-          indicator->IsCapturingDisplay(contents()) || indicator->IsCapturingWindow(contents()),
+          indicator->IsCapturingDisplay(contents()) || indicator->IsCapturingWindow(contents()) ||
+          indicator->IsCapturingTab(contents()),
       .is_hanging = !wait_.is_null(),
       .wants_protection = wants_protection_,
       .needs_protection = needs_protection_,

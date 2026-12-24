@@ -536,6 +536,9 @@ private final class Session {
         download.delegate?.download(download, didChange: news.news)
     }
 
+    private let sharing = ChromiumSharing()
+    private func page(_ id: SelancarPageID) -> ChromiumPage? { engines.values.lazy.compactMap { $0.page(id) }.first }
+
     private static func page(_ context: UnsafeMutableRawPointer?, _ id: SelancarPageID, _ body: (ChromiumPage) -> Void) {
         for engine in from(context).engines.values where engine.page(id) != nil { return engine.with(id, body) }
     }
@@ -620,6 +623,20 @@ private final class Session {
             let (gone, now) = (String(cString: gone!), String(cString: now!))
             Session.page(context, id) { $0.delegate?.page($0, lostDevice: gone, usesNow: now) }
         }
+        client.share_asks = { context, page, id, about in
+            let session = Session.from(context)
+            guard let bridge = session.bridge else { return }
+            session.sharing.asks(session.page(page), id, String(cString: about!), bridge)
+        }
+        client.share_sources = { Session.from($0).sharing.found($1, $2, String(cString: $3!)) }
+        client.share_picture = { Session.from($0).sharing.picture($1, String(cString: $2!), $3?.pointee.image) }
+        client.share_question_ended = { Session.from($0).sharing.ended(question: $1) }
+        client.share_began = { context, id, page, kind, tab in
+            let session = Session.from(context)
+            guard let bridge = session.bridge else { return }
+            session.sharing.began(id, kind, page: session.page(page), tab: session.page(tab), bridge)
+        }
+        client.share_ended = { Session.from($0).sharing.ended($1) }
         client.page_media_picture = { context, id, isVideo, picture in
             Session.page(context, id) { $0.mediaPicture(picture?.pointee.image, isVideo: isVideo) }
         }

@@ -118,6 +118,13 @@ typedef enum SelancarDevice {
   SELANCAR_DEVICE_SPEAKER = 2,
 } SelancarDevice;
 
+// What a site can be shown.
+typedef enum SelancarShareKind {
+  SELANCAR_SHARE_TAB = 0,
+  SELANCAR_SHARE_WINDOW = 1,
+  SELANCAR_SHARE_SCREEN = 2,
+} SelancarShareKind;
+
 typedef enum SelancarPermission {
   SELANCAR_PERMISSION_ASK = 0,
   SELANCAR_PERMISSION_ALLOW = 1,
@@ -291,6 +298,18 @@ typedef struct SelancarClient {
   void (*page_media_changed)(void* context, SelancarPageID page, const SelancarMediaState* state);
   // A device the page was using is gone, and it goes on with another one. `now` is empty for the speaker of the system.
   void (*page_device_replaced)(void* context, SelancarPageID page, const char* gone, const char* now);
+  // A site wants to see something. Needs one share_answer. `about`: {"site", "kinds": [SelancarShareKind], "sound": the
+  // site can take the sound of a tab, "screenSound": and the one of a window or a screen}.
+  void (*share_asks)(void* context, SelancarPageID page, uint64_t question, const char* about);
+  // After share_list, and when something changed: [{"id", "name", "number": of a window, as macOS counts them}].
+  void (*share_sources)(void* context, uint64_t question, SelancarShareKind kind, const char* sources);
+  // How it looks now. Comes again and again.
+  void (*share_picture)(void* context, uint64_t question, const char* source, const SelancarImage* picture);
+  // Nobody waits for the answer any more.
+  void (*share_question_ended)(void* context, uint64_t question);
+  // The site sees it from now on. `tab` is the page that is shared, or 0.
+  void (*share_began)(void* context, uint64_t share, SelancarPageID page, SelancarShareKind kind, SelancarPageID tab);
+  void (*share_ended)(void* context, uint64_t share);
   // The cover, or NULL when there is none. With is_video it is the video itself, for page_media_watch.
   void (*page_media_picture)(void* context, SelancarPageID page, bool is_video, const SelancarImage* picture);
 
@@ -472,6 +491,12 @@ typedef struct SelancarEngine {
   void (*page_devices)(SelancarPageID page, SelancarTextDone done, void* context);
   // Moves the page to another one while it goes on. Nothing happens when it uses none of this kind.
   void (*page_device_choose)(SelancarPageID page, SelancarDevice kind, const char* id);
+
+  // Begins to list windows or screens for a question. macOS may ask the person for this once.
+  void (*share_list)(uint64_t question, SelancarShareKind kind);
+  // One from share_sources, "tab:" and the id of a page, or NULL for no.
+  void (*share_answer)(uint64_t question, const char* source, bool with_sound);
+  void (*share_stop)(uint64_t share);
 
   // Where files go, for all profiles, and whether to ask for each one.
   void (*downloads_set_place)(const char* folder, bool asks);

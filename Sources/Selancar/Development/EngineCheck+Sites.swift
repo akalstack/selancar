@@ -104,8 +104,19 @@ extension EngineCheck {
         check("the mark goes with the call", await wait { self.page.use == nil })
 
         await tap("share")
-        check("a page can share itself", await eventually { await self.said.hasPrefix("live") }, await said)
+        check("a site has to ask to see something", await wait { self.shell.shareQuestion != nil })
+        guard let asked = shell.shareQuestion else { return }
+        check("and sees nothing before the answer", await said == "…" && shell.shareText == nil)
+        shell.answer(asked, .tab(page.engine, sound: false))
+        check("then it sees the tab", await eventually { await self.said.hasPrefix("live") }, await said)
         check("the tab says that it is seen", await wait { self.page.use == .screen })
+        check("and so does the window, with a way to stop", await wait { self.shell.shareText != nil }, shell.shareText ?? "")
+        store.space.sharing.current?.stop()
+        check("Stop ends it", await wait { self.page.use == nil && self.shell.shareText == nil })
+        await tap("share")
+        _ = await wait { self.shell.shareQuestion != nil }
+        if let asked = shell.shareQuestion { shell.answer(asked, .no) }
+        check("a no is a no", await eventually { await self.said == "NotAllowedError" }, await said)
         await tap("stop")
         _ = await wait { self.page.use == nil }
 
