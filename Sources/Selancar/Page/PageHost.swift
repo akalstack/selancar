@@ -91,15 +91,17 @@ final class PageHostView: SurfaceView {
         _ movement: Movement
     ) {
         let isNew = model?.engine !== page
+        // Behind a full chat or a new tab the old page is still here, but nobody saw it last.
+        let wasSeen = !isHiddenOrHasHiddenAncestor && !isHeld && bounds.intersects(content.frame)
         isLeaving = false
         if pane.tab != tab { pane.tab = tab }
-        show(model)
+        show(model, after: wasSeen)
         isHidden = model == nil || hides
         move(to: frame, with: movement.spring)
 
         if isNew { sizing = PageSizing() }
         // Its edge is ahead of the page for a moment. What shows there looks like the page and not like a gap.
-        fill = isNew ? Theme.surface : page?.ground.map { Color(nsColor: $0) } ?? Theme.surface
+        fill = isNew && wasSeen ? Theme.surface : page?.ground.map { Color(nsColor: $0) } ?? Theme.surface
         switch movement {
         case .preview where !isNew: break
         case .live where !isNew: apply(sizing.follow(rest))
@@ -189,13 +191,14 @@ final class PageHostView: SurfaceView {
         isLeaving = false
         isHidden = true
         pane.tab = nil
-        show(nil)
+        show(nil, after: false)
     }
 
     /// This place is taken, before the page is here.
     func claim(_ tab: TabID?) { pane.tab = tab }
 
-    private func show(_ model: PageModel?) {
+    /// - Parameter wasSeen: What this place showed until now was in view, so it may stay until the new page is drawn.
+    private func show(_ model: PageModel?, after wasSeen: Bool) {
         page?.view.isHidden = model?.failure != nil
         // AI may have used the page behind the window meanwhile.
         guard model?.engine !== page || (page.map { $0.view.superview !== content } ?? false) else { return }
@@ -210,15 +213,15 @@ final class PageHostView: SurfaceView {
             view.isHidden = model?.failure != nil
             content.addSubview(view, positioned: .below, relativeTo: cover)
         }
-        swap(previous?.view)
+        swap(previous?.view, wasSeen: wasSeen)
     }
 
-    private func swap(_ previous: NSView?) {
+    private func swap(_ previous: NSView?, wasSeen: Bool) {
         // After quick switches the page on top is still an older one. Those in between have never been seen.
         let top = leaving ?? previous
         if previous !== top { hide(previous) }
         leaving = nil
-        guard let page, !page.view.isHidden, let top, top !== page.view, top.superview === content, !top.isHidden else {
+        guard wasSeen, let page, !page.view.isHidden, let top, top !== page.view, top.superview === content, !top.isHidden else {
             return hide(top)
         }
         leaving = top

@@ -209,6 +209,55 @@ extension AppTests {
             }
         }
 
+        /// Pages stay in the window behind what covers them. The one that was not in view may not bridge to the next one.
+        @Test(arguments: [0.03, 0.4]) func `a page that was covered is not seen on the way to another tab`(
+            _ delay: Double
+        ) async throws {
+            try #require(shell.space.engine as? PaintedEngine).delay = delay
+            var tabs: [String: TabID] = [:]
+            tabs["reef"] = await page("reef")
+            tabs["bay"] = await page("bay")
+            shell.openSideBySide([await page("mole"), await page("pier")], from: .keyboard)
+            tabs["split"] = store.activeID
+            await window.rest()
+            // Each covers a page of its own.
+            var grounds: [(name: String, color: SIMD4<Float>)] = []
+            for (name, hidden) in [("full", "isle"), ("other full", "shoal")] {
+                tabs[name] = await page(hidden)
+                // The margin of the page, where no word is.
+                let picture = try #require(Film.now(of: window)), place = layout.page
+                let index = Int(place.midY / 8) * picture.columns + Int((place.minX + 16) / 8)
+                grounds.append((hidden, picture.pictures[0].squares[index]))
+                await open(chat(name))
+                shell.perform(.toggleFullChat, from: .keyboard)
+                await window.rest()
+                try #require(layout.view == .chat)
+            }
+            tabs["new"] = store.openNewTab(from: .keyboard)
+            await window.rest()
+
+            for covered in ["full", "other full"] {
+                for to in ["reef", "split", "new", covered == "full" ? "other full" : "full"] {
+                    for quick in [false, true] {
+                        store.select(tabs[covered]!, from: .keyboard)
+                        await window.rest()
+                        let film = try await Film.take(of: window, seconds: 0.3) {
+                            if quick { store.select(tabs["bay"]!, from: .keyboard) }
+                            store.select(tabs[to]!, from: .pointer)
+                        }
+                        for (name, color) in grounds {
+                            let seen = film.pictures.filter { picture in
+                                picture.squares.count { Film.difference($0, color) < 0.02 } > 60
+                            }
+                            #expect(
+                                seen.isEmpty,
+                                "\(name) at \(seen.first?.time ?? 0) from \(covered) to \(to)\(quick ? ", quickly" : "")")
+                        }
+                    }
+                }
+            }
+        }
+
         @Test func `another profile is there at once`() async throws {
             Preferences.useScratch()
             let center = WindowCenter()

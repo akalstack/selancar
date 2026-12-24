@@ -14,6 +14,9 @@ extension NSView {
 
 /// Says when the pointer comes to a view and when it leaves, for views that light up without SwiftUI.
 final class PointerWatch: NSResponder {
+    /// How long the pointer stays before something new appears for it, in seconds. Passing brings nothing.
+    static let rest = 0.3
+
     private weak var view: NSView?
     private let changed: (_ isOver: Bool) -> Void
     private var isOver = false { didSet { if isOver != oldValue { changed(isOver) } } }

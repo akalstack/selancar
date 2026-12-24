@@ -821,6 +821,9 @@ final class MotionBench {
             let isIn = spot.bounds.contains(spot.convert(event.locationInWindow, from: nil))
             isIn ? spot.mouseEntered(with: event) : spot.mouseExited(with: event)
         }
+        if !view.bounds.contains(view.convert(event.locationInWindow, from: nil)) {
+            for area in view.trackingAreas { (area.owner as? PointerWatch)?.mouseExited(with: event) }
+        }
         for part in view.subviews { rest(event, on: part) }
     }
 

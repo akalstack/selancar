@@ -226,9 +226,7 @@ final class DividerView: NSView {
         self.shell = shell
         super.init(frame: .zero)
         addSubview(line)
-        watch = PointerWatch(self) { [unowned self] isOver in
-            if isOver || NSEvent.pressedMouseButtons == 0 { line.fade(to: isOver ? 1 : 0, over: MotionToken.fade) }
-        }
+        watch = PointerWatch(self) { [unowned self] in line.pointer(isOver: $0) }
         setAccessibilityElement(true)
         setAccessibilityEnabled(true)
         setAccessibilityRole(.splitter)
@@ -263,6 +261,7 @@ final class DividerView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        line.press()
         if event.clickCount == 2 { return shell.equalize(divider) }
         grip = position(event) - (divider.isVertical ? frame.midX : frame.midY)
     }
@@ -271,7 +270,7 @@ final class DividerView: NSView {
 
     override func mouseUp(with event: NSEvent) {
         shell.finishResizing()
-        if !bounds.contains(convert(event.locationInWindow, from: nil)) { line.fade(to: 0, over: MotionToken.fade) }
+        line.release(isOver: bounds.contains(convert(event.locationInWindow, from: nil)))
     }
 }
 

@@ -22,6 +22,8 @@ final class HoverLabels {
     private(set) var anchor = CGRect.zero
     private(set) var isBeside = false
     private(set) var isShown = false
+    /// It came from the label of another button, so it stands there without a fade.
+    private(set) var isNext = false
     /// Where it was drawn. Only for tests.
     @ObservationIgnored var drawn = CGRect.zero
 
@@ -38,17 +40,17 @@ final class HoverLabels {
         waiting?.cancel()
         let isWarm = isShown || goneAt.map { ContinuousClock.now - $0 < .seconds(Self.grace) } == true
         self.owner = owner
-        if isWarm { return show(owner, label, isBeside, anchor) }
+        if isWarm { return show(owner, label, isBeside, isNext: true, anchor) }
         waiting = Task { [weak self] in
             try? await Task.sleep(for: .seconds(Self.delay))
             guard !Task.isCancelled else { return }
-            self?.show(owner, label, isBeside, anchor)
+            self?.show(owner, label, isBeside, isNext: false, anchor)
         }
     }
 
-    private func show(_ owner: AnyHashable, _ label: Label, _ isBeside: Bool, _ anchor: () -> CGRect?) {
+    private func show(_ owner: AnyHashable, _ label: Label, _ isBeside: Bool, isNext: Bool, _ anchor: () -> CGRect?) {
         guard self.owner == owner, let anchor = anchor() else { return hide() }
-        (self.label, self.anchor, self.isBeside, isShown) = (label, anchor, isBeside, true)
+        (self.label, self.anchor, self.isBeside, self.isNext, isShown) = (label, anchor, isBeside, isNext, true)
     }
 
     /// The button says something else now, such as Stop instead of Reload.
@@ -100,9 +102,8 @@ struct HoverLabelArea: View {
                 labels.drawn = $0
             }
         }
-        // Only the coming and going fades. To the next button it goes at once.
-        .opacity(labels.isShown ? 1 : 0)
-        .animation(motion.fade, value: labels.isShown)
+        // Only its strength is animated, never its place, size or words. At the next button it is there at once.
+        .animation(labels.isShown && labels.isNext ? nil : motion.fade) { $0.opacity(labels.isShown ? 1 : 0) }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

@@ -88,6 +88,34 @@ final class ResizeHandle: SurfaceView {
 
     required init?(coder: NSCoder) { fatalError("Not used") }
 
+    private var waiting: Task<Void, Never>?
+    private var isPressed = false
+
+    /// It comes when the pointer stays, not when it only passes.
+    func pointer(isOver: Bool) {
+        waiting?.cancel()
+        guard isOver else {
+            // The hand is quicker than the edge it drags.
+            if !isPressed { fade(to: 0, over: MotionToken.fade) }
+            return
+        }
+        waiting = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(PointerWatch.rest))
+            if !Task.isCancelled { self?.fade(to: 1, over: MotionToken.fade) }
+        }
+    }
+
+    func press() {
+        waiting?.cancel()
+        isPressed = true
+        fade(to: 1, over: nil)
+    }
+
+    func release(isOver: Bool) {
+        isPressed = false
+        if !isOver { pointer(isOver: false) }
+    }
+
     /// - Parameter gap: What can be seen between the two parts, and not the area that takes the mouse.
     func center(in gap: CGRect, isVertical: Bool) {
         let long = min(Self.length, (max(gap.width, gap.height) * 0.4 / 2).rounded() * 2)
@@ -112,9 +140,7 @@ final class SurfaceEdge: NSView {
         self.shell = shell
         super.init(frame: .zero)
         addSubview(line)
-        watch = PointerWatch(self) { [unowned self] isOver in
-            if isOver || !isDragging { line.fade(to: isOver ? 1 : 0, over: MotionToken.fade) }
-        }
+        watch = PointerWatch(self) { [unowned self] in line.pointer(isOver: $0) }
         setAccessibilityElement(true)
         setAccessibilityEnabled(true)
         setAccessibilityRole(.splitter)
@@ -149,6 +175,7 @@ final class SurfaceEdge: NSView {
     private var layoutNow: ShellLayout? { (superview as? StageView)?.layout }
 
     override func mouseDown(with event: NSEvent) {
+        line.press()
         guard let layout = layoutNow else { return }
         switch surface {
         case .sidebar:
@@ -171,12 +198,12 @@ final class SurfaceEdge: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        line.release(isOver: bounds.contains(convert(event.locationInWindow, from: nil)))
         guard isDragging else { return }
         isDragging = false
         switch surface {
         case .sidebar: shell.finishSidebar()
         case .panel: shell.finishPanel()
         }
-        if !bounds.contains(convert(event.locationInWindow, from: nil)) { line.fade(to: 0, over: MotionToken.fade) }
     }
 }
