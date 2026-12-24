@@ -40,6 +40,8 @@ In a theme with colors the ground is one gradient over the whole window. The sid
 
 Large areas are calmer than the color a person picks: they have its hue and less of its strength, and only the slider **Color** at its end gives them all of it (`PaletteMaker`). What is small, such as the accent, a symbol and the logo, keeps the full color. A theme with pictures takes its colors from them. The ready themes are chosen by eye, in the light and in the dark, never by formula.
 
+What has no shadow is as far from its ground in every theme as in the standard look, also with the slider at its end: a card, the row below the pointer, the chosen tab and what the person said. `BlendTests` measures the steps. Where a warning could not be read, only the wash that is in its way gets fainter, and over a page the glass of the sidebar gets more solid instead. The app icon takes the colors of the theme themselves, not the calm ones of the large areas, because it is small.
+
 | Role | For |
 | --- | --- |
 | `chrome` | The ground of the window |

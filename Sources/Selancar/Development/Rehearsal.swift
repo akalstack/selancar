@@ -265,6 +265,8 @@ enum Rehearsal {
         case "tabs": if let tabs = TabLayout(rawValue: value) { shell.look.set(tabs) }
         case "look": if let look = Appearance(rawValue: value) { shell.look.set(look) }
         // As if asked for in the settings of the Mac: "display:contrast,color", or "display:" for none.
+        // How much color, from 0 to 1, as the slider has it: "colorAmount:1"
+        case "colorAmount": if let amount = Double(value) { shell.space.look.change { $0.amount = amount } }
         case "theme":
             shell.space.look.change { look in
                 if let theme = ReadyTheme(rawValue: value) { look.colors = .ready(theme) }

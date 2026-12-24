@@ -25,21 +25,15 @@ public struct IconColors: Hashable, Sendable {
         upperTail: Shade(0x33599B), upperHead: Shade(0x122850))
 
     /// In the colors of a theme. Each part is as bright as in the usual icon, so the drops can be seen as well.
-    public init(_ blend: Blend) {
-        self.init(blend.colors)
-    }
-
-    /// The same for a palette, which does not know what it was made from.
-    public init(_ palette: Palette) {
-        self = palette.isColored ? IconColors(palette.gradient(under: nil, Side(isDark: true))) : .selancar
-    }
-
-    private init(_ colors: [Shade]) {
-        let usual = Self.selancar
+    ///
+    /// It takes the colors themselves and not the large areas of the window, which are calmer: an icon is small.
+    /// - Parameter amount: The slider **Color**. Like the accent, it has all of the color from the middle on.
+    public init(_ blend: Blend, amount: Double = PaletteMaker.usualAmount) {
+        let usual = Self.selancar, colors = blend.colors, share = min(max(0.35 + 1.3 * amount, 0.35), 1)
         func like(_ part: Shade, _ color: Shade) -> Shade {
             var seen = SeenColor(color)
-            // A grey theme has a grey icon, and a faint one no loud one.
-            seen.strength = min(seen.strength * 1.6, SeenColor(part).strength * 1.25)
+            // A grey theme has a grey icon, and no color is louder than the blue of the usual one.
+            seen.strength = min(seen.strength * 1.3, SeenColor(part).strength * 1.1) * share
             return seen.shade(luminance: part.luminance)
         }
         let first = colors[0], last = colors[colors.count - 1]
@@ -71,12 +65,12 @@ public enum IconChoice: String, CaseIterable, Identifiable, Sendable, Codable {
     public var id: Self { self }
     public var name: String { self == .theme ? "Match the Theme" : rawValue.capitalized }
 
-    /// - Parameter palette: Of the profile in the front window.
+    /// - Parameter look: Of the profile in the front window.
     /// - Returns: Nil for the icon the app comes with.
-    public func colors(_ palette: Palette) -> IconColors? {
+    public func colors(_ look: Look) -> IconColors? {
         switch self {
         case .selancar: nil
-        case .theme: palette.isColored ? IconColors(palette) : nil
+        case .theme: look.colors.blend.map { IconColors($0, amount: look.amount) }
         case .night: .night
         case .paper: .paper
         case .forest: IconColors(Blend(Shade(0x2F7A45)))

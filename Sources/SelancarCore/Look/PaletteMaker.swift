@@ -126,7 +126,11 @@ public struct PaletteMaker: Sendable {
         let onPanel = palette[.panel][side].luminance, onPage = palette[.surface][side].luminance
         if side.isDark {
             palette[.input][side] = middle(onPage * 1.5 + 0.007)
-            palette[.highlight][side] = middle(onPanel * 1.4 + 0.01)
+            // The chosen tab lies on the panel, and with tabs on top on the frame, which is lighter. A warning can still be
+            // read on it.
+            var onFrame = SeenColor(frame)
+            onFrame.lightness += 0.04
+            palette[.highlight][side] = middle(max(onPanel * 1.4 + 0.01, min(onFrame.shade().luminance, 0.044)))
             palette[.bubble][side] = middle(onPage * 1.8 + 0.01)
         } else {
             palette[.input][side] = Shade.white.opacity(0.8).over(palette[.surface][side])
@@ -172,11 +176,18 @@ public struct PaletteMaker: Sendable {
             var seen = SeenColor(palette[role][side])
             while !reads(role), move(&seen) { palette[role][side] = seen.shade() }
         }
-        // Warnings and groups never move. What lies behind them gives way instead.
-        for _ in 0..<30 where !reads(nil) {
-            for role in [Palette.Role.selected, .hover, .field, .bar] + (side.isDark && !isCalm ? [.barHover] : []) {
-                palette[role][side].alpha *= 0.95
+        // Warnings and groups never move. What lies behind them gives way instead, and only that: a card can be seen as well
+        // when it is the selected tabs that are too strong.
+        for _ in 0..<60 {
+            let missed = palette.needs(side) { $0 == nil }.filter { !$0.isMet }
+            // Over a page the glass of the sidebar gets more solid first. Else every row in the app would pay for that one place.
+            if missed.contains(where: { $0.isOnGlass && $0.wash != nil }), palette[.glassCover][side].alpha < 0.98 {
+                palette[.glassCover][side].alpha += (1 - palette[.glassCover][side].alpha) * 0.2
+                continue
             }
+            let washes = Set(missed.compactMap(\.wash))
+            guard !washes.isEmpty else { return }
+            for role in washes { palette[role][side].alpha *= 0.95 }
         }
     }
 
@@ -190,7 +201,10 @@ extension Palette {
     public struct Need: Sendable {
         /// Nil for a color that no theme changes.
         public let role: Role?
+        /// What lies on the ground there and can become fainter.
+        let wash: Role?
         let what, ground: String
+        var isOnGlass: Bool { ground.hasSuffix("over white") || ground.hasSuffix("over black") }
         public let contrast, least: Double
         public var name: String { "\(what) on \(ground)" }
         public var isMet: Bool { contrast >= least }
@@ -205,7 +219,8 @@ extension Palette {
             func need(_ name: String, _ role: Role?, _ shade: Shade, opacity: Double = 1, _ least: Double) {
                 guard isAsked(role) else { return }
                 let ratio = shade.opacity(opacity).over(ground.shade).contrast(to: ground.shade)
-                needs.append(Need(role: role, what: name, ground: ground.name, contrast: ratio, least: least))
+                needs.append(
+                    Need(role: role, wash: ground.wash, what: name, ground: ground.name, contrast: ratio, least: least))
             }
             let isSelected = ground.name.hasPrefix("selected")
             need("text", .ink, self[.ink][side], side.isStrong ? 7 : 4.5)
@@ -230,7 +245,8 @@ extension Palette {
         let accent = self[.accent][side]
         if isAsked(.accent) {
             let ratio = self[.onAccent][side].contrast(to: accent)
-            needs.append(Need(role: .accent, what: "text", ground: "the main button", contrast: ratio, least: 4.5))
+            needs.append(
+                Need(role: .accent, wash: nil, what: "text", ground: "the main button", contrast: ratio, least: 4.5))
         }
         return needs
     }

@@ -63,6 +63,31 @@ import Testing
         }
     }
 
+    /// What has no shadow of its own: cards, the row below the pointer, the chosen tab, what the person said.
+    @Test func `cards, rows and the chosen tab stand apart in every theme, with little color and with all of it`() {
+        for theme in ReadyTheme.allCases where theme != .selancar {
+            for amount in [0, 0.25, 0.5, 0.75, 1] {
+                let palette = theme.made(amount).palette
+                for side in [Side(isDark: false), Side(isDark: true)] {
+                    func step(_ role: Palette.Role, on ground: Palette.Role) -> Double {
+                        let below = palette[ground][side]
+                        return abs(SeenColor(palette[role][side].over(below)).lightness - SeenColor(below).lightness)
+                    }
+                    func expect(_ role: Palette.Role, on grounds: Palette.Role..., least: Double) {
+                        for ground in grounds {
+                            let step = step(role, on: ground)
+                            #expect(step >= least, "\(theme.name) \(amount), dark \(side.isDark): \(role) on \(ground) \(step)")
+                        }
+                    }
+                    expect(.field, on: .surface, .panel, .input, least: 0.03)
+                    expect(.hover, on: .surface, .panel, least: 0.03)
+                    expect(.highlight, on: .panel, .chrome, least: 0.025)
+                    expect(.bubble, on: .surface, least: 0.04)
+                }
+            }
+        }
+    }
+
     @Test func `the slider goes from a breath to all of it`() {
         let blend = Blend(Shade(0x6B4BC4))
         for isDark in [false, true] {

@@ -98,7 +98,7 @@ extension AppTests {
 
         @Test func `the icon keeps its shape in every color`() throws {
             for choice in IconChoice.allCases {
-                let image = try #require(AppIconDrawing.image(choice.colors(.selancar) ?? .selancar, side: 64))
+                let image = try #require(AppIconDrawing.image(choice.colors(.standard) ?? .selancar, side: 64))
                 #expect(image.width == 64 && image.alphaInfo == .premultipliedLast)
             }
         }

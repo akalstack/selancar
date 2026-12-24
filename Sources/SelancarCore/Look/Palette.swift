@@ -117,29 +117,37 @@ public struct Palette: Hashable, Sendable {
     }
 
     /// What text lies on, by name. Glass is worked out over a white and over a black page.
-    public func grounds(_ side: Side) -> [(name: String, shade: Shade)] {
+    ///
+    /// The wash is what lies there half clear, as a card or below the pointer.
+    public func grounds(_ side: Side) -> [(name: String, shade: Shade, wash: Role?)] {
         func over(_ base: Shade, _ roles: Role...) -> Shade { roles.reduce(base) { self[$1][side].over($0) } }
         let page = over(.black, .surface), panel = over(.black, .panel), frame = over(.black, .chrome)
         let input = over(.black, .input)
         let bright = over(.white, .glassTint, .glassCover), dark = over(.black, .glassTint, .glassCover)
-        let ends = ends(side).flatMap { end in
+        let ends = ends(side).flatMap { end -> [(name: String, shade: Shade, wash: Role?)] in
             let panel = over(end, .panelLayer), page = over(end, .pageLayer)
             return [
-                ("frame at an end", end), ("panel at an end", panel), ("page at an end", page),
-                ("address bar at an end", over(end, .bar)), ("address bar at an end, pointed at", over(end, .barHover)),
-                ("field on a panel at an end", over(panel, .field)), ("row pointed at, at an end", over(panel, .hover)),
-                ("field on a page at an end", over(page, .field)), ("pointed at on a page at an end", over(page, .hover)),
-                ("selected row at an end", over(panel, .selected)),
+                ("frame at an end", end, nil), ("panel at an end", panel, nil), ("page at an end", page, nil),
+                ("address bar at an end", over(end, .bar), .bar),
+                ("address bar at an end, pointed at", over(end, .barHover), .barHover),
+                ("field on a panel at an end", over(panel, .field), .field),
+                ("row pointed at, at an end", over(panel, .hover), .hover),
+                ("field on a page at an end", over(page, .field), .field),
+                ("pointed at on a page at an end", over(page, .hover), .hover),
+                ("selected row at an end", over(panel, .selected), .selected),
             ]
         }
         return ends + [
-            ("page", page), ("panel", panel), ("frame", frame), ("input", input), ("glass over white", bright),
-            ("glass over black", dark), ("open tab", over(bright, .highlight)), ("bubble", over(page, .bubble)),
-            ("address bar", over(frame, .bar)), ("address bar, pointed at", over(frame, .barHover)),
-            ("field on a panel", over(panel, .field)), ("field on a page", over(page, .field)),
-            ("field on the input", over(input, .field)), ("row pointed at", over(input, .hover)),
-            ("tab pointed at over white", over(bright, .hover)), ("tab pointed at over black", over(dark, .hover)),
-            ("selected tab", over(bright, .selected)), ("selected tab over black", over(dark, .selected)),
+            ("page", page, nil), ("panel", panel, nil), ("frame", frame, nil), ("input", input, nil),
+            ("glass over white", bright, nil), ("glass over black", dark, nil),
+            ("open tab", over(bright, .highlight), nil), ("bubble", over(page, .bubble), nil),
+            ("address bar", over(frame, .bar), .bar), ("address bar, pointed at", over(frame, .barHover), .barHover),
+            ("field on a panel", over(panel, .field), .field), ("field on a page", over(page, .field), .field),
+            ("field on the input", over(input, .field), .field), ("row pointed at", over(input, .hover), .hover),
+            ("tab pointed at over white", over(bright, .hover), .hover),
+            ("tab pointed at over black", over(dark, .hover), .hover),
+            ("selected tab over white", over(bright, .selected), .selected),
+            ("selected tab over black", over(dark, .selected), .selected),
         ]
     }
 }

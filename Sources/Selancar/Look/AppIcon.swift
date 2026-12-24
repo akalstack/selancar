@@ -17,7 +17,7 @@ final class AppIcon {
     /// Before the first window: the colors it had last. A profile is read only later.
     func start() {
         choice = Preferences.store.string(forKey: "appIcon").flatMap(IconChoice.init) ?? .selancar
-        show(choice == .theme ? Preferences.load("appIconColors", IconColors?.none) : choice.colors(.selancar))
+        show(choice == .theme ? Preferences.load("appIconColors", IconColors?.none) : choice.colors(.standard))
     }
 
     func choose(_ choice: IconChoice) {
@@ -39,7 +39,7 @@ final class AppIcon {
         turn += 1
         let turn = turn
         withObservationTracking {
-            _ = look.palette
+            _ = look.look
         } onChange: { [weak self, weak look] in
             Task { @MainActor in
                 // While a slider moves, once in a while is enough.
@@ -51,7 +51,7 @@ final class AppIcon {
         }
     }
 
-    private func update() { show(choice.colors(look?.palette ?? .selancar)) }
+    private func update() { show(choice.colors(look?.look ?? .standard)) }
 
     private func show(_ colors: IconColors?) {
         guard colors != shown else { return }
@@ -137,7 +137,7 @@ struct AppIconChoice: View {
                         icon.choose(choice)
                     } label: {
                         VStack(spacing: 4) {
-                            IconPicture(colors: choice.colors(look.palette) ?? .selancar).frame(width: 52, height: 52).padding(2)
+                            IconPicture(colors: choice.colors(look.look) ?? .selancar).frame(width: 52, height: 52).padding(2)
                                 .overlay { if isChosen { Rounded(13).strokeBorder(Theme.accent, lineWidth: 2) } }
                             Text(choice.name).words(11, isChosen ? .semibold : .regular).multilineTextAlignment(.center)
                                 .foregroundStyle(isChosen ? Theme.ink : Theme.quiet)
