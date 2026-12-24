@@ -50,6 +50,8 @@
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image.h"
+#include "ui/gfx/image/image_skia.h"
+#include "ui/gfx/image/image_skia_rep.h"
 #include "url/gurl.h"
 
 namespace selancar {
@@ -405,9 +407,10 @@ void Page::OnFaviconUpdated(favicon::FaviconDriver* driver,
   if (type != NON_TOUCH_16_DIP) {
     return;
   }
+  // The plain bitmap has only 16 pixels. The one for Retina screens has 32, and is smaller again without loss.
+  const SkBitmap sharp = image.AsImageSkia().GetRepresentation(2).GetBitmap();
   const SelancarClient& client = Engine::Get().client();
-  client.page_icon_changed(client.context, id_, icon_url.spec().c_str(),
-                           SharedImage(image.AsBitmap()).get());
+  client.page_icon_changed(client.context, id_, icon_url.spec().c_str(), SharedImage(sharp).get());
 }
 
 }  // namespace selancar

@@ -91,7 +91,11 @@ final class ChromiumPage: PageEngine {
 
     func iconChanged(_ image: CGImage?, url: String?) {
         state.faviconURL = url.flatMap { URL(string: $0) }
-        state.favicon = image.map { NSImage(cgImage: $0, size: NSSize(width: 16, height: 16)) }
+        state.favicon = image.map {
+            // As the site made it, also a wide one.
+            let scale = 16 / CGFloat(max($0.width, $0.height, 1))
+            return NSImage(cgImage: $0, size: NSSize(width: CGFloat($0.width) * scale, height: CGFloat($0.height) * scale))
+        }
         delegate?.pageDidChange(self)
     }
 
