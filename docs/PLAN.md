@@ -950,12 +950,25 @@ Decided again on 2026-12-24, asked for by the owner: one good-looking place like
   - **An update** that adds a part or changes what one may do waits for a yes. Nothing is added by itself.
   - The first ones: GitHub, Notion, Atlassian (Jira and Confluence), Linear, Todoist, Slack, Google (Gmail and Calendar) and Outlook. One without a connector we have read is a package of skills only.
   - A package is only a list in the Gallery's file. It holds nothing that its parts do not have, and one skill can be in several.
-  - **No packages for a kind of work,** such as "Developer". The owner decided against them on 2026-12-24. A package is always one app.
-  - **Later:** own packages to share.
 - **A row:** icon, name, one line, one button. **Add** or **Connect** turns into **Use**. The kinds stand below their part in the list beside the page.
 - **One page for each item,** the same before and after adding it: a large icon, the button, who made it, where it works, who checked it, an example that can be tried, what AI may do by itself and what it asks first, and for a skill **What it tells AI** in full.
 - **Added:** first what needs the person, such as signing in again or an update with its changes, then the theme in use, connectors with their state, and skills with a switch for this profile.
 - In a narrow window a page takes the whole width, with Back. All of it works with the keyboard and VoiceOver.
+
+**Packages for a kind of work**
+Decided on 2026-12-24 by the owner, after Claude's package "Engineering". It replaces the no from earlier that day. One package brings the skills of a job and connects the tools it needs.
+
+- **The first four:** **Engineering** (standup, review a pull request, what waits for me, look into an error, write a ticket, release notes), **Product** (feedback summed up, a short spec, status of a project, compare competitors), **Office** (my morning, mail that waits, prepare a meeting, notes to tasks) and **Study** (explain, quiz, check a claim, notes from pages). Four to six skills each, every one made for work in a browser. Few and good, more later.
+- **Tools have a role, not a fixed name:** Code, Tickets, Chat, Docs, Mail, Calendar, Errors. For Tickets the person chooses Jira or Linear once, and every skill of the package uses it. Changing it later is one click and changes no skill.
+- **On Discover** they are a row of their own, **For your work**: name, one line, and the icons of the tools. In the list beside the page they stand under **Packages**, together with those of single apps.
+- **Its page, from top to bottom:** what it is good for in one sentence and one button, **Set Up**. **What you can do:** the skills, each with an example that can be read in full. **Your tools:** one row for each role with the icons to choose from. What is connected already, pinned or visited often is chosen beforehand. That is looked up on this Mac and never sent. A role can be **None**.
+- **Setting up happens on that same page,** without a window over it and without steps to click through. The rows do it one after the other: "Sign in to GitHub" opens a tab, and after signing in the page comes back by itself, the row shows a check and the next one begins. **Skip** is on every row. Leaving is fine, and it goes on where it was.
+- **It works before anything is connected.** The skills are there after the first click and use the websites. A connector makes them faster and lets them look up more. The page says this in one line, so nobody thinks that all sign-ins are needed.
+- **The end** is not "Done", but three things to try with the person's own tools, such as "What needs me today?". One click starts it.
+- **Later on the same page:** the state of each tool, a switch for each skill, **Update** with what changed, and **Remove**, which keeps what was there before or belongs to another package.
+- **No extra permission,** the same as for the package of an app.
+- **From elsewhere:** a package made for Claude, as a folder, a file or a GitHub address, can be added too. Selancar takes its skills, its commands as skills, and its connectors on the web. Programs, hooks and connectors that run on the Mac are left out, and it says which. It is marked **Not reviewed**, and the person sees all of it before adding.
+- **Later:** own packages to share.
 
 **Icons**
 - Services show their own icon, unchanged and in its own colors, wherever they appear: here, in the **+** and `/` lists, the label in the input, approval cards, steps of a chat and routines. The icons ship with the app, with their sources and a note on trademarks. Nothing is loaded to show them.
