@@ -171,14 +171,18 @@ struct TabStrip: View {
             || cardOwner.map(unit.tabs.contains) == true || isLifted(unit.id)
     }
 
+    /// It always has a background, so being chosen only changes the color of that one.
+    private func hasGround(_ unit: [TabID]) -> Bool { unit.count > 1 || unit.contains { store.tabs[$0]?.isPinned == true } }
+
     private func field(_ unit: TabOutline.Unit, _ frames: TabFrames) -> some View {
         let frame = frames.rows[.unit(unit.id)] ?? .zero
         let spot = spot(of: unit.tabs, frame: frame, unit: frame)
         let hasCard = cardOwner.map(unit.tabs.contains) == true || isLifted(unit.id)
         let isSelected = store.selection.ids.count > 1 && store.selection.ids.contains(unit.id)
         return ZStack {
-            RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous)
-                .fill(unit.tabs.count > 1 || store.tabs[unit.id]?.isPinned == true ? Theme.field : .clear)
+            if hasGround(unit.tabs) {
+                TabGround(isChosen: store.activeID.map(unit.tabs.contains) == true, isSoft: store.highlightGlides)
+            }
             TabCard(isLifted: isLifted(unit.id)).opacity(hasCard ? 1 : 0)
             RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous).fill(isSelected ? Theme.selected : .clear)
         }
@@ -286,7 +290,9 @@ struct TabStrip: View {
 
     @ViewBuilder
     private func highlight(_ outline: TabOutline, _ frames: TabFrames) -> some View {
-        if let id = store.activeID, let row = outline.row(of: id), let frame = frames.rows[row] {
+        // It neither travels to what has a background of its own nor comes from there. It fades where it is.
+        if let id = store.activeID, let row = outline.row(of: id), let frame = frames.rows[row], !hasGround(outline.tabs(of: row))
+        {
             TabHighlight(rect: frame, glides: store.highlightGlides, scale: scale(of: id))
                 .opacity(cardOwner.map(outline.tabs(of: row).contains) == true || isLifted(id) ? 0 : 1)
                 .transition(.opacity)
@@ -553,6 +559,21 @@ private struct TabHighlight: View {
     private func spring(leads: Bool) -> Animation? {
         guard glides, motion.effects != .reduced else { return nil }
         return motion.move(leads || motion.effects == .lighter ? .highlightLead : .highlightTrail)
+    }
+}
+
+/// The background of a pinned tab, or of pages side by side.
+private struct TabGround: View {
+    let isChosen: Bool
+    /// Not by keyboard, where the switch is there at once.
+    let isSoft: Bool
+
+    var body: some View {
+        let isMarked = isChosen && DisplayNeeds.shared.increasesContrast
+        RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous)
+            .fill(isChosen ? Theme.highlight : Theme.field)
+            .strokeBorder(isMarked ? Theme.accent : .clear, lineWidth: 1.5)
+            .animation(isSoft ? .easeOut(duration: 0.12) : nil, value: isChosen)
     }
 }
 

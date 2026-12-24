@@ -209,6 +209,59 @@ extension AppTests {
             }
         }
 
+        /// What has a background of its own changes its color where it is. Only between ordinary tabs something travels.
+        @Test(arguments: TabLayout.allCases) func `a pinned tab keeps its background when it is chosen`(
+            _ layout: TabLayout
+        ) async throws {
+            shell.look.set(layout)
+            var tabs: [TabID] = []
+            for name in ["mole", "pier", "reef", "bay", "cove", "wave"] { tabs.append(await page(name)) }
+            for id in tabs.prefix(2) { store.arrange { $0.setPinned(true, id) } }
+            await window.rest()
+            let frames = TabArea.arrangement(for: shell).frames(store.outline).tabs, list = window.stage.tabs.frame
+            func place(_ id: TabID) throws -> CGRect { try #require(frames[id]).offsetBy(dx: list.minX, dy: list.minY) }
+            let (first, second, near, far) = (tabs[0], tabs[1], tabs[2], tabs[5])
+            for (from, to) in [(far, first), (first, second), (second, far), (near, second), (first, near)] {
+                store.select(from, from: .keyboard)
+                await window.rest()
+                let film = try await Film.take(of: window, seconds: 0.5) { store.select(to, from: .pointer) }
+                // A little around them for the shadow of an ordinary tab.
+                let two = try [from, to].map { try place($0).insetBy(dx: -8, dy: -8) }
+                #expect(film.between(in: list, without: two) == [], "\(layout), between them")
+                for id in [from, to] {
+                    #expect(film.flashes(in: try place(id)) == [], "\(layout), only from one color to the other")
+                }
+                // By keyboard it is there at once, and looks the same.
+                let clicked = try #require(Film.now(of: window))
+                store.select(from, from: .keyboard)
+                await window.rest()
+                let quick = try await Film.take(of: window, seconds: 0.3) { store.select(to, from: .keyboard) }
+                #expect(quick.between(in: list) == [], "\(layout), by keyboard")
+                await window.rest()
+                let typed = try #require(Film.now(of: window))
+                let other = clicked.area(in: list) {
+                    Film.difference(clicked.pictures[0].squares[$0], typed.pictures[0].squares[$0]) > 0.04
+                }
+                #expect(other.count == 0, "\(layout)")
+            }
+
+            // Quickly between all of them: one is chosen in the end, and nothing is left behind.
+            for id in [first, near, second, far, first, second, near, first] {
+                store.select(id, from: .pointer)
+                try await Task.sleep(for: .milliseconds(40))
+            }
+            await window.rest()
+            let quick = try #require(Film.now(of: window))
+            store.select(near, from: .keyboard)
+            store.select(first, from: .keyboard)
+            await window.rest()
+            let calm = try #require(Film.now(of: window))
+            let left = quick.area(in: list) {
+                Film.difference(quick.pictures[0].squares[$0], calm.pictures[0].squares[$0]) > 0.04
+            }
+            #expect(left.count == 0, "\(layout)")
+        }
+
         /// Pages stay in the window behind what covers them. The one that was not in view may not bridge to the next one.
         @Test(arguments: [0.03, 0.4]) func `a page that was covered is not seen on the way to another tab`(
             _ delay: Double
