@@ -1759,4 +1759,4 @@ A change that makes a target worse is fixed or removed before release.
 
 ## 11. Approval
 
-Approving this plan started **Stage 0A**, and **Stage 0B** follows it. A private GitHub repository exists. Making it public still needs a separate approval.
+Approving this plan started **Stage 0A**, and **Stage 0B** follows it. The GitHub repository is public since 2026-12-24, by the owner's decision. Publishing a build or a release still needs a separate approval.

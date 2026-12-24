@@ -5,7 +5,7 @@ Things that could not be finished without the owner, another device or a paid ac
 **Rule since 2026-12-23:** the owner asked for all stages to go on without stopping. A stage no longer waits for the owner's approval. Whatever is blocked is written here, with a sensible choice made for now, and the next part starts.
 
 ## Needs approval first
-- Making the repository public, publishing a release, or spending money
+- Publishing a build or a release, or spending money
 - Anything sent to other people or services in the owner's name
 
 ## Made-up data of tests in the real folder
@@ -147,7 +147,7 @@ Checked on the web on 2026-12-23, without legal advice.
 
 - [ ] **Ask castLabs for the price and the steps of a check for Widevine** (3pl@castlabs.com). Google itself answers that browsers go through such partners. After the check, castLabs' service signs each build. The price is not public: people in forums name about 9,000 to 10,000 dollars, which nobody has confirmed. Helium asked Google in October 2025 and had it in December 2026, Zen is still waiting, so ask early. Nothing is sent, signed or paid without the owner. Sources: [castLabs on custom browsers](https://github.com/castlabs/electron-releases/wiki/EVS#3pl), [Helium's request](https://github.com/imputnet/helium/issues/116)
 - [ ] **Try your own streaming services with protected playback**, such as Netflix. On 2026-12-23 Spotify and Apple TV played in Selancar, after Apple TV had shown an error once whose reason is open. The rest needs your subscription
-- [ ] **Where the list of sites for protected playback is fetched from.** It is a file in this repository, and the app can fetch it only once the repository is public. Until then each version brings its own copy. A small public repository only for the list would work earlier, but shows Selancar's name
+- [x] **Where the list of sites for protected playback is fetched from.** From this repository, which is public since 2026-12-24
 - [ ] **Protected playback on Windows, with Stage 6.** Check on a real PC which protection WebView2 offers to other apps, and whether extensions, passkeys and real clicks work in it. Its official pages do not say this clearly
 - [ ] **Patent licenses before the first public download.** Via LA lists H.264 as free for the first 100,000 copies and 0.20 dollars for each one after that. AAC and HEVC have their own rules, still to be read. Have the lawyer look at it
 - [ ] **A key and terms for Google's list of dangerous sites.** The key belongs to whoever publishes the app. Check whether its free terms fit an app with a paid plan. Development goes on with Google's test pages

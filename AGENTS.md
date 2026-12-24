@@ -56,4 +56,5 @@ Tests do not see that something is ugly. After a change to how something looks o
 - Run a plain `swift test` or `swift build`. They can ask the Keychain, and nothing keeps two window tests apart.
 - Say that something passes that you did not run.
 - Copy code from GPL or AGPL projects.
-- Make the repository or a build public, spend money, or write to others in the owner's name.
+- Publish a build or a release, spend money, or write to others in the owner's name.
+- Commit anything private. The repository is public since 2026-12-24, so every push can be read by everybody at once: no keys, real names, accounts, addresses or pictures of real data.
