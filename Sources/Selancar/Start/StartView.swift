@@ -34,7 +34,11 @@ struct StartView: View {
                         .frame(width: min(input.width, 440))
                     }
                     if !shell.store.tabs.pinned.isEmpty, card.size.height > 480 { Apps(shell: shell) }
-                    if let chats = shell.chats { Suggestions(shell: shell, chats: chats).frame(width: min(input.width, 640)) }
+                    if let chats = shell.chats {
+                        AIItem(.suggestions, "suggestions", shell.ai) {
+                            Suggestions(shell: shell, chats: chats).frame(width: min(input.width, 640))
+                        }
+                    }
                 }
                 .offset(y: input.maxY + 28)
                 // Matches appear here while typing.
@@ -58,11 +62,10 @@ private struct Suggestions: View {
         let made = StartSuggestion.make(
             tabs: shell.store.tabs.tabs, chats: chats.closedChats.map { ($0.id, $0.title) },
             samples: chats.core == nil ? DemoAssistant.suggestions : StartSuggestion.first, areDemo: chats.core == nil)
-        AIItem(.chat, "suggestions", shell.ai) {
-            ChipFlow(spacing: 8) {
-                ForEach(made) { suggestion in
-                    Chip(title: suggestion.title, isSample: suggestion.isSample) { choose(suggestion) }
-                }
+        ChipFlow(spacing: 8) {
+            ForEach(made) { suggestion in
+                Chip(title: suggestion.title, isSample: suggestion.isSample) { choose(suggestion) }
+                    .contextMenu { HideSuggestions(shell: shell) }
             }
         }
     }
@@ -72,6 +75,20 @@ private struct Suggestions: View {
         case .ask(let question, let tabs): shell.ask(question, sharing: tabs)
         case .openChat(let id): shell.openChat(id, from: .pointer)
         }
+    }
+}
+
+/// In the menu of every suggestion, where it can be turned off at once.
+struct HideSuggestions: View {
+    let shell: ShellModel
+    var body: some View { Button("Hide Suggestions") { shell.hideSuggestions() } }
+}
+
+extension ShellModel {
+    /// The same switch as in Settings.
+    func hideSuggestions() {
+        withAnimation(motion.fade) { ai.set(.suggestions, false) }
+        notify(Notice(text: "Suggestions are hidden. Settings > AI brings them back.", kind: "suggestions"))
     }
 }
 
