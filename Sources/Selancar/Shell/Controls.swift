@@ -21,6 +21,38 @@ struct PressStyle: ButtonStyle {
     }
 }
 
+extension EnvironmentValues {
+    /// It lies on a card. What can be clicked or typed in there is lighter than the card, and elsewhere a little darker than
+    /// the sheet.
+    @Entry var isOnCard = false
+}
+
+/// Below something to click or to type in, one step away from what it lies on.
+struct QuietField: View {
+    var radius: CGFloat = Theme.buttonRadius
+    @Environment(\.isOnCard) private var isOnCard
+
+    var body: some View {
+        let shape = Rounded(radius)
+        shape.fill(isOnCard ? Theme.highlight : Theme.field)
+        if DisplayNeeds.shared.increasesContrast { shape.strokeBorder(Theme.hairline) }
+    }
+}
+
+extension View {
+    /// Things that belong together, on one quiet field without lines between them.
+    func card() -> some View { background(Rounded(Theme.cardRadius).fill(Theme.field)).environment(\.isOnCard, true) }
+
+    /// A sheet that a row opens is not on the card of that row, and has rows of its own.
+    func asSheet() -> some View { labeledContentStyle(.automatic).environment(\.isOnCard, false) }
+
+    /// A field to type in, in a row.
+    func quietField(height: CGFloat = 28) -> some View {
+        textFieldStyle(.plain).labelsHidden().words(13).foregroundStyle(Theme.ink)
+            .padding(.horizontal, 10).frame(height: height).background { QuietField() }
+    }
+}
+
 /// The app's own button for words. It is a style, so Return, Escape, Space, "disabled" and VoiceOver work as with any
 /// button of macOS. A window has one main button at most.
 struct WordButtonStyle: ButtonStyle {
@@ -37,14 +69,13 @@ struct WordButtonStyle: ButtonStyle {
         private var ink: ThemeColor { isMain ? Theme.onAccent : configuration.role == .destructive ? Theme.warning : Theme.ink }
 
         var body: some View {
-            let shape = Rounded(7)
-            PressStyle(scale: 0.96, radius: 7).makeBody(configuration: configuration)
+            let shape = Rounded(Theme.buttonRadius)
+            PressStyle(scale: 0.97, radius: Theme.buttonRadius).makeBody(configuration: configuration)
                 .words(12.5, .medium).foregroundStyle(ink).lineLimit(1)
-                .padding(.horizontal, 11).frame(height: 26)
+                .padding(.horizontal, 12).frame(height: 28)
                 .background {
-                    shape.fill(isMain ? Theme.accent : Theme.field)
+                    if isMain { shape.fill(Theme.accent) } else { QuietField() }
                     if !isMain, isHovering, isEnabled { shape.fill(Theme.hover) }
-                    if !isMain, DisplayNeeds.shared.increasesContrast { shape.strokeBorder(Theme.hairline) }
                 }
                 .opacity(isEnabled ? 1 : 0.45)
                 .contentShape(Rectangle())

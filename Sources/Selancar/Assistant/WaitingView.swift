@@ -112,7 +112,7 @@ private struct WaitingRows: View {
         let messages = chat.waiting.messages
         let from = held.flatMap { held in messages.firstIndex { $0.id == held.id } }
         let to = from.map { place($0, by: held?.by ?? 0, count: messages.count) }
-        ScrollView {
+        FadingScroll {
             VStack(spacing: 0) {
                 ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
                     let isHeld = held?.id == message.id

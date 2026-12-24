@@ -90,8 +90,8 @@ private struct ExtensionRowView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(item.name).accessibilityValue(isOpen ? "Open" : "Closed")
-                Toggle("\(item.name) is on", isOn: Binding(get: { item.isOn }, set: { all.set(item.id, isOn: $0) }))
-                    .toggleStyle(.switch).labelsHidden().disabled(!item.canChange)
+                SwitchButton(title: "\(item.name) is on", isOn: item.isOn) { all.set(item.id, isOn: $0) }
+                    .disabled(!item.canChange).opacity(item.canChange ? 1 : 0.5)
             }
             if isOpen { details.padding(.top, 12).padding(.leading, 38) }
         }

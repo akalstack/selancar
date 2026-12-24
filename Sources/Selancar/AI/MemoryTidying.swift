@@ -103,10 +103,10 @@ struct MemoryTidyRows: View {
                 Button("Review…") { isOpen = true }
             } label: {
                 Text(title)
-                Text(memory.tidied.summary).words(10).foregroundStyle(Theme.quiet)
+                Text(memory.tidied.summary).words(12).foregroundStyle(Theme.quiet)
             }
             .setting("Tidied memory review undo")
-            .sheet(isPresented: $isOpen) { TidyReview(memory: memory) { isOpen = false }.labeledContentStyle(.automatic) }
+            .sheet(isPresented: $isOpen) { TidyReview(memory: memory) { isOpen = false }.asSheet() }
         }
     }
 

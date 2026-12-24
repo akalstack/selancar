@@ -108,10 +108,10 @@ struct RequestCard: View {
             showsAll.toggle()
         } label: {
             HStack(spacing: 9) {
-                Image(systemName: "checkmark.shield").font(.system(size: 13)).foregroundStyle(Theme.accent).frame(width: 16)
+                Image(systemName: "checkmark.shield.fill").font(.system(size: 13)).foregroundStyle(Theme.accent).frame(width: 16)
                 Text(answer).words(13, .medium).foregroundStyle(Theme.ink).lineLimit(1).layoutPriority(1)
                 Text(request.text).words(13).foregroundStyle(Theme.quiet).lineLimit(1)
-                Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.quiet)
+                Sign("chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.quiet)
                     .rotationEffect(.degrees(showsAll ? 90 : 0))
             }
             .frame(height: 24).contentShape(Rectangle())

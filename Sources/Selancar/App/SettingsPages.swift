@@ -129,11 +129,8 @@ struct SleepSettings: View {
                 LabeledContent {
                     Button("Add") { add() }.disabled(site.isEmpty)
                 } label: {
-                    PromptField("Site", text: $site, prompt: "mail.example.com").labelsHidden().accessibilityLabel(
-                        "Site"
-                    )
-                    .onSubmit(add)
-                    .foregroundStyle(isWrong ? Theme.warning : Theme.ink)
+                    PromptField("Site", text: $site, prompt: "mail.example.com").accessibilityLabel("Site").onSubmit(add)
+                        .foregroundStyle(isWrong ? Theme.warning : Theme.ink).quietField()
                 }
             }
             .settings(.sleep)
@@ -160,14 +157,11 @@ struct PrivacySettings: View {
         Section {
             SettingPicker("Time", selection: $range) { ForEach(HistoryRange.allCases) { Text($0.title).tag($0) } }
             ForEach(Space.Clearing.allCases) { kind in
-                Toggle(
-                    kind.rawValue,
-                    isOn: Binding(
-                        get: { kinds.contains(kind) }, set: { if $0 { kinds.insert(kind) } else { kinds.remove(kind) } })
-                )
-                .toggleStyle(.checkbox).setting(kind.rawValue)
+                SwitchRow(title: kind.rawValue, detail: "", isOn: kinds.contains(kind)) {
+                    if $0 { kinds.insert(kind) } else { kinds.remove(kind) }
+                }
             }
-            SettingRow(isDone ? "Cleared" : isBusy ? "Clearing…" : "") {
+            SettingRow(isDone ? "Cleared" : isBusy ? "Clearing…" : "Bookmarks and downloaded files stay") {
                 Button("Clear…") { isAsking = true }.disabled(kinds.isEmpty || isBusy)
             }
             .confirmationDialog("Clear \(range.title.lowercased())?", isPresented: $isAsking) {
@@ -180,8 +174,6 @@ struct PrivacySettings: View {
                 space.isPrivate
                     ? "Clear browsing data of this private window"
                     : center.hasSeveralProfiles ? "Clear browsing data of \(space.profile.displayName)" : "Clear browsing data")
-        } footer: {
-            Text("Bookmarks and downloaded files stay.").modifier(SettingsFooter())
         }
         .settings(.privacy)
         .onChange(of: range) { isDone = false }
@@ -228,7 +220,7 @@ private struct SitePermissionRows: View {
             }
             ForEach(rows) { row in
                 LabeledContent {
-                    Picker(
+                    ChoiceMenu(
                         "\(row.name) \(row.kind.title)",
                         selection: Binding(
                             get: { Bool?.some(row.isAllowed) },
@@ -239,7 +231,6 @@ private struct SitePermissionRows: View {
                         Divider()
                         Text("Ask again").tag(Bool?.none)
                     }
-                    .labelsHidden().fixedSize()
                 } label: {
                     Label {
                         Text(row.name) + Text("  \(row.kind.title)").foregroundStyle(Theme.quiet)
@@ -306,7 +297,7 @@ struct ProfileSettings: View {
                     }
                 }
             }
-            SettingRow("") {
+            SettingRow("Keep something apart") {
                 Button("Add Profile") { center.addProfile(center.hasSeveralProfiles ? "" : "Work") }
             }
         } footer: {
@@ -345,7 +336,7 @@ private struct ProfileName: View {
 
     var body: some View {
         TextField("Name", text: $text)
-            .labelsHidden().multilineTextAlignment(.leading).accessibilityLabel("Name of the profile")
+            .multilineTextAlignment(.leading).accessibilityLabel("Name of the profile").quietField()
             .onChange(of: name, initial: true) { _, name in if text != name { text = name } }
             .task(id: text) {
                 try? await Task.sleep(for: .milliseconds(300))

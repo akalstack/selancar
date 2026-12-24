@@ -203,10 +203,10 @@ private struct ModelRow: View {
                         .foregroundStyle(Theme.symbol)
                 }
                 .padding(.horizontal, 10).frame(height: 28)
-                .background(
-                    Rounded(8)
-                        .fill(isHovering || isOpen ? Theme.hover : Theme.field)
-                )
+                .background {
+                    QuietField()
+                    if isHovering || isOpen { Rounded(Theme.buttonRadius).fill(Theme.hover) }
+                }
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle(scale: 0.98))
@@ -217,7 +217,7 @@ private struct ModelRow: View {
         } label: {
             Text(title)
             let line = problem ?? [detail, effort].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-            if !line.isEmpty { Text(line).words(10).foregroundStyle(problem == nil ? Theme.quiet : Theme.warning) }
+            if !line.isEmpty { Text(line).words(12).foregroundStyle(problem == nil ? Theme.quiet : Theme.warning) }
         }
         .setting("\(title) \(detail) model AI Claude Codex OpenCode Grok Build Antigravity Muse effort default")
     }

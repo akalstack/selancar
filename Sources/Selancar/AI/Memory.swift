@@ -97,7 +97,7 @@ struct MemorySettings: View {
                     Button("Show…") { isOpen = true }
                 } label: {
                     Text(memory.all.isEmpty ? "Nothing yet" : memory.all.count == 1 ? "1 memory" : "\(memory.all.count) memories")
-                    Text("AI adds one when you ask it to").words(10).foregroundStyle(Theme.quiet)
+                    Text("AI adds one when you ask it to").words(12).foregroundStyle(Theme.quiet)
                 }
                 if !shell.space.isPrivate, let center = shell.center { MemoryTidyRows(center: center, memory: memory) }
             } header: {
@@ -110,7 +110,7 @@ struct MemorySettings: View {
                 .modifier(SettingsFooter())
             }
             .task { await memory.look() }
-            .sheet(isPresented: $isOpen) { MemoryPage(memory: memory) { isOpen = false }.labeledContentStyle(.automatic) }
+            .sheet(isPresented: $isOpen) { MemoryPage(memory: memory) { isOpen = false }.asSheet() }
         }
         // A private window never gets them.
         if !shell.space.isPrivate { notes }
@@ -125,25 +125,18 @@ struct MemorySettings: View {
                     Button("Disconnect") { Task { await memory.setNotes(nil) } }
                 } label: {
                     Text((notes.path as NSString).lastPathComponent).lineLimit(1).truncationMode(.middle)
-                    Text((notes.path as NSString).abbreviatingWithTildeInPath).words(10).foregroundStyle(Theme.quiet)
+                    Text((notes.path as NSString).abbreviatingWithTildeInPath).words(12).foregroundStyle(Theme.quiet)
                         .lineLimit(2).truncationMode(.middle)
                 }
-                Toggle(
-                    isOn: Binding {
-                        notes.maySave
-                    } set: { isOn in
-                        Task { await memory.setNotes(NotesFolder(path: notes.path, maySave: isOn)) }
-                    }
-                ) {
-                    Text("Let AI save notes")
-                    Text("It shows you each one before").words(10).foregroundStyle(Theme.quiet)
+                SwitchRow(title: "Let AI save notes", detail: "It shows you each one before", isOn: notes.maySave) { isOn in
+                    Task { await memory.setNotes(NotesFolder(path: notes.path, maySave: isOn)) }
                 }
             } else {
                 LabeledContent {
                     Button("Choose…") { Task { await memory.chooseNotes() } }
                 } label: {
                     Text("Folder with your notes")
-                    Text("Markdown and text files").words(10).foregroundStyle(Theme.quiet)
+                    Text("Markdown and text files").words(12).foregroundStyle(Theme.quiet)
                 }
             }
             if let problem = memory.problem, !isOpen { Text(problem).words(12).foregroundStyle(Theme.warning) }
@@ -174,11 +167,7 @@ struct MemoryPage: View {
                 .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 10).accessibilityAddTraits(.isHeader)
             HStack(spacing: 8) {
                 PromptField("New memory", text: $new, prompt: "I am vegetarian", inset: 10)
-                    .textFieldStyle(.plain).words(13).padding(.horizontal, 10).frame(height: 30)
-                    .background(
-                        Rounded(8).fill(Theme.input).strokeBorder(Theme.hairline)
-                    )
-                    .onSubmit(add)
+                    .quietField(height: 30).onSubmit(add)
                 Button("Add", action: add).disabled(new.trimmed.isEmpty)
             }
             .padding(.horizontal, 20).padding(.bottom, 8)

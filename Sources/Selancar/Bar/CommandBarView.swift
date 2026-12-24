@@ -369,7 +369,7 @@ struct KeyCaps: View {
                 ForEach(Array(Self.caps(keys).enumerated()), id: \.offset) { _, key in
                     Text(key).words(11, .medium).foregroundStyle(Theme.quiet)
                         .padding(.horizontal, 4).frame(minWidth: 20).frame(height: 20)
-                        .background(Rounded(5).fill(Theme.field))
+                        .background { QuietField(radius: 5) }
                 }
             }
             .accessibilityElement(children: .ignore).accessibilityLabel(keys)

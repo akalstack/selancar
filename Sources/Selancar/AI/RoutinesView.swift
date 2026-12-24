@@ -370,7 +370,7 @@ struct RoutineSettings: View {
                     routines.all.isEmpty
                         ? "No routine yet" : routines.all.count == 1 ? "1 routine" : "\(routines.all.count) routines")
                 if !routines.all.isEmpty {
-                    Text(on == 1 ? "1 is on" : "\(on) are on").words(10).foregroundStyle(Theme.quiet)
+                    Text(on == 1 ? "1 is on" : "\(on) are on").words(12).foregroundStyle(Theme.quiet)
                 }
             }
             if let background = routines.background { rows(background) }

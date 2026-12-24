@@ -95,10 +95,10 @@ extension AppTests {
 
         @Test func `the search finds a setting by its name and by other words, below the name of its page`() async {
             let found = await words(.general, searching: "movement")
-            #expect(found.has("PopUpButton", "Movement"), "\(found.description)")
+            #expect(found.has("MenuButton", "Movement, Automatic"), "\(found.description)")
             #expect(!found.description.contains("Save to"), "\(found.description)")
             let other = await words(.general, searching: "ram unload")
-            #expect(other.has("PopUpButton", "Memory saving"), "\(other.description)")
+            #expect(other.has("MenuButton", "Memory saving, Balanced"), "\(other.description)")
             let none = await words(.general, searching: "zeppelin")
             #expect(none.description.contains("Nothing found"), "\(none.description)")
         }

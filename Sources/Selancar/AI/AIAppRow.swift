@@ -103,11 +103,11 @@ struct AIAppRow: View {
             ProviderIcon(provider: provider, size: 16).frame(width: 20)
             VStack(alignment: .leading, spacing: 2) {
                 Text(provider.title).foregroundStyle(Theme.ink)
-                Text(line).words(10).foregroundStyle(source?.isUsedUp == true ? Theme.warning : Theme.quiet)
+                Text(line).words(12).foregroundStyle(source?.isUsedUp == true ? Theme.warning : Theme.quiet)
                     .monospacedDigit().lineLimit(isOpen ? nil : 2).fixedSize(horizontal: false, vertical: true)
                 // In Setup it stands there from the beginning, so that no row grows when an answer comes.
                 if isShort || source?.isReady == true && way == .signIn, let note = provider.planNote {
-                    Text(note).words(10).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+                    Text(note).words(12).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 0)
@@ -134,18 +134,14 @@ struct AIAppRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 PromptField("Code from Google's page", text: $code, prompt: "Paste the code from the page", inset: 10)
-                    .textFieldStyle(.plain).padding(.horizontal, 10).frame(height: 28)
-                    .background(
-                        Rounded(8).fill(Theme.input).strokeBorder(Theme.hairline)
-                    )
-                    .onSubmit(giveCode).disabled(gaveCode)
+                    .quietField().onSubmit(giveCode).disabled(gaveCode)
                 if gaveCode {
                     ProgressView().controlSize(.small).accessibilityLabel("Signing in")
                 } else {
                     Button("Done", action: giveCode).disabled(code.trimmed.isEmpty)
                 }
             }
-            if let codeProblem { Text(codeProblem).words(10).foregroundStyle(Theme.warning) }
+            if let codeProblem { Text(codeProblem).words(12).foregroundStyle(Theme.warning) }
         }
         .onDisappear { (code, codeProblem, gaveCode) = ("", nil, false) }
     }
@@ -172,17 +168,17 @@ struct AIAppRow: View {
                 }
                 if isEntering { field.padding(.leading, 25) } else if keyEnd != nil { keyButtons.padding(.leading, 25) }
                 if let problem {
-                    Text(problem).words(10).foregroundStyle(Theme.warning).fixedSize(horizontal: false, vertical: true)
+                    Text(problem).words(12).foregroundStyle(Theme.warning).fixedSize(horizontal: false, vertical: true)
                         .padding(.leading, 25)
                 }
             } else {
-                Text("Your sign-ins and keys are in \(provider.title) itself.").words(10).foregroundStyle(Theme.quiet)
+                Text("Your sign-ins and keys are in \(provider.title) itself.").words(12).foregroundStyle(Theme.quiet)
             }
             ForEach(others) { login in
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(login.name)
-                        Text(AIList.line(of: login, keyEnd: nil, isLooking: center.looking.contains(login.id))).words(10)
+                        Text(AIList.line(of: login, keyEnd: nil, isLooking: center.looking.contains(login.id))).words(12)
                             .foregroundStyle(Theme.quiet)
                     }
                     Spacer()
@@ -197,7 +193,7 @@ struct AIAppRow: View {
                 }
                 if provider.hasLoginFolders { Button("Add Another Login…", action: addLogin) }
                 Spacer()
-                if let version = source?.version { Text("Version \(version)").words(10).foregroundStyle(Theme.quiet) }
+                if let version = source?.version { Text("Version \(version)").words(12).foregroundStyle(Theme.quiet) }
             }
         }
     }
@@ -227,9 +223,7 @@ struct AIAppRow: View {
     private var field: some View {
         HStack(spacing: 8) {
             PromptField("API key for \(provider.title)", text: $key, prompt: "Paste your key", isSecret: true, inset: 10)
-                .textFieldStyle(.plain).padding(.horizontal, 10).frame(height: 28)
-                .background(Rounded(8).fill(Theme.input).strokeBorder(Theme.hairline))
-                .focused($isInField).onSubmit(tryKey).onExitCommand(perform: leaveField).disabled(isTrying)
+                .quietField().focused($isInField).onSubmit(tryKey).onExitCommand(perform: leaveField).disabled(isTrying)
             if isTrying {
                 ProgressView().controlSize(.small).accessibilityLabel("Trying the key")
             } else {
@@ -297,7 +291,7 @@ private struct WayRow: View {
                 .frame(width: 15, height: 15).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).foregroundStyle(Theme.ink)
-                Text(detail).words(10).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+                Text(detail).words(12).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }

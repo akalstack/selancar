@@ -491,6 +491,7 @@ struct ChatActions: View {
         ZStack(alignment: .trailing) {
             if shell.view == .chat {
                 HStack(spacing: Corner.gap) {
+                    if chats.core == nil { DemoTag().padding(.trailing, Corner.gap) }
                     if let tab = shell.watchable {
                         ChoiceButton(title: "Watch", isMain: false) { shell.showPage(ofTask: tab, from: .pointer) }
                             .help("Go where AI is now").transition(.opacity)
@@ -500,7 +501,7 @@ struct ChatActions: View {
                         }
                         .transition(.opacity)
                     }
-                    ChatMark(shell: shell, chats: chats)
+                    if chats.core != nil { ChatMark(shell: shell, chats: chats) }
                 }
                 .padding(.trailing, Corner.pageGap)
                 .animation(motion.fade, value: shell.pictured)

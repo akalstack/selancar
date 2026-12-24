@@ -45,20 +45,31 @@ struct SettingRow<Content: View>: View {
     }
 }
 
-/// One of several, as a menu at the right edge.
+/// One of several, at the right edge: as a menu, or side by side when there are two or three with short names.
 struct SettingPicker<Value: Hashable, Choices: View>: View {
     let title: String
     let selection: Binding<Value>
+    let isSideBySide: Bool
     let choices: Choices
 
-    init(_ title: String, selection: Binding<Value>, @ViewBuilder choices: () -> Choices) {
+    init(
+        _ title: String, selection: Binding<Value>, isSideBySide: Bool = false, @ViewBuilder choices: () -> Choices
+    ) {
         self.title = title
         self.selection = selection
+        self.isSideBySide = isSideBySide
         self.choices = choices()
     }
 
     var body: some View {
-        LabeledContent(title) { Picker(title, selection: selection) { choices }.labelsHidden().fixedSize() }.setting(title)
+        LabeledContent(title) {
+            if isSideBySide {
+                ChoiceBar(title, selection: selection) { choices }
+            } else {
+                ChoiceMenu(title, selection: selection) { choices }
+            }
+        }
+        .setting(title)
     }
 }
 
@@ -106,7 +117,7 @@ struct FoundSettings: PreferenceKey {
     static func reduce(value: inout Int, nextValue: () -> Int) { value += nextValue() }
 }
 
-/// Rows on the page itself, with a fine line between them and no box around them.
+/// What belongs together lies on one card, without lines between the rows.
 @available(macOS 15, *)
 private struct CalmFormStyle: FormStyle {
     let page: SettingsPage
@@ -116,31 +127,33 @@ private struct CalmFormStyle: FormStyle {
         Group(sections: configuration.content) { sections in
             let found = sections.map { section in (section: section, rows: rows(of: section)) }.filter { !$0.rows.isEmpty }
             VStack(alignment: .leading, spacing: 0) {
-                if query != nil, !found.isEmpty { heading { Text(page.title) } }
-                ForEach(found, id: \.section.id) { part in
-                    let section = part.section, first = part.rows.first?.id
+                if query != nil, !found.isEmpty {
+                    // What a search finds on a page is one card.
+                    heading { Text(page.title) }
+                    VStack(spacing: 0) { ForEach(found, id: \.section.id) { rows($0.rows) } }.padding(.vertical, 4).card()
+                }
+                ForEach(query == nil ? found : [], id: \.section.id) { part in
+                    let section = part.section
                     if let place = section.containerValues.settingsPlace { Color.clear.frame(height: 0).id(place) }
-                    if query == nil {
-                        if section.header.isEmpty {
-                            // The title of the page has room below it already.
-                            Color.clear.frame(height: section.id == found.first?.section.id ? 6 : 26)
-                        } else {
-                            heading { section.header }
-                        }
-                    }
-                    ForEach(part.rows) { row in
-                        row.frame(maxWidth: .infinity, minHeight: 46, alignment: .leading).padding(.vertical, 1)
-                            .overlay(alignment: .top) {
-                                if row.id != first { Rectangle().fill(Theme.hairline).frame(height: 1) }
-                            }
-                    }
-                    if query == nil { section.footer.padding(.top, 6) }
+                    if section.header.isEmpty { Color.clear.frame(height: 16) } else { heading { section.header } }
+                    VStack(spacing: 0) { rows(part.rows) }.padding(.vertical, 4).card()
+                    section.footer.padding(.top, 8).padding(.horizontal, Self.inset)
                 }
             }
             .preference(key: FoundSettings.self, value: found.map(\.rows.count).reduce(0, +))
         }
         .labeledContentStyle(CalmRowStyle())
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The words of headings, rows and notes all begin here.
+    private static var inset: CGFloat { 14 }
+
+    private func rows(_ all: [Subview]) -> some View {
+        ForEach(all) { row in
+            row.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6).frame(minHeight: 40)
+                .padding(.horizontal, Self.inset)
+        }
     }
 
     private func rows(of section: SectionConfiguration) -> [Subview] {
@@ -150,8 +163,8 @@ private struct CalmFormStyle: FormStyle {
     }
 
     private func heading(@ViewBuilder _ title: () -> some View) -> some View {
-        title().words(14, .semibold).foregroundStyle(Theme.ink)
-            .padding(.top, 26).padding(.bottom, 4).accessibilityAddTraits(.isHeader)
+        title().words(13, .semibold).foregroundStyle(Theme.ink)
+            .padding(.horizontal, Self.inset).padding(.top, 24).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
     }
 }
 

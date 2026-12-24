@@ -527,7 +527,7 @@ struct GallerySettings: View {
                 Text(
                     "\(skills == 1 ? "1 skill" : "\(skills) skills"), \(connectors == 1 ? "1 connector" : "\(connectors) connectors")"
                 )
-                .words(10).foregroundStyle(Theme.quiet)
+                .words(12).foregroundStyle(Theme.quiet)
             }
         } header: {
             Text("Gallery")

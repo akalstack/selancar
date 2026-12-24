@@ -269,9 +269,8 @@ struct PlaybackSettings: View {
             LabeledContent {
                 Button("Add Site") { add() }.disabled(site.isEmpty)
             } label: {
-                PromptField("Site", text: $site, prompt: "play.example.com").labelsHidden().accessibilityLabel("Site")
-                    .onSubmit(add)
-                    .foregroundStyle(isWrong ? Theme.warning : Theme.ink)
+                PromptField("Site", text: $site, prompt: "play.example.com").accessibilityLabel("Site").onSubmit(add)
+                    .foregroundStyle(isWrong ? Theme.warning : Theme.ink).quietField()
             }
             SwitchRow(title: "Keep the list up to date", detail: "Fetched from GitHub at most once a day", isOn: isUpdated) {
                 isUpdated = $0

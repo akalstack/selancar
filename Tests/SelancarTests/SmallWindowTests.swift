@@ -132,6 +132,8 @@ extension AppTests {
             let own: Set = [
                 "FadingScroll.swift", "TaskList.swift", "TranscriptView.swift", "TableRowView.swift", "Toolbar.swift",
                 "InputBarView.swift",
+                // Sideways, as a table.
+                "ChartBox.swift",
             ]
             let sources = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Sources/Selancar")
                 .standardized

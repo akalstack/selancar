@@ -113,7 +113,9 @@ struct SearchEngineSettings: View {
                 }
                 .setting(engine.name)
             }
-            SettingRow("") { Button("Add Search Engine…") { edited = Edited() } }
+            SettingRow("Any other site with a search") {
+                Button("Add…") { edited = Edited() }.accessibilityLabel("Add a search engine")
+            }
         } header: {
             Text("Search")
         } footer: {
@@ -124,7 +126,7 @@ struct SearchEngineSettings: View {
         }
         .settings(.search)
         .disabled(shell.space.isPrivate)
-        .sheet(item: $edited) { SearchEngineForm(engine: $0.engine, search: search) }
+        .sheet(item: $edited) { SearchEngineForm(engine: $0.engine, search: search).environment(\.isOnCard, false) }
     }
 }
 

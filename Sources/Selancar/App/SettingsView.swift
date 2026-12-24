@@ -56,6 +56,16 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     }
 }
 
+extension SettingsPlace {
+    /// Nothing of its page is above it.
+    fileprivate var isFirst: Bool {
+        switch self {
+        case .search, .appearance, .tabs, .privacy, .passwords, .extensions, .ai, .profiles, .shortcuts: true
+        default: false
+        }
+    }
+}
+
 struct SettingsView: View {
     let shell: ShellModel
     let center: WindowCenter
@@ -64,7 +74,9 @@ struct SettingsView: View {
 
     /// Narrower than this, the list of pages becomes a menu.
     static let roomForList: CGFloat = 620
-    static let column: CGFloat = 760
+    static let column: CGFloat = 660
+    static let list: CGFloat = 200
+    private static let gap: CGFloat = 28
 
     var body: some View {
         let _ = WorkCount.built("SettingsView")
@@ -73,14 +85,16 @@ struct SettingsView: View {
             let isNarrow = area.size.width < Self.roomForList
             // One layout that changes, so nothing typed is lost while the window gets narrower.
             let layout = isNarrow ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
+            // Both stand in the middle together, so in a large window they stay beside each other.
+            let lead = max(0, (area.size.width - Self.list - Self.gap * 2 - Self.column) / 2)
             layout {
-                SettingsList(model: model, isNarrow: isNarrow)
+                SettingsList(model: model, isNarrow: isNarrow).padding(.leading, isNarrow ? 0 : lead)
                 ScrollViewReader { scroll in
-                    ScrollView(.vertical) {
+                    FadingScroll {
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(query.isEmpty ? model.page.title : "Search").words(26, .semibold)
+                            Text(query.isEmpty ? model.page.title : "Search").words(20, .semibold)
                                 .foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
-                                .padding(.top, isNarrow ? 12 : 24)
+                                .padding(.leading, 14).padding(.top, isNarrow ? 16 : 22)
                             if query.isEmpty {
                                 SettingsForm(page: model.page, query: nil) { content(of: model.page) }.id(model.page)
                             } else {
@@ -89,14 +103,14 @@ struct SettingsView: View {
                                 }
                                 if found == 0 {
                                     Text("Nothing found for “\(query)”. Try another word.").words(13)
-                                        .foregroundStyle(Theme.quiet).padding(.top, 18)
+                                        .foregroundStyle(Theme.quiet).padding(.leading, 14).padding(.top, 18)
                                 }
                             }
                         }
                         .onPreferenceChange(FoundSettings.self) { count in MainActor.assumeIsolated { found = count } }
                         .frame(maxWidth: Self.column, alignment: .leading)
-                        .padding(.horizontal, isNarrow ? 18 : 28).padding(.bottom, 40)
-                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, isNarrow ? 16 : Self.gap).padding(.bottom, 40)
+                        .frame(maxWidth: .infinity, alignment: isNarrow ? .center : .leading)
                         .id("top")
                     }
                     .onChange(of: model.page) { scroll.scrollTo("top", anchor: .top) }
@@ -104,7 +118,8 @@ struct SettingsView: View {
                         guard let place = model.place else { return }
                         // The page has to be laid out first.
                         try? await Task.sleep(for: .milliseconds(50))
-                        scroll.scrollTo(place, anchor: .top)
+                        // The first part of a page is the page itself, with its title.
+                        if place.isFirst { scroll.scrollTo("top", anchor: .top) } else { scroll.scrollTo(place, anchor: .top) }
                         model.place = nil
                     }
                 }
@@ -155,19 +170,18 @@ private struct SettingsList: View {
                     .focused($isSearching)
                     .onExitCommand { model.query = "" }
             }
-            .padding(.horizontal, 9).frame(height: 31)
-            .background(Rounded(9).fill(Theme.field))
+            .padding(.horizontal, 10).frame(height: 32)
+            .background(Rounded(Theme.buttonRadius).fill(Theme.field))
             if isNarrow {
-                Picker("Part of Settings", selection: Binding(get: { model.page }, set: { model.open($0) })) {
+                ChoiceMenu("Part of Settings", selection: Binding(get: { model.page }, set: { model.open($0) })) {
                     ForEach(SettingsPage.allCases) { Text($0.title).tag($0) }
                 }
-                .labelsHidden().fixedSize()
             } else {
                 pages
             }
         }
-        .padding(.leading, isNarrow ? 18 : 14).padding(.trailing, isNarrow ? 18 : 6).padding(.top, isNarrow ? 12 : 20)
-        .frame(width: isNarrow ? nil : 200)
+        .padding(.leading, isNarrow ? 16 : 14).padding(.trailing, isNarrow ? 16 : 0).padding(.top, isNarrow ? 12 : 20)
+        .frame(width: isNarrow ? nil : SettingsView.list)
         .onChange(of: model.searches) { isSearching = true }
     }
 
@@ -206,16 +220,16 @@ private struct SettingsPageButton: View {
     @State private var isHovering = false
 
     var body: some View {
-        let shape = Rounded(9)
+        let shape = Rounded(Theme.buttonRadius)
         Button(action: action) {
             HStack(spacing: 10) {
                 Sign(page.symbol).font(.system(size: 13)).frame(width: 18)
-                    .foregroundStyle(isChosen ? Theme.accent : Theme.symbol)
-                Text(page.title).words(13, isChosen ? .semibold : .regular).foregroundStyle(Theme.ink)
+                    .foregroundStyle(isChosen ? Theme.ink : Theme.symbol)
+                Text(page.title).words(13, isChosen ? .medium : .regular).foregroundStyle(Theme.ink)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 9).frame(height: 32)
-            .background(shape.fill(isChosen ? Theme.selected : isHovering ? Theme.hover : .clear))
+            .background(shape.fill(isChosen ? Theme.field : isHovering ? Theme.hover : .clear))
             .overlay { if isChosen, hasRing { shape.strokeBorder(Theme.accent, lineWidth: 2) } }
             .contentShape(Rectangle())
         }
@@ -319,7 +333,7 @@ private struct ToolbarChoice: View {
     @State private var isHovering = false
 
     var body: some View {
-        let shape = Rounded(9)
+        let shape = Rounded(Theme.buttonRadius)
         Button {
             set(!isOn)
         } label: {
@@ -334,7 +348,7 @@ private struct ToolbarChoice: View {
                     .opacity(isOn ? 1 : 0)
             }
             .padding(.horizontal, 11).frame(height: 34)
-            .background(shape.fill(isOn ? Theme.selected : isHovering ? Theme.hover : Theme.field))
+            .background(shape.fill(isOn ? Theme.highlight : isHovering ? Theme.hover : .clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -349,18 +363,18 @@ private struct TabSettings: View {
 
     var body: some View {
         Section {
-            SettingPicker("Tabs", selection: Binding(get: { look.tabs }, set: { look.set($0) })) {
+            SettingPicker("Tabs", selection: Binding(get: { look.tabs }, set: { look.set($0) }), isSideBySide: true) {
                 Text("In the sidebar").tag(TabLayout.vertical)
                 Text("On top").tag(TabLayout.horizontal)
             }
-            SettingPicker("Size", selection: Binding(get: { look.tabSize }, set: { look.set($0) })) {
+            SettingPicker("Size", selection: Binding(get: { look.tabSize }, set: { look.set($0) }), isSideBySide: true) {
                 ForEach(TabSize.allCases) { Text($0.rawValue.capitalized).tag($0) }
             }
         }
         .settings(.tabs)
         if look.tabs == .vertical {
             Section {
-                SettingPicker("Side", selection: Binding(get: { look.side }, set: { look.set($0) })) {
+                SettingPicker("Side", selection: Binding(get: { look.side }, set: { look.set($0) }), isSideBySide: true) {
                     ForEach(SidebarSide.allCases) { Text($0.rawValue.capitalized).tag($0) }
                 }
                 SwitchRow(
@@ -495,19 +509,24 @@ struct ShortcutField: View {
     let isRecording: Bool
     let toggle: () -> Void
     let press: (NSEvent) -> Void
+    @State private var isHovering = false
 
     var body: some View {
         Button(action: toggle) {
-            Text(isRecording ? "Press keys" : label ?? "None")
-                .words(12, .medium).monospacedDigit()
-                .foregroundStyle(isRecording ? Theme.accent : label == nil ? Theme.quiet : Theme.ink)
-                .padding(.horizontal, 8).frame(minWidth: 64, minHeight: 24)
-                .background(
-                    Rounded(6).fill(isRecording ? Theme.selected : Theme.field)
-                )
-                .contentShape(Rectangle())
+            Group {
+                if let label, !isRecording {
+                    KeyCaps(keys: label)
+                } else {
+                    Text(isRecording ? "Press keys" : "None").words(12, isRecording ? .medium : .regular)
+                        .foregroundStyle(isRecording ? Theme.accent : Theme.quiet)
+                }
+            }
+            .padding(.horizontal, isRecording ? 8 : 4).frame(minWidth: 40, minHeight: 28, alignment: .trailing)
+            .background(Rounded(Theme.buttonRadius).fill(isRecording ? Theme.selected : isHovering ? Theme.hover : .clear))
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle(scale: 0.98))
+        .onHover { isHovering = $0 }
         .background { if isRecording { KeyCatcher(press: press) } }
         .accessibilityValue(isRecording ? "Waiting for keys" : label ?? "None")
     }

@@ -40,7 +40,7 @@ enum Theme {
     /// Behind tabs that are selected together.
     static let selected = ThemeColor(.selected)
     static let hover = ThemeColor(.hover)
-    static let field = ThemeColor(.field)
+    static let field = ThemeColor(ThemeColor.Source.field)
     /// The address bar while nobody uses it, on the frame of the window.
     static let bar = ThemeColor(.bar)
     static let barHover = ThemeColor(.barHover)
@@ -145,6 +145,8 @@ enum Theme {
     /// Over the page while the command window is open. The page can still be read.
     static let veil = ThemeColor(.veil)
     static let inputRadius: CGFloat = 18
+    /// Rows that belong together, on a sheet.
+    static let cardRadius: CGFloat = 12
 
     /// The font of the logo, for the titles of setup. All other text is in the system's font.
     private static func titleFont(_ size: CGFloat) -> Font {

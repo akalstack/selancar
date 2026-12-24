@@ -55,6 +55,12 @@ A row of a list that floats is 40 high. Its icon stands 16 from the edge of the 
 
 What lies behind the command window gets half of the veil, so that it stays readable. With Increase Contrast it gets all of it.
 
+## Cards
+
+In Settings and in everything that is filled in, rows that belong together lie on one card: `card()`, a `field` 12 round, with words 14 from its edge. There are no lines between the rows. A heading of 13 points stands above, a note of 11 below, both on the same edge as the words.
+
+On a card, what can be clicked or typed in is lighter than the card (`QuietField`). Two or three short choices stand side by side (`ChoiceBar`), more are a menu (`ChoiceMenu`), and on or off is a switch. No control is the one of macOS, so all of them follow a theme.
+
 ## Chat
 
 What the person wrote is a bubble (18 round, 16 by 9 around the words). What AI writes has none: it is text on the sheet, 13 points with 5 between the lines. Headings are 20, 17, 15 and 14. Code, tables, charts and diagrams lie on `field`, 12 round, and have a quiet head at most.

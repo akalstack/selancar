@@ -33,14 +33,15 @@ private struct WritingSettings: View {
     var body: some View {
         Section {
             SettingPicker(
-                "While AI works, Return", selection: Binding(get: { look.sendsWhenDone }, set: { look.setSendsWhenDone($0) })
+                "While AI works, Return", selection: Binding(get: { look.sendsWhenDone }, set: { look.setSendsWhenDone($0) }),
+                isSideBySide: true
             ) {
                 Text("Sends now").tag(false)
                 Text("Sends when done").tag(true)
             }
-            Toggle(
-                "Return makes a new line",
-                isOn: Binding(get: { look.returnMakesNewLine }, set: { look.setReturnMakesNewLine($0) }))
+            SwitchRow(title: "Return makes a new line", detail: "", isOn: look.returnMakesNewLine) {
+                look.setReturnMakesNewLine($0)
+            }
         } header: {
             Text("Writing")
         } footer: {
@@ -68,7 +69,7 @@ private struct WhoAnswers: View {
                 Text("AI apps on this Mac")
                 Spacer()
                 if center.looking.isEmpty {
-                    Button("Look Again") { Task { await center.look() } }.buttonStyle(.link).words(12)
+                    WordLink(title: "Look Again") { Task { await center.look() } }
                 } else {
                     ProgressView().controlSize(.small)
                 }
@@ -101,7 +102,7 @@ private struct WhoAnswers: View {
                     }
                 } label: {
                     Text(source.name)
-                    Text(details(source)).words(10).foregroundStyle(Theme.quiet)
+                    Text(details(source)).words(12).foregroundStyle(Theme.quiet)
                 }
             }
             if showsOpenCode { OpenCodeRow(helper: center.shared.openCode) }
@@ -109,14 +110,14 @@ private struct WhoAnswers: View {
                 Button("Add a Model…") { isAdding = true }
             } label: {
                 Text("Local model or API")
-                Text("Ollama, LM Studio, OpenAI, Anthropic and others").words(10).foregroundStyle(Theme.quiet)
+                Text("Ollama, LM Studio, OpenAI, Anthropic and others").words(12).foregroundStyle(Theme.quiet)
             }
         } header: {
             Text("Added models")
         } footer: {
             Text("Keys are kept in the Mac's Keychain.").modifier(SettingsFooter())
         }
-        .sheet(isPresented: $isAdding) { AddModel(center: center) { isAdding = false }.labeledContentStyle(.automatic) }
+        .sheet(isPresented: $isAdding) { AddModel(center: center) { isAdding = false }.asSheet() }
     }
 
     /// Only where something needs it, or could be removed.
@@ -214,7 +215,7 @@ private struct AddModel: View {
                             Button("Use") { fill(app.name, app.address, tests: true) }
                         } label: {
                             Text(app.name)
-                            Text("Running on this Mac").words(10).foregroundStyle(Theme.quiet)
+                            Text("Running on this Mac").words(12).foregroundStyle(Theme.quiet)
                         }
                     }
                     SettingRow("Online service") {
@@ -334,7 +335,7 @@ private struct AddModel: View {
 /// Below a group, on the same left edge as its titles.
 struct SettingsFooter: ViewModifier {
     func body(content: Content) -> some View {
-        content.words(10).foregroundStyle(Theme.quiet).multilineTextAlignment(.leading)
+        content.words(11).foregroundStyle(Theme.quiet).multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

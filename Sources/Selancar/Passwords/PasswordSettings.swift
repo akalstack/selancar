@@ -58,23 +58,47 @@ private struct PlaceSection: View {
 
     var body: some View {
         Section {
-            Picker(title, selection: Binding(get: { passwords.place }, set: { passwords.choose($0) })) {
-                ForEach(PasswordPlace.allCases, id: \.self) { place in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(place.title)
-                        Text(passwords.detail(of: place)).words(12).foregroundStyle(Theme.quiet)
-                    }
-                    .tag(place)
-                    .selectionDisabled(!passwords.canChoose(place))
-                }
+            ForEach(PasswordPlace.allCases, id: \.self) { place in
+                PlaceRow(
+                    title: place.title, detail: passwords.detail(of: place), isChosen: passwords.place == place,
+                    isPossible: passwords.canChoose(place)
+                ) { passwords.choose(place) }
             }
-            .pickerStyle(.radioGroup).labelsHidden()
             if passwords.place == .apple { AppleConnection(apple: passwords.apple) }
         } header: {
             Text(title)
         } footer: {
             Text(passwords.note).modifier(SettingsFooter())
         }
+    }
+}
+
+/// One of the places. A check and a filled ring say which, not only a color.
+private struct PlaceRow: View {
+    let title: String
+    let detail: String
+    let isChosen: Bool
+    let isPossible: Bool
+    let choose: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).words(13, .medium).foregroundStyle(Theme.ink)
+                Text(detail).words(12).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+            }
+            .opacity(isPossible ? 1 : 0.55)
+            Spacer(minLength: 0)
+            // Passwords have the symbols of macOS in every theme, because the page keeps the standard style.
+            Sign(isChosen ? "checkmark.circle.fill" : "circle").font(.system(size: 17))
+                .foregroundStyle(isChosen ? Theme.accent : Theme.quiet.opacity(0.6)).opacity(isPossible ? 1 : 0.4)
+        }
+        .pressable(reach: 5) { if isPossible { choose() } }
+        .accessibilityRepresentation {
+            Button("\(title). \(detail)", action: choose).disabled(!isPossible)
+                .accessibilityAddTraits(isChosen ? .isSelected : [])
+        }
+        .setting("\(title) \(detail)")
     }
 }
 
@@ -120,7 +144,7 @@ private struct SavedSection: View {
         Section("Saved passwords") {
             if passwords.isUnlocked {
                 HStack {
-                    PromptField("Search", text: $search, prompt: "Search").labelsHidden().accessibilityLabel("Search passwords")
+                    PromptField("Search", text: $search, prompt: "Search").accessibilityLabel("Search passwords").quietField()
                     Button("Add…") { edited = Edited() }
                     Button("Lock") { passwords.lockAgain() }
                 }
@@ -144,7 +168,7 @@ private struct SavedSection: View {
                 }
             }
         }
-        .sheet(item: $edited) { LoginEditor(passwords: passwords, login: $0.login).labeledContentStyle(.automatic) }
+        .sheet(item: $edited) { LoginEditor(passwords: passwords, login: $0.login).asSheet() }
         if passwords.isUnlocked, !passwords.logins.never.isEmpty {
             Section("Never saved") {
                 ForEach(passwords.logins.never, id: \.self) { site in
