@@ -24,6 +24,7 @@ pub mod site;
 pub mod skills;
 pub mod store;
 pub mod table;
+pub mod tidying;
 pub mod tools;
 pub mod words;
 

@@ -24,7 +24,7 @@ final class ProfileAI {
     @ObservationIgnored var space: (() -> Space)?
     /// What other windows look like, for one that nobody sees.
     @ObservationIgnored var look: LookSettings?
-    @ObservationIgnored private let isPrivate: Bool
+    @ObservationIgnored let isPrivate: Bool
     /// Chats outlive the switch in the demo, as plain values. The real ones are on the disk.
     @ObservationIgnored private var keptChats = ChatBook()
     @ObservationIgnored private let makeAssistant: () -> any Assistant

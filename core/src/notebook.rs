@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 const MOST: usize = 200;
 const LONGEST: usize = 400;
 /// All of it goes along with every task, so it stays short.
-const FOR_AI: usize = 6_000;
+pub(crate) const FOR_AI: usize = 6_000;
 const LARGEST_FILE: u64 = 256 * 1024;
 const HEAD: &str = "# Memory\n\nWhat AI in Selancar may remember about you. One line for each. You can change this file.\n\n";
 
@@ -103,6 +103,24 @@ impl Notebook {
         let mut lines = self.lines()?;
         let at = lines.iter().position(|l| of_line(l).as_deref() == Some(text)).ok_or(say!("This memory is not there any more."))?;
         lines.remove(at);
+        self.write(lines)
+    }
+
+    /// Some lines make room for others, all in one step. The new ones stand where the last of the old ones was, because the
+    /// newest count most. An old one that the person changed or removed meanwhile is left alone.
+    pub fn swap(&self, old: &[String], new: &[String]) -> Result<(), String> {
+        let mut lines = self.lines()?;
+        let mut place = None;
+        for text in old {
+            if let Some(at) = lines.iter().position(|l| of_line(l).as_deref() == Some(text)) {
+                lines.remove(at);
+                place = Some(place.map_or(at, |p: usize| if at < p { p - 1 } else { at }));
+            }
+        }
+        let known: Vec<String> = lines.iter().filter_map(|l| of_line(l)).collect();
+        let place = place.unwrap_or(lines.len());
+        let added: Vec<String> = new.iter().filter(|t| !known.contains(t)).map(|t| format!("- {t}")).collect();
+        lines.splice(place..place, added);
         self.write(lines)
     }
 

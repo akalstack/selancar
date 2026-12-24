@@ -346,6 +346,7 @@ final class ShellModel {
                 guard !Task.isCancelled, let self else { return }
                 await store.sleepUnused(look.memorySaving)
                 tidyNewTabs()
+                await center?.memory.tidyIfDue()
                 if let id = store.tabs.activeID { store.rememberState(of: id) }
             }
         }

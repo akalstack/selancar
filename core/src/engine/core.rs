@@ -21,6 +21,9 @@ pub struct AiSettings {
     /// AI may remember things about the person.
     #[uniffi(default = true)]
     pub memory_on: bool,
+    /// An AI joins and shortens memories now and then.
+    #[uniffi(default = true)]
+    pub tidies_memory: bool,
     /// For chats, and for everything else too until `models_apart`.
     pub default_ai: Option<AiChoice>,
     #[uniffi(default = false)]
@@ -45,6 +48,7 @@ impl CommonSettings {
             routines_on: self.routines_on,
             routines_paused: self.routines_paused,
             memory_on: self.memory_on,
+            tidies_memory: self.tidies_memory,
             default_ai: self.default_ai,
             models_apart: self.models_apart,
             routine_ai: self.routine_ai,
@@ -447,6 +451,7 @@ impl Core {
                 (s.routines_on, s.routines_paused, s.memory_on) = (new.routines_on, new.routines_paused, new.memory_on);
                 (s.default_ai, s.default_mode, s.search_site) = (new.default_ai, new.default_mode, new.search_site);
                 (s.models_apart, s.routine_ai, s.quick_ai) = (new.models_apart, new.routine_ai, new.quick_ai);
+                s.tidies_memory = new.tidies_memory;
             });
             for profile in house.profiles() {
                 if !on {

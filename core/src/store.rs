@@ -81,6 +81,8 @@ pub struct CommonSettings {
     pub routines_paused: bool,
     /// AI may remember things about the person.
     pub memory_on: bool,
+    /// An AI joins and shortens memories now and then.
+    pub tidies_memory: bool,
     /// For chats, and for everything else too until `models_apart`.
     pub default_ai: Option<AiChoice>,
     /// Routines and quick jobs may have a model of their own. Turned off, their choices are kept for the next time.
@@ -109,6 +111,7 @@ impl Default for CommonSettings {
             routines_on: true,
             routines_paused: false,
             memory_on: true,
+            tidies_memory: true,
             default_mode: Mode::Auto,
             search_site: None,
             apis: vec![],

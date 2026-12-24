@@ -5,11 +5,16 @@ use crate::notebook::Notebook;
 use crate::notes::Notes;
 use crate::say::say;
 use crate::store::NotesFolder;
+use crate::tidying::{TidyRequest, TidyState, Tidying};
 use std::path::Path;
 
 impl Inner {
     fn notebook(&self) -> Notebook {
         Notebook::new(self.shared.store.folder())
+    }
+
+    fn tidying(&self) -> (Tidying, u64) {
+        (Tidying::new(self.notebook()), self.shared.routines.now())
     }
 }
 
@@ -38,6 +43,68 @@ impl Engine {
             let book = inner.notebook();
             book.begin().map_err(other)?;
             Ok(book.file().to_string_lossy().into_owned())
+        })
+        .await
+    }
+
+    // Tidying
+
+    pub async fn memory_tidying(&self) -> Result<TidyState> {
+        self.on_disk(|inner| {
+            let (tidying, now) = inner.tidying();
+            Ok(tidying.state(now))
+        })
+        .await
+    }
+
+    /// What to ask the AI for quick jobs. Nil when there is nothing to tidy.
+    pub async fn memory_to_tidy(&self) -> Result<Option<TidyRequest>> {
+        self.on_disk(|inner| {
+            let (tidying, now) = inner.tidying();
+            Ok(tidying.ask(now))
+        })
+        .await
+    }
+
+    /// Keeps of the answer what Selancar can check itself.
+    pub async fn tidy_memory(&self, request: TidyRequest, answer: String) -> Result<TidyState> {
+        self.on_disk(move |inner| {
+            let (tidying, now) = inner.tidying();
+            tidying.take(&request.memories, &answer, now).map_err(other)
+        })
+        .await
+    }
+
+    /// Without an id, all of the last 30 days. With `undone` false they are made again.
+    pub async fn undo_tidying(&self, id: Option<String>, undone: bool) -> Result<()> {
+        self.on_disk(move |inner| {
+            let (tidying, now) = inner.tidying();
+            match id {
+                Some(id) => tidying.undo(&id, undone, now),
+                None => tidying.undo_all(undone, now),
+            }
+            .map_err(other)
+        })
+        .await
+    }
+
+    /// Which of the memories in a question is right. Nil keeps all of them.
+    pub async fn answer_memory_question(&self, id: String, right: Option<String>) -> Result<()> {
+        self.on_disk(move |inner| {
+            let (tidying, now) = inner.tidying();
+            match right {
+                Some(right) => tidying.answer(&id, &right, now),
+                None => tidying.keep_all(&id, now),
+            }
+            .map_err(other)
+        })
+        .await
+    }
+
+    pub async fn keep_memory_as_it_is(&self, text: String, keeps: bool) -> Result<()> {
+        self.on_disk(move |inner| {
+            let (tidying, now) = inner.tidying();
+            tidying.keep(&text, keeps, now).map_err(other)
         })
         .await
     }
