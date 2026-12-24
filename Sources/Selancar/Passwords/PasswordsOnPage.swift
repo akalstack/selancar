@@ -94,7 +94,7 @@ private struct SavedNameRow: View {
         Button(action: press) {
             HStack(spacing: 10) {
                 Sign(symbol).font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Theme.quiet).frame(width: 18).accessibilityHidden(true)
+                    .foregroundStyle(Theme.symbol).frame(width: 18).accessibilityHidden(true)
                 Text(title).words(13).lineLimit(1).truncationMode(.middle)
                     .foregroundStyle(row.name.isEmpty ? Theme.quiet : Theme.ink)
                 Spacer(minLength: 0)

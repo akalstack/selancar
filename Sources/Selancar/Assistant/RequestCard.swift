@@ -47,6 +47,7 @@ struct RequestCard: View {
             AskCard(request: request, actions: actions, landing: landing)
         } else {
             VStack(alignment: .leading, spacing: 10) {
+                // No set of a theme changes this one.
                 Label("Selancar asks", systemImage: "checkmark.shield.fill").words(12, .semibold)
                     .foregroundStyle(Theme.accent).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
@@ -114,7 +115,7 @@ struct RequestCard: View {
 
     @ViewBuilder private var choices: some View {
         if let answer = request.answer {
-            Label(answer, systemImage: "checkmark").words(13, .medium).foregroundStyle(Theme.accent)
+            Label(answer, sign: "checkmark").words(13, .medium).foregroundStyle(Theme.accent)
                 .accessibilityLabel("You answered: \(answer)")
         } else {
             CardButtons {
@@ -197,7 +198,7 @@ private struct AskCard: View {
     private func card(isOpen: Bool, without said: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Group {
-                Label("AI asks", systemImage: "bubble.left").words(12, .medium).foregroundStyle(Theme.quiet)
+                Label("AI asks", sign: "bubble.left").words(12, .medium).foregroundStyle(Theme.quiet)
                     .accessibilityHidden(true)
                 Text(request.text).words(14, .semibold).foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
@@ -249,7 +250,7 @@ private struct AskCard: View {
             HStack(alignment: .firstTextBaseline, spacing: 9) {
                 if many {
                     Sign(isChosen ? "checkmark.square.fill" : "square").font(.system(size: 13))
-                        .foregroundStyle(isChosen ? Theme.accent : Theme.quiet)
+                        .foregroundStyle(isChosen ? Theme.accent : Theme.symbol)
                 }
                 Text(title).words(14).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)

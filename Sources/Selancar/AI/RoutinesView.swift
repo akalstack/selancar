@@ -59,7 +59,7 @@ private struct RoutinesPage: View {
     private var empty: some View {
         VStack(spacing: 6) {
             Sign(BrowserCommand.showRoutines.symbol).font(.system(size: 26, weight: .light))
-                .foregroundStyle(Theme.quiet).padding(.bottom, 6).accessibilityHidden(true)
+                .foregroundStyle(Theme.symbol).padding(.bottom, 6).accessibilityHidden(true)
             Text("No routine yet").words(15, .semibold).foregroundStyle(Theme.ink)
             Text(
                 "A routine lets AI do a task again: when you click it, at set times, or when a page changes. It only opens the sites you choose. Buying, sending, posting and deleting always wait for you."
@@ -124,7 +124,7 @@ private struct RoutineRow: View {
         Button(action: action) {
             HStack(alignment: .firstTextBaseline, spacing: 9) {
                 Sign(info.routine.plan.when.symbol).font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(info.isRunning ? Theme.accent : Theme.quiet).frame(width: 16)
+                    .foregroundStyle(info.isRunning ? Theme.accent : Theme.symbol).frame(width: 16)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(info.routine.plan.title).words(13, .medium).foregroundStyle(Theme.ink)
                         .lineLimit(1)
@@ -248,7 +248,7 @@ private struct RoutineDetails: View {
                 Menu {
                     Button("Remove…", role: .destructive) { isRemoving = true }
                 } label: {
-                    Label("More for this routine", systemImage: "ellipsis").labelStyle(.iconOnly)
+                    Label("More for this routine", sign: "ellipsis").labelStyle(.iconOnly)
                         .words(12, .semibold).foregroundStyle(Theme.quiet)
                         .frame(width: 26, height: 26).contentShape(Rectangle())
                 }

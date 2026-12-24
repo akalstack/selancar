@@ -210,7 +210,7 @@ enum Rehearsal {
         case "theme":
             shell.space.look.change { look in
                 if let theme = ReadyTheme(rawValue: value) { look.colors = .ready(theme) }
-                if let hex = UInt32(value, radix: 16) { look.colors = .own(Shade(hex)) }
+                if let hex = UInt32(value, radix: 16) { look.colors = .own(Blend(Shade(hex))) }
             }
             print("theme", shell.space.look.look.name, shell.space.look.made.isMovedInLight, shell.space.look.made.isMovedInDark)
         // One that comes with Selancar or a kept one: "wear:selancar-night-city"

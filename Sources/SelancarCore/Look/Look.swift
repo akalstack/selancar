@@ -7,12 +7,20 @@ import Foundation
 public struct Look: Equatable, Sendable {
     public enum Colors: Hashable, Sendable {
         case ready(ReadyTheme)
-        /// Made from one color.
-        case own(Shade)
+        /// Made from one to five colors.
+        case own(Blend)
+
+        /// Nil for the standard look, which is made by hand.
+        public var blend: Blend? {
+            switch self {
+            case .ready(let theme): theme.blend
+            case .own(let blend): blend
+            }
+        }
     }
 
     public var colors = Colors.ready(.selancar)
-    /// The slider **Color**, from hardly any to clear. Only for an own color.
+    /// The slider **Color**, from a breath to all of it. The standard look has none.
     public var amount = PaletteMaker.usualAmount
     public var style = LookStyle.standard
     /// Of the browser itself. The one of a new tab belongs to `newTab`.
@@ -27,8 +35,8 @@ public struct Look: Equatable, Sendable {
 
     public func made() -> PaletteMaker.Made {
         switch colors {
-        case .ready(let theme): .init(palette: theme.palette)
-        case .own(let color): PaletteMaker.make(from: color, amount: amount)
+        case .ready(let theme): theme.made(amount)
+        case .own(let blend): PaletteMaker.make(from: blend, amount: amount)
         }
     }
 
@@ -64,12 +72,12 @@ public struct Look: Equatable, Sendable {
     public var name: String {
         switch colors {
         case .ready(let theme): theme.name
-        case .own: "Your Color"
+        case .own(let blend): blend.colors.count > 1 ? "Your Colors" : "Your Color"
         }
     }
 
     /// A private window always looks like this, dark and without anything of the person.
-    public static let privatePalette = PaletteMaker.make(from: Shade(0x7A7396), amount: 0.4).palette
+    public static let privatePalette = PaletteMaker.make(from: Blend(Shade(0x7A7396)), amount: 0.4, isCalm: true).palette
 }
 
 /// What stands on a new tab. The input always does.
@@ -210,12 +218,18 @@ public enum DrawnBackground: String, CaseIterable, Identifiable, Sendable, Codab
 // MARK: The file
 
 extension Look: Codable {
-    private enum Key: String, CodingKey { case theme, color, amount, font, icons, corners, pictures, figure, newTab }
+    private enum Key: String, CodingKey {
+        case theme, color, colors, direction, amount, font, icons, corners, pictures, figure, newTab
+    }
 
     public init(from decoder: any Decoder) throws {
         let file = try decoder.container(keyedBy: Key.self)
-        if let hex = try? file.decode(UInt32.self, forKey: .color), hex <= 0xFFFFFF {
-            colors = .own(Shade(hex))
+        // The first one stands alone too, for a Selancar that knows only one.
+        let several = ((try? file.decode([Lenient<UInt32>].self, forKey: .colors)) ?? []).compactMap(\.value)
+        let one = (try? file.decode(UInt32.self, forKey: .color)).map { [$0] } ?? []
+        let shades = (several.isEmpty ? one : several).filter { $0 <= 0xFFFFFF }.map { Shade($0) }
+        if !shades.isEmpty {
+            colors = .own(Blend(shades, direction: (try? file.decode(Double.self, forKey: .direction)) ?? Blend.usualDirection))
         } else if let theme = try? file.decode(ReadyTheme.self, forKey: .theme) {
             colors = .ready(theme)
         }
@@ -236,7 +250,12 @@ extension Look: Codable {
         var file = encoder.container(keyedBy: Key.self)
         switch colors {
         case .ready(let theme): try file.encode(theme, forKey: .theme)
-        case .own(let color): try file.encode(color.hex, forKey: .color)
+        case .own(let blend):
+            try file.encode(blend.first.hex, forKey: .color)
+            if blend.colors.count > 1 {
+                try file.encode(blend.colors.map(\.hex), forKey: .colors)
+                try file.encode(blend.direction, forKey: .direction)
+            }
         }
         try file.encode(amount, forKey: .amount)
         if style.font != .system { try file.encode(style.font.name, forKey: .font) }

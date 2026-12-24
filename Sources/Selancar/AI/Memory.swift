@@ -227,7 +227,7 @@ struct MemoryPage: View {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(text).words(13).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
                 if isKept {
-                    Sign("pin").font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.quiet)
+                    Sign("pin").font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.symbol)
                         .help("Stays as it is").accessibilityLabel("Stays as it is")
                 }
                 Spacer(minLength: 8)

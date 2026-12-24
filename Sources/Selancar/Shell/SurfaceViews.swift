@@ -184,15 +184,34 @@ class SurfaceView: NSView {
     /// In the standard look. The theme can make corners rounder or square.
     private var radius: CGFloat = 0
 
-    init(fill: ThemeColor? = nil, border: ThemeColor? = nil, radius: CGFloat = 0, clips: Bool = false) {
+    /// In a theme with colors.
+    private var ground: WindowGround?
+
+    /// - Parameter ground: It lies on the frame of the window as this layer. Such a surface clips.
+    init(
+        fill: ThemeColor? = nil, border: ThemeColor? = nil, radius: CGFloat = 0, clips: Bool = false,
+        ground role: Palette.Role? = nil
+    ) {
         self.fill = fill
         self.border = border
         super.init(frame: .zero)
+        if let role {
+            let ground = WindowGround(role)
+            self.ground = ground
+            addSubview(ground)
+        }
         wantsLayer = true
         layer?.cornerCurve = .continuous
         layer?.cornerRadius = radius
         self.radius = radius
-        layer?.masksToBounds = clips
+        layer?.masksToBounds = clips || ground != nil
+    }
+
+    /// The gradient of the window stays where it is while the surface goes to its new place.
+    func keepGround(with spring: LayerSpring?) { ground?.follow(with: spring) }
+    var showsGround: Bool {
+        get { ground?.isHidden == false }
+        set { ground?.isHidden = !newValue }
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }

@@ -15,15 +15,26 @@ public struct PaletteMaker: Sendable {
     /// The slider **Color** in the middle.
     public static let usualAmount = 0.5
 
-    /// - Parameter amount: From 0, hardly any color, to 1, clear.
-    public static func make(from color: Shade, amount: Double = usualAmount) -> Made {
-        let seen = SeenColor(color), amount = min(max(amount, 0), 1)
+    /// - Parameters:
+    ///   - amount: From 0, a breath of color, to 1, all of it.
+    ///   - isCalm: No large area is colored. The look of a private window.
+    public static func make(from blend: Blend, amount: Double = usualAmount, isCalm: Bool = false) -> Made {
+        let colors = blend.colors.map(SeenColor.init), amount = min(max(amount, 0), 1)
         var made = Made(palette: .selancar)
+        if !isCalm {
+            made.palette.stops = colors.map { _ in made.palette[.chrome] }
+            made.palette.direction = blend.direction
+        }
         for side in Side.allCases {
-            var maker = PaletteMaker(palette: made.palette, side: side, color: seen, amount: amount)
-            maker.tint()
-            let distance = maker.placeAccent()
-            maker.settle()
+            var maker = PaletteMaker(palette: made.palette, side: side, colors: colors, amount: amount, isCalm: isCalm)
+            var distance = maker.build(1)
+            // Warnings and groups never move. When they could not be read, the large areas give way.
+            var depth = 0.9
+            while !isCalm, depth > -0.05, !maker.palette.needs(side).allSatisfy(\.isMet) {
+                maker.palette = made.palette
+                distance = maker.build(max(depth, 0))
+                depth -= 0.1
+            }
             made.palette = maker.palette
             guard !side.isStrong else { continue }
             if side.isDark { made.isMovedInDark = distance > 0.05 } else { made.isMovedInLight = distance > 0.05 }
@@ -33,24 +44,35 @@ public struct PaletteMaker: Sendable {
 
     private var palette: Palette
     private let side: Side
-    private let color: SeenColor
+    private let colors: [SeenColor]
     private let amount: Double
+    private let isCalm: Bool
+    /// The first one says what is active. The others are only seen in the frame and the mark.
+    private var color: SeenColor { colors[0] }
 
-    private init(palette: Palette, side: Side, color: SeenColor, amount: Double) {
-        (self.palette, self.side, self.color, self.amount) = (palette, side, color, amount)
+    private init(palette: Palette, side: Side, colors: [SeenColor], amount: Double, isCalm: Bool) {
+        (self.palette, self.side, self.colors, self.amount, self.isCalm) = (palette, side, colors, amount, isCalm)
     }
 
-    /// How colorful the color is, next to the accent of the standard look.
-    private var richness: Double { min(color.strength / 0.157, 1.3) }
+    private mutating func build(_ depth: Double) -> Double {
+        tint()
+        if !isCalm { fill(depth) }
+        let distance = placeAccent()
+        settle()
+        return distance
+    }
 
-    private func strength(of role: Palette.Role, as before: Double) -> Double {
-        let clear = amount < 0.5 ? 0.15 + 1.7 * amount : 1 + 1.6 * (amount - 0.5)
+    /// How colorful a color is, next to the accent of the standard look.
+    private func richness(_ color: SeenColor) -> Double { min(color.strength / 0.157, 1.3) }
+
+    private func strength(of role: Palette.Role, as before: Double, _ color: SeenColor) -> Double {
+        let clear = amount < 0.5 ? 0.15 + 1.7 * amount : 1 + 1.6 * (amount - 0.5), richness = richness(color)
         switch role {
-        case .chrome, .surface, .panel, .input, .glassTint, .glassCover:
-            // Large areas never read as colored.
+        case .chrome, .surface, .panel, .input, .glassTint, .glassCover, .panelLayer, .pageLayer:
             return min(before * richness * clear, side.isDark ? 0.026 : 0.014)
         case .highlight, .bubble: return min(before * richness * clear, side.isDark ? 0.075 : 0.035)
-        case .ink, .quiet, .switchOff, .knobOff, .iconTile, .onAccent, .strongEdge:
+        case .symbol where !isCalm: return min(color.strength, 0.13) * (0.5 + 0.5 * amount)
+        case .ink, .quiet, .symbol, .switchOff, .knobOff, .iconTile, .onAccent, .strongEdge:
             return min(before * richness * clear, 0.05)
         default: return before * richness * (amount < 0.5 ? 0.35 + 1.3 * amount : 1)
         }
@@ -62,9 +84,55 @@ public struct PaletteMaker: Sendable {
             var seen = SeenColor(before)
             // White and black have no hue to change.
             guard seen.strength > 0.002 else { continue }
+            let isUpper = [Palette.Role.logoUpper, .logoUpperTail, .logoUpperHead].contains(role)
+            let color = isUpper && colors.count > 1 ? colors[1] : color
             seen.hue = color.hue
-            seen.strength = strength(of: role, as: seen.strength)
+            seen.strength = strength(of: role, as: seen.strength, color)
             palette[role][side] = seen.shade(luminance: before.luminance, alpha: before.alpha)
+        }
+    }
+
+    /// The large areas. Every color of the frame is equally bright, so what can be read at one end can be read at the other.
+    /// - Parameter depth: From 1, as asked, down to 0, when something could not be read.
+    private mutating func fill(_ depth: Double) {
+        let part = amount * depth * (side.isStrong ? 0.4 : 1)
+        // In the middle it is clear already.
+        let share = part * (1.5 - 0.5 * part)
+        func between(_ low: Double, _ high: Double) -> Double { low + (high - low) * share }
+        let light = side.isDark ? between(0.003, 0.034) : between(0.86, 0.71)
+        func tone(_ color: SeenColor, _ luminance: Double) -> Shade {
+            var color = color
+            // Near white and near black a screen has less room, so the hue is what counts there.
+            color.strength *= 0.12 + 0.88 * share
+            return color.shade(luminance: luminance)
+        }
+        let stops = colors.map { tone($0, light) }
+        for (index, stop) in stops.enumerated() { palette.stops[index][side] = stop }
+        /// What floats has no place in the gradient. It gets the middle of all of it.
+        func middle(_ luminance: Double) -> Shade {
+            let all = colors.map { tone($0, luminance) }, count = Double(all.count)
+            return Shade(
+                red: all.map(\.red).reduce(0, +) / count, green: all.map(\.green).reduce(0, +) / count,
+                blue: all.map(\.blue).reduce(0, +) / count)
+        }
+        let frame = middle(light), cover = side.isDark ? Shade.black : .white
+        let panel = cover.opacity(side.isDark ? 0.26 : 0.42), page = cover.opacity(side.isDark ? 0.42 : 0.66)
+        palette[.chrome][side] = frame
+        palette[.panel][side] = panel.over(frame)
+        palette[.surface][side] = page.over(frame)
+        palette[.panelLayer][side] = side.isStrong ? palette[.panel][side] : panel
+        palette[.pageLayer][side] = side.isStrong ? palette[.surface][side] : page
+        let onPanel = palette[.panel][side].luminance, onPage = palette[.surface][side].luminance
+        if side.isDark {
+            palette[.input][side] = middle(onPage * 1.5 + 0.007)
+            palette[.highlight][side] = middle(onPanel * 1.4 + 0.01)
+            palette[.bubble][side] = middle(onPage * 1.8 + 0.01)
+        } else {
+            palette[.input][side] = Shade.white.opacity(0.8).over(palette[.surface][side])
+            palette[.bubble][side] = middle(onPage * 0.86)
+        }
+        for role in [Palette.Role.glassTint, .glassCover] {
+            palette[role][side] = palette[.panel][side].opacity(palette[role][side].alpha)
         }
     }
 
@@ -99,13 +167,15 @@ public struct PaletteMaker: Sendable {
     }
 
     private mutating func settle() {
-        for role in [Palette.Role.ink, .quiet, .switchOn, .switchOff, .logoLower] {
+        for role in [Palette.Role.ink, .quiet, .symbol, .switchOn, .switchOff, .logoLower] {
             var seen = SeenColor(palette[role][side])
             while !reads(role), move(&seen) { palette[role][side] = seen.shade() }
         }
         // Warnings and groups never move. What lies behind them gives way instead.
         for _ in 0..<30 where !reads(nil) {
-            for role in [Palette.Role.selected, .hover, .field, .bar] { palette[role][side].alpha *= 0.95 }
+            for role in [Palette.Role.selected, .hover, .field, .bar] + (side.isDark && !isCalm ? [.barHover] : []) {
+                palette[role][side].alpha *= 0.95
+            }
         }
     }
 
@@ -141,6 +211,7 @@ extension Palette {
             // A sleeping tab.
             if !side.isStrong { need("text that steps back", .ink, self[.ink][side], opacity: 0.66, 4.5) }
             need("quiet text", .quiet, self[.quiet][side], side.isStrong && !isSelected ? 5.5 : 4.5)
+            need("a symbol", .symbol, self[.symbol][side], side.isStrong && !isSelected ? 5.5 : 4.5)
             need("accent text", .accent, self[.accent][side], 4.5)
             need("a warning", nil, Tone.warning[side], 4.5)
             if ["field on a panel", "field on a page"].contains(ground.name) {

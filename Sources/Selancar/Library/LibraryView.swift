@@ -321,7 +321,7 @@ private struct BookmarkList: View {
             SiteRow(shell: shell, title: bookmark.displayTitle, url: url)
         } else {
             HStack(spacing: 10) {
-                Sign("folder").foregroundStyle(Theme.quiet).frame(width: 16).accessibilityLabel("Folder")
+                Sign("folder").foregroundStyle(Theme.symbol).frame(width: 16).accessibilityLabel("Folder")
                 Text(bookmark.displayTitle).foregroundStyle(Theme.ink).lineLimit(1)
                 Text(bookmark.pages.count.formatted()).foregroundStyle(Theme.quiet).monospacedDigit()
             }

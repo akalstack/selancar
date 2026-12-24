@@ -244,7 +244,7 @@ private struct SitePermissionRows: View {
                     Label {
                         Text(row.name) + Text("  \(row.kind.title)").foregroundStyle(Theme.quiet)
                     } icon: {
-                        Sign(row.kind.symbol).foregroundStyle(Theme.quiet).frame(width: 20)
+                        Sign(row.kind.symbol).foregroundStyle(Theme.symbol).frame(width: 20)
                     }
                     .help(row.site)
                 }

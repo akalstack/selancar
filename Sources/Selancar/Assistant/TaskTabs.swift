@@ -45,7 +45,7 @@ struct TaskTabs: View {
                         Button {
                             shell.showOwnPage(from: .pointer)
                         } label: {
-                            Label("Back to my page", systemImage: "arrow.uturn.backward").words(12, .medium)
+                            Label("Back to my page", sign: "arrow.uturn.backward").words(12, .medium)
                                 .foregroundStyle(Theme.accent).padding(.horizontal, 8).frame(height: 26)
                                 .contentShape(Rectangle())
                         }
@@ -68,7 +68,7 @@ struct TaskTabs: View {
             Button {
                 shell.reopenPage(of: chat.id, from: .pointer)
             } label: {
-                Label("Open page again", systemImage: "arrow.clockwise").words(12, .medium)
+                Label("Open page again", sign: "arrow.clockwise").words(12, .medium)
                     .foregroundStyle(Theme.accent).padding(.horizontal, 8).frame(height: 26)
                     .contentShape(Rectangle())
             }
@@ -91,7 +91,7 @@ struct TaskTabs: View {
                 }
                 Text(tabs.count == 1 ? "1 tab" : "\(tabs.count) tabs").words(12, .medium)
                     .foregroundStyle(Theme.quiet)
-                Sign("chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.quiet)
+                Sign("chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.symbol)
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
             }
             .padding(.horizontal, 8).frame(height: 26)

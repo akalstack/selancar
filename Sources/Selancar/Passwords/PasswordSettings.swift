@@ -181,14 +181,14 @@ private struct LoginRow: View {
         VStack(alignment: .leading, spacing: 10) {
             Button(action: press) {
                 HStack(spacing: 10) {
-                    Sign("key").foregroundStyle(Theme.quiet).frame(width: 20).accessibilityHidden(true)
+                    Sign("key").foregroundStyle(Theme.symbol).frame(width: 20).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(site).foregroundStyle(Theme.ink)
                         Text(login.username.isEmpty ? "No username" : login.username).words(12)
                             .foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.middle)
                     }
                     Spacer(minLength: 0)
-                    Sign("chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.quiet)
+                    Sign("chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.symbol)
                         .rotationEffect(.degrees(isOpen ? 180 : 0)).accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())

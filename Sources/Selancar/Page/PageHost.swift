@@ -35,7 +35,7 @@ final class PageHostView: SurfaceView {
         let lying = HostView.of(PageOverlay(shell: shell, pane: pane), shell.motion, shell.space.look)
         overlay = lying
         handle = PaneHandle(shell: shell, pane: pane)
-        super.init(fill: Theme.surface, radius: Theme.sheetRadius, clips: true)
+        super.init(fill: Theme.surface, radius: Theme.sheetRadius, clips: true, ground: .pageLayer)
         // Beside a list under a field, clicks are for the page.
         lying.clickArea = { [weak self, unowned shell, pane] in
             let page = pane.tab.flatMap { shell.store.models[$0]?.page }, size = self?.overlay.bounds.size ?? .zero
@@ -117,6 +117,8 @@ final class PageHostView: SurfaceView {
         isHidden = model == nil || hides
         move(to: frame, with: movement.spring)
 
+        showsGround = page is OwnTab
+        keepGround(with: movement.spring)
         if isNew { sizing = PageSizing() }
         // Its edge is ahead of the page for a moment. What shows there looks like the page and not like a gap.
         fill = isNew && wasSeen ? Theme.surface : (page is OwnTab ? nil : page?.ground).map { ThemeColor($0) } ?? Theme.surface

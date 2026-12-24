@@ -113,7 +113,7 @@ struct ConnectorIcon: View {
             ServiceIcon(
                 mark: connectors.mark(of: connector), size: size, picture: connectors.pictures[id], hasTile: hasTile)
         } else {
-            Sign("powerplug").font(.system(size: size * 0.72, weight: .medium)).foregroundStyle(Theme.quiet)
+            Sign("powerplug").font(.system(size: size * 0.72, weight: .medium)).foregroundStyle(Theme.symbol)
                 .frame(width: size, height: size).accessibilityHidden(true)
         }
     }

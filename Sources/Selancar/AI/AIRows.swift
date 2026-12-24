@@ -94,7 +94,7 @@ struct AIRows: View {
                     withAnimation(motion.fade) { shell.toggleFavorite(row) }
                 } label: {
                     Sign(isFavorite ? "star.fill" : "star").font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(isFavorite ? Theme.accent : Theme.quiet)
+                        .foregroundStyle(isFavorite ? Theme.accent : Theme.symbol)
                         .frame(width: 28, height: Self.row).contentShape(Rectangle())
                 }
                 .buttonStyle(PressStyle(scale: 0.9))
@@ -115,7 +115,7 @@ struct AIRows: View {
             PickerRow(shell: shell, index: index, height: Self.row) {
                 Text("More models").words(13).foregroundStyle(Theme.quiet).padding(.leading, 26)
             } trailing: {
-                Sign("chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.quiet)
+                Sign("chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.symbol)
             }
             .accessibilityLabel("More models of \(row.source?.name ?? "")")
         case .problem(let text):
@@ -130,7 +130,7 @@ struct AIRows: View {
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 36).frame(height: Self.row)
         case .addModel:
             PickerRow(shell: shell, index: index, height: Self.row) {
-                Sign("plus").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.quiet).frame(width: 16)
+                Sign("plus").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.symbol).frame(width: 16)
                 Text("Add a model…").words(13).foregroundStyle(Theme.ink)
             } trailing: {
             }
@@ -180,7 +180,7 @@ struct AIRows: View {
 private struct FavoritesHeading: View {
     var body: some View {
         HStack(spacing: 10) {
-            Sign("star.fill").font(.system(size: 11)).foregroundStyle(Theme.quiet).frame(width: 16)
+            Sign("star.fill").font(.system(size: 11)).foregroundStyle(Theme.symbol).frame(width: 16)
             Text("Favorites").words(12, .semibold).foregroundStyle(Theme.ink)
             Spacer(minLength: 0)
         }
@@ -259,7 +259,7 @@ struct PermissionRows: View {
                 ForEach(Array(Permission.allCases.enumerated()), id: \.element) { index, permission in
                     let isChosen = shell.permission == permission
                     PickerRow(shell: shell, index: index, height: Self.row) {
-                        Sign(permission.symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.quiet)
+                        Sign(permission.symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.symbol)
                             .frame(width: 20)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(permission.title).words(13, .medium).foregroundStyle(Theme.ink)

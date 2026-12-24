@@ -10,12 +10,12 @@ struct AgentMarkView: View {
         Group {
             if DisplayNeeds.shared.differentiatesWithoutColor || DisplayNeeds.shared.increasesContrast {
                 // Three symbols that cannot be taken for each other.
-                Image(systemName: mark.symbol).resizable().scaledToFit().fontWeight(.bold).foregroundStyle(Theme.accent)
+                Sign(mark.symbol).font(.system(size: size, weight: .bold)).foregroundStyle(Theme.accent)
             } else {
                 switch mark {
                 // The pointer AI has on the page, small and still.
                 case .working, .paused:
-                    Image(systemName: "cursorarrow").resizable().scaledToFit().fontWeight(.bold).foregroundStyle(Theme.accent)
+                    Sign("cursorarrow").font(.system(size: size, weight: .bold)).foregroundStyle(Theme.accent)
                         .padding(size * 0.04).opacity(mark == .paused ? 0.6 : 1)
                 case .needsAnswer: Circle().fill(Theme.accent).padding(size * 0.14)
                 }
@@ -121,7 +121,7 @@ struct ChatMenuButton: View {
             Divider()
             Button("Delete Chat…", role: .destructive) { isDeleting = true }
         } label: {
-            Label("More for this chat", systemImage: "ellipsis").labelStyle(.iconOnly).words(12, .semibold)
+            Label("More for this chat", sign: "ellipsis").labelStyle(.iconOnly).words(12, .semibold)
                 .foregroundStyle(Theme.quiet)
                 .frame(width: 24, height: 24).contentShape(Rectangle())
         }

@@ -10,6 +10,8 @@ enum Theme {
     static let surface = ThemeColor(.lifted(.surface, 0.03))
     static let ink = ThemeColor(.ink)
     static let quiet = ThemeColor(.quiet)
+    /// Symbols that only name something, or that can be pressed. Those that warn keep their own color.
+    static let symbol = ThemeColor(.symbol)
     static let accent = ThemeColor(.accent)
     /// Text and symbols on the accent color.
     static let onAccent = ThemeColor(.onAccent)
@@ -23,6 +25,10 @@ enum Theme {
 
     /// The sidebar and the side panel.
     static let panel = ThemeColor(.lifted(.panel, 0.03))
+    /// The same where they lie on the ground of the window, and the sheets there. In a theme with colors they are layers
+    /// over its gradient. `seen(in:)` says which color that is at some place.
+    static let panelLayer = ThemeColor(.lifted(.panelLayer, 0.03))
+    static let pageLayer = ThemeColor(.lifted(.pageLayer, 0.03))
     /// Behind the icon of a site that would vanish: light for a dark mark, dark for a light one.
     static let iconTile = ThemeColor(.iconTile)
     /// Behind the icon of a service. The makers draw their icons for white or for near black.

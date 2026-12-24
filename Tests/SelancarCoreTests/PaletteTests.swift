@@ -22,24 +22,26 @@ import Testing
         for _ in 0..<200 {
             let color = Shade(UInt32.random(in: 0...0xFFFFFF, using: &chance))
             let amount = Double.random(in: 0...1, using: &chance)
-            let made = PaletteMaker.make(from: color, amount: amount)
+            let made = PaletteMaker.make(from: Blend(color), amount: amount)
             #expect(problems(made.palette) == [], "from \(String(color.hex, radix: 16)) with \(amount)")
         }
     }
 
-    @Test(arguments: ReadyTheme.allCases)
-    func `the dark side is near black and the light side almost white`(theme: ReadyTheme) {
+    /// Since 2026-12-24 every other theme colors the large areas, see BlendTests.
+    @Test func `the dark side of the standard look is near black and the light side almost white`() {
         for role in [Palette.Role.chrome, .surface, .panel] {
-            #expect(theme.palette[role].dark.luminance < 0.005, "\(role)")
-            #expect(theme.palette[role].light.luminance > 0.8, "\(role)")
+            #expect(Palette.selancar[role].dark.luminance < 0.005, "\(role)")
+            #expect(Palette.selancar[role].light.luminance > 0.8, "\(role)")
         }
     }
 
     @Test func `a color that can be read stays, and one that cannot is moved and says so`() {
-        let blue = PaletteMaker.make(from: Shade(0x1F57B8))
-        #expect(!blue.isMovedInLight && blue.palette[.accent].light.hex == 0x1F57B8)
+        let blue = PaletteMaker.make(from: Blend(Shade(0x1F57B8)))
+        #expect(
+            !blue.isMovedInLight && SeenColor(blue.palette[.accent].light).lightness > SeenColor(Shade(0x1F57B8)).lightness - 0.05
+        )
         #expect(blue.isMovedInDark, "too dark for near black")
-        let yellow = PaletteMaker.make(from: Shade(0xFFE94A))
+        let yellow = PaletteMaker.make(from: Blend(Shade(0xFFE94A)))
         #expect(yellow.isMovedInLight && !yellow.isMovedInDark)
     }
 

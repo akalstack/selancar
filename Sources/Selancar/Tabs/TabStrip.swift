@@ -907,7 +907,7 @@ private struct TabCell: View {
                             .padding(2).background(Circle().fill(isActive ? Theme.surface : Theme.panel))
                             .offset(x: 4.5, y: 4.5).transition(.opacity)
                     } else if isProtected {
-                        Sign("play.fill").font(.system(size: 6.5, weight: .bold)).foregroundStyle(Theme.quiet)
+                        Sign("play.fill").font(.system(size: 6.5, weight: .bold)).foregroundStyle(Theme.symbol)
                             .padding(2.5).background(Circle().fill(isActive ? Theme.surface : Theme.panel))
                             .offset(x: 4.5, y: 4.5).transition(.opacity)
                     }
@@ -1083,7 +1083,7 @@ private struct TabCell: View {
                 ChatSymbol(isWorking: chat.isRunning, moves: shell.moves(chat.id, at: .tab))
             }
         } else if let symbol = tab.url?.ownSymbol {
-            Sign(symbol).font(.system(size: 13)).foregroundStyle(Theme.quiet)
+            Sign(symbol).font(.system(size: 13)).foregroundStyle(Theme.symbol)
                 .frame(width: 20, height: 20)
         } else if showsPage, let page {
             LoadingGlyph(
@@ -1099,7 +1099,7 @@ private struct TabCell: View {
             }
             .opacity(isFaded ? 0.55 : 1)
         } else {
-            Sign("magnifyingglass").font(.system(size: 13)).foregroundStyle(Theme.quiet)
+            Sign("magnifyingglass").font(.system(size: 13)).foregroundStyle(Theme.symbol)
                 .frame(width: 20, height: 20)
         }
     }

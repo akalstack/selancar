@@ -73,13 +73,18 @@ class OwnTab: PageEngine {
     func snapshot() async -> CGImage? {
         guard mayBePictured, !view.bounds.isEmpty, let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds)
         else { return nil }
+        // In a theme with colors its ground is not in the view.
+        if let context = NSGraphicsContext(bitmapImageRep: picture) {
+            context.cgContext.setFillColor(Theme.pageLayer.seen(in: view).cg(in: view))
+            context.cgContext.fill([CGRect(x: 0, y: 0, width: picture.pixelsWide, height: picture.pixelsHigh)])
+        }
         view.cacheDisplay(in: view.bounds, to: picture)
         return picture.cgImage
     }
     func didRenderCurrentSize() async { view.layoutSubtreeIfNeeded() }
     func activity() async -> PageActivity { PageActivity() }
     /// The page color of the theme, as it is now.
-    var ground: NSColor? { Theme.surface.ns(in: view) }
+    var ground: NSColor? { Theme.pageLayer.seen(in: view).ns(in: view) }
 
     /// Its own search takes the place of this one.
     func find(_ text: String, forward: Bool) async -> FindResult { FindResult(isFound: false) }

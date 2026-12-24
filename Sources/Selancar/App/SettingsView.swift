@@ -111,7 +111,7 @@ struct SettingsView: View {
             }
         }
         .buttonStyle(.quiet)
-        .background(Theme.surface)
+        .pageGround()
         .tint(Theme.accent)
         // Changing the page is instant.
         .transaction(value: model.page) { $0.animation = nil }
@@ -147,7 +147,7 @@ private struct SettingsList: View {
         let layout = isNarrow ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
         layout {
             HStack(spacing: 7) {
-                Sign("magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
+                Sign("magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.symbol)
                     .accessibilityHidden(true)
                 PromptField("Search settings", text: $model.query, prompt: "Search")
                     .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink).autocorrectionDisabled()
@@ -210,7 +210,7 @@ private struct SettingsPageButton: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Sign(page.symbol).font(.system(size: 13)).frame(width: 18)
-                    .foregroundStyle(isChosen ? Theme.accent : Theme.quiet)
+                    .foregroundStyle(isChosen ? Theme.accent : Theme.symbol)
                 Text(page.title).words(13, isChosen ? .semibold : .regular).foregroundStyle(Theme.ink)
                 Spacer(minLength: 0)
             }
@@ -264,13 +264,18 @@ private struct AppearanceSettings: View {
             } else {
                 ThemeGrid(look: shell.space.look).padding(.vertical, 8)
                     .setting("Theme Color " + ReadyTheme.allCases.map(\.name).joined(separator: " "))
-                OwnColorRow(look: shell.space.look).setting("Your color")
+                ColorRow(look: shell.space.look).setting("Your colors gradient direction")
                 SettingRow("New tab") { Button("Customize…") { shell.customize(from: .pointer) } }
             }
         } header: {
             Text("Theme")
         } footer: {
             Text("For \(shell.space.profile.displayName) only. Each profile has its own.").modifier(SettingsFooter())
+        }
+        .settings(.appearance)
+        Section("App icon") {
+            AppIconChoice(look: shell.space.look).padding(.vertical, 8)
+                .setting("App icon Dock " + IconChoice.allCases.map(\.name).joined(separator: " "))
         }
         .settings(.appearance)
         Section("Toolbar") {
@@ -318,7 +323,7 @@ private struct ToolbarChoice: View {
         } label: {
             HStack(spacing: 8) {
                 Sign(button.command.symbol).font(.system(size: 13)).frame(width: 18)
-                    .foregroundStyle(isOn ? Theme.accent : Theme.quiet)
+                    .foregroundStyle(isOn ? Theme.accent : Theme.symbol)
                 Text(button.title).words(13, isOn ? .medium : .regular).lineLimit(1)
                     .foregroundStyle(isOn ? Theme.ink : Theme.quiet)
                 Spacer(minLength: 0)

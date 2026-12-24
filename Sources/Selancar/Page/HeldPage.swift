@@ -402,7 +402,7 @@ final class GhostView: NSView {
                 if let id = lead {
                     TabIcon(shell: shell, id: id, name: shell.store.tabs[id]?.url?.siteName ?? "", size: 16)
                 } else {
-                    Sign("link").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
+                    Sign("link").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.symbol)
                 }
                 Text(title).words(13, .medium).foregroundStyle(Theme.ink).lineLimit(1)
                 Spacer(minLength: 0)

@@ -140,7 +140,7 @@ struct ListRow: View {
     var body: some View {
         Button(action: action) {
             HStack(alignment: .firstTextBaseline, spacing: 9) {
-                Sign(symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet).frame(width: 16)
+                Sign(symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.symbol).frame(width: 16)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).words(13, .medium).foregroundStyle(Theme.ink).lineLimit(1)
                     Text(detail).words(12).foregroundStyle(Theme.quiet).lineLimit(1)

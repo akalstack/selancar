@@ -9,7 +9,7 @@ import Testing
     }
 
     @Test func `a look is the same after a restart`() throws {
-        var look = Look(colors: .own(Shade(0xB0532A)))
+        var look = Look(colors: .own(Blend(Shade(0xB0532A))))
         look.amount = 0.8
         look.newTab.picture = PlacedPicture(file: "a.jpg", scale: 2, x: 0.1, y: 0.9).map { ThemePicture($0) }
         look.newTab.background = .picture
@@ -181,7 +181,7 @@ import Testing
         var chance = SeededChance(seed: 20_261_225)
         for _ in 0..<200 {
             func color() -> UInt32 { .random(in: 0...0xFFFFFF, using: &chance) }
-            let palette = PaletteMaker.make(from: Shade(color()), amount: .random(in: 0...1, using: &chance)).palette
+            let palette = PaletteMaker.make(from: Blend(Shade(color())), amount: .random(in: 0...1, using: &chance)).palette
             let (one, two) = (color(), color())
             let isDark = Shade(one).luminance < Shade(two).luminance
             try Self.check(palette, Self.picture(isDark ? one : two, isDark ? two : one), "chance")

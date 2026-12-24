@@ -461,7 +461,7 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             for (line, rect) in lines {
                 let cover = CALayer()
-                cover.backgroundColor = paper.cg(in: self)
+                cover.backgroundColor = paper.seen(in: self, at: rect).cg(in: self)
                 cover.frame = rect
                 cover.opacity = 0
                 cover.zPosition = 1

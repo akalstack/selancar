@@ -227,7 +227,7 @@ private struct EntryView: View, Equatable {
             FinishedSteps(shell: shell, chats: chats, chat: chat, id: entry.id, steps: steps)
         case .answer(let text):
             AnswerView(
-                text: text, isGrowing: isGrowing, background: shell.view == .page ? Theme.panel : Theme.surface,
+                text: text, isGrowing: isGrowing, background: Theme.pageLayer,
                 register: { reading.texts[entry.id] = Reading.Weak(view: $0) }, folds: (chat.folds, "\(entry.id)"),
                 openLarge: { shell.openLarge($0, in: chat.id) },
                 open: { shell.openFromChat($0) })
@@ -258,7 +258,7 @@ private struct EntryView: View, Equatable {
             Button {
                 chats.core?.openNote(path)
             } label: {
-                Label("Read the note \(path)", systemImage: "note.text").words(13).foregroundStyle(Theme.quiet)
+                Label("Read the note \(path)", sign: "note.text").words(13).foregroundStyle(Theme.quiet)
                     .lineLimit(2).contentShape(Rectangle())
             }
             .buttonStyle(PressStyle(scale: 0.985)).help("Open the note")
@@ -336,7 +336,7 @@ private struct QuestionRow: View {
             if !with.isEmpty {
                 Label(
                     "With \(with.formatted(.list(type: .and).locale(Locale(identifier: "en"))))",
-                    systemImage: entry.sharedTabs.isEmpty ? "paperclip" : "square.on.square"
+                    sign: entry.sharedTabs.isEmpty ? "paperclip" : "square.on.square"
                 )
                 .words(12).foregroundStyle(Theme.quiet).lineLimit(2).multilineTextAlignment(.trailing)
             }

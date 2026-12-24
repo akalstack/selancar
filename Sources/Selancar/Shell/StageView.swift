@@ -35,6 +35,10 @@ final class StageView: NSView, ShellStage {
     let sidePanel: ExtensionPanelView
     /// Below the toolbar and the page. It is all there is behind a new tab and a chat without a page.
     private let sheet = SheetView()
+    /// The colors of the theme behind everything, behind that sheet and behind the sidebar.
+    private let frameGround = WindowGround(nil)
+    private let sheetGround = SurfaceView(radius: Theme.sheetRadius, ground: .pageLayer)
+    private let sidebarGround = SurfaceView(radius: Theme.sheetRadius, ground: .panelLayer)
     private let start: NSView
     let pages: PagesView
     let ghost: GhostView
@@ -125,14 +129,15 @@ final class StageView: NSView, ShellStage {
         // The sidebar and its tabs lie above the pages, because a hidden sidebar slides out over them.
         backstage.setAccessibilityHidden(true)
         for view in [
-            backstage, background, barPicture, barGlow, dragArea, sheet, tabBar, navigationGround, actionGround, navigation,
+            backstage, frameGround, background, barPicture, barGlow, dragArea, sheet, sheetGround, tabBar, navigationGround,
+            actionGround, navigation,
             newTab,
             address,
             addressHead, extensions, pages, sidePanel,
             panelShadow,
             backdrop, glow, start,
             input,
-            sidebar, profileGlow, figure,
+            sidebarGround, sidebar, profileGlow, figure,
             sidebarEdge,
             sidebarButton,
             tabs, profiles,
@@ -377,6 +382,7 @@ final class StageView: NSView, ShellStage {
         if isOtherTab { endFlight() }
         let fades = motion.effects == .reduced && layout != old && layout.window == old.window && !isOtherTab
         dragArea.fill(bounds)
+        frameGround.fill(bounds)
         background.fill(bounds)
         backstage.fill(bounds)
         bar.fill(bounds)
@@ -394,7 +400,7 @@ final class StageView: NSView, ShellStage {
 
         panelEdge?.isHidden = !layout.hasPanel
         panelEdge?.move(to: layout.panelEdge, with: spring)
-        [sidebar, profileGlow].forEach { $0.isHidden = false }
+        [sidebar, sidebarGround, profileGlow].forEach { $0.isHidden = false }
         barGlow.isHidden = layout.tabs == .vertical || shell.letters == 0
         barGlow.fill(
             CGRect(x: 0, y: 0, width: min(bounds.width, layout.navigation.minX + 260), height: ShellLayout.toolbarHeight))
@@ -403,6 +409,8 @@ final class StageView: NSView, ShellStage {
         sidebarEdge.isHidden = !layout.isSidebarShown
         sidebarEdge.move(to: layout.sidebarEdge, with: spring)
         sidebar.move(to: layout.sidebar, with: spring)
+        sidebarGround.move(to: layout.sidebar, with: spring)
+        sidebarGround.keepGround(with: spring)
         profileGlow.move(to: layout.sidebar, with: spring)
         figure.move(to: layout.sidebar, with: spring)
         figure.isHidden = sidebar.isHidden
@@ -427,7 +435,7 @@ final class StageView: NSView, ShellStage {
         // Beside the window buttons it stays in view, also in front of a sidebar that slid out.
         sidebarButton.isHidden = !layout.hasSidebarButton
         if fades, layout.isSidebarShown, !old.isSidebarShown {
-            [sidebar, profileGlow, figure, tabs, profiles].forEach { $0.fadeIn(over: MotionToken.fade) }
+            [sidebar, sidebarGround, profileGlow, figure, tabs, profiles].forEach { $0.fadeIn(over: MotionToken.fade) }
         }
         // The letters of the profiles come or go before the buttons, which only go to their new place.
         let step = (ShellLayout.button + Corner.gap) * CGFloat(lettersBefore - shell.letters)
@@ -454,6 +462,9 @@ final class StageView: NSView, ShellStage {
         sheet.move(to: layout.sheet, with: spring)
         // Tabs on top have no sheet around the page, and several pages lie on the ground there.
         sheet.isHidden = layout.tabs == .horizontal && !(layout.view == .start || (layout.view == .chat && !layout.hasPage))
+        sheetGround.move(to: layout.sheet, with: spring)
+        sheetGround.keepGround(with: spring)
+        sheetGround.isHidden = sheet.isHidden
         arrangeStart(from: old, with: spring)
         // From the live picture to the page itself, and back.
         let active = layout.view == .page ? shell.store.activeID : nil
@@ -496,7 +507,7 @@ final class StageView: NSView, ShellStage {
 
     /// After a movement: what cannot be seen stops drawing, and the page takes its final size.
     private func rest() {
-        [sidebar, profileGlow].forEach { $0.isHidden = !layout.isSidebarShown }
+        [sidebar, sidebarGround, profileGlow].forEach { $0.isHidden = !layout.isSidebarShown }
         tabs.isHidden = layout.tabs == .vertical && !layout.isSidebarShown
         profiles.isHidden = !layout.hasProfileRow || !layout.isSidebarShown
         start.isHidden = layout.view != .start
@@ -750,7 +761,7 @@ final class StageView: NSView, ShellStage {
         guard motion.effects != .reduced, layout.view == .chat || layout.isAssistantOpen, let chat = shell.shownChat else {
             return
         }
-        shell.reading(of: chat).willChange(on: Theme.surface)
+        shell.reading(of: chat).willChange(on: Theme.pageLayer)
     }
 
     func sendTyped(_ text: String) {

@@ -56,12 +56,18 @@ public struct Palette: Hashable, Sendable {
         case ink, quiet, accent, onAccent, switchOn, switchOff, knobOff, iconTile
         case selected, hover, field, bar, barHover, hairline, strongEdge, floatingEdge, selection
         case glow, shadow, veil
+        /// Over the frame of the window: the sidebar and the side panel, then the page. In the standard look they are solid.
+        case panelLayer, pageLayer
+        case symbol
         case logoLowerTail, logoLowerHead, logoUpperTail, logoUpperHead, logoLower, logoUpper
     }
 
     private var tones: [Tone]
     /// What means something and is the same in every theme is then as strong as with Increase Contrast.
     public internal(set) var isOnPicture = false
+    /// The colors of the frame, from one end of the window to the other. None in the standard look.
+    public internal(set) var stops: [Tone] = []
+    public internal(set) var direction = Blend.usualDirection
 
     public subscript(role: Role) -> Tone {
         get { tones[role.rawValue] }
@@ -74,15 +80,15 @@ public struct Palette: Hashable, Sendable {
     public static let selancar = Palette { role in
         switch role {
         case .chrome: Tone(0xE9EDF4, 0x040609)
-        case .surface: Tone(0xFCFDFF, 0x070A10)
-        case .panel: Tone(0xF3F6FA, 0x080B12)
+        case .surface, .pageLayer: Tone(0xFCFDFF, 0x070A10)
+        case .panel, .panelLayer: Tone(0xF3F6FA, 0x080B12)
         case .input: Tone(0xFFFFFF, 0x111723)
         case .highlight: Tone(0xFFFFFF, 0x14213D)
         case .bubble: Tone(0xE4ECF8, 0x14213D)
         case .glassTint: Tone(0xF6F9FD, 0x05070C, alpha: (0.6, 0.6))
         case .glassCover: Tone(0xF8FBFF, 0x05070C, alpha: (0.85, 0.78))
         case .ink: Tone(0x0E1729, 0xEDF2FB)
-        case .quiet: Tone(0x4E5A70, 0x96A3BA, strong: (0x36425A, 0xC5CFE0))
+        case .quiet, .symbol: Tone(0x4E5A70, 0x96A3BA, strong: (0x36425A, 0xC5CFE0))
         case .accent: Tone(0x1F57B8, 0x6DB3FF, strong: (0x103C86, 0xA9D2FF))
         case .onAccent: Tone(0xFFFFFF, 0x05101F)
         case .switchOn: Tone(0x1F57B8, 0x2F7BE0, strong: (0x103C86, 0x6DB3FF))
@@ -116,7 +122,16 @@ public struct Palette: Hashable, Sendable {
         let page = over(.black, .surface), panel = over(.black, .panel), frame = over(.black, .chrome)
         let input = over(.black, .input)
         let bright = over(.white, .glassTint, .glassCover), dark = over(.black, .glassTint, .glassCover)
-        return [
+        let ends = ends(side).flatMap { end in
+            let panel = over(end, .panelLayer), page = over(end, .pageLayer)
+            return [
+                ("frame at an end", end), ("panel at an end", panel), ("page at an end", page),
+                ("address bar at an end", over(end, .bar)), ("address bar at an end, pointed at", over(end, .barHover)),
+                ("field on a panel at an end", over(panel, .field)), ("row pointed at, at an end", over(panel, .hover)),
+                ("field on a page at an end", over(page, .field)), ("pointed at on a page at an end", over(page, .hover)), ("selected row at an end", over(panel, .selected)),
+            ]
+        }
+        return ends + [
             ("page", page), ("panel", panel), ("frame", frame), ("input", input), ("glass over white", bright),
             ("glass over black", dark), ("open tab", over(bright, .highlight)), ("bubble", over(page, .bubble)),
             ("address bar", over(frame, .bar)), ("address bar, pointed at", over(frame, .barHover)),

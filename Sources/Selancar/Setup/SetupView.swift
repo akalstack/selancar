@@ -28,7 +28,7 @@ struct SetupView: View {
             let picture = Self.picture(in: size)
             let left = Self.columnLeft(size)
             ZStack(alignment: .topLeading) {
-                Theme.chrome.accessibilityHidden(true)
+                FrameGround().accessibilityHidden(true)
 
                 WindowPicture(model: model, window: size)
                     .frame(width: picture.width, height: picture.height)
@@ -61,7 +61,7 @@ struct SetupView: View {
                 }
             }
         }
-        .background(Theme.chrome)
+        .background { FrameGround() }
         .ignoresSafeArea()
     }
 
@@ -502,12 +502,12 @@ private struct LookStep: View {
                 ) {
                     model.choose(.vertical)
                 } icon: {
-                    Sign("sidebar.left").font(.system(size: 16)).foregroundStyle(Theme.quiet).frame(width: 24)
+                    Sign("sidebar.left").font(.system(size: 16)).foregroundStyle(Theme.symbol).frame(width: 24)
                 }
                 Choice(title: "Tabs on top", detail: "More width for the page", isChosen: look.tabs == .horizontal) {
                     model.choose(.horizontal)
                 } icon: {
-                    Sign("menubar.rectangle").font(.system(size: 16)).foregroundStyle(Theme.quiet).frame(width: 24)
+                    Sign("menubar.rectangle").font(.system(size: 16)).foregroundStyle(Theme.symbol).frame(width: 24)
                 }
             }
             AppearanceRow(look: look).padding(.top, 6)

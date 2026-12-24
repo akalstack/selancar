@@ -238,7 +238,9 @@ fn all_tools(set: ToolSet) -> Vec<Tool> {
             "make_theme",
             "Changes how the whole browser looks, at once. Leave out what should stay. For a whole new theme give all of it, with a picture for new_tab and sidebar.",
             object(
-                json!({"name": text("A short name."), "color": text("Its main color as #rrggbb. Selancar makes the others and keeps everything readable, light and dark."),
+                json!({"name": text("A short name."), "colors": {"type": "array", "items": {"type": "string"}, "maxItems": 5, "description": "One to five as #rrggbb, the main one first. Several run into each other over the whole window. Selancar makes the others and keeps everything readable, light and dark."},
+                "direction": text("Where the last color lies: top, right, bottom, left, or a corner such as bottom right."),
+                "amount": {"type": "number", "description": "How much of the colors is seen, from 0 to 1."},
                 "font": text("System, Rounded, Serif, Typewriter, Space Grotesk, Quicksand, Pixelify Sans, or another font of this Mac."),
                 "icons": {"type": "string", "enum": ["standard", "thin", "bold", "filled", "pixel"]},
                 "corners": {"type": "string", "enum": ["square", "small", "standard", "round"]},
@@ -788,7 +790,13 @@ pub fn parse(name: &str, args: &Value, numbers: &Numbers) -> Result<Request, Str
             let pictures = args.get("pictures").and_then(Value::as_object).into_iter().flatten();
             let wish = ThemeWish {
                 name: optional("name"),
-                color: optional("color"),
+                // Small models write one color where a list is asked for.
+                colors: match args.get("colors") {
+                    Some(Value::Array(all)) => all.iter().filter_map(Value::as_str).take(5).map(|v| clip(&visible(v), 80)).collect(),
+                    _ => optional("colors").or_else(|| optional("color")).into_iter().collect(),
+                },
+                direction: optional("direction"),
+                amount: args.get("amount").and_then(Value::as_f64).filter(|v| v.is_finite()),
                 font: optional("font"),
                 icons: optional("icons"),
                 corners: optional("corners"),
@@ -1074,7 +1082,7 @@ mod tests {
         else {
             panic!()
         };
-        assert_eq!((wish.color.as_deref(), wish.corners.as_deref(), wish.font), (Some("#ff00aa"), Some("3"), None));
+        assert_eq!((wish.colors, wish.corners.as_deref(), wish.font), (vec!["#ff00aa".to_string()], Some("3"), None));
         assert_eq!(wish.pictures.len(), 2, "a number is no description");
         assert!(wish.pictures.iter().all(|p| p.shows.chars().count() <= 600 && !p.shows.contains('\n')));
     }

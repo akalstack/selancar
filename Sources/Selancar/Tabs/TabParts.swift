@@ -37,7 +37,7 @@ struct GroupHeading: View {
                         .fixedSize()
                 }
                 if isRow {
-                    Sign("chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.quiet)
+                    Sign("chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.symbol)
                         .rotationEffect(.degrees(isFolded ? 0 : 90))
                         .animation(motion.move(.toggle), value: isFolded)
                         .frame(width: 14)

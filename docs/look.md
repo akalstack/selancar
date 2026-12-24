@@ -36,6 +36,8 @@ A title that is too long fades out at its end. It has no dots.
 
 Every surface, line and symbol takes its color from a role in `Theme`, and never writes one. That is how a theme can color everything.
 
+In a theme with colors the ground is one gradient over the whole window. The sidebar and every sheet show that gradient through a layer of their own: `panelLayer` and `pageLayer` instead of a flat color (`WindowGround`, or `ground:` of a `SurfaceView`). In the standard look both are the flat colors they always were. `FixedColorTests` names every color a view writes itself.
+
 | Role | For |
 | --- | --- |
 | `chrome` | The ground of the window |
@@ -45,6 +47,7 @@ Every surface, line and symbol takes its color from a role in `Theme`, and never
 | `field`, `hover` | Quiet places to click, and the one below the pointer |
 | `accent` | The main action and what is active, in small areas only |
 | `ink`, `quiet` | Words, and words that step back |
+| `symbol` | Symbols, always drawn with `Sign` or `Label(_:sign:)` |
 
 ## Symbols
 

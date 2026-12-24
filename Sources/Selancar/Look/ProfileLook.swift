@@ -59,11 +59,13 @@ final class ProfileLook {
         pictures = url.map {
             OwnPictures(folder: $0.deletingLastPathComponent().appending(path: "Pictures", directoryHint: .isDirectory))
         }
-        let palette = isPrivate ? Look.privatePalette : .selancar
+        let plain = isPrivate ? Look.privatePalette : .selancar
+        let palette = DisplayNeeds.shared.reducesTransparency ? plain.solid() : plain
         self.palette = palette
-        made = .init(palette: palette)
+        made = .init(palette: plain)
         live = LiveColors(palette)
         livePictured = LiveColors(palette.onPicture())
+        watchTransparency()
         // Read at once: it is small, and a window must not show other colors first.
         guard !isPrivate, let url, let data = try? Data(contentsOf: url) else { return }
         if let look = try? JSONDecoder().decode(Look.self, from: data) { show(look) }
@@ -237,15 +239,30 @@ final class ProfileLook {
         if look.newTab != before.newTab || look.pictures != before.pictures { changed() }
     }
 
+    /// For Reduce Transparency the layers over the gradient are solid.
+    private func seen(_ palette: Palette) -> Palette { DisplayNeeds.shared.reducesTransparency ? palette.solid() : palette }
+
+    private func watchTransparency() {
+        withObservationTracking {
+            _ = DisplayNeeds.shared.reducesTransparency
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.showColors(fades: false)
+                self?.watchTransparency()
+            }
+        }
+    }
+
     private func showColors(fades: Bool) {
-        made = look.made()
-        guard made.palette != palette || look.style != style else { return }
-        live.set(made.palette)
+        if !isFixed { made = look.made() }
+        let new = seen(made.palette)
+        guard new != palette || look.style != style else { return }
+        live.set(new)
         live.set(look.style)
-        livePictured.set(made.palette.onPicture())
+        livePictured.set(new.onPicture())
         livePictured.set(look.style)
         if fades { eachWindow { $0.dissolve() } }
-        palette = made.palette
+        palette = new
         style = look.style
         CATransaction.begin()
         CATransaction.setDisableActions(true)

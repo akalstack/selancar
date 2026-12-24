@@ -7,8 +7,12 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Default, uniffi::Record)]
 pub struct ThemeWish {
     pub name: Option<String>,
-    /// "#rrggbb". The app makes all others from it and corrects what would be hard to read.
-    pub color: Option<String>,
+    /// "#rrggbb", the main one first. The app makes all others from them and corrects what would be hard to read.
+    pub colors: Vec<String>,
+    /// Where the last color lies: top, right, bottom, left or a corner.
+    pub direction: Option<String>,
+    /// How much of the colors is seen, from 0 to 1.
+    pub amount: Option<f64>,
     pub font: Option<String>,
     pub icons: Option<String>,
     pub corners: Option<String>,

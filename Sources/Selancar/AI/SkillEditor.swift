@@ -194,7 +194,7 @@ struct SkillReview: View {
             }
             SkillCompare(old: review.old?.skill.words, new: words, maxHeight: 300)
             ForEach(warnings(draft), id: \.self) { warning in
-                Label(warning, systemImage: "exclamationmark.triangle").words(12).foregroundStyle(Theme.warning)
+                Label(warning, sign: "exclamationmark.triangle").words(12).foregroundStyle(Theme.warning)
                     .fixedSize(horizontal: false, vertical: true)
             }
             SkillPowers()

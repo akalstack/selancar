@@ -1291,7 +1291,7 @@ Decided on 2026-12-23. A theme always has a light and a dark side that belong to
 
 - **Light, dark or automatic** is one choice, the theme is another.
 - **Ready themes:** Selancar (navy, the default), Graphite, Teal, Forest, Sand, Copper, Rose and Violet. Few, and each one made and looked at by hand in both sides.
-- **Your color:** pick any color, and Selancar makes a whole theme from it, light and dark. A color that would be hard to read is moved to the nearest one that works, and the panel says so.
+- **Your colors:** pick one to five, and Selancar makes a whole theme from it, light and dark. A color that would be hard to read is moved to the nearest one that works, and the panel says so.
 - **A theme colors everything, as in Discord** (the owner, 2026-12-24: "i want it like how Discord works"). This replaces "no large colored areas" for every theme except the standard one. The standard look, Selancar, stays near black and almost white.
   - **Everywhere:** the window, sidebar, tabs, toolbar and address bar, new tab, chat, cards, inputs, menus of our own, small windows, Settings, the Gallery and setup. Nobody has to look for what changed.
   - **One to five colors.** With two or more they run into each other over the whole window as one gradient behind everything, with a direction to choose. Panels lie over it as one lighter or darker layer, so they still stand apart.

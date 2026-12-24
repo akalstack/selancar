@@ -149,7 +149,7 @@ struct ExtensionButtons: View {
             Divider()
             Button("Extension Settings…") { shell.openSettings(.extensions) }
         } label: {
-            Sign("puzzlepiece.extension").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.quiet)
+            Sign("puzzlepiece.extension").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.symbol)
                 .frame(width: ShellLayout.button, height: ShellLayout.button)
                 .padding(ShellLayout.buttonReach)
                 .contentShape(Rectangle())

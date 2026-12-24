@@ -152,6 +152,17 @@ struct Sign: View {
     }
 }
 
+extension Label where Title == Text, Icon == Sign {
+    /// A word with a symbol of the chosen set.
+    init(_ title: String, sign: String) {
+        self.init {
+            Text(title)
+        } icon: {
+            Sign(sign)
+        }
+    }
+}
+
 /// Main symbols on a grid of 9 by 9, drawn for Selancar.
 nonisolated enum PixelSign {
     static let all: [String: [String]] = [

@@ -67,7 +67,7 @@ private struct WaitingHeader: View {
                 } label: {
                     HStack(spacing: 6) {
                         words(list)
-                        Sign("chevron.up").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.quiet)
+                        Sign("chevron.up").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.symbol)
                             .rotationEffect(.degrees(chat.isWaitingOpen ? 180 : 0))
                     }
                     .frame(maxHeight: .infinity).contentShape(Rectangle())
@@ -199,7 +199,7 @@ private struct WaitingRow: View {
             Text(message.title).words(13).foregroundStyle(isChanging ? Theme.accent : Theme.ink).lineLimit(1)
                 .background { if let flight { Color.clear.landing(flight, message.text, shell.flights) } }
             if !message.with.isEmpty, !message.text.isEmpty {
-                Sign("paperclip").font(.system(size: 11)).foregroundStyle(Theme.quiet)
+                Sign("paperclip").font(.system(size: 11)).foregroundStyle(Theme.symbol)
                     .help("With \(message.with.joined(separator: ", "))").accessibilityHidden(true)
             }
             Spacer(minLength: 0)

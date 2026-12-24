@@ -214,7 +214,7 @@ private struct FoldButton<Content: View>: View {
         Button(action: action) {
             HStack(spacing: 9) {
                 content
-                Sign("chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.quiet)
+                Sign("chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.symbol)
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
             }
             .frame(height: 24)
@@ -326,7 +326,7 @@ private struct StepRow: View, Equatable {
                     } else if let connector = line.connector, line.state != .failed {
                         ConnectorIcon(connectors: connectors, id: connector, size: 16)
                     } else {
-                        Sign(symbol).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.quiet)
+                        Sign(symbol).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.symbol)
                     }
                 }
                 .frame(width: 16)
@@ -337,7 +337,7 @@ private struct StepRow: View, Equatable {
                     Text(line.detail).words(12).foregroundStyle(Theme.quiet).lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                Sign("chevron.right").font(.system(size: 8, weight: .bold)).foregroundStyle(Theme.quiet)
+                Sign("chevron.right").font(.system(size: 8, weight: .bold)).foregroundStyle(Theme.symbol)
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
                     .opacity(isHovering || isOpen ? 1 : 0)
             }

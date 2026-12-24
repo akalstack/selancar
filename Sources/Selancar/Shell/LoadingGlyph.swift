@@ -45,7 +45,7 @@ struct LoadingGlyph: View {
         } else if let icon {
             SitePicture(icon: icon, size: 20)
         } else {
-            Sign(fallback).font(.system(size: 13)).foregroundStyle(Theme.quiet)
+            Sign(fallback).font(.system(size: 13)).foregroundStyle(Theme.symbol)
         }
     }
 }

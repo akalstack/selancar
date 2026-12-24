@@ -49,6 +49,9 @@ struct SidebarSurface: View {
             shape.fill(Theme.panel)
                 .overlay { PictureBehind(look: look, place: .sidebar, radius: Theme.sheetRadius) }
                 .overlay(shape.strokeBorder(edge))
+        } else if palette.isColored {
+            // The gradient of the window lies behind it, as a solid layer: no glass, no page that shines through.
+            shape.fill(.clear).strokeBorder(DisplayNeeds.shared.increasesContrast ? Theme.strongEdge : edge)
         } else {
             plain(shape)
         }

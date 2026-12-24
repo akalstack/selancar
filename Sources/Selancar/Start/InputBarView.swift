@@ -583,7 +583,7 @@ private struct SharedTabs: View {
                 }
                 if tabs.count > 3 {
                     card(title: "\(tabs.count) tabs", remove: "Remove all tabs", action: shell.removeShared) {
-                        Sign("square.on.square").font(.system(size: 11)).foregroundStyle(Theme.quiet)
+                        Sign("square.on.square").font(.system(size: 11)).foregroundStyle(Theme.symbol)
                     } open: {
                         shell.togglePicker(.tabs)
                     }
@@ -716,7 +716,7 @@ private struct DraftIcon: View {
                     .clipShape(Rounded(4))
             } else {
                 Sign(draft.isPicture ? "photo" : draft.mime == "application/pdf" ? "doc.richtext" : "doc.text")
-                    .font(.system(size: 11)).foregroundStyle(Theme.quiet).frame(width: 18)
+                    .font(.system(size: 11)).foregroundStyle(Theme.symbol).frame(width: 18)
             }
         }
         .accessibilityHidden(true)

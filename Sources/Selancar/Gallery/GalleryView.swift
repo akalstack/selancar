@@ -28,7 +28,7 @@ struct GalleryView: View {
                 .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .background(Theme.surface)
+        .pageGround()
         .tint(Theme.accent)
         .buttonStyle(.quiet)
     }
@@ -276,7 +276,7 @@ private struct GalleryBar: View {
                 }
             }
         } label: {
-            Label("Add your own", systemImage: "plus").labelStyle(.iconOnly).words(13, .semibold)
+            Label("Add your own", sign: "plus").labelStyle(.iconOnly).words(13, .semibold)
                 .foregroundStyle(Theme.ink).frame(width: 28, height: 28).background(Circle().fill(Theme.field))
                 .contentShape(Circle())
         }

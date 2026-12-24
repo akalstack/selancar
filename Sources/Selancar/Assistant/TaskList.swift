@@ -12,7 +12,8 @@ final class TaskListSurface: SurfaceView {
     init(shell: ShellModel, chats: ChatController) {
         self.shell = shell
         content = .of(TaskList(shell: shell, chats: chats, rows: rows), shell.motion, shell.space.look)
-        super.init(fill: Theme.surface, border: Theme.sheetEdge, radius: Theme.sheetRadius, clips: true)
+        super.init(
+            fill: Theme.surface, border: Theme.sheetEdge, radius: Theme.sheetRadius, clips: true, ground: .pageLayer)
         addSubview(content)
         isHidden = true
         setAccessibilityIdentifier(AIMark.prefix + "tasks")
@@ -32,6 +33,7 @@ final class TaskListSurface: SurfaceView {
         if trades {
             // The same surface to the eye. It is there at once, and what is on it comes in from the side it belongs to.
             move(to: layout.list(), with: nil)
+            keepGround(with: nil)
             alphaValue = 1
             isHidden = !isShown
             if isShown, let spring {
@@ -41,6 +43,7 @@ final class TaskListSurface: SurfaceView {
         } else {
             if isShown { isHidden = false }
             move(to: layout.list(slidesOut: slides), with: spring)
+            keepGround(with: spring)
             fade(to: slides || isShown ? 1 : 0, over: spring == nil ? nil : MotionToken.fade)
         }
         content.move(to: CGRect(origin: .zero, size: layout.list().size), with: nil)
@@ -134,7 +137,7 @@ struct TaskList: View {
 
     private func field(_ board: TaskBoard, _ search: TaskSearch) -> some View {
         HStack(spacing: 7) {
-            Sign("magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
+            Sign("magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.symbol)
                 .accessibilityHidden(true)
             PromptField("Search tasks", text: Bindable(search).query, prompt: "Search tasks")
                 .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink)

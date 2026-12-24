@@ -17,8 +17,8 @@ struct WindowPicture: View {
                 isAssistantOpen: true,
                 hasAssistant: ai.isOn(.chat), view: showsPage ? .page : .start, hasPage: showsPage)
             ZStack(alignment: .topLeading) {
-                Theme.chrome
-                Rounded(Theme.sheetRadius).fill(Theme.panel).strokeBorder(
+                FrameGround()
+                Rounded(Theme.sheetRadius).fill(Theme.panelLayer).strokeBorder(
                     Theme.hairline
                 )
                 .place(layout.sidebar)
@@ -28,7 +28,7 @@ struct WindowPicture: View {
                     }
                 }
                 .offset(x: 20, y: 20)
-                Rounded(Theme.sheetRadius).fill(Theme.surface).strokeBorder(
+                Rounded(Theme.sheetRadius).fill(Theme.pageLayer).strokeBorder(
                     Theme.hairline
                 )
                 .place(layout.page)
@@ -89,7 +89,7 @@ struct WindowPicture: View {
                     y: isVertical ? below + CGFloat(index) * 40 : inset)
             }
             if model.shell.ai.isOn(.tidy), isVertical {
-                Label("Tidy", systemImage: "square.3.layers.3d").words(15, .medium)
+                Label("Tidy", sign: "square.3.layers.3d").words(15, .medium)
                     .foregroundStyle(Theme.accent)
                     .offset(x: 12, y: area.height - 40)
                     .transition(.opacity)
@@ -156,7 +156,7 @@ struct WindowPicture: View {
         let input = layout.input()
         return ZStack(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
-                Rounded(Theme.sheetRadius).fill(Theme.panel).strokeBorder(
+                Rounded(Theme.sheetRadius).fill(Theme.panelLayer).strokeBorder(
                     Theme.hairline)
                 VStack(alignment: .leading, spacing: 14) {
                     Rounded(14).fill(Theme.field).frame(width: 190, height: 38)

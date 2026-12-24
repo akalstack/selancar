@@ -10,7 +10,7 @@ final class ChatSurface: SurfaceView {
     /// Told by SwiftUI, for a surface that is still being made.
     private final class Places { var changed: ((CGRect) -> Void)? }
     private let shell: ShellModel
-    private let paper = SurfaceView(fill: Theme.surface)
+    private let paper = SurfaceView(fill: Theme.surface, ground: .pageLayer)
     private let ground: HostView<AnyView>
     private let transcript: HostView<AnyView>
     private let title: HostView<AnyView>
@@ -37,7 +37,8 @@ final class ChatSurface: SurfaceView {
         status = host(ChatStatus(shell: shell, chats: chats), isCalm: true)
         let places = Places()
         reach = host(ReachButtons(shell: shell, chats: chats) { places.changed?($0) }, isCalm: true)
-        super.init(fill: Theme.surface, border: Theme.sheetEdge, radius: Theme.sheetRadius, clips: true)
+        super.init(
+            fill: Theme.surface, border: Theme.sheetEdge, radius: Theme.sheetRadius, clips: true, ground: .pageLayer)
         for view in [paper, ground, transcript, status, reach, title, actions] { addSubview(view) }
         places.changed = { [weak self] in self?.reachable = $0 }
         reach.clickArea = { [weak self] in self?.reachable ?? .zero }
@@ -96,6 +97,8 @@ final class ChatSurface: SurfaceView {
         border = isInSheet ? nil : Theme.sheetEdge
         fade(to: layout.view == .start || (!slides && !isShown) ? 0 : 1, over: chatFade(layout, spring, fades))
         paper.move(to: CGRect(origin: .zero, size: CGSize(width: 4000, height: 4000)), with: nil)
+        keepGround(with: spring)
+        paper.keepGround(with: spring)
         paper.fade(to: layout.view == .page ? 0 : 1, over: spring == nil ? nil : 0.25)
         if fades, isShown { fadeIn(over: MotionToken.fade) }
 

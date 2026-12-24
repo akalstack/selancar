@@ -232,7 +232,7 @@ extension ThemeScene {
 
     /// - Parameter pictures: The drawn ones for a place, light and dark.
     public func theme(_ pictures: [PicturePlace: ThemePicture] = [:]) -> BrowserTheme {
-        var look = Look(colors: .own(Shade(color)))
+        var look = Look(colors: .own(Blend(Shade(color))))
         look.amount = 0.7
         look.style = style
         for (place, picture) in pictures { look.setPicture(picture, at: place) }

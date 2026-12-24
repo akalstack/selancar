@@ -154,7 +154,7 @@ final class DiagramCanvas: NSView {
         context.saveGState()
         context.translateBy(x: offset.x, y: offset.y)
         context.scaleBy(x: scale, y: scale)
-        DiagramPainter(picture: picture, paper: paper, colors: liveColors).draw(in: context)
+        DiagramPainter(picture: picture, paper: paper.seen(in: self), colors: liveColors).draw(in: context)
         context.restoreGState()
     }
 
@@ -190,7 +190,7 @@ struct DrawingLine: View {
     var symbol = "point.3.connected.trianglepath.dotted"
 
     var body: some View {
-        Label(words, systemImage: symbol)
+        Label(words, sign: symbol)
             .words(13).foregroundStyle(Theme.quiet)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }

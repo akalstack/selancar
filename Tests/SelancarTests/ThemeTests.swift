@@ -51,6 +51,58 @@ extension AppTests {
             #expect(!shell.space.look.canUndo)
         }
 
+        @Test func `one gradient lies behind the whole window, and the sidebar and the page are layers over it`() async throws {
+            let (shell, window) = testWindow()
+            defer { window.close() }
+            window.appearance = NSAppearance(named: .darkAqua)
+            shell.motion.override(.reduced)
+            shell.space.look.change { $0.colors = .own(Blend([Shade(0xC02040), Shade(0x2040C0)], direction: 180)) }
+            await window.rest()
+            let palette = shell.space.look.palette, stage = window.stage, side = window.effectiveAppearance.side
+            // Above the page and below the sidebar, where nothing else lies.
+            let page = shell.layout(in: stage.bounds.size).card, sidebar = shell.layout(in: stage.bounds.size).sidebar
+            let places: [(CGPoint, Palette.Role?)] = [
+                (CGPoint(x: page.midX, y: 2), nil), (CGPoint(x: page.midX, y: stage.bounds.maxY - 2), nil),
+                (CGPoint(x: page.maxX - 20, y: page.minY + 20), .pageLayer),
+                (CGPoint(x: sidebar.midX, y: sidebar.maxY - 80), .panelLayer),
+            ]
+            for (place, role) in places {
+                let point = CGPoint(x: place.x / stage.bounds.width, y: place.y / stage.bounds.height)
+                let wanted = role.map { palette.seen($0, at: point, side) } ?? palette.frame(at: point, side)
+                var seen: Shade?
+                try await until("\(wanted) at \(place)", sees: { "\(String(describing: seen))" }) {
+                    seen = color(of: window, at: place)
+                    guard let seen else { return false }
+                    return abs(seen.red - wanted.red) < 0.04 && abs(seen.green - wanted.green) < 0.04
+                        && abs(seen.blue - wanted.blue) < 0.04
+                }
+            }
+        }
+
+        /// Counted from the top left.
+        private func color(of window: NSWindow, at place: CGPoint) -> Shade? {
+            guard let picture = Camera.picture(of: window.windowNumber) else { return nil }
+            let scale = CGFloat(picture.width) / window.frame.width
+            guard let one = picture.cropping(to: CGRect(x: place.x * scale, y: place.y * scale, width: 1, height: 1)) else {
+                return nil
+            }
+            var pixel = [UInt8](repeating: 0, count: 4)
+            pixel.withUnsafeMutableBytes { bytes in
+                CGContext(
+                    data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)?
+                    .draw(one, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            }
+            return Shade(red: Double(pixel[0]) / 255, green: Double(pixel[1]) / 255, blue: Double(pixel[2]) / 255)
+        }
+
+        @Test func `the icon keeps its shape in every color`() throws {
+            for choice in IconChoice.allCases {
+                let image = try #require(AppIconDrawing.image(choice.colors(.selancar) ?? .selancar, side: 64))
+                #expect(image.width == 64 && image.alphaInfo == .premultipliedLast)
+            }
+        }
+
         @Test func `two windows of two profiles have two themes, and only one changes`() async throws {
             let (first, one) = testWindow(), (second, two) = testWindow()
             defer { [one, two].forEach { $0.close() } }
@@ -127,10 +179,10 @@ extension AppTests {
 
         @Test func `a slider is undone in one step`() {
             let look = ProfileLook(file: nil, isPrivate: false)
-            look.change { $0.colors = .own(Shade(0x3A8F5C)) }
+            look.change { $0.colors = .own(Blend(Shade(0x3A8F5C))) }
             for step in 0...20 { look.change("amount") { $0.amount = Double(step) / 20 } }
             look.undo()
-            #expect(look.look.amount == PaletteMaker.usualAmount && look.look.colors == .own(Shade(0x3A8F5C)))
+            #expect(look.look.amount == PaletteMaker.usualAmount && look.look.colors == .own(Blend(Shade(0x3A8F5C))))
             look.undo()
             #expect(look.look == .standard && !look.canUndo)
         }

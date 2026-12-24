@@ -14,7 +14,7 @@ import Testing
             ```
             """
         let wish = try #require(ThemeWish(answer: answer)), look = wish.applied(to: .standard)
-        #expect(wish.name == "Harbor" && look.colors == .own(Shade(0x336699)))
+        #expect(wish.name == "Harbor" && look.colors == .own(Blend(Shade(0x336699))))
         #expect(look.style.font.name == "Serif" && look.style.icons == .thin && look.style.corners == 1.5)
         #expect(wish.toMake.map(\.spot) == [.place(.newTab), .place(.sidebar), .figure])
         #expect(look.pictures.isEmpty && look.newTab.picture == nil, "nothing is taken away before the new one is there")
@@ -28,7 +28,7 @@ import Testing
     @Test func `what makes no sense is left out and the rest still works`() throws {
         let answer = ##"{"color": "#0af", "font": "../../etc/passwd; x", "icons": "skulls", "corners": "1e999", "pictures": 7}"##
         let look = try #require(ThemeWish(answer: answer)).applied(to: .standard)
-        #expect(look.colors == .own(Shade(0x00aaff)) && look.style == Look.standard.style)
+        #expect(look.colors == .own(Blend(Shade(0x00aaff))) && look.style == Look.standard.style)
         #expect(ThemeWish(corners: "-40").applied(to: .standard).style.corners >= 0)
         #expect(ThemeWish(corners: "nan").isEmpty)
     }
@@ -43,7 +43,7 @@ import Testing
         var look = Look.standard
         look.figure = ThemeFigure(file: "a.png", size: 1)
         #expect(ThemeWish(pictures: ["figure": " "]).applied(to: look).figure == nil)
-        #expect(ThemeWish(color: "#fff").applied(to: look).figure != nil)
+        #expect(ThemeWish(colors: ["#fff"]).applied(to: look).figure != nil)
     }
 
     @Test func `a drawing is found in an answer, and one with a script is refused`() throws {
@@ -54,7 +54,7 @@ import Testing
 
     @Test func `the look in words has a color an AI can write back`() {
         var look = Look.standard
-        look.colors = .own(Shade(0x0000ff))
+        look.colors = .own(Blend(Shade(0x0000ff)))
         #expect(look.inWords.contains("#0000ff") && look.inWords.hasSuffix("no pictures."))
     }
 }

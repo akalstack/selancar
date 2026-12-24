@@ -234,7 +234,7 @@ final class ThemeMaker {
             let data = try await center.makePicture(ai, shows, isFigure ? .figure : Self.isWide(part.spot) ? .wide : .tall)
             return (try await pictures.add(data, isFigure: isFigure).picture, nil)
         case .drawing:
-            let color: Shade? = if case .own(let shade) = look.look.colors { shade } else { nil }
+            let color: Shade? = if case .own(let blend) = look.look.colors { blend.first } else { nil }
             let question = ThemeWish.drawingQuestion(shows, for: part.spot, color: color)
             let answer = try await center.answerOnce(question, by: speaker ?? center.defaultChoice, within: .seconds(240))
             return (try await pictures.add(ThemeWish.drawing(in: answer), for: part.spot), nil)
@@ -271,7 +271,7 @@ extension ProfileLook {
         var seen = SeenColor(palette[.accent].light)
         seen.hue = (seen.hue + 0.38).truncatingRemainder(dividingBy: 1)
         seen.strength = max(seen.strength, 0.1)
-        change { $0.colors = .own(seen.shade()) }
+        change { $0.colors = .own(Blend(seen.shade())) }
     }
 
     func anotherFont() {
@@ -295,7 +295,8 @@ extension ThemeWish {
     /// What an AI said in a chat, before anything of it is believed.
     init(_ wish: SelancarAI.ThemeWish) {
         self.init(
-            name: wish.name, color: wish.color, font: wish.font, icons: wish.icons, corners: wish.corners,
+            name: wish.name, colors: wish.colors, direction: wish.direction, amount: wish.amount, font: wish.font,
+            icons: wish.icons, corners: wish.corners,
             pictures: Dictionary(wish.pictures.map { ($0.place, $0.shows) }) { $1 })
     }
 }

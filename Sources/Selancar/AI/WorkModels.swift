@@ -200,7 +200,7 @@ private struct ModelRow: View {
                     }
                     Text(name).words(13).foregroundStyle(choice == nil ? Theme.quiet : Theme.ink).lineLimit(1)
                     Sign("chevron.up.chevron.down").font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(Theme.quiet)
+                        .foregroundStyle(Theme.symbol)
                 }
                 .padding(.horizontal, 10).frame(height: 28)
                 .background(

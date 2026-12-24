@@ -350,7 +350,9 @@ final class Reading {
         self.before = nil
         let old = CALayer()
         let height = CGFloat(before.image.height) / before.scale
-        document.effectiveAppearance.performAsCurrentDrawingAppearance { old.backgroundColor = before.paper.cg(in: document) }
+        document.effectiveAppearance.performAsCurrentDrawingAppearance {
+            old.backgroundColor = before.paper.seen(in: document).cg(in: document)
+        }
         old.contents = before.image
         old.contentsScale = before.scale
         old.contentsGravity = .resize

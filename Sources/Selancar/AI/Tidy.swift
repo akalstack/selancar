@@ -135,7 +135,7 @@ struct TidyButton: View {
                 shell.perform(.tidyTabs, from: .pointer)
             } label: {
                 Sign(BrowserCommand.tidyTabs.symbol).font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(isHovering ? Theme.ink : Theme.quiet).frame(width: 28, height: 28)
+                    .foregroundStyle(isHovering ? Theme.ink : Theme.symbol).frame(width: 28, height: 28)
                     .background(Rounded(7).fill(isHovering ? Theme.field : .clear))
                     .contentShape(Rectangle())
             }

@@ -56,14 +56,14 @@ struct SettingsCatalog {
                     switch shell.space.look.look.colors {
                     case .ready(let theme): theme.rawValue
                     // Only Undo gives this back.
-                    case .own(let color): "#" + String(color.hex, radix: 16)
+                    case .own(let blend): "#" + String(format: "%06x", blend.first.hex)
                     }
                 },
                 set: { name in
                     if let theme = ReadyTheme(rawValue: name) {
                         shell.space.look.change { $0.colors = .ready(theme) }
                     } else if name.hasPrefix("#"), let hex = UInt32(name.dropFirst(), radix: 16) {
-                        shell.space.look.change { $0.colors = .own(Shade(hex)) }
+                        shell.space.look.change { $0.colors = .own(Blend(Shade(hex))) }
                     }
                 }),
         ]

@@ -149,7 +149,7 @@ struct ProfileRowView: View {
                 }
             }
         } label: {
-            Sign("ellipsis").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.quiet)
+            Sign("ellipsis").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.symbol)
                 .overlay(alignment: .topTrailing) {
                     Circle().fill(Theme.accent).frame(width: 7, height: 7).offset(x: 6, y: -6)
                         .opacity(rest.contains { shell.windows?.needsAnswer($0) == true } ? 1 : 0)

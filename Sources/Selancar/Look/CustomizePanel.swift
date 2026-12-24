@@ -135,8 +135,9 @@ private struct CustomizeView: View {
                     CustomizePart("Make your own") { ThemeMakerView(shell: shell) }
                     CustomizePart("Theme") {
                         ThemeGrid(look: look, width: 126, height: 70)
-                        OwnColorRow(look: look)
+                        ColorRow(look: look)
                     }
+                    CustomizePart("App icon") { AppIconChoice(look: look) }
                     CustomizePart("Whole themes") { WholeThemeRow(shell: shell) }
                     CustomizePart("Light or dark") { AppearancePicker(look: shell.look) }
                     CustomizePart("Letters, icons and corners") { StyleChoice(look: look) }
@@ -287,7 +288,7 @@ private struct BackgroundChoice: View {
                     if let picture = look.picture(at: .newTab, Side(isDark: scheme == .dark))?.image {
                         Image(decorative: picture, scale: 1).resizable().scaledToFill()
                     } else {
-                        Sign("photo").foregroundStyle(Theme.quiet)
+                        Sign("photo").foregroundStyle(Theme.symbol)
                     }
                 }
             }
@@ -424,7 +425,7 @@ private struct ChosenSite: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Sign("line.3.horizontal").font(.system(size: 11)).foregroundStyle(Theme.quiet).accessibilityHidden(true)
+            Sign("line.3.horizontal").font(.system(size: 11)).foregroundStyle(Theme.symbol).accessibilityHidden(true)
             StartSiteIcon(shell: shell, url: site.url, name: site.name, size: 16).frame(width: 18)
             TextField("Name", text: $name).textFieldStyle(.plain).labelsHidden().words(13).foregroundStyle(
                 Theme.ink

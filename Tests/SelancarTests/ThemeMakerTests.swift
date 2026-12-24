@@ -26,7 +26,7 @@ extension AppTests {
 
         private let drawing = ##"<svg viewBox="0 0 10 10"><rect width="10" height="10" fill="#223355"/></svg>"##
         private func wish(_ pictures: String...) -> Selancar.ThemeWish {
-            .init(name: "Harbor", color: "#336699", pictures: Dictionary(pictures.map { ($0, "A calm sea") }) { $1 })
+            .init(name: "Harbor", colors: ["#336699"], pictures: Dictionary(pictures.map { ($0, "A calm sea") }) { $1 })
         }
 
         @Test func `words become a theme at once, its pictures follow, and one Undo takes all of it back`() async throws {
@@ -36,7 +36,7 @@ extension AppTests {
                 .say(drawing))
             maker.make("A harbor", with: center)
             try await until("the picture") { maker.parts.map(\.state) == [.done] }
-            #expect(look.look.colors == .own(Shade(0x336699)) && look.look.style.corners == 0 && maker.name == "Harbor")
+            #expect(look.look.colors == .own(Blend(Shade(0x336699))) && look.look.style.corners == 0 && maker.name == "Harbor")
             #expect(look.look.newTab.picture != nil && !maker.isAsking)
             look.undo()
             #expect(look.look == before && maker.parts.isEmpty)
@@ -59,7 +59,7 @@ extension AppTests {
             try await ai.will(.say("I can't draw that."))
             maker.take(wish("new_tab"), with: center)
             try await until("the problem") { if case .failed = maker.parts.first?.state { true } else { false } }
-            #expect(look.look.newTab.picture == nil && look.look.colors == .own(Shade(0x336699)))
+            #expect(look.look.newTab.picture == nil && look.look.colors == .own(Blend(Shade(0x336699))))
             await shell.profile.end()
         }
 
@@ -83,12 +83,14 @@ extension AppTests {
         @Test func `an AI in a chat makes one with Undo, and a private window keeps its look`() async throws {
             let hands = try #require(shell.center?.hands), before = look.look, known = Facts(targetSignedIn: false)
             let wish = SelancarAI.ThemeWish(
-                name: "Harbor", color: "#336699", font: nil, icons: "thin", corners: nil, pictures: [])
+                name: "Harbor", colors: ["#336699"], direction: nil, amount: nil, font: nil, icons: "thin", corners: nil,
+                pictures: [])
             let outcome = try await hands.perform("x", .makeTheme(wish: wish), known)
-            #expect(look.look.colors == .own(Shade(0x336699)) && look.look.style.icons == .thin)
+            #expect(look.look.colors == .own(Blend(Shade(0x336699))) && look.look.style.icons == .thin)
             #expect(outcome.undo != nil && outcome.note?.contains("#336699") == true)
             look.goBack(to: before)
-            let nothing = SelancarAI.ThemeWish(name: nil, color: "red;", font: nil, icons: nil, corners: nil, pictures: [])
+            let nothing = SelancarAI.ThemeWish(
+                name: nil, colors: ["red;"], direction: nil, amount: nil, font: nil, icons: nil, corners: nil, pictures: [])
             await #expect(throws: BrowserError.self) { try await hands.perform("x", .makeTheme(wish: nothing), known) }
             #expect(look.look == before)
             await shell.profile.end()

@@ -82,7 +82,7 @@ struct PickerView: View {
             VStack(spacing: 0) {
                 ForEach(Array(shell.picker.additions.enumerated()), id: \.element) { index, addition in
                     PickerRow(shell: shell, index: index) {
-                        Sign(addition.symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.quiet)
+                        Sign(addition.symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.symbol)
                             .frame(width: 18)
                         Text(addition.title).words(13).foregroundStyle(Theme.ink)
                     } trailing: {
@@ -109,7 +109,7 @@ struct PickerSearch: View {
     var body: some View {
         let picker = shell.picker
         HStack(spacing: 9) {
-            Sign("magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
+            Sign("magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.symbol)
                 .accessibilityHidden(true)
             PromptField(prompt, text: Bindable(picker).query, prompt: prompt).accessibilityLabel(prompt)
                 .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink)
@@ -164,7 +164,7 @@ private struct SkillRows: View {
             }
             PickerRow(shell: shell, index: picker.skills.count, height: Self.last) {
                 Sign(picker.hasNoSkill ? "magnifyingglass" : "ellipsis").font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Theme.quiet).frame(width: 18)
+                    .foregroundStyle(Theme.symbol).frame(width: 18)
                 Text(picker.hasNoSkill ? "Look in the Gallery" : "Skills and Gallery").words(13)
                     .foregroundStyle(Theme.ink)
             } trailing: {
@@ -335,7 +335,7 @@ struct TabIcon: View {
 
     var body: some View {
         if let symbol = shell.store.tabs[id]?.url?.ownSymbol {
-            Sign(symbol).font(.system(size: size * 0.85)).foregroundStyle(Theme.quiet)
+            Sign(symbol).font(.system(size: size * 0.85)).foregroundStyle(Theme.symbol)
                 .frame(width: size, height: size).accessibilityHidden(true)
         } else if let icon = shell.store.icon(of: id) {
             SitePicture(icon: icon, size: size)
@@ -355,13 +355,13 @@ struct ProviderIcon: View {
     var body: some View {
         Group {
             if provider == .demo {
-                Sign("testtube.2").font(.system(size: size * 0.8)).foregroundStyle(Theme.quiet)
+                Sign("testtube.2").font(.system(size: size * 0.8)).foregroundStyle(Theme.symbol)
             } else if let image = Self.image(provider, isDark: scheme == .dark) {
                 Image(nsImage: image).resizable().interpolation(.high).scaledToFit()
             } else if provider != .other {
-                Sign("terminal").font(.system(size: size * 0.8)).foregroundStyle(Theme.quiet)
+                Sign("terminal").font(.system(size: size * 0.8)).foregroundStyle(Theme.symbol)
             } else {
-                Sign("server.rack").font(.system(size: size * 0.8)).foregroundStyle(Theme.quiet)
+                Sign("server.rack").font(.system(size: size * 0.8)).foregroundStyle(Theme.symbol)
             }
         }
         .frame(width: size, height: size)

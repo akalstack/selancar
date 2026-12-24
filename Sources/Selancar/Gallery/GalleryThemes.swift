@@ -184,7 +184,7 @@ struct GalleryThemePage: View {
                 Menu {
                     ThemeActions(shell: shell, theme: theme, model: model)
                 } label: {
-                    Label("More", systemImage: "ellipsis").labelStyle(.iconOnly).words(13, .semibold)
+                    Label("More", sign: "ellipsis").labelStyle(.iconOnly).words(13, .semibold)
                         .foregroundStyle(Theme.ink).frame(width: 28, height: 28).background(Circle().fill(Theme.field))
                         .contentShape(Circle())
                 }

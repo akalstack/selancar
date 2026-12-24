@@ -41,7 +41,7 @@ struct AppsStep: View {
 
     private func others(_ center: AICenter) -> some View {
         HStack(spacing: 10) {
-            Sign("cpu").font(.system(size: 14)).foregroundStyle(Theme.quiet).frame(width: 20)
+            Sign("cpu").font(.system(size: 14)).foregroundStyle(Theme.symbol).frame(width: 20)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Local models and API keys").foregroundStyle(Theme.ink)
                 Text(Self.found(local.map(\.name), added: center.sources.filter { $0.provider == .other }.map(\.name)))

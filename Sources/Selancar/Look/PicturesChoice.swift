@@ -78,9 +78,9 @@ struct PicturesChoice: View {
             Text("Theme from it").words(13).foregroundStyle(Theme.ink)
             Spacer(minLength: 4)
             ForEach(Array(look.pictureColors.enumerated()), id: \.offset) { index, color in
-                let isChosen = look.look.colors == .own(Shade(color.hex))
+                let isChosen = look.look.colors == .own(Blend(color))
                 Button {
-                    look.change { $0.colors = .own(Shade(color.hex)) }
+                    look.change { $0.colors = .own(Blend(color)) }
                 } label: {
                     Circle().fill(ThemeColor(.any(color))).frame(width: 22, height: 22)
                         .overlay { Circle().strokeBorder(Theme.hairline) }

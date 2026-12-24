@@ -287,7 +287,7 @@ struct RoutineEditor: View {
                     Button {
                         draft.plan.sites.removeAll { $0 == site }
                     } label: {
-                        Sign("minus.circle").foregroundStyle(Theme.quiet)
+                        Sign("minus.circle").foregroundStyle(Theme.symbol)
                     }
                     .buttonStyle(.borderless).help("Remove").accessibilityLabel("Remove \(site)")
                 } label: {

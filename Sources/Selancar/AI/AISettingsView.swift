@@ -273,7 +273,7 @@ private struct AddModel: View {
                 Text("Trying it…").foregroundStyle(Theme.quiet)
             }
         } else if let problem {
-            Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warning)
+            Label(problem, sign: "exclamationmark.triangle").foregroundStyle(Theme.warning)
         } else if let report {
             check("It answers", true)
             check(report.models.count == 1 ? "1 model" : "\(report.models.count) models", true)
@@ -290,7 +290,7 @@ private struct AddModel: View {
     }
 
     private func check(_ text: String, _ isGood: Bool) -> some View {
-        Label(text, systemImage: isGood ? "checkmark" : "minus").foregroundStyle(isGood ? Theme.ink : Theme.quiet)
+        Label(text, sign: isGood ? "checkmark" : "minus").foregroundStyle(isGood ? Theme.ink : Theme.quiet)
     }
 
     private func fill(_ name: String, _ address: String, tests: Bool) {

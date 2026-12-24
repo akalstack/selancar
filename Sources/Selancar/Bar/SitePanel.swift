@@ -298,7 +298,7 @@ struct SitePanelView: View {
     private func header(_ site: SitePanelModel.Site) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Sign(site.connection.symbol).font(.system(size: 13, weight: .medium))
-                .foregroundStyle(site.connection.isWarning ? Theme.warning : Theme.quiet).frame(width: 20, height: 18)
+                .foregroundStyle(site.connection.isWarning ? Theme.warning : Theme.symbol).frame(width: 20, height: 18)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(site.name).words(13, .semibold).foregroundStyle(Theme.ink)
@@ -396,7 +396,7 @@ struct SitePanelView: View {
         _ symbol: String, _ title: String, detail: String = "", isMarked: Bool, @ViewBuilder end: () -> some View
     ) -> some View {
         HStack(spacing: 10) {
-            Sign(symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet).frame(width: 20)
+            Sign(symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.symbol).frame(width: 20)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).words(13).foregroundStyle(Theme.ink).lineLimit(1)

@@ -118,7 +118,7 @@ struct AIAppRow: View {
     private var opener: some View {
         HStack(spacing: 8) {
             name
-            Sign("chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.quiet)
+            Sign("chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.symbol)
                 .rotationEffect(.degrees(isOpen ? 90 : 0))
         }
         .pressable(action: toggle)

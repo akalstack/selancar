@@ -7,7 +7,7 @@ struct SearchField: View {
 
     var body: some View {
         HStack(spacing: 7) {
-            Sign("magnifyingglass").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.quiet)
+            Sign("magnifyingglass").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.symbol)
                 .accessibilityHidden(true)
             PromptField(prompt, text: $text, prompt: prompt).textFieldStyle(.plain).labelsHidden().words(13)
                 .foregroundStyle(Theme.ink).autocorrectionDisabled().accessibilityLabel(prompt)

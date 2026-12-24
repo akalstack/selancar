@@ -31,7 +31,10 @@ public struct ThemeWish: Equatable, Sendable {
     }
 
     public var name: String?
-    public var color: Shade?
+    /// One to five, the main one first.
+    public var colors: [Shade] = []
+    public var direction: Double?
+    public var amount: Double?
     public var font: ThemeFont?
     public var icons: IconSet?
     public var corners: Double?
@@ -41,11 +44,14 @@ public struct ThemeWish: Equatable, Sendable {
     public init() {}
 
     public init(
-        name: String? = nil, color: String? = nil, font: String? = nil, icons: String? = nil, corners: String? = nil,
+        name: String? = nil, colors: [String] = [], direction: String? = nil, amount: Double? = nil, font: String? = nil,
+        icons: String? = nil, corners: String? = nil,
         pictures: [String: String] = [:]
     ) {
         self.name = name.flatMap(Self.words).map { String($0.prefix(BrowserTheme.mostName)) }
-        self.color = color.flatMap(Self.color)
+        self.colors = Array(colors.compactMap(Self.color).prefix(Blend.most))
+        self.direction = direction.flatMap(Self.direction)
+        self.amount = amount.flatMap { $0.isFinite ? min(max($0, 0), 1) : nil }
         self.font = font.flatMap { name in
             let name = name.trimmingCharacters(in: .whitespaces)
             return ThemeFont(name: ThemeFont.ofSystem.first { $0.name.lowercased() == name.lowercased() }?.name ?? name)
@@ -74,6 +80,14 @@ public struct ThemeWish: Equatable, Sendable {
         return UInt32(digits, radix: 16).map { Shade($0) }
     }
 
+    /// Where the last color lies.
+    private static func direction(_ text: String) -> Double? {
+        let names = ["top", "top right", "right", "bottom right", "bottom", "bottom left", "left", "top left"]
+        let text = text.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "." }.joined(separator: " ")
+        if let index = names.firstIndex(of: text) { return Double(index) * 45 }
+        return Double(text).flatMap { $0.isFinite ? $0 : nil }
+    }
+
     private static func corners(_ text: String) -> Double? {
         switch text.trimmingCharacters(in: .whitespaces).lowercased() {
         case "square": 0
@@ -84,12 +98,19 @@ public struct ThemeWish: Equatable, Sendable {
         }
     }
 
-    public var isEmpty: Bool { color == nil && font == nil && icons == nil && corners == nil && pictures.isEmpty }
+    public var isEmpty: Bool {
+        colors.isEmpty && direction == nil && amount == nil && font == nil && icons == nil && corners == nil && pictures.isEmpty
+    }
 
     /// The look with all of the wish that needs nobody else. The pictures that were there stay until new ones are ready.
     public func applied(to look: Look) -> Look {
         var look = look
-        if let color { look.colors = .own(color) }
+        if !colors.isEmpty { look.colors = .own(Blend(colors, direction: direction ?? Blend.usualDirection)) }
+        if case .own(var blend) = look.colors, let direction {
+            blend.direction = direction
+            look.colors = .own(blend)
+        }
+        if let amount { look.amount = amount }
         if let font { look.style.font = font }
         if let icons { look.style.icons = icons }
         if let corners { look.style.setCorners(corners) }
@@ -116,9 +137,10 @@ extension ThemeWish {
         """
         You design how a web browser looks. The person describes what they want, and you answer with one JSON object and nothing else.
 
-        {"name": "a short name", "color": "#rrggbb", "font": "…", "icons": "standard|thin|bold|filled|pixel", "corners": "square|small|standard|round", "pictures": {"new_tab": "…", "sidebar": "…", "figure": "…"}}
+        {"name": "a short name", "colors": ["#rrggbb"], "direction": "bottom right", "amount": 0.5, "font": "…", "icons": "standard|thin|bold|filled|pixel", "corners": "square|small|standard|round", "pictures": {"new_tab": "…", "sidebar": "…", "figure": "…"}}
 
-        - color: the one main color. The browser makes all others from it, light and dark, and keeps text readable.
+        - colors: one to five. The first is the main one. Several run into each other over the whole window, and direction says where the last one lies: top, right, bottom, left or a corner. The browser makes light and dark from them and keeps text readable.
+        - amount: how much of the colors is seen, from 0 to 1.
         - font: System, Rounded, Serif, Typewriter, Space Grotesk, Quicksand or Pixelify Sans.
         - pictures: what each shows, in one sentence, calm where text stands on it. No words in the picture, and no names of films, games, series or persons. new_tab is wide, sidebar is tall, figure is one small thing on a clear ground.
         - Leave out what should stay as it is. For a whole new theme give everything but the figure. An empty text takes a picture away.
@@ -135,7 +157,10 @@ extension ThemeWish {
         else { return nil }
         func text(_ key: String) -> String? { all[key] as? String ?? (all[key] as? NSNumber)?.stringValue }
         self.init(
-            name: text("name"), color: text("color"), font: text("font"), icons: text("icons"), corners: text("corners"),
+            name: text("name"),
+            colors: (all["colors"] as? [Any])?.compactMap { $0 as? String } ?? [text("color")].compactMap(\.self),
+            direction: text("direction"), amount: (all["amount"] as? NSNumber)?.doubleValue, font: text("font"),
+            icons: text("icons"), corners: text("corners"),
             pictures: (all["pictures"] as? [String: Any] ?? [:]).compactMapValues { $0 as? String })
         if isEmpty { return nil }
     }
@@ -182,7 +207,9 @@ extension Look {
         let color: String =
             switch colors {
             case .ready(let theme): "the theme \(theme.name)"
-            case .own(let shade): "color \(shade.webName)"
+            case .own(let blend) where blend.colors.count == 1: "color \(blend.first.webName)"
+            case .own(let blend):
+                "colors \(blend.colors.map(\.webName).joined(separator: " ")) at \(Int(blend.direction)) degrees"
             }
         var parts = [
             color, "font \(style.font.name)", "\(style.icons.rawValue) icons",

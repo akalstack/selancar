@@ -83,7 +83,7 @@ private struct ExtensionRowView: View {
                             }
                         }
                         Spacer(minLength: 0)
-                        Sign("chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.quiet)
+                        Sign("chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.symbol)
                             .rotationEffect(.degrees(isOpen ? 90 : 0)).accessibilityHidden(true)
                     }
                     .contentShape(Rectangle())
@@ -107,7 +107,7 @@ private struct ExtensionRowView: View {
         if let image = NSImage(contentsOfFile: item.icon) {
             Image(nsImage: image).resizable().interpolation(.high)
         } else {
-            Sign("puzzlepiece.extension").font(.system(size: 18)).foregroundStyle(Theme.quiet)
+            Sign("puzzlepiece.extension").font(.system(size: 18)).foregroundStyle(Theme.symbol)
         }
     }
 

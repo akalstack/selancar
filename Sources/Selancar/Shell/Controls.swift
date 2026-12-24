@@ -72,7 +72,13 @@ struct IconButton: View {
     let action: () -> Void
 
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.palette) private var palette
     @State private var isHovering = false
+
+    private var tone: ThemeColor {
+        if palette.isColored { return isHovering && isEnabled ? Theme.ink : Theme.symbol.opacity(isEnabled ? 1 : 0.35) }
+        return Theme.ink.opacity(!isEnabled ? 0.26 : isHovering ? 1 : Theme.presence(0.72))
+    }
 
     var body: some View {
         let _ = WorkCount.built("IconButton")
@@ -80,7 +86,7 @@ struct IconButton: View {
         Button(action: action) {
             Sign(symbol)
                 .font(.system(size: iconSize, weight: iconSize < 13 ? .medium : .regular))
-                .foregroundStyle(Theme.ink.opacity(!isEnabled ? 0.26 : isHovering ? 1 : Theme.presence(0.72)))
+                .foregroundStyle(tone)
                 .frame(width: size, height: size)
                 .background(
                     Rounded(radius)
@@ -215,9 +221,13 @@ struct MorphSurface<Content: View, Surface: View>: View, Animatable {
 
 struct ChromeBackground: View {
     @Environment(MotionSettings.self) private var motion
+    @Environment(\.palette) private var palette
 
     var body: some View {
-        if motion.effects == .lighter {
+        if palette.isColored {
+            // The gradient lies there already.
+            Color.clear
+        } else if motion.effects == .lighter {
             Theme.chrome
         } else {
             ZStack {

@@ -25,10 +25,10 @@ struct SmallWindow: View {
             }
             .padding(5).frame(width: 40)
             .background {
-                Rounded(5).fill(Theme.panel).overlay { SmallPicture(image: pictures.sidebar[scheme == .dark]) }.clipShape(
+                Rounded(5).fill(Theme.panelLayer).overlay { SmallPicture(image: pictures.sidebar[scheme == .dark]) }.clipShape(
                     Rounded(5))
             }
-            Rounded(5).fill(Theme.surface).overlay { SmallPicture(image: pictures.page[scheme == .dark]) }
+            Rounded(5).fill(Theme.pageLayer).overlay { SmallPicture(image: pictures.page[scheme == .dark]) }
                 .overlay {
                     VStack(spacing: 5) {
                         Circle().fill(Theme.logoLowerFlat).frame(width: 7, height: 7)
@@ -40,7 +40,7 @@ struct SmallWindow: View {
                 }
                 .clipShape(Rounded(5))
         }
-        .padding(6).background(Theme.chrome)
+        .padding(6).background { FrameGround() }
     }
 }
 
@@ -150,54 +150,6 @@ struct ThemeGrid: View {
             }
         }
         .accessibilityElement(children: .contain).accessibilityLabel("Theme")
-    }
-}
-
-/// A theme made from one color, with how much of it is seen.
-struct OwnColorRow: View {
-    let look: ProfileLook
-
-    private var color: Shade? { if case .own(let color) = look.look.colors { color } else { nil } }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Text("Your color").words(13).foregroundStyle(Theme.ink)
-                Spacer(minLength: 8)
-                ColorPicker(
-                    "Your color",
-                    selection: Binding(
-                        get: { (color ?? look.palette[.accent].light).cgColor },
-                        set: { if let shade = Shade($0) { look.change("color") { $0.colors = .own(shade) } } }),
-                    supportsOpacity: false
-                )
-                .labelsHidden()
-            }
-            if color != nil {
-                HStack(spacing: 10) {
-                    Text("Color").words(12).foregroundStyle(Theme.quiet).accessibilityHidden(true)
-                    Slider(
-                        value: Binding(get: { look.look.amount }, set: { value in look.change("amount") { $0.amount = value } })
-                    ) {
-                        Text("How much color")
-                    }
-                    .labelsHidden().controlSize(.small)
-                }
-                if let words {
-                    Text(words).words(12).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-    }
-
-    /// Every color has to move on at least one side: none can be read on near white and on near black.
-    private var words: String? {
-        switch (look.made.isMovedInLight, look.made.isMovedInDark) {
-        case (true, true): "Moved to the nearest color that can be read, in light and in dark."
-        case (true, false): "A little darker in light, so that it can be read."
-        case (false, true): "A little lighter in dark, so that it can be read."
-        case (false, false): nil
-        }
     }
 }
 

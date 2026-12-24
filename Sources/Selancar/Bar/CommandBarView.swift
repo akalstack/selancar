@@ -117,7 +117,7 @@ struct CommandBarView: View {
     private var page: PageModel? { shell.view == .page ? shell.store.activePage : nil }
 
     private var commandSymbol: some View {
-        Sign("magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
+        Sign("magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.symbol)
             .frame(width: 20, height: inputHeight).padding(.leading, 10).accessibilityHidden(true)
     }
 
@@ -297,6 +297,6 @@ struct CommandBarRow: View, Equatable {
     }
 
     private func symbol(_ name: String) -> some View {
-        Sign(name).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
+        Sign(name).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.symbol)
     }
 }

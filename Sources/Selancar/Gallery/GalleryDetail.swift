@@ -105,7 +105,7 @@ struct GalleryDetail: View {
             Divider()
             Button("Remove…", role: .destructive) { isRemoving = true }
         } label: {
-            Label("More for \(entry.title)", systemImage: "ellipsis").labelStyle(.iconOnly).words(12, .semibold)
+            Label("More for \(entry.title)", sign: "ellipsis").labelStyle(.iconOnly).words(12, .semibold)
                 .foregroundStyle(Theme.quiet).frame(width: 28, height: 28).contentShape(Rectangle())
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("More")

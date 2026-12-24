@@ -113,7 +113,7 @@ private struct ChartFigure: View {
             if showsTable { ChartTable(chart: chart) } else { ChartView(chart: chart) }
             HStack(spacing: 12) {
                 Button(action: toggle) {
-                    Label(showsTable ? "Show as chart" : "Show as table", systemImage: showsTable ? "chart.bar" : "tablecells")
+                    Label(showsTable ? "Show as chart" : "Show as table", sign: showsTable ? "chart.bar" : "tablecells")
                         .words(12).foregroundStyle(Theme.quiet).frame(height: 24).contentShape(Rectangle())
                 }
                 .buttonStyle(PressStyle(scale: 0.97))

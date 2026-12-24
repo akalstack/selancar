@@ -48,9 +48,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if LaunchOptions.isMeasured { HandsOff.begin(staysBehind: LaunchOptions.staysBehind) }
         Usage.launching()
         center.look.appearance.apply()
+        AppIcon.shared.start()
         center.look.didChangeShortcuts.listen(self) { [unowned self] in showMenu() }
         center.frontChanged = { [unowned self] shell in
             showMenu()
+            AppIcon.shared.follow(shell.space.look)
             if let window = center.windows.last(where: { $0.shell === shell })?.window {
                 shell.store.attach(to: window)
                 shell.extensions.attach(to: window)

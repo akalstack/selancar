@@ -179,7 +179,7 @@ struct ConnectorRows: View {
                         .accessibilityAddTraits(isChosen ? .isSelected : [])
                     }
                     PickerRow(shell: shell, index: picker.connectors.count, height: Self.row) {
-                        Sign("plus").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.quiet)
+                        Sign("plus").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.symbol)
                         Text(picker.connectors.isEmpty ? "Add a connector in the Gallery…" : "Add or change in the Gallery…")
                             .words(13).foregroundStyle(Theme.ink)
                     } trailing: {
