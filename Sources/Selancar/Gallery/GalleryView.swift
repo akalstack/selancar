@@ -181,11 +181,12 @@ private struct GalleryPages: View {
     }
 
     private var gone: some View {
-        VStack(spacing: 12) {
-            Text("This is not here any more").words(13).foregroundStyle(Theme.quiet)
+        EmptyState(
+            symbol: "square.grid.2x2", title: "This is not here any more", text: "It was removed, or it has another name now."
+        ) {
             Button("Show Everything") { model.open(.part(.discover)) }
         }
-        .padding(.top, 60).frame(maxWidth: .infinity)
+        .padding(.top, 60)
     }
 }
 

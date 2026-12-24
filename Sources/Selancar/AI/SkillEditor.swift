@@ -251,7 +251,7 @@ struct SkillReview: View {
                         skills.review?.draft?.skill.sites = suggested
                     })
             )
-            .toggleStyle(.checkbox).words(13)
+            .toggleStyle(.tick)
         }
     }
 

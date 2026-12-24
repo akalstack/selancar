@@ -297,7 +297,7 @@ struct PackagePage: View {
                 title,
                 isOn: Binding(get: { !left.contains(part) }, set: { if $0 { left.remove(part) } else { left.insert(part) } })
             )
-            .toggleStyle(.checkbox).labelsHidden().tint(Theme.accent).accessibilityLabel(title)
+            .toggleStyle(.tickAlone).accessibilityLabel(title)
         }
     }
 
@@ -554,7 +554,7 @@ struct PackageReview: View {
                 Text(detail).words(12).foregroundStyle(Theme.quiet).lineLimit(2)
             }
         }
-        .toggleStyle(.checkbox).tint(Theme.accent).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 4)
+        .toggleStyle(.tick).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 4)
     }
 
     private func note(_ text: String) -> some View {

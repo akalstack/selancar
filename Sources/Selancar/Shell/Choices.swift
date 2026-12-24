@@ -79,6 +79,9 @@ struct ChoiceBar<Value: Hashable, Choices: View>: View {
 
 /// A row with a tick, where several can be chosen.
 struct TickStyle: ToggleStyle {
+    /// Only the box, for a row that has its own words. The label is for VoiceOver.
+    var isAlone = false
+
     func makeBody(configuration: Configuration) -> some View {
         Button {
             configuration.isOn.toggle()
@@ -90,10 +93,12 @@ struct TickStyle: ToggleStyle {
                         .opacity(configuration.isOn ? 1 : 0)
                 }
                 .frame(width: 16, height: 16)
-                configuration.label.words(13).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.head)
-                Spacer(minLength: 0)
+                if !isAlone {
+                    configuration.label.words(13).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.head)
+                    Spacer(minLength: 0)
+                }
             }
-            .frame(height: 30).contentShape(Rectangle())
+            .frame(minWidth: 30, minHeight: 30, alignment: isAlone ? .center : .leading).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.99))
         .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
@@ -116,5 +121,8 @@ struct ChipStyle: ToggleStyle {
     }
 }
 
-extension ToggleStyle where Self == TickStyle { static var tick: TickStyle { TickStyle() } }
+extension ToggleStyle where Self == TickStyle {
+    static var tick: TickStyle { TickStyle() }
+    static var tickAlone: TickStyle { TickStyle(isAlone: true) }
+}
 extension ToggleStyle where Self == ChipStyle { static var chip: ChipStyle { ChipStyle() } }
