@@ -216,6 +216,8 @@ final class ChatController {
 
     @ObservationIgnored private(set) var book: ChatBook
     @ObservationIgnored unowned let host: ProfileAI
+    /// Tests of sites that wait for the person.
+    @ObservationIgnored let checks: PersonChecks
     /// The real AI. Without it the demo answers, in development and tests.
     @ObservationIgnored private(set) var core: CoreChats?
     /// Where AI is in each running chat, when that is a page.
@@ -240,6 +242,7 @@ final class ChatController {
     @ObservationIgnored private var pictureOrder: [StepID] = []
 
     init(book: ChatBook, host: ProfileAI, center: AICenter? = nil, makeAssistant: @escaping () -> any Assistant) {
+        checks = PersonChecks(host: host)
         self.book = book
         self.host = host
         self.makeAssistant = makeAssistant

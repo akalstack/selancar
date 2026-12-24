@@ -15,6 +15,8 @@ protocol ShellStage: AnyObject {
     func lookForPointer()
     /// A diagram over the whole window. It grows out of its place in the chat.
     func showLarge(_ diagram: LargeDiagramModel, from place: NSView)
+    /// A site's test for people, over the page in view. It goes away when none is open.
+    func showCheck(_ checks: PersonChecks)
     /// The list beside the input just opened.
     func showPicker()
     /// Takes "@" and what follows it out of the input: the tab it found is a card now.

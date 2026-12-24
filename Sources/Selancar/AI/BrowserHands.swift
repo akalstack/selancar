@@ -57,6 +57,11 @@ final class BrowserHands {
     var turns: [TabID: PersonsTurn] = [:]
     /// Elements in frames of other sites, from the last time each tab was read.
     var places: [TabID: [UInt64: FramePlace]] = [:]
+    /// How fast AI goes on each site, together for all chats.
+    var pace = SitePace()
+    var refusedParts: [ObjectIdentifier: Int] = [:]
+    /// The button that a test in the same form holds up.
+    var waitsFor: [TabID: UInt64] = [:]
     /// Chats that tell the person when they are done, also when Selancar is in front.
     var telling: Set<String> = []
     /// Files that a chat saved, or that the person chose for it.
@@ -184,6 +189,7 @@ final class BrowserHands {
     func didClose(_ tab: TabID) {
         turns.removeValue(forKey: tab)?.stop()
         places[tab] = nil
+        waitsFor[tab] = nil
         for chat in works.keys {
             works[chat]?.opened.removeAll { $0 == tab }
             works[chat]?.watches[tab] = nil
@@ -609,11 +615,15 @@ final class BrowserHands {
     private func read(_ tab: TabID, _ expected: Facts, _ chat: String) async throws -> Outcome {
         let (page, watch) = try await enter(tab, chat)
         await settle(page)
+        try await expectNoCheck(page)
         guard let json = try? await page.run(PageScript.read, [:]) else { throw BrowserError.PageChanged }
         var said = try await PageReader.page(json)
         let paper = try await PaperReader.read(page)
         try compare(expected, said.url)
-        if paper == nil { said = await readFrames(of: said, in: tab, page) }
+        if paper == nil {
+            said = await readFrames(of: said, in: tab, page)
+            if let check = await pageCheck(page) { said.parts.append(Self.words(about: check)) }
+        }
         try check(chat)
         change(chat) { $0.lastAction = .now }
         guard let paper else {
@@ -631,6 +641,7 @@ final class BrowserHands {
     private func takePicture(_ tab: TabID, _ expected: Facts, _ chat: String) async throws -> Outcome {
         let (page, watch) = try await enter(tab, chat)
         await settle(page)
+        try await expectNoCheck(page)
         guard let image = try await covered(tab, page), let data = await Picture.jpeg(image, width: 1280) else {
             throw BrowserError.NotPossible(reason: "This page cannot be shown as a picture.")
         }
@@ -713,11 +724,13 @@ final class BrowserHands {
             tab = given
             let now = try await tabFacts(given)
             guard now.url == expected.tab?.url else { throw BrowserError.PageChanged }
+            try await keepPace(.page, on: url) { try check(chat) }
             leaveReader(given)
             let page = try page(given)
             watch(given, page, for: chat).allowed = [url]
             page.load(url)
         } else {
+            try await keepPace(.page, on: url) { try check(chat) }
             tab = openTab(url, for: chat, in: try place(of: chat).store)
         }
         // The engine says that it is loading a moment later.
@@ -726,7 +739,18 @@ final class BrowserHands {
         // What slides into view is not empty.
         chats?.follow(chat, to: tab)
         await settle(page, quiet: 150, limit: 800)
-        return try await outcome(tab, watch, note: watch.isAsking ? "The page waits for the person's answer." : nil)
+        let outcome = try await outcome(tab, watch, note: watch.isAsking ? "The page waits for the person's answer." : nil)
+        return watch.isAsking ? outcome : await lookAround(page, outcome, isNew: true)
+    }
+
+    /// What came of a step: a test whether a person is there, or a server that does not want this visit.
+    private func lookAround(_ page: any PageActions & PageEngine, _ outcome: Outcome, isNew: Bool) async -> Outcome {
+        var outcome = outcome
+        outcome.personCheck = await openCheck(page)?.maker
+        if outcome.personCheck == nil, let word = hear(page, isNew: isNew) {
+            outcome.note = [outcome.note, word].compactMap { $0 }.joined(separator: " ")
+        }
+        return outcome
     }
 
     /// The person started something that needs this page. What goes wrong with it, AI finds out when it reads it.
@@ -831,6 +855,17 @@ final class BrowserHands {
             expected, in: spot.place == nil ? nil : expected.elements.first?.frameUrl)
         try check(chat)
 
+        let before = page.documentURL
+        try await keepPace(.action, on: before) { try check(chat) }
+        // A form with a test in it goes out only once the person has done that.
+        let sends = if case .type(_, submits: true)? = step { true } else { expected.elements.first?.submits == true }
+        waitsFor[tab] = nil
+        if step != nil, let first = elements.first, let found = await pageCheck(page, before: sends ? first : nil),
+            found.blocks || sends
+        {
+            if sends, !found.blocks { waitsFor[tab] = first }
+            throw BrowserError.PersonCheck(maker: found.maker)
+        }
         let answer =
             if let step, let input = page as? any PageInput {
                 try await doByHand(step, elements, values, on: spot, input, watch) { try check(chat) }
@@ -854,6 +889,7 @@ final class BrowserHands {
             change(chat) { $0.current = opened }
             chats?.follow(chat, to: opened)
         }
+        if !watch.isAsking { outcome = await lookAround(page, outcome, isNew: page.documentURL != before) }
         return outcome
     }
 

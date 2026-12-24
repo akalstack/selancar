@@ -67,28 +67,61 @@ impl ChatState {
             Err(no) => return no,
         };
         let site = facts.tab.as_ref().and_then(|t| site::site_of_text(&t.url)).unwrap_or_else(|| say!("this page"));
-        let mut step = own_step(StepKind::Person, step!("Waiting for you", "You did a step on {site}", "Waited for you", site));
-        (step.site, step.state) = (Some(site.clone()), StepState::WaitingForPerson);
+        let step = own_step(StepKind::Person, step!("Waiting for you", "You did a step on {site}", "Waited for you", site));
+        let card = Card {
+            title: say!("Your turn on {site}", site),
+            details: vec![one_line(task, 300)].into_iter().filter(|t| !t.is_empty()).collect(),
+            site: Some(site),
+            tab: Some(tab),
+            kind: QuestionKind::YourTurn,
+            ..Default::default()
+        };
+        self.hand_over(step, card, facts, "The person says it is done. Read the page to see where it is now. What they typed is not shown to you.").await
+    }
+
+    /// Nobody asks for this one: the page shows a test, and only the person can do it.
+    pub(super) async fn person_check(self: &Arc<Self>, tab: &TabFacts, maker: &str) -> Result<(), Reply> {
+        let site = site::site_of_text(&tab.url).unwrap_or_else(|| say!("this page"));
+        let times = {
+            let mut all = lock(&self.person_checks);
+            let times = all.entry(site.clone()).or_default();
+            *times += 1;
+            *times
+        };
+        let step = own_step(StepKind::Person, step!("{site} asks for a person", "You showed {site} that you are a person", "{site} asked for a person", site));
+        let card = Card {
+            title: say!("{site} wants to know that a person is there", site),
+            details: if times >= 3 { vec![say!("It asks again and again. It may help to go on later.")] } else { vec![] },
+            site: Some(site.clone()),
+            tab: Some(tab.id.clone()),
+            kind: QuestionKind::PersonCheck { maker: one_line(maker, 40), site, times },
+            ..Default::default()
+        };
+        let facts = Facts { tab: Some(tab.clone()), ..Default::default() };
+        let reply = self.hand_over(step, card, facts, "").await;
+        if reply.is_error {
+            Err(Reply::error(
+                "The site asked for a person, and the person left it. Do not try this site again. Go on without it, or say at the end what is missing.",
+            ))
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Nobody but the person sees the tab until the card is answered.
+    async fn hand_over(self: &Arc<Self>, mut step: Step, card: Card, facts: Facts, done: &str) -> Reply {
+        let tab = card.tab.clone().unwrap_or_default();
+        (step.site, step.state) = (card.site.clone(), StepState::WaitingForPerson);
         // From here on nobody reads the page, in this chat or in another one.
         let hand = |action| self.browser_call(self.shared.browser.perform(self.id.clone(), action, facts.clone()));
         if let Err(e) = hand(BrowserAction::HandOver { tab: tab.clone() }).await {
             return Reply::error(e.to_string());
         }
         self.put_step(&step);
-        let card = Card {
-            title: say!("Your turn on {site}", site),
-            details: vec![one_line(task, 300)].into_iter().filter(|t| !t.is_empty()).collect(),
-            site: Some(site),
-            tab: Some(tab.clone()),
-            kind: QuestionKind::YourTurn,
-            ..Default::default()
-        };
         let reaction = self.open_card(card, &[], vec![]).await;
         let back = hand(BrowserAction::TakeBack { tab }).await;
         match (reaction, back) {
-            (Reaction::Done(_), Ok(_)) => {
-                self.did(step, Ok("The person says it is done. Read the page to see where it is now. What they typed is not shown to you.".into()), None)
-            }
+            (Reaction::Done(_), Ok(_)) => self.did(step, Ok(done.into()), None),
             (Reaction::Done(_), Err(e)) => self.did(step, Err(e.to_string()), None),
             _ => self.did(step, Err("The person could not do it. Go on without it, or ask what they would like instead.".into()), None),
         }

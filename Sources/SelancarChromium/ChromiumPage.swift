@@ -107,6 +107,9 @@ final class ChromiumPage: ReaderPage {
         state.usesMicrophone = new.uses_microphone
         state.sharesScreen = new.shares_screen
         state.isHanging = new.is_hanging
+        state.answer = SiteAnswer(
+            status: Int(new.http_status), retryAfter: new.retry_after > 0 ? Double(new.retry_after) : nil,
+            refusedParts: Int(new.refused))
         state.wantsProtection = new.wants_protection
         state.needsProtection = new.needs_protection
         shownZoom = new.zoom

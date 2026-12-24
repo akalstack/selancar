@@ -333,6 +333,9 @@ pub enum QuestionKind {
     Ask { options: Vec<String>, many: bool },
     /// The person does something on a page, and AI sees nothing of it. Answered with `turn_done`, like the next two.
     YourTurn,
+    /// The site tests whether a person is there. The app closes it with `turn_done` when the test is over. `times` counts
+    /// how often this site asked in this chat.
+    PersonCheck { maker: String, site: String, times: u32 },
     /// A field of the page in `tab`. What the person types goes from the app to the page and never comes here.
     Private { element: u64, field: String, site: String, is_known: bool },
     /// The app adds it, asks for the key, signs in and tests it.

@@ -36,8 +36,26 @@ public struct PageState {
     public var wantsProtection = false
     /// It wanted that right after the person pressed something.
     public var needsProtection = false
+    /// What the server said about the page that is there now.
+    public var answer = SiteAnswer()
 
     public init() {}
+}
+
+/// What a server says before any page: whether it lets the visit in, and how long to wait.
+public struct SiteAnswer: Equatable, Sendable {
+    /// Such as 200. 0 when it said nothing.
+    public var status = 0
+    /// In seconds.
+    public var retryAfter: Double?
+    /// How often the page heard "too many requests" for something it loaded by itself.
+    public var refusedParts = 0
+
+    public init(status: Int = 0, retryAfter: Double? = nil, refusedParts: Int = 0) {
+        self.status = status
+        self.retryAfter = retryAfter
+        self.refusedParts = refusedParts
+    }
 }
 
 /// Why a page should be left alone, asked before a tab is put away.

@@ -10,6 +10,7 @@ mod keys;
 mod more_apps;
 mod open_code;
 mod people;
+mod person_checks;
 mod profiles;
 mod routines;
 mod server;

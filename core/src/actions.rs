@@ -284,6 +284,9 @@ pub struct ElementFacts {
     pub frame_url: Option<String>,
     /// The heading and text of the dialog or form around it, up to about 300 characters.
     pub context: String,
+    /// Part of a test whether a person is there, or on a page that is one.
+    #[uniffi(default)]
+    pub person_check: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, uniffi::Record)]
@@ -391,6 +394,9 @@ pub struct Outcome {
     /// A short extra remark in plain words, such as "Saved as invoice.pdf".
     #[uniffi(default)]
     pub note: Option<String>,
+    /// The page waits for a test whether a person is there. The name of its maker.
+    #[uniffi(default)]
+    pub person_check: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Error)]
@@ -406,6 +412,10 @@ pub enum BrowserError {
     },
     NotPossible {
         reason: String,
+    },
+    /// Before this step the site wants to know that a person is there. Nothing was done.
+    PersonCheck {
+        maker: String,
     },
 }
 
@@ -514,6 +524,7 @@ impl std::fmt::Display for BrowserError {
             Self::CouldNotLoad { reason } => say!("The page could not be loaded: {reason}", reason),
             Self::NotFound { what } => say!("Not found: {what}", what),
             Self::NotPossible { reason } => say!("Not possible: {reason}", reason),
+            Self::PersonCheck { maker } => say!("The site tests whether a person is there: {maker}", maker),
         })
     }
 }

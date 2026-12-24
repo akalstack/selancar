@@ -564,7 +564,13 @@ extension WebKitPage: WKNavigationDelegate {
             (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition")?
             .trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("attachment") ?? false
         guard isFile || !response.canShowMIMEType else {
-            if response.isForMainFrame { status = (response.response as? HTTPURLResponse)?.statusCode ?? 200 }
+            if response.isForMainFrame {
+                let answer = response.response as? HTTPURLResponse
+                status = answer?.statusCode ?? 200
+                state.answer = SiteAnswer(
+                    status: answer?.statusCode ?? 0,
+                    retryAfter: answer?.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init))
+            }
             return .allow
         }
         // Where AI works, a download is asked for like anything else that leaves the page.

@@ -13,6 +13,7 @@ extension BrowserHands {
         guard let engine = front?.space.engine ?? host.space?().engine else {
             throw BrowserError.NotPossible(reason: "This page cannot be looked at.")
         }
+        try await keepPace(.page, on: url) { try Task.checkCancellation() }
         let page = HiddenPage(engine.makePage(), in: front?.stage?.backstage)
         defer { page.close() }
         return try await page.text(of: url)

@@ -144,6 +144,8 @@ pub struct ChatState {
     pub calls: AtomicU64,
     /// Whether the model of this answer reads pictures. False only when that is known.
     pub no_pictures: AtomicBool,
+    /// How often each site tested in this chat whether a person is there.
+    person_checks: Mutex<HashMap<String, u32>>,
     /// How often each step gave the same result in this answer.
     same: Mutex<HashMap<String, u32>>,
 }
@@ -227,6 +229,7 @@ impl ChatState {
             part_chars: AtomicU64::new(24_000),
             calls: AtomicU64::new(0),
             no_pictures: AtomicBool::new(false),
+            person_checks: Mutex::default(),
             same: Mutex::default(),
         })
     }
@@ -303,7 +306,7 @@ impl ChatState {
     pub fn turn_done(&self, id: &str, done: bool, note: Option<String>) -> bool {
         let reaction = if done { Reaction::Done(note) } else { Reaction::CouldNot(note) };
         let fits = |kind: &QuestionKind| match kind {
-            QuestionKind::YourTurn | QuestionKind::Private { .. } | QuestionKind::Connector { .. } => true,
+            QuestionKind::YourTurn | QuestionKind::PersonCheck { .. } | QuestionKind::Private { .. } | QuestionKind::Connector { .. } => true,
             // Words answer it. Without any, the person only closes it.
             QuestionKind::Ask { .. } => !done,
             _ => false,
@@ -484,6 +487,7 @@ impl ChatState {
         let mut allowed: Vec<Need> = Vec::new();
         let mut allowed_for: Option<Facts> = None;
         let mut asked = 0;
+        let mut checked = 0;
         let rules = || self.shared.rules();
         loop {
             let facts = match self.browser_call(self.shared.browser.facts(self.id.clone(), action.clone())).await {
@@ -534,16 +538,40 @@ impl ChatState {
                 _ => Status::Acting { site: shown.site.clone() },
             });
             *lock(&self.just_allowed) = Some((Instant::now(), check.needs.clone()));
+            let tab = facts.tab.clone();
             let result = self.browser_call(self.shared.browser.perform(self.id.clone(), action.clone(), facts)).await;
             if let Some((at, _)) = lock(&self.just_allowed).as_mut() {
                 *at = Instant::now();
             }
-            return match result {
-                Err(e) => self.finish(step, Err(e.to_string())),
-                Ok(outcome) => {
+            return match (result, tab) {
+                // The site wants a person first. The step is still to be done, with the same permission.
+                (Err(BrowserError::PersonCheck { maker }), Some(tab)) if checked < 3 => {
+                    checked += 1;
+                    if let Err(no) = self.person_check(&tab, &maker).await {
+                        return self.finish(step, Err(no.text));
+                    }
+                    continue;
+                }
+                (Err(e), _) => self.finish(step, Err(e.to_string())),
+                (Ok(outcome), _) => {
                     lock(&self.gate).learned(&action, &outcome);
-                    let reply = self.describe(&action, &outcome, part);
-                    self.finish(step, Ok((outcome, reply)))
+                    let Some((maker, tab)) = outcome.person_check.clone().zip(outcome.tab.clone()) else {
+                        let reply = self.describe(&action, &outcome, part);
+                        return self.finish(step, Ok((outcome, reply)));
+                    };
+                    let looks = matches!(action, BrowserAction::ReadPage { .. } | BrowserAction::TakePicture { .. } | BrowserAction::FindInPage { .. });
+                    let mut reply = if looks { Reply::default() } else { self.describe(&action, &outcome, part) };
+                    self.finish(step.take(), Ok((outcome, Reply::default())));
+                    if let Err(no) = self.person_check(&tab, &maker).await {
+                        return no;
+                    }
+                    // The AI wanted to see the page and not the test, so it is looked at again.
+                    if looks && checked < 3 {
+                        checked += 1;
+                        continue;
+                    }
+                    reply.text.push_str("\nThe site tested whether a person is there, and the person did it. Read the page to see where it is now.");
+                    reply
                 }
             };
         }

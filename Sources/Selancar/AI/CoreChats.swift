@@ -60,7 +60,7 @@ final class CoreChats {
     unowned let controller: ChatController
     unowned let host: ProfileAI
     let center: AICenter
-    private var hands: BrowserHands { center.hands }
+    var hands: BrowserHands { center.hands }
     private var transcripts: [ChatID: Transcript] = [:]
     private var infos: [ChatID: CoreChat] = [:]
     /// The first question of a new chat is on screen before the core gave it a name.
@@ -340,7 +340,7 @@ final class CoreChats {
     private func refuse(_ id: ChatID) {
         switch transcripts[id]?.question?.kind {
         case .approval, .skill, .words: answer(.dontAllow, for: id)
-        case .ask, .yourTurn, .private, .connector: turnDone(false, for: id)
+        case .ask, .yourTurn, .personCheck, .private, .connector: turnDone(false, for: id)
         case nil: break
         }
     }
@@ -598,9 +598,13 @@ final class CoreChats {
                 hands.didEnd(core)
                 controller.didEnd(id, ending, tellsAlways: hands.telling.remove(core) != nil)
                 if controller.isOfRoutine(id) { hands.closeTabs(ofRun: core) }
-            case .question(let question): controller.didAsk(id, question)
+            case .question(let question):
+                controller.checks.begin(question, of: id)
+                controller.didAsk(id, question)
             // The answer may be one that Settings lists.
-            case .questionClosed: center.readRules()
+            case .questionClosed(let question):
+                controller.checks.end(question)
+                center.readRules()
             case .stepChanged(_, let step) where step.kind == .create && step.state != .running:
                 center.shared.skills.readAgain()
                 center.memory.readAgain()

@@ -16,6 +16,8 @@ pub struct Page {
     pub leads: BTreeMap<u64, String>,
     /// Where a look at it ends up, such as a sign-in.
     pub moved_to: Option<String>,
+    /// The page tests whether a person is there, until somebody had it in their hands.
+    pub person_check: Option<String>,
 }
 
 pub fn page(title: &str, parts: Vec<PagePart>) -> Page {
@@ -166,7 +168,11 @@ impl Browser for Pretend {
         use BrowserAction as A;
         if let A::HandOver { tab } | A::TakeBack { tab } = &action {
             let word = if matches!(action, A::HandOver { .. }) { "hand over" } else { "take back" };
-            self.state().log.push(format!("{word} {tab}"));
+            let mut state = self.state();
+            state.log.push(format!("{word} {tab}"));
+            if let (A::TakeBack { .. }, Ok(tab)) = (&action, state.find(tab)) {
+                state.pages.entry(tab.url).and_modify(|p| p.person_check = None);
+            }
             return Ok(Outcome::default());
         }
         if let Some(tab) = &expected.tab {
@@ -182,7 +188,7 @@ impl Browser for Pretend {
         match action {
             A::ReadPage { tab } => {
                 let tab = state.find(&tab)?;
-                out.page = state.page(&tab.url).parts;
+                (out.page, out.person_check) = (state.page(&tab.url).parts, state.page(&tab.url).person_check);
                 out.tab = Some(tab);
             }
             A::OpenAddress { tab, url } => out = state.go(tab, &url),

@@ -201,6 +201,8 @@ nonisolated struct Transcript: Sendable {
             case .words(let before, let after): .words(old: before, new: after)
             case .ask(_, let many): many ? .questions : .question
             case .yourTurn: .yourTurn
+            case .personCheck(let maker, let site, let times):
+                .personCheck(PersonCheckWords(maker: maker, site: site, times: Int(times)))
             case .private(_, let field, let site, let isKnown):
                 .privateEntry(PrivateField(label: field, site: site, isKnown: isKnown))
             case .connector(let name, let address, let about, let signIn, let reviewed):

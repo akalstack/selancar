@@ -259,7 +259,7 @@ enum PageScript {
             return {
               id: idOf(e), role, label: nameOf(e), inputType: passwords.has(e) ? 'password' : e.matches('input') ? e.type : '',
               autocomplete: e.getAttribute('autocomplete') || '', href, downloads: !!(link && (link.hasAttribute('download') || downloads.test(path))),
-              submits: isSubmit, form, frameURL: frame, context: contextOf(e)
+              submits: isSubmit, form, frameURL: frame, context: contextOf(e), isCheck: isOfCheck(e)
             };
           };
 
@@ -454,6 +454,8 @@ enum PageScript {
             e.dispatchEvent(new Event('input', { bubbles: true }));
             e.dispatchEvent(new Event('change', { bubbles: true }));
           };
+
+          \#(checkTools)
 
           \#(inputTools)
 
@@ -732,6 +734,7 @@ enum PageScript {
 
           return {
             ready, aim, pressed, begin, typed, beforeReturn, returnByScript, entry, chosen, isSwitched, path, around,
+            checks,
             read, factsOf: report, act, press, type, pressReturn, choose, upload, element, reveal, find, scroll, settle, cover, uncover,
             turn, takeBack, know, told, typePrivately, problems,
             selection, replaceSelection, revealText, clickText

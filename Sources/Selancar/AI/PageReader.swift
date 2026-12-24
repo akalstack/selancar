@@ -116,6 +116,7 @@ nonisolated enum PageReader {
         var form: Form?
         var frameURL: String?
         var context: String
+        var isCheck: Bool?
 
         struct Form: Codable {
             var actionURL: String
@@ -145,7 +146,7 @@ nonisolated enum PageReader {
                         fields: form.fields.map {
                             FormField(label: $0.label, inputType: $0.inputType, autocomplete: $0.autocomplete, filled: $0.filled)
                         })
-                }, frameUrl: frameURL, context: context)
+                }, frameUrl: frameURL, context: context, personCheck: isCheck ?? false)
         }
 
         init(_ facts: ElementFacts) {
@@ -166,6 +167,7 @@ nonisolated enum PageReader {
             }
             frameURL = facts.frameUrl
             context = facts.context
+            isCheck = facts.personCheck
         }
     }
 }

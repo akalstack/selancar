@@ -107,7 +107,7 @@ extension PageScript {
         /// words around it change under every pointer. In a dialog they say what the button does.
         const core = f => ({
           role: f.role, label: f.label, inputType: f.inputType, autocomplete: f.autocomplete, href: f.href, downloads: f.downloads,
-          submits: f.submits, frameURL: f.frameURL, actionURL: f.form?.actionURL, isGet: f.form?.isGet, isCheck: f.isCheck
+          submits: f.submits, frameURL: f.frameURL, actionURL: f.form?.actionURL, isGet: f.form?.isGet, isCheck: !!f.isCheck
         });
         const takesText = e => isField(e) && !['checkbox', 'radio'].includes(e.type);
         const meant = new Map();

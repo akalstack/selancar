@@ -80,6 +80,20 @@ public struct BrowserChange: Equatable, Sendable {
 }
 
 /// A question or an approval. The task waits for the answer.
+public struct PersonCheckWords: Equatable, Sendable {
+    /// Such as "Cloudflare".
+    public var maker: String
+    public var site: String
+    /// How often this site asked in this chat.
+    public var times: Int
+
+    public init(maker: String, site: String, times: Int) {
+        self.maker = maker
+        self.site = site
+        self.times = times
+    }
+}
+
 public struct ChatRequest: Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
         /// AI wants to know something. The answer may be one of the options, or the person's own words.
@@ -93,6 +107,8 @@ public struct ChatRequest: Equatable, Sendable {
         case words(old: String?, new: String)
         /// The person does something in the tab, and AI sees nothing of it.
         case yourTurn
+        /// A site tests whether a person is there.
+        case personCheck(PersonCheckWords)
         /// The person fills in one field of the page, and AI sees nothing of it.
         case privateEntry(PrivateField)
         case connector(ConnectorWords)

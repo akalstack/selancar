@@ -738,6 +738,10 @@ fn go_to(url: &str, signed_in: bool, gate: &Gate, needs: &mut Vec<Need>) {
 /// The site an element really belongs to. A frame of another site inside the page is that other site, and
 /// its buttons may be dressed up, so they always ask.
 fn place_of_element(element: &ElementFacts, page_site: &str, needs: &mut Vec<Need>) -> String {
+    // Every press, letter and file comes through here, in every mode.
+    if element.person_check {
+        needs.push(Need::Never("This is a test whether a person is there. Only the person does it. Hand the tab over with your_turn.".into()));
+    }
     match element.frame_url.as_deref() {
         None => page_site.to_owned(),
         Some(frame) => match site::site_of_text(frame) {

@@ -12,6 +12,8 @@ struct CardActions {
     /// - Returns: Why it did not work.
     var fill: (String) async -> String? = { _ in nil }
     var setUp: (_ key: String) async -> String? = { _ in nil }
+    /// Opens a site's test for people over the page in view.
+    var solve: () -> Void = {}
     var showTab: () -> Void = {}
 }
 
@@ -140,6 +142,7 @@ struct RequestCard: View {
                 label: old == nil ? "What is saved" : "Old and new text")
             choices
         case .yourTurn: YourTurnContent(actions: actions)
+        case .personCheck(let words): PersonCheckContent(words: words, actions: actions)
         case .privateEntry(let field): PrivateContent(field: field, actions: actions)
         case .connector(let words):
             ConnectorContent(
@@ -348,6 +351,21 @@ private struct YourTurnContent: View {
             ChoiceButton(title: "Done", isMain: true) { actions.turnDone(true) }
             ChoiceButton(title: "I Can’t", isMain: false) { actions.turnDone(false) }
             ChoiceButton(title: "Show the Page", isMain: false, action: actions.showTab)
+        }
+    }
+}
+
+/// Only the person can do it, and nobody has to say that it is done.
+private struct PersonCheckContent: View {
+    let words: PersonCheckWords
+    let actions: CardActions
+
+    var body: some View {
+        CardNote(text: "\(words.maker) checks this. AI cannot do it, and goes on by itself when you have done it.")
+        CardButtons {
+            ChoiceButton(title: "Solve", isMain: true, action: actions.solve)
+            ChoiceButton(title: "Open Page", isMain: false, action: actions.showTab)
+            ChoiceButton(title: "Skip This Site", isMain: false) { actions.turnDone(false) }
         }
     }
 }

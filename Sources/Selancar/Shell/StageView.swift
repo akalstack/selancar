@@ -224,6 +224,37 @@ final class StageView: NSView, ShellStage {
         arrange(nil)
     }
 
+    // MARK: A site's test for people
+
+    private(set) var checkPanel: CheckPanel?
+
+    func showCheck(_ checks: PersonChecks) {
+        guard checks.open != nil, checks.shell === shell else {
+            checkPanel?.close(to: picture.flatMap { $0.isHidden ? nil : $0.frameOnScreen })
+            checkPanel = nil
+            return
+        }
+        // The page leaves its small picture for this one.
+        let start = picture.flatMap { $0.isHidden || $0.tab != checks.open?.tab ? nil : $0.frameOnScreen }
+        let panel = checkPanel ?? CheckPanel(checks, shell: shell)
+        checkPanel = panel
+        panel.open(in: self, below: notice, over: layout.page, from: start)
+        followCheck(checks)
+    }
+
+    /// The test can get larger at any time.
+    private func followCheck(_ checks: PersonChecks) {
+        withObservationTracking {
+            _ = checks.open?.place
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self, let panel = self.checkPanel, checks.open != nil else { return }
+                panel.follow(over: self.layout.page, with: self.motion.layerSpring(.makeRoom))
+                self.followCheck(checks)
+            }
+        }
+    }
+
     // MARK: What the tasks do
 
     /// The AI button gets wider and narrower, and the live picture comes and goes, at any time.
@@ -387,6 +418,7 @@ final class StageView: NSView, ShellStage {
         tabBefore = shell.store.activeID
         if isOtherTab { endFlight() }
         let fades = motion.effects == .reduced && layout != old && layout.window == old.window && !isOtherTab
+        checkPanel?.follow(over: layout.page, with: nil)
         dragArea.fill(bounds)
         frameGround.fill(bounds)
         background.fill(bounds)

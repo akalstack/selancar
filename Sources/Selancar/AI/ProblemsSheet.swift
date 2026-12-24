@@ -109,6 +109,7 @@ extension ChatController {
             turnDone: { [weak self] in self?.core?.turnDone($0, for: id) },
             fill: { [weak self] in await self?.core?.fillPrivately($0, for: id) },
             setUp: { [weak self] in await self?.core?.setUpConnector(key: $0, for: id) },
+            solve: { [weak self, weak shell] in if let shell { self?.checks.solve(id, in: shell) } },
             showTab: { [weak shell] in
                 guard let tab = request.tab.flatMap(TabID.init(text:)) else { return }
                 shell?.showForPerson(tab)
