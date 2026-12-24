@@ -55,6 +55,8 @@ python3 -B Tools/demo/proxy.py $((port + 3)) "$port" "$home/proxy.log" & proxy=$
 case " $* " in *proxy*) case " $* " in *" --webkit "*) ;; *) set -- "--log-net-log=$home/net.json" "$@" ;; esac ;; esac
 set -- --proxy $((port + 3)) --proxy-log "$home/proxy.log" "$@"
 # Made-up sites, for what depends on the name of one. "insecure.example" is not on this Mac, so it counts as plain http.
+# The makers of tests for people are made up here too, so nothing ever reaches the real ones.
+names="$names,MAP www.google.com 127.0.0.1,MAP *.hcaptcha.com 127.0.0.1,MAP challenges.cloudflare.com 127.0.0.1,MAP *.arkoselabs.com 127.0.0.1"
 set -- "--host-resolver-rules=MAP *.example 127.0.0.1$names" "$@"
 CFFIXED_USER_HOME="$home" arch -"${ENGINE_ARCH:-arm64}" "${APP:-build/Selancar.app}"/Contents/MacOS/Selancar --check-engine "build/check/$name.json" \
   --pages http://127.0.0.1:${CHECK_PORT:-8126} --user-data-dir="$profile" --tab-extension "$PWD/Tools/demo/extension" --panel-extension "$PWD/Tools/demo/panel-extension" \

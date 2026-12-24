@@ -82,7 +82,7 @@ final class EngineCheck {
             ("video", video), ("pages", specialPages),
             ("passkeys", passkeys), ("data", siteData),
             ("failures", failures),
-            ("warnings", warnings), ("proxy", proxy),
+            ("warnings", warnings), ("proxy", proxy), ("hands", hands),
             ("input", input),
             ("resizing", resizing),
             ("windows", windows), ("profiles", profiles), ("passwords", passwords), ("forms", forms), ("apple", apple),
@@ -647,7 +647,7 @@ final class EngineCheck {
         fflush(stdout)
     }
 
-    private func measure(_ name: String, since start: Double) {
+    func measure(_ name: String, since start: Double) {
         report.milliseconds[name] = (CACurrentMediaTime() - start) * 1000
     }
 
