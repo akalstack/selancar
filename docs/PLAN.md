@@ -1110,6 +1110,10 @@ This is the main thing that should make Selancar feel special.
 | Sign in for AI | The filled field gets a short soft highlight |
 | AI is browsing | Its own pointer glides to each target, and the target highlights before the click |
 
+**Two rules for everything,** from the owner's remarks on 2026-12-24:
+- **Nothing travels by accident.** Only what the table names, or what the person moves, goes from place to place. A label, small window, notice or mark that shows somewhere else stands there at once. It never slides over from its old place.
+- **Nothing new appears when the pointer only passes.** A row or button may light up at once. Whatever appears, covers something or takes clicks waits until the pointer rests.
+
 **Switching**, decided on 2026-12-23 after the owner saw odd movement between a page, a task's tab and its chat.
 
 Going to something that is already open is not opening it. It shows at once, finished, the way it was left. Only the highlight in the tab list glides.
