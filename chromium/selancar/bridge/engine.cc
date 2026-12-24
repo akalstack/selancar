@@ -120,6 +120,10 @@ void WithPasswords(SelancarProfileID id, SelancarTextDone done, void* context, B
 // Answers with a failure when there is none.
 page_control::Control* ControlOf(SelancarPageID id, SelancarTextDone done, void* context) {
   Page* page = Engine::Get().Find(id);
+  if (page && page->HasWarning()) {
+    done(context, false, "Only the person can go past this warning.");
+    return nullptr;
+  }
   if (page && page->control()) {
     return page->control();
   }
@@ -186,6 +190,7 @@ const SelancarEngine kTable = {
                     const char* url) { WithPage(id, [&](Page& page) { page.Load(GURL(url)); }); },
     .page_show = [](SelancarPageID id, const char* html,
                     const char* url) { WithPage(id, [&](Page& page) { page.Show(html, GURL(url)); }); },
+    .page_open_anyway = [](SelancarPageID id) { WithPage(id, [](Page& page) { page.OpenAnyway(); }); },
     .page_back = [](SelancarPageID id) { WithPage(id, [](Page& page) { page.GoBack(); }); },
     .page_forward = [](SelancarPageID id) { WithPage(id, [](Page& page) { page.GoForward(); }); },
     .page_reload = [](SelancarPageID id) { WithPage(id, [](Page& page) { page.Reload(); }); },

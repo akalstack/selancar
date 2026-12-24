@@ -100,6 +100,10 @@ struct Hooks {
   base::WeakPtr<autofill::AutofillPopupView> (*create_suggestions)(
       base::WeakPtr<autofill::AutofillPopupController> controller) = nullptr;
 
+  // For Google's lists of dangerous sites, in place of the key for all of Google's services. Empty when the
+  // build has none, and then nothing is asked. With this set, files and their addresses are not sent either.
+  const char* (*safe_browsing_key)() = nullptr;
+
   // Instead of Chromium's dialog. `contents` can be null.
   void (*ask_about_extension)(content::WebContents* contents,
                               Profile* profile,

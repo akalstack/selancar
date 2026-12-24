@@ -106,6 +106,24 @@ extension AppTests {
             try await until("the page") { model.trouble == nil && !page.view.isHiddenOrHasHiddenAncestor }
         }
 
+        @Test func `a warning is passed by the person alone, and only where the engine lets them`() async throws {
+            let ids = open(1), id = ids[0]
+            let model = try #require(store.models[id]?.page), page = try #require(model.engine as? BlankPage)
+            store.openAnyway(id)
+            #expect(page.openedAnyway == 0, "there is no warning")
+            for kind in PageWarning.Kind.allCases {
+                let count = page.openedAnyway
+                page.fail(.stopped(page.state.url, PageWarning(kind, canOpen: false)))
+                try await until("\(kind)") { model.trouble != nil }
+                store.openAnyway(id)
+                #expect(page.openedAnyway == count, "\(kind)")
+                page.fail(.stopped(page.state.url, PageWarning(kind, canOpen: true)))
+                store.openAnyway(id)
+                #expect(page.openedAnyway == count + 1, "\(kind)")
+                page.fail(nil)
+            }
+        }
+
         /// Straight to the handle below the first press: a window that is not in front keeps the first click for itself.
         private func drag(from start: CGPoint, through points: [CGPoint], meanwhile check: () -> Void = {}) async throws {
             let host = try #require(stage.pages.tab(at: start).flatMap { stage.pages.host(of: $0) })

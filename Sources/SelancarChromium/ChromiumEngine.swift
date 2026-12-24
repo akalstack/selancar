@@ -419,6 +419,8 @@ extension ChromiumEngine: EngineChoices {
     public func setSpelling(_ isOn: Bool) { choose(SELANCAR_CHOICE_SPELLING, isOn ? 1 : 0) }
     public func setSmallestText(_ size: Int) { choose(SELANCAR_CHOICE_SMALLEST_TEXT, size) }
 
+    public func setSecureFirst(_ first: SecureFirst) { choose(SELANCAR_CHOICE_SECURE_FIRST, first.rawValue) }
+
     private func choose(_ choice: SelancarChoice, _ value: Int) {
         whenReady { [bridge, id] in bridge.profile_choose(id, choice, Int32(value)) }
     }
@@ -459,6 +461,8 @@ extension ChromiumEngine {
             table: unsafeBitCast(table, to: (@convention(c) () -> UnsafePointer<SelancarEngine>?).self), first: profile,
             ready: ready)
         var client = session.client()
+        // It stays for as long as the app runs.
+        client.safe_browsing_key = UnsafePointer(strdup(SafeBrowsing.key))
         // Cookies and passwords are locked with a key in the Keychain. macOS gives it only to an app with our signature,
         // so it asks in one that is signed for this Mac only.
         var added = isTest ? ["--use-mock-keychain"] : []

@@ -36,6 +36,7 @@ export SELANCAR_KEY_FILE=~/somewhere-safe/selancar-update-key
 export SELANCAR_UPDATE_KEY="sWduOOWNJco5g/R8r7LZHvsDkICnP9Rdotwhc7ez8J4="
 export SELANCAR_FEED_URL=https://selancar-downloads.akalstack.com/appcast.xml
 export SELANCAR_DOWNLOADS_URL=https://selancar-downloads.akalstack.com/
+export SELANCAR_SAFE_BROWSING_KEY=...    # from Google, for its list of dangerous sites. Never in the repository
 export SELANCAR_OLD_RELEASES=~/selancar-releases    # the dmg files of the last three versions
 scripts/release.sh
 ```
@@ -44,6 +45,7 @@ scripts/release.sh
 
 - [ ] The app contains **no player of its own for H.264, AAC and HEVC**: `scripts/chromium/codecs.sh` passes for each built Chromium
 - [ ] The newest **Chromium security release** is in it (see below), once Selancar runs on Chromium
+- [ ] The build did **not** say that it cannot warn of dangerous sites, and Google's test pages at `testsafebrowsing.appspot.com` are stopped
 - [ ] `make build`, `make test-all` and `make try-update` pass on the commit
 - [ ] CHANGELOG names the version and says what changed in plain words
 - [ ] `docs/DEFERRED.md` and "What does not work yet" on the website are still true
@@ -88,6 +90,7 @@ Measured on 23 December 2026 on an M4 with a build that is not the fully optimiz
 - **The Keychain.** Cookies and passwords are locked with a key named "Selancar Safe Storage". macOS gives it only to apps with our signature, so an app that is signed for this Mac only makes macOS ask. Tests use a pretend keychain. `scripts/check-keychain.sh` looks at the real one.
 - **Room while updating.** Sparkle unpacks the new app beside the old one. For a moment that takes about 1.4 GB.
 - **Memory of older versions.** `generate_appcast` unpacks every older dmg to make small updates. Three older versions, still for both kinds of Mac, needed about 5 GB in the temporary folder.
+- **The list of dangerous sites and files.** The key of `SELANCAR_SAFE_BROWSING_KEY` goes into the app's `Info.plist` and only to Google's service for this list. It can be read out of the app, so limit it at Google to the Safe Browsing API. Without a key nothing is asked, nothing is warned of, and Settings says so. With one, Chromium keeps the list on this Mac and sends the first bytes of a scrambled address only when one looks like an entry. Chromium's other reports, which contain whole addresses, are off in our build: those about downloads, about passwords and of its own model for traps.
 - **Rights for hardware.** Bluetooth and USB are for signing in with a phone or a security key. macOS asks before the first use of Bluetooth.
 
 ### Widevine, once there is a contract

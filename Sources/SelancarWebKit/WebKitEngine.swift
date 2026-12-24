@@ -53,6 +53,10 @@ public final class WebKitEngine: BrowserEngine {
         configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = data
         configuration.preferences.isElementFullscreenEnabled = true
+        // The encrypted way first, and the other one only when there is none.
+        if #available(macOS 15.2, *) {
+            configuration.defaultWebpagePreferences.preferredHTTPSNavigationPolicy = .automaticFallbackToHTTP
+        }
         // Without a browser name some sites send a reduced page.
         configuration.applicationNameForUserAgent = "Version/26.0 Safari/605.1.15"
         TroubleWatch.install(in: configuration.userContentController)

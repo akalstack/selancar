@@ -367,8 +367,13 @@ private struct PageOverlay: View {
     var body: some View {
         ZStack {
             if let page, let id = pane.tab, let failure = page.trouble {
-                TroubleView(failure: failure, isTrying: page.failure == nil) { shell.store.tryAgain(id) }
-                    .id(id)
+                TroubleView(
+                    failure: failure, isTrying: page.failure == nil,
+                    leave: page.canGoBack
+                        ? ("Go Back", { shell.store.goBack(page) }) : ("Close Tab", { shell.store.close(id, from: .pointer) }),
+                    openAnyway: { shell.store.openAnyway(id) }, retry: { shell.store.tryAgain(id) }
+                )
+                .id(id)
             }
             if let page, let suggestions = page.suggestions, page.trouble == nil {
                 GeometryReader { SuggestionList(shell: shell, page: page, suggestions: suggestions, size: $0.size) }

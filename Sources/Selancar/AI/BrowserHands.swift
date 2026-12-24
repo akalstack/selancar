@@ -564,6 +564,7 @@ final class BrowserHands {
             guard let model = host.model(tab)?.page else { throw BrowserError.TabIsClosed }
             switch model.engine.state.failure {
             case .couldNotLoad(_, let reason): throw BrowserError.CouldNotLoad(reason: reason)
+            case .stopped: throw BrowserError.CouldNotLoad(reason: PageWarning.forAI)
             case .crashed: throw BrowserError.CouldNotLoad(reason: "The page stopped working.")
             case nil: break
             }

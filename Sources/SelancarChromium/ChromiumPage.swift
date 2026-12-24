@@ -95,6 +95,8 @@ final class ChromiumPage: ReaderPage {
             switch new.failure {
             case SELANCAR_FAILURE_LOAD:
                 .couldNotLoad(state.url, reason: new.failure_reason.map { String(cString: $0) } ?? "")
+            case SELANCAR_FAILURE_WARNING:
+                .stopped(state.url, PageWarning(Self.kind(new.warning), canOpen: new.can_open_anyway))
             case SELANCAR_FAILURE_CRASH: .crashed
             default: nil
             }
@@ -110,6 +112,19 @@ final class ChromiumPage: ReaderPage {
         shownZoom = new.zoom
         ground = new.has_ground ? NSColor(argb: new.ground) : nil
         delegate?.pageDidChange(self)
+    }
+
+    private static func kind(_ warning: SelancarWarning) -> PageWarning.Kind {
+        switch warning {
+        case SELANCAR_WARNING_PHISHING: .phishing
+        case SELANCAR_WARNING_HARMFUL: .harmful
+        case SELANCAR_WARNING_BILLING: .billing
+        case SELANCAR_WARNING_LOOKALIKE: .lookalike
+        case SELANCAR_WARNING_NOT_ENCRYPTED: .notEncrypted
+        case SELANCAR_WARNING_CLOCK: .clock
+        case SELANCAR_WARNING_SIGN_IN_TO_NETWORK: .networkSignIn
+        default: .notPrivate
+        }
     }
 
     func iconChanged(_ image: CGImage?, url: String?) {
@@ -151,6 +166,7 @@ final class ChromiumPage: ReaderPage {
     func goBack() { bridge.page_back(id) }
     func goForward() { bridge.page_forward(id) }
     func reload() { bridge.page_reload(id) }
+    func openAnyway() { bridge.page_open_anyway(id) }
     func stopLoading() { bridge.page_stop(id) }
     func waitLonger() { bridge.page_wait(id) }
     func end() { bridge.page_end(id) }

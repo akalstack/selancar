@@ -5,6 +5,8 @@ import Foundation
 public struct PageState {
     public enum Failure: Equatable {
         case couldNotLoad(URL?, reason: String)
+        /// Stopped before it was shown. Only the person can go past it.
+        case stopped(URL?, PageWarning)
         case crashed
     }
 
@@ -91,6 +93,8 @@ public protocol PageEngine: AnyObject {
     func goBack()
     func goForward()
     func reload()
+    /// Past the warning, after a press of the person. AI never gets here.
+    func openAnyway()
     func stopLoading()
     /// Gives the page the keyboard.
     func focus()
@@ -142,6 +146,7 @@ extension PageEngine {
     public var ground: NSColor? { nil }
     public var playsProtected: Bool { false }
     public func waitLonger() {}
+    public func openAnyway() {}
     public func end() {}
     public var hasDeveloperTools: Bool { false }
     public func inspect() {}
@@ -438,6 +443,7 @@ public protocol EngineChoices: AnyObject {
     func setSpelling(_ isOn: Bool)
     /// In points. 0 for no limit.
     func setSmallestText(_ size: Int)
+    func setSecureFirst(_ first: SecureFirst)
 }
 
 /// What the person took out of the history.

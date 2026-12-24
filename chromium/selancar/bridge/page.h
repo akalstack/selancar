@@ -23,6 +23,7 @@
 #include "selancar/bridge/media.h"
 #include "selancar/bridge/page_control.h"
 #include "selancar/bridge/page_tools.h"
+#include "selancar/bridge/warnings.h"
 #include "selancar/public/selancar_bridge.h"
 #include "third_party/blink/public/mojom/devtools/console_message.mojom-shared.h"
 
@@ -51,6 +52,8 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   void Load(const GURL& url);
   void Show(const std::string& html, const GURL& url);
   void GoBack();
+  bool HasWarning();
+  void OpenAnyway();
   void GoForward();
   void Reload();
   void Stop();
@@ -126,6 +129,14 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   const SelancarPageID id_;
   SelancarFailure failure_ = SELANCAR_FAILURE_NONE;
   std::string failure_reason_;
+  Warning warning_;
+  // What is shown while something else is on its way.
+  struct Failure {
+    SelancarFailure failure;
+    std::string reason;
+    Warning warning;
+  };
+  std::optional<Failure> before_;
   bool has_changed_ = false;
   // What went wrong in this document, for whoever asks what is wrong with it. Never more than a few.
   base::ListValue troubles_;

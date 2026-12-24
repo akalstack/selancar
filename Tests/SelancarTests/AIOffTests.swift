@@ -307,6 +307,8 @@ class BlankPage: PageEngine {
     func goBack() {}
     func goForward() {}
     func reload() {}
+    var openedAnyway = 0
+    func openAnyway() { openedAnyway += 1 }
     func stopLoading() {}
     func snapshot() async -> CGImage? { nil }
     func didRenderCurrentSize() async {}

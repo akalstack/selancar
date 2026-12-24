@@ -49,7 +49,8 @@ void Choose(Profile* profile, SelancarChoice choice, int value) {
       settings->SetInteger(prefs::kWebKitMinimumFontSize, std::clamp(value, 0, 24));
       break;
     case SELANCAR_CHOICE_SECURE_FIRST:
-      settings->SetBoolean(prefs::kHttpsOnlyModeEnabled, value != 0);
+      settings->SetBoolean(prefs::kHttpsOnlyModeEnabled, value > 1);
+      settings->SetBoolean(prefs::kHttpsFirstBalancedMode, value > 0);
       break;
   }
 }

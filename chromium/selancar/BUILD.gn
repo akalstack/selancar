@@ -42,6 +42,8 @@ source_set("bridge") {
     "bridge/page_control.h",
     "bridge/page_tools.cc",
     "bridge/page_tools.h",
+    "bridge/warnings.cc",
+    "bridge/warnings.h",
     "bridge/paper.cc",
     "bridge/paper.h",
     "bridge/passwords.cc",

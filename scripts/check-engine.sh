@@ -12,7 +12,7 @@ python3 Tools/demo/server.py ${CHECK_PORT:-8126} & server=$!
 profile="$(mktemp -d)"
 # A home of its own, with a made-up helper program in it for extensions, as apps put theirs there for Chrome.
 home="$(mktemp -d)"
-trap 'kill $server ${vault:-} 2>/dev/null || true; rm -rf "$profile" "$home"' EXIT INT TERM
+trap 'kill $server ${vault:-} ${locked:-} 2>/dev/null || true; rm -rf "$profile" "$home"' EXIT INT TERM
 Tools/demo/helper.py --install "$home"
 # A made-up Chrome to import from. The real one is never opened.
 python3 Tools/demo/browsers.py "$home/library" > /dev/null
@@ -45,6 +45,11 @@ set -- --disable-backgrounding-occluded-windows "$@"
 set -- --use-fake-device-for-media-stream=device-count=2 "$@"
 # A pretend key for passkeys can only be plugged in through Chromium's tools.
 case " $* " in *passkeys*) set -- --remote-debugging-port=0 "$@" ;; esac
+# A site whose certificate nobody vouches for, and two that the list of dangerous sites would have.
+port="${CHECK_PORT:-8126}"
+python3 -B Tools/demo/locked.py $((port + 2)) "$home" & locked=$!
+set -- --locked "https://locked.example:$((port + 2))/" "--mark_as_phishing=http://trap.example:$port/page/1" \
+  "--mark_as_malware=http://harm.example:$port/page/1" "$@"
 # Made-up sites, for what depends on the name of one. "insecure.example" is not on this Mac, so it counts as plain http.
 set -- "--host-resolver-rules=MAP *.example 127.0.0.1$names" "$@"
 CFFIXED_USER_HOME="$home" arch -"${ENGINE_ARCH:-arm64}" "${APP:-build/Selancar.app}"/Contents/MacOS/Selancar --check-engine "build/check/$name.json" \

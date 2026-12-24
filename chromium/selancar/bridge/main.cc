@@ -7,6 +7,7 @@
 
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/no_destructor.h"
 #include "selancar/bridge/browser_window.h"
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/extension_center.h"
@@ -45,6 +46,11 @@ std::string TakeSwitch(std::string_view name, std::string_view ours, std::vector
   return all;
 }
 
+std::string& SafeBrowsingKey() {
+  static base::NoDestructor<std::string> key;
+  return *key;
+}
+
 }  // namespace
 
 extern "C" int ChromeMain(int argc, const char** argv);
@@ -54,6 +60,7 @@ int SelancarMain(int argc, const char** argv, const SelancarClient* client) {
     return -1;
   }
   selancar::Engine::Get().SetClient(client);
+  SafeBrowsingKey() = client->safe_browsing_key ? client->safe_browsing_key : "";
   selancar::GetHooks() = {.create_window = &selancar::Engine::CreateWindow,
                           .create_fullscreen =
                               [](BrowserWindow* window) -> std::unique_ptr<ExclusiveAccessContext> {
@@ -73,6 +80,7 @@ int SelancarMain(int argc, const char** argv, const SelancarClient* client) {
                           .show_one_time_codes = &selancar::Passwords::ShowCodes,
                           .hide_other_passwords = &selancar::Passwords::HideOther,
                           .create_suggestions = &selancar::SuggestionList::Create,
+                          .safe_browsing_key = [] { return SafeBrowsingKey().c_str(); },
                           .ask_about_extension = &selancar::ExtensionCenter::Ask,
                           .extension_failed = &selancar::ExtensionCenter::Failed,
                           .create_share_picker = &selancar::CreateSharePicker,

@@ -1060,10 +1060,19 @@ final class BrowserStore {
     }
 
     /// Once more, after it could not be shown.
-    func tryAgain(_ id: TabID) {
+    func tryAgain(_ id: TabID) { again(id) { $0.reload() } }
+
+    /// Past a warning. Only for a press of the person.
+    func openAnyway(_ id: TabID) {
+        guard case .stopped(_, let warning)? = models[id]?.page?.failure, warning.canOpen else { return }
+        // The network's own page opens beside this one.
+        if warning.kind == .networkSignIn { models[id]?.page?.engine.openAnyway() } else { again(id) { $0.openAnyway() } }
+    }
+
+    private func again(_ id: TabID, _ load: (any PageEngine) -> Void) {
         guard let page = models[id]?.page, let failure = page.failure else { return }
         page.retried = failure
-        page.engine.reload()
+        load(page.engine)
         Task { [weak self, weak page] in
             // A page that never began to load would keep the old words forever.
             try? await Task.sleep(for: .seconds(1))

@@ -48,6 +48,7 @@
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/image.h"
 #include "selancar/bridge/native.h"
+#include "selancar/bridge/warnings.h"
 #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkCanvas.h"
@@ -85,7 +86,7 @@ Questions& OpenQuestions() {
 }  // namespace
 
 Page::Page(SelancarPageID id, content::WebContents* contents)
-    : content::WebContentsObserver(contents), id_(id), finder_(contents) {
+    : content::WebContentsObserver(WatchWarnings(contents)), id_(id), finder_(contents) {
   if (auto* driver = favicon::ContentFaviconDriver::FromWebContents(contents)) {
     icons_.Observe(driver);
   }
@@ -127,6 +128,14 @@ void Page::Show(const std::string& html, const GURL& url) {
   params.virtual_url_for_special_cases = url;
   params.transition_type = ui::PAGE_TRANSITION_AUTO_TOPLEVEL;
   contents()->GetController().LoadURLWithParams(params);
+}
+
+bool Page::HasWarning() {
+  return WarningOf(contents()).kind != SELANCAR_WARNING_NONE;
+}
+
+void Page::OpenAnyway() {
+  selancar::OpenAnyway(contents());
 }
 
 void Page::GoBack() {
@@ -173,6 +182,11 @@ void Page::Run(const char* script, SelancarTextDone done, void* context) {
   content::RenderFrameHost* frame = contents()->GetPrimaryMainFrame();
   if (!frame->IsRenderFrameLive()) {
     done(context, false, "The page is gone.");
+    return;
+  }
+  // A script could press the button that opens the page anyway.
+  if (HasWarning()) {
+    done(context, false, "Only the person can go past this warning.");
     return;
   }
   if (guard_) {
@@ -396,6 +410,8 @@ void Page::SendIfChanged() {
       .can_go_forward = contents()->GetController().CanGoForward(),
       .failure = failure_,
       .failure_reason = failure_reason_.c_str(),
+      .warning = warning_.kind,
+      .can_open_anyway = warning_.can_open,
       .is_asleep = is_asleep,
       .memory_saved =
           is_asleep && before ? before->memory_footprint_estimate().InBytes() : 0,
@@ -420,8 +436,12 @@ void Page::SendIfChanged() {
 
 void Page::DidStartNavigation(content::NavigationHandle* navigation) {
   if (navigation->IsInPrimaryMainFrame() && !navigation->IsSameDocument()) {
+    if (failure_ != SELANCAR_FAILURE_NONE) {
+      before_ = {failure_, failure_reason_, warning_};
+    }
     failure_ = SELANCAR_FAILURE_NONE;
     failure_reason_.clear();
+    warning_ = {};
   }
   Changed();
 }
@@ -470,6 +490,19 @@ void Page::DidFinishNavigation(content::NavigationHandle* navigation) {
       navigation->IsErrorPage()) {
     failure_ = SELANCAR_FAILURE_LOAD;
     failure_reason_ = net::ErrorToShortString(navigation->GetNetErrorCode());
+    warning_ = WarningOf(contents());
+    if (warning_.kind != SELANCAR_WARNING_NONE) {
+      failure_ = SELANCAR_FAILURE_WARNING;
+    }
+  }
+  if (navigation->IsInPrimaryMainFrame() && !navigation->IsSameDocument()) {
+    // Stopped, or a download. The error page is still there.
+    if (!navigation->HasCommitted() && before_ && failure_ == SELANCAR_FAILURE_NONE) {
+      failure_ = before_->failure;
+      failure_reason_ = before_->reason;
+      warning_ = before_->warning;
+    }
+    before_.reset();
   }
   Changed();
 }
@@ -498,6 +531,8 @@ void Page::PrimaryMainFrameRenderProcessGone(base::TerminationStatus status) {
   wait_.Reset();
   failure_ = SELANCAR_FAILURE_CRASH;
   failure_reason_.clear();
+  warning_ = {};
+  before_.reset();
   Changed();
 }
 

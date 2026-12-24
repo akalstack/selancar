@@ -9,6 +9,7 @@
 # updates:
 #   SELANCAR_VERSION, SELANCAR_BUILD             "0.2.0" and a number that always grows
 #   SELANCAR_FEED_URL, SELANCAR_UPDATE_KEY       where updates are listed, and the public key that must have signed them
+#   SELANCAR_SAFE_BROWSING_KEY                   Google's key for its list of dangerous sites
 #   SELANCAR_SIGN_IDENTITY                       "Developer ID Application: ..."
 set -eu
 [ -n "${SELANCAR_GENTLE:-}" ] || exec "$(dirname "$0")/gently.sh" "$0" "$@"
@@ -66,6 +67,11 @@ set_fact() { plutil -replace "$1" -string "$2" "$app/Contents/Info.plist"; }
 if [ -n "${SELANCAR_FEED_URL:-}" ] && [ -n "${SELANCAR_UPDATE_KEY:-}" ]; then
   set_fact SUFeedURL "$SELANCAR_FEED_URL"
   set_fact SUPublicEDKey "$SELANCAR_UPDATE_KEY"
+fi
+if [ -n "${SELANCAR_SAFE_BROWSING_KEY:-}" ]; then
+  set_fact SelancarSafeBrowsingKey "$SELANCAR_SAFE_BROWSING_KEY"
+else
+  echo "Without SELANCAR_SAFE_BROWSING_KEY this build cannot warn of dangerous sites and files (docs/releasing.md)."
 fi
 
 scripts/sign.sh "$app"

@@ -95,6 +95,9 @@ enum Rehearsal {
         case "offline": page.pretend(.couldNotLoad(url, reason: "ERR_INTERNET_DISCONNECTED"))
         case "notPrivate": page.pretend(.couldNotLoad(url, reason: "ERR_CERT_DATE_INVALID"))
         case "crashed": page.pretend(.crashed)
+        case let name where name.hasPrefix("warning:"):
+            let kind = PageWarning.Kind.allCases.first { "\($0)" == name.dropFirst(8) } ?? .phishing
+            page.pretend(.stopped(url, PageWarning(kind, canOpen: kind != .clock)))
         case "noExtension": shell.space.extensions.questions.first.map { shell.answer($0, false) }
         default: break
         }

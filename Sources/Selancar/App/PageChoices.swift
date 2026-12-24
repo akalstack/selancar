@@ -23,10 +23,19 @@ enum PageChoices {
         }
     }
 
+    static var secureFirst: SecureFirst {
+        get { (Preferences.store.object(forKey: "secureFirst") as? Int).flatMap(SecureFirst.init) ?? .unusual }
+        set {
+            Preferences.store.set(newValue.rawValue, forKey: "secureFirst")
+            changed()
+        }
+    }
+
     static func tell(_ engine: (any BrowserEngine)?) {
         guard let choices = engine?.choices else { return }
         choices.setSpelling(checksSpelling)
         choices.setSmallestText(smallestText)
+        choices.setSecureFirst(secureFirst)
     }
 }
 
@@ -48,6 +57,33 @@ struct PageSettings: View {
                     ForEach([10, 12, 14, 16, 18, 20], id: \.self) { Text("\($0) points").tag($0) }
                 }
                 .onChange(of: smallest) { PageChoices.smallestText = smallest }
+            }
+        }
+    }
+}
+
+/// Part of Privacy.
+struct WarningSettings: View {
+    let engine: any BrowserEngine
+    @State private var first = PageChoices.secureFirst
+
+    var body: some View {
+        if engine.choices != nil {
+            Section {
+                SettingPicker("Before a page without encryption", selection: $first) {
+                    Text("Ask when it is unusual").tag(SecureFirst.unusual)
+                    Text("Always ask").tag(SecureFirst.always)
+                    Text("Do not ask").tag(SecureFirst.never)
+                }
+                .onChange(of: first) { PageChoices.secureFirst = first }
+                SettingRow(
+                    "Dangerous sites and files",
+                    SafeBrowsing.hasKey
+                        ? "Compared on this Mac with Google's list. Addresses are not sent"
+                        : "This build of Selancar has no list, so it cannot warn of them"
+                ) {
+                    Text(SafeBrowsing.hasKey ? "Stopped" : "Off").foregroundStyle(Theme.quiet)
+                }
             }
         }
     }

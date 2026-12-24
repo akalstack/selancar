@@ -21,7 +21,7 @@ extern "C" {
 #endif
 
 // Change it with every change to this file. The engine refuses an interface with another version.
-#define SELANCAR_BRIDGE_VERSION 12
+#define SELANCAR_BRIDGE_VERSION 13
 
 // The same number that extensions see as the tab's id. 0 is no page.
 typedef int32_t SelancarPageID;
@@ -34,6 +34,7 @@ typedef enum SelancarFailure {
   SELANCAR_FAILURE_NONE = 0,
   SELANCAR_FAILURE_LOAD = 1,
   SELANCAR_FAILURE_CRASH = 2,
+  SELANCAR_FAILURE_WARNING = 3,  // `warning` says which
 } SelancarFailure;
 
 // Chromium's own Memory Saver. It decides which tabs sleep and when.
@@ -93,7 +94,8 @@ typedef enum SelancarExtensionQuestion {
 typedef enum SelancarChoice {
   SELANCAR_CHOICE_SPELLING = 0,       // 1 marks wrong words while typing
   SELANCAR_CHOICE_SMALLEST_TEXT = 1,  // in points, 0 for no limit
-  SELANCAR_CHOICE_SECURE_FIRST = 2,   // 1 asks before a page without encryption
+  // Before a page without encryption: 0 opens it, 1 asks unless that is usual there, 2 always asks.
+  SELANCAR_CHOICE_SECURE_FIRST = 2,
 } SelancarChoice;
 
 typedef enum SelancarDownloadState {
@@ -111,6 +113,19 @@ typedef enum SelancarDownloadDanger {
   SELANCAR_DOWNLOAD_INSECURE = 2,  // it came without encryption
   SELANCAR_DOWNLOAD_HARMFUL = 3,   // it, or its site, is known to do harm
 } SelancarDownloadDanger;
+
+// Why Chromium stopped a page before it was shown.
+typedef enum SelancarWarning {
+  SELANCAR_WARNING_NONE = 0,
+  SELANCAR_WARNING_PHISHING = 1,
+  SELANCAR_WARNING_HARMFUL = 2,
+  SELANCAR_WARNING_BILLING = 3,
+  SELANCAR_WARNING_LOOKALIKE = 4,      // its name is almost that of a well-known site
+  SELANCAR_WARNING_NOT_PRIVATE = 5,    // the certificate is wrong
+  SELANCAR_WARNING_NOT_ENCRYPTED = 6,  // there is none
+  SELANCAR_WARNING_CLOCK = 7,          // of this Mac
+  SELANCAR_WARNING_SIGN_IN_TO_NETWORK = 8,
+} SelancarWarning;
 
 typedef enum SelancarDevice {
   SELANCAR_DEVICE_CAMERA = 0,
@@ -171,6 +186,8 @@ typedef struct SelancarPageState {
   bool can_go_forward;
   SelancarFailure failure;
   const char* failure_reason;
+  SelancarWarning warning;
+  bool can_open_anyway;
   // Unloaded from memory. It loads again when it is activated in the active window, or reloaded.
   bool is_asleep;
   uint64_t memory_saved;  // Chromium's estimate in bytes, while asleep
@@ -251,6 +268,9 @@ typedef struct SelancarExtension {
 typedef struct SelancarClient {
   int version;
   void* context;
+  // Google's key for its lists of dangerous sites. Without one, or with an empty one, nothing is asked and
+  // nothing is warned of. The addresses of pages are never sent.
+  const char* safe_browsing_key;
 
   // The engine runs. The interface can make its window now.
   void (*ready)(void* context);
@@ -443,6 +463,9 @@ typedef struct SelancarEngine {
   // Shows this document of the interface, as the page at `url`: relative addresses, cookies of pictures and what the page
   // believes to be its address are from there. At most 1 MB.
   void (*page_show)(SelancarPageID page, const char* html, const char* url);
+  // Past the warning, when `can_open_anyway`. Only for a press of the person: scripts and page control get
+  // no answer while a warning is shown.
+  void (*page_open_anyway)(SelancarPageID page);
   void (*page_back)(SelancarPageID page);
   void (*page_forward)(SelancarPageID page);
   void (*page_reload)(SelancarPageID page);
