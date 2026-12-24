@@ -1,0 +1,12 @@
+diff --git a/chrome/browser/media/webrtc/BUILD.gn b/chrome/browser/media/webrtc/BUILD.gn
+index 9ce20f6ebf..e21619bbe0 100644
+--- a/chrome/browser/media/webrtc/BUILD.gn
++++ b/chrome/browser/media/webrtc/BUILD.gn
+@@ -137,6 +137,7 @@ source_set("webrtc") {
+   ]
+ 
+   deps = [
++    "//selancar:hooks",
+     "//base:i18n",
+     "//chrome/app:branded_strings_grit",
+     "//chrome/app:command_ids",

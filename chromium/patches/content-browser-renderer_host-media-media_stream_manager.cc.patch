@@ -1,0 +1,407 @@
+diff --git a/content/browser/renderer_host/media/media_stream_manager.cc b/content/browser/renderer_host/media/media_stream_manager.cc
+index bc2fa36ee2..dc8b3e17e8 100644
+--- a/content/browser/renderer_host/media/media_stream_manager.cc
++++ b/content/browser/renderer_host/media/media_stream_manager.cc
+@@ -19,6 +19,7 @@
+ #include "base/functional/bind.h"
+ #include "base/logging.h"
+ #include "base/memory/ptr_util.h"
++#include "base/no_destructor.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/rand_util.h"
+ #include "base/strings/string_number_conversions.h"
+@@ -57,12 +58,14 @@
+ #include "content/public/browser/content_browser_client.h"
+ #include "content/public/browser/desktop_media_id.h"
+ #include "content/public/browser/desktop_streams_registry.h"
++#include "content/public/browser/media_device_change.h"
+ #include "content/public/browser/media_observer.h"
+ #include "content/public/browser/permission_descriptor_util.h"
+ #include "content/public/browser/render_frame_host.h"
+ #include "content/public/browser/render_process_host.h"
+ #include "content/public/browser/render_view_host.h"
+ #include "content/public/browser/web_contents_media_capture_id.h"
++#include "content/public/browser/web_contents.h"
+ #include "content/public/common/buildflags.h"
+ #include "content/public/common/content_client.h"
+ #include "content/public/common/content_features.h"
+@@ -1142,6 +1145,11 @@ class MediaStreamManager::CreateDeviceRequest
+         continue;
+       }
+       const blink::MediaStreamDevice& new_device = new_device_ptr->value();
++      // Selancar: only the camera was exchanged, or only the microphone.
++      if (blink::IsDeviceMediaType(new_device.type) &&
++          old_devices_by_type[static_cast<size_t>(new_device.type)].empty()) {
++        continue;
++      }
+       MediaStreamDevice old_device;
+       auto& old_devices_of_new_device_type =
+           old_devices_by_type[static_cast<int>(new_device.type)];
+@@ -2073,6 +2081,16 @@ void MediaStreamManager::StopRemovedDevice(
+     MediaDeviceType type,
+     const blink::WebMediaDeviceInfo& media_device_info) {
+   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M158);
++  // Selancar: a call goes on with another device. The list still has the old state here.
++  GetIOThreadTaskRunner({})->PostTask(
++      FROM_HERE, base::BindOnce(&MediaStreamManager::ReplaceRemovedDevice,
++                                base::Unretained(this), type, media_device_info));
++}
++
++void MediaStreamManager::StopDeviceThatIsGone(
++    MediaDeviceType type,
++    const blink::WebMediaDeviceInfo& media_device_info) {
++  CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M158);
+   CHECK(type == MediaDeviceType::kMediaAudioInput ||
+             type == MediaDeviceType::kMediaVideoInput,
+         base::NotFatalUntil::M158);
+@@ -3240,6 +3258,29 @@ void MediaStreamManager::FinalizeChangeDevice(const std::string& label,
+ 
+   request->FinalizeChangeDevice(label);
+ 
++  // Selancar: a camera or microphone was exchanged. The request is an ordinary one again, and the
++  // page has a moment to let go of the old device.
++  if (blink::IsDeviceMediaType(request->audio_type()) ||
++      blink::IsDeviceMediaType(request->video_type())) {
++    for (const auto& old_devices :
++         request->old_stream_devices_set.stream_devices) {
++      for (const auto* old_device :
++           {&old_devices->audio_device, &old_devices->video_device}) {
++        if (old_device->has_value()) {
++          GetIOThreadTaskRunner({})->PostDelayedTask(
++              FROM_HERE,
++              base::BindOnce(&MediaStreamManager::CloseUnusedSession,
++                             base::Unretained(this), (*old_device)->type,
++                             (*old_device)->session_id()),
++              base::Seconds(2));
++        }
++      }
++    }
++    request->old_stream_devices_set.stream_devices.clear();
++    request->set_request_type(blink::MEDIA_GENERATE_STREAM);
++    return;
++  }
++
+   MaybeUpdateTrackedCaptureHandleConfigs(label, request->stream_devices_set,
+                                          *request);
+ }
+@@ -3314,8 +3355,8 @@ void MediaStreamManager::InitializeMaybeAsync(
+       base::BindRepeating(&MediaStreamManager::UpdateMediaCaptureDevicesCache,
+                           base::Unretained(this)));
+ 
+-  if (base::FeatureList::IsEnabled(
+-          blink::features::kPreferredAudioOutputDevices)) {
++  // Selancar: the person can choose a speaker for a page. Pages still cannot.
++  {
+     preferred_audio_output_device_manager_ =
+         std::make_unique<PreferredAudioOutputDeviceManagerImpl>();
+   }
+@@ -3418,7 +3459,10 @@ void MediaStreamManager::HandleRequestDone(const std::string& label,
+     }
+     case blink::MEDIA_DEVICE_UPDATE:
+       FinalizeChangeDevice(label, request);
+-      OnStreamStarted(label);
++      // Selancar: after a new camera or microphone it is the same stream as before.
++      if (request->request_type() == blink::MEDIA_DEVICE_UPDATE) {
++        OnStreamStarted(label);
++      }
+       break;
+     default:
+       NOTREACHED();
+@@ -4801,4 +4845,297 @@ void MediaStreamManager::OnVideoCaptureHostConnectionError() {
+ }
+ #endif
+ 
++size_t MediaStreamManager::ChangeUserDevice(
++    const base::flat_set<GlobalRenderFrameHostId>& frames,
++    const std::optional<std::string>& gone,
++    const blink::MediaStreamDevice& device) {
++  CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M158);
++  CHECK(blink::IsDeviceMediaType(device.type));
++  const bool audio = blink::IsAudioInputMediaType(device.type);
++  // A page opens a device once, however many of its streams use it. That stays so.
++  base::flat_map<base::UnguessableToken, base::UnguessableToken> sessions;
++  size_t moved = 0;
++  for (const LabeledDeviceRequest& labeled_request : requests_) {
++    DeviceRequest* const request = labeled_request.second.get();
++    if (request->request_type() != blink::MEDIA_GENERATE_STREAM ||
++        request->stream_devices_set.stream_devices.size() != 1u ||
++        request->state(device.type) != MEDIA_REQUEST_STATE_DONE ||
++        !RequestDone(*request) || !request->IsTransferMapEmpty(device.type)) {
++      continue;
++    }
++    if (!frames.empty() &&
++        !frames.contains(request->requesting_render_frame_host_id)) {
++      continue;
++    }
++    blink::mojom::StreamDevices& devices =
++        *request->stream_devices_set.stream_devices[0];
++    std::optional<blink::MediaStreamDevice>& current =
++        audio ? devices.audio_device : devices.video_device;
++    if (!current.has_value() || current->type != device.type) {
++      continue;
++    }
++    if (gone) {
++      if (current->id !=
++          GetHMACForRawMediaDeviceID(request->salt_and_origin, *gone)) {
++        continue;
++      }
++    } else if (current->id == GetHMACForRawMediaDeviceID(
++                                  request->salt_and_origin, device.id)) {
++      continue;
++    }
++
++    const base::UnguessableToken old_session = current->session_id();
++    blink::MediaStreamDevice fresh = device;
++    auto known = sessions.find(old_session);
++    if (known == sessions.end()) {
++      known = sessions
++                  .emplace(old_session, GetDeviceManager(fresh.type)->Open(fresh))
++                  .first;
++    }
++    fresh.set_session_id(known->second);
++    if (audio) {
++      request->SetAudioRawId(fresh.id);
++    } else {
++      request->SetVideoRawId(fresh.id);
++    }
++    TranslateDeviceIdToSourceId(request, &fresh);
++
++    // Only the device that changes is in the old set, so that the other one is left alone.
++    auto old_devices = blink::mojom::StreamDevices::New();
++    SetRequestDevice(*old_devices, *current);
++    request->old_stream_devices_set.stream_devices.clear();
++    request->old_stream_devices_set.stream_devices.push_back(
++        std::move(old_devices));
++    request->set_request_type(blink::MEDIA_DEVICE_UPDATE);
++    SetRequestDevice(devices, fresh);
++    request->SetState(fresh.type, MEDIA_REQUEST_STATE_OPENING);
++    ++moved;
++  }
++  return moved;
++}
++
++void MediaStreamManager::CloseUnusedSession(
++    MediaStreamType type,
++    const base::UnguessableToken& session_id) {
++  CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M158);
++  if (!FindRequestBySessionId(session_id, nullptr)) {
++    GetDeviceManager(type)->Close(session_id);
++  }
++}
++
++std::vector<std::string> MediaStreamManager::DevicesInUseByFrames(
++    const base::flat_set<GlobalRenderFrameHostId>& frames,
++    MediaDeviceType type) const {
++  CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M158);
++  const MediaStreamType stream_type = ConvertToMediaStreamType(type);
++  std::vector<std::string> found;
++  for (const blink::WebMediaDeviceInfo& info :
++       media_devices_manager_->GetCachedDeviceInfo(type)) {
++    for (const LabeledDeviceRequest& labeled_request : requests_) {
++      const DeviceRequest* const request = labeled_request.second.get();
++      if (!frames.contains(request->requesting_render_frame_host_id)) {
++        continue;
++      }
++      const std::string id =
++          GetHMACForRawMediaDeviceID(request->salt_and_origin, info.device_id);
++      if (std::ranges::any_of(
++              blink::ToMediaStreamDevicesList(request->stream_devices_set),
++              [&](const blink::MediaStreamDevice& device) {
++                return device.type == stream_type && device.id == id;
++              })) {
++        found.push_back(info.device_id);
++        break;
++      }
++    }
++  }
++  return found;
++}
++
++namespace {
++
++DeviceReplacedCallback& ReplacedCallback() {
++  static base::NoDestructor<DeviceReplacedCallback> callback;
++  return *callback;
++}
++
++base::flat_set<GlobalRenderFrameHostId> FramesOf(WebContents* contents) {
++  std::vector<GlobalRenderFrameHostId> frames;
++  contents->ForEachRenderFrameHost([&frames](RenderFrameHost* frame) {
++    frames.push_back(frame->GetGlobalId());
++  });
++  return frames;
++}
++
++void TellReplaced(std::vector<GlobalRenderFrameHostId> frames,
++                  const std::string& gone,
++                  const std::string& now) {
++  std::vector<WebContents*> told;
++  for (const GlobalRenderFrameHostId& id : frames) {
++    WebContents* contents =
++        WebContents::FromRenderFrameHost(RenderFrameHost::FromID(id));
++    if (contents && ReplacedCallback() &&
++        !std::ranges::contains(told, contents)) {
++      told.push_back(contents);
++      ReplacedCallback().Run(contents, gone, now);
++    }
++  }
++}
++
++}  // namespace
++
++void MediaStreamManager::ReplaceRemovedDevice(
++    MediaDeviceType type,
++    const blink::WebMediaDeviceInfo& gone) {
++  CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M158);
++  const MediaStreamType stream_type = ConvertToMediaStreamType(type);
++  std::vector<GlobalRenderFrameHostId> frames;
++  for (const LabeledDeviceRequest& labeled_request : requests_) {
++    const DeviceRequest* const request = labeled_request.second.get();
++    const std::string id =
++        GetHMACForRawMediaDeviceID(request->salt_and_origin, gone.device_id);
++    for (const blink::MediaStreamDevice& device :
++         blink::ToMediaStreamDevicesList(request->stream_devices_set)) {
++      if (device.type == stream_type && device.id == id) {
++        frames.push_back(request->requesting_render_frame_host_id);
++      }
++    }
++  }
++  if (frames.empty()) {
++    return;
++  }
++  // The first one is what the system uses by itself.
++  const MediaStreamDevices left = ConvertToMediaStreamDevices(
++      stream_type, media_devices_manager_->GetCachedDeviceInfo(type));
++  if (!left.empty() &&
++      ChangeUserDevice({}, gone.device_id, left.front()) > 0) {
++    GetUIThreadTaskRunner({})->PostTask(
++        FROM_HERE, base::BindOnce(&TellReplaced, std::move(frames),
++                                  gone.device_id, left.front().id));
++  }
++  // What could not be moved, such as a stream that was only just opening.
++  StopDeviceThatIsGone(type, gone);
++}
++
++DevicesInUse::DevicesInUse() = default;
++DevicesInUse::DevicesInUse(const DevicesInUse&) = default;
++DevicesInUse::~DevicesInUse() = default;
++
++void GetDevicesInUse(WebContents* contents,
++                     base::OnceCallback<void(DevicesInUse)> done) {
++  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M158);
++  GetIOThreadTaskRunner({})->PostTaskAndReplyWithResult(
++      FROM_HERE,
++      base::BindOnce(
++          [](base::flat_set<GlobalRenderFrameHostId> frames,
++             GlobalRenderFrameHostToken main) {
++            DevicesInUse used;
++            MediaStreamManager* manager = MediaStreamManager::GetInstance();
++            used.cameras = manager->DevicesInUseByFrames(
++                frames, MediaDeviceType::kMediaVideoInput);
++            used.microphones = manager->DevicesInUseByFrames(
++                frames, MediaDeviceType::kMediaAudioInput);
++            if (auto* speakers =
++                    manager->preferred_audio_output_device_manager()) {
++              used.speaker = speakers->GetPreferredSinkId(main);
++            }
++            return used;
++          },
++          FramesOf(contents),
++          contents->GetPrimaryMainFrame()->GetGlobalFrameToken()),
++      std::move(done));
++}
++
++void ChangeDeviceInUse(WebContents* contents,
++                       const blink::MediaStreamDevice& device) {
++  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M158);
++  GetIOThreadTaskRunner({})->PostTask(
++      FROM_HERE,
++      base::BindOnce(
++          [](base::flat_set<GlobalRenderFrameHostId> frames,
++             blink::MediaStreamDevice device) {
++            MediaStreamManager::GetInstance()->ChangeUserDevice(
++                frames, std::nullopt, device);
++          },
++          FramesOf(contents), device));
++}
++
++void ChangeSpeaker(WebContents* contents, const std::string& id) {
++  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M158);
++  GetIOThreadTaskRunner({})->PostTask(
++      FROM_HERE,
++      base::BindOnce(
++          [](GlobalRenderFrameHostToken main, std::string id) {
++            if (auto* speakers = MediaStreamManager::GetInstance()
++                                     ->preferred_audio_output_device_manager()) {
++              speakers->SetPreferredSinkId(main, id, base::DoNothing());
++            }
++          },
++          contents->GetPrimaryMainFrame()->GetGlobalFrameToken(), id));
++}
++
++void GetOutputDevices(
++    base::OnceCallback<void(std::vector<OutputDevice>)> done) {
++  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M158);
++  GetIOThreadTaskRunner({})->PostTask(
++      FROM_HERE,
++      base::BindOnce(
++          [](base::OnceCallback<void(std::vector<OutputDevice>)> done) {
++            MediaDevicesManager::BoolDeviceTypes types;
++            types.fill(false);
++            types[static_cast<size_t>(MediaDeviceType::kMediaAudioOutput)] =
++                true;
++            MediaStreamManager::GetInstance()
++                ->media_devices_manager()
++                ->EnumerateDevices(
++                    types,
++                    base::BindOnce(
++                        [](base::OnceCallback<void(std::vector<OutputDevice>)>
++                               done,
++                           const MediaDeviceEnumeration& all) {
++                          std::vector<OutputDevice> found;
++                          for (const auto& info : all[static_cast<size_t>(
++                                   MediaDeviceType::kMediaAudioOutput)]) {
++                            found.push_back({info.device_id, info.label});
++                          }
++                          std::move(done).Run(std::move(found));
++                        },
++                        std::move(done)));
++          },
++          base::BindPostTask(GetUIThreadTaskRunner({}), std::move(done))));
++}
++
++void SetDeviceReplacedCallback(DeviceReplacedCallback callback) {
++  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M158);
++  ReplacedCallback() = std::move(callback);
++}
++
++namespace {
++DeviceChosenCallback& ChosenCallback() {
++  static base::NoDestructor<DeviceChosenCallback> callback;
++  return *callback;
++}
++}  // namespace
++
++void SetDeviceChosenCallback(DeviceChosenCallback callback) {
++  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M158);
++  ChosenCallback() = std::move(callback);
++}
++
++std::string ChosenDevice(RenderFrameHost* frame, MediaStreamType type) {
++  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M158);
++  return frame && ChosenCallback() ? ChosenCallback().Run(frame, type)
++                                   : std::string();
++}
++
++void PutChosenFirst(RenderFrameHost* frame,
++                    MediaStreamType type,
++                    blink::WebMediaDeviceInfoArray& devices) {
++  const std::string id = ChosenDevice(frame, type);
++  const auto chosen =
++      std::ranges::find(devices, id, &blink::WebMediaDeviceInfo::device_id);
++  if (!id.empty() && chosen != devices.end()) {
++    std::rotate(devices.begin(), chosen, chosen + 1);
++  }
++}
++
+ }  // namespace content

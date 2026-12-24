@@ -1,0 +1,34 @@
+diff --git a/chrome/browser/safe_browsing/download_protection/download_protection_service.cc b/chrome/browser/safe_browsing/download_protection/download_protection_service.cc
+index 43739a1f1d..593535b70f 100644
+--- a/chrome/browser/safe_browsing/download_protection/download_protection_service.cc
++++ b/chrome/browser/safe_browsing/download_protection/download_protection_service.cc
+@@ -64,6 +64,7 @@
+ #include "extensions/buildflags/buildflags.h"
+ #include "net/base/url_util.h"
+ #include "net/cert/x509_util.h"
++#include "selancar/hooks.h"
+ #include "services/network/public/cpp/shared_url_loader_factory.h"
+ #include "ui/base/mojom/window_open_disposition.mojom.h"
+ #include "ui/base/page_transition_types.h"
+@@ -212,6 +213,11 @@ void DownloadProtectionService::CheckClientDownload(
+     download::DownloadItem* item,
+     CheckDownloadRepeatingCallback callback,
+     base::optional_ref<const std::string> password) {
++  // Selancar: this would send the address, the name and facts about the file. The list on this Mac was asked already.
++  if (selancar::GetHooks().safe_browsing_key) {
++    callback.Run(DownloadCheckResult::UNKNOWN);
++    return;
++  }
+   auto request = std::make_unique<CheckClientDownloadRequest>(
+       item, std::move(callback), this, database_manager_,
+       binary_feature_extractor_, password);
+@@ -334,7 +340,8 @@ bool DownloadProtectionService::IsSupportedDownload(
+ void DownloadProtectionService::CheckFileSystemAccessWrite(
+     std::unique_ptr<content::FileSystemAccessWriteItem> item,
+     CheckDownloadCallback callback) {
+-  if (!delegate_->MayCheckFileSystemAccessWrite(item.get())) {
++  if (selancar::GetHooks().safe_browsing_key ||
++      !delegate_->MayCheckFileSystemAccessWrite(item.get())) {
+     std::move(callback).Run(DownloadCheckResult::UNKNOWN);
+     return;
+   }

@@ -1,0 +1,12 @@
+diff --git a/chrome/browser/safe_browsing/BUILD.gn b/chrome/browser/safe_browsing/BUILD.gn
+index 1105245bde..f77373897f 100644
+--- a/chrome/browser/safe_browsing/BUILD.gn
++++ b/chrome/browser/safe_browsing/BUILD.gn
+@@ -335,6 +335,7 @@ static_library("safe_browsing") {
+       ]
+     }
+     deps += [
++      "//selancar:hooks",
+       ":advanced_protection",
+       ":metrics_collector",
+       ":verdict_cache_manager_factory",

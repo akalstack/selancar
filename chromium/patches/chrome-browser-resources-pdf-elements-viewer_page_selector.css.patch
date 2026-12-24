@@ -1,0 +1,22 @@
+diff --git a/chrome/browser/resources/pdf/elements/viewer_page_selector.css b/chrome/browser/resources/pdf/elements/viewer_page_selector.css
+index ca2acc7bc6..10350456bb 100644
+--- a/chrome/browser/resources/pdf/elements/viewer_page_selector.css
++++ b/chrome/browser/resources/pdf/elements/viewer_page_selector.css
+@@ -11,7 +11,7 @@
+  * affected and be reversed. */
+ #content {
+   align-items: center;
+-  color: #fff;
++  color: var(--viewer-text-color);
+   direction: ltr;
+   display: flex;
+   font-size: 0.81rem;
+@@ -33,7 +33,7 @@ input,
+ }
+ 
+ input {
+-  background: rgba(0, 0, 0, 0.5);
++  background: var(--viewer-field-background-color);
+   border: none;
+   color: white;
+   font-family: inherit;

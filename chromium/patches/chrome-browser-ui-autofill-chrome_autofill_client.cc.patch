@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/ui/autofill/chrome_autofill_client.cc b/chrome/browser/ui/autofill/chrome_autofill_client.cc
-index 94e1bfb832..45703e4532 100644
+index 94e1bfb832..8c9dde13cd 100644
 --- a/chrome/browser/ui/autofill/chrome_autofill_client.cc
 +++ b/chrome/browser/ui/autofill/chrome_autofill_client.cc
 @@ -194,6 +194,7 @@
@@ -10,7 +10,31 @@ index 94e1bfb832..45703e4532 100644
  #include "services/network/public/cpp/shared_url_loader_factory.h"
  #include "third_party/blink/public/common/input/web_keyboard_event.h"
  #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
-@@ -964,6 +965,12 @@ void ChromeAutofillClient::UpdateAutofillSuggestions(
+@@ -882,6 +883,23 @@ void ChromeAutofillClient::ConfirmSaveAddressProfile(
+           : SaveUpdateAddressProfilePromptMode::kSaveNewProfile,
+       std::move(callback));
+ #else
++  // Selancar: its own question. Chromium counts a no, and stops asking after a few.
++  if (const auto ask = selancar::GetHooks().ask_to_save_address) {
++    if (save_address_bubble_type != SaveAddressBubbleType::kSave) {
++      std::move(callback).Run(AddressPromptUserDecision::kDeclined, std::nullopt);
++      return;
++    }
++    ask(web_contents(), profile, original_profile != nullptr,
++        base::BindOnce(
++            [](AddressProfileSavePromptCallback done, std::optional<bool> yes) {
++              std::move(done).Run(!yes ? AddressPromptUserDecision::kIgnored
++                                  : *yes ? AddressPromptUserDecision::kAccepted
++                                         : AddressPromptUserDecision::kDeclined,
++                                  std::nullopt);
++            },
++            std::move(callback)));
++    return;
++  }
+   AddressBubblesController::SetUpAndShowSaveOrUpdateAddressBubble(
+       web_contents(), profile, original_profile, save_address_bubble_type,
+       !GetPersonalDataManager().address_data_manager().GetProfiles().empty(),
+@@ -964,6 +982,12 @@ void ChromeAutofillClient::UpdateAutofillSuggestions(
  void ChromeAutofillClient::HideSuggestions(
      SuggestionHidingReason reason,
      std::optional<FillingProduct> product) {
@@ -23,3 +47,25 @@ index 94e1bfb832..45703e4532 100644
    if (!suggestion_controller_) {
      return;
    }
+@@ -1118,7 +1142,9 @@ bool ChromeAutofillClient::IsAutofillTypeBlockedByPolicy(
+ }
+ 
+ bool ChromeAutofillClient::IsAutocompleteEnabled() const {
+-  return prefs::IsAutocompleteEnabled(GetPrefs());
++  // Selancar: it would keep what people type without asking.
++  return !selancar::GetHooks().ask_to_save_address &&
++         prefs::IsAutocompleteEnabled(GetPrefs());
+ }
+ 
+ bool ChromeAutofillClient::IsWalletPublicPassStorageEnabled() const {
+@@ -1265,7 +1291,9 @@ ChromeAutofillClient::GetDeviceAuthenticator(std::string histogram) const {
+ #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
+     BUILDFLAG(IS_CHROMEOS)
+   device_reauth::DeviceAuthParams params(
+-      base::Seconds(60), device_reauth::DeviceAuthSource::kAutofill,
++      // Selancar: again for each card.
++      base::Seconds(selancar::GetHooks().ask_to_save_card ? 0 : 60),
++      device_reauth::DeviceAuthSource::kAutofill,
+       std::move(histogram));
+ 
+   return ChromeDeviceAuthenticatorFactory::GetForProfile(

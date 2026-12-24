@@ -1,0 +1,31 @@
+diff --git a/chrome/browser/resources/pdf/pdf_viewer.css b/chrome/browser/resources/pdf/pdf_viewer.css
+index d3936e97a3..b59f41ce75 100644
+--- a/chrome/browser/resources/pdf/pdf_viewer.css
++++ b/chrome/browser/resources/pdf/pdf_viewer.css
+@@ -14,7 +14,7 @@
+  * #css_wrapper_metadata_end */
+ 
+ :host {
+-  --viewer-pdf-sidenav-width: 300px;
++  --viewer-pdf-sidenav-width: 240px;
+   display: flex;
+   flex-direction: column;
+   height: 100%;
+@@ -23,7 +23,7 @@
+ 
+ viewer-pdf-sidenav,
+ viewer-toolbar {
+-  --pdf-toolbar-text-color: rgb(241, 241, 241);
++  --pdf-toolbar-text-color: var(--viewer-text-color);
+ }
+ 
+ <if expr="enable_pdf_ink2">
+@@ -33,7 +33,7 @@ viewer-toolbar {
+ </if>
+ 
+ viewer-toolbar {
+-  --active-button-bg: rgba(255, 255, 255, 0.24);
++  --active-button-bg: light-dark(rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.18));
+   z-index: 1;
+ }
+ 

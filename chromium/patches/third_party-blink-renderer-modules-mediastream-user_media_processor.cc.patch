@@ -1,0 +1,36 @@
+diff --git a/third_party/blink/renderer/modules/mediastream/user_media_processor.cc b/third_party/blink/renderer/modules/mediastream/user_media_processor.cc
+index 8cfba1e5c6..fd8a284aff 100644
+--- a/third_party/blink/renderer/modules/mediastream/user_media_processor.cc
++++ b/third_party/blink/renderer/modules/mediastream/user_media_processor.cc
+@@ -1696,6 +1696,7 @@ void UserMediaProcessor::OnDeviceChanged(const MediaStreamDevice& old_device,
+     // if a user happens to stop a track from JS at the same time
+     // as the underlying media device is unplugged from the system.
+     DVLOG(1) << "failed to find existing source with device " << old_device.id;
++    StopUnusedDevice(new_device);
+     return;
+   }
+ 
+@@ -1713,6 +1714,7 @@ void UserMediaProcessor::OnDeviceChanged(const MediaStreamDevice& old_device,
+   source_impl->ChangeSource(new_device);
+   source = FindLocalSource(new_device);
+   if (!source) {
++    StopUnusedDevice(new_device);
+     return;
+   }
+   if (new_device.display_media_info) {
+@@ -1721,6 +1723,15 @@ void UserMediaProcessor::OnDeviceChanged(const MediaStreamDevice& old_device,
+   }
+ }
+ 
++// Selancar: the page stopped its track while the browser was opening another camera or microphone.
++// Nobody would ever close that one.
++void UserMediaProcessor::StopUnusedDevice(const MediaStreamDevice& device) {
++  if (blink::IsDeviceMediaType(device.type) && !FindLocalSource(device)) {
++    GetMediaStreamDispatcherHost()->StopStreamDevice(
++        String(device.id.data()), device.serializable_session_id());
++  }
++}
++
+ void UserMediaProcessor::OnDeviceRequestStateChange(
+     const MediaStreamDevice& device,
+     const mojom::blink::MediaStreamStateChange new_state) {

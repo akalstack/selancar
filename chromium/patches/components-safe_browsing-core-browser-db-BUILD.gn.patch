@@ -1,0 +1,36 @@
+diff --git a/components/safe_browsing/core/browser/db/BUILD.gn b/components/safe_browsing/core/browser/db/BUILD.gn
+index c3bda091f6..7d374d97bc 100644
+--- a/components/safe_browsing/core/browser/db/BUILD.gn
++++ b/components/safe_browsing/core/browser/db/BUILD.gn
+@@ -150,6 +150,7 @@ source_set("v5_search_hashes_util") {
+     "//base",
+     "//components/safe_browsing/core/common",
+     "//google_apis",
++    "//selancar:hooks",
+     "//net",
+   ]
+ }
+@@ -213,6 +214,7 @@ source_set("sb_protocol_config") {
+   deps = [
+     "//components/version_info",
+     "//google_apis",
++    "//selancar:hooks",
+   ]
+ }
+ 
+@@ -229,6 +231,7 @@ source_set("sb_protocol_manager_util") {
+     "//components/safe_browsing/core/common:features",
+     "//components/safe_browsing/core/common:safe_browsing_prefs",
+     "//google_apis",
++    "//selancar:hooks",
+     "//net",
+     "//url",
+   ]
+@@ -378,6 +381,7 @@ static_library("sb_update_protocol_manager") {
+     "//components/safe_browsing/core/common:safe_browsing_prefs",
+     "//components/safe_browsing/core/common/proto:webui_proto",
+     "//google_apis",
++    "//selancar:hooks",
+     "//net",
+     "//services/network/public/cpp",
+     "//url",

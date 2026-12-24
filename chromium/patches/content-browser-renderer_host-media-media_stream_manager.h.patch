@@ -1,0 +1,36 @@
+diff --git a/content/browser/renderer_host/media/media_stream_manager.h b/content/browser/renderer_host/media/media_stream_manager.h
+index d71bfa3e39..55ad7499a3 100644
+--- a/content/browser/renderer_host/media/media_stream_manager.h
++++ b/content/browser/renderer_host/media/media_stream_manager.h
+@@ -386,6 +386,16 @@ class CONTENT_EXPORT MediaStreamManager
+   void StopRemovedDevice(blink::mojom::MediaDeviceType type,
+                          const blink::WebMediaDeviceInfo& media_device_info);
+ 
++  // Selancar: moves requests that are running from one device to another. With no `frames` it means
++  // all requests that use the device `gone`. Returns how many were moved. On the IO thread.
++  size_t ChangeUserDevice(const base::flat_set<GlobalRenderFrameHostId>& frames,
++                          const std::optional<std::string>& gone,
++                          const blink::MediaStreamDevice& device);
++  // Whether `device` of `request` is the one the system calls `raw_id`.
++  std::vector<std::string> DevicesInUseByFrames(
++      const base::flat_set<GlobalRenderFrameHostId>& frames,
++      blink::mojom::MediaDeviceType type) const;
++
+   void SetGenerateStreamsCallbackForTesting(
+       GenerateStreamTestCallback test_callback);
+ 
+@@ -834,6 +844,14 @@ class CONTENT_EXPORT MediaStreamManager
+       const MediaDeviceEnumeration& enumeration,
+       DeviceRequest* request);
+ 
++  // Selancar: what is left to do when a device is gone, once the new list is known.
++  void ReplaceRemovedDevice(blink::mojom::MediaDeviceType type,
++                            const blink::WebMediaDeviceInfo& gone);
++  void StopDeviceThatIsGone(blink::mojom::MediaDeviceType type,
++                            const blink::WebMediaDeviceInfo& gone);
++  void CloseUnusedSession(blink::mojom::MediaStreamType type,
++                          const base::UnguessableToken& session_id);
++
+   void GetRawDeviceIdsOpenedForFrameIds(
+       blink::mojom::MediaStreamType type,
+       GetRawDeviceIdsOpenedForFrameCallback callback,

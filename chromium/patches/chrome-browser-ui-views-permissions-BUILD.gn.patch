@@ -1,0 +1,12 @@
+diff --git a/chrome/browser/ui/views/permissions/BUILD.gn b/chrome/browser/ui/views/permissions/BUILD.gn
+index f4a74fff7a..2300be52d2 100644
+--- a/chrome/browser/ui/views/permissions/BUILD.gn
++++ b/chrome/browser/ui/views/permissions/BUILD.gn
+@@ -176,6 +176,7 @@ if (toolkit_views) {
+ 
+     if (enable_extensions_core) {
+       deps += [
++      "//selancar:hooks",
+         "//chrome/browser/extensions",
+         "//chrome/browser/ui/extensions",
+         "//chrome/browser/ui/views/extensions:extensions_views_utils",

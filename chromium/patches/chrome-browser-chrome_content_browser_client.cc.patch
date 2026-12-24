@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
-index 9bf9d52971..58ce551043 100644
+index 9bf9d52971..a6e648fbf6 100644
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
 @@ -435,6 +435,7 @@
@@ -20,3 +20,18 @@ index 9bf9d52971..58ce551043 100644
  }
  
  void ChromeContentBrowserClient::CreateThrottlesForCommitWithoutUrlLoader(
+@@ -7689,6 +7693,14 @@ ChromeContentBrowserClient::CreateLoginDelegate(
+   }
+ #endif  // BUILDFLAG(IS_CHROMEOS)
+ 
++  // Selancar: the proxy of a profile has its password there.
++  if (const auto answer = selancar::GetHooks().answer_proxy) {
++    if (auto delegate = answer(browser_context, auth_info, first_auth_attempt,
++                               &auth_required_callback)) {
++      return delegate;
++    }
++  }
++
+   if (!http_auth_coordinator_) {
+     http_auth_coordinator_ = CreateHttpAuthCoordinator();
+   }

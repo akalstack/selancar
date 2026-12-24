@@ -1,0 +1,36 @@
+diff --git a/content/browser/renderer_host/render_frame_host_impl.cc b/content/browser/renderer_host/render_frame_host_impl.cc
+index d3b89b6503..fef6acea85 100644
+--- a/content/browser/renderer_host/render_frame_host_impl.cc
++++ b/content/browser/renderer_host/render_frame_host_impl.cc
+@@ -267,6 +267,7 @@
+ #include "net/storage_access_api/status.h"
+ #include "services/metrics/public/cpp/ukm_builders.h"
+ #include "services/metrics/public/cpp/ukm_source_id.h"
++#include "selancar/hooks.h"
+ #include "services/network/public/cpp/connection_allowlist.h"
+ #include "services/network/public/cpp/constants.h"
+ #include "services/network/public/cpp/cors/origin_access_list.h"
+@@ -10403,6 +10404,23 @@ void RenderFrameHostImpl::ShowPopupMenu(
+     return;
+   }
+ 
++  // Selancar: AI's choice is made without a list in front of the person.
++  if (const auto choose = selancar::GetHooks().choose_in_list) {
++    std::vector<std::u16string> entries;
++    for (const auto& item : menu_items) {
++      entries.push_back(base::UTF8ToUTF16(item->label.value_or("")));
++    }
++    if (const std::optional<int> index = choose(this, entries)) {
++      if (*index < 0 || !menu_items[*index]->enabled) {
++        send_did_cancel(std::move(popup_client));
++      } else {
++        mojo::Remote<blink::mojom::PopupMenuClient>(std::move(popup_client))
++            ->DidAcceptIndices({*index});
++      }
++      return;
++    }
++  }
++
+   if (delegate()->GetVisibility() != Visibility::VISIBLE) {
+     // Don't create popups for hidden tabs. https://crbug.com/1521345
+     send_did_cancel(std::move(popup_client));

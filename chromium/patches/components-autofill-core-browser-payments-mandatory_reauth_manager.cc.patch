@@ -1,0 +1,22 @@
+diff --git a/components/autofill/core/browser/payments/mandatory_reauth_manager.cc b/components/autofill/core/browser/payments/mandatory_reauth_manager.cc
+index e5878c1038..b6e7059f43 100644
+--- a/components/autofill/core/browser/payments/mandatory_reauth_manager.cc
++++ b/components/autofill/core/browser/payments/mandatory_reauth_manager.cc
+@@ -25,6 +25,7 @@
+ #include "components/password_manager/core/browser/features/password_features.h"
+ #include "components/strings/grit/components_branded_strings.h"
+ #include "components/strings/grit/components_strings.h"
++#include "selancar/hooks.h"
+ #include "ui/base/l10n/l10n_util.h"
+ 
+ namespace autofill::payments {
+@@ -106,7 +107,8 @@ void MandatoryReauthManager::StartDeviceAuthentication(
+     LogMandatoryReauthCheckoutFlowUsageEvent(
+         non_interactive_payment_method_type, authentication_method,
+         autofill_metrics::MandatoryReauthAuthenticationFlowEvent::kFlowSkipped);
+-    std::move(authentication_complete_callback).Run(true);
++    // Selancar: a Mac without a password fills in no cards.
++    std::move(authentication_complete_callback).Run(!selancar::GetHooks().ask_to_save_card);
+     return;
+   }
+ 

@@ -1,0 +1,13 @@
+diff --git a/chrome/browser/resources/pdf/elements/side_panel_shared.css b/chrome/browser/resources/pdf/elements/side_panel_shared.css
+index 76fc173036..6d698137cb 100644
+--- a/chrome/browser/resources/pdf/elements/side_panel_shared.css
++++ b/chrome/browser/resources/pdf/elements/side_panel_shared.css
+@@ -10,7 +10,7 @@
+ 
+ :host {
+   background-color: var(--viewer-side-background-color);
+-  color: var(--google-grey-100);
++  color: var(--viewer-text-color);
+   display: block;
+   height: 100%;
+   overflow-y: auto;

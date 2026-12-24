@@ -1,0 +1,12 @@
+diff --git a/content/public/browser/BUILD.gn b/content/public/browser/BUILD.gn
+index d4c4e8f164..0a98938622 100644
+--- a/content/public/browser/BUILD.gn
++++ b/content/public/browser/BUILD.gn
+@@ -245,6 +245,7 @@ source_set("browser_sources") {
+     "login_delegate.h",
+     "manifest_icon_downloader.h",
+     "media_capture_devices.h",
++    "media_device_change.h",
+     "media_device_id.cc",
+     "media_device_id.h",
+     "media_keys_listener_manager.cc",

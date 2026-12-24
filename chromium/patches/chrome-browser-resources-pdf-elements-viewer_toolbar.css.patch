@@ -1,0 +1,40 @@
+diff --git a/chrome/browser/resources/pdf/elements/viewer_toolbar.css b/chrome/browser/resources/pdf/elements/viewer_toolbar.css
+index 2396727543..e9c9637dba 100644
+--- a/chrome/browser/resources/pdf/elements/viewer_toolbar.css
++++ b/chrome/browser/resources/pdf/elements/viewer_toolbar.css
+@@ -23,7 +23,7 @@
+ #toolbar {
+   align-items: center;
+   background-color: var(--viewer-pdf-toolbar-background-color);
+-  color: white;
++  color: var(--viewer-text-color);
+   display: flex;
+   height: var(--viewer-pdf-toolbar-height);
+   padding: 0 16px;
+@@ -65,7 +65,7 @@
+ }
+ 
+ .vertical-separator {
+-  background: rgba(255, 255, 255, 0.3);
++  background: var(--viewer-border-color);
+   height: 20px;
+   width: 1px;
+ }
+@@ -117,7 +117,7 @@ input {
+ }
+ 
+ input {
+-  background: rgba(0, 0, 0, 0.5);
++  background: var(--viewer-field-background-color);
+   border: none;
+   caret-color: currentColor;
+   color: inherit;
+@@ -178,7 +178,7 @@ cr-progress,
+ }
+ 
+ #glic-summarize-button {
+-  --cr-button-text-color: #e3e3e3;
++  --cr-button-text-color: var(--viewer-text-color);
+   --cr-focus-outline-color:var(--viewer-icon-focus-outline-color);
+   --cr-hover-background-color: var(--viewer-hover-on-subtle-background-color);
+   border: none;

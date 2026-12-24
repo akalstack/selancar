@@ -1,0 +1,22 @@
+diff --git a/components/safe_browsing/core/browser/db/v5_search_hashes_util.cc b/components/safe_browsing/core/browser/db/v5_search_hashes_util.cc
+index e12dcfe60f..3f855ce958 100644
+--- a/components/safe_browsing/core/browser/db/v5_search_hashes_util.cc
++++ b/components/safe_browsing/core/browser/db/v5_search_hashes_util.cc
+@@ -15,6 +15,7 @@
+ #include "components/safe_browsing/core/browser/db/v5_search_hashes_cache.h"
+ #include "components/safe_browsing/core/common/utils.h"
+ #include "google_apis/google_api_keys.h"
++#include "selancar/hooks.h"
+ #include "net/base/net_errors.h"
+ #include "net/http/http_status_code.h"
+ namespace safe_browsing::v5_search_hashes_util {
+@@ -233,7 +234,8 @@ std::string GetResourceUrl(V5::SearchHashesRequest* request) {
+       "%s/hashes:search"
+       "?$req=%s&$ct=application/x-protobuf",
+       GetSbV5UrlPrefix(), request_base64.c_str());
+-  auto api_key = google_apis::GetAPIKey();
++  // Selancar: a key for these lists alone.
++  const std::string api_key = selancar::GetHooks().safe_browsing_key ? selancar::GetHooks().safe_browsing_key() : google_apis::GetAPIKey();
+   if (!api_key.empty()) {
+     base::StringAppendF(
+         &url, "&key=%s",

@@ -1,0 +1,12 @@
+diff --git a/third_party/blink/renderer/modules/mediastream/user_media_processor.h b/third_party/blink/renderer/modules/mediastream/user_media_processor.h
+index ee463ac46a..9e97f33aaa 100644
+--- a/third_party/blink/renderer/modules/mediastream/user_media_processor.h
++++ b/third_party/blink/renderer/modules/mediastream/user_media_processor.h
+@@ -110,6 +110,7 @@ class MODULES_EXPORT UserMediaProcessor
+   void OnDeviceStopped(const blink::MediaStreamDevice& device);
+   void OnDeviceChanged(const blink::MediaStreamDevice& old_device,
+                        const blink::MediaStreamDevice& new_device);
++  void StopUnusedDevice(const MediaStreamDevice& device);
+   void OnDeviceRequestStateChange(
+       const MediaStreamDevice& device,
+       const mojom::blink::MediaStreamStateChange new_state);

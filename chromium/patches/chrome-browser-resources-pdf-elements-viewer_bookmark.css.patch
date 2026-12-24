@@ -1,0 +1,13 @@
+diff --git a/chrome/browser/resources/pdf/elements/viewer_bookmark.css b/chrome/browser/resources/pdf/elements/viewer_bookmark.css
+index e4c80c1d4e..02888bf71e 100644
+--- a/chrome/browser/resources/pdf/elements/viewer_bookmark.css
++++ b/chrome/browser/resources/pdf/elements/viewer_bookmark.css
+@@ -24,7 +24,7 @@
+ }
+ 
+ #item:active {
+-  background-color: rgba(255, 255, 255, 0.25);
++  background-color: var(--viewer-hover-on-subtle-background-color);
+ }
+ 
+ #title {

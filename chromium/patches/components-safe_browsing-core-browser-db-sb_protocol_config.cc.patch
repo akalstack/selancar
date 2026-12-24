@@ -1,0 +1,25 @@
+diff --git a/components/safe_browsing/core/browser/db/sb_protocol_config.cc b/components/safe_browsing/core/browser/db/sb_protocol_config.cc
+index 441203549c..a6f7819e44 100644
+--- a/components/safe_browsing/core/browser/db/sb_protocol_config.cc
++++ b/components/safe_browsing/core/browser/db/sb_protocol_config.cc
+@@ -8,6 +8,7 @@
+ 
+ #include "components/version_info/version_info.h"
+ #include "google_apis/google_api_keys.h"
++#include "selancar/hooks.h"
+ 
+ namespace safe_browsing {
+ 
+@@ -26,8 +27,10 @@ SBProtocolConfig::~SBProtocolConfig() = default;
+ 
+ SBProtocolConfig GetSBProtocolConfig(const std::string& client_name,
+                                      bool disable_auto_update) {
+-  return SBProtocolConfig(client_name, disable_auto_update,
+-                          google_apis::GetAPIKey(),
++  // Selancar: a key for these lists alone. Without one no list would come, so none is asked for.
++  const bool is_own = selancar::GetHooks().safe_browsing_key;
++  const std::string key = is_own ? selancar::GetHooks().safe_browsing_key() : google_apis::GetAPIKey();
++  return SBProtocolConfig(client_name, disable_auto_update || (is_own && key.empty()), key,
+                           std::string(version_info::GetVersionNumber()));
+ }
+ 

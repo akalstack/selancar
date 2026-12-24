@@ -1,0 +1,31 @@
+diff --git a/chrome/browser/resources/pdf/elements/shared_vars.css b/chrome/browser/resources/pdf/elements/shared_vars.css
+index d986b41d93..7cf691b878 100644
+--- a/chrome/browser/resources/pdf/elements/shared_vars.css
++++ b/chrome/browser/resources/pdf/elements/shared_vars.css
+@@ -10,9 +10,13 @@
+ html {
+   --iron-icon-height: 20px;
+   --iron-icon-width: 20px;
+-  --viewer-border-color: rgb(94, 94, 94);
++  /* Selancar: neutral, and as light or dark as every page. */
++  color-scheme: light dark;
++  --viewer-text-color: light-dark(rgb(28, 28, 30), rgb(238, 238, 240));
++  --viewer-field-background-color: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.09));
++  --viewer-border-color: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
+   /* --cr-fallback-color-state-hover-on-subtle_ in dark mode */
+-  --viewer-hover-on-subtle-background-color: rgba(253, 252, 251, 0.1);
++  --viewer-hover-on-subtle-background-color: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.09));
+   --viewer-icon-focus-outline-color: var(--google-grey-500);
+ <if expr="enable_pdf_ink2">
+   --viewer-icon-ink-background-color: rgb(143, 143, 143);
+@@ -54,7 +58,7 @@ html {
+   --viewer-text-annotation-padding-y-rotated:
+       calc(2 * var(--viewer-text-annotation-offset-y-rotated));
+ </if>
+-  --viewer-pdf-toolbar-background-color: rgb(60, 60, 60);
+-  --viewer-side-background-color: rgb(40, 41, 42);
+-  --viewer-text-input-selection-color: rgba(255, 255, 255, 0.3);
++  --viewer-pdf-toolbar-background-color: light-dark(rgb(252, 252, 252), rgb(30, 30, 31));
++  --viewer-side-background-color: light-dark(rgb(246, 246, 247), rgb(26, 26, 27));
++  --viewer-text-input-selection-color: light-dark(rgba(0, 0, 0, 0.18), rgba(255, 255, 255, 0.3));
+ }

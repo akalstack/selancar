@@ -1,0 +1,36 @@
+diff --git a/chrome/browser/ui/autofill/payments/chrome_payments_autofill_client.cc b/chrome/browser/ui/autofill/payments/chrome_payments_autofill_client.cc
+index 5418283ea7..0e7b8d7b3c 100644
+--- a/chrome/browser/ui/autofill/payments/chrome_payments_autofill_client.cc
++++ b/chrome/browser/ui/autofill/payments/chrome_payments_autofill_client.cc
+@@ -78,6 +78,7 @@
+ #include "content/public/browser/render_frame_host.h"
+ #include "content/public/browser/web_contents.h"
+ #include "content/public/browser/web_contents_observer.h"
++#include "selancar/hooks.h"
+ #include "services/network/public/cpp/shared_url_loader_factory.h"
+ #include "url/gurl.h"
+ 
+@@ -323,6 +324,23 @@ void ChromePaymentsAutofillClient::ShowSaveCreditCardLocally(
+     bridge->RequestShowContent(ui_info, std::move(save_card_delegate));
+   }
+ #else   // !BUILDFLAG(IS_ANDROID)
++  // Selancar: its own question, and never one about the code on the back.
++  if (const auto ask = selancar::GetHooks().ask_to_save_card) {
++    if (!options.show_prompt ||
++        options.card_save_type == CardSaveType::kCvcSaveOnly) {
++      std::move(callback).Run(SaveCardOfferUserDecision::kIgnored);
++      return;
++    }
++    ask(web_contents(), card,
++        base::BindOnce(
++            [](LocalSaveCardPromptCallback done, std::optional<bool> yes) {
++              std::move(done).Run(!yes ? SaveCardOfferUserDecision::kIgnored
++                                  : *yes ? SaveCardOfferUserDecision::kAccepted
++                                         : SaveCardOfferUserDecision::kDeclined);
++            },
++            std::move(callback)));
++    return;
++  }
+   SaveCardBubbleControllerImpl::CreateForWebContents(web_contents());
+   SaveCardBubbleControllerImpl::FromWebContents(web_contents())
+       ->OfferLocalSave(card, options, std::move(callback));

@@ -1,0 +1,13 @@
+diff --git a/chrome/browser/resources/pdf/elements/viewer_attachment.css b/chrome/browser/resources/pdf/elements/viewer_attachment.css
+index 52e5249e89..efdb6e1716 100644
+--- a/chrome/browser/resources/pdf/elements/viewer_attachment.css
++++ b/chrome/browser/resources/pdf/elements/viewer_attachment.css
+@@ -18,7 +18,7 @@
+ }
+ 
+ #item:hover {
+-  background-color: rgba(255, 255, 255, 0.25);
++  background-color: var(--viewer-hover-on-subtle-background-color);
+ }
+ 
+ #title {

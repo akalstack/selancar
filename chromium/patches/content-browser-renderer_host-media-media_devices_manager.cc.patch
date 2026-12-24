@@ -1,0 +1,28 @@
+diff --git a/content/browser/renderer_host/media/media_devices_manager.cc b/content/browser/renderer_host/media/media_devices_manager.cc
+index 5da3116620..9ed55514dc 100644
+--- a/content/browser/renderer_host/media/media_devices_manager.cc
++++ b/content/browser/renderer_host/media/media_devices_manager.cc
+@@ -39,6 +39,7 @@
+ #include "content/public/browser/audio_service.h"
+ #include "content/public/browser/browser_task_traits.h"
+ #include "content/public/browser/browser_thread.h"
++#include "content/public/browser/media_device_change.h"
+ #include "content/public/common/content_features.h"
+ #include "media/audio/audio_device_description.h"
+ #include "media/audio/audio_system.h"
+@@ -307,6 +308,15 @@ void RankDevices(
+                              MediaDeviceType::kMediaVideoInput)]);
+   }
+ 
++  // Selancar: what the person chose for this site comes before everything.
++  auto* frame = RenderFrameHost::FromID(render_frame_host_id);
++  PutChosenFirst(frame, blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE,
++                 ranked_enumeration[static_cast<size_t>(
++                     MediaDeviceType::kMediaAudioInput)]);
++  PutChosenFirst(frame, blink::mojom::MediaStreamType::DEVICE_VIDEO_CAPTURE,
++                 ranked_enumeration[static_cast<size_t>(
++                     MediaDeviceType::kMediaVideoInput)]);
++
+   std::move(callback).Run(ranked_enumeration);
+ }
+ 

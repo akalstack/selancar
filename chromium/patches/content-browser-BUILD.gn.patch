@@ -1,0 +1,12 @@
+diff --git a/content/browser/BUILD.gn b/content/browser/BUILD.gn
+index ff9bdd1d9a..409c8d7d5b 100644
+--- a/content/browser/BUILD.gn
++++ b/content/browser/BUILD.gn
+@@ -141,6 +141,7 @@ source_set("browser") {
+   ldflags = []
+ 
+   deps = [
++    "//selancar:hooks",
+     ":child_process_security_policy_impl",
+     "//base",
+     "//base:base_static",

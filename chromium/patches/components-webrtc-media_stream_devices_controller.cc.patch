@@ -1,0 +1,46 @@
+diff --git a/components/webrtc/media_stream_devices_controller.cc b/components/webrtc/media_stream_devices_controller.cc
+index 83c09ae217..3c9db075bd 100644
+--- a/components/webrtc/media_stream_devices_controller.cc
++++ b/components/webrtc/media_stream_devices_controller.cc
+@@ -17,6 +17,7 @@
+ #include "content/public/browser/permission_controller.h"
+ #include "content/public/browser/permission_descriptor_util.h"
+ #include "content/public/browser/permission_result.h"
++#include "content/public/browser/media_device_change.h"
+ #include "content/public/browser/render_frame_host.h"
+ #include "content/public/browser/render_process_host.h"
+ #include "content/public/browser/render_widget_host_view.h"
+@@ -258,16 +259,31 @@ blink::mojom::StreamDevicesSetPtr MediaStreamDevicesController::GetDevices(
+   blink::mojom::StreamDevices& devices = *stream_devices_set->stream_devices[0];
+   switch (request_.request_type) {
+     case blink::MEDIA_GENERATE_STREAM: {
++      // Selancar: the person may have chosen one for this site, also in the question just now.
++      const auto choose = [this](blink::mojom::MediaStreamType type,
++                                 const std::vector<std::string>& ids) {
++        const std::string id = content::ChosenDevice(
++            content::RenderFrameHost::FromID(request_.render_process_id,
++                                             request_.render_frame_id),
++            type);
++        return !id.empty() && std::ranges::contains(ids, id)
++                   ? std::vector<std::string>{id}
++                   : ids;
++      };
+       // Get the exact audio or video device if an id is specified.
+       if (audio_allowed && !request_.requested_audio_device_ids.empty()) {
+         devices.audio_device =
+             enumerator_->GetPreferredAudioDeviceForBrowserContext(
+-                browser_context, request_.requested_audio_device_ids);
++                browser_context,
++                choose(blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE,
++                       request_.requested_audio_device_ids));
+       }
+       if (video_allowed && !request_.requested_video_device_ids.empty()) {
+         devices.video_device =
+             enumerator_->GetPreferredVideoDeviceForBrowserContext(
+-                browser_context, request_.requested_video_device_ids);
++                browser_context,
++                choose(blink::mojom::MediaStreamType::DEVICE_VIDEO_CAPTURE,
++                       request_.requested_video_device_ids));
+       }
+ 
+       break;

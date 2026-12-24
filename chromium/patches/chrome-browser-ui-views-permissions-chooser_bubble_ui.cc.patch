@@ -1,0 +1,23 @@
+diff --git a/chrome/browser/ui/views/permissions/chooser_bubble_ui.cc b/chrome/browser/ui/views/permissions/chooser_bubble_ui.cc
+index d3672a73a2..8fe41a51b4 100644
+--- a/chrome/browser/ui/views/permissions/chooser_bubble_ui.cc
++++ b/chrome/browser/ui/views/permissions/chooser_bubble_ui.cc
+@@ -25,6 +25,7 @@
+ #include "components/tabs/public/tab_interface.h"
+ #include "content/public/browser/weak_document_ptr.h"
+ #include "extensions/buildflags/buildflags.h"
++#include "selancar/hooks.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/mojom/dialog_button.mojom.h"
+ #include "ui/display/types/display_constants.h"
+@@ -355,6 +356,10 @@ base::OnceClosure ShowDeviceChooserDialogForExtension(
+ base::OnceClosure ShowDeviceChooserDialog(
+     content::RenderFrameHost* owner,
+     std::unique_ptr<permissions::ChooserController> controller) {
++  // Selancar: the interface draws it.
++  if (const auto show = selancar::GetHooks().show_device_sheet) {
++    return show(owner, std::move(controller));
++  }
+   content::WeakDocumentPtr weak_document = owner->GetWeakDocumentPtr();
+   auto* contents = content::WebContents::FromRenderFrameHost(owner);
+ 

@@ -1,0 +1,17 @@
+diff --git a/chrome/browser/resources/pdf/index.css b/chrome/browser/resources/pdf/index.css
+index f96a45a975..930a3b5cdb 100644
+--- a/chrome/browser/resources/pdf/index.css
++++ b/chrome/browser/resources/pdf/index.css
+@@ -5,10 +5,11 @@
+ html {
+   /* The viewer implements a custom pinch zoom. */
+   touch-action: pan-x pan-y;
++  color-scheme: light dark;
+ }
+ 
+ body {
+-  background-color: rgb(40, 40, 40);
++  background-color: light-dark(rgb(236, 236, 238), rgb(20, 20, 21));
+   line-height: 154%;
+   margin: 0;
+ }

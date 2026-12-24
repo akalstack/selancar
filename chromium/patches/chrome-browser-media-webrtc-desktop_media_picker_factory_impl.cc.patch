@@ -1,0 +1,22 @@
+diff --git a/chrome/browser/media/webrtc/desktop_media_picker_factory_impl.cc b/chrome/browser/media/webrtc/desktop_media_picker_factory_impl.cc
+index b463289431..ff151a6bbc 100644
+--- a/chrome/browser/media/webrtc/desktop_media_picker_factory_impl.cc
++++ b/chrome/browser/media/webrtc/desktop_media_picker_factory_impl.cc
+@@ -15,6 +15,7 @@
+ #include "chrome/browser/media/webrtc/native_desktop_media_list.h"
+ #include "chrome/browser/media/webrtc/tab_desktop_media_list.h"
+ #include "content/public/browser/desktop_capture.h"
++#include "selancar/hooks.h"
+ 
+ #if BUILDFLAG(IS_CHROMEOS)
+ #include "chrome/browser/media/webrtc/desktop_media_list_ash.h"
+@@ -87,6 +88,9 @@ DesktopMediaPickerFactoryImpl* DesktopMediaPickerFactoryImpl::GetInstance() {
+ 
+ std::unique_ptr<DesktopMediaPicker> DesktopMediaPickerFactoryImpl::CreatePicker(
+     const content::MediaStreamRequest* request) {
++  if (const auto create = selancar::GetHooks().create_share_picker) {
++    return create();
++  }
+   // DesktopMediaPicker is implemented only for Windows, OSX, Aura Linux, and
+   // desktop Android builds.
+ #if defined(TOOLKIT_VIEWS)

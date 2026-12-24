@@ -1,0 +1,12 @@
+diff --git a/chrome/browser/ui/views/webauthn/BUILD.gn b/chrome/browser/ui/views/webauthn/BUILD.gn
+index 7a396d450d..9e7649f2c7 100644
+--- a/chrome/browser/ui/views/webauthn/BUILD.gn
++++ b/chrome/browser/ui/views/webauthn/BUILD.gn
+@@ -95,6 +95,7 @@ source_set("webauthn") {
+   ]
+ 
+   deps = [
++    "//selancar:hooks",
+     "//chrome/app:generated_resources",
+     "//chrome/app/vector_icons",
+     "//chrome/browser/profiles:profile",

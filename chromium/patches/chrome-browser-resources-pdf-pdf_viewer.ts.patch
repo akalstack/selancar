@@ -1,0 +1,16 @@
+diff --git a/chrome/browser/resources/pdf/pdf_viewer.ts b/chrome/browser/resources/pdf/pdf_viewer.ts
+index 8a34131fc4..0f31903c9f 100644
+--- a/chrome/browser/resources/pdf/pdf_viewer.ts
++++ b/chrome/browser/resources/pdf/pdf_viewer.ts
+@@ -179,7 +179,10 @@ export const LOCAL_STORAGE_TWO_UP_VIEW_ENABLED_KEY: string = 'twoUpViewEnabled';
+  * The background color used for the regular viewer.
+  */
+ // LINT.IfChange(PdfBackgroundColor)
+-const BACKGROUND_COLOR: number = 0xff282828;
++// Selancar: as light or dark as every page.
++const BACKGROUND_COLOR: number =
++    window.matchMedia('(prefers-color-scheme: dark)').matches ? 0xff141415 :
++                                                                0xffececee;
+ // clang-format off
+ // LINT.ThenChange(//components/pdf/common/pdf_util.cc:PdfBackgroundColor)
+ // clang-format on

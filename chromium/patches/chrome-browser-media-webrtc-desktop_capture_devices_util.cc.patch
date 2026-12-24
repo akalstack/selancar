@@ -1,0 +1,24 @@
+diff --git a/chrome/browser/media/webrtc/desktop_capture_devices_util.cc b/chrome/browser/media/webrtc/desktop_capture_devices_util.cc
+index e469600fc9..d57e753bcd 100644
+--- a/chrome/browser/media/webrtc/desktop_capture_devices_util.cc
++++ b/chrome/browser/media/webrtc/desktop_capture_devices_util.cc
+@@ -38,6 +38,7 @@
+ #include "media/audio/audio_device_description.h"
+ #include "media/mojo/mojom/capture_handle.mojom.h"
+ #include "media/mojo/mojom/display_media_information.mojom.h"
++#include "selancar/hooks.h"
+ #include "third_party/blink/public/common/features_generated.h"
+ #include "third_party/blink/public/common/page/page_zoom.h"
+ #include "third_party/blink/public/mojom/media/capture_handle_config.mojom.h"
+@@ -377,7 +378,10 @@ void CreateMediaStreamCaptureIndicatorUI(
+   }
+ #else
+   // If required, register to display the notification for stream capture.
+-  if (display_notification) {
++  if (const auto create = selancar::GetHooks().create_share_mark;
++      create && display_notification) {
++    notification_ui = create(web_contents, media_id);
++  } else if (display_notification) {
+     if (media_id.type == content::DesktopMediaID::TYPE_WEB_CONTENTS) {
+       content::GlobalRenderFrameHostId capturer_id;
+       if (web_contents && web_contents->GetPrimaryMainFrame()) {
