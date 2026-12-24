@@ -36,7 +36,7 @@ Things that could not be finished without the owner, another device or a paid ac
 
 ## Stage 1
 - [ ] Use Selancar as the main browser for one week
-- [ ] Decide on the patent licenses for H.264 and AAC
+- [x] Decide on the patent licenses for H.264 and AAC. Decided on 2026-12-24: only the Mac's own players, none of ours in the public version
 - [ ] Try split view, dragging and the sidebar that slides out by hand. So far only recordings and pictures were checked, with a pretend pointer
 - [ ] Listen to groups, the tab list and split view with VoiceOver. Labels and actions are there, but nobody has listened yet
 - [ ] Try the tabs with real sites that show unread counts. Only a local test page was used
@@ -76,8 +76,8 @@ Waits for Chromium, see [the findings](stage-2-findings.md#what-an-engine-must-s
 What was built and tried is in [the findings](stage-3-findings.md), and the steps are in [releasing.md](releasing.md).
 
 - [ ] Sign and notarize with the real certificate. The owner has the Apple Developer account, the certificate and a key for notarization (2026-12-23). The release script is ready, and was only practiced without them. This no longer waits for the owner. Publishing still does
-- [ ] Make the real key for updates and keep it in two safe places. Only keys that lived for one test were made so far
-- [ ] An address and a host for the feed, the downloads and the website. Until then no build looks for updates
+- [ ] Keep a second copy of the real key for updates in another safe place, such as a password manager. The key was made on 2026-12-24 and lies on the owner's Mac, outside the repository
+- [x] An address and a host for the feed, the downloads and the website. Decided on 2026-12-24: Cloudflare, with `selancar.akalstack.com` for the website and `selancar-downloads.akalstack.com` for the feed and the files. The store for files is there and empty
 - [ ] Approve the website and the public download. The site is done in `website/`, and its download button says that it is not out yet
 - [ ] Take the website's pictures again on a Retina screen, with `scripts/site-pictures.sh`
 - [ ] A lawyer for the contributor agreement and the privacy page. Drafts of both are there, marked as drafts. They need akalstack's legal name, a contact and the host
@@ -125,7 +125,7 @@ What was built and tried is in [the findings](stage-4c-findings.md).
 ## Stage 4D
 What was built and tried is in [the findings](stage-4d-findings.md).
 
-- [ ] Where the Gallery's list will be on the internet. Until then `SelancarGalleryAddress` in Info.plist is empty and nothing is loaded
+- [x] Where the Gallery's list will be on the internet: `https://selancar-downloads.akalstack.com/gallery/`, decided on 2026-12-24. Nothing is there yet, so `SelancarGalleryAddress` in Info.plist stays empty until the first list is up
 - [ ] A key pair for the Gallery. Make it on your own Mac, keep the private half outside the repository like the key for updates, and put the public half into `SelancarGalleryKey`. `scripts/gallery.py --sign <file>` prints it
 - [ ] Read the 24 skills once, as a person who did not write them
 - [ ] Add one or two of the 10 connectors that you really use, and sign in
@@ -150,7 +150,7 @@ Checked on the web on 2026-12-23, without legal advice.
 - [ ] **Try your own streaming services with protected playback**, such as Netflix. On 2026-12-23 Spotify and Apple TV played in Selancar, after Apple TV had shown an error once whose reason is open. The rest needs your subscription
 - [x] **Where the list of sites for protected playback is fetched from.** From this repository, which is public since 2026-12-24
 - [ ] **Protected playback on Windows, with Stage 6.** Check on a real PC which protection WebView2 offers to other apps, and whether extensions, passkeys and real clicks work in it. Its official pages do not say this clearly
-- [ ] **Patent licenses before the first public download.** Via LA lists H.264 as free for the first 100,000 copies and 0.20 dollars for each one after that. AAC and HEVC have their own rules, still to be read. Have the lawyer look at it
+- [ ] **Patents of H.264, AAC and HEVC before the first public download.** Selancar will use only the Mac's own players (decided on 2026-12-24). Ask the lawyer whether that is enough. Via LA's pages do not say how a browser is treated that uses the players of the system
 - [ ] **A key and terms for Google's list of dangerous sites.** The key belongs to whoever publishes the app. Check whether its free terms fit an app with a paid plan. Development goes on with Google's test pages
 - [ ] **Passkeys kept on this Mac need a provisioning profile.** Chromium keeps them behind Touch ID, in a group of the Keychain that only our app can read. macOS starts an app with the right for that (`keychain-access-groups`) only when it carries a profile from Apple's developer page, made for `com.akalstack.selancar` with our certificate. Making one needs a sign-in to the developer account. Then the group `<team>.com.akalstack.selancar.webauthn` goes into `Resources/Entitlements/Selancar.entitlements` and the profile into the app. The code reads the group from the signature, so Chromium does not have to be built again. Until then Selancar does not offer this kind. A phone and security keys do not need it
 - [ ] A real call with your own camera, microphone and headphones, such as Google Meet, and sharing the screen once. macOS asks for permission first

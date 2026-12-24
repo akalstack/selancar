@@ -23,7 +23,8 @@ These need the owner.
    swift scripts/update-key.swift ~/somewhere-safe/selancar-update-key   # prints the public key
    ```
    Keep the file outside the repository, with a copy in a second safe place. **If it is lost,** older versions can only be updated by hand. **If it is stolen,** somebody could sign an update, though they would also need a place in our feed.
-4. **An address** for the feed and the files. It has to be https and must never change, because every installed Selancar asks there.
+   The real one was made on 2026-12-24. Its public half is `sWduOOWNJco5g/R8r7LZHvsDkICnP9Rdotwhc7ez8J4=`. Never make another one after the first release.
+4. **An address** for the feed and the files. It is `https://selancar-downloads.akalstack.com/`, a store on Cloudflare (R2) named `selancar-downloads`. It must never change, because every installed Selancar asks there. The website is at `https://selancar.akalstack.com`.
 
 ## Every release
 
@@ -32,15 +33,16 @@ export SELANCAR_VERSION=0.2.0
 export SELANCAR_SIGN_IDENTITY="Developer ID Application: Name (TEAM)"
 export SELANCAR_NOTARY_PROFILE=selancar
 export SELANCAR_KEY_FILE=~/somewhere-safe/selancar-update-key
-export SELANCAR_UPDATE_KEY="the public key"
-export SELANCAR_FEED_URL=https://.../appcast.xml
-export SELANCAR_DOWNLOADS_URL=https://.../
+export SELANCAR_UPDATE_KEY="sWduOOWNJco5g/R8r7LZHvsDkICnP9Rdotwhc7ez8J4="
+export SELANCAR_FEED_URL=https://selancar-downloads.akalstack.com/appcast.xml
+export SELANCAR_DOWNLOADS_URL=https://selancar-downloads.akalstack.com/
 export SELANCAR_OLD_RELEASES=~/selancar-releases    # the dmg files of the last three versions
 scripts/release.sh
 ```
 
 ### Checklist
 
+- [ ] The app contains **no player of its own for H.264, AAC and HEVC**, see the plan
 - [ ] The newest **Chromium security release** is in it (see below), once Selancar runs on Chromium
 - [ ] `make build`, `make test-all` and `make try-update` pass on the commit
 - [ ] CHANGELOG names the version and says what changed in plain words
@@ -50,7 +52,7 @@ scripts/release.sh
 - [ ] The dmg opens on **another Mac**, downloaded with a browser, without a warning from macOS
 - [ ] The version before updates to it, with its tabs back. Try it with the real feed at a test address first
 - [ ] A Mac with Apple silicon starts it. Intel may follow, and needs a real Intel Mac to try it on first
-- [ ] Upload the dmg and `.delta` files **first**, and `appcast.xml` last. Otherwise the feed names files that do not exist yet
+- [ ] Upload the dmg and `.delta` files **first**, and `appcast.xml` last. Otherwise the feed names files that do not exist yet. `wrangler r2 object put selancar-downloads/<name> --file <file> --remote` uploads one, up to 300 MB
 - [ ] Tag the commit, and keep the dmg for the next release
 
 ### When a release is bad

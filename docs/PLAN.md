@@ -216,7 +216,7 @@ Decided on 2026-12-23. A call, a film, a form or a PDF has to work on the first 
 - AI can never start sharing or answer this question.
 
 **Video and sound**
-- H.264 and AAC, which most sites and calls need, and HEVC where the Mac can play it. The Mac's own decoder comes first, because it saves battery.
+- H.264 and AAC, which most sites and calls need, and HEVC where the Mac can play it. **All three are played and recorded only by the Mac's own parts** (the owner, 2026-12-24), because those formats are patented and a program that brings its own player may owe a fee for each copy. The public version contains no decoder or encoder of its own for them. It also saves battery. Free formats such as VP9, AV1 and Opus stay built in.
 - **Protected video**, such as Netflix, looked at again on 2026-12-23:
   - **The real solution is Widevine with a signature.** Google sends browser makers to its partner labs. One of them, castLabs, checks a browser built on Chromium and then lets it sign its own builds. The open source browser Helium did this and has had Netflix, Spotify and others on the Mac since 2026-12-10. Selancar goes the same way once the owner agrees to the contract and its price, which is not public.
   - **Off until it is wanted.** Widevine is not part of the download, because it is not open source. When a site needs it, Selancar asks once to install it, and then asks for each site. Settings can remove it completely.
@@ -1443,7 +1443,7 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 - Pinned Apps with unread counts
 - Tab groups by hand, suggestions by activity, and the Earlier section
 - Sleeping tabs, with the settings in section 2
-- Common video formats (H.264 and AAC), after checking their patent licensing
+- Common video formats (H.264 and AAC), through the Mac's own players
 
 **Pass when:** you can use it as your main browser for a full week without going back, and 100 open tabs use no more memory than the same tabs in Chrome with Memory Saver on.
 
@@ -1839,7 +1839,7 @@ Decided on 2026-12-24. Somebody can record encrypted traffic today and open it o
 | Extensions expect Chrome's own window | Some buttons or popups may fail | Keep Chromium's tab and extension systems; test in Stage 0B |
 | Web pages can try to trick the AI | It could take a wrong action | Permission levels, approvals and hostile-page tests before each release |
 | Security updates never end | An old browser is unsafe | Keep patches small; automate updates before the public beta |
-| H.264 and AAC are patented | Extra licensing questions for public downloads | Built in for development now. For H.264 the first 100,000 copies are listed as free; AAC and HEVC have their own rules. The licenses are settled before the first public download |
+| H.264 and AAC are patented | A fee for each copy: H.264 is listed as free for the first 100,000 copies a year, AAC from 0.98 dollars a copy plus 1,000 or 15,000 dollars once (Via LA, read on 2026-12-24) | The public version leaves out our own players and uses those of the Mac. Until that is built and checked, no public download. A lawyer confirms that this is enough, because Via LA's pages do not say it |
 | Limited disk space here | Both Chromium builds may not fit at once | About 107 GB is free on the external drive, so Stage 0B builds one architecture at a time |
 | This Mac has 16 GB of memory | Full builds take hours and slow the Mac down | Build overnight; consider a separate build machine before the beta |
 | Intel Macs are being phased out | Fewer users and harder testing | Deferred. Shared code stays free of parts that only work on Apple silicon |
