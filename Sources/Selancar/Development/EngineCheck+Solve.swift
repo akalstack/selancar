@@ -37,7 +37,9 @@ extension EngineCheck {
         let item = checks.items[0]
         guard let model = store.models[item.tab]?.page else { return check("it has the real page", false) }
         await press(model)
-        check("a click solves it, and the next one takes its place", await wait(8) { checks.items.count == 2 && checks.count == "2 of 3" }, "\(checks.items.count), \(checks.count ?? "")")
+        check(
+            "a click solves it, and the next one takes its place",
+            await wait(8) { checks.items.count == 2 && checks.count == "2 of 3" }, "\(checks.items.count), \(checks.count ?? "")")
         check("the first task has gone on", await wait(10) { chats.models[item.chat]?.isRunning != true })
 
         window.setContentSize(NSSize(width: 620, height: 520))
@@ -60,14 +62,18 @@ extension EngineCheck {
             checks.skip()
             check("leaving the site ends the wait", await wait(8) { checks.items.isEmpty && self.panel == nil })
         }
-        check("the person's page is where it was", store.activeID == mine && page.engine.view === own && page.title == "Board shapes", "\(store.activeID == mine), \(page.engine.view === own), \(page.title)")
+        check(
+            "the person's page is where it was",
+            store.activeID == mine && page.engine.view === own && page.title == "Board shapes",
+            "\(store.activeID == mine), \(page.engine.view === own), \(page.title)")
         window.setContentSize(NSSize(width: 1280, height: 800))
     }
 
     /// Where the button is on screen now, inside the small window.
     private func press(_ model: PageModel) async {
         let text = await say(
-            "const r = document.getElementById('human').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2].join()", model)
+            "const r = document.getElementById('human').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2].join()",
+            model)
         let place = text.split(separator: ",").compactMap { Double($0) }
         guard place.count == 2 else { return check("the button is on the page", false, text) }
         let view = model.engine.view

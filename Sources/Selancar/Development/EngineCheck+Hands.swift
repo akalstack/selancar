@@ -74,7 +74,9 @@ extension EngineCheck {
         page.engine.zoom = 1
 
         await show("hands/hidden")
-        let secrets = await desk.read()?.parts.compactMap { if case .text(let text) = $0, text.contains("secret") { text } else { nil } }
+        let secrets = await desk.read()?.parts.compactMap {
+            if case .text(let text) = $0, text.contains("secret") { text } else { nil }
+        }
         // What only screen readers say, what lies behind the text, and what the person can unfold.
         check(
             "words that nobody can see are not told to AI",

@@ -594,7 +594,8 @@ final class EngineCheck {
             let hasPage = store.activePage != nil
             let list = (seen?.tabs ?? []).map { "\($0.path)\($0.pinned ? " pinned" : "")\($0.active ? " active" : "")" }
             check(
-                "extension and shell agree: \(step)", seen?.name == step && seen?.error == nil && seen?.tabs.map(\.path) == shown.map(\.path)
+                "extension and shell agree: \(step)",
+                seen?.name == step && seen?.error == nil && seen?.tabs.map(\.path) == shown.map(\.path)
                     && seen?.tabs.map(\.pinned) == shown.map(\.pinned) && (!hasPage || seen?.tabs == shown),
                 seen?.error ?? "\(list.joined(separator: ", ")); here \(shown.map { "\($0.path)\($0.active ? " active" : "")" })")
         }

@@ -186,6 +186,9 @@ Checked on the web on 2026-12-23, without legal advice.
 - [ ] **Try your everyday sites once** and what needs a real thing plugged in. [everyday-sites.md](everyday-sites.md) has the list: Meet, Zoom, WhatsApp, YouTube, Spotify, Netflix, Google Docs, your bank and a shop, and below it passkeys on a phone or a key, USB and Bluetooth devices, a card with Touch ID and a proxy
 - [ ] **A SOCKS5 proxy with a password** does not work, because Chromium cannot sign in there. Selancar says so and offers no field for it. HTTP and HTTPS proxies take one
 - [ ] **Tell macOS that Selancar is the default browser** in Settings, General. macOS asks you itself. Nothing here ever changed it on this Mac
+- [ ] **Media keys, full screen video and VoiceOver**, with the screen unlocked: play a song, press the keys of the keyboard and of your headphones, make a film full screen, and listen once to the player and the Solve window
+- [ ] **The makers' test pages for CAPTCHAs.** Selancar was only tried with made-up copies. Open the demo pages of reCAPTCHA, hCaptcha and Turnstile in a task once, and see that **Solve** comes and AI goes on after you did it
+- [ ] **Limits that stay for now:** the window of a floating video looks like Chromium's and closes without gliding back, H.264 with 10 bits or full color does not play, and calls send H.264 only when the Mac's encoder is free
 - [ ] A real call with your own camera, microphone and headphones, such as Google Meet, and sharing the screen once. macOS asks for permission first
 
 - [ ] **Packages with your own accounts:** set up GitHub (a key), Jira and Confluence, Linear, Notion and Todoist once from their pages in the Gallery, and start one skill of each. The new skills for Jira, Confluence, Linear, Todoist and Outlook, and those of Engineering, Product, Office and Study, were written without a real account, so none of them was tried on a real site

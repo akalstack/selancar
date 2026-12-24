@@ -1483,7 +1483,8 @@ Approved by the owner on 2026-12-24. Some sites offer ready actions, such as "se
 - **What a site says about its action can only make Selancar more careful.** "Only reads" or "harmless" never skips a question.
 - **Untrusted, like page text:** names, descriptions and answers of these actions. They are short, cut when too long, and marked for AI as coming from the site. They cannot change a permission, reach another site or call Selancar's own tools.
 - **What goes in:** only what the task needs. Passwords, cards and codes never do. After AI read something private, giving it to an action of another site asks first.
-- **Only from the page itself,** not from ads or other sites inside it, and only in tabs that AI may use.
+- **Only from the page itself,** not from frames inside it, and only in tabs that AI may use.
+- **On for every page.** A site can therefore see that this browser knows the standard. That is fine, and it belongs to "no disguise" below.
 - **Buying** still ends on the shop's own page with the buy card, which reads the total from the page. If that is not possible, AI goes the usual way.
 - **What the person sees:** the step says "Used Search flights on example.com", and what was given and came back opens below it. The page shows the result as after a click.
 - **No disguise:** a site can tell that AI used its action. That is meant so. It does not protect from CAPTCHAs, and the rules below stay the same.
@@ -1492,6 +1493,7 @@ Approved by the owner on 2026-12-24. Some sites offer ready actions, such as "se
 Approved by the owner on 2026-12-23. AI uses the person's own browser, and Selancar neither hides that nor fights a site's checks. No promise is made that sites never notice.
 
 - **Real clicks and typing:** with Chromium, AI's clicks, keys and scrolling go through the browser's normal input. Sites that ignore a script's clicks then work. The checks before a step stay the same: the gate, the blocked password and card fields, and nothing lying over the target.
+- **AI reads pages with our own reader.** Chromium's was compared on 2026-12-25 and loses names of fields, lists and hidden traps, see [the findings](stage-4r-findings.md#should-ai-read-pages-with-chromiums-own-reader).
 - **A sensible pace:** AI loads only a few pages of one site at a time, and leaves a short moment between steps on it. When a site says "too many requests", AI waits as long as it asks, tells the person, and does not keep trying. Several tasks on one site share this limit.
 - **A CAPTCHA belongs to the person.** AI stops on that page, and the chat shows **Your turn**: "This site wants to know that you are a person."
   - **Solve** opens it right where the person is. The live picture of the task grows into a small window over their own page, with the real page inside, moved to the CAPTCHA. Nobody has to look for a tab.
@@ -1745,6 +1747,8 @@ Starts after Stage 4L and comes before other work on the bridge. The owner moved
 **Pass when:** each point works in the app with Chromium, with a check for each, the same value is never kept in two places, no patch does what a setting can do, the password checks of Stage 4L still pass, and the list of known gaps is empty or says why something stays.
 
 ### Stage 4V: Media controls
+Built. What was tried is in [the findings](stage-4r-findings.md).
+
 Starts after Stage 4S, together with the floating video of Stage 4I, because both use the same parts of Chromium.
 
 - The player in the sidebar and behind the button, sound marks on tabs, calls, and floating video with the same buttons
@@ -1753,6 +1757,8 @@ Starts after Stage 4S, together with the floating video of Stage 4I, because bot
 **Pass when:** music, a video, a live stream, a call and two at once work on test pages, also with a site that supports only some buttons, going back to the tab always removes the player, nothing under the pointer moves when it opens, the media keys and Control Center agree with the player, a private window's name never appears outside it, it works by keyboard and VoiceOver and with Reduce Motion, and a closed player costs no measurable work.
 
 ### Stage 4X: Ready for everyday sites
+Built. What was tried is in [the findings](stage-4r-findings.md).
+
 Comes in two halves. What needs a new build of Chromium goes into the same build as Stage 4S. The rest follows after Stage 4V.
 
 - **With Stage 4S:** H.264 and AAC, HEVC through the Mac, the choice of devices, sharing the screen, the PDF viewer, developer tools, spelling, security keys and passkeys, and protected playback with the system's engine
@@ -1761,6 +1767,8 @@ Comes in two halves. What needs a new build of Chromium goes into the same build
 **Pass when:** on local test pages a call changes its camera, microphone and speaker while it runs and survives unplugging them; a site gets no picture, sound or screen before the yes; H.264, AAC and HEVC play with the Mac's decoder; protected test video plays in a tab with the system's engine, between normal tabs in the same window, without a flash; the site opens there again after a restart without loading twice, Open normally goes back, and clearing its data clears both engines; a site on Selancar's list opens there on the first visit with one load, a person's own choice wins over the list also after an update, and a broken, older or missing list changes nothing; a PDF of 500 pages scrolls smoothly and AI's answer goes to the right page; the reader view keeps all text and pictures of 20 saved articles of different kinds, stays away from shops, lists and mail, runs nothing of the page, and going back leaves the page as it was; Google's test pages for dangerous sites are stopped; a crashed page leaves the rest alone; AI cannot answer any of these questions in any mode; and a list says for each everyday service whether it was really tried.
 
 ### Stage 4R: Real clicks, and sites that check for bots
+Built. What was tried is in [the findings](stage-4r-findings.md).
+
 Needs the Chromium version from Stage 4L and **Your turn** from Stage 4D.
 
 - AI's clicks, keys and scrolling through Chromium's own input, which the bridge already has but AI does not use yet
@@ -1770,6 +1778,8 @@ Needs the Chromium version from Stage 4L and **Your turn** from Stage 4D.
 **Pass when:** on test pages that ignore a script's clicks, AI clicks, types, chooses and scrolls, also in a hidden tab and in frames from other sites, no important step slips past the gate, the usual CAPTCHAs are recognised on their makers' test pages, AI cannot press or type in one in any mode, solving it lets the task go on without another click, **Solve** shows the CAPTCHA over the person's own page and leaves that page as it was, also with three waiting, a narrow window, the keyboard only and VoiceOver, and two tasks on one site stay within its pace.
 
 ### Stage 4Z: Actions that sites offer
+Built. What was tried is in [the findings](stage-4r-findings.md).
+
 Right after real clicks, because both use the same gate and the same bridge to Chromium.
 
 - AI finds and uses the actions of a page, with the usual clicks as the other way

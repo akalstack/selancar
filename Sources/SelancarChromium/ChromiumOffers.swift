@@ -42,7 +42,8 @@ extension ChromiumPage: OfferingPage {
     private static func text(_ value: Any) -> String {
         if let text = value as? String { return text }
         let options: JSONSerialization.WritingOptions = [.fragmentsAllowed, .sortedKeys, .withoutEscapingSlashes]
-        guard JSONSerialization.isValidJSONObject([value]), let data = try? JSONSerialization.data(withJSONObject: value, options: options)
+        guard JSONSerialization.isValidJSONObject([value]),
+            let data = try? JSONSerialization.data(withJSONObject: value, options: options)
         else { return "" }
         return String(decoding: data, as: UTF8.self)
     }

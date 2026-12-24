@@ -32,7 +32,7 @@ An app with Chromium inside uses it. `--webkit` makes it use WebKit instead. An 
 
 Check the result with `APP=build/chromium-arm64/Selancar.app scripts/check-engine.sh chromium`, and its movements with `APP=build/chromium-arm64/Selancar.app scripts/bench.sh chromium`.
 
-**While you work, run only the parts your change touches:** add `--parts input,crash`. The parts are `loading` (always runs), `history`, `everyday`, `files`, `calls`, `video`, `pages`, `passkeys`, `data`, `failures`, `input`, `resizing`, `windows`, `control`, `actions`, `crash`, `hidden`, `sleeping`, `tabs`, `extensions`, `panel`, `passwords`, `apple`, `bitwarden` and `blocker`. The Swift tests have the same with `make test ONLY=RoutineTests`. Run everything once at the end, and after a move to a newer Chromium.
+**While you work, run only the parts your change touches:** add `--parts input,crash`. The parts are `loading` (always runs), `history`, `everyday`, `files`, `calls`, `video`, `pages`, `passkeys`, `data`, `failures`, `input`, `resizing`, `windows`, `control`, `actions`, `crash`, `hidden`, `sleeping`, `tabs`, `extensions`, `panel`, `passwords`, `apple`, `bitwarden`, `blocker`, `profiles`, `forms`, `warnings`, `proxy`, `media`, `codecs`, `solve`, and with `--ai` also `hands` and `offers`. The Swift tests have the same with `make test ONLY=RoutineTests`. Run everything once at the end, and after a move to a newer Chromium.
 
 **`SKIPPED` means a check could not look.** Four checks look at the real window. macOS shows the layers that Chromium's GPU process draws only to programs with permission to record the screen, and a terminal or a background service may not have it. Give it that permission, or run `--parts loading,crash,hidden,tabs --in-process-gpu` as well: the layers are then in our own process, and all four can look.
 
@@ -69,8 +69,14 @@ They are patented, so the build has no decoder or encoder of its own for them. T
 - FFmpeg is built as in plain Chromium, without them. It only takes files apart, which needs its parser for AAC (`chromium/patches/ffmpeg`).
 - OpenH264 is off (`media_use_openh264 = false`), also the one in WebRTC.
 - `decodeAudioData` runs inside the page's process, where the Mac's decoder is not reachable. It asks the process that has it.
+- FFmpeg reads the rate and the length of plain AAC files from their first bytes, because it has no decoder to ask (`chromium/patches/ffmpeg`).
+- Calls offer H.264 only with the Mac's own encoder, in the profile Constrained Baseline.
 - What the Mac cannot decode does not play: H.264 with 10 bits or full color, which almost no site uses.
 - `scripts/chromium/codecs.sh arm64` checks the finished build, and the page `/media/codecs` of `Tools/demo/server.py` tries each of them.
+
+## Actions of pages (WebMCP)
+
+`bridge/offers.cc` asks a page for the actions it offers to AI and uses one. The standard is not finished: its names are only there, and its switch is in `main.cc`. Run the part `offers` after every move to a newer Chromium.
 
 ## Move to a newer Chromium
 ```sh

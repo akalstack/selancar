@@ -42,7 +42,9 @@ extension EngineCheck {
         check("one is used and answers", found == #"true {"found":["Reef"]}"#, found)
         let added = await use("add_to_cart", #"{"board":"Foam"}"#)
         let cart = try? await page.run("return document.getElementById('cart').textContent;", [:])
-        check("it works in the page itself", added == "true In the cart" && cart == "1 in the cart: Foam", "\(added), \(cart ?? "")")
+        check(
+            "it works in the page itself", added == "true In the cart" && cart == "1 in the cart: Foam", "\(added), \(cart ?? "")"
+        )
         let broken = await use("broken", "{}")
         check("one that fails says why", broken.hasPrefix("false"), broken)
         let long = await use("long", "{}")

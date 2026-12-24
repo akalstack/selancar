@@ -194,7 +194,8 @@ extension EngineCheck {
             let address = "\(page.url?.absoluteString ?? "none") \(page.title) \(page.isLoading)"
             shell.perform(.back, from: .keyboard)
             let isBack = await wait { self.store.settingsTab == tab && self.store.activeID == tab }
-            check("the engine's page for \(setting) opens, is not for AI, and Back returns", shown && !isForAI && isBack,
+            check(
+                "the engine's page for \(setting) opens, is not for AI, and Back returns", shown && !isForAI && isBack,
                 "\(shown), \(isForAI), \(isBack), \(address)")
         }
         if let tab { store.close(tab, from: .keyboard) }
@@ -245,7 +246,8 @@ extension EngineCheck {
         let before = store.tabs.tabs.count
         await tap("link", .option)
         let isBeside = await wait { self.store.tabs.split(of: self.store.activeID ?? self.store.tabs.tabs[0].id) != nil }
-        check("Option and a click open a link beside the page", isBeside && store.tabs.tabs.count == before + 1,
+        check(
+            "Option and a click open a link beside the page", isBeside && store.tabs.tabs.count == before + 1,
             "\(store.tabs.tabs.count - before) new")
         if let split = store.tabs.split(of: store.activeID ?? store.tabs.tabs[0].id), let last = split.panes.last {
             store.close(last, from: .keyboard)

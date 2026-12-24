@@ -34,10 +34,14 @@ extension EngineCheck {
         _ = await wait { self.item(song)?.cover != nil && self.item(song)?.color != nil }
         check(
             "with its name, its singer and its cover",
-            item(song)?.media.title == "Low Tide, Late Light" && item(song)?.media.artist == "Mira Santoso" && item(song)?.cover != nil
+            item(song)?.media.title == "Low Tide, Late Light" && item(song)?.media.artist == "Mira Santoso"
+                && item(song)?.cover != nil
                 && item(song)?.color != nil, item(song)?.facts ?? "none")
         let can = item(song)?.media.abilities ?? []
-        check("only the buttons that this site has", can.isSuperset(of: [.play, .previous, .next, .seek]) && can.isDisjoint(with: [.microphone, .hangUp]), "\(can.rawValue)")
+        check(
+            "only the buttons that this site has",
+            can.isSuperset(of: [.play, .previous, .next, .seek]) && can.isDisjoint(with: [.microphone, .hangUp]),
+            "\(can.rawValue)")
         check("and where it is", item(song)?.media.position.map { $0.length > 5 } == true)
 
         player.send(.pause, to: song)
@@ -50,13 +54,16 @@ extension EngineCheck {
         _ = await wait { self.item(song)?.media.isPlaying == false }
         player.send(.seek(to: 4), to: song)
         check(
-            "and a place in it", await wait { self.item(song)?.media.position.map { abs($0.seconds(at: .now) - 4) < 0.6 } == true },
+            "and a place in it",
+            await wait { self.item(song)?.media.position.map { abs($0.seconds(at: .now) - 4) < 0.6 } == true },
             item(song)?.facts ?? "")
         player.send(.play, to: song)
         _ = await wait { self.item(song)?.media.isPlaying == true }
 
         // Control Center shows what the app says about itself, so it can be read here.
-        func told() -> String { MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPMediaItemPropertyTitle] as? String ?? "nothing" }
+        func told() -> String {
+            MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPMediaItemPropertyTitle] as? String ?? "nothing"
+        }
         check("Control Center has the same name", await wait { told() == "Harbour Lamps" }, told())
 
         store.select(song, from: .keyboard)
@@ -70,14 +77,18 @@ extension EngineCheck {
 
         for id in player.rows { store.close(id, from: .keyboard) }
         if store.tabs[song] != nil { store.close(song, from: .keyboard) }
-        check("closed tabs leave nothing behind", await wait { self.player.rows.isEmpty && self.player.items.isEmpty }, "\(player.items.count)")
+        check(
+            "closed tabs leave nothing behind", await wait { self.player.rows.isEmpty && self.player.items.isEmpty },
+            "\(player.items.count)")
     }
 
     private func films(_ quiet: TabID, _ song: TabID) async {
         guard let film = await begin("film") else { return }
         store.select(quiet, from: .keyboard)
         check("two at once have two rows", await wait { self.player.rows.count == 2 })
-        check("a film floats when its tab is left", await wait(6) { self.item(film)?.media.isFloating == true }, item(film)?.facts ?? "")
+        check(
+            "a film floats when its tab is left", await wait(6) { self.item(film)?.media.isFloating == true },
+            item(film)?.facts ?? "")
         store.select(film, from: .keyboard)
         check("and lands when the person goes back", await wait(6) { self.item(film)?.media.isFloating == false })
         store.select(quiet, from: .keyboard)
@@ -113,21 +124,25 @@ extension EngineCheck {
         _ = await wait { self.player.rows.contains(plain) }
         check(
             "a page that says nothing about its sound has no buttons for songs",
-            item(plain)?.media.abilities.contains(.play) == true && item(plain)?.media.abilities.isDisjoint(with: [.next, .previous]) == true,
+            item(plain)?.media.abilities.contains(.play) == true
+                && item(plain)?.media.abilities.isDisjoint(with: [.next, .previous]) == true,
             item(plain)?.facts ?? "none")
         store.close(plain, from: .keyboard)
 
         guard let live = await begin("live") else { return }
         store.select(quiet, from: .keyboard)
         _ = await wait { self.player.rows.contains(live) }
-        check("something live has no place in it", item(live) != nil && item(live)?.media.position == nil, item(live)?.facts ?? "none")
+        check(
+            "something live has no place in it", item(live) != nil && item(live)?.media.position == nil,
+            item(live)?.facts ?? "none")
         store.close(live, from: .keyboard)
 
         guard let call = await begin("call") else { return }
         store.select(quiet, from: .keyboard)
         _ = await wait { self.player.rows.contains(call) }
         check(
-            "a call is one", item(call)?.media.isCall == true && item(call)?.media.microphoneIsOn == true, item(call)?.facts ?? "none")
+            "a call is one", item(call)?.media.isCall == true && item(call)?.media.microphoneIsOn == true,
+            item(call)?.facts ?? "none")
         player.send(.microphone, to: call)
         check("its microphone can be turned off from there", await wait { self.item(call)?.media.microphoneIsOn == false })
         player.send(.camera, to: call)
@@ -150,7 +165,9 @@ extension EngineCheck {
         await hidden.engine.didRenderCurrentSize()
         await pause(0.4)
         let view = hidden.engine.view
-        mouse(at: view.convert(CGPoint(x: view.bounds.midX, y: view.isFlipped ? view.bounds.height - 60 : 60), to: nil), in: other.window)
+        mouse(
+            at: view.convert(CGPoint(x: view.bounds.midX, y: view.isFlipped ? view.bounds.height - 60 : 60), to: nil),
+            in: other.window)
         let isPlaying = await wait(6) { (hidden.engine as? any PageMediaSource)?.media?.isPlaying == true }
         await pause(1.5)
         check("a private window plays too", isPlaying, (hidden.engine as? any PageMediaSource)?.media?.title ?? "nothing")

@@ -80,7 +80,8 @@ extension AppTests {
                 try #require(
                     NSEvent.keyEvent(
                         with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
-                        context: nil, characters: "\u{1B}", charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53)))
+                        context: nil, characters: "\u{1B}", charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53))
+            )
             let left = try checks.items.count
             #expect(self.panel == nil && left == 1 && !view.isDescendant(of: panel))
             try checks.solve(item.chat, in: shell)
