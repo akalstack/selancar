@@ -288,13 +288,10 @@ Decided on 2026-12-23. A call, a film, a form or a PDF has to work on the first 
 **For people who build sites:** Chromium's developer tools, in the tab or in their own window, and the page's source.
 
 **When something goes wrong**
-- **A drawing of our own above the words** (the owner, 2026-12-24), on "Could not open" and the other full pages of this kind. A small family made from the drops of the logo, never the logo itself, so it is Selancar at a glance.
-  - **Quiet with one spark:** soft greys that fit light and dark, and one drop in the accent color of the theme. All in color would look like an advertisement, all in grey like something switched off.
-  - **One for each reason:** no internet (the drops have come apart, the line between them is open), the site was not found (one drop looks for its place), the site does not answer (one drop waits in front of a still one), the page crashed (a drop has fallen out of the row).
-  - **It moves once,** when the page comes into view: the drops arrive and settle in about 0.5 seconds. Then it stands still. The words and the button are there and can be used from the first frame. No movement after Reload with the same result, in a tab that is not in view, or with Reduce Motion.
-  - **Pressing Reload** lets the colored drop pulse softly while it tries, so it is clear that something happens.
-  - **Warnings are different:** a dangerous site or a connection that is not private has a still, clear warning sign in the warning color. Nothing about it is cute, and no theme changes it.
-  - About 96 points, smaller in a narrow split view, and gone where there is no room. VoiceOver skips it, because the words say it all.
+- **A regular icon above the words** (the owner, 2026-12-25), on "Could not open" and the other full pages of this kind, as everywhere else where nothing is yet. A family of drawings from the drops of the logo was made and looked at, and the owner did not like it.
+  - Plain words for each reason: no internet, no site with this name, no answer, a page that crashed. For whoever looks for more, the name Chromium has for it stands below.
+  - After **Try Again** the page stays as it is until there is something to show, so nothing flashes.
+  - **Warnings are different:** a dangerous site or a connection that is not private has a clear warning sign in the warning color, and no theme changes it.
 - A page that crashed or hangs offers **Reload** or **Close** and never takes the window with it. A list shows which tabs use the most memory and power, inside Settings and the command bar.
 - **Share** in the Mac's own share menu, a picture of a page or a part of it, and **Make Selancar the default browser**.
 

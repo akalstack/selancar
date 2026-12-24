@@ -288,6 +288,15 @@ class BlankPage: PageEngine {
         state.failure = failure
         delegate?.pageDidChange(self)
     }
+    /// It asks the site, which has not said anything yet.
+    func begin() {
+        (state.failure, state.isLoading, state.progress) = (nil, true, 0.1)
+        delegate?.pageDidChange(self)
+    }
+    func finish() {
+        (state.isLoading, state.progress) = (false, 1)
+        delegate?.pageDidChange(self)
+    }
     func rename(_ title: String) {
         state.title = title
         delegate?.pageDidChange(self)

@@ -39,7 +39,7 @@ final class PageHostView: SurfaceView {
         // Beside a list under a field, clicks are for the page.
         lying.clickArea = { [weak self, unowned shell, pane] in
             let page = pane.tab.flatMap { shell.store.models[$0]?.page }, size = self?.overlay.bounds.size ?? .zero
-            if page?.failure != nil { return CGRect(origin: .zero, size: size) }
+            if page?.trouble != nil { return CGRect(origin: .zero, size: size) }
             return page?.suggestions.map { SuggestionList.frame($0, in: size) } ?? .zero
         }
         cover.isHidden = true
@@ -219,7 +219,7 @@ final class PageHostView: SurfaceView {
 
     /// - Parameter wasSeen: What this place showed until now was in view, so it may stay until the new page is drawn.
     private func show(_ model: PageModel?, after wasSeen: Bool) {
-        page?.view.isHidden = model?.failure != nil
+        page?.view.isHidden = model?.trouble != nil
         // AI may have used the page behind the window meanwhile.
         guard model?.engine !== page || (page.map { $0.view.superview !== content } ?? false) else { return }
         let previous = page
@@ -230,7 +230,7 @@ final class PageHostView: SurfaceView {
         if let view = page?.view {
             view.autoresizingMask = []
             view.setFrameOrigin(.zero)
-            view.isHidden = model?.failure != nil
+            view.isHidden = model?.trouble != nil
             content.addSubview(view, positioned: .below, relativeTo: cover)
         }
         swap(previous?.view, wasSeen: wasSeen)
@@ -366,10 +366,11 @@ private struct PageOverlay: View {
 
     var body: some View {
         ZStack {
-            if let page, let failure = page.failure {
-                FailureView(failure: failure) { page.engine.reload() }.keepingPeopleSafe()
+            if let page, let id = pane.tab, let failure = page.trouble {
+                TroubleView(failure: failure, isTrying: page.failure == nil) { shell.store.tryAgain(id) }
+                    .id(id)
             }
-            if let page, let suggestions = page.suggestions, page.failure == nil {
+            if let page, let suggestions = page.suggestions, page.trouble == nil {
                 GeometryReader { SuggestionList(shell: shell, page: page, suggestions: suggestions, size: $0.size) }
                     .transition(.opacity)
             }
@@ -383,7 +384,7 @@ private struct PageOverlay: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .allowsHitTesting(page?.failure != nil || page?.suggestions != nil)
+        .allowsHitTesting(page?.trouble != nil || page?.suggestions != nil)
     }
 }
 
@@ -416,39 +417,5 @@ private struct AgentPointer: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("AI is working on this page")
-    }
-}
-
-private struct FailureView: View {
-    let failure: PageState.Failure
-    let retry: () -> Void
-
-    var body: some View {
-        EmptyState(symbol: symbol, title: title, text: detail) {
-            Button("Try Again", action: retry).buttonStyle(.quiet)
-        }
-        // A page that drew nothing is white in every theme.
-        .background(Theme.surface)
-    }
-
-    private var symbol: String {
-        switch failure {
-        case .couldNotLoad: "globe"
-        case .crashed: "exclamationmark.triangle"
-        }
-    }
-
-    private var title: String {
-        switch failure {
-        case .couldNotLoad(let url, _): "Could not open \(url?.siteName ?? "this page")"
-        case .crashed: "This page stopped working"
-        }
-    }
-
-    private var detail: String {
-        switch failure {
-        case .couldNotLoad(_, let reason): reason
-        case .crashed: "Load it again to continue."
-        }
     }
 }

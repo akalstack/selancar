@@ -92,6 +92,9 @@ enum Rehearsal {
                             ExtensionPermission(text: "Show notifications"),
                             ExtensionPermission(text: "Know which tabs are open"),
                         ])))
+        case "offline": page.pretend(.couldNotLoad(url, reason: "ERR_INTERNET_DISCONNECTED"))
+        case "notPrivate": page.pretend(.couldNotLoad(url, reason: "ERR_CERT_DATE_INVALID"))
+        case "crashed": page.pretend(.crashed)
         case "noExtension": shell.space.extensions.questions.first.map { shell.answer($0, false) }
         default: break
         }

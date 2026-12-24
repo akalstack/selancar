@@ -75,7 +75,7 @@ The library and routines are a `PanelSheet`: the list on the ground, and a sheet
 
 What asks for an answer over a page is a `PageCard`, 360 wide with 16 around: a sign of 36 points, a title in semibold, what it is about in the quiet ink, and the answers at the end. A site has its own icon there, Selancar a symbol on the accent color. The answers to a site are equally large and look the same, because Selancar does not say which one is right. Elsewhere the usual answer is the main button. On a white or black card the ground of a button is made of the ink (`isFloating`), so it can always be seen. Its height is counted (`PageCardSize`), because the page has to know where the card takes clicks.
 
-A notice is one line with at most one button on a ground of its own. A page that did not open is an `EmptyState`.
+A notice is one line with at most one button on a ground of its own. A page that did not open is an `EmptyState` with a regular symbol and plain words. Only a warning has the warning color.
 
 ## Chat
 

@@ -46,8 +46,8 @@ struct PageProblem: Identifiable, Equatable {
 
     init(_ failure: PageState.Failure) {
         switch failure {
-        case .couldNotLoad(let url, let reason):
-            (title, what, advice) = ("The page did not load", url?.absoluteString ?? "", reason)
+        case .couldNotLoad(let url, _):
+            (title, what, advice) = ("The page did not load", url?.absoluteString ?? "", failure.words)
         case .crashed: (title, what, advice) = ("The page stopped working", "", "Load it again.")
         }
     }

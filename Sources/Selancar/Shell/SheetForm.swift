@@ -118,17 +118,25 @@ struct EmptyState<Buttons: View>: View {
     let symbol: String
     var title = ""
     let text: String
+    /// Something the person should not overlook.
+    var isWarning = false
+    /// A name for whoever looks for more.
+    var note: String?
     @ViewBuilder let buttons: Buttons
 
     var body: some View {
         VStack(spacing: 6) {
-            Sign(symbol).font(.system(size: 24, weight: .light)).foregroundStyle(Theme.symbol)
+            Sign(symbol).font(.system(size: 24, weight: .light)).foregroundStyle(isWarning ? Theme.warning : Theme.symbol)
                 .frame(width: 56, height: 56).background(Rounded(Theme.sheetRadius).fill(Theme.field))
                 .padding(.bottom, 10).accessibilityHidden(true)
             if !title.isEmpty { Text(title).words(15, .semibold).foregroundStyle(Theme.ink) }
             Text(text).words(13).foregroundStyle(Theme.quiet).lineSpacing(2).multilineTextAlignment(.center)
                 .frame(maxWidth: 360).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) { buttons }.padding(.top, 12)
+            if let note {
+                Text(note).font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.quiet).textSelection(.enabled)
+                    .padding(.top, 10)
+            }
         }
         .padding(28).frame(maxWidth: .infinity, maxHeight: .infinity)
     }

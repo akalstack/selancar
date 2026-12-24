@@ -28,6 +28,12 @@ final class PageModel {
     private(set) var favicon: NSImage?
     private(set) var unread: Unread?
     private(set) var failure: PageState.Failure?
+    /// The failure the person wants to get past. It stays in view until the page has something to show, or fails again.
+    fileprivate(set) var retried: PageState.Failure?
+    /// What lies over the page instead of it.
+    var trouble: PageState.Failure? { failure ?? retried }
+    /// It is on its way since.
+    @ObservationIgnored fileprivate var isTrying = false
     /// Unloaded by an engine that keeps the page.
     private(set) var isAsleep = false
     /// What it takes from the person right now.
@@ -62,11 +68,18 @@ final class PageModel {
         let unread = Unread(title: state.title, icon: state.faviconURL)
         if self.unread != unread { self.unread = unread }
         if failure != state.failure { failure = state.failure }
+        if retried != nil {
+            if state.failure == nil, state.isLoading { isTrying = true }
+            if isTrying, state.failure != nil || !state.isLoading || state.progress > 0.2 { (retried, isTrying) = (nil, false) }
+        }
         if isAsleep != state.isAsleep { isAsleep = state.isAsleep }
         let use = PageUse(state)
         if self.use != use { self.use = use }
         if isHanging != state.isHanging { isHanging = state.isHanging }
     }
+
+    /// For pictures of a page that failed, without waiting for one to do so.
+    func pretend(_ failure: PageState.Failure) { self.failure = failure }
 
     /// One place a tab was at, with the history before it.
     struct Leaf {
@@ -958,7 +971,7 @@ final class BrowserStore {
         self.changed = []
         for id in changed {
             guard let model = models[id], let page = model.page else { continue }
-            let hadFailed = page.failure != nil, wasHanging = page.isHanging
+            let hadFailed = page.trouble != nil, wasHanging = page.isHanging
             page.refresh()
             if wasHanging != page.isHanging { didHang() }
             if space.quickLinks.isWaiting, !page.isLoading, page.failure == nil { finished(id, page) }
@@ -973,7 +986,21 @@ final class BrowserStore {
                 if page.failure == nil { arrived(id, page, tabs[id]?.url != page.url) }
                 tabs.update(id, url: page.url, title: page.title)
             }
-            if hadFailed != (page.failure != nil), isInView(id) { didChangeView() }
+            if hadFailed != (page.trouble != nil), isInView(id) { didChangeView() }
+        }
+    }
+
+    /// Once more, after it could not be shown.
+    func tryAgain(_ id: TabID) {
+        guard let page = models[id]?.page, let failure = page.failure else { return }
+        page.retried = failure
+        page.engine.reload()
+        Task { [weak self, weak page] in
+            // A page that never began to load would keep the old words forever.
+            try? await Task.sleep(for: .seconds(1))
+            guard let self, let page, page.retried != nil, !page.isTrying else { return }
+            page.retried = nil
+            if isInView(id) { didChangeView() }
         }
     }
 }

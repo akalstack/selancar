@@ -83,6 +83,29 @@ extension AppTests {
             try await until("the pages") { pages.allSatisfy { !$0.view.isHiddenOrHasHiddenAncestor } }
         }
 
+        @Test func `its words stay while it is tried again, until there is a page or another answer`() async throws {
+            let ids = open(1), id = ids[0]
+            await window.rest()
+            let model = try #require(store.models[id]?.page), page = try #require(model.engine as? BlankPage)
+            let failure = PageState.Failure.couldNotLoad(page.state.url, reason: "ERR_TIMED_OUT")
+            page.fail(failure)
+            try await until("the words") { model.trouble == failure }
+
+            store.tryAgain(id)
+            page.begin()
+            try await until("it to try") { model.failure == nil && model.isLoading }
+            #expect(model.trouble == failure && page.view.isHiddenOrHasHiddenAncestor, "nothing flashes in between")
+            page.fail(failure)
+            try await until("the same answer") { model.failure == failure }
+            #expect(model.retried == nil)
+
+            store.tryAgain(id)
+            page.begin()
+            try await until("it to try once more") { model.failure == nil && model.isLoading }
+            page.finish()
+            try await until("the page") { model.trouble == nil && !page.view.isHiddenOrHasHiddenAncestor }
+        }
+
         /// Straight to the handle below the first press: a window that is not in front keeps the first click for itself.
         private func drag(from start: CGPoint, through points: [CGPoint], meanwhile check: () -> Void = {}) async throws {
             let host = try #require(stage.pages.tab(at: start).flatMap { stage.pages.host(of: $0) })
