@@ -19,11 +19,16 @@ final class PointerWatch: NSResponder {
 
     private weak var view: NSView?
     private let changed: (_ isOver: Bool) -> Void
-    private var isOver = false { didSet { if isOver != oldValue { changed(isOver) } } }
+    private let rests: Bool
+    private var waiting: Task<Void, Never>?
+    private var isOver = false { didSet { if isOver != oldValue { tell() } } }
 
-    init(_ view: NSView, changed: @escaping (_ isOver: Bool) -> Void) {
+    /// - Parameter rests: It says so only once the pointer stays, for something that is not there before. A color changes at
+    ///   once.
+    init(_ view: NSView, rests: Bool = false, changed: @escaping (_ isOver: Bool) -> Void) {
         self.view = view
         self.changed = changed
+        self.rests = rests
         super.init()
         view.addTrackingArea(
             NSTrackingArea(
@@ -31,6 +36,15 @@ final class PointerWatch: NSResponder {
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
+
+    private func tell() {
+        waiting?.cancel()
+        guard rests, isOver else { return changed(isOver) }
+        waiting = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.rest))
+            if !Task.isCancelled { self?.changed(true) }
+        }
+    }
 
     override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
     override func mouseMoved(with event: NSEvent) { isOver = view?.isOnTop(at: event.locationInWindow) ?? false }

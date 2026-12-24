@@ -134,7 +134,9 @@ extension ShellModel {
     // MARK: Telling
 
     func notify(_ next: Notice) {
-        withAnimation(motion.morph(.entry)) { notice = next }
+        // The next one of its kind changes the words in place. Its card would grow or shrink on the way.
+        let isSame = next.kind != nil && notice?.kind == next.kind
+        withAnimation(isSame ? nil : motion.morph(.entry)) { notice = next }
         notices += 1
         let number = notices
         announce(next.text)

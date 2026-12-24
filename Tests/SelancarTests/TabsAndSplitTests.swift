@@ -84,10 +84,11 @@ extension AppTests {
         }
 
         /// Straight to the handle below the first press: a window that is not in front keeps the first click for itself.
-        private func drag(from start: CGPoint, through points: [CGPoint], meanwhile check: () -> Void = {}) throws {
+        private func drag(from start: CGPoint, through points: [CGPoint], meanwhile check: () -> Void = {}) async throws {
             let host = try #require(stage.pages.tab(at: start).flatMap { stage.pages.host(of: $0) })
             func handle() -> PaneHandle? { stage.hitTest(stage.superview!.convert(inWindow(start), from: nil)) as? PaneHandle }
             host.handle.pretendPointer(isNear: true)
+            try await until("the handle") { handle() != nil }
             let view = try #require(handle())
             view.mouseDown(with: event(.leftMouseDown, start))
             for point in points {
@@ -104,7 +105,7 @@ extension AppTests {
                 windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
         }
 
-        @Test func `a page moves by its handle, and the hand keeps it until it lets go`() throws {
+        @Test func `a page moves by its handle, and the hand keeps it until it lets go`() async throws {
             let ids = open(2)
             shell.openSideBySide(ids, from: .pointer)
             let area = stage.layout.page
@@ -113,14 +114,14 @@ extension AppTests {
             let grip = CGPoint(x: first.midX, y: first.minY + 8)
 
             // To the middle of the other page: they change places.
-            try drag(from: grip, through: [first.center, second.center, second.center]) {
+            try await drag(from: grip, through: [first.center, second.center, second.center]) {
                 #expect(stage.pages.split?.panes == [ids[1], ids[0]], "shown while it is held")
                 #expect(store.tabs.split(of: ids[0])?.panes == ids, "not real yet")
             }
             #expect(store.tabs.split(of: ids[0])?.panes == [ids[1], ids[0]])
 
             // Over the tab list: it leaves the split view.
-            try drag(from: CGPoint(x: second.midX, y: second.minY + 8), through: [second.center, CGPoint(x: 100, y: 300)])
+            try await drag(from: CGPoint(x: second.midX, y: second.minY + 8), through: [second.center, CGPoint(x: 100, y: 300)])
             #expect(!shell.isInSplit && ids.allSatisfy { store.tabs[$0] != nil })
         }
 
@@ -137,6 +138,7 @@ extension AppTests {
                 func hit() -> NSView? { stage.hitTest(stage.superview!.convert(inWindow(top), from: nil)) }
                 #expect(!(hit() is PaneHandle), "before it shows, a click is for the page")
                 host.handle.pretendPointer(isNear: true)
+                try await until("the handle") { host.handle.isShown }
                 #expect(hit() === host.handle)
                 #expect(host.shownMark?.width == PaneMark.grip.width && host.shownMark?.minY == PaneHandle.gripTop)
                 host.handle.pretendPointer(isNear: false)

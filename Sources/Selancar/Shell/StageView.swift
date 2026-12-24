@@ -332,7 +332,11 @@ final class StageView: NSView, ShellStage {
         extensions.isHidden = layout.visibleExtensions == 0
         sidePanel.arrange(at: layout.sidePanel, isOpen: layout.isSidePanelOpen, with: spring)
         if fades, layout.isSidePanelOpen, !old.isSidePanelOpen { sidePanel.fadeIn(over: MotionToken.fade) }
-        assistantButton?.move(to: Self.reach(layout.assistantButton), with: spring)
+        if let button = assistantButton {
+            // It hangs at its right edge. What it says fades there while the address beside it makes room.
+            let frame = Self.reach(layout.assistantButton)
+            button.move(to: frame, with: spring, shift: CGPoint(x: button.frame.width - frame.width, y: 0))
+        }
 
         paper.move(to: layout.card, with: spring)
         paper.isHidden = !(layout.view == .start || (layout.view == .chat && !layout.hasPage))

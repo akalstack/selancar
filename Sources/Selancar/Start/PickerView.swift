@@ -47,6 +47,8 @@ struct PickerView: View {
                     // It arrives with Core Animation, see `StageView.showPicker`.
                     .transition(.asymmetric(insertion: .identity, removal: .opacity))
                     .offset(x: frame.minX, y: frame.minY)
+                    // The one before fades where it was, and does not become the next one.
+                    .id(shell.picker.kind)
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(label)
                     .accessibilityIdentifier(AIMark.prefix + "picker")

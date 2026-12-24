@@ -18,30 +18,34 @@ struct AssistantButton: View {
                     Group {
                         switch sign {
                         case .rest, .news: symbols(isOpen: isOpen, hasNews: sign == .news)
-                        case .working(let count): working(count)
-                        case .needsAnswer: needsAnswer
+                        case .working(let count): working(count).frame(width: sign.width)
+                        case .needsAnswer:
+                            needsAnswer.frame(width: sign.width, height: ShellLayout.button)
+                                .background(shape.fill(Theme.accent.opacity(isHovering ? 0 : 0.12)))
                         }
                     }
                     .transition(.opacity)
                 }
-                .frame(width: sign.width, height: ShellLayout.button)
-                .background(shape.fill(isHovering ? Theme.hover : isAsking(sign) ? Theme.accent.opacity(0.12) : .clear))
+                .frame(width: AssistantSign.needsAnswer(1).width, alignment: .trailing)
+                .animation(motion.move(.slide), value: isOpen)
+                // More words come when the address has made room for them.
+                .animation(sign.width > ShellLayout.button ? motion.fade.delay(0.1) : motion.fade, value: sign)
+                // One fades into the other where it stands, at the right edge. Its room changes at once.
+                .geometryGroup()
+                .frame(width: sign.width, height: ShellLayout.button, alignment: .trailing)
+                .background(shape.fill(isHovering ? Theme.hover : .clear))
                 .padding(ShellLayout.buttonReach)
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle())
             // Another tab is another place, and not a panel that opens.
             .transaction(value: shell.store.activeID) { $0.animation = nil }
-            .animation(motion.move(.slide), value: isOpen)
-            .animation(motion.fade, value: sign)
             .onHover { isHovering = $0 }
             .hoverLabel(label(isOpen, sign), keys: shell.keys(.toggleAssistant))
             .accessibilityLabel(label(isOpen, sign))
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
-
-    private func isAsking(_ sign: AssistantSign) -> Bool { if case .needsAnswer = sign { true } else { false } }
 
     private func symbols(isOpen: Bool, hasNews: Bool) -> some View {
         ZStack {

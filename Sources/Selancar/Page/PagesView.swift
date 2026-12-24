@@ -278,7 +278,7 @@ final class DividerView: NSView {
 
 /// The small grip at the top of a page in split view: drag it to move the page, click it for a menu.
 ///
-/// It shows when the pointer comes near, while a page is held, and for the keyboard and VoiceOver. Until then clicks there
+/// It shows when the pointer stays near, while a page is held, and for the keyboard and VoiceOver. Until then clicks there
 /// are for the page. Its grip is the mark of the page, see `PageHostView`.
 final class PaneHandle: NSView {
     static let size = CGSize(width: 64, height: 18)
@@ -316,7 +316,8 @@ final class PaneHandle: NSView {
     private var hasMenu = false { didSet { update() } }
     private(set) var isShown = false
     var showsChanged: () -> Void = {}
-    private var leaving: Task<Void, Never>?
+    /// Until it comes or leaves.
+    private var waiting: Task<Void, Never>?
 
     init(shell: ShellModel, pane: PaneModel) {
         self.shell = shell
@@ -337,17 +338,18 @@ final class PaneHandle: NSView {
 
     required init?(coder: NSCoder) { fatalError("Not used") }
 
-    /// Comes at once, and leaves softly a moment after the last reason for it is gone.
+    /// Comes at once when it is needed, for a pointer only when that one stays: on its way to the toolbar it passes here.
+    /// Leaves softly a moment after the last reason for it is gone.
     private func update() {
-        let isWanted =
-            surroundings.isPointerIn || isHeldAnywhere || isFocused || hasMenu || isDragging
-            || NSWorkspace.shared.isVoiceOverEnabled
-        leaving?.cancel()
-        if isWanted { return show(true) }
-        guard isShown else { return }
-        leaving = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(350))
-            if !Task.isCancelled { self?.show(false) }
+        let isNeeded =
+            isHeldAnywhere || isFocused || hasMenu || isDragging || NSWorkspace.shared.isVoiceOverEnabled
+        waiting?.cancel()
+        if isNeeded { return show(true) }
+        let comes = surroundings.isPointerIn
+        guard comes != isShown else { return }
+        waiting = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(comes ? PointerWatch.rest : 0.35))
+            if !Task.isCancelled { self?.show(comes) }
         }
     }
 

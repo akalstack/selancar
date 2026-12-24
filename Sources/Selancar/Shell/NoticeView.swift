@@ -43,24 +43,34 @@ struct NoticeArea: View {
                     }
                     .id(notice.kind ?? notice.id.uuidString)
                     .transition(.opacity)
-                } else if let agent = shell.agentBar {
-                    AIItem(.browsing, "watching", shell.ai) {
-                        NoticeCard(text: agent.text) {
-                            NoticeButton(title: agent.button, isMain: true, action: agent.run)
-                        }
-                    }
-                    .transition(.opacity)
-                } else if Self.showsSuggestion(shell), let suggestion = shell.store.suggestion {
-                    NoticeCard(text: SuggestionCard.question(suggestion)) {
-                        NoticeButton(title: "Not Now", isMain: false) { shell.store.answerSuggestion(false) }
-                        NoticeButton(title: "Group", isMain: true) { shell.store.answerSuggestion(true) }
-                    }
-                    .transition(.opacity)
                 }
             }
             .frame(width: max(0, Self.area(in: layout).width - 32), height: Self.height)
+            .background { ofTheTab }
             .position(x: Self.area(in: layout).midX, y: Self.bottom(in: layout, shell) - Self.height / 2)
         }
+    }
+
+    /// Another tab says something else, or nothing, at once.
+    private var ofTheTab: some View {
+        ZStack {
+            if shell.notice != nil {
+            } else if let agent = shell.agentBar {
+                AIItem(.browsing, "watching", shell.ai) {
+                    NoticeCard(text: agent.text) { NoticeButton(title: agent.button, isMain: true, action: agent.run) }
+                }
+                .id(agent.text)
+                .transition(.opacity)
+            } else if Self.showsSuggestion(shell), let suggestion = shell.store.suggestion {
+                NoticeCard(text: SuggestionCard.question(suggestion)) {
+                    NoticeButton(title: "Not Now", isMain: false) { shell.store.answerSuggestion(false) }
+                    NoticeButton(title: "Group", isMain: true) { shell.store.answerSuggestion(true) }
+                }
+                .id(SuggestionCard.question(suggestion))
+                .transition(.opacity)
+            }
+        }
+        .transaction(value: shell.store.activeID) { $0.animation = nil }
     }
 }
 

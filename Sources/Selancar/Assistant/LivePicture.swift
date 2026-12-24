@@ -34,7 +34,7 @@ final class LivePicture: SurfaceView {
         for view in [lens, still, edge, sign] { addSubview(view) }
         sign.alphaValue = 0
         isHidden = true
-        watch = PointerWatch(self) { [unowned self] in sign.fade(to: $0 ? 1 : 0, over: MotionToken.fade) }
+        watch = PointerWatch(self, rests: true) { [unowned self] in sign.fade(to: $0 ? 1 : 0, over: MotionToken.fade) }
         setAccessibilityElement(true)
         setAccessibilityEnabled(true)
         setAccessibilityRole(.button)

@@ -160,6 +160,26 @@ extension AppTests {
 
         // MARK: A task beside a page
 
+        @Test func `the sign on the live picture waits until the pointer stays`() async throws {
+            _ = try await open("page/1")
+            _ = try await beginTask()
+            let picture = try #require(stage.picture)
+            try await until("the picture") { picture.isLive && !picture.isHidden }
+            let sign = try #require(picture.subviews.last), place = picture.convert(picture.bounds, to: nil)
+            let on = CGPoint(x: place.midX, y: window.contentView!.bounds.height - place.midY)
+            for _ in 0..<3 {
+                MotionBench.hover(on, in: window)
+                try await Task.sleep(for: .milliseconds(100))
+                #expect(sign.alphaValue == 0)
+                MotionBench.hover(CGPoint(x: 400, y: 400), in: window)
+            }
+            try await Task.sleep(for: .milliseconds(400))
+            #expect(sign.alphaValue == 0, "leaving ended the wait")
+            MotionBench.hover(on, in: window)
+            try await until("the sign") { sign.alphaValue == 1 }
+            await finish()
+        }
+
         @Test func `a task from the list works beside the page, with its live picture`() async throws {
             let mine = try await open("page/1"), tabs = store.tabs.tabs
             let (chat, page) = try await beginTask()

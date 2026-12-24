@@ -70,6 +70,32 @@ extension AppTests {
             }
         }
 
+        @Test func `the handle of a page does not show when the pointer only passes it on the way to the toolbar`() async throws {
+            _ = try await handles()
+            for host in all(PageHostView.self) where !host.isHidden {
+                func pass() async throws {
+                    MotionBench.hover(middle(host.handle), in: window)
+                    host.handle.pretendPointer(isNear: true)
+                    for _ in 0..<10 {
+                        #expect(!host.handle.isShown)
+                        try await Task.sleep(for: .milliseconds(15))
+                    }
+                    host.handle.pretendPointer(isNear: false)
+                }
+                for _ in 0..<3 { try await pass() }
+                try await Task.sleep(for: .milliseconds(400))
+                #expect(!host.handle.isShown, "leaving ended the wait")
+                host.handle.pretendPointer(isNear: true)
+                try await until("the handle") { host.handle.isShown }
+                host.handle.pretendPointer(isNear: false)
+                #expect(host.handle.isShown, "it does not leave at once")
+                try await until("the handle to leave") { !host.handle.isShown }
+                host.handle.isHeldAnywhere = true
+                #expect(host.handle.isShown, "at once for a page that is held")
+                host.handle.isHeldAnywhere = false
+            }
+        }
+
         @Test func `a handle shows at once when it is pressed, and stays while it is dragged`() async throws {
             let away = CGPoint(x: 400, y: 400)
             for (view, line) in try await handles() {

@@ -23,7 +23,8 @@ struct ChatStatus: View {
                     WaitingMessage(text: text, key: FlightKey(chat: chat.id, entry: nil), flights: shell.flights)
                         .frame(height: Self.message, alignment: .top)
                 }
-                ReachLine(shell: shell, chats: chats, chat: chat, reading: shell.reading(of: chat)).frame(height: Self.line)
+                ReachLine(shell: shell, chats: chats, chat: chat, reading: shell.reading(of: chat)).id(chat.id)
+                    .frame(height: Self.line)
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
             // The line in the chat is hidden while AI writes. Who listens still hears what happens, and hears it once.
@@ -82,13 +83,17 @@ private struct ReachLine: View {
             }
             Spacer(minLength: 0)
             AgentButtons(shell: shell, chats: chats, chat: chat)
-            if reading.hasMore, !isAsking {
-                IconButton(
-                    symbol: "arrow.down", label: chat.isRunning ? "Follow the newest text" : "Go to the newest message",
-                    size: 26, iconSize: 11, reach: 0
-                ) { reading.goToNewest() }
-                .transition(.opacity)
+            // It keeps its place, so nothing beside it moves when it comes or goes.
+            ZStack {
+                if reading.hasMore, !isAsking {
+                    IconButton(
+                        symbol: "arrow.down", label: chat.isRunning ? "Follow the newest text" : "Go to the newest message",
+                        size: 26, iconSize: 11, reach: 0
+                    ) { reading.goToNewest() }
+                    .transition(.opacity)
+                }
             }
+            .frame(width: 26)
         }
         .animation(motion.fade, value: reading.hasMore)
         .animation(motion.fade, value: isAsking)

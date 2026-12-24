@@ -137,12 +137,14 @@ private struct TaskTabRow: View {
                         symbol: "speaker.slash.fill", label: "Muted. Turn on the sound", size: 24, iconSize: 11, reach: 0
                     ) { setMuted(false) }
                 }
-                if isHovering {
+                // Their room is always there, so the marks beside them stay where they are.
+                HStack(spacing: 0) {
                     IconButton(symbol: "plus.square.on.square", label: "Keep as tab", size: 24, iconSize: 12, reach: 0) {
                         keepTab()
                     }
                     IconButton(symbol: "xmark", label: "Close tab", size: 24, iconSize: 10, reach: 0) { close() }
                 }
+                .opacity(isHovering ? 1 : 0).allowsHitTesting(isHovering).accessibilityHidden(!isHovering)
             }
             .padding(.leading, 8).padding(.trailing, 4).frame(height: 32)
             .background(

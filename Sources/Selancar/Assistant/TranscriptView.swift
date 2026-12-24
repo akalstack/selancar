@@ -14,7 +14,7 @@ struct TranscriptView: View {
         Group {
             if let chat = shell.shownChat {
                 VStack(spacing: 0) {
-                    TaskTabs(shell: shell, chats: chats, chat: chat)
+                    TaskTabs(shell: shell, chats: chats, chat: chat).id(chat.id)
                     ChatScroll(shell: shell, chats: chats, chat: chat).id(chat.id)
                 }
                 .coordinateSpace(.named("chat"))
@@ -161,7 +161,7 @@ private struct WaysOn: View {
                     chats.copy(answer)
                 }
                 // The newest one shows it. Above, it waits for the pointer.
-                .opacity(isNewest || isHovering ? 1 : 0)
+                .animation(motion.fade) { $0.opacity(isNewest || isHovering ? 1 : 0) }
                 .transition(.opacity)
             }
             if isNewest, isOver, chats.replaces[chat.id] != nil, turn.entries.last?.isAnswer == true {
@@ -176,7 +176,6 @@ private struct WaysOn: View {
         .contentShape(Rectangle())
         .onHover { isHovering = $0 }
         .animation(motion.fade, value: isOver)
-        .animation(motion.fade, value: isHovering)
     }
 }
 
@@ -315,7 +314,6 @@ private struct QuestionRow: View {
         .frame(maxWidth: .infinity, alignment: .trailing)
         .contentShape(Rectangle())
         .onHover { isHovering = $0 }
-        .animation(motion.fade, value: isHovering)
     }
 
     @ViewBuilder private var buttons: some View {
@@ -329,7 +327,7 @@ private struct QuestionRow: View {
                     isWriting = true
                 }
             }
-            .opacity(isHovering ? 1 : 0)
+            .animation(motion.fade) { $0.opacity(isHovering ? 1 : 0) }
         }
     }
 

@@ -51,6 +51,8 @@ struct PageTools: View {
                 }
             }
             .frame(width: width)
+            // Another tab asks something else, or nothing, at once.
+            .transaction(value: shell.store.activeID) { $0.animation = nil }
             .offset(x: layout.page.maxX - 12 - width, y: layout.page.minY + 12)
         }
     }
