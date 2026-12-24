@@ -187,7 +187,7 @@ struct TaskList: View {
     private func row(_ item: TaskItem, in board: TaskBoard) -> some View {
         TaskRow(
             item: item, model: chats.models[item.id], isSelected: shell.taskSearch.selection == item.id,
-            isAimedAt: rows.aimedAt == item.id
+            isAimedAt: rows.aimedAt == item.id, moves: shell.moves(item.id, at: .list)
         ) {
             shell.openChat(item.id, from: .pointer)
         }
@@ -288,6 +288,8 @@ private struct TaskRow: View {
     let model: ChatModel?
     let isSelected: Bool
     let isAimedAt: Bool
+    /// The arc around its symbol turns.
+    let moves: Bool
     let action: () -> Void
     @State private var isHovering = false
 
@@ -297,7 +299,7 @@ private struct TaskRow: View {
         let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
         Button(action: action) {
             HStack(spacing: 10) {
-                mark.frame(width: 18)
+                mark.frame(width: 20)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.title).font(.system(size: 13, weight: item.state == .past ? .regular : .medium))
                         .foregroundStyle(Theme.ink).lineLimit(1)
@@ -328,10 +330,10 @@ private struct TaskRow: View {
     @ViewBuilder private var mark: some View {
         switch item.state {
         case .needsAnswer: AgentMarkView(mark: .needsAnswer, size: 11)
-        case .working: AgentMarkView(mark: .working, size: 15)
-        case .paused: AgentMarkView(mark: .paused, size: 15)
+        case .working: ChatSymbol(isWorking: true, moves: moves)
+        case .paused: ChatSymbol(isWorking: true)
         case .news: Circle().fill(Theme.accent).frame(width: 7, height: 7)
-        case .past: Image(systemName: "bubble.left").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
+        case .past: ChatSymbol(isWorking: false)
         }
     }
 

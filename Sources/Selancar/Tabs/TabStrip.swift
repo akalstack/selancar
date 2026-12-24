@@ -818,12 +818,7 @@ private struct TabCell: View {
     @ViewBuilder private var icon: some View {
         if model.place.view == .chat, let chat {
             AIItem(.chat, "tab.icon", shell.ai) {
-                if chat.isRunning {
-                    LogoView(motion: .working).frame(width: 15, height: 15).frame(width: 20, height: 20)
-                } else {
-                    Image(systemName: Destination.Kind.ask.symbol).font(.system(size: 13)).foregroundStyle(Theme.quiet)
-                        .frame(width: 20, height: 20)
-                }
+                ChatSymbol(isWorking: chat.isRunning, moves: shell.moves(chat.id, at: .tab))
             }
         } else if showsPage, let page {
             LoadingGlyph(
@@ -839,7 +834,8 @@ private struct TabCell: View {
             }
             .opacity(isFaded ? 0.55 : 1)
         } else {
-            LogoView().frame(width: 15, height: 15).frame(width: 20, height: 20)
+            Image(systemName: "magnifyingglass").font(.system(size: 13)).foregroundStyle(Theme.quiet)
+                .frame(width: 20, height: 20)
         }
     }
 }

@@ -13,8 +13,10 @@ struct AgentMarkView: View {
                 Image(systemName: mark.symbol).resizable().scaledToFit().fontWeight(.bold).foregroundStyle(Theme.accent)
             } else {
                 switch mark {
-                case .working: LogoView(motion: .working)
-                case .paused: LogoView(motion: .still).opacity(0.75)
+                // The pointer AI has on the page, small and still.
+                case .working, .paused:
+                    Image(systemName: "cursorarrow").resizable().scaledToFit().fontWeight(.bold).foregroundStyle(Theme.accent)
+                        .padding(size * 0.04).opacity(mark == .paused ? 0.6 : 1)
                 case .needsAnswer: Circle().fill(Theme.accent).padding(size * 0.14)
                 }
             }

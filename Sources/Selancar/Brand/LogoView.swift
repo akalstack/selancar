@@ -9,8 +9,6 @@ final class LogoLayerView: SeenView {
         case settle
         /// Rides a slow swell for a while, then rests.
         case sway
-        /// AI is answering.
-        case working
     }
 
     private let turn = CALayer()
@@ -20,7 +18,6 @@ final class LogoLayerView: SeenView {
     var isReduced = false {
         didSet {
             guard isReduced != oldValue else { return }
-            // Turned on in the middle: a pulse takes the place of the turning, or the other way round.
             stop()
             play()
         }
@@ -126,10 +123,7 @@ final class LogoLayerView: SeenView {
         guard isSeen else { return stop() }
         switch motion {
         case .still:
-            let isWorking = turn.animation(forKey: "working") != nil && !isReduced
-            let angle = isWorking ? turn.presentation()?.value(forKeyPath: "transform.rotation.z") as? Double : nil
             stop()
-            if let angle { finishTurn(from: angle) }
         case .settle:
             guard isOwed else { return }
             isOwed = false
@@ -141,10 +135,6 @@ final class LogoLayerView: SeenView {
             isOwed = false
             stop()
             sway()
-        case .working:
-            guard turn.animation(forKey: "working") == nil else { return }
-            stop()
-            isReduced ? pulse() : work()
         }
     }
 
@@ -199,42 +189,6 @@ final class LogoLayerView: SeenView {
         }
         turn.add(rotation, forKey: "sway")
         turn.add(rise, forKey: "rise")
-    }
-
-    private func work() {
-        let rotation = CABasicAnimation(keyPath: "transform.rotation.z")
-        rotation.fillMode = .backwards
-        rotation.fromValue = 0
-        rotation.toValue = 2 * Double.pi
-        rotation.isAdditive = true
-        rotation.duration = 1.6
-        rotation.timingFunction = CAMediaTimingFunction(controlPoints: 0.45, 0, 0.55, 1)
-        rotation.repeatCount = .infinity
-        rotation.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
-        turn.add(rotation, forKey: "working")
-    }
-
-    /// The work is done: the drops go on to where they form the S.
-    private func finishTurn(from angle: Double) {
-        let rotation = CABasicAnimation(keyPath: "transform.rotation.z")
-        rotation.fillMode = .backwards
-        rotation.fromValue = angle > 0 ? angle - 2 * .pi : angle
-        rotation.toValue = 0
-        rotation.isAdditive = true
-        rotation.duration = 0.7
-        rotation.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 0.8, 0.3, 1)
-        turn.add(rotation, forKey: "finish")
-    }
-
-    private func pulse() {
-        let fade = CABasicAnimation(keyPath: "opacity")
-        fade.fillMode = .backwards
-        fade.fromValue = 1
-        fade.toValue = 0.4
-        fade.duration = 0.9
-        fade.autoreverses = true
-        fade.repeatCount = .infinity
-        turn.add(fade, forKey: "working")
     }
 
     // MARK: Shape

@@ -143,7 +143,7 @@ Color changes at once when the pointer comes. Something new waits until the poin
 | Movement | Where | How | Fault | Fixed in |
 |---|---|---|---|---|
 | The S arrives, sways and rests | `LogoView` | measured | See above, another window | 71a67d5 |
-| The S while something works | `LogoView` | measured | It ran on in a window nobody saw | 71a67d5 |
+| The arc around the symbol of a chat at work | `WorkArcView` | measured, as the turning S it replaced | It ran on in a window nobody saw | 71a67d5 |
 | The light behind a new tab | `GlowView` | measured | It jumped when the window changed its keyboard | 71a67d5 |
 
 ## Not built yet

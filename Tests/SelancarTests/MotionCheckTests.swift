@@ -146,20 +146,20 @@ extension AppTests {
 
         @Test func `what moves without an end stops when nobody sees it`() async throws {
             let room = NSView(frame: CGRect(x: 0, y: 0, width: 200, height: 60))
-            let light = LightTextView(), ring = RingView(), logo = LogoLayerView()
+            let light = LightTextView(), ring = RingView(), arc = WorkArcView()
             window.contentView?.addSubview(room)
             defer { room.removeFromSuperview() }
-            for view in [light, ring, logo] {
+            for view in [light, ring, arc] {
                 room.addSubview(view)
                 view.frame = CGRect(x: 0, y: 0, width: 40, height: 20)
             }
             light.show("Thinking", time: "")
             light.isLit = true
             ring.show(isLoading: true, progress: 0.3, spring: shell.motion.layerSpring(.loading))
-            logo.motion = .working
+            arc.turns = true
             room.layoutSubtreeIfNeeded()
             try await until("the window to be seen") { window.occlusionState.contains(.visible) }
-            func moving() -> [Bool] { [light.isMoving, ring.isTurning, logo.isPlaying] }
+            func moving() -> [Bool] { [light.isMoving, ring.isTurning, arc.isTurning] }
             try await until("all to move", sees: moving) { moving() == [true, true, true] }
 
             room.isHidden = true

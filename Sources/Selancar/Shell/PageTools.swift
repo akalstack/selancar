@@ -117,8 +117,9 @@ private struct QuestionCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                Image(systemName: question.kinds.first?.symbol ?? "questionmark").font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Theme.accent).frame(width: 22).accessibilityHidden(true)
+                // The site asks, and not Selancar.
+                SiteIcon(site: URL(string: "https://\(question.site)")?.siteName ?? question.site, size: 20, store: shell.store)
+                    .frame(width: 22).accessibilityHidden(true)
                 Text(question.text).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }

@@ -93,6 +93,20 @@ extension AppTests {
             await finish()
         }
 
+        @Test func `one sign moves for each task, and none while its words are read`() async throws {
+            _ = try await open("page/1")
+            let task = try #require(pretend(1, running: true).first)
+            func moving() -> [Bool] {
+                [shell.buttonMoves, shell.moves(task, at: .list), shell.moves(task, at: .tab)]
+            }
+            #expect(moving() == [true, false, false], "nothing of AI is open")
+            shell.pressAssistantButton()
+            #expect(shell.isListOpen && moving() == [false, true, false], "the list")
+            shell.openChat(task, from: .keyboard)
+            #expect(shell.chatID == task && moving() == [false, false, false], "its chat is read")
+            shell.chats?.deleteAll()
+        }
+
         @Test func `a task that ended has a quiet dot until it is opened`() async throws {
             _ = try await open("page/1")
             try await ai.will(.say("Done with it."))

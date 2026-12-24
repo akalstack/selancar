@@ -293,7 +293,7 @@ struct ProviderIcon: View {
     var body: some View {
         Group {
             if provider == .demo {
-                LogoView()
+                Image(systemName: "testtube.2").font(.system(size: size * 0.8)).foregroundStyle(Theme.quiet)
             } else if let image = Self.image(provider, isDark: scheme == .dark) {
                 Image(nsImage: image).resizable().interpolation(.high).scaledToFit()
             } else {

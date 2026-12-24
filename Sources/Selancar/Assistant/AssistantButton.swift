@@ -67,8 +67,8 @@ struct AssistantButton: View {
     }
 
     private func working(_ count: Int) -> some View {
-        HStack(spacing: 5) {
-            LogoView(motion: .working).frame(width: 15, height: 15)
+        HStack(spacing: 3) {
+            ChatSymbol(isWorking: true, moves: shell.buttonMoves)
             Text("\(count)").font(.system(size: 13, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.ink)
         }
         .frame(maxWidth: .infinity)
