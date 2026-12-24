@@ -205,6 +205,7 @@ final class ShellModel {
         }
         space.downloads.began.listen(self) { [unowned self] in stage?.arrange(motion.layerSpring(.slide)) }
         space.downloads.ended.listen(self) { [unowned self] in downloadEnded() }
+        space.downloads.asked.listen(self) { [unowned self] in downloadAsks() }
         store.openBeside = { [unowned self] in openBeside($0, $1) }
         store.splitChanged = { [unowned self] origin in
             // Without "self" it is the one given to init, and the store would hold itself for good.

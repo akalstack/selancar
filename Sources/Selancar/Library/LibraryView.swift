@@ -456,7 +456,17 @@ private struct DownloadList: View {
         }
     }
 
-    private func row(_ download: Download) -> some View {
+    @ViewBuilder private func row(_ download: Download) -> some View {
+        if download.isRunning, let danger = download.danger {
+            HeldDownload(download: download, danger: danger) { keeps in
+                if keeps { center.keep(download.id) } else { center.cancel(download.id) }
+            }
+        } else {
+            plainRow(download)
+        }
+    }
+
+    private func plainRow(_ download: Download) -> some View {
         HStack(spacing: 10) {
             Image(
                 nsImage: NSWorkspace.shared.icon(
@@ -471,6 +481,11 @@ private struct DownloadList: View {
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: 8)
+            if download.isPaused || download.canResume {
+                IconButton(symbol: "arrow.clockwise", label: "Go On", iconSize: 12) { center.resume(download.id) }
+            } else if download.isRunning, center.canPause(download.id) {
+                IconButton(symbol: "pause.fill", label: "Pause Download", iconSize: 11) { center.pause(download.id) }
+            }
             if download.isRunning {
                 IconButton(symbol: "xmark", label: "Stop Download", iconSize: 11) { center.cancel(download.id) }
             } else if download.state == .done {
@@ -481,4 +496,40 @@ private struct DownloadList: View {
     }
 
     private func isFailed(_ download: Download) -> Bool { if case .failed = download.state { true } else { false } }
+}
+
+/// The engine keeps this file from being opened. Only these two buttons decide.
+private struct HeldDownload: View {
+    let download: Download
+    let danger: Download.Danger
+    let answer: (_ keeps: Bool) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 18)).foregroundStyle(Theme.warning)
+                    .frame(width: 28).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(download.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                        .truncationMode(.middle)
+                    Text(danger.warning).font(.system(size: 12)).foregroundStyle(Theme.quiet)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let site = download.source?.siteName {
+                        Text("From \(site)").font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            HStack {
+                Spacer()
+                Button(danger == .harmful ? "Keep Anyway" : "Keep") { answer(true) }
+                Button("Delete") { answer(false) }
+            }
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.warning.opacity(0.08)))
+        .padding(.vertical, 5)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Selancar held back \(download.name)")
+    }
 }

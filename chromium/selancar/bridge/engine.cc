@@ -42,6 +42,7 @@
 #include "extensions/browser/unpacked_installer.h"
 #include "extensions/common/extension.h"
 #include "selancar/bridge/browser_window.h"
+#include "selancar/bridge/downloads.h"
 #include "selancar/bridge/extension_buttons.h"
 #include "selancar/bridge/extension_center.h"
 #include "selancar/bridge/extension_keys.h"
@@ -84,6 +85,14 @@ template <typename Body>
 void WithCenter(SelancarProfileID id, Body body) {
   if (ExtensionCenter* center = Engine::Get().CenterOf(id)) {
     body(*center);
+  }
+}
+
+// There are none before the start and after the end.
+template <typename Body>
+void WithDownloads(Body body) {
+  if (Downloads* downloads = Engine::Get().downloads()) {
+    body(*downloads);
   }
 }
 
@@ -202,6 +211,20 @@ const SelancarEngine kTable = {
       Page* page = Engine::Get().Find(id);
       return page ? MemoryUse(page->contents()) : 0;
     },
+    .downloads_set_place =
+        [](const char* folder, bool asks) {
+          WithDownloads([&](Downloads& all) { all.SetPlace(base::FilePath::FromUTF8Unsafe(folder), asks); });
+        },
+    .download_pause = [](uint64_t id) { WithDownloads([&](Downloads& all) { all.Pause(id); }); },
+    .download_resume = [](uint64_t id) { WithDownloads([&](Downloads& all) { all.Resume(id); }); },
+    .download_cancel = [](uint64_t id) { WithDownloads([&](Downloads& all) { all.Cancel(id); }); },
+    .download_keep = [](uint64_t id) { WithDownloads([&](Downloads& all) { all.Keep(id); }); },
+    .downloads_forget =
+        [](SelancarProfileID id, const char* urls, double since) {
+          if (Profile* profile = Engine::Get().ProfileOf(id)) {
+            WithDownloads([&](Downloads& all) { all.Forget(profile, urls, since); });
+          }
+        },
     .page_sleep =
         [](SelancarPageID id, SelancarTextDone done, void* context) {
           if (Page* page = Engine::Get().Find(id)) {
@@ -451,11 +474,13 @@ std::unique_ptr<ChromeBrowserMainExtraParts> Engine::CreateMainParts() {
 
 void Engine::Start() {
   is_running_ = true;
+  downloads_ = std::make_unique<Downloads>();
   client_->ready(client_->context);
 }
 
 void Engine::Stop() {
   is_running_ = false;
+  downloads_ = nullptr;
   task_clock_.Record(false);
   weak_factory_.InvalidateWeakPtrs();
   client_->will_quit(client_->context);
@@ -688,6 +713,10 @@ TabStripModel* Engine::Find(SelancarPageID id, int* index) {
 
 void Engine::Quit() {
   is_quitting_ = true;
+  // The person knows what is lost. Chromium would ask again, and leave half files behind.
+  if (downloads_) {
+    downloads_->CancelAll();
+  }
   chrome::AttemptUserExit();
 }
 
@@ -759,6 +788,7 @@ SelancarWindow* Engine::MakeWindow(SelancarWindowID id) {
     if (!profile) {
       return nullptr;
     }
+    downloads_->Watch(profile, found->second.profile);
     base::AutoReset<SelancarWindowID> making(&making_, id);
     CreateBrowserWindow(BrowserWindowCreateParams(*profile, /*from_user_gesture=*/true));
   }

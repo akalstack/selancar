@@ -778,6 +778,8 @@ extension BrowserStore: BrowserEngineDelegate {
     func engineDidOpen(_ page: any PageEngine, inBackground: Bool) {
         _ = add(page, url: page.state.url, opener: nil, activate: !inBackground, from: .pointer)
     }
+
+    func engineDidStart(_ download: any PageDownload) { space.downloads.begin(download) }
 }
 
 extension BrowserStore: PageEngineDelegate {

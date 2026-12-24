@@ -83,6 +83,35 @@ typedef enum SelancarExtensionQuestion {
   SELANCAR_EXTENSION_ALLOW_MORE = 2,
 } SelancarExtensionQuestion;
 
+typedef enum SelancarDownloadState {
+  SELANCAR_DOWNLOAD_RUNNING = 0,
+  SELANCAR_DOWNLOAD_PAUSED = 1,
+  SELANCAR_DOWNLOAD_DONE = 2,
+  SELANCAR_DOWNLOAD_CANCELLED = 3,
+  SELANCAR_DOWNLOAD_FAILED = 4,
+} SelancarDownloadState;
+
+// Why a file is held back until download_keep or download_cancel.
+typedef enum SelancarDownloadDanger {
+  SELANCAR_DOWNLOAD_SAFE = 0,
+  SELANCAR_DOWNLOAD_UNUSUAL = 1,   // it can change the Mac, or few people have it
+  SELANCAR_DOWNLOAD_INSECURE = 2,  // it came without encryption
+  SELANCAR_DOWNLOAD_HARMFUL = 3,   // it, or its site, is known to do harm
+} SelancarDownloadDanger;
+
+typedef struct SelancarDownload {
+  uint64_t id;
+  SelancarPageID page;  // 0 when it is closed
+  const char* url;
+  const char* path;  // where it will be. Until it is done it has another name there
+  int64_t received;
+  int64_t total;  // -1 when the site does not say
+  SelancarDownloadState state;
+  SelancarDownloadDanger danger;
+  bool can_resume;  // also after a failure
+  const char* problem;
+} SelancarDownload;
+
 // In the page's view, from its top left corner.
 typedef struct SelancarRect {
   double x;
@@ -213,6 +242,9 @@ typedef struct SelancarClient {
                         const char* username,
                         const char* password);
 
+  // A file is on its way, or something about it changed. The first news come once its place is chosen.
+  void (*download_changed)(void* context, SelancarProfileID profile, const SelancarDownload* download);
+
   // The set of extension buttons, or how one looks, has changed.
   void (*extensions_changed)(void* context, SelancarWindowID window);
   // An extension shows its popup. The interface places the view and sizes it as asked.
@@ -314,6 +346,18 @@ typedef struct SelancarEngine {
   void (*page_mute)(SelancarPageID page, bool on);
   // In bytes. 0 while nobody knows: Chromium measures every few minutes.
   int64_t (*page_memory)(SelancarPageID page);
+
+  // Where files go, for all profiles, and whether to ask for each one.
+  void (*downloads_set_place)(const char* folder, bool asks);
+  void (*download_pause)(uint64_t id);
+  void (*download_resume)(uint64_t id);
+  // Deletes what has arrived. A complete file stays.
+  void (*download_cancel)(uint64_t id);
+  // The person wants a file that is held back. Never call it for anybody else.
+  void (*download_keep)(uint64_t id);
+  // Takes files out of Chromium's own list. They stay on the disk. urls: separated by new lines, or NULL for all since
+  // then, in seconds since 1970.
+  void (*downloads_forget)(SelancarProfileID profile, const char* urls, double since);
 
   // Unloads a page that is not shown. Chromium refuses when something would be lost, such as typed
   // text or a call. Then `done` gets false and Chromium's reasons.

@@ -229,6 +229,15 @@ extension ShellModel {
 
     // MARK: Downloads
 
+    /// The answer itself is given in the list, where the warning can be read.
+    func downloadAsks() {
+        guard windows == nil || windows?.front === self, let download = space.downloads.list.held.first else { return }
+        notify(
+            Notice(
+                text: "\(download.name) was held back", lasts: 12,
+                action: ("Look", { [weak self] in self?.showLibrary(.downloads) })))
+    }
+
     func downloadEnded() {
         guard windows == nil || windows?.front === self, let download = space.downloads.last else { return }
         switch download.state {

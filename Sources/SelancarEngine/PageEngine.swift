@@ -154,7 +154,50 @@ extension PageEngineDelegate {
 public protocol PageDownload: AnyObject {
     var source: URL? { get }
     var delegate: (any PageDownloadDelegate)? { get set }
+    /// The engine puts the file where `setDownloads` said, and takes away what is left of one that failed. It tells
+    /// everything with `didChange`, and can do what comes after `cancel`.
+    var isKeptByEngine: Bool { get }
     func cancel()
+    func pause()
+    /// Goes on after a pause, or after a failure when the news said it can.
+    func resume()
+    /// The person has read the warning and wants a file that is held back. Never for anybody else, such as AI.
+    func keep()
+}
+
+extension PageDownload {
+    public var isKeptByEngine: Bool { false }
+    public func pause() {}
+    public func resume() {}
+    public func keep() {}
+}
+
+/// Everything about a file that the engine keeps.
+public struct PageDownloadNews: Equatable, Sendable {
+    public enum Phase: Equatable, Sendable {
+        case running, paused, done, cancelled
+        case failed(String, canResume: Bool)
+        /// Under another name, until the person says yes with `keep` or no with `cancel`.
+        case held(Danger)
+    }
+    public enum Danger: String, Sendable {
+        /// It can change the Mac, or few people have it.
+        case unusual
+        /// It came without encryption.
+        case insecure
+        /// It, or its site, is known to do harm.
+        case harmful
+    }
+    /// Where it will be once it is done.
+    public var file: URL
+    public var received: Int64
+    /// Nil when the site does not say.
+    public var total: Int64?
+    public var phase: Phase
+
+    public init(file: URL, received: Int64 = 0, total: Int64? = nil, phase: Phase = .running) {
+        (self.file, self.received, self.total, self.phase) = (file, received, total, phase)
+    }
 }
 
 public protocol PageDownloadDelegate: AnyObject {
@@ -164,6 +207,8 @@ public protocol PageDownloadDelegate: AnyObject {
     func download(_ download: any PageDownload, didReceive received: Int64, of total: Int64?)
     /// - Parameter problem: Nil when the file is complete.
     func downloadDidEnd(_ download: any PageDownload, problem: String?)
+    /// Only from an engine that keeps the file, in place of the three others.
+    func download(_ download: any PageDownload, didChange news: PageDownloadNews)
 }
 
 /// Takes a link that is held at the side of a page, before the page itself gets it.
@@ -218,6 +263,10 @@ public protocol BrowserEngine: AnyObject {
     func setZoom(_ zoom: Double, ofHost host: String)
     /// Sites that its memory saver leaves alone, such as "example.com". In place of all from before.
     func setAwakeSites(_ sites: [String])
+    /// Where files go, for an engine that keeps them, and whether it asks for each one.
+    func setDownloads(folder: URL, asksWhere: Bool)
+    /// They are out of the list. The files stay.
+    func forgetDownloads(_ downloads: DeletedVisits)
     /// The person took these out of the history. The engine may have a list of its own.
     func deleteVisits(_ visits: DeletedVisits)
     /// Measures how long the engine keeps the main thread, for the motion bench.
@@ -247,6 +296,8 @@ extension BrowserEngine {
     public func setZoom(_ zoom: Double, ofHost host: String) {}
     public func setAwakeSites(_ sites: [String]) {}
     public func deleteVisits(_ visits: DeletedVisits) {}
+    public func setDownloads(folder: URL, asksWhere: Bool) {}
+    public func forgetDownloads(_ downloads: DeletedVisits) {}
     public func recordWork(_ isOn: Bool) {}
     public func recordedWork() -> [EngineWork] { [] }
     public func quit() { NSApp.terminate(nil) }
@@ -279,6 +330,8 @@ public struct EngineWork {
 public protocol BrowserEngineDelegate: AnyObject {
     /// Something other than a page, such as an extension, opened a page.
     func engineDidOpen(_ page: any PageEngine, inBackground: Bool)
+    /// The page that asked for it is closed already, or it was no page.
+    func engineDidStart(_ download: any PageDownload)
 }
 
 extension PageEngineDelegate {

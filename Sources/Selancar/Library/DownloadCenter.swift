@@ -16,6 +16,12 @@ final class DownloadCenter: PageDownloadDelegate {
     @ObservationIgnored private var promised: Set<String> = []
     /// A private window can close while its file is still coming.
     @ObservationIgnored private static var busy: [ObjectIdentifier: DownloadCenter] = [:]
+    /// A file waits for a yes or no.
+    @ObservationIgnored let asked = Signal()
+    /// For an engine with a list of its own.
+    @ObservationIgnored var didForget: (DeletedVisits) -> Void = { _ in }
+    /// For an engine that chooses the place itself.
+    static let placeChanged = Signal()
     /// What just ended, for a word at the bottom of the window.
     @ObservationIgnored let ended = Signal()
     @ObservationIgnored private(set) var last: Download?
@@ -38,12 +44,18 @@ final class DownloadCenter: PageDownloadDelegate {
             }
             return URL(filePath: path, directoryHint: .isDirectory)
         }
-        set { Preferences.store.set(newValue.path, forKey: "downloadFolder") }
+        set {
+            Preferences.store.set(newValue.path, forKey: "downloadFolder")
+            placeChanged()
+        }
     }
 
     static var asksWhere: Bool {
         get { Preferences.store.bool(forKey: "asksWhereToSave") }
-        set { Preferences.store.set(newValue, forKey: "asksWhereToSave") }
+        set {
+            Preferences.store.set(newValue, forKey: "asksWhereToSave")
+            placeChanged()
+        }
     }
 
     private func change(_ body: (inout Downloads) -> Void) {
@@ -56,10 +68,10 @@ final class DownloadCenter: PageDownloadDelegate {
     func begin(_ download: any PageDownload) {
         let entry = Download(name: download.source?.lastPathComponent ?? "Download", source: download.source)
         active[ObjectIdentifier(download)] = (download, entry.id)
-        Self.busy[ObjectIdentifier(self)] = self
         isUsed = true
         download.delegate = self
         change { $0.add(entry) }
+        noteBusy()
         began()
     }
 
@@ -102,21 +114,59 @@ final class DownloadCenter: PageDownloadDelegate {
 
     func downloadDidEnd(_ download: any PageDownload, problem: String?) {
         guard let id = active.removeValue(forKey: ObjectIdentifier(download))?.id else { return }
-        if active.isEmpty { Self.busy[ObjectIdentifier(self)] = nil }
         change {
             $0.update(id) { if $0.isRunning { $0.state = problem.map(Download.State.failed) ?? .done } }
         }
+        noteBusy()
         guard let entry = list[id] else { return }
         promised.remove(entry.name.lowercased())
         // Half a file helps nobody, and looks like a whole one.
         if entry.state != .done, let file = entry.file { Task { await Self.remove(file) } }
-        last = entry
+        tellEnd(entry)
         if entry.state == .done, let file = entry.file {
             // The Downloads folder in the Dock jumps.
             DistributedNotificationCenter.default().post(name: .init("com.apple.DownloadFileFinished"), object: file.path)
         }
+    }
+
+    func download(_ download: any PageDownload, didChange news: PageDownloadNews) {
+        guard let id = active[ObjectIdentifier(download)]?.id, let old = list[id] else { return }
+        var entry = old
+        (entry.file, entry.name) = (news.file, news.file.lastPathComponent)
+        (entry.received, entry.total) = (news.received, news.total)
+        (entry.isPaused, entry.canResume, entry.danger) = (news.phase == .paused, false, nil)
+        switch news.phase {
+        case .running, .paused: entry.state = .running
+        case .held(let danger):
+            entry.state = .running
+            entry.danger = Download.Danger(rawValue: danger.rawValue) ?? .unusual
+        case .done: entry.state = .done
+        // After a failure it only means that it cannot go on any more.
+        case .cancelled: if old.isRunning { entry.state = .cancelled }
+        case .failed(let reason, let canResume):
+            entry.state = .failed(reason.isEmpty ? "It could not be downloaded" : reason)
+            entry.canResume = canResume
+        }
+        // The person stopped it, and Chromium does not know yet.
+        if old.state == .cancelled { entry.state = .cancelled }
+        if entry.state == old.state, entry.name == old.name {
+            // Not written each time: after a restart it is not running anyway.
+            if entry != old { list.update(id) { $0 = entry } }
+        } else {
+            change { $0.update(id) { $0 = entry } }
+        }
+        if news.phase == .done || news.phase == .cancelled { active[ObjectIdentifier(download)] = nil }
+        noteBusy()
+        if entry.isRunning, entry.danger != nil, old.danger == nil { asked() }
+        if old.isRunning, !entry.isRunning { tellEnd(entry) }
+    }
+
+    private func tellEnd(_ entry: Download) {
+        last = entry
         ended()
     }
+
+    private func noteBusy() { Self.busy[ObjectIdentifier(self)] = list.running.isEmpty ? nil : self }
 
     /// A file that was made here and not on the web.
     /// - Returns: Nil when it could not be written.
@@ -153,8 +203,17 @@ final class DownloadCenter: PageDownloadDelegate {
 
     func cancel(_ id: UUID) {
         change { $0.update(id) { if $0.isRunning { $0.state = .cancelled } } }
-        active.values.first { $0.id == id }?.download.cancel()
+        noteBusy()
+        engineDownload(id)?.cancel()
     }
+
+    func canPause(_ id: UUID) -> Bool { engineDownload(id)?.isKeptByEngine == true }
+    func pause(_ id: UUID) { engineDownload(id)?.pause() }
+    func resume(_ id: UUID) { engineDownload(id)?.resume() }
+    /// Only for the button that the person presses.
+    func keep(_ id: UUID) { engineDownload(id)?.keep() }
+
+    private func engineDownload(_ id: UUID) -> (any PageDownload)? { active.values.first { $0.id == id }?.download }
 
     func open(_ download: Download) {
         guard download.state == .done, let file = download.file else { return }
@@ -165,6 +224,25 @@ final class DownloadCenter: PageDownloadDelegate {
         if let file = download.file { NSWorkspace.shared.activateFileViewerSelecting([file]) }
     }
 
-    func remove(_ ids: Set<UUID>) { change { $0.remove(ids) } }
-    func clear(since start: Date? = nil) { change { $0.removeFinished(since: start) } }
+    func remove(_ ids: Set<UUID>) {
+        let gone = list.all.filter { ids.contains($0.id) && !$0.isRunning }
+        letGo(of: gone)
+        change { $0.remove(ids) }
+        didForget(.pages(gone.compactMap(\.source)))
+    }
+
+    func clear(since start: Date? = nil) {
+        letGo(of: list.all.filter { !$0.isRunning && $0.started >= start ?? .distantPast })
+        change { $0.removeFinished(since: start) }
+        didForget(.since(start))
+    }
+
+    /// One that could have gone on has left half a file behind.
+    private func letGo(of gone: [Download]) {
+        for entry in gone {
+            guard let (key, value) = active.first(where: { $0.value.id == entry.id }) else { continue }
+            active[key] = nil
+            value.download.cancel()
+        }
+    }
 }

@@ -31,6 +31,7 @@ class WebContents;
 
 namespace selancar {
 
+class Downloads;
 class ExtensionButtons;
 class ExtensionCenter;
 class Page;
@@ -73,6 +74,8 @@ class Engine : public TabStripModelObserver {
   // Null while it is loaded, and after it closed.
   Profile* ProfileOf(SelancarProfileID id);
 
+  // Null before the start and after the end.
+  Downloads* downloads() { return downloads_.get(); }
   TaskClock& task_clock() { return task_clock_; }
 
   // Something the interface shows has changed. All changes until the next frame are sent together.
@@ -155,6 +158,7 @@ class Engine : public TabStripModelObserver {
   bool interface_acts_ = false;
   std::map<SelancarPageID, std::unique_ptr<Page>> pages_;
 
+  std::unique_ptr<Downloads> downloads_;
   bool is_update_planned_ = false;
   std::set<SelancarWindowID> changed_extensions_;
   base::TimeTicks last_update_;

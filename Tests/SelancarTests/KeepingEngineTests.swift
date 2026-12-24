@@ -10,6 +10,7 @@ private final class KeepingEngine: BrowserEngine {
     var pages: [ZoomedPage] = []
     var zooms: [String: Double] = [:]
     var awake: [[String]] = []
+    var places: [Bool] = []
     var deleted: [DeletedVisits] = []
     var keepsZoom: Bool { true }
 
@@ -22,6 +23,7 @@ private final class KeepingEngine: BrowserEngine {
     func clearData(ofSite site: String) async {}
     func setZoom(_ zoom: Double, ofHost host: String) { zooms[host] = zoom }
     func setAwakeSites(_ sites: [String]) { awake.append(sites) }
+    func setDownloads(folder: URL, asksWhere: Bool) { places.append(asksWhere) }
     func deleteVisits(_ visits: DeletedVisits) { deleted.append(visits) }
 }
 
@@ -72,6 +74,13 @@ extension AppTests {
             shell.space.sites.change { _ = $0.keepAwake("music.example") }
             shell.space.sites.change { _ = $0.changeZoom(of: URL(string: "https://a.example"), 1) }
             #expect(engine.awake == [[], ["music.example"]])
+        }
+
+        @Test func `the engine hears where files go, at the start and after a change`() {
+            let asks = DownloadCenter.asksWhere
+            DownloadCenter.asksWhere = !asks
+            DownloadCenter.asksWhere = asks
+            #expect(engine.places == [asks, !asks, asks])
         }
 
         @Test func `what is taken out of the history is taken out of the engine too`() async throws {
