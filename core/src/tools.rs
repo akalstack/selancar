@@ -43,7 +43,7 @@ pub struct Tool {
 
 /// Tools that are only described when an AI asks for them, so that a chat does not carry all of them along.
 pub const GROUPS: [(&str, &str); 5] = [
-    ("browser", "group, close, pin, move and split tabs, bookmarks, Selancar's settings, remove things, extensions"),
+    ("browser", "group, close, pin, move and split tabs, bookmarks, Selancar's settings, a theme for how the browser looks, remove things, extensions"),
     ("make", "reminders, routines, skills, set up a connector"),
     ("results", "tables with sources, save a file, read a download, tell the person when it is done"),
     ("memory", "remember things about the person, past chats, the person's notes"),
@@ -52,7 +52,7 @@ pub const GROUPS: [(&str, &str); 5] = [
 
 fn group_of(tool: &str) -> Option<&'static str> {
     Some(match tool {
-        "organize_tabs" | "save_bookmark" | "change_setting" | "remove" | "install_extension" => "browser",
+        "organize_tabs" | "save_bookmark" | "change_setting" | "make_theme" | "remove" | "install_extension" => "browser",
         "make_routine" | "remind" | "save_skill" | "change_skill" | "set_up_connector" => "make",
         "collect" | "save_result" | "read_download" | "tell_when_done" => "results",
         "remember" | "find_chats" | "find_notes" | "read_note" | "save_note" => "memory",
@@ -232,6 +232,19 @@ fn all_tools(set: ToolSet) -> Vec<Tool> {
             "change_setting",
             "Changes a setting of Selancar. Find its key first.",
             object(json!({"setting": text("The setting's key."), "value": text("The new value.")}), &["setting", "value"]),
+        ),
+        (
+            (false, true, false),
+            "make_theme",
+            "Changes how the whole browser looks, at once. Leave out what should stay. For a whole new theme give all of it, with a picture for new_tab and sidebar.",
+            object(
+                json!({"name": text("A short name."), "color": text("Its main color as #rrggbb. Selancar makes the others and keeps everything readable, light and dark."),
+                "font": text("System, Rounded, Serif, Typewriter, Space Grotesk, Quicksand, Pixelify Sans, or another font of this Mac."),
+                "icons": {"type": "string", "enum": ["standard", "thin", "bold", "filled", "pixel"]},
+                "corners": {"type": "string", "enum": ["square", "small", "standard", "round"]},
+                "pictures": {"type": "object", "description": "What each picture shows, in one sentence without names of films, games or persons. Another AI may make it. An empty text takes one away.", "properties": {"new_tab": text("Wide."), "sidebar": text("Tall."), "chat": text("Behind an empty chat. Tall."), "bar": text("Wide."), "figure": text("One small thing on a clear ground.")}, "additionalProperties": false}}),
+                &[],
+            ),
         ),
         (
             (false, true, false),
@@ -770,6 +783,25 @@ pub fn parse(name: &str, args: &Value, numbers: &Numbers) -> Result<Request, Str
             }
         }
         "save_bookmark" => BrowserAction::SaveBookmark { url: string(args, "url")?, title: string(args, "title")? },
+        "make_theme" => {
+            let optional = |key: &str| string(args, key).ok().map(|v| clip(&visible(&v), 80)).filter(|v| !v.is_empty());
+            let pictures = args.get("pictures").and_then(Value::as_object).into_iter().flatten();
+            let wish = ThemeWish {
+                name: optional("name"),
+                color: optional("color"),
+                font: optional("font"),
+                icons: optional("icons"),
+                corners: optional("corners"),
+                pictures: pictures
+                    .filter_map(|(place, shows)| Some(WishedPicture { place: clip(place, 20), shows: clip(&visible(shows.as_str()?), 600) }))
+                    .take(5)
+                    .collect(),
+            };
+            if wish == ThemeWish::default() {
+                return Err("Say at least one thing that should change.".into());
+            }
+            BrowserAction::MakeTheme { wish }
+        }
         "change_setting" => BrowserAction::ChangeSetting { key: string(args, "setting")?, value: string(args, "value")? },
         "remove" => {
             let kind = match string(args, "what")?.as_str() {
@@ -1031,5 +1063,19 @@ mod tests {
         for name in names(ToolSet::ALL) {
             assert!(!["permission", "mode", "approve", "shell", "bash", "file_read", "password"].iter().any(|w| name.contains(w)));
         }
+    }
+
+    #[test]
+    fn a_theme_is_only_words_of_a_sensible_length() {
+        let read = |args: Value| parse("make_theme", &args, &Numbers::default());
+        assert!(read(json!({})).is_err() && read(json!({"pictures": {}})).is_err());
+        let Ok(Request::Do { action: BrowserAction::MakeTheme { wish }, .. }) =
+            read(json!({"color": "#ff00aa", "corners": 3, "pictures": {"sidebar": "A sea\n".repeat(400), "new_tab": 5, "figure": ""}}))
+        else {
+            panic!()
+        };
+        assert_eq!((wish.color.as_deref(), wish.corners.as_deref(), wish.font), (Some("#ff00aa"), Some("3"), None));
+        assert_eq!(wish.pictures.len(), 2, "a number is no description");
+        assert!(wish.pictures.iter().all(|p| p.shows.chars().count() <= 600 && !p.shows.contains('\n')));
     }
 }

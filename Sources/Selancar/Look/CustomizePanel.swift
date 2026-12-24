@@ -132,6 +132,7 @@ private struct CustomizeView: View {
             .padding(.leading, 18).padding(.trailing, 8).frame(height: 50)
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
+                    CustomizePart("Make your own") { ThemeMakerView(shell: shell) }
                     CustomizePart("Theme") {
                         ThemeGrid(look: look, width: 126, height: 70)
                         OwnColorRow(look: look)
@@ -158,7 +159,9 @@ private struct CustomizeView: View {
                 }
                 Spacer()
                 Button("Keep…") {
-                    if let name = shell.askThemeName("Keep this as a theme", "My theme", button: "Keep") { look.keep(as: name) }
+                    if let name = shell.askThemeName("Keep this as a theme", shell.space.maker.name ?? "My theme", button: "Keep") {
+                        look.keep(as: name)
+                    }
                 }
                 .disabled(look.isKept).help("Saves it under Themes in this profile")
             }

@@ -163,6 +163,9 @@ What was built, decided and measured is in [the findings](stage-4h-findings.md).
 
 ## Stage 4AC
 - [ ] **Look at the six whole themes**, light and dark: Gallery > Themes. We drew their pictures ourselves with lines and shapes. Say which ones to change or drop
+- [ ] **Make the first real picture with Codex, and one with Antigravity:** Customize > Make your own, for example "a rainy harbor at night". Both were tried only with made-up sign-ins, so no plan was used. Look whether the picture comes, and whether Antigravity finds its sign-in: it runs shut off from your folders, and only its own files and the Keychain are open to it
+- [ ] **Wikimedia Commons** asks every program for its name and a contact. Selancar says its name and its website, nothing about the person. Say if you want an address there. Its search was too busy on 2026-12-24, so the reader follows their documentation and has not been seen with a real answer
+- [ ] **Pictures from Grok Build** are not offered. The kit names a picture tool, but nothing without a sign-in shows that it gets only the description
 
 ## Stage 4X
 Checked on the web on 2026-12-23, without legal advice.

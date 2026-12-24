@@ -55,8 +55,31 @@ extension BrowserHands {
         case .showTab(let tab): return try showTab(tab)
         case .closeTabs, .groupTabs, .pinTabs, .moveTabs, .splitTabs: return try arrange(action)
         case .changeSetting(let key, _): return try changeSetting(key, expected, in: shell)
+        case .makeTheme(let wish): return try makeTheme(ThemeWish(wish), for: chat, in: shell)
         default: throw BrowserError.NotPossible(reason: "Selancar cannot do this yet.")
         }
+    }
+
+    /// At once, as every setting an AI may change, with one Undo for all of it.
+    private func makeTheme(_ wish: ThemeWish, for chat: String, in shell: ShellModel) throws -> Outcome {
+        let look = shell.space.look, maker = shell.space.maker
+        guard !look.isFixed else {
+            throw BrowserError.NotPossible(reason: "A private window has one fixed look. Themes work in a normal window.")
+        }
+        guard !wish.isEmpty else {
+            throw BrowserError.NotPossible(reason: "Nothing in it could be used. A color is written like #3366aa.")
+        }
+        let before = look.look
+        // Shapes are drawn by the AI of the chat, so nobody else sees the words without having been chosen.
+        let speaker = host.chats?.chat(ofTask: chat).flatMap { host.chats?.models[$0]?.ai }
+        let pictures = maker.take(wish, by: speaker, with: shell.center)
+        if !maker.parts.isEmpty, shell.allowsSwitch { shell.customize(from: .pointer) }
+        return Outcome(
+            undo: keepUndo { [weak look] in
+                guard let look else { return false }
+                look.goBack(to: before)
+                return true
+            }, note: "Now: \(look.look.inWords)\(pictures) The person can change it in Customize and keep it there.")
     }
 
     // MARK: Finding

@@ -1,3 +1,4 @@
+import Foundation
 import SelancarAI
 import SelancarCore
 
@@ -42,13 +43,16 @@ extension AICenter {
         return wanted ?? defaultChoice
     }
 
-    func answerOnce(_ question: String) async throws -> String {
+    func answerOnce(_ question: String) async throws -> String { try await answerOnce(question, by: nil, within: .seconds(60)) }
+
+    /// - Parameter chosen: Nil takes the one for quick jobs.
+    func answerOnce(_ question: String, by chosen: AiChoice?, within time: Duration) async throws -> String {
         let engine = try await open()
-        if choice(for: .quickJobs).flatMap(source)?.isReady != true { await look() }
-        guard var ai = choice(for: .quickJobs) else { throw CancellationError() }
-        if let problem = problem(with: .quickJobs) { throw ModelMissing(text: problem) }
+        if (chosen ?? choice(for: .quickJobs)).flatMap(source)?.isReady != true { await look() }
+        guard var ai = chosen ?? choice(for: .quickJobs) else { throw CancellationError() }
+        if chosen == nil, let problem = problem(with: .quickJobs) { throw ModelMissing(text: problem) }
         // Sorting is easy, so it does not have to think for long, unless the person says so.
-        let isChosen = settings?.isOwn(.quickJobs) == true && ai.effort != nil
+        let isChosen = chosen != nil || settings?.isOwn(.quickJobs) == true && ai.effort != nil
         if !isChosen, let efforts = model(of: ai)?.efforts, efforts.contains("low") { ai.effort = "low" }
         try Task.checkCancellation()
         let id = try await engine.newChat(ai: ai, mode: .readOnly)
@@ -57,7 +61,7 @@ extension AICenter {
         host.chats?.core?.leaveOut(id)
         rememberPassing()
         let limit = Task {
-            try await Task.sleep(for: .seconds(60))
+            try await Task.sleep(for: time)
             engine.stop(chat: id)
         }
         defer {
@@ -74,6 +78,18 @@ extension AICenter {
             return try await chat.answer()
         } onCancel: {
             engine.stop(chat: id)
+        }
+    }
+
+    /// One picture from another AI, which gets the description and nothing else.
+    func makePicture(_ ai: AiChoice, _ shows: String, _ shape: PictureShape) async throws -> Data {
+        _ = try await open()
+        guard let core = shared.core else { throw CancellationError() }
+        let run = UUID().uuidString
+        return try await withTaskCancellationHandler {
+            try await core.makePicture(run: run, ai: ai, description: shows, shape: shape)
+        } onCancel: {
+            core.stopPicture(run: run)
         }
     }
 

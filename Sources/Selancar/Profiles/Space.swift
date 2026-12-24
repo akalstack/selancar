@@ -14,6 +14,7 @@ final class Space {
     @ObservationIgnored let engine: any BrowserEngine
     let library: Library
     let look: ProfileLook
+    let maker: ThemeMaker
     let sites: SiteSettings
     let downloads: DownloadCenter
     let icons: IconShelf
@@ -37,6 +38,7 @@ final class Space {
         self.engine = engine
         library = Library(folder: folder, bookmarks: bookmarks)
         look = ProfileLook(file: folder?.appending(path: "look.json"), isPrivate: isPrivate)
+        maker = ThemeMaker(look)
         sites = SiteSettings(file: folder?.appending(path: "sites.json"))
         self.downloads = downloads ?? DownloadCenter(file: folder?.appending(path: "downloads.json"))
         icons = IconShelf(folder: folder?.appending(path: "Icons", directoryHint: .isDirectory))

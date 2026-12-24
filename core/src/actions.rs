@@ -3,6 +3,27 @@
 use crate::say::say;
 use serde::{Deserialize, Serialize};
 
+/// How somebody wants the browser to look. What is nil stays as it is. The app reads each value like one from a stranger.
+#[derive(Debug, Clone, PartialEq, Default, uniffi::Record)]
+pub struct ThemeWish {
+    pub name: Option<String>,
+    /// "#rrggbb". The app makes all others from it and corrects what would be hard to read.
+    pub color: Option<String>,
+    pub font: Option<String>,
+    pub icons: Option<String>,
+    pub corners: Option<String>,
+    pub pictures: Vec<WishedPicture>,
+}
+
+/// A picture in words.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct WishedPicture {
+    /// new_tab, sidebar, chat, bar or figure.
+    pub place: String,
+    /// Empty takes the picture away.
+    pub shows: String,
+}
+
 /// One thing to do in the browser, already checked for its form but not yet for its permission.
 /// Tabs and elements carry the app's own ids, never something an AI made up.
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
@@ -109,6 +130,10 @@ pub enum BrowserAction {
     SaveBookmark {
         url: String,
         title: String,
+    },
+    /// Changes how the whole browser looks, at once and with Undo.
+    MakeTheme {
+        wish: ThemeWish,
     },
     ChangeSetting {
         key: String,

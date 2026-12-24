@@ -616,6 +616,7 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
             }
             Some(_) => needs.push(Need::AfterPage),
         },
+        A::MakeTheme { .. } => needs.push(Need::AfterPage),
         // They can read passwords and every page, so an AI that was tricked must not even ask.
         A::InstallExtension { .. } | A::Remove { kind: RemoveKind::Extensions, .. } => {
             needs.push(Need::Never("Only the person can add, change or remove extensions. You can show them the page with the show tool.".into()));

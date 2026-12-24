@@ -16,6 +16,7 @@ struct AISettingsView: View {
         }
         if shell.ai.isOn(.chat) { WritingSettings(look: shell.look) }
         if let center = shell.center {
+            if shell.ai.isOn(.chat) { ThemePicturesSetting(center: center) }
             WhoAnswers(center: center)
             if shell.hasRoutines { RoutineSettings(shell: shell, routines: center.routines) }
             MemorySettings(shell: shell, memory: center.memory)

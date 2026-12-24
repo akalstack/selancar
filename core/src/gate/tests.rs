@@ -97,6 +97,7 @@ fn read_only_reads_shared_tabs_and_nothing_else() {
         A::FindHistory { query: "x".into() },
         A::CloseTabs { tabs: vec!["t".into()] },
         A::ChangeSetting { key: "appearance.theme".into(), value: "dark".into() },
+        A::MakeTheme { wish: ThemeWish::default() },
         A::Remove { kind: RemoveKind::History, ids: vec!["1".into()] },
     ];
     for action in everything_else {
@@ -429,6 +430,9 @@ fn settings_change_freely_until_a_page_was_read() {
     let v = verdict(&g, &change, &setting("appearance.theme", false));
     assert_eq!(choices(v), [Choice::AllowOnce, Choice::DontAllow]);
     assert!(asks(&verdict(&g, &A::SaveBookmark { url: "https://a.com".into(), title: "a".into() }, &Facts::default())));
+    let theme = A::MakeTheme { wish: ThemeWish::default() };
+    assert!(asks(&verdict(&g, &theme, &Facts::default())), "its words may be from the page and go to another AI");
+    assert_eq!(verdict(&gate(Mode::Auto), &theme, &Facts::default()), Verdict::Allow);
 }
 
 #[test]

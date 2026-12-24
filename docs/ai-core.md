@@ -274,6 +274,15 @@ So they reach nothing. `antigravity_proof.rs` looks at that again for each versi
 
 Models that run another AI app inside OpenCode (Claude Agent) are left out, since their tools were not checked.
 
+### Pictures for a theme
+
+`Core.make_picture` is a run of its own, never part of a chat. The other AI gets the description and our rules for pictures, and nothing about the person. `core/src/pictures.rs` checks what comes back: only PNG, JPEG or WebP, with a limit for size. The app then makes the picture anew from its pixels.
+
+- **Codex:** an empty chat with every known feature off except its picture tool, a made-up folder, and no servers of the person. A request with a made-up sign-in proves for each version that it offers that one tool and nothing else. A second look, before each picture, does the same with the person's own settings
+- **Antigravity:** its own small agent with `generate_image` alone. That tool reads any picture of the Mac by its path without asking, so the program runs in a sandbox of macOS that keeps the person's folders away
+- **Added models** with an address of the OpenAI kind: `/images/generations`. A link in the answer is never followed
+- `make_theme` is the tool in a chat. It carries only words, runs like a setting and has Undo. The app believes nothing in it: `ThemeWish` leaves out what is no color, font or place
+
 ## What the providers' terms say
 
 Read on 2026-12-23. This is not legal advice, and the owner has to confirm it before a release. It is listed in [DEFERRED.md](DEFERRED.md).

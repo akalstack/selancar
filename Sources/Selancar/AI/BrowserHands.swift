@@ -421,7 +421,8 @@ final class BrowserHands {
             return Facts(tab: nil, targetSignedIn: false, ownFile: isOwn(file, of: chat))
         case .remove(let kind, let ids): return Facts(targetSignedIn: false, changes: removals(kind, ids))
         case .findTabs, .findHistory, .findBookmarks, .findDownloads, .findSettings, .show, .showTab, .closeTabs, .groupTabs,
-            .pinTabs, .moveTabs, .splitTabs, .saveBookmark, .installExtension, .saveFile, .tellWhenDone:
+            .pinTabs, .moveTabs, .splitTabs, .saveBookmark, .installExtension, .saveFile, .tellWhenDone,
+            .makeTheme:
             return Facts(targetSignedIn: false)
         }
         facts.targetUrl = target?.absoluteString

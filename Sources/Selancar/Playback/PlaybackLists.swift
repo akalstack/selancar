@@ -106,7 +106,7 @@ final class PlaybackLists {
 }
 
 /// Whoever answers cannot send us somewhere else.
-private final class SameHost: NSObject, URLSessionTaskDelegate {
+final class SameHost: NSObject, URLSessionTaskDelegate {
     // With a closure: the compiler of Xcode 27 crashes on the async one here.
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,

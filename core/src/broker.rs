@@ -953,6 +953,7 @@ fn new_step(action: &BrowserAction, facts: &Facts) -> Step {
         A::SaveBookmark { title, .. } => {
             (StepKind::Organize, step!("Bookmarking {page}", "Bookmarked {page}", "Could not bookmark {page}", page = name(title, 60)))
         }
+        A::MakeTheme { .. } => (StepKind::Setting, step!("Changing the theme", "Changed the theme", "Could not change the theme")),
         A::ChangeSetting { key, .. } => {
             let setting = facts.setting.as_ref().map(|s| &s.title).unwrap_or(key);
             (StepKind::Setting, step!("Changing {setting}", "Changed {setting}", "Could not change {setting}", setting))

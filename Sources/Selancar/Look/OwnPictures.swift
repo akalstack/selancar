@@ -82,6 +82,14 @@ nonisolated struct OwnPictures: Sendable {
         return Added(picture: placed, colors: reading.colors)
     }
 
+    /// A drawing by an AI, after the narrow reader let it in.
+    @concurrent func add(_ drawing: ThemeDrawing, for spot: ThemeWish.Spot) async throws(Problem) -> PlacedPicture {
+        let size = ThemeWish.size(of: spot), isFigure = spot == .figure
+        guard let picture = drawing.picture(width: size.width * 2, height: size.height * 2, fills: !isFigure, isClear: isFigure)
+        else { throw .notAPicture }
+        return try add(picture, isFigure: isFigure).picture
+    }
+
     private func write(_ picture: CGImage, to file: URL, isFigure: Bool) throws(Problem) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         guard let copy = Self.flat(picture, isFigure: isFigure),

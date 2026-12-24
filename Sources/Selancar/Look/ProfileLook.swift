@@ -36,7 +36,10 @@ final class ProfileLook {
     /// What a theme could take from it.
     private(set) var pictureColors: [Shade] = []
     @ObservationIgnored private var reading: Task<Void, Never>?
-    @ObservationIgnored private let pictures: OwnPictures?
+    @ObservationIgnored let pictures: OwnPictures?
+    /// Who made the free pictures, by the name of the file.
+    @ObservationIgnored private var makers: [String: BrowserTheme.Credit] = [:]
+    @ObservationIgnored private let makersFile: SavedFile<[String: BrowserTheme.Credit]>
     /// Something of the new tab has changed, for what is drawn outside SwiftUI.
     @ObservationIgnored let changed = Signal()
 
@@ -51,6 +54,8 @@ final class ProfileLook {
         file = SavedFile(url)
         let themes = url.map { $0.deletingLastPathComponent().appending(path: "Themes.json") }
         savedFile = SavedFile(themes)
+        let credits = url.map { $0.deletingLastPathComponent().appending(path: "Picture credits.json") }
+        makersFile = SavedFile(credits)
         pictures = url.map {
             OwnPictures(folder: $0.deletingLastPathComponent().appending(path: "Pictures", directoryHint: .isDirectory))
         }
@@ -66,6 +71,9 @@ final class ProfileLook {
             // One that cannot be read stays in the file as long as nothing is saved, and the others are there.
             saved = (try? JSONDecoder().decode([Lenient<BrowserTheme>].self, from: data))?.compactMap(\.value) ?? []
         }
+        if let credits, let data = try? Data(contentsOf: credits) {
+            makers = (try? JSONDecoder().decode([String: Lenient<BrowserTheme.Credit>].self, from: data))?.compactMapValues(\.value) ?? [:]
+        }
         let kept = saved.reduce(look.files) { $0.union($1.look.files) }
         Task.detached(priority: .background) { [pictures] in pictures?.removeAll(but: kept) }
     }
@@ -74,30 +82,38 @@ final class ProfileLook {
     var canUndo: Bool { !earlier.isEmpty }
 
     /// - Parameter kind: Set for a control that changes many times in one movement.
-    func change(_ kind: String? = nil, _ body: (inout Look) -> Void) {
+    func change(_ kind: String? = nil, within time: Duration = .seconds(2), _ body: (inout Look) -> Void) {
         guard !isFixed else { return }
         var new = look
         body(&new)
         guard new != look else { return }
         let now = ContinuousClock.now
-        if kind == nil || last?.kind != kind || last.map({ now - $0.at > .seconds(2) }) ?? true {
+        if kind == nil || last?.kind != kind || last.map({ now - $0.at > time }) ?? true {
             earlier = earlier.suffix(49) + [look]
         }
         last = kind.map { ($0, now) }
         set(new, fades: kind == nil)
     }
 
+    /// The person went back, so what is still being made is not wanted any more.
+    @ObservationIgnored var didGoBack: () -> Void = {}
+
     func undo() {
         guard let before = earlier.popLast() else { return }
+        didGoBack()
         last = nil
         set(before, fades: true)
     }
 
     /// Back to what it was at some moment, in one step that Undo takes back.
-    func goBack(to look: Look) { change { $0 = look } }
+    func goBack(to look: Look) {
+        didGoBack()
+        change { $0 = look }
+    }
 
     /// Back to the look Selancar comes with. Sites chosen by hand and the picture are kept, only not in view.
     func goBackToOriginal() {
+        didGoBack()
         change { $0 = original }
     }
     var isOriginal: Bool { look == original }
@@ -122,6 +138,7 @@ final class ProfileLook {
     /// Changes the whole browser at once. Undo brings back what was there.
     func wear(_ theme: BrowserTheme) async throws(OwnPictures.Problem) {
         guard !isFixed else { return }
+        didGoBack()
         let theme = try await ready(theme)
         change { $0 = $0.wearing(theme) }
     }
@@ -145,9 +162,17 @@ final class ProfileLook {
     @discardableResult
     func keep(as name: String, maker: String = "", credits: [BrowserTheme.Credit] = []) -> BrowserTheme? {
         guard !isFixed else { return nil }
-        let theme = BrowserTheme(name: name, maker: maker, look: look, credits: credits)
+        let theme = BrowserTheme(name: name, maker: maker, look: look, credits: credits + self.credits)
         setSaved([theme] + saved)
         return theme
+    }
+
+    /// Of the pictures in view that somebody else made. Their licenses ask that the makers are named.
+    var credits: [BrowserTheme.Credit] { look.files.sorted().compactMap { makers[$0] } }
+
+    private func keep(_ credit: BrowserTheme.Credit, for file: String) {
+        makers[file] = credit
+        makersFile.save(makers)
     }
 
     func rename(_ id: BrowserTheme.ID, _ name: String) { setSaved(saved.map { $0.id == id ? $0.renamed(name) : $0 }) }
@@ -193,6 +218,7 @@ final class ProfileLook {
     func flush() async {
         await file.flush()
         await savedFile.flush()
+        await makersFile.flush()
     }
 
     private func set(_ look: Look, fades: Bool) {
@@ -253,6 +279,18 @@ final class ProfileLook {
             var picture = $0.picture(at: place) ?? ThemePicture(added)
             if isForDark { picture.dark = added } else { picture = ThemePicture(added, strength: picture.strength) }
             $0.setPicture(picture, at: place)
+        }
+    }
+
+    /// One that was made for a theme. All of a wish is one step for Undo while nothing else happens in between.
+    func use(_ file: PlacedPicture, at spot: ThemeWish.Spot, credit: BrowserTheme.Credit?, step: String) {
+        guard !isFixed else { return }
+        if let credit { keep(credit, for: file.file) }
+        change(step, within: .seconds(600)) {
+            switch spot {
+            case .place(let place): $0.setPicture(ThemePicture(file, strength: $0.picture(at: place)?.strength ?? 1), at: place)
+            case .figure: $0.figure = ThemeFigure(file: file.file, size: $0.figure?.size ?? 1)
+            }
         }
     }
 
