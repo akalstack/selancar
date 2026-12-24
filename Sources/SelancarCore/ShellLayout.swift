@@ -39,9 +39,9 @@ public struct ShellLayout: Equatable, Sendable {
     /// The one input with a single line in it: the text, and a row with its buttons. The same in the center, below a chat
     /// and in the panel.
     public static let inputHeight: CGFloat = 96
-    /// The logo of a new tab, and how close it is above the input.
-    public static let startLogo: CGFloat = 64
-    public static let startGap: CGFloat = 24
+    /// The logo of a new tab, and the space between it and the input.
+    public static let startLogo: CGFloat = 84
+    public static let startGap: CGFloat = 34
     /// Where the middle of the two is in the page.
     static let startMiddle: CGFloat = 0.4
     /// Without AI there is only one button, beside the text.
