@@ -479,7 +479,7 @@ enum Rehearsal {
             for row in shell.picker.models { print(row.id, row.source?.models.count ?? 0, row.kind) }
         case "print":
             print(
-                "view \(shell.view), tabs \(shell.store.tabs.tabs.count), panel \(shell.isAssistantOpen), focus",
+                "view \(shell.view), tabs \(shell.store.tabs.tabs.count), panel \(shell.isAssistantOpen), list \(shell.isListOpen), focus",
                 window.firstResponder.map { String(describing: type(of: $0)) } ?? "none", "text", shell.tab?.input.text ?? "",
                 "question", shell.question?.text ?? "none", "notice",
                 shell.notice?.text ?? "none", "seen", window.occlusionState.contains(.visible))

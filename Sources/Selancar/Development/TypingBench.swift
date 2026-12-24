@@ -273,7 +273,7 @@ final class TypingBench {
         await scene("tasks", "tide board") {
             shell.toggleList(from: .keyboard)
             await pause(0.4)
-            shell.stage?.focusTasks()
+            shell.searchTasks()
         }
         shell.taskSearch.query = ""
         shell.toggleList(from: .keyboard)

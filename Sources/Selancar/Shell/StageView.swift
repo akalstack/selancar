@@ -219,6 +219,7 @@ final class StageView: NSView, ShellStage {
         let before = shell.sign.width
         withObservationTracking {
             _ = shell.sign.width
+            _ = shell.isListOpen
             _ = shell.pictured
             _ = shell.inputHeight
             _ = ChatStatus.height(shell.shownChat)
@@ -231,6 +232,9 @@ final class StageView: NSView, ShellStage {
         guard !isAway else { return observeTasks() }
         if shell.sign.width != width, !shell.hasPanel {
             arrange(motion.layerSpring(.makeRoom))
+        } else if shell.isListOpen != layout.isListOpen {
+            // The page got a chat or lost it.
+            arrange(motion.layerSpring(.slide))
         } else {
             chat?.arrangeStatus(layout, with: nil)
             arrangePicture(from: layout, with: motion.layerSpring(.entry))
@@ -685,6 +689,11 @@ final class StageView: NSView, ShellStage {
         guard !isAway else { return }
         list?.isHidden = false
         list?.focus()
+    }
+
+    var isPanelFocused: Bool {
+        guard let view = window?.firstResponder as? NSView else { return false }
+        return view.isDescendant(of: input) || list.map(view.isDescendant(of:)) == true
     }
 
     func showPicker() {

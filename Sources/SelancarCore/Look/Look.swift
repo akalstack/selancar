@@ -96,7 +96,7 @@ public struct NewTabLook: Equatable, Sendable {
     public var background = Background.glow
     /// It stays also while another background is chosen.
     public var picture: ThemePicture?
-    public var showsLogo = true, showsSites = true, showsSuggestions = true
+    public var showsLogo = true, showsSites = true
     public var sites = Sites.pinned
     /// Chosen by hand.
     public private(set) var chosen: [Site] = []
@@ -257,7 +257,7 @@ public struct Lenient<Value: Decodable>: Decodable {
 }
 
 extension NewTabLook: Codable {
-    private enum Key: String, CodingKey { case background, picture, logo, sitesShown, suggestions, sites, chosen }
+    private enum Key: String, CodingKey { case background, picture, logo, sitesShown, sites, chosen }
 
     public init(from decoder: any Decoder) throws {
         let file = try decoder.container(keyedBy: Key.self)
@@ -269,7 +269,7 @@ extension NewTabLook: Codable {
         case nil: break
         }
         func isOn(_ key: Key) -> Bool { (try? file.decode(Bool.self, forKey: key)) ?? true }
-        (showsLogo, showsSites, showsSuggestions) = (isOn(.logo), isOn(.sitesShown), isOn(.suggestions))
+        (showsLogo, showsSites) = (isOn(.logo), isOn(.sitesShown))
         sites = (try? file.decode(Sites.self, forKey: .sites)) ?? .pinned
         for site in (try? file.decode([Site].self, forKey: .chosen)) ?? [] { add(site) }
     }
@@ -287,7 +287,6 @@ extension NewTabLook: Codable {
         try file.encodeIfPresent(picture, forKey: .picture)
         try file.encode(showsLogo, forKey: .logo)
         try file.encode(showsSites, forKey: .sitesShown)
-        try file.encode(showsSuggestions, forKey: .suggestions)
         try file.encode(sites, forKey: .sites)
         try file.encode(chosen, forKey: .chosen)
     }

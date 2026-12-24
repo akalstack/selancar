@@ -2,8 +2,10 @@
 
 ## Unreleased
 
+- **Ask begins with all your chats:** on a page without a chat, the AI button opens the list, with the input below it. What you send starts a new chat about the page. Right above the input stand up to three skills that fit the page. Search is behind a small button or Command-F
+- **A new tab is only the logo, the input and your sites.** The suggestions are gone
 - **Themes:** eight ready ones, each with a light and a dark side, or a whole theme made from any color, with a slider for how much of it is seen. A color that would be hard to read is moved to the nearest one that works. Each profile has its own, and a change is a short fade of the window
-- **Customize the new tab** with the button in its corner: a theme, the quiet glow, a plain or a drawn background, or your own picture, which you can move and enlarge. Logo, sites and suggestions can be hidden, and the sites can be the pinned ones, your own or the ones you visit most. Undo and Back to the Original are always there
+- **Customize the new tab** with the button in its corner: a theme, the quiet glow, a plain or a drawn background, or your own picture, which you can move and enlarge. Logo and sites can be hidden, and the sites can be the pinned ones, your own or the ones you visit most. Undo and Back to the Original are always there
 - **Themes for the whole browser:** Night City, Cherry Blossom, Rainy Day, Arcade, Paper and Deep Sea change colors, pictures, letters, icons and corners at once. They are in the Gallery under Themes, and Undo or Discard brings back what was before
 - **Your own pictures** also behind the tabs, the chat and the bar, one for light and one for dark, and a small figure at the lower end of the sidebar. Where text stands on a picture, only the colors that would make it hard to read are changed. With Reduce Transparency or Increase Contrast only the new tab keeps its picture
 - **Keep a theme**, save it as a file and open the file of somebody else. Such a file has only colors, names and pictures, which are made anew when it is opened. It cannot run or load anything
@@ -211,7 +213,7 @@ Stage 1A: tabs and layout.
 
 Stage 0C: new tab, chat and setup, with a pretend AI.
 
-- A new tab with a greeting, one input for addresses, searches and questions, a quiet light, suggestions and pinned sites
+- A new tab with a greeting, one input for addresses, searches and questions, a quiet light and pinned sites
 - The input shows where Return goes, and Tab changes it
 - Chats that become a side panel when AI opens a page, follow their tabs, and are found again in the Chat menu and the command bar
 - Grouped steps, questions, approvals and answers that fade in. All of it is a demo: no AI is connected

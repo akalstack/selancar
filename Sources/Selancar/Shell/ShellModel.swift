@@ -57,6 +57,8 @@ protocol ShellStage: AnyObject {
     func focusTabs()
     /// The list of tasks takes the keyboard.
     func focusTasks()
+    /// The keyboard is in the panel and not in the page.
+    var isPanelFocused: Bool { get }
     /// Something is held over the window.
     /// - Parameter point: In the coordinates of the window.
     /// - Returns: Whether letting go here would do something.
@@ -600,6 +602,7 @@ final class ShellModel {
             if isShowingTask { showOwnPage(keepsPanel: false, from: .keyboard) }
             if view == .page, let id = store.activeID { chats.release(id) }
             showPagePanel(from: .keyboard)
+            arrangePanel(from: .keyboard)
         case .chat where !tab.place.isFromChat: chats.detach(tab.id)
         case .start, .chat: store.openNewTab(from: .keyboard)
         }
@@ -683,6 +686,7 @@ final class ShellModel {
             stage?.sendCommand(text, from: words)
         }
         input.clear()
+        if view == .page, isListOpen, !isShowingTask { return askNew(question, beside: tab) }
         if view == .page, panel != .page { return askTask(question) }
         if view == .start {
             chats.detach(tab.id)
@@ -1061,7 +1065,14 @@ final class ShellModel {
         case .widenPanel: stepPanel(by: 40)
         case .narrowPanel: stepPanel(by: -40)
         case .toggleFullChat: view == .chat ? showPageOfFullChat(from: origin) : showFullChat(from: origin)
-        case .find: if let ownTab { ownTab.search() } else { openFind() }
+        case .find:
+            if isListOpen, view != .page || stage?.isPanelFocused == true {
+                searchTasks()
+            } else if let ownTab {
+                ownTab.search()
+            } else {
+                openFind()
+            }
         case .findNext: findNext(forward: true)
         case .findPrevious: findNext(forward: false)
         case .zoomIn: zoom(1)

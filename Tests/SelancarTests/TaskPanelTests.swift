@@ -89,7 +89,7 @@ extension AppTests {
             chats.deleteAll()
             #expect(shell.sign == .rest && !running.isEmpty)
             shell.pressAssistantButton()
-            #expect(shell.isAssistantOpen && !shell.isListOpen, "without anything to say it is the chat of the page")
+            #expect(shell.isListOpen, "a page without a chat begins with the list")
             await finish()
         }
 
@@ -118,6 +118,74 @@ extension AppTests {
             #expect(shell.sign == .news && chat.hasNews)
             shell.openTask(chat.id, from: .keyboard)
             #expect(shell.sign == .rest && !chat.hasNews)
+            await finish()
+        }
+
+        // MARK: The list is the start
+
+        @Test func `a question below the list begins a new chat, and leaves the others alone`() async throws {
+            let mine = try await open("page/1"), old = pretend(2)
+            shell.toggleAssistant(from: .keyboard)
+            #expect(shell.isListOpen && shell.panel == .page && window.firstResponder is NSTextView)
+            let input = try #require(shell.input)
+            #expect(input === shell.tab?.input && input.includesPage && !shell.taskSearch.isOpen)
+            try await ai.will(.say("Two things."))
+            input.text = "What is new?"
+            shell.submitInput()
+            let new = try #require(shell.chatID)
+            #expect(!shell.isListOpen && chats.owners[mine] == new && !old.contains(new))
+            await window.rest()
+            #expect(stage.chat?.isHidden == false && stage.list?.isHidden == true)
+            shell.closePanel(from: .keyboard)
+            shell.toggleAssistant(from: .keyboard)
+            #expect(shell.chatID == new && !shell.isListOpen, "a page with a chat opens that")
+            // From the list a second one begins, also then.
+            shell.openList(from: .keyboard)
+            try await ai.will(.say("Three things."))
+            shell.input?.text = "And now?"
+            shell.submitInput()
+            let second = try #require(shell.chatID)
+            #expect(second != new && !old.contains(second) && chats.models[new] != nil)
+            await finish()
+        }
+
+        @Test func `what is typed below the list stays there while a chat is opened`() async throws {
+            _ = try await open("page/1")
+            let id = pretend(1)[0]
+            shell.toggleAssistant(from: .keyboard)
+            shell.input?.text = "Half a que"
+            shell.openChat(id, from: .pointer)
+            #expect(shell.chatID == id && shell.input?.text == "")
+            shell.openList(from: .pointer)
+            #expect(shell.input?.text == "Half a que")
+            await finish()
+        }
+
+        @Test func `New Chat and a deleted chat lead to the list, and Escape closes it`() async throws {
+            let mine = try await open("page/1"), id = pretend(1)[0]
+            chats.attach(mine, to: id)
+            shell.toggleAssistant(from: .keyboard)
+            #expect(!shell.isListOpen && shell.chatID == id)
+            shell.newChat()
+            await window.rest()
+            #expect(shell.isListOpen && stage.list?.isHidden == false && stage.input.isHidden == false)
+            chats.attach(mine, to: id)
+            try await until("its chat") { stage.list?.isHidden == true && stage.chat?.isHidden == false }
+            shell.deleteChat(id)
+            try await until("the list") { stage.list?.isHidden == false }
+            shell.escapeInput()
+            #expect(!shell.hasPanel)
+            await finish()
+        }
+
+        @Test func `the search opens with Command-F and closes with Escape`() async throws {
+            _ = try await open("page/1")
+            pretend(3)
+            shell.toggleAssistant(from: .keyboard)
+            shell.perform(.find, from: .keyboard)
+            #expect(shell.taskSearch.isOpen)
+            shell.endTaskSearch()
+            #expect(!shell.taskSearch.isOpen && shell.isListOpen && window.firstResponder is NSTextView)
             await finish()
         }
 

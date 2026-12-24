@@ -19,7 +19,8 @@ struct TranscriptView: View {
                 }
                 .coordinateSpace(.named("chat"))
             } else {
-                EmptyChat(shell: shell, chats: chats)
+                // The list lies here then.
+                Color.clear
             }
         }
         // Another chat is there at once. The spring of the tab list would fade its words in.
@@ -554,130 +555,5 @@ private struct ShowPageButton: View {
         .hoverLabel("Show page", detail: page.displayTitle)
         .accessibilityLabel("Show page")
         .accessibilityValue(page.displayTitle)
-    }
-}
-
-// MARK: Without a chat
-
-/// The panel before the first question: what can be continued, or what the demo can play.
-private struct EmptyChat: View {
-    let shell: ShellModel
-    let chats: ChatController
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Spacer()
-            ChatSuggestions(shell: shell, chats: chats, limit: 4, demoLimit: 7)
-        }
-        .padding(.horizontal, 10)
-        .padding(.bottom, shell.bottomHeight + 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-    }
-}
-
-/// Earlier chats of this run, and the questions the demo can answer that were not asked yet.
-struct ChatSuggestions: View {
-    let shell: ShellModel
-    let chats: ChatController
-    let limit: Int
-    var demoLimit = 3
-    var showsDemo = true
-
-    var body: some View {
-        let _ = WorkCount.built("ChatSuggestions")
-        let recent = Array(chats.recentChats.filter { $0.id != shell.chat?.id }.prefix(limit))
-        let asked = Set(chats.recentChats.map(\.title))
-        let suggests = shell.ai.isOn(.suggestions)
-        let demo =
-            suggests && chats.core == nil && (showsDemo || recent.isEmpty)
-            ? Array(DemoAssistant.suggestions.filter { !asked.contains($0) }.prefix(demoLimit)) : []
-        VStack(alignment: .leading, spacing: 14) {
-            if !recent.isEmpty {
-                section("Continue", isDemo: false) {
-                    ForEach(recent) { chat in
-                        SuggestionRow(symbol: Destination.Kind.ask.symbol, title: chat.title) {
-                            shell.openChat(chat.id, here: true, from: .pointer)
-                        }
-                    }
-                }
-            }
-            if suggests, chats.core != nil, shell.pageIsForAI, shell.input?.includesPage == true {
-                // Those for this site come first, so one glance is enough. All of them are behind "/".
-                let skills = Array(shell.offeredSkills.prefix(5))
-                if !skills.isEmpty {
-                    section("Skills", isDemo: false) {
-                        ForEach(skills) { skill in
-                            SuggestionRow(
-                                symbol: ServiceMark.symbol(ofSkill: shell.skills?[skill.id]?.galleryID ?? ""),
-                                service: ServiceMark.service(ofSites: skill.sites), title: skill.title
-                            ) {
-                                shell.use(skill, from: .pointer)
-                            }
-                            .help(skill.about)
-                            .contextMenu { HideSuggestions(shell: shell) }
-                        }
-                    }
-                }
-                // With a skill for it, asking the same twice helps nobody.
-                if !skills.contains(where: { $0.title == "Summarize this page" }) {
-                    let general = ["Summarize this page", "What are the key points?", "Explain it in simple words"]
-                    section("This page", isDemo: false) {
-                        ForEach(skills.isEmpty ? general : Array(general.prefix(1)), id: \.self) { question in
-                            SuggestionRow(symbol: "arrow.turn.down.right", title: question) { shell.ask(question) }
-                                .contextMenu { HideSuggestions(shell: shell) }
-                        }
-                    }
-                }
-            }
-            if !demo.isEmpty {
-                section("Try asking", isDemo: true) {
-                    ForEach(demo, id: \.self) { question in
-                        SuggestionRow(symbol: "arrow.turn.down.right", title: question) { shell.ask(question) }
-                            .contextMenu { HideSuggestions(shell: shell) }
-                    }
-                }
-            }
-        }
-    }
-
-    private func section(_ title: String, isDemo: Bool, @ViewBuilder rows: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 8) {
-                Text(title).words(12, .semibold).foregroundStyle(Theme.quiet)
-                    .accessibilityAddTraits(.isHeader)
-                if isDemo { DemoTag() }
-            }
-            .padding(.horizontal, 10).frame(height: 26)
-            rows()
-        }
-    }
-}
-
-struct SuggestionRow: View {
-    let symbol: String
-    /// Its icon takes the place of the symbol.
-    var service: String?
-    let title: String
-    let action: () -> Void
-    @State private var isHovering = false
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                if let service {
-                    ServiceIcon(mark: .service(service), size: 16).frame(width: 18)
-                } else {
-                    Sign(symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet).frame(
-                        width: 18)
-                }
-                Text(title).words(13).foregroundStyle(Theme.ink).lineLimit(1)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 10).frame(height: 34)
-            .background(Rounded(9).fill(isHovering ? Theme.hover : .clear))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressStyle(scale: 0.985))
-        .onHover { isHovering = $0 }
     }
 }

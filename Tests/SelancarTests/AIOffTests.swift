@@ -117,33 +117,28 @@ extension AppTests {
             #expect(shell.chats?.recentChats.first?.isRunning == false, "and does not go on by itself")
         }
 
-        @Test func `hiding suggestions takes them from a new tab and an empty chat, and nothing else`() async throws {
+        @Test func `a new tab has no suggestions, and hiding them takes the row above the input`() async throws {
             shell.ai.set(.all)
-            let ideas = StartSuggestion.first
             shell.store.openNewTab(from: .keyboard)
-            try await until("ideas on the new tab") { Self.words(in: window.contentView!).contains(where: ideas.contains) }
+            await window.rest()
+            #expect(!Self.aiItems(in: window.contentView!).contains(AIMark.prefix + "suggestions"))
 
             shell.hideSuggestions()
             #expect(shell.notice?.text.contains("Settings > AI") == true, "it says how they come back")
             #expect(!AISettings().isOn(.suggestions) && shell.ai.isOn(.chat), "the switch in Settings, and only that one")
-            try await until("no ideas on the new tab") {
-                !Self.words(in: window.contentView!).contains(where: ideas.contains)
-                    && !Self.aiItems(in: window.contentView!).contains(AIMark.prefix + "suggestions")
-            }
 
             shell.store.open(URL(string: "https://example.com")!, from: .keyboard)
             shell.perform(.toggleAssistant, from: .keyboard)
             await window.rest()
-            let titles = ["Skills", "This page", "Try asking"]
-            func shown() -> [String] {
+            func shown() -> Bool {
                 window.contentView?.layoutSubtreeIfNeeded()
-                return titles.filter(Self.headers(in: window.contentView!).contains)
+                return Self.aiItems(in: window.contentView!).contains(AIMark.prefix + "suggestions")
             }
             try await until("skills, which stay behind /") { !shell.offeredSkills.isEmpty }
             await window.rest()
-            #expect(shown().isEmpty, "\(shown())")
+            #expect(!shown())
             shell.ai.set(.suggestions, true)
-            try await until("ideas in the empty chat, at once") { !shown().isEmpty }
+            try await until("the row, at once") { shown() }
         }
 
         @Test func `turning AI off closes the list of tabs`() async {
@@ -214,32 +209,6 @@ extension AppTests {
         }
 
         // MARK: Looking
-
-        /// What an assistive app reads in the window.
-        private static func words(in view: NSView) -> [String] { read(view) { _ in true } }
-        private static func headers(in view: NSView) -> [String] {
-            read(view) { $0 == .staticText || $0?.rawValue == "AXHeading" }
-        }
-
-        private static func read(_ view: NSView, _ takes: (NSAccessibility.Role?) -> Bool) -> [String] {
-            var result: [String] = []
-            var seen: Set<ObjectIdentifier> = []
-            func visit(_ element: Any, _ depth: Int) {
-                guard depth < 60, let object = element as? NSObject, seen.insert(ObjectIdentifier(object)).inserted else {
-                    return
-                }
-                if let view = object as? NSView, view.isHidden || view.alphaValue == 0 { return }
-                func ask(_ name: String) -> Any? {
-                    object.responds(to: Selector(name)) ? object.perform(Selector(name))?.takeUnretainedValue() : nil
-                }
-                let role = (ask("accessibilityRole") as? String).map(NSAccessibility.Role.init(rawValue:))
-                if takes(role) { result += ["accessibilityLabel", "accessibilityValue"].compactMap { ask($0) as? String } }
-                for child in ask("accessibilityChildren") as? [Any] ?? [] { visit(child, depth + 1) }
-                for view in (object as? NSView)?.subviews ?? [] { visit(view, depth + 1) }
-            }
-            visit(view, 0)
-            return result
-        }
 
         /// Everything marked as AI, and everything whose words speak of it without a mark.
         private static func aiItems(in view: NSView) -> [String] {

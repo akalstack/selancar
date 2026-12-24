@@ -44,11 +44,6 @@ struct StartView: View {
                         .frame(width: min(input.width, 440))
                     }
                     if shell.hasStartSites, card.size.height > 480 { StartSites(shell: shell, isOnPicture: isOnPicture) }
-                    if tab.showsSuggestions, let chats = shell.chats {
-                        AIItem(.suggestions, "suggestions", shell.ai) {
-                            Suggestions(shell: shell, chats: chats).frame(width: min(input.width, 640))
-                        }
-                    }
                 }
                 .offset(y: input.maxY + 28)
                 // Matches appear here while typing.
@@ -71,31 +66,6 @@ struct StartView: View {
     }
 }
 
-private struct Suggestions: View {
-    let shell: ShellModel
-    let chats: ChatController
-
-    var body: some View {
-        let _ = WorkCount.built("Suggestions")
-        let made = StartSuggestion.make(
-            tabs: shell.tabsForAI, chats: chats.closedChats.map { ($0.id, $0.title) },
-            samples: chats.core == nil ? DemoAssistant.suggestions : StartSuggestion.first, areDemo: chats.core == nil)
-        ChipFlow(spacing: 8) {
-            ForEach(made) { suggestion in
-                Chip(title: suggestion.title, isSample: suggestion.isSample) { choose(suggestion) }
-                    .contextMenu { HideSuggestions(shell: shell) }
-            }
-        }
-    }
-
-    private func choose(_ suggestion: StartSuggestion) {
-        switch suggestion.action {
-        case .ask(let question, let tabs): shell.ask(question, sharing: tabs)
-        case .openChat(let id): shell.openChat(id, from: .pointer)
-        }
-    }
-}
-
 extension ShellModel {
     /// Without any, no gap stays.
     fileprivate var hasStartSites: Bool {
@@ -112,83 +82,6 @@ extension ShellModel {
     fileprivate var visitedMost: [URL] {
         guard !space.isPrivate else { return [] }
         return space.library.frequentSites.prefix(NewTabLook.mostSites).compactMap { URL(string: "https://\($0)/") }
-    }
-}
-
-/// In the menu of every suggestion, where it can be turned off at once.
-struct HideSuggestions: View {
-    let shell: ShellModel
-    var body: some View { Button("Hide Suggestions") { shell.hideSuggestions() } }
-}
-
-extension ShellModel {
-    /// The same switch as in Settings.
-    func hideSuggestions() {
-        withAnimation(motion.fade) { ai.set(.suggestions, false) }
-        notify(Notice(text: "Suggestions are hidden. Settings > AI brings them back.", kind: "suggestions"))
-    }
-}
-
-private struct Chip: View {
-    let title: String
-    let isSample: Bool
-    let action: () -> Void
-    @State private var isHovering = false
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                Circle().fill(Theme.accent).frame(width: 7, height: 7)
-                Text(title).words(13).foregroundStyle(Theme.ink).lineLimit(1)
-                if isSample { DemoTag() }
-            }
-            .padding(.leading, 13).padding(.trailing, isSample ? 8 : 13).frame(height: 34)
-            .background(Rounded(11).fill(Theme.surface.opacity(0.6)))
-            .background(Rounded(11).fill(isHovering ? Theme.hover : Theme.field))
-            .overlay(Rounded(11).strokeBorder(Theme.hairline))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressStyle(scale: 0.97))
-        .onHover { isHovering = $0 }
-    }
-}
-
-/// Puts what fits into centered rows.
-private struct ChipFlow: Layout {
-    let spacing: CGFloat
-
-    private func rows(_ width: CGFloat, _ subviews: Subviews) -> [[(index: Int, size: CGSize)]] {
-        var rows: [[(Int, CGSize)]] = [[]]
-        var used: CGFloat = 0
-        for (index, view) in subviews.enumerated() {
-            let size = view.sizeThatFits(ProposedViewSize(width: width, height: nil))
-            if used > 0, used + spacing + size.width > width {
-                rows.append([])
-                used = 0
-            }
-            rows[rows.count - 1].append((index, size))
-            used += size.width + (used > 0 ? spacing : 0)
-        }
-        return rows
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? 640
-        let rows = rows(width, subviews)
-        let heights = rows.map { $0.map(\.size.height).max() ?? 0 }
-        return CGSize(width: width, height: heights.reduce(0, +) + spacing * CGFloat(max(0, rows.count - 1)))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
-        for row in rows(bounds.width, subviews) {
-            var x = bounds.midX - (row.map(\.size.width).reduce(0, +) + spacing * CGFloat(max(0, row.count - 1))) / 2
-            for (index, size) in row {
-                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-                x += size.width + spacing
-            }
-            y += (row.map(\.size.height).max() ?? 0) + spacing
-        }
     }
 }
 

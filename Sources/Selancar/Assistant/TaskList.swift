@@ -96,16 +96,28 @@ struct TaskList: View {
         let _ = WorkCount.built("TaskList")
         let board = board, search = shell.taskSearch
         VStack(alignment: .leading, spacing: 0) {
-            Text("All tasks").words(13, .semibold).foregroundStyle(Theme.ink)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.leading, 16).frame(height: ShellLayout.chatHeader)
-            field(board, search).padding(.horizontal, 10).padding(.bottom, 8)
+            HStack(spacing: Corner.gap) {
+                Text("All tasks").words(13, .semibold).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                if !search.isOpen, !board.items.isEmpty {
+                    IconButton(symbol: "magnifyingglass", label: "Search tasks") { shell.searchTasks() }
+                }
+            }
+            // The AI button of the toolbar lies in the corner.
+            .padding(.leading, 16).padding(.trailing, ShellLayout.button + Corner.gap * 2).frame(height: ShellLayout.chatHeader)
+            if search.isOpen { field(board, search).padding(.horizontal, 10).padding(.bottom, 8) }
             if board.items.isEmpty {
-                Text(search.query.isEmpty ? "What you ask AI is listed here." : "Nothing found")
-                    .words(13).foregroundStyle(Theme.quiet).padding(.horizontal, 16).padding(.top, 8)
+                if !search.query.isEmpty {
+                    Text("Nothing found").words(13).foregroundStyle(Theme.quiet).padding(.horizontal, 16).padding(.top, 8)
+                }
                 Spacer(minLength: 0)
             } else {
                 list(board, search)
+            }
+            if shell.view == .page {
+                AIItem(.suggestions, "suggestions", shell.ai) { AskRow(shell: shell, chats: chats) }
+                // The input stands here.
+                Color.clear.frame(height: shell.inputHeight + 20)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -127,7 +139,7 @@ struct TaskList: View {
             PromptField("Search tasks", text: Bindable(search).query, prompt: "Search tasks")
                 .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink)
                 .autocorrectionDisabled()
-                .focused($isSearching)
+                .focused($isSearching).onAppear { isSearching = true }
                 .onChange(of: search.query) { search.selection = search.query.isEmpty ? nil : self.board.items.first?.id }
                 .onSubmit { if let id = search.selection { shell.openChat(id, from: .keyboard) } }
                 .onKeyPress(keys: [.downArrow, .upArrow]) { press in
@@ -140,7 +152,7 @@ struct TaskList: View {
                     return .handled
                 }
                 .onExitCommand {
-                    if search.query.isEmpty { shell.closeList(from: .keyboard) } else { search.query = "" }
+                    if search.query.isEmpty { shell.endTaskSearch() } else { search.query = "" }
                 }
         }
         .padding(.horizontal, 9).frame(height: 30)
@@ -176,7 +188,7 @@ struct TaskList: View {
                     }
                 }
                 .padding(.horizontal, 6)
-                .padding(.bottom, shell.view == .page ? shell.inputHeight + 24 : 10)
+                .padding(.bottom, 10)
                 // While somebody types, what is found is there at once, as in every other list.
                 .animation(search.query.isEmpty ? motion.move(.entry) : nil, value: board.items.map(\.id))
             }

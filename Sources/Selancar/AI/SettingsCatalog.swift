@@ -92,7 +92,7 @@ struct SettingsCatalog {
                 values: [], isProtected: true, get: { "only the person" }))
         items.append(
             Item(
-                key: "suggestions", title: "Suggestions", words: "ideas ask new tab empty chat hide show", place: .ai,
+                key: "suggestions", title: "Suggestions", words: "ideas ask page skills hide show", place: .ai,
                 values: [], isProtected: true, get: { isOn(shell.ai.isOn(.suggestions)) }))
         items.append(
             Item(

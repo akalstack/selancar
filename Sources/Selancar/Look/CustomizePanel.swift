@@ -143,7 +143,7 @@ private struct CustomizeView: View {
                     CustomizePart("New tab") { BackgroundChoice(look: look) }
                     CustomizePart("Pictures") { PicturesChoice(look: look, customizer: shell.customizer) }
                     CustomizePart("Figure") { FigureChoice(look: look, customizer: shell.customizer) }
-                    CustomizePart("Show") { PartSwitches(shell: shell, look: look) }
+                    CustomizePart("Show") { PartSwitches(look: look) }
                     if look.look.newTab.showsSites { CustomizePart("Sites") { SiteChoice(shell: shell, look: look) } }
                     Button("Back to the Original") { look.goBackToOriginal() }.disabled(look.isOriginal)
                         .buttonStyle(WordButtonStyle())
@@ -344,7 +344,6 @@ private struct DrawnPicture: NSViewRepresentable {
 // MARK: Parts and sites
 
 private struct PartSwitches: View {
-    let shell: ShellModel
     let look: ProfileLook
 
     var body: some View {
@@ -352,9 +351,6 @@ private struct PartSwitches: View {
         VStack(spacing: 10) {
             row("Logo", tab.showsLogo) { isOn in look.change { $0.newTab.showsLogo = isOn } }
             row("Sites", tab.showsSites) { isOn in look.change { $0.newTab.showsSites = isOn } }
-            if shell.ai.isOn(.suggestions) {
-                row("Suggestions", tab.showsSuggestions) { isOn in look.change { $0.newTab.showsSuggestions = isOn } }
-            }
         }
     }
 

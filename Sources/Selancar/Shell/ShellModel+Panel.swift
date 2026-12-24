@@ -14,6 +14,8 @@ enum PanelContent: Equatable {
 /// What is typed into the search of the list, and the row the arrow keys are on.
 @Observable
 final class TaskSearch {
+    /// The field is there only while somebody searches.
+    var isOpen = false
     var query = ""
     var selection: ChatID?
 }
@@ -21,8 +23,10 @@ final class TaskSearch {
 /// The pages of the person are on the left, AI is on the right. One panel shows the chat of the page, the list of all
 /// tasks, or one of them. The page beside it only changes when the person asks for that.
 extension ShellModel {
-    /// On a new tab and in a full chat only the list opens there: the chat is the main thing already.
-    var isListOpen: Bool { chats != nil && panel == .list }
+    /// The list is also where a page without a chat begins. On a new tab and in a full chat only the list opens there: the
+    /// chat is the main thing already.
+    var isListOpen: Bool { chats != nil && (panel == .list || isAssistantOpen && panel == .page && !hasOwnChat) }
+    private var hasOwnChat: Bool { store.activeID.flatMap { chats?.owners[$0] } != nil }
     var isAssistantOpen: Bool { chats != nil && view == .page && (panel != .page || tab?.isPanelOpen == true) }
     var hasPanel: Bool { isAssistantOpen || isListOpen }
 
@@ -56,7 +60,8 @@ extension ShellModel {
         guard view == .page, chats != nil else { return tab?.input }
         return switch panel {
         case .page: tab?.input
-        case .list: listInput
+        // What is typed for a page stays with it. A page that has a chat already has another input for that one.
+        case .list: hasOwnChat || isShowingTask ? listInput : tab?.input
         case .task(let id): input(of: id)
         }
     }
@@ -74,7 +79,7 @@ extension ShellModel {
 
     // MARK: Opening and closing
 
-    /// The chat of the page in view, or the list when another task needs an answer.
+    /// The chat of the page in view. Without one, or when another task needs an answer, the list.
     func openPanel(from origin: ActionOrigin) {
         guard let chats else { return }
         let mine = store.activeID.flatMap { chats.owners[$0] }
@@ -92,6 +97,7 @@ extension ShellModel {
             panel = .page
             tab.isPanelOpen = true
         }
+        if isListOpen { readyList() }
         arrangePanel(from: origin)
     }
 
@@ -122,7 +128,7 @@ extension ShellModel {
         arrival = nil
     }
 
-    private func arrangePanel(from origin: ActionOrigin) {
+    func arrangePanel(from origin: ActionOrigin) {
         chats?.viewChanged(in: self)
         stage?.arrange(motion.layerSpring(.slide, from: origin))
         stage?.focusInput(selectingAll: false)
@@ -136,17 +142,34 @@ extension ShellModel {
         guard chats != nil, !isListOpen else { return }
         picker.close()
         beneathList = panel
-        taskSearch.query = ""
+        readyList()
+        panel = .list
+        listInput.includesPage = !isShowingTask
+        stage?.arrange(motion.layerSpring(.slide, from: origin))
+        if view == .page { stage?.focusInput(selectingAll: false) } else { searchTasks() }
+    }
+
+    private func readyList() {
+        (taskSearch.query, taskSearch.isOpen) = ("", false)
         // The task that was open is marked, and the arrow keys begin there.
         taskSearch.selection = hasPanel ? chatID : nil
-        panel = .list
-        stage?.arrange(motion.layerSpring(.slide, from: origin))
+    }
+
+    func searchTasks() {
+        taskSearch.isOpen = true
         stage?.focusTasks()
+    }
+
+    func endTaskSearch() {
+        guard view == .page else { return closeList(from: .keyboard) }
+        readyList()
+        stage?.focusInput(selectingAll: false)
     }
 
     /// Back to what it lay over.
     func closeList(from origin: ActionOrigin) {
         guard isListOpen else { return }
+        if panel == .page { return closePanel(from: origin) }
         panel = beneathList
         settlePanel()
         stage?.arrange(motion.layerSpring(.slide, from: origin))
@@ -272,7 +295,17 @@ extension ShellModel {
 
     var canShowFullChat: Bool { chat != nil && view == .page && (panel != .page || isShowingTask || !isInSplit) }
 
-    /// From the list a new task begins, which has no tab of the person.
+    /// From the list a new chat about the page in view begins. The one it had goes on without it.
+    func askNew(_ question: Question, beside tab: TabModel) {
+        guard let chats else { return }
+        chats.release(tab.id)
+        chats.ask(question, in: tab.id)
+        panel = .page
+        tab.isPanelOpen = true
+        arrangePanel(from: .pointer)
+    }
+
+    /// Beside a page of AI a question goes to the task in the panel, or begins one that has no tab of the person.
     func askTask(_ question: Question) {
         guard let chats else { return }
         let known: ChatID? = if case .task(let id) = panel { id } else { nil }

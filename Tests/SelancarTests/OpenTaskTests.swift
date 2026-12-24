@@ -63,6 +63,8 @@ extension AppTests {
                 press(row(title))
             case .keyboard:
                 shell.openList(from: .keyboard)
+                shell.searchTasks()
+                try await until("the field", at: place) { window.firstResponder is NSTextView }
                 shell.taskSearch.query = title
                 try await until("the search", at: place) {
                     shell.taskSearch.selection == id && window.firstResponder is NSTextView

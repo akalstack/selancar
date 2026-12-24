@@ -153,7 +153,8 @@ final class InputBarView: SurfaceView, ShapesPointer {
             ? "Change the message"
             : asks
                 ? (shell.isListOpen && shell.view == .page
-                    ? "Give AI a new task" : shell.chat == nil ? "Ask about this page" : "Reply")
+                    ? (shell.input?.includesPage == true && shell.pageIsForAI ? "Ask about this page" : "Give AI a new task")
+                    : shell.chat == nil ? "Ask about this page" : "Reply")
                 : shell.ai.isOn(.chat) ? "Search, open a site or ask" : "Search or open a site"
         text.setAccessibilityLabel(asks ? "Message to AI" : text.placeholder)
         let kind = asks ? nil : shell.inputDestination?.kind
