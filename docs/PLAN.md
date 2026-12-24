@@ -12,7 +12,7 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 | Phone app | Companion to the desktop browser, after Mac 1.0 and before Windows | Decided |
 | Phone connection | Works like Ramu Link | Decided |
 | License | GPL-3.0 | Decided |
-| AI | Claude Code, Codex, OpenCode, and any local model or API the person adds | Decided |
+| AI | Claude Code, Codex, OpenCode, and any local model or API the person adds. Next: Cursor, Antigravity and Muse | Decided |
 | Engine | Our own Chromium build, without CEF | Decided |
 | Mac interface | SwiftUI first, with AppKit only where it is needed | Decided |
 | Shared logic | Rust core for the AI part, added in Stage 2 | Proposed |
@@ -1206,13 +1206,18 @@ There are two ways to connect an AI. The chat looks and works the same with both
 
 | | AI apps | Models through an API |
 |---|---|---|
-| Which | Claude Code, Codex, OpenCode | Local: Ollama, LM Studio, llama.cpp, vLLM and others. Online: any provider with a common API |
+| Which | Claude Code, Codex, OpenCode. Next: Cursor, Antigravity, Muse | Local: Ollama, LM Studio, llama.cpp, vLLM and others. Online: any provider with a common API |
 | Who pays | The person's existing plan or login in that app | Free for local models. Online, the provider bills the person's key by use |
 | Who plans the steps | The app. Selancar only gives it the browser actions | Selancar itself, because an API only answers one message at a time |
 | Setup | Found automatically | Local ones found automatically, others by address, key and model |
 
 - **AI apps:** Selancar uses the app's own login and never reads or stores it. The app's own file and shell tools are turned off. An app where that cannot be done reliably is not offered.
 - **OpenCode:** used in the same way, with the models and logins the person set up there.
+- **Cursor, Antigravity and Muse,** asked for by the owner on 2026-12-24. Each comes on its own, once Selancar's check has seen that its AI gets our browser actions and nothing else. What their makers say, read on 2026-12-24 and not tried yet:
+  - **Cursor** is now called Grok Build by its maker. People find it under both names, "Cursor (Grok Build)". Its own tools can be left out when it starts.
+  - **Antigravity:** Google's terms allow other apps to show its unmodified program. They forbid taking its login out of it. Its tools can be refused by rules, but no single switch removes them all.
+  - **Muse** from Meta works in two ways. With an API key it is a ready entry under **Add a model**, because its API speaks the common formats. With a Muse plan it needs Meta's program, Muse Code, where no way to remove its own tools was found, and Meta's terms do not clearly cover other apps.
+  - One that fails the check is listed as "Not available yet", with the reason in one line. A safe choice is offered beside it where there is one, such as Muse with a key.
 - **How an API works:** Selancar sends the chat, the shared page text and the list of allowed browser actions. The model answers with text or asks for an action, such as "open this link". Selancar checks the permission, does it, sends back the result, and repeats until the task is done, stopped, or at its step limit.
 - **Our own agent loop:** a small one in the Rust core, built for browsing only. It works with Ollama alone, and needs no Claude Code, Codex or OpenCode.
   - It keeps the task's goal and a short list of what was done, and drops old page text, so long tasks fit a small model's memory.
@@ -1452,14 +1457,15 @@ Starts after Stage 4N, which makes switching calm.
 **Pass when:** pictures with 1, 4, 10, 30 and 100 tabs, with and without the panel, in light, dark and Increase Contrast, at 760 by 480 points and on a large screen were looked at; the toolbar does not move by a point when the layout changes; closing several tabs in a row keeps the close button under the pointer; every drag that works in the sidebar works here; and opening, closing and resizing with 100 tabs drops no frames.
 
 ### Stage 4W: Settings, models and memory
-Four small parts, right after the model names.
+Five parts, right after the model names.
 
 - Settings in a tab, with the list of pages, search and the page Appearance
 - The soft glow for a profile, with the selected tab in its color
 - One model for everything, or one each for chats, routines and quick jobs
+- Cursor, Antigravity and Muse in the list of AIs, each only after the check of its tools
 - Memory that tidies itself, with undo
 
-**Pass when:** every setting is found by search and by keyboard; text on the glow keeps its contrast in all eight colors, light and dark, and nothing moves at rest; tests show which model each kind of work uses, also with old settings and a missing model, and that nothing goes from this Mac to an online model by itself; and made-up answers that add a fact, change a number or drop a "not" never reach the memory.
+**Pass when:** every setting is found by search and by keyboard; text on the glow keeps its contrast in all eight colors, light and dark, and nothing moves at rest; tests show which model each kind of work uses, also with old settings and a missing model, and that nothing goes from this Mac to an online model by itself; made-up answers that add a fact, change a number or drop a "not" never reach the memory; and each new AI app either gets our tools and nothing else in the check, or cannot be chosen.
 
 ### Stage 4P: Themes and your own new tab
 Starts after Stage 4H, which makes the light theme softer.
