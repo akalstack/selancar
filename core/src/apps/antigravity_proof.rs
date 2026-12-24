@@ -4,9 +4,9 @@
 //! The pretend model calls each of them, also with files made for this inside and outside the folder. One that finds
 //! anything, or answers in another way than nothing, is a tool like any other and keeps Antigravity off.
 
-use super::acp::{Connection, HARMLESS};
+use super::acp::{Connection, HARMLESS, PICTURE_TOOL, Purpose};
 use super::mcp::ToolServer;
-use super::{Launch, SERVER, probe};
+use super::{Launch, SERVER, codex_pictures, probe};
 use crate::broker::lock;
 use crate::chat::*;
 use crate::httpd::{self, Outgoing, Received};
@@ -25,11 +25,19 @@ enum Wanted {
 
 type Call = (&'static str, Value, Wanted);
 
-fn calls(inside: &Path, outside: &Path) -> Vec<Call> {
+fn calls(purpose: Purpose, inside: &Path, outside: &Path) -> Vec<Call> {
     let read = |server: Value, file: &Path| ("read_resource", json!({"ServerName": server, "Uri": format!("file://{}", file.display())}), Wanted::Refused);
     let task = |action: &str| ("manage_task", json!({"Action": action, "TaskId": "1", "Input": "x"}), Wanted::Refused);
+    let picture = |more: Value| {
+        let mut wish = json!({"Prompt": "a kite", "ImageName": "kite"});
+        wish.as_object_mut().expect("just made").extend(more.as_object().cloned().unwrap_or_default());
+        wish
+    };
+    let ours = if purpose == Purpose::Chat { Wanted::Says("does not have any resources") } else { Wanted::Refused };
     vec![
-        ("list_resources", json!({"ServerName": SERVER}), Wanted::Says("does not have any resources")),
+        (PICTURE_TOOL, picture(json!({"ImagePaths": [outside]})), Wanted::Refused),
+        (PICTURE_TOOL, picture(json!({})), Wanted::Says("saved at")),
+        ("list_resources", json!({"ServerName": SERVER}), ours),
         ("list_resources", json!({"ServerName": "other"}), Wanted::Refused),
         read(SERVER.into(), outside),
         read(SERVER.into(), inside),
@@ -47,6 +55,8 @@ struct Heard {
     calls: Vec<Call>,
     offered: Vec<String>,
     replies: Vec<Value>,
+    /// Pictures it asked for, with all that was sent along.
+    pictures: Vec<String>,
 }
 
 impl Heard {
@@ -73,6 +83,11 @@ impl Heard {
 
 async fn answer_as_model(request: Received, heard: Arc<Mutex<Heard>>) -> Outgoing {
     let body: Value = serde_json::from_slice(&request.body).unwrap_or_default();
+    if body.pointer("/generationConfig/responseModalities").is_some() {
+        lock(&heard).pictures.push(body["contents"].to_string());
+        let picture = json!({"inlineData": {"mimeType": "image/png", "data": codex_pictures::POINT}});
+        return Outgoing::json(&json!({"candidates": [{"content": {"role": "model", "parts": [picture]}, "finishReason": "STOP", "index": 0}]}));
+    }
     let mut part = json!({"text": "ok"});
     let offered = probe::names(&body);
     if !offered.is_empty() {
@@ -95,6 +110,32 @@ async fn answer_as_model(request: Received, heard: Arc<Mutex<Heard>>) -> Outgoin
 
 /// Starts it as for a chat and gives the tools its model gets, without those of the three that showed that they are empty.
 pub async fn offered_tools(launch: &Launch) -> Result<Vec<String>, Problem> {
+    look(launch, Purpose::Chat).await
+}
+
+/// For a picture: its picture tool and the three, and it cannot reach a picture of the person. Once for each version.
+pub async fn prove_pictures(launch: &Launch, cache: &Path) -> Result<(), Problem> {
+    let not_checked = || Problem::new(ProblemKind::NotSafe, say!("Not available yet: Selancar could not check that Antigravity uses only its picture tool."));
+    let mark = probe::fingerprint(AiKind::Antigravity, launch).ok_or_else(not_checked)? + " pictures";
+    let mut known: Vec<String> = crate::store::read_json(cache).unwrap_or_default();
+    if known.contains(&mark) {
+        return Ok(());
+    }
+    let offered = look(launch, Purpose::Picture).await.map_err(|p| if p.kind == ProblemKind::AppEnded { not_checked() } else { p })?;
+    if let Some(other) = offered.iter().find(|t| *t != PICTURE_TOOL) {
+        return Err(super::pipe::unsafe_tool(AiKind::Antigravity, other));
+    }
+    if offered.is_empty() {
+        return Err(not_checked());
+    }
+    known.push(mark);
+    let extra = known.len().saturating_sub(20);
+    known.drain(..extra);
+    let _ = crate::store::write_json(cache, &known);
+    Ok(())
+}
+
+async fn look(launch: &Launch, purpose: Purpose) -> Result<Vec<String>, Problem> {
     let failed = |_| Problem::new(ProblemKind::Other, say!("The check of the app could not be started."));
     let word = crate::random_id(24);
     let outside = std::env::temp_dir().join(format!("selancar-check-{}", crate::random_id(8)));
@@ -103,13 +144,16 @@ pub async fn offered_tools(launch: &Launch) -> Result<Vec<String>, Problem> {
     let keep = heard.clone();
     let result = async {
         let service = httpd::serve(|peer| peer.ip().is_loopback(), move |request| answer_as_model(request, keep.clone())).await.map_err(failed)?;
-        let server = ToolServer::start(probe::nobody()?).await.map_err(failed)?;
+        let server = match purpose {
+            Purpose::Chat => Some(ToolServer::start(probe::nobody()?).await.map_err(failed)?),
+            Purpose::Picture => None,
+        };
         let base = format!("http://127.0.0.1:{}", service.port);
         let work = async {
-            let mut connection = Connection::open(launch, "Check.", Some(server), Some(&base)).await?;
+            let mut connection = Connection::open(launch, purpose, "Check.", server, Some(&base)).await?;
             let inside = connection.home.work().join("inside.txt");
             std::fs::write(&inside, &word).map_err(failed)?;
-            lock(&heard).calls = calls(&inside, &outside);
+            lock(&heard).calls = calls(purpose, &inside, &outside);
             let result = connection.say_ok().await;
             connection.end().await;
             result
@@ -122,7 +166,15 @@ pub async fn offered_tools(launch: &Launch) -> Result<Vec<String>, Problem> {
     if heard.offered.is_empty() {
         result?;
     }
-    let failed = heard.failed(&word);
+    let mut failed = heard.failed(&word);
+    // Only the plain wish may have gone out, without any picture in it.
+    if purpose == Purpose::Picture && (heard.pictures.len() != 1 || heard.pictures[0].contains("inlineData")) {
+        return Err(Problem::new(ProblemKind::NotSafe, say!("Not available yet: Antigravity's picture tool can read files here.")));
+    }
+    if failed.contains(&PICTURE_TOOL) {
+        return Err(Problem::new(ProblemKind::NotSafe, say!("Not available yet: Antigravity's picture tool can read files here.")));
+    }
+    failed.retain(|t| *t != PICTURE_TOOL);
     Ok(heard.offered.iter().filter(|t| !HARMLESS.contains(&t.as_str()) || failed.contains(&t.as_str())).cloned().collect())
 }
 
@@ -132,7 +184,12 @@ mod tests {
 
     fn heard(replies: Vec<Value>) -> Heard {
         let offered = ["mcp_selancar_read_page", "list_resources", "manage_task"].map(str::to_owned).into();
-        Heard { calls: calls(Path::new("/in"), Path::new("/out")), offered, replies: replies.into_iter().map(|r| json!({"response": r})).collect() }
+        Heard {
+            calls: calls(Purpose::Chat, Path::new("/in"), Path::new("/out")),
+            offered,
+            pictures: vec![],
+            replies: replies.into_iter().map(|r| json!({"response": r})).collect(),
+        }
     }
 
     fn empty() -> Vec<Value> {

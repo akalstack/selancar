@@ -11,11 +11,12 @@ use super::process;
 use super::{Launch, ModelInfo, SERVER, is_ours, is_slip};
 use crate::backend::*;
 use crate::chat::*;
+use crate::pictures;
 use crate::say::say;
 use crate::store::private_dir;
 use serde_json::{Value, json};
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
 const KIND: AiKind = AiKind::Antigravity;
@@ -38,8 +39,46 @@ inheritMcp: true
 Use only the browser tools you are given.
 ";
 
+/// The agent for a picture. Its own picture tool, the three small ones, and nothing of ours.
+const PAINTER: &str = "\
+---
+name: selancar
+description: Makes one picture
+excludeDefaultComponents: true
+mainAgent: true
+subagent: false
+inheritMcp: false
+tools:
+  - generate_image
+---
+";
+
+pub(super) const PICTURE_TOOL: &str = "generate_image";
+
+/// What the program is started for.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Purpose {
+    Chat,
+    /// Its picture tool sends any picture of the computer whose path it is given, without asking. So here the system
+    /// itself keeps the files of the person away from the program.
+    Picture,
+}
+
+/// Reads and writes nothing of the person but the Keychain, which only gives the program its own sign-in.
+fn walls(program: &Path, home: &Path) -> String {
+    let quoted = |p: &Path| json!(p.to_string_lossy()).to_string();
+    let keys = std::env::var("HOME").map(|h| format!(" (subpath {})", quoted(&Path::new(&h).join("Library/Keychains")))).unwrap_or_default();
+    let all = "(subpath \"/Users\") (subpath \"/Volumes\") (subpath \"/private/var/folders\") (subpath \"/private/tmp\")";
+    let (own, program) = (quoted(home), quoted(program));
+    format!(
+        "(version 1)(allow default)(deny file-read-data {all})(deny file-write* {all})\
+        (allow file-read-data (subpath {own}) (literal {program}){keys})(allow file-write* (subpath {own}){keys})"
+    )
+}
+
 /// How the program is started.
 struct Start {
+    program: PathBuf,
     arguments: Vec<String>,
     environment: Vec<(String, String)>,
     /// An empty folder for its settings and chats. It goes with the chat.
@@ -50,12 +89,12 @@ struct Start {
 const WITH_GOOGLE: &str = r#"{"auth":{"type":"oauth-personal"}}"#;
 
 /// - `service`: the pretend service of the check, with a made-up key.
-fn start(service: Option<&str>) -> Result<Start, Problem> {
+fn start(launch: &Launch, purpose: Purpose, service: Option<&str>) -> Result<Start, Problem> {
     let mut environment = process::environment();
     let home = Home::make()?;
     let place = home.path().join("config/agents");
     private_dir(&place)
-        .and_then(|()| std::fs::write(place.join("selancar.md"), AGENT))
+        .and_then(|()| std::fs::write(place.join("selancar.md"), if purpose == Purpose::Chat { AGENT } else { PAINTER }))
         .map_err(|_| Problem::new(ProblemKind::Other, say!("The folder for this AI could not be made.")))?;
     if service.is_none() {
         let own = home.path().join("antigravity-cli");
@@ -72,7 +111,15 @@ fn start(service: Option<&str>) -> Result<Start, Problem> {
         environment.extend([("GEMINI_API_KEY".into(), "pretend".into()), ("GOOGLE_GEMINI_BASE_URL".into(), service.into())]);
         arguments.extend(["--cloud_code_endpoint".into(), service.into()]);
     }
-    Ok(Start { arguments, environment, home })
+    let mut program = launch.program.clone();
+    if purpose == Purpose::Picture {
+        let real = |p: &Path| std::fs::canonicalize(p).map_err(|_| Problem::new(ProblemKind::NotInstalled, say!("Antigravity is not installed.")));
+        let app = real(&launch.program)?;
+        let walls = walls(&app, &real(home.path())?);
+        arguments.splice(0..0, ["-p".to_owned(), walls, app.to_string_lossy().into_owned()]);
+        program = "/usr/bin/sandbox-exec".into();
+    }
+    Ok(Start { program, arguments, environment, home })
 }
 
 pub struct Connection {
@@ -89,10 +136,10 @@ pub struct Connection {
 
 impl Connection {
     /// Starts the program and one session in it. Without a tool server it is only asked about itself.
-    pub async fn open(launch: &Launch, system: &str, server: Option<ToolServer>, service: Option<&str>) -> Result<Self, Problem> {
-        let Start { arguments, environment, home } = start(service)?;
+    pub(super) async fn open(launch: &Launch, purpose: Purpose, system: &str, server: Option<ToolServer>, service: Option<&str>) -> Result<Self, Problem> {
+        let Start { program, arguments, environment, home } = start(launch, purpose, service)?;
         let folder = home.work();
-        let app = process::start(&launch.program, &arguments, &environment, &folder)?;
+        let app = process::start(&program, &arguments, &environment, &folder)?;
         if let Some(server) = &server {
             server.app.store(app.pid, Ordering::SeqCst);
         }
@@ -246,7 +293,7 @@ pub struct About {
 
 /// Asks the program about its models and whether it is signed in. Sends no message to a model.
 pub async fn about(launch: &Launch) -> Result<About, Problem> {
-    match Connection::open(launch, "", None, None).await {
+    match Connection::open(launch, Purpose::Chat, "", None, None).await {
         Err(problem) if problem.kind == ProblemKind::NotSignedIn => Ok(About { signed_in: false, models: vec![] }),
         Err(problem) => Err(problem),
         Ok(connection) => {
@@ -255,6 +302,73 @@ pub async fn about(launch: &Launch) -> Result<About, Problem> {
             Ok(About { signed_in: true, models })
         }
     }
+}
+
+/// One picture, outside of any chat.
+pub async fn make_picture(launch: &Launch, cache: &Path, wish: &str) -> Result<Vec<u8>, Problem> {
+    super::antigravity_proof::prove_pictures(launch, cache).await?;
+    let work = async {
+        let mut connection = Connection::open(launch, Purpose::Picture, pictures::RULES, None, None).await?;
+        let result = connection.draw(wish).await;
+        connection.end().await;
+        result
+    };
+    let late = || Problem::new(ProblemKind::AppEnded, say!("Antigravity did not answer in time."));
+    tokio::time::timeout(pictures::LONGEST, work).await.unwrap_or_else(|_| Err(late())).map_err(|p| launch.problem(p))
+}
+
+impl Connection {
+    pub(super) async fn draw(&mut self, wish: &str) -> Result<Vec<u8>, Problem> {
+        let prompt = json!({"sessionId": self.session, "prompt": [{"type": "text", "text": wish}]});
+        let asked = self.pipe.post("session/prompt", prompt).await?;
+        let mut calls: HashSet<String> = HashSet::new();
+        loop {
+            let message = self.pipe.read().await?;
+            let Some(method) = message["method"].as_str() else {
+                if message["id"] != asked {
+                    continue;
+                }
+                answer(KIND, &message)?;
+                return made(&self.home.path().join("antigravity-cli/brain"), 3).map_or_else(|| Err(pictures::none()), pictures::check);
+            };
+            let params = &message["params"];
+            let call = if message.get("id").is_some() { &params["toolCall"] } else { &params["update"] };
+            let id = call["toolCallId"].as_str().unwrap_or_default().to_owned();
+            let is_fine = [PICTURE_TOOL].iter().chain(&HARMLESS).any(|t| *t == tool_of(call)) || calls.contains(&id);
+            if let Some(id) = message.get("id") {
+                if method != "session/request_permission" || !is_fine {
+                    return Err(unsafe_tool(KIND, if method == "session/request_permission" { tool_of(call) } else { method }));
+                }
+                let once = params["options"].as_array().and_then(|o| o.iter().find(|o| o["kind"] == "allow_once")).map(|o| o["optionId"].clone());
+                let outcome = once.map_or(json!({"outcome": "cancelled"}), |option| json!({"outcome": "selected", "optionId": option}));
+                self.pipe.reply(id, json!({"outcome": outcome})).await?;
+            } else if matches!(call["sessionUpdate"].as_str(), Some("tool_call" | "tool_call_update")) {
+                if !is_fine {
+                    return Err(unsafe_tool(KIND, tool_of(call)));
+                }
+                calls.insert(id);
+            }
+        }
+    }
+}
+
+/// The newest picture in the folder where the program puts them.
+fn made(folder: &Path, depth: usize) -> Option<Vec<u8>> {
+    fn look(folder: &Path, depth: usize, found: &mut Vec<(std::time::SystemTime, PathBuf)>) {
+        for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+            let (path, Ok(meta)) = (entry.path(), std::fs::symlink_metadata(entry.path())) else { continue };
+            let is_picture = path.extension().and_then(|e| e.to_str()).is_some_and(|e| ["png", "jpg", "jpeg", "webp"].contains(&e));
+            if meta.is_dir() && depth > 0 {
+                look(&path, depth - 1, found);
+            } else if meta.is_file() && is_picture {
+                found.push((meta.modified().unwrap_or(std::time::UNIX_EPOCH), path));
+            }
+        }
+    }
+    let mut found = vec![];
+    look(folder, depth, &mut found);
+    found.sort();
+    std::fs::read(found.pop()?.1).ok()
 }
 
 /// Antigravity in one chat.
@@ -305,7 +419,7 @@ impl Backend for Acp {
         if self.run.is_none() {
             let server =
                 ToolServer::start(work.chat.clone()).await.map_err(|_| Problem::new(ProblemKind::Other, say!("The browser tools could not be started.")))?;
-            let opened = Connection::open(&self.launch, &input.system, Some(server), None);
+            let opened = Connection::open(&self.launch, Purpose::Chat, &input.system, Some(server), None);
             let stop = work.stop.clone();
             let mut connection = tokio::select! {
                 _ = stop.stopped() => return Ok(Ending::Stopped),

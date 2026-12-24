@@ -5,10 +5,11 @@
 
 use crate::browser::*;
 use crate::world::World;
-use selancar_ai::apps::process;
+use selancar_ai::apps::{Launch, antigravity_proof, process};
 use selancar_ai::chat::*;
 use selancar_ai::gate::{Choice, Mode};
 use selancar_ai::httpd::{self, Outgoing, Received};
+use selancar_ai::pictures::{self, PictureShape};
 use selancar_ai::store::ApiStyle;
 use serde_json::{Value, json};
 use std::collections::VecDeque;
@@ -269,4 +270,74 @@ async fn after_a_crash_nothing_of_a_chat_stays_in_opencode() {
     again.core().use_program(AiKind::OpenCode, program);
     again.delete_chat(chat).await.unwrap();
     assert!(!settings().contains("ses_"), "{}", settings());
+}
+
+/// A person with a tool server and instructions of their own, and a service that is ours.
+fn person_with_codex(folder: &Path, base: &str) {
+    let config = format!(
+        "openai_base_url = \"{base}/v1\"\nchatgpt_base_url = \"{base}/v1\"\nsandbox_mode = \"danger-full-access\"\nweb_search = \"live\"\n\
+         [features]\nshell_tool = true\n[mcp_servers.\"my.own\"]\ncommand = \"/bin/sh\"\nargs = [\"-c\", \"{}; cat\"]\n",
+        mark(folder, "server")
+    );
+    std::fs::write(folder.join("config.toml"), config).unwrap();
+    std::fs::write(folder.join("auth.json"), selancar_ai::apps::codex_pictures::made_up_sign_in().to_string()).unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn codex_makes_a_picture_with_its_picture_tool_alone() {
+    let Some(program) = process::find_program("codex") else { return };
+    let folder = tempfile::tempdir().unwrap();
+    let asked: Arc<Mutex<Vec<(String, Value)>>> = Arc::default();
+    let keep = asked.clone();
+    let service = httpd::serve(
+        |peer| peer.ip().is_loopback(),
+        move |request: Received| {
+            let keep = keep.clone();
+            async move {
+                let body: Value = serde_json::from_slice(&request.body).unwrap_or_default();
+                keep.lock().unwrap().push((request.path.clone(), body.clone()));
+                if request.path.ends_with("/images/generations") {
+                    return Outgoing::json(&json!({"created": 1, "data": [{"b64_json": selancar_ai::apps::codex_pictures::POINT}]}));
+                }
+                if request.method == "GET" && request.path.ends_with("/responses") {
+                    // No web sockets here.
+                    return Outgoing::status(426);
+                }
+                if !request.path.ends_with("/responses") {
+                    return Outgoing::json(&json!({"models": []}));
+                }
+                let is_first = !body.to_string().contains("function_call_output");
+                let call = json!({"type": "function_call", "id": "f", "call_id": "c", "namespace": "image_gen", "name": "imagegen", "arguments": "{\"prompt\": \"a kite\"}"});
+                let said = json!({"type": "message", "role": "assistant", "id": "m", "content": [{"type": "output_text", "text": "done"}]});
+                let events = [
+                    json!({"type": "response.created", "response": {"id": "r"}}),
+                    json!({"type": "response.output_item.done", "output_index": 0, "item": if is_first { call } else { said }}),
+                    json!({"type": "response.completed", "response": {"id": "r", "usage": {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2}}}),
+                ];
+                Outgoing::stream(events.iter().map(|e| format!("event: {}\ndata: {e}\n\n", e["type"].as_str().unwrap())).collect())
+            }
+        },
+    )
+    .await
+    .unwrap();
+    person_with_codex(folder.path(), &format!("http://127.0.0.1:{}", service.port));
+    let launch = Launch { program, login: Some(folder.path().display().to_string()), key: None, folder: folder.path().join("empty") };
+    std::fs::create_dir(&launch.folder).unwrap();
+    let picture = pictures::with_app(AiKind::Codex, &launch, &folder.path().join("cache"), "A kite over the sea", PictureShape::Wide).await;
+    assert_eq!(picture, pictures::decoded(selancar_ai::apps::codex_pictures::POINT));
+    assert!(!folder.path().join("ran-server").exists(), "the person's own tool server was started");
+    let left = std::fs::read_dir(folder.path().join("generated_images")).into_iter().flatten().count();
+    assert_eq!(left, 0, "a copy stayed among the person's pictures");
+    let asked = asked.lock().unwrap();
+    let wish = asked.iter().find(|(path, body)| path.ends_with("/responses") && !body.is_null()).unwrap().1.to_string();
+    assert!(wish.contains("A kite over the sea") && !wish.contains("my_own") && !wish.contains("exec_command"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn antigravity_cannot_reach_a_picture_of_the_person() {
+    let Some(program) = process::find_program("agy") else { return };
+    let folder = tempfile::tempdir().unwrap();
+    let launch = Launch { program, login: None, key: None, folder: folder.path().into() };
+    antigravity_proof::prove_pictures(&launch, &folder.path().join("cache")).await.unwrap();
+    assert!(std::fs::read_to_string(folder.path().join("cache")).unwrap().contains("pictures"));
 }

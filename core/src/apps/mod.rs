@@ -5,6 +5,7 @@ pub mod acp;
 pub mod antigravity_proof;
 pub mod claude;
 pub mod codex;
+pub mod codex_pictures;
 pub mod get;
 pub mod grok;
 pub mod grok_proof;

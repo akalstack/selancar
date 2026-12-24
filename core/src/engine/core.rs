@@ -8,6 +8,7 @@ use crate::apps::grok::{self, SignedIn};
 use crate::apps::key::{self, Key};
 use crate::apps::own::{self, OwnModel};
 use crate::common::Common;
+use crate::pictures::{self, PictureShape};
 use crate::say::say;
 use crate::store::CommonSettings;
 use std::time::Instant;
@@ -210,6 +211,8 @@ pub(super) struct House {
     /// Tests of our own loop leave OpenCode out.
     pub only_loop: AtomicBool,
     getting: Mutex<HashMap<AiKind, Arc<Getting>>>,
+    /// Pictures that are being made.
+    pictures: Mutex<HashMap<String, Stop>>,
     /// Sign-ins that wait for the person in their browser.
     signing_in: Mutex<HashMap<AiKind, SigningIn>>,
 }
@@ -459,6 +462,37 @@ impl House {
         }
     }
 
+    async fn picture(&self, ai: &AiChoice, description: &str, shape: PictureShape) -> std::result::Result<Vec<u8>, Problem> {
+        if ai.kind != AiKind::Api {
+            let launch = self.launch(ai.kind, ai.connection.as_deref()).await?;
+            return pictures::with_app(ai.kind, &launch, &self.common.cache_file(), description, shape).await;
+        }
+        let api = self.common.settings().apis.into_iter().find(|a| Some(&a.id) == ai.connection.as_ref());
+        let api = api.ok_or_else(|| Problem::new(ProblemKind::ModelMissing, say!("This connection was removed. Choose another AI.")))?;
+        let endpoint = self.endpoint(&api).await?;
+        let model = api.models.iter().find(|m| Some(&m.id) == ai.model.as_ref()).ok_or_else(pictures::cannot)?;
+        pictures::with_model(&endpoint, model, description, shape).await
+    }
+
+    /// The way to a connection, with its key.
+    pub async fn endpoint(&self, api: &ApiConnection) -> std::result::Result<Endpoint, Problem> {
+        if api.off {
+            return Err(Problem::new(ProblemKind::TurnedOff, say!("{name} is off.", name = api.name)));
+        }
+        let mut key = None;
+        if api.has_key {
+            let (keys, id) = (self.keys.clone(), api.id.clone());
+            key = tokio::task::spawn_blocking(move || keys.read(id)).await.ok().flatten();
+            if key.is_none() {
+                return Err(Problem::new(
+                    ProblemKind::KeyRefused,
+                    say!("The key for {name} is not in the Keychain. Enter it again in Settings.", name = api.name),
+                ));
+            }
+        }
+        Endpoint::new(api.style, &api.address, key)
+    }
+
     fn must_be_on(&self) -> Result<()> {
         if self.common.settings().ai_on { Ok(()) } else { Err(EngineError::AiIsOff) }
     }
@@ -515,6 +549,7 @@ impl Core {
             profiles: Mutex::default(),
             only_loop: AtomicBool::new(false),
             getting: Mutex::default(),
+            pictures: Mutex::default(),
             signing_in: Mutex::default(),
         };
         Ok(Arc::new(Self { house: Arc::new(house), clock, pace, handle, _runtime: runtime }))
@@ -636,6 +671,34 @@ impl Core {
                 Ok(())
             })
             .await;
+    }
+
+    // Pictures
+
+    /// One picture from a description, by an AI that can make some. It costs that AI's plan or key, so the person said
+    /// yes to it before. `run` is a name for `stop_picture`.
+    pub async fn make_picture(&self, run: String, ai: AiChoice, description: String, shape: PictureShape) -> Result<Vec<u8>> {
+        let house = self.house.clone();
+        let stop = Stop::default();
+        lock(&house.pictures).insert(run.clone(), stop.clone());
+        let done = house.clone();
+        let result = self
+            .on_core(async move {
+                house.must_be_on()?;
+                tokio::select! {
+                    _ = stop.stopped() => Err(Problem::new(ProblemKind::Other, say!("Stopped.")).into()),
+                    made = house.picture(&ai, &description, shape) => Ok(made?),
+                }
+            })
+            .await;
+        lock(&done.pictures).remove(&run);
+        result
+    }
+
+    pub fn stop_picture(&self, run: String) {
+        if let Some(stop) = lock(&self.house.pictures).get(&run) {
+            stop.stop();
+        }
     }
 
     // The list of AIs

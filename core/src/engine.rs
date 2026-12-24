@@ -5,8 +5,8 @@
 
 use crate::actions::*;
 use crate::agent::{self, ApiAgent, Limits};
+use crate::api::api_address;
 use crate::api::discover::{self, LocalApp, TestReport};
-use crate::api::{Endpoint, api_address};
 use crate::apps::{self, AppInfo, Launch, acp::Acp, claude::Claude, codex::Codex, grok::Grok, muse::Muse, opencode::OpenCode, probe, process};
 use crate::backend::{Added, Backend, File, Input, Work, system};
 use crate::broker::*;
@@ -1054,19 +1054,7 @@ impl Inner {
         if ai.kind == AiKind::Api {
             let api = self.shared.common.settings().apis.iter().find(|a| Some(&a.id) == ai.connection.as_ref()).cloned();
             let api = api.ok_or_else(|| Problem::new(ProblemKind::ModelMissing, say!("This connection was removed. Choose another AI.")))?;
-            if api.off {
-                return Err(Problem::new(ProblemKind::TurnedOff, say!("{name} is off.", name = api.name)));
-            }
-            let key = if api.has_key {
-                let (keys, id) = (self.house.keys.clone(), api.id.clone());
-                let key = tokio::task::spawn_blocking(move || keys.read(id)).await.ok().flatten();
-                Some(key.ok_or_else(|| {
-                    Problem::new(ProblemKind::KeyRefused, say!("The key for {name} is not in the Keychain. Enter it again in Settings.", name = api.name))
-                })?)
-            } else {
-                None
-            };
-            let endpoint = Endpoint::new(api.style, &api.address, key)?;
+            let endpoint = self.house.endpoint(&api).await?;
             let model = agent::known_model(&endpoint, &api.models, ai.model.as_deref()).await?;
             let agent = ApiAgent { endpoint, model, limits: Limits::default() };
             if agent.is_needed() || self.house.only_loop.load(Ordering::Relaxed) {

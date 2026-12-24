@@ -327,7 +327,7 @@ async fn talk(codex: &mut Connection, thread: &str, input: &Input, text: &str, w
     }
 }
 
-async fn problem(error: &Value, codex: &mut Connection) -> Problem {
+pub(super) async fn problem(error: &Value, codex: &mut Connection) -> Problem {
     let info = &error["codexErrorInfo"];
     let kind = info.as_str().map(str::to_owned).or_else(|| info.as_object().and_then(|o| o.keys().next().cloned())).unwrap_or_default();
     let said = tools::clip(&tools::visible(error["message"].as_str().unwrap_or(&say!("Codex could not answer."))), 300);

@@ -231,6 +231,14 @@ impl Drop for Running {
     }
 }
 
+/// What a program says in one go. Nil when it fails or takes long.
+pub async fn output(program: &Path, arguments: &[&str], environment: &[(String, String)], folder: &Path) -> Option<String> {
+    let mut command = Command::new(program);
+    command.args(arguments).env_clear().envs(environment.iter().map(|(k, v)| (k, v))).current_dir(folder).stdin(Stdio::null()).kill_on_drop(true);
+    let output = tokio::time::timeout(Duration::from_secs(20), command.output()).await.ok()?.ok()?;
+    output.status.success().then(|| String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
 pub async fn version(program: &Path) -> Option<String> {
     let mut command = Command::new(program);
     command.arg("--version").env_clear().envs(environment()).stdin(Stdio::null()).kill_on_drop(true);
