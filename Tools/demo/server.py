@@ -292,10 +292,13 @@ class Handler(BaseHTTPRequestHandler):
         shown = "../../.evil/name.txt" if name == "name" else name
         self.send_header("Content-Disposition", f'attachment; filename="{shown}"')
         self.end_headers()
-        for _ in range(parts):
-            self.wfile.write(b"wave\n" * (size // 5))
-            self.wfile.flush()
-            time.sleep(0.1 if parts > 1 else 0)
+        try:
+            for _ in range(parts):
+                self.wfile.write(b"wave\n" * (size // 5))
+                self.wfile.flush()
+                time.sleep(0.1 if parts > 1 else 0)
+        except ConnectionError:
+            pass  # Somebody stopped the download.
 
     def start(self, length, cookie=None):
         self.send_response(200)

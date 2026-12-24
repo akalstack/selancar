@@ -28,7 +28,7 @@ An app with Chromium inside uses it. `--webkit` makes it use WebKit instead. An 
 
 Check the result with `APP=build/chromium-arm64/Selancar.app scripts/check-engine.sh chromium`, and its movements with `APP=build/chromium-arm64/Selancar.app scripts/bench.sh chromium`.
 
-**While you work, run only the parts your change touches:** add `--parts input,crash`. The parts are `loading` (always runs), `history`, `everyday`, `data`, `failures`, `input`, `resizing`, `windows`, `control`, `actions`, `crash`, `hidden`, `sleeping`, `tabs`, `extensions`, `panel`, `passwords`, `apple`, `bitwarden` and `blocker`. The Swift tests have the same with `make test ONLY=RoutineTests`. Run everything once at the end, and after a move to a newer Chromium.
+**While you work, run only the parts your change touches:** add `--parts input,crash`. The parts are `loading` (always runs), `history`, `everyday`, `files`, `data`, `failures`, `input`, `resizing`, `windows`, `control`, `actions`, `crash`, `hidden`, `sleeping`, `tabs`, `extensions`, `panel`, `passwords`, `apple`, `bitwarden` and `blocker`. The Swift tests have the same with `make test ONLY=RoutineTests`. Run everything once at the end, and after a move to a newer Chromium.
 
 **`SKIPPED` means a check could not look.** Four checks look at the real window. macOS shows the layers that Chromium's GPU process draws only to programs with permission to record the screen, and a terminal or a background service may not have it. Give it that permission, or run `--parts loading,crash,hidden,tabs --in-process-gpu` as well: the layers are then in our own process, and all four can look.
 
