@@ -13,6 +13,7 @@
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/string_view_util.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
@@ -64,7 +65,7 @@ class WholePicture : public content::DevToolsAgentHostClient {
 
   void Finish(bool is_fine, const std::string& text) {
     if (is_attached_) {
-      std::exchange(is_attached_, false);
+      is_attached_ = false;
       host_->DetachClient(this);
     }
     weak_.InvalidateWeakPtrs();

@@ -23,7 +23,7 @@
 #include "components/permissions/chooser_controller.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
-#include "device/fido/fido_transport_protocol.h"
+#include "device/fido/public/fido_transport_protocol.h"
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/page.h"
 #include "ui/display/types/display_constants.h"

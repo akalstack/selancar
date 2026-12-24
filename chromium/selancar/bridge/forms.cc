@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/i18n/language_tag.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/no_destructor.h"
@@ -18,6 +19,8 @@
 #include "base/values.h"
 #include "chrome/browser/autofill/personal_data_manager_factory.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/global_features.h"
+#include "components/application_locale_storage/application_locale_storage.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/autofill/core/browser/data_manager/addresses/address_data_manager.h"
 #include "components/autofill/core/browser/data_manager/payments/payments_data_manager.h"
@@ -63,8 +66,8 @@ constexpr std::pair<const char*, autofill::FieldType> kParts[] = {
     {"email", autofill::EMAIL_ADDRESS},
 };
 
-const std::string& Locale() {
-  return g_browser_process->GetApplicationLocale();
+const base::i18n::LanguageTag& Locale() {
+  return g_browser_process->GetFeatures()->application_locale_storage()->GetTag();
 }
 
 std::string Part(const AutofillProfile& address, autofill::FieldType type) {
