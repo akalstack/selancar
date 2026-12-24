@@ -57,8 +57,15 @@ public final class WebKitEngine: BrowserEngine {
         configuration.applicationNameForUserAgent = "Version/26.0 Safari/605.1.15"
         TroubleWatch.install(in: configuration.userContentController)
         IconWatch.install(in: configuration.userContentController)
-        configuration.userContentController.addUserScript(Self.noPasskeys)
+        if !Self.mayUsePasskeys { configuration.userContentController.addUserScript(Self.noPasskeys) }
     }
+
+    /// Apple gives this permission to browsers, and it is part of the app's signature.
+    private static let mayUsePasskeys: Bool = {
+        guard let me = SecTaskCreateFromSelf(nil) else { return false }
+        let name = "com.apple.developer.web-browser.public-key-credential" as CFString
+        return SecTaskCopyValueForEntitlement(me, name, nil) as? Bool == true
+    }()
 
     /// Without Apple's permission for browsers a passkey never works here. A site that finds none offers the password
     /// instead of a question that fails. WebKit has nothing else behind `navigator.credentials`.
