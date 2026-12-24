@@ -233,6 +233,7 @@ struct GalleryDiscover: View {
 
 /// One of the large ones at the top.
 private struct GalleryCard: View {
+    @Environment(\.palette) private var palette
     let shell: ShellModel
     let model: GalleryModel
     let entry: GalleryEntry
@@ -268,7 +269,8 @@ private struct GalleryCard: View {
             shape.fill(Theme.field)
             shape.fill(
                 LinearGradient(
-                    colors: [.clear, Theme.category(entry.category).opacity(isHovering ? 0.2 : 0.14)], startPoint: .center,
+                    colors: [.clear, Theme.category(entry.category).opacity(isHovering ? 0.2 : 0.14).color(palette)],
+                    startPoint: .center,
                     endPoint: .bottom))
             shape.strokeBorder(Theme.hairline)
         }

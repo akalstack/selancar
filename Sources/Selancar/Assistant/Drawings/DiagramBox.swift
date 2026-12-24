@@ -19,16 +19,16 @@ final class DiagramBox: AnswerBox {
     private var elements: [NSAccessibilityElement] = []
     private static let waiting: CGFloat = 40, edge: CGFloat = 6
 
-    init(motion: MotionSettings) {
+    init(motion: MotionSettings, look: ProfileLook?) {
         self.motion = motion
         line = HostView(rootView: AnyView(EmptyView()))
         button = HostView(rootView: AnyView(EmptyView()))
         super.init(frame: .zero)
         wantsLayer = true
-        line.rootView = AnyView(DrawingLine().environment(motion))
+        line.rootView = AnyView(DrawingLine().environment(motion).themed(look))
         button.rootView = AnyView(
             DiagramButton(nearness: nearness) { [weak self] in self.map { $0.open($0) } }
-                .environment(motion).environment(\.hasHoverLabels, true).tint(Theme.accent).ruledRing())
+                .stageEnvironment(motion, look))
         scroll.documentView = canvas
         scroll.isHidden = true
         button.isHidden = true
@@ -43,7 +43,7 @@ final class DiagramBox: AnswerBox {
 
     required init?(coder: NSCoder) { fatalError("Not used") }
 
-    override var paper: Color { didSet { canvas.paper = paper } }
+    override var paper: ThemeColor { didSet { canvas.paper = paper } }
     var source: String { code.lines.joined(separator: "\n") }
     override var words: String { source }
     override func takes(_ code: AnswerDocument.Code) -> Bool { Drawing.of(code) == .diagram }
@@ -154,7 +154,7 @@ final class DiagramCanvas: NSView {
         context.saveGState()
         context.translateBy(x: offset.x, y: offset.y)
         context.scaleBy(x: scale, y: scale)
-        DiagramPainter(picture: picture, paper: paper).draw(in: context)
+        DiagramPainter(picture: picture, paper: paper, colors: liveColors).draw(in: context)
         context.restoreGState()
     }
 

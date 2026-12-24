@@ -70,7 +70,7 @@ struct SkillIcon: View {
     /// The id in the Gallery, for its own symbol.
     var id = ""
     let size: CGFloat
-    var color: Color = Theme.quiet
+    var color: ThemeColor = Theme.quiet
 
     var body: some View {
         if let service = ServiceMark.service(ofSites: sites) {
@@ -88,7 +88,7 @@ struct NamedSkillIcon: View {
     let skills: Skills?
     let name: String
     let size: CGFloat
-    var color: Color = Theme.quiet
+    var color: ThemeColor = Theme.quiet
 
     var body: some View {
         let skill = skills?.all.filter { name.contains($0.skill.title) }.max { $0.skill.title.count < $1.skill.title.count }

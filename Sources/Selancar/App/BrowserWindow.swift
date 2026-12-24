@@ -3,7 +3,8 @@ import SelancarCore
 import SwiftUI
 
 /// The main window. AppKit, so the shell controls the title bar and the order of keyboard shortcuts.
-final class BrowserWindow: QuietWindow, NSWindowDelegate {
+final class BrowserWindow: QuietWindow, NSWindowDelegate, HasLiveColors {
+    var liveColors: LiveColors { shell.space.look.live }
     /// The profile in view. The others of this window stay below it, see `WindowCenter.Open`.
     private(set) var shell: ShellModel
     private(set) var stage: StageView
@@ -27,6 +28,8 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate {
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false
         )
+        // One dark look for every private window, so nobody takes it for another.
+        if shell.space.isPrivate { appearance = NSAppearance(named: .darkAqua) }
         title = shell.space.isPrivate ? "Selancar, Private" : "Selancar"
         titleVisibility = .hidden
         titlebarAppearsTransparent = true
@@ -219,7 +222,7 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate {
         }
         setup = model
         shell.isInSetup = true
-        let view = HostView.of(SetupView(model: model), shell.motion)
+        let view = HostView.of(SetupView(model: model), shell.motion, shell.space.look)
         root.cover(with: view, motion: shell.motion)
         // From here Tab goes through what setup shows.
         _ = makeFirstResponder(view)
@@ -283,8 +286,8 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate {
     override func fieldEditor(_ createFlag: Bool, for object: Any?) -> NSText? {
         let editor = super.fieldEditor(createFlag, for: object)
         if let view = editor as? NSTextView {
-            view.selectedTextAttributes = [.backgroundColor: NSColor(Theme.selection)]
-            view.insertionPointColor = NSColor(Theme.accent)
+            view.selectedTextAttributes = [.backgroundColor: Theme.selection.ns(liveColors)]
+            view.insertionPointColor = Theme.accent.ns(liveColors)
             if object.map({ !($0 is NSSecureTextField) }) == true { AddressCopy.teach(view) }
         }
         return editor

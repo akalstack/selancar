@@ -55,7 +55,7 @@ final class WorkArcView: SeenView {
     override var isFlipped: Bool { true }
     override var wantsUpdateLayer: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
-    override func updateLayer() { arc.strokeColor = NSColor(Theme.accent).cgColor }
+    override func updateLayer() { arc.strokeColor = Theme.accent.cg(in: self) }
 
     override func layout() {
         super.layout()

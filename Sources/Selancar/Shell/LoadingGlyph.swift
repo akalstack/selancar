@@ -89,7 +89,7 @@ final class RingView: SeenView {
     override var wantsUpdateLayer: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    override func updateLayer() { ring.strokeColor = NSColor(Theme.accent).cgColor }
+    override func updateLayer() { ring.strokeColor = Theme.accent.cg(in: self) }
 
     override func layout() {
         super.layout()

@@ -56,7 +56,7 @@ final class LogoLayerView: SeenView {
         CATransaction.setDisableActions(true)
         for (drop, tones, flat) in [(lower, Theme.logoLower, Theme.logoLowerFlat), (upper, Theme.logoUpper, Theme.logoUpperFlat)]
         {
-            drop.colors = (isSmall ? [flat, flat] : tones).map { NSColor($0).cgColor }
+            drop.colors = (isSmall ? [flat, flat] : tones).map { $0.cg(in: self) }
         }
         CATransaction.commit()
     }

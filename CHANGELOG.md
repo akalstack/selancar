@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Themes:** eight ready ones, each with a light and a dark side, or a whole theme made from any color, with a slider for how much of it is seen. A color that would be hard to read is moved to the nearest one that works. Each profile has its own, and a change is a short fade of the window
+- **Customize the new tab** with the button in its corner: a theme, the quiet glow, a plain or a drawn background, or your own picture, which you can move and enlarge. Logo, sites and suggestions can be hidden, and the sites can be the pinned ones, your own or the ones you visit most. Undo and Back to the Original are always there
+- Your own picture stays on this Mac as a copy without the place it was taken. Selancar lightens or darkens it just enough for the text on it, and offers a theme in its colors
+- **A private window** always has the same dark look
 - **The Gallery is one page in a tab** for everything you can add and everything you added: Discover, Skills, Connectors and Added, with search over all of it. Each thing has one button and a page of its own, with an example to try, what AI may do by itself and what it asks first. It takes the place of the windows for skills and for the Gallery, and of the connectors in Settings
 - **Services show their own icon** in the Gallery, the lists of + and /, the input, approval cards, the steps of a chat and routines. A connector gets the icon of a known service only at that service's address. Others show the picture they send, after a check, or their first letter
 - **Use in new chats** for each connector, off by default. Sign Out keeps a connector and removes its sign-in

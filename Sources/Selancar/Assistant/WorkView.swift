@@ -89,7 +89,7 @@ struct ReachButtons: View {
 /// Over text: nothing below shines through, and an edge and a soft shadow set it apart on light and on dark.
 private struct Floating<Outline: InsettableShape>: View {
     let shape: Outline
-    let fill: Color
+    let fill: ThemeColor
     var body: some View {
         shape.fill(fill).strokeBorder(Theme.hairline)
             .background(shape.fill(Theme.surface).shadow(color: Theme.shadow.opacity(0.18), radius: 6, y: 2))

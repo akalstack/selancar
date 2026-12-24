@@ -16,14 +16,22 @@ struct StartView: View {
                 window: CGSize(width: card.size.width + ShellLayout.margin * 2, height: card.size.height + 60),
                 isSidebarOpen: false, isAssistantOpen: false, view: .start, hasPage: false)
             let input = layout.input(height: shell.inputHeight).offsetBy(dx: -ShellLayout.margin, dy: -ShellLayout.toolbarHeight)
+            let tab = shell.space.look.look.newTab
+            let isOnPicture = tab.background == .picture && shell.space.look.picture != nil
             let isTyping = !(shell.tab?.input.isEmpty ?? true)
             ZStack(alignment: .top) {
-                LogoView(motion: shell.view == .start ? .sway : .still)
-                    .frame(width: ShellLayout.startLogo, height: ShellLayout.startLogo)
-                    .accessibilityElement()
-                    .accessibilityLabel("New Tab")
-                    .accessibilityAddTraits(.isHeader)
-                    .offset(y: input.minY - ShellLayout.startGap - ShellLayout.startLogo)
+                if !tab.showsLogo {
+                    Color.clear.frame(height: 1).accessibilityElement().accessibilityLabel("New Tab")
+                        .accessibilityAddTraits(.isHeader)
+                }
+                if tab.showsLogo {
+                    LogoView(motion: shell.view == .start ? .sway : .still)
+                        .frame(width: ShellLayout.startLogo, height: ShellLayout.startLogo)
+                        .accessibilityElement()
+                        .accessibilityLabel("New Tab")
+                        .accessibilityAddTraits(.isHeader)
+                        .offset(y: input.minY - ShellLayout.startGap - ShellLayout.startLogo)
+                }
 
                 VStack(spacing: 28) {
                     if shell.space.isPrivate {
@@ -33,8 +41,8 @@ struct StartView: View {
                         .font(.system(size: 13)).foregroundStyle(Theme.quiet).multilineTextAlignment(.center)
                         .frame(width: min(input.width, 440))
                     }
-                    if !shell.store.tabs.pinned.isEmpty, card.size.height > 480 { Apps(shell: shell) }
-                    if let chats = shell.chats {
+                    if shell.hasStartSites, card.size.height > 480 { StartSites(shell: shell, isOnPicture: isOnPicture) }
+                    if tab.showsSuggestions, let chats = shell.chats {
                         AIItem(.suggestions, "suggestions", shell.ai) {
                             Suggestions(shell: shell, chats: chats).frame(width: min(input.width, 640))
                         }
@@ -47,6 +55,13 @@ struct StartView: View {
                 .accessibilityHidden(isTyping)
                 .transaction(value: shell.store.activeID) { $0.animation = nil }
                 .animation(motion.fade, value: isTyping)
+
+                if !shell.space.look.isFixed {
+                    CustomizeButton(shell: shell, isOnPicture: isOnPicture)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                        .padding(14)
+                        .opacity(shell.customizer.isOpen ? 0 : 1)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .clipped()
@@ -76,6 +91,25 @@ private struct Suggestions: View {
         case .ask(let question, let tabs): shell.ask(question, sharing: tabs)
         case .openChat(let id): shell.openChat(id, from: .pointer)
         }
+    }
+}
+
+extension ShellModel {
+    /// Without any, no gap stays.
+    fileprivate var hasStartSites: Bool {
+        let tab = space.look.look.newTab
+        guard tab.showsSites else { return false }
+        return switch tab.sites {
+        case .pinned: !store.tabs.pinned.isEmpty
+        case .chosen: !tab.chosen.isEmpty
+        case .visited: !visitedMost.isEmpty
+        }
+    }
+
+    /// A private window has no history, so nothing of it can get here.
+    fileprivate var visitedMost: [URL] {
+        guard !space.isPrivate else { return [] }
+        return space.library.frequentSites.prefix(NewTabLook.mostSites).compactMap { URL(string: "https://\($0)/") }
     }
 }
 
@@ -156,43 +190,92 @@ private struct ChipFlow: Layout {
     }
 }
 
-/// Pinned tabs, large enough to hit without looking.
-private struct Apps: View {
+/// A row of sites, large enough to hit without looking: pinned tabs, chosen by hand, or visited most.
+private struct StartSites: View {
     let shell: ShellModel
+    /// Quiet words could not be read there.
+    let isOnPicture: Bool
 
     var body: some View {
         let _ = WorkCount.built("Apps")
+        let tab = shell.space.look.look.newTab
         HStack(spacing: 8) {
-            ForEach(shell.store.tabs.pinned.prefix(8)) { tab in
-                Button {
-                    shell.run(.switchTo(tab.id), from: .pointer)
-                } label: {
-                    VStack(spacing: 7) {
-                        icon(tab).frame(width: 44, height: 44)
-                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.field))
-                            .overlay(alignment: .topTrailing) {
-                                if let unread = shell.store.models[tab.id]?.page?.unread {
-                                    UnreadBadge(unread: unread).offset(x: 4, y: -4)
-                                }
-                            }
-                        Text(name(tab)).font(.system(size: 11)).foregroundStyle(Theme.quiet).lineLimit(1)
+            switch tab.sites {
+            case .pinned:
+                ForEach(shell.store.tabs.pinned.prefix(NewTabLook.mostSites)) { tab in
+                    let name = (tab.home ?? tab.url)?.siteName ?? tab.title
+                    StartSite(name: name, isOnPicture: isOnPicture, unread: shell.store.models[tab.id]?.page?.unread) {
+                        shell.run(.switchTo(tab.id), from: .pointer)
+                    } icon: {
+                        if let icon = shell.store.icon(of: tab.id) {
+                            SitePicture(icon: icon, size: 24)
+                        } else {
+                            SiteTile(name: name, size: 26)
+                        }
                     }
-                    .frame(width: 66)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(PressStyle(scale: 0.94))
-                .accessibilityLabel(name(tab))
+            case .chosen: ForEach(tab.chosen) { site($0.url, $0.name) }
+            case .visited: ForEach(shell.visitedMost, id: \.self) { url in site(url, url.siteName) }
             }
         }
     }
 
-    private func name(_ tab: BrowserTab) -> String { (tab.home ?? tab.url)?.siteName ?? tab.title }
-
-    @ViewBuilder private func icon(_ tab: BrowserTab) -> some View {
-        if let icon = shell.store.icon(of: tab.id) {
-            SitePicture(icon: icon, size: 24)
-        } else {
-            SiteTile(name: name(tab), size: 26)
+    private func site(_ url: URL, _ name: String) -> some View {
+        StartSite(name: name, isOnPicture: isOnPicture) {
+            shell.openSite(url)
+        } icon: {
+            StartSiteIcon(shell: shell, url: url, name: name, size: 24)
         }
+    }
+}
+
+private struct StartSite<Icon: View>: View {
+    let name: String
+    let isOnPicture: Bool
+    var unread: Unread?
+    let open: () -> Void
+    @ViewBuilder let icon: Icon
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        Button(action: open) {
+            VStack(spacing: 7) {
+                icon.frame(width: 44, height: 44)
+                    .background(shape.fill(Theme.field)).background { if isOnPicture { shape.fill(Theme.surface.opacity(0.75)) } }
+                    .overlay(alignment: .topTrailing) { if let unread { UnreadBadge(unread: unread).offset(x: 4, y: -4) } }
+                Text(name).font(.system(size: 11)).foregroundStyle(isOnPicture ? Theme.ink : Theme.quiet).lineLimit(1)
+            }
+            .frame(width: 66)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(scale: 0.94))
+        .accessibilityLabel(name)
+    }
+}
+
+/// The icon the profile has already. Nothing is fetched for it.
+struct StartSiteIcon: View {
+    let shell: ShellModel
+    let url: URL
+    let name: String
+    let size: CGFloat
+
+    var body: some View {
+        if let icon = shell.space.icons[url.siteName] {
+            SitePicture(icon: icon, size: size)
+        } else {
+            SiteTile(name: name, size: size + 2)
+        }
+    }
+}
+
+/// Quiet, in the corner of a new tab.
+private struct CustomizeButton: View {
+    let shell: ShellModel
+    let isOnPicture: Bool
+
+    var body: some View {
+        IconButton(symbol: "paintpalette", label: "Customize") { shell.customize(from: .pointer) }
+            .background { if isOnPicture { Circle().fill(Theme.surface.opacity(0.75)).padding(3) } }
     }
 }

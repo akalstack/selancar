@@ -26,7 +26,9 @@ final class ChatSurface: SurfaceView {
 
     init(shell: ShellModel, chats: ChatController) {
         self.shell = shell
-        func host(_ view: some View, isCalm: Bool = false) -> HostView<AnyView> { .of(view, shell.motion, isCalm: isCalm) }
+        func host(_ view: some View, isCalm: Bool = false) -> HostView<AnyView> {
+            .of(view, shell.motion, shell.space.look, isCalm: isCalm)
+        }
         transcript = host(TranscriptView(shell: shell, chats: chats))
         title = host(ChatTitle(shell: shell, chats: chats), isCalm: true)
         actions = host(ChatActions(shell: shell, chats: chats), isCalm: true)

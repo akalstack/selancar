@@ -12,7 +12,7 @@ final class ExtensionPanelView: SurfaceView {
 
     init(shell: ShellModel) {
         self.shell = shell
-        title = HostView.of(PanelTitle(shell: shell), shell.motion)
+        title = HostView.of(PanelTitle(shell: shell), shell.motion, shell.space.look)
         super.init(fill: Theme.surface, border: Theme.hairline, radius: Theme.pageRadius, clips: true)
         setAccessibilityLabel("Side panel")
         addSubview(title)

@@ -299,7 +299,7 @@ final class TabBarView: NSView {
 
     init(shell: ShellModel) {
         self.shell = shell
-        ground = .of(BarGround(), shell.motion)
+        ground = .of(BarGround(), shell.motion, shell.space.look)
         super.init(frame: .zero)
         wantsLayer = true
         addSubview(ground)

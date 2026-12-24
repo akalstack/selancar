@@ -49,6 +49,23 @@ struct SettingsCatalog {
                 key: "theme", title: "Light or dark", words: "appearance color theme dark light automatic", place: .appearance,
                 values: Appearance.allCases.map(\.rawValue), get: { look.appearance.rawValue },
                 set: { Appearance(rawValue: $0).map(look.set) }),
+            Item(
+                key: "color-theme", title: "Theme of this profile", words: "color colors look customize accent",
+                place: .appearance, values: ReadyTheme.allCases.map(\.rawValue),
+                get: {
+                    switch shell.space.look.look.colors {
+                    case .ready(let theme): theme.rawValue
+                    // Only Undo gives this back.
+                    case .own(let color): "#" + String(color.hex, radix: 16)
+                    }
+                },
+                set: { name in
+                    if let theme = ReadyTheme(rawValue: name) {
+                        shell.space.look.change { $0.colors = .ready(theme) }
+                    } else if name.hasPrefix("#"), let hex = UInt32(name.dropFirst(), radix: 16) {
+                        shell.space.look.change { $0.colors = .own(Shade(hex)) }
+                    }
+                }),
         ]
         items += ToolbarButton.allCases.map { button in
             Item(

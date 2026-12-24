@@ -3,6 +3,7 @@ import SwiftUI
 
 /// The window in small, drawn from the same geometry as the real one, so one can turn into the other.
 struct WindowPicture: View {
+    @Environment(\.palette) private var palette
     let model: SetupModel
     let window: CGSize
 
@@ -101,7 +102,7 @@ struct WindowPicture: View {
         let input = layout.input()
         return ZStack(alignment: .topLeading) {
             let light = min(660, layout.card.width)
-            RadialGradient(colors: [Theme.glow, .clear], center: .center, startRadius: 0, endRadius: light / 2)
+            RadialGradient(colors: [Theme.glow.color(palette), .clear], center: .center, startRadius: 0, endRadius: light / 2)
                 .scaleEffect(y: 0.3).frame(width: light, height: light)
                 .offset(x: input.midX - light / 2, y: input.midY + 40 - light / 2)
             LogoView().frame(width: ShellLayout.startLogo, height: ShellLayout.startLogo)

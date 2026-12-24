@@ -1,0 +1,172 @@
+import AppKit
+import SelancarCore
+
+/// Behind a new tab: the own picture or a calm drawing in the colors of the theme. Finished layers, so nothing runs while
+/// it is seen. The quiet glow is a view of its own, because it goes with the input.
+final class StartBackdrop: NSView {
+    private let look: ProfileLook
+    private let picture = CALayer(), veil = CALayer(), drawing = CALayer()
+    /// What the drawing was made for.
+    private var drawn: (kind: DrawnBackground, size: CGSize)?
+    private var isShown = false
+
+    init(_ look: ProfileLook) {
+        self.look = look
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.masksToBounds = true
+        layer?.cornerCurve = .continuous
+        layer?.cornerRadius = Theme.pageRadius
+        picture.contentsGravity = .resize
+        for part in [drawing, picture, veil] { layer?.addSublayer(part) }
+        setAccessibilityElement(false)
+        setAccessibilityHidden(true)
+        look.changed.listen(self) { [unowned self] in needsDisplay = true }
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    override var isFlipped: Bool { true }
+    override var wantsUpdateLayer: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func arrange(_ layout: ShellLayout, with spring: LayerSpring?) {
+        move(to: layout.card, with: spring)
+        isShown = layout.view == .start
+        fade(to: isShown ? 1 : 0, over: spring == nil ? nil : isShown ? 0.24 : 0.12)
+        if isShown { isHidden = false }
+    }
+
+    /// After a movement.
+    func rest() { isHidden = !isShown }
+
+    override func setFrameSize(_ size: NSSize) {
+        super.setFrameSize(size)
+        needsDisplay = true
+    }
+
+    override func updateLayer() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        let tab = look.look.newTab, side = effectiveAppearance.side
+        let image = tab.background == .picture ? look.picture : nil
+        [picture, veil].forEach { $0.isHidden = image == nil }
+        if let image, let placed = tab.picture {
+            if picture.contents as! CGImage? !== image { picture.contents = image }
+            picture.frame = placed.rect(of: CGSize(width: image.width, height: image.height), in: bounds.size)
+            veil.frame = bounds
+            veil.backgroundColor = look.palette[.surface][side].opacity(look.palette.veil(over: placed, side)).cgColor
+        }
+        guard case .drawn(let kind) = tab.background, bounds.width > 0 else {
+            drawing.isHidden = true
+            return
+        }
+        drawing.isHidden = false
+        drawing.frame = bounds
+        if drawn?.kind != kind || drawn?.size != bounds.size {
+            drawing.sublayers = BackdropDrawing.layers(kind, in: bounds.size)
+            drawn = (kind, bounds.size)
+        }
+        BackdropDrawing.paint(drawing, in: look.palette, side)
+    }
+}
+
+/// The calm drawings. Each is a few shapes in the accent of the theme. How much of it they may lay over the page is
+/// worked out from the text that stands on them, and `share` is each shape's part of that.
+enum BackdropDrawing {
+    private static let share = "share"
+
+    static func layers(_ kind: DrawnBackground, in size: CGSize) -> [CALayer] {
+        switch kind {
+        case .dawn: dawn(size)
+        case .waves: waves(size)
+        case .hills: hills(size)
+        case .dots: dots(size)
+        }
+    }
+
+    static func paint(_ drawing: CALayer, in palette: Palette, _ side: Side) {
+        let most = palette.mostColor(side)
+        for layer in drawing.sublayers ?? [] {
+            let color = palette[.accent][side].opacity(most * (layer.value(forKey: share) as? Double ?? 0))
+            if let light = layer as? CAGradientLayer {
+                light.colors = [0, 0.25, 0.6, 1].map { color.opacity($0).cgColor }
+            } else {
+                (layer as? CAShapeLayer)?.fillColor = color.cgColor
+            }
+        }
+    }
+
+    private static func shape(_ part: Double, _ path: CGPath) -> CALayer {
+        let layer = CAShapeLayer()
+        layer.path = path
+        layer.setValue(part, forKey: share)
+        return layer
+    }
+
+    /// Light from below.
+    private static func dawn(_ size: CGSize) -> [CALayer] {
+        let light = CAGradientLayer()
+        light.frame = CGRect(origin: .zero, size: size)
+        light.locations = [0.25, 0.55, 0.8, 1]
+        light.setValue(1.0, forKey: share)
+        return [light]
+    }
+
+    /// Long soft lines, one before the other.
+    private static func waves(_ size: CGSize) -> [CALayer] {
+        (0..<4).map { index in
+            let step = Double(index), base = size.height * (0.62 + 0.1 * step), height = size.height * (0.05 + 0.008 * step)
+            let path = CGMutablePath()
+            path.move(to: CGPoint(x: 0, y: size.height))
+            for part in 0...48 {
+                let x = Double(part) / 48
+                let y = base + sin(x * .pi * (2.1 - 0.25 * step) + step * 1.35) * height
+                path.addLine(to: CGPoint(x: x * size.width, y: y))
+            }
+            path.addLine(to: CGPoint(x: size.width, y: size.height))
+            path.closeSubpath()
+            return shape(0.25, path)
+        }
+    }
+
+    /// Three ranges, the near one the clearest.
+    private static func hills(_ size: CGSize) -> [CALayer] {
+        let ranges: [(Double, [(Double, Double)])] = [
+            (0.22, [(0, 0.72), (0.18, 0.6), (0.4, 0.74), (0.66, 0.56), (0.86, 0.7), (1, 0.64)]),
+            (0.33, [(0, 0.82), (0.25, 0.74), (0.5, 0.84), (0.78, 0.72), (1, 0.8)]),
+            (0.45, [(0, 0.88), (0.32, 0.93), (0.62, 0.85), (1, 0.93)]),
+        ]
+        return ranges.map { part, points in
+            let points = points.map { CGPoint(x: $0.0 * size.width, y: $0.1 * size.height) }
+            let path = CGMutablePath()
+            path.move(to: CGPoint(x: 0, y: size.height))
+            path.addLine(to: points[0])
+            for (from, to) in zip(points, points.dropFirst()) {
+                let middle = (from.x + to.x) / 2
+                path.addCurve(to: to, control1: CGPoint(x: middle, y: from.y), control2: CGPoint(x: middle, y: to.y))
+            }
+            path.addLine(to: CGPoint(x: size.width, y: size.height))
+            path.closeSubpath()
+            return shape(part, path)
+        }
+    }
+
+    /// A quiet grid that gets lighter toward the top.
+    private static func dots(_ size: CGSize) -> [CALayer] {
+        let gap = 30.0, rows = 5
+        let all = Int(size.height / gap) + 1, columns = Int(size.width / gap) + 1
+        return (0..<rows).map { band in
+            let path = CGMutablePath()
+            for row in (all * band / rows)..<(all * (band + 1) / rows) {
+                for column in 0..<columns {
+                    path.addEllipse(
+                        in: CGRect(x: (Double(column) + 0.5) * gap - 1.5, y: (Double(row) + 0.5) * gap - 1.5, width: 3, height: 3)
+                    )
+                }
+            }
+            return shape(0.2 + 0.2 * Double(band), path)
+        }
+    }
+}

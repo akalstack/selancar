@@ -136,8 +136,8 @@ extension HostView<AnyView> {
     /// Any view of the shell, with what all of them need.
     /// - Parameter isCalm: It only plays animations of its own. A spring that moves the tabs would otherwise have it laid
     ///   out on every frame too, for a change nobody can see.
-    static func of(_ view: some View, _ motion: MotionSettings, isCalm: Bool = false) -> HostView<AnyView> {
-        let content = view.stageEnvironment(motion)
+    static func of(_ view: some View, _ motion: MotionSettings, _ look: ProfileLook?, isCalm: Bool = false) -> HostView<AnyView> {
+        let content = view.stageEnvironment(motion, look)
         let host = HostView(rootView: isCalm ? AnyView(content.transaction { $0.animation = nil }) : AnyView(content))
         host.name = name(of: view)
         return host
@@ -171,12 +171,12 @@ extension HostView {
 
 /// A flat colored surface whose layer can move, grow and round its corners. It follows light and dark.
 class SurfaceView: NSView {
-    var fill: Color? { didSet { needsDisplay = true } }
-    var border: Color? { didSet { needsDisplay = true } }
+    var fill: ThemeColor? { didSet { needsDisplay = true } }
+    var border: ThemeColor? { didSet { needsDisplay = true } }
     enum BorderRule { case always, withContrast }
     var showsBorder = BorderRule.always
 
-    init(fill: Color? = nil, border: Color? = nil, radius: CGFloat = 0, clips: Bool = false) {
+    init(fill: ThemeColor? = nil, border: ThemeColor? = nil, radius: CGFloat = 0, clips: Bool = false) {
         self.fill = fill
         self.border = border
         super.init(frame: .zero)
@@ -192,9 +192,9 @@ class SurfaceView: NSView {
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.backgroundColor = fill.map { NSColor($0).cgColor }
+        layer?.backgroundColor = fill?.cg(in: self)
         let strong = DisplayNeeds.shared.increasesContrast
-        layer?.borderColor = border.map { NSColor(strong ? Theme.strongEdge : $0).cgColor }
+        layer?.borderColor = border.map { (strong ? Theme.strongEdge : $0).cg(in: self) }
         layer?.borderWidth = border == nil || (showsBorder == .withContrast && !strong) ? 0 : 1
     }
 

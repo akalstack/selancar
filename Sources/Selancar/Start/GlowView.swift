@@ -10,6 +10,8 @@ final class GlowView: NSView {
     private static let size = CGSize(width: 860, height: 300)
 
     var isReduced = false { didSet { if isReduced != oldValue { breathe() } } }
+    /// Another background was chosen for the new tab.
+    var isPlain = false { didSet { gradient.isHidden = isPlain } }
     /// Nil without focus, else how much is typed, from 0 to 1.
     var energy: Double? { didSet { if energy != oldValue { grow() } } }
 
@@ -43,10 +45,10 @@ final class GlowView: NSView {
     override func updateLayer() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        let color = NSColor(Theme.glow)
+        let color = Theme.glow
         gradient.colors = (0...8).map { step in
             let distance = Double(step) / 8
-            return color.withAlphaComponent(color.alphaComponent * exp(-distance * distance * 5) * (1 - distance)).cgColor
+            return color.opacity(exp(-distance * distance * 5) * (1 - distance)).cg(in: self)
         }
         CATransaction.commit()
     }

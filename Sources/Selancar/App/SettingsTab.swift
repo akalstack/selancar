@@ -36,7 +36,7 @@ final class SettingsTab: OwnTab {
         .of(
             SettingsView(shell: shell, center: shell.windows ?? WindowCenter(), model: model)
                 // Its fields and lists use the labels of macOS, as other windows do.
-                .environment(\.hasHoverLabels, false), shell.motion)
+                .environment(\.hasHoverLabels, false), shell.motion, shell.space.look)
     }
 
     override func address(of url: URL) -> URL? { url.isSettings ? (SettingsPage(url) ?? .general).address : nil }

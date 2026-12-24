@@ -17,11 +17,12 @@ enum SurfaceMaterial {
 struct SidebarSurface: View {
     @Environment(MotionSettings.self) private var motion
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.palette) private var palette
 
     /// In the light theme a change in tone and a very soft shadow set it apart, and no line. On black a shadow cannot be
     /// seen, so there it keeps its faint edge. Increase Contrast has a clear line in both.
     private var isSoft: Bool { scheme == .light && !DisplayNeeds.shared.increasesContrast }
-    private var edge: Color { isSoft ? .clear : Theme.hairline }
+    private var edge: ThemeColor { isSoft ? .clear : Theme.hairline }
 
     private var material: SurfaceMaterial {
         if DisplayNeeds.shared.reducesTransparency || DisplayNeeds.shared.increasesContrast { return .solid }
@@ -41,10 +42,10 @@ struct SidebarSurface: View {
                 // The tint of the glass alone lets a bright page through, so a layer of our own lies on it.
                 if isSoft {
                     // macOS draws a grey rim around glass. It lies outside of what is shown.
-                    Color.clear.glassEffect(.regular.tint(Theme.glassTint), in: Rectangle()).padding(-Self.rim)
+                    Color.clear.glassEffect(.regular.tint(Theme.glassTint.color(palette)), in: Rectangle()).padding(-Self.rim)
                         .overlay(shape.fill(Theme.glassCover)).clipShape(shape)
                 } else {
-                    Color.clear.glassEffect(.regular.tint(Theme.glassTint), in: shape)
+                    Color.clear.glassEffect(.regular.tint(Theme.glassTint.color(palette)), in: shape)
                         .overlay(shape.fill(Theme.glassCover).strokeBorder(edge))
                 }
             }

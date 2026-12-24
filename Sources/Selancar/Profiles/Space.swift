@@ -13,6 +13,7 @@ final class Space {
     let isPrivate: Bool
     @ObservationIgnored let engine: any BrowserEngine
     let library: Library
+    let look: ProfileLook
     let sites: SiteSettings
     let downloads: DownloadCenter
     let icons: IconShelf
@@ -35,6 +36,7 @@ final class Space {
         self.isPrivate = isPrivate
         self.engine = engine
         library = Library(folder: folder, bookmarks: bookmarks)
+        look = ProfileLook(file: folder?.appending(path: "look.json"), isPrivate: isPrivate)
         sites = SiteSettings(file: folder?.appending(path: "sites.json"))
         self.downloads = downloads ?? DownloadCenter(file: folder?.appending(path: "downloads.json"))
         icons = IconShelf(folder: folder?.appending(path: "Icons", directoryHint: .isDirectory))
@@ -92,6 +94,7 @@ final class Space {
     func flush() async {
         await library.shelf.file.flush()
         await sites.file.flush()
+        await look.flush()
         await downloads.file.flush()
         await passwords.file.flush()
         await extensions.file.flush()

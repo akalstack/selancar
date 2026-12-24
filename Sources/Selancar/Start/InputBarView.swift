@@ -5,7 +5,7 @@ import SwiftUI
 /// The one input: in the center of a new tab, below a chat, and in the side panel. The same view and the
 /// same text the whole way.
 final class InputBarView: SurfaceView, ShapesPointer {
-    let text = InputTextView.make()
+    let text: InputTextView
     private let box: InputScrollView
     private let shell: ShellModel
     private let leading: HostView<AnyView>
@@ -33,8 +33,9 @@ final class InputBarView: SurfaceView, ShapesPointer {
 
     init(shell: ShellModel) {
         self.shell = shell
+        text = InputTextView.make(shell.space.look.live)
         box = InputScrollView(text)
-        func host(_ view: some View) -> HostView<AnyView> { .of(view, shell.motion, isCalm: true) }
+        func host(_ view: some View) -> HostView<AnyView> { .of(view, shell.motion, shell.space.look, isCalm: true) }
         leading = host(InputPills(shell: shell))
         trailing = host(InputActions(shell: shell))
         rows = host(InputRows(shell: shell))
@@ -71,7 +72,7 @@ final class InputBarView: SurfaceView, ShapesPointer {
 
     override func updateLayer() {
         super.updateLayer()
-        layer?.shadowColor = NSColor(Theme.shadow).cgColor
+        layer?.shadowColor = Theme.shadow.cg(in: self)
         layer?.shadowOpacity = shell.motion.effects == .full ? 0.14 : 0
         layer?.shadowRadius = 18
         layer?.shadowOffset = CGSize(width: 0, height: 8)

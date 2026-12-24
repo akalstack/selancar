@@ -41,7 +41,7 @@ nonisolated final class FormulaRoom: NSTextAttachment {
     /// The font of formulas looks smaller than that of the words around it.
     @MainActor static func size(beside size: CGFloat) -> CGFloat { size * 1.05 }
 
-    @MainActor static func room(for formula: String, words: String, size: CGFloat, color: Color) -> FormulaRoom? {
+    @MainActor static func room(for formula: String, words: String, size: CGFloat, color: NSColor) -> FormulaRoom? {
         guard let picture = FormulaShelf.shared.picture(formula, size: Self.size(beside: size), isAlone: false) else {
             return nil
         }
@@ -50,7 +50,7 @@ nonisolated final class FormulaRoom: NSTextAttachment {
         let font = NSFont.systemFont(ofSize: size)
         // A little higher than a line still fits between two of them, so no line has to move.
         room.isTall = picture.ascent > font.ascender + 3 || picture.descent > -font.descender + 4
-        room.attachmentCell = Cell(picture, color: NSColor(color), font: room.isTall ? nil : font)
+        room.attachmentCell = Cell(picture, color: color, font: room.isTall ? nil : font)
         room.attachmentCell.map { ($0 as? NSCell)?.setAccessibilityLabel(FormulaShelf.shared.formula(formula)?.words) }
         return room
     }
@@ -184,7 +184,7 @@ final class FormulaBox: AnswerBox {
 
         override func draw(_ dirtyRect: NSRect) {
             guard let picture, let context = NSGraphicsContext.current?.cgContext else { return }
-            NSColor(Theme.ink).set()
+            Theme.ink.ns(in: self).set()
             context.translateBy(x: origin.x, y: origin.y)
             context.scaleBy(x: 1, y: -1)
             picture.draw(in: context, at: .zero)

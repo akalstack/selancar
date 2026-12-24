@@ -111,7 +111,7 @@ final class AddressHead: NSView {
 
     init(shell: ShellModel) {
         self.shell = shell
-        content = .of(AddressSite(shell: shell).accessibilityHidden(true), shell.motion, isCalm: true)
+        content = .of(AddressSite(shell: shell).accessibilityHidden(true), shell.motion, shell.space.look, isCalm: true)
         super.init(frame: .zero)
         wantsLayer = true
         addSubview(content)

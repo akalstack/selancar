@@ -209,7 +209,8 @@ final class TabsStrip: NSView {
     /// For a profile that was not open yet: only who it is.
     static func sign(of profile: Profile, in stage: StageView) -> NSImage? {
         let view = HostView.of(
-            ProfileMark(profile: profile, size: 40).frame(maxWidth: .infinity).padding(.top, 90), stage.shell.motion)
+            ProfileMark(profile: profile, size: 40).frame(maxWidth: .infinity).padding(.top, 90), stage.shell.motion,
+            stage.shell.space.look)
         view.frame = CGRect(x: 0, y: 0, width: stage.tabs.frame.width, height: 150)
         view.appearance = stage.effectiveAppearance
         view.layoutSubtreeIfNeeded()

@@ -3,9 +3,9 @@ import SelancarCore
 import SwiftUI
 
 extension ShellModel {
-    /// Which profile this is, for the chosen tab and the glow. Nil with one profile, in a private window and when turned off.
+    /// Which profile this is, for the chosen tab and the glow. Nil with one profile, with a theme of its own, in a private window and when turned off.
     var profileColor: TabGroup.Color? {
-        guard look.glowsInProfileColor, !space.isPrivate, windows?.hasSeveralProfiles == true else { return nil }
+        guard look.glowsInProfileColor, !space.look.hasOwnColors, windows?.hasSeveralProfiles == true else { return nil }
         return space.profile.color
     }
 
@@ -89,10 +89,10 @@ final class ProfileGlow: NSView {
             for (gradient, color) in [(own, shell.profileColor), (other, next)] {
                 gradient.isHidden = ShellModel.glow(color) == nil
                 guard let color else { continue }
-                let light = NSColor(Theme.glow(of: color))
+                let light = Theme.glow(of: color)
                 gradient.colors = (0...8).map { step in
                     let part = Self.strength(at: Double(step) / 8) * (place == .bar ? Self.inBar : 1)
-                    return light.withAlphaComponent(light.alphaComponent * part).cgColor
+                    return light.opacity(part).cg(in: self)
                 }
             }
         }

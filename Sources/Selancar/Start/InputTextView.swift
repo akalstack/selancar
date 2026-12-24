@@ -24,7 +24,7 @@ final class InputTextView: NSTextView {
     /// Where more text follows, it fades out over this height.
     static let softEdge: CGFloat = 14
 
-    static func make() -> InputTextView {
+    static func make(_ colors: LiveColors) -> InputTextView {
         // The older text system measures a few lines faster than a frame.
         let view = InputTextView(usingTextLayoutManager: false)
         view.isRichText = false
@@ -33,9 +33,9 @@ final class InputTextView: NSTextView {
         view.allowsUndo = true
         view.drawsBackground = false
         view.font = .systemFont(ofSize: 16)
-        view.textColor = NSColor(Theme.ink)
-        view.insertionPointColor = NSColor(Theme.accent)
-        view.selectedTextAttributes = [.backgroundColor: NSColor(Theme.selection)]
+        view.textColor = Theme.ink.ns(colors)
+        view.insertionPointColor = Theme.accent.ns(colors)
+        view.selectedTextAttributes = [.backgroundColor: Theme.selection.ns(colors)]
         view.textContainerInset = CGSize(width: side, height: 0)
         view.textContainer?.lineFragmentPadding = 0
         view.isAutomaticQuoteSubstitutionEnabled = false
@@ -254,7 +254,7 @@ final class InputTextView: NSTextView {
         guard string.isEmpty, !hasMarkedText() else { return }
         placeholder.draw(
             at: CGPoint(x: Self.side, y: 0),
-            withAttributes: [.font: font ?? .systemFont(ofSize: 16), .foregroundColor: NSColor(Theme.quiet)])
+            withAttributes: [.font: font ?? .systemFont(ofSize: 16), .foregroundColor: Theme.quiet.ns(in: self)])
     }
 }
 

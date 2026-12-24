@@ -46,7 +46,7 @@ final class GalleryTab: OwnTab {
     }
 
     override func host(in shell: ShellModel) -> HostView<AnyView> {
-        .of(GalleryView(shell: shell, model: model).environment(\.hasHoverLabels, false), shell.motion)
+        .of(GalleryView(shell: shell, model: model).environment(\.hasHoverLabels, false), shell.motion, shell.space.look)
     }
 
     override func address(of url: URL) -> URL? { GalleryAddress(url)?.url }

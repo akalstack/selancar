@@ -100,6 +100,7 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             menu.addItem(.separator())
             for name in [BrowserCommand.developerTools, .pageSource] { command(name, in: menu) }
             menu.addItem(.separator())
+            command(.customize, in: menu)
             item("Slow Motion", "m", [.command, .option], in: menu) { $0.motion.isSlow.toggle() }
             command(.toggleFullScreen, in: menu)
         }

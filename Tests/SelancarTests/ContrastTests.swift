@@ -31,8 +31,8 @@ import Testing
     }
 
     /// Everything that text lies on, by name.
-    private func grounds(_ on: (Color) -> NSColor) -> [(String, RGB)] {
-        func over(_ base: RGB, _ colors: Color...) -> RGB { colors.reduce(base) { $0.under(on($1)) } }
+    private func grounds(_ on: (ThemeColor) -> NSColor) -> [(String, RGB)] {
+        func over(_ base: RGB, _ colors: ThemeColor...) -> RGB { colors.reduce(base) { $0.under(on($1)) } }
         let page = over(.black, Theme.surface), panel = over(.black, Theme.panel), frame = over(.black, Theme.chrome)
         let input = over(.black, Theme.input)
         let bright = over(.white, Theme.glassTint, Theme.glassCover), dark = over(.black, Theme.glassTint, Theme.glassCover)
@@ -70,14 +70,14 @@ import Testing
         DisplayNeeds.shared.ask(for: isStrong ? [.contrast] : [])
         defer { DisplayNeeds.shared.ask(for: []) }
         let appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)!
-        func on(_ color: Color) -> NSColor {
+        func on(_ color: ThemeColor) -> NSColor {
             var found = NSColor.clear
-            appearance.performAsCurrentDrawingAppearance { found = NSColor(color).usingColorSpace(.sRGB)! }
+            appearance.performAsCurrentDrawingAppearance { found = color.ns(.standard).usingColorSpace(.sRGB)! }
             return found
         }
         let text = isStrong ? 7.0 : 4.5
         for (name, ground) in grounds(on) {
-            func check(_ what: String, _ color: Color, opacity: Double = 1, _ least: Double) {
+            func check(_ what: String, _ color: ThemeColor, opacity: Double = 1, _ least: Double) {
                 let color = on(color)
                 let ratio = ground.contrast(to: ground.under(color.withAlphaComponent(color.alphaComponent * opacity)))
                 #expect(
@@ -114,7 +114,7 @@ import Testing
     /// AppKit and SwiftUI work colors out on other threads while they draw.
     @Test func `colors are right on every thread`() async throws {
         defer { DisplayNeeds.shared.ask(for: []) }
-        let color = NSColor(Theme.quiet)
+        let color = Theme.quiet.ns(.standard)
         for (needs, expected) in [(Set<DisplayNeeds.Need>(), 0x4E5A70), ([.contrast], 0x36425A)] {
             DisplayNeeds.shared.ask(for: needs)
             let found = await Task.detached { () -> [Int] in

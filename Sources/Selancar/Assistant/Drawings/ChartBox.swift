@@ -11,15 +11,18 @@ final class ChartBox: AnswerBox {
     private var code = AnswerDocument.Code(id: 0, language: "chart")
     private(set) var chart: NumberChart?
     private let motion: MotionSettings
+    private let look: ProfileLook?
     private let host: HostView<AnyView>
     private var heights: [CGFloat: CGFloat] = [:]
     private(set) var showsTable: Bool
     private var isNew = true
     private static let waiting: CGFloat = 40
 
-    init(motion: MotionSettings, showsTable: Bool) {
-        (self.motion, self.showsTable) = (motion, showsTable)
-        host = HostView(rootView: AnyView(DrawingLine(words: "Drawing a chart", symbol: "chart.xyaxis.line").environment(motion)))
+    init(motion: MotionSettings, look: ProfileLook?, showsTable: Bool) {
+        (self.motion, self.look, self.showsTable) = (motion, look, showsTable)
+        host = HostView(
+            rootView: AnyView(DrawingLine(words: "Drawing a chart", symbol: "chart.xyaxis.line").environment(motion).themed(look))
+        )
         super.init(frame: .zero)
         wantsLayer = true
         addSubview(host)
@@ -55,7 +58,7 @@ final class ChartBox: AnswerBox {
             ChartFigure(
                 chart: chart, showsTable: showsTable, toggle: { [weak self] in self?.toggleTable() },
                 follow: { [weak self] in self?.follow($0) }
-            ).stageEnvironment(motion))
+            ).stageEnvironment(motion, look))
     }
 
     func toggleTable() {

@@ -32,7 +32,7 @@ final class PageHostView: SurfaceView {
 
     init(shell: ShellModel) {
         self.shell = shell
-        let lying = HostView.of(PageOverlay(shell: shell, pane: pane), shell.motion)
+        let lying = HostView.of(PageOverlay(shell: shell, pane: pane), shell.motion, shell.space.look)
         overlay = lying
         handle = PaneHandle(shell: shell, pane: pane)
         super.init(fill: Theme.surface, border: Theme.hairline, radius: Theme.pageRadius, clips: true)
@@ -101,7 +101,7 @@ final class PageHostView: SurfaceView {
 
         if isNew { sizing = PageSizing() }
         // Its edge is ahead of the page for a moment. What shows there looks like the page and not like a gap.
-        fill = isNew && wasSeen ? Theme.surface : page?.ground.map { Color(nsColor: $0) } ?? Theme.surface
+        fill = isNew && wasSeen ? Theme.surface : (page is OwnTab ? nil : page?.ground).map { ThemeColor($0) } ?? Theme.surface
         switch movement {
         case .preview where !isNew: break
         case .live where !isNew: apply(sizing.follow(rest))

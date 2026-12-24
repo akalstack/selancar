@@ -93,7 +93,8 @@ extension AppTests {
         }
 
         @Test func `a button lights up when what covered it goes, also when nobody moves`() async throws {
-            let seen = Lamp.Seen(), host = HostView<AnyView>.of(Lamp(seen: seen), shell.motion), cover = SurfaceView(fill: .red)
+            let seen = Lamp.Seen(), host = HostView<AnyView>.of(Lamp(seen: seen), shell.motion, nil),
+                cover = SurfaceView(fill: Theme.warning)
             host.frame = CGRect(x: 400, y: 300, width: 100, height: 100)
             cover.frame = host.frame
             let content = try #require(window.contentView)

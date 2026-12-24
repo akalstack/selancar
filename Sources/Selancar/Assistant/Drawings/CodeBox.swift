@@ -80,10 +80,11 @@ final class CodeBox: AnswerBox {
     private var code = AnswerDocument.Code(id: 0, language: "")
     private let model = CodeBoxModel()
     private let scroll = SidewaysScroll()
-    let text = CodeText.make()
+    let text: CodeText
     private let head: HostView<AnyView>
     private var foot: HostView<AnyView>?
     private let motion: MotionSettings
+    private let look: ProfileLook?
     private var reader = CodeReader(language: "")
     private var isOpen: Bool
     /// How many lines are in the text view.
@@ -94,8 +95,9 @@ final class CodeBox: AnswerBox {
     private var wrapped: [CGFloat: CGFloat] = [:]
     private var coloring: Task<Void, Never>?
 
-    init(motion: MotionSettings, isOpen: Bool, wraps: Bool) {
-        self.motion = motion
+    init(motion: MotionSettings, look: ProfileLook?, isOpen: Bool, wraps: Bool) {
+        (self.motion, self.look) = (motion, look)
+        text = CodeText.make(look?.live ?? .standard)
         self.isOpen = isOpen
         head = HostView(rootView: AnyView(EmptyView()))
         super.init(frame: .zero)
@@ -105,7 +107,7 @@ final class CodeBox: AnswerBox {
         head.name = "Code"
         head.rootView = AnyView(
             CodeHeader(model: model, copy: { [weak self] in self?.copyAll() }, wrap: { [weak self] in self?.toggleWrap() })
-                .environment(motion).environment(\.hasHoverLabels, true).tint(Theme.accent).ruledRing())
+                .stageEnvironment(motion, look))
         scroll.documentView = text
         addSubview(scroll)
         addSubview(head)
@@ -150,7 +152,7 @@ final class CodeBox: AnswerBox {
         let isMany = new.count > Self.colorsNow
         let start = storage.length
         let part = NSMutableAttributedString(
-            string: (drawn > 0 ? "\n" : "") + new.joined(separator: "\n"), attributes: CodeText.plain)
+            string: (drawn > 0 ? "\n" : "") + new.joined(separator: "\n"), attributes: text.plain)
         if !isMany {
             var place = drawn > 0 ? 1 : 0
             for (index, line) in new.enumerated() {
@@ -171,7 +173,7 @@ final class CodeBox: AnswerBox {
         for found in parts {
             let range = NSRange(location: place + found.range.lowerBound, length: found.range.count)
             guard NSMaxRange(range) <= part.length else { continue }
-            part.addAttribute(.foregroundColor, value: NSColor(Theme.code(found.tint)), range: range)
+            part.addAttribute(.foregroundColor, value: Theme.code(found.tint).ns(text.colors), range: range)
             if found.tint == .added || found.tint == .removed { text.marks[line] = found.tint }
         }
     }
@@ -236,7 +238,7 @@ final class CodeBox: AnswerBox {
             let new = HostView(
                 rootView: AnyView(
                     CodeFooter(model: model) { [weak self] in self?.toggleFold() }
-                        .environment(motion).environment(\.hasHoverLabels, true).tint(Theme.accent).ruledRing()))
+                        .stageEnvironment(motion, look)))
             model.isOpen = isOpen
             foot = new
             addSubview(new)
@@ -246,7 +248,7 @@ final class CodeBox: AnswerBox {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        NSColor(Theme.field).setFill()
+        Theme.field.ns(in: self).setFill()
         NSBezierPath(roundedRect: bounds, xRadius: 8, yRadius: 8).fill()
     }
 
@@ -409,17 +411,23 @@ final class CodeText: NSTextView {
     private static let letter = font.maximumAdvancement.width
     private static let tab = 4
 
-    static let plain: [NSAttributedString.Key: Any] = {
+    fileprivate private(set) var colors = LiveColors.standard
+    var plain: [NSAttributedString.Key: Any] {
+        [.font: Self.font, .foregroundColor: Theme.ink.ns(colors), .paragraphStyle: Self.style]
+    }
+
+    private static let style = {
         let style = NSMutableParagraphStyle()
         (style.minimumLineHeight, style.maximumLineHeight) = (CodeBox.lineHeight, CodeBox.lineHeight)
         style.tabStops = []
         style.defaultTabInterval = letter * CGFloat(tab)
         style.baseWritingDirection = .leftToRight
-        return [.font: font, .foregroundColor: NSColor(Theme.ink), .paragraphStyle: style]
+        return style
     }()
 
-    static func make() -> CodeText {
+    static func make(_ colors: LiveColors) -> CodeText {
         let view = CodeText(usingTextLayoutManager: false)
+        view.colors = colors
         view.isEditable = false
         view.isSelectable = true
         view.drawsBackground = false
@@ -430,7 +438,7 @@ final class CodeText: NSTextView {
         view.isVerticallyResizable = false
         view.isHorizontallyResizable = false
         view.layoutManager?.allowsNonContiguousLayout = true
-        view.selectedTextAttributes = [.backgroundColor: NSColor(Theme.selection)]
+        view.selectedTextAttributes = [.backgroundColor: Theme.selection.ns(colors)]
         view.setAccessibilityLabel("Code")
         return view
     }
@@ -439,7 +447,7 @@ final class CodeText: NSTextView {
     static func width(of line: String) -> CGFloat {
         var columns = 0
         for sign in line.utf8 {
-            guard sign < 0x80 else { return NSAttributedString(string: line, attributes: plain).size().width }
+            guard sign < 0x80 else { return NSAttributedString(string: line, attributes: [.font: font]).size().width }
             columns += sign == 0x09 ? tab - columns % tab : 1
         }
         return CGFloat(columns) * letter
@@ -465,7 +473,7 @@ final class CodeText: NSTextView {
         let first = max(0, Int(rect.minY / CodeBox.lineHeight)), last = Int(rect.maxY / CodeBox.lineHeight)
         for line in first...max(first, last) {
             guard let tint = marks[line] else { continue }
-            NSColor(Theme.code(tint).opacity(0.1)).setFill()
+            Theme.code(tint).opacity(0.1).ns(colors).setFill()
             NSRect(x: 0, y: CGFloat(line) * CodeBox.lineHeight, width: bounds.width, height: CodeBox.lineHeight)
                 .fill(using: .sourceOver)
         }

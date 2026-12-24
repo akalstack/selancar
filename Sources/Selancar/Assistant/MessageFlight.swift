@@ -147,7 +147,7 @@ final class FlightDeck {
         above top: NSView
     ) {
         guard motion.effects != .reduced, !text.isEmpty else { return }
-        let view = FlyingBubble(text, width: width, scale: top.window?.backingScaleFactor ?? 2)
+        let view = FlyingBubble(text, width: width, scale: top.window?.backingScaleFactor ?? 2, top.liveColors.palette)
         guard view.lines <= Self.mostLines else { return }
         let flight = flights.begin(text, chat: chat, after: after, entry: entry)
         view.start(start)
@@ -219,13 +219,13 @@ private final class FlyingBubble: NSView {
     let lines: CGFloat
     let made: CGSize
 
-    init(_ text: String, width: CGFloat, scale: CGFloat) {
+    init(_ text: String, width: CGFloat, scale: CGFloat, _ palette: Palette) {
         let inset = BubbleText.inset
         let room = max(40, width - inset.width * 2)
         words = NSHostingView(
             rootView: AnyView(
                 Text(text).font(.system(size: 14)).foregroundStyle(Theme.ink).frame(width: room, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)))
+                    .fixedSize(horizontal: false, vertical: true).environment(\.palette, palette)))
         // The bubble itself says how large it will be, so its lines break in the same places. Without a window it does not
         // know the screen, and would round to whole points.
         let bubble = NSHostingController(rootView: BubbleText(text: text).environment(\.displayScale, scale))
@@ -250,7 +250,7 @@ private final class FlyingBubble: NSView {
     override var isFlipped: Bool { true }
     override var wantsUpdateLayer: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
-    override func updateLayer() { layer?.backgroundColor = NSColor(Theme.bubble).cgColor }
+    override func updateLayer() { layer?.backgroundColor = Theme.bubble.cg(in: self) }
 
     /// A button has one, and the input is as white as the start of the bubble, so nothing below shines through.
     private var hasBorder = true
@@ -268,12 +268,12 @@ private final class FlyingBubble: NSView {
         layoutSubtreeIfNeeded()
         // Until its place is known it looks like what it was.
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            let color = NSColor(Theme.input).cgColor
+            let color = Theme.input.cg(in: self)
             let hold = CABasicAnimation(keyPath: "backgroundColor")
             hold.fillMode = .backwards
             (hold.fromValue, hold.toValue, hold.duration) = (color, color, 10)
             layer?.add(hold, forKey: "look")
-            layer?.borderColor = hasBorder ? NSColor(Theme.hairline).cgColor : nil
+            layer?.borderColor = hasBorder ? Theme.hairline.cg(in: self) : nil
         }
         if let size {
             // The button is a little smaller than the bubble.
@@ -295,8 +295,8 @@ private final class FlyingBubble: NSView {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             let change = CABasicAnimation(keyPath: "backgroundColor")
             change.fillMode = .backwards
-            change.fromValue = NSColor(Theme.input).cgColor
-            change.toValue = NSColor(Theme.bubble).cgColor
+            change.fromValue = Theme.input.cg(in: self)
+            change.toValue = Theme.bubble.cg(in: self)
             change.duration = spring.duration * 0.4
             layer?.add(change, forKey: "look")
             let border = CABasicAnimation(keyPath: "borderColor")

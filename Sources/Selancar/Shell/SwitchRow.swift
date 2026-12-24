@@ -125,7 +125,7 @@ private struct SwitchMark: View {
         Capsule().fill(isOn ? Theme.switchOn : Theme.switchOff)
             .frame(width: 34, height: 20)
             .overlay(alignment: isOn ? .trailing : .leading) {
-                Circle().fill(isOn ? .white : Theme.switchKnobOff)
+                Circle().fill(isOn ? Theme.switchKnobOn : Theme.switchKnobOff)
                     .shadow(color: .black.opacity(0.22), radius: 1, y: 0.5)
                     .padding(2)
             }

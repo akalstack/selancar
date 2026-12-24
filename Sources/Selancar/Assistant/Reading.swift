@@ -317,10 +317,10 @@ final class Reading {
 
     /// What was in view before a message came. Only rows in view are drawn, so the old ones would be gone at once instead
     /// of gliding away.
-    @ObservationIgnored private var before: (image: CGImage, scale: CGFloat, paper: Color)?
+    @ObservationIgnored private var before: (image: CGImage, scale: CGFloat, paper: ThemeColor)?
     @ObservationIgnored private var leaving: CALayer?
 
-    func willChange(on paper: Color) {
+    func willChange(on paper: ThemeColor) {
         guard let scroll, let document = scroll.documentView, let layer = document.layer, let window = scroll.window else {
             return
         }
@@ -350,7 +350,7 @@ final class Reading {
         self.before = nil
         let old = CALayer()
         let height = CGFloat(before.image.height) / before.scale
-        document.effectiveAppearance.performAsCurrentDrawingAppearance { old.backgroundColor = NSColor(before.paper).cgColor }
+        document.effectiveAppearance.performAsCurrentDrawingAppearance { old.backgroundColor = before.paper.cg(in: document) }
         old.contents = before.image
         old.contentsScale = before.scale
         old.contentsGravity = .resize

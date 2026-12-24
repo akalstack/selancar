@@ -44,6 +44,8 @@ final class StageView: NSView, ShellStage {
     private lazy var peek = PeekWatch(shell: shell, stage: self)
     let input: InputBarView
     private let glow = GlowView()
+    private let backdrop: StartBackdrop
+    let customizing: CustomizePanel
     private let bar: HostView<AnyView>
     private let veil: VeilView
     private let picker: HostView<AnyView>
@@ -71,7 +73,9 @@ final class StageView: NSView, ShellStage {
         self.motion = motion
         layout = shell.layout(in: .zero)
 
-        func host(_ view: some View, isCalm: Bool = false) -> HostView<AnyView> { .of(view, motion, isCalm: isCalm) }
+        func host(_ view: some View, isCalm: Bool = false) -> HostView<AnyView> {
+            .of(view, motion, shell.space.look, isCalm: isCalm)
+        }
         background = host(ChromeBackground())
         sidebar = host(SidebarSurface())
         profileGlow = ProfileGlow(.sidebar, shell: shell)
@@ -95,6 +99,8 @@ final class StageView: NSView, ShellStage {
         addressHead = AddressHead(shell: shell)
         extensions = host(ExtensionButtons(shell: shell), isCalm: true)
         sidePanel = ExtensionPanelView(shell: shell)
+        backdrop = StartBackdrop(shell.space.look)
+        customizing = CustomizePanel(shell: shell)
         start = host(StartView(shell: shell), isCalm: true)
         pages = PagesView(shell: shell)
         input = InputBarView(shell: shell)
@@ -115,14 +121,14 @@ final class StageView: NSView, ShellStage {
             backstage, background, barGlow, dragArea, tabBar, navigationGround, actionGround, navigation, newTab, address,
             addressHead, extensions, paper, pages, sidePanel,
             panelShadow,
-            glow, start,
+            backdrop, glow, start,
             input,
             sidebar, profileGlow,
             sidebarEdge,
             sidebarButton,
             tabs, profiles,
             notice, tools, sitePanel, picker, veil, bar, ghost,
-            labelArea,
+            customizing, labelArea,
         ] {
             addSubview(view)
         }
@@ -151,11 +157,17 @@ final class StageView: NSView, ShellStage {
         shell.stage = self
         arrange(nil)
         observeTasks()
+        shell.space.look.changed.listen(self) { [unowned self] in
+            glow.isPlain = isGlowOff
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
 
     override var isFlipped: Bool { true }
+
+    /// A chat keeps the light under its input. Only the new tab has other backgrounds.
+    private var isGlowOff: Bool { layout.view == .start && shell.space.look.look.newTab.background != .glow }
 
     // MARK: Another profile is in view
 
@@ -443,6 +455,9 @@ final class StageView: NSView, ShellStage {
         input.arrange(layout, with: spring, fades: fades)
         glow.isReduced = motion.effects == .reduced
         if isOtherTab, spring == nil { glow.jump() }
+        backdrop.arrange(layout, with: spring)
+        customizing.arrange(layout, with: spring)
+        glow.isPlain = isGlowOff
         glow.arrange(layout, input: layout.input(height: shell.inputHeight), with: spring)
 
         let current = generation
@@ -467,6 +482,7 @@ final class StageView: NSView, ShellStage {
         tabs.isHidden = layout.tabs == .vertical && !layout.isSidebarShown
         profiles.isHidden = !layout.hasProfileRow || !layout.isSidebarShown
         start.isHidden = layout.view != .start
+        backdrop.rest()
         sidePanel.rest(isOpen: layout.isSidePanelOpen)
         chat?.isHidden = layout.view == .start || (layout.view == .page && (!layout.isAssistantOpen || layout.isListOpen))
         list?.isHidden = !layout.isListOpen
@@ -584,7 +600,7 @@ final class StageView: NSView, ShellStage {
             let surface = ChatSurface(shell: shell, chats: chats)
             chat = surface
             surface.moved = { [unowned self] in chatMoved(isByHand: $0) }
-            addSubview(surface, positioned: .below, relativeTo: glow)
+            addSubview(surface, positioned: .below, relativeTo: backdrop)
             let list = TaskListSurface(shell: shell, chats: chats)
             self.list = list
             list.frame = layout.list()
@@ -598,7 +614,7 @@ final class StageView: NSView, ShellStage {
             surface.frame = layout.chat()
             surface.alphaValue = 0
 
-            let button = HostView(rootView: AssistantButton(shell: shell).stageEnvironment(motion))
+            let button = HostView(rootView: AssistantButton(shell: shell).stageEnvironment(motion, shell.space.look))
             button.name = "AssistantButton"
             button.frame = Self.reach(layout.assistantButton)
             assistantButton = button
@@ -777,8 +793,21 @@ final class StageView: NSView, ShellStage {
 }
 
 extension View {
-    func stageEnvironment(_ motion: MotionSettings) -> some View {
-        environment(motion).environment(\.hasHoverLabels, true).tint(Theme.accent).ruledRing()
+    /// - Parameter look: The one of the profile it belongs to.
+    func stageEnvironment(_ motion: MotionSettings, _ look: ProfileLook?) -> some View {
+        environment(motion).environment(\.hasHoverLabels, true).ruledRing().themed(look)
+    }
+
+    /// The colors of a profile for everything inside.
+    func themed(_ look: ProfileLook?) -> some View { modifier(Themed(look: look)) }
+}
+
+private struct Themed: ViewModifier {
+    let look: ProfileLook?
+
+    func body(content: Content) -> some View {
+        let palette = look?.palette ?? .selancar
+        content.tint(Theme.accent.color(palette)).environment(\.palette, palette).environment(\.look, look)
     }
 }
 
@@ -786,7 +815,7 @@ extension View {
 final class PanelShadow: SurfaceView {
     override func updateLayer() {
         super.updateLayer()
-        layer?.shadowColor = NSColor(Theme.shadow).cgColor
+        layer?.shadowColor = Theme.shadow.cg(in: self)
         layer?.shadowOpacity = 0.22
         layer?.shadowRadius = 22
         layer?.shadowOffset = CGSize(width: -4, height: 6)

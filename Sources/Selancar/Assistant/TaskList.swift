@@ -11,7 +11,7 @@ final class TaskListSurface: SurfaceView {
 
     init(shell: ShellModel, chats: ChatController) {
         self.shell = shell
-        content = .of(TaskList(shell: shell, chats: chats, rows: rows), shell.motion)
+        content = .of(TaskList(shell: shell, chats: chats, rows: rows), shell.motion, shell.space.look)
         super.init(fill: Theme.panel, border: Theme.hairline, radius: Theme.sidebarRadius, clips: true)
         addSubview(content)
         isHidden = true

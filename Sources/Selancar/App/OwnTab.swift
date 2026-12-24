@@ -20,7 +20,7 @@ class OwnTab: PageEngine {
     // MARK: What each of them says
 
     /// The interface, for the window the tab is in.
-    func host(in shell: ShellModel) -> HostView<AnyView> { .of(EmptyView(), shell.motion) }
+    func host(in shell: ShellModel) -> HostView<AnyView> { .of(EmptyView(), shell.motion, shell.space.look) }
     /// The address that is kept for this one. Nil when it belongs to somebody else.
     func address(of url: URL) -> URL? { nil }
     func arrive(at url: URL) {}
@@ -78,7 +78,8 @@ class OwnTab: PageEngine {
     }
     func didRenderCurrentSize() async { view.layoutSubtreeIfNeeded() }
     func activity() async -> PageActivity { PageActivity() }
-    var ground: NSColor? { NSColor(Theme.surface) }
+    /// The page color of the theme, as it is now.
+    var ground: NSColor? { Theme.surface.ns(in: view) }
 
     /// Its own search takes the place of this one.
     func find(_ text: String, forward: Bool) async -> FindResult { FindResult(isFound: false) }

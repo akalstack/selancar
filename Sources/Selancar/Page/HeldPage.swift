@@ -321,7 +321,7 @@ final class GhostView: NSView {
 
     init(shell: ShellModel) {
         self.shell = shell
-        host = HostView(rootView: GhostCard(shell: shell, model: model).stageEnvironment(shell.motion))
+        host = HostView(rootView: GhostCard(shell: shell, model: model).stageEnvironment(shell.motion, shell.space.look))
         super.init(frame: CGRect(origin: .zero, size: CGSize(width: Self.size.width + 40, height: Self.size.height + 40)))
         wantsLayer = true
         host.frame = bounds
@@ -384,7 +384,8 @@ final class GhostView: NSView {
         panel.ignoresMouseEvents = true
         panel.isReleasedWhenClosed = false
         panel.level = .popUpMenu
-        panel.contentView = HostView(rootView: GhostCard(shell: shell, model: model).stageEnvironment(shell.motion))
+        panel.contentView = HostView(
+            rootView: GhostCard(shell: shell, model: model).stageEnvironment(shell.motion, shell.space.look))
         return panel
     }
 

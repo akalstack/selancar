@@ -10,7 +10,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     case toggleBookmark, showBookmarks, showHistory, showDownloads
     case find, findNext, findPrevious, zoomIn, zoomOut, actualSize, printPage, developerTools, pageSource
     case moveToNewWindow, sleepTab, sleepOtherTabs, pageProblems, showSite, clearSiteData, clearData, importData, checkUpdates
-    case settings, setup
+    case settings, customize, setup
     case toggleAssistant, showTasks, toggleFullChat, newChat, stopAnswer, explainSelection, rewriteSelection
     case widenPanel, narrowPanel
     case showRoutines, newRoutine, routineFromChat
@@ -110,6 +110,11 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
             )
         case .checkUpdates: ("Check for Updates…", "arrow.down.app", nil, "new version upgrade latest")
         case .settings: ("Settings", "gearshape", Shortcut(","), "preferences options")
+        case .customize:
+            (
+                "Customize Theme and New Tab…", "paintpalette", nil,
+                "color background picture wallpaper look appearance dark light graphite teal forest sand copper rose violet"
+            )
         case .setup: ("Show Setup Again", "slider.horizontal.3", nil, "welcome import")
         case .toggleAssistant: ("Open or Close AI Panel", "sidebar.right", Shortcut("e"), "chat assistant")
         case .showTasks:
@@ -185,7 +190,8 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .showBookmarks, .showHistory, .showDownloads, .clearData, .importData: .library
         case .newWindow, .newPrivateWindow, .closeWindow, .toggleFullScreen, .openCommands, .toggleSidebar, .switchSidebarSide,
             .widenSidebar, .narrowSidebar,
-            .toggleTabLayout, .toggleTabSize, .settings, .setup, .checkUpdates, .profile1, .profile2, .profile3, .profile4,
+            .toggleTabLayout, .toggleTabSize, .settings, .customize, .setup, .checkUpdates, .profile1, .profile2, .profile3,
+            .profile4,
             .profile5, .profile6, .profile7, .profile8, .profile9:
             .window
         case .toggleAssistant, .showTasks, .widenPanel, .narrowPanel, .toggleFullChat, .newChat, .stopAnswer,

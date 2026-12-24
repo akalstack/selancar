@@ -120,8 +120,8 @@ extension AppTests {
             for name in [NSAppearance.Name.aqua, .darkAqua] {
                 NSAppearance(named: name)!.performAsCurrentDrawingAppearance {
                     MainActor.assumeIsolated {
-                        func parts(_ color: Color) -> [CGFloat] {
-                            let color = NSColor(color).usingColorSpace(.sRGB)!
+                        func parts(_ color: ThemeColor) -> [CGFloat] {
+                            let color = color.ns(.standard).usingColorSpace(.sRGB)!
                             return [color.redComponent, color.greenComponent, color.blueComponent, color.alphaComponent]
                         }
                         func light(_ parts: [CGFloat]) -> CGFloat {

@@ -246,14 +246,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+/// In the colors of the profile it is about.
+private final class ThemedWindow: QuietWindow, HasLiveColors { var liveColors = LiveColors.standard }
+
 /// The library, routines and others: one window each, about the browser window that was in front.
 final class PanelWindow {
     private let title: String
-    private lazy var window: NSWindow = {
-        let window = QuietWindow(
+    private lazy var window: ThemedWindow = {
+        let window = ThemedWindow(
             contentRect: .zero, styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
         window.titlebarAppearsTransparent = true
-        window.backgroundColor = NSColor(Theme.surface)
         window.title = title
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
@@ -278,7 +280,10 @@ final class PanelWindow {
     func show(_ view: some View, about shell: ShellModel) {
         self.shell = shell
         let isNew = !window.isVisible, frame = window.frame
-        window.contentViewController = NSHostingController(rootView: view.ruledRing())
+        window.contentViewController = NSHostingController(rootView: view.ruledRing().themed(shell.space.look))
+        window.liveColors = shell.space.look.live
+        window.backgroundColor = Theme.surface.ns(window.liveColors)
+        window.appearance = shell.space.isPrivate ? NSAppearance(named: .darkAqua) : nil
         if isNew { window.setContentSize(CGSize(width: 720, height: 560)) }
         if isNew { window.center() } else { window.setFrame(frame, display: true) }
         window.makeKeyAndOrderFront(nil)

@@ -96,7 +96,7 @@ final class LightTextView: SeenView {
         for (layer, color) in [(quiet, Theme.quiet), (strong, Theme.ink)] {
             layer.frame = bounds
             layer.contentsScale = scale
-            layer.contents = picture(NSColor(color), scale)
+            layer.contents = picture(color.ns(in: self), scale)
         }
         light.bounds = CGRect(x: 0, y: 0, width: Self.lightWidth, height: bounds.height)
         light.position = CGPoint(x: -Self.lightWidth / 2, y: bounds.midY)

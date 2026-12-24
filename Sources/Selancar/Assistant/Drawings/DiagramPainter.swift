@@ -8,6 +8,8 @@ struct DiagramPainter {
     let picture: DiagramPicture
     /// What it lies on.
     var paper = Theme.surface
+    /// The theme of the profile.
+    var colors = LiveColors.standard
 
     // MARK: Words
 
@@ -41,7 +43,7 @@ struct DiagramPainter {
 
     // MARK: Colors
 
-    static func color(_ tint: DiagramTint) -> Color {
+    static func color(_ tint: DiagramTint) -> ThemeColor {
         switch tint {
         case .accent: Theme.accent
         case .blue: Theme.group(.blue)
@@ -62,7 +64,7 @@ struct DiagramPainter {
     /// How much of its color a box has. More would make its words hard to read.
     static let tinted = 0.15
 
-    private func ink(_ ink: DiagramPicture.Ink) -> Color {
+    private func ink(_ ink: DiagramPicture.Ink) -> ThemeColor {
         switch ink {
         case .plain: Theme.ink
         case .quiet: Theme.quiet
@@ -80,15 +82,15 @@ struct DiagramPainter {
         for text in picture.texts { draw(text, in: context) }
     }
 
-    private func fill(_ path: CGPath, _ color: Color, _ context: CGContext) {
+    private func fill(_ path: CGPath, _ color: ThemeColor, _ context: CGContext) {
         context.addPath(path)
-        context.setFillColor(NSColor(color).cgColor)
+        context.setFillColor(color.ns(colors).cgColor)
         context.fillPath()
     }
 
-    private func outline(_ path: CGPath, _ color: Color, _ width: CGFloat, dash: [CGFloat] = [], _ context: CGContext) {
+    private func outline(_ path: CGPath, _ color: ThemeColor, _ width: CGFloat, dash: [CGFloat] = [], _ context: CGContext) {
         context.addPath(path)
-        context.setStrokeColor(NSColor(color).cgColor)
+        context.setStrokeColor(color.ns(colors).cgColor)
         context.setLineWidth(width)
         context.setLineDash(phase: 0, lengths: dash)
         context.setLineCap(.round)
@@ -264,7 +266,7 @@ struct DiagramPainter {
                 fill(ground, Theme.field.opacity(0.7), context)
             }
         }
-        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor(ink(text.ink))]
+        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: ink(text.ink).ns(colors)]
         for (line, origin, _) in lines(of: text) {
             let words = CTLineCreateWithAttributedString(NSAttributedString(string: line, attributes: attributes))
             context.saveGState()
@@ -346,8 +348,8 @@ struct DiagramPainter {
     private func svgParts() -> [String] {
         var parts: [String] = []
         let number = Self.number
-        func paint(_ name: String, _ color: Color) -> String {
-            guard let color = NSColor(color).usingColorSpace(.sRGB) else { return "" }
+        func paint(_ name: String, _ color: ThemeColor) -> String {
+            guard let color = color.ns(colors).usingColorSpace(.sRGB) else { return "" }
             let hex = [color.redComponent, color.greenComponent, color.blueComponent].map {
                 String(format: "%02x", Int(($0 * 255).rounded()))
             }
@@ -357,7 +359,7 @@ struct DiagramPainter {
                 : ""
             return "\(name)=\"#\(hex.joined())\"\(alpha)"
         }
-        func shape(_ path: CGPath, fill: Color?, stroke: Color? = nil, width: CGFloat = 1, dash: String = "") {
+        func shape(_ path: CGPath, fill: ThemeColor?, stroke: ThemeColor? = nil, width: CGFloat = 1, dash: String = "") {
             var data = ""
             path.applyWithBlock { element in
                 let points = element.pointee.points

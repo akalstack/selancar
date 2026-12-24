@@ -25,7 +25,7 @@ final class LivePicture: SurfaceView, ShapesPointer {
 
     init(shell: ShellModel) {
         self.shell = shell
-        sign = .of(ExpandSign(), shell.motion)
+        sign = .of(ExpandSign(), shell.motion, shell.space.look)
         super.init(fill: Theme.surface, radius: Self.radius)
         still.wantsLayer = true
         still.layer?.contentsGravity = .resizeAspectFill
@@ -49,7 +49,7 @@ final class LivePicture: SurfaceView, ShapesPointer {
 
     override func updateLayer() {
         super.updateLayer()
-        layer?.shadowColor = NSColor(Theme.shadow).cgColor
+        layer?.shadowColor = Theme.shadow.cg(in: self)
         layer?.shadowOpacity = shell.motion.effects == .full ? 0.16 : 0
         layer?.shadowRadius = 10
         layer?.shadowOffset = CGSize(width: 0, height: 4)

@@ -87,6 +87,7 @@ final class ShellModel {
     let motion: MotionSettings
     let ai: AISettings
     let look: LookSettings
+    let customizer = Customizer()
     /// Scrolls the tab list.
     let list = ListScroller()
     let bar = CommandBarModel()
@@ -843,6 +844,9 @@ final class ShellModel {
         }
     }
 
+    /// A site of the new tab.
+    func openSite(_ url: URL) { load(url, from: .pointer) }
+
     /// - Parameters:
     ///   - name: What was chosen in the list, where that is not what was typed.
     ///   - staysHere: The person said so, although the site has another profile.
@@ -951,6 +955,7 @@ final class ShellModel {
         case .showRoutines, .newRoutine: hasRoutines
         case .routineFromChat: hasRoutines && canMakeRoutineOfChat
         case .showSkills, .newSkill: skills != nil
+        case .customize: !space.look.isFixed
         case .skillFromChat: canMakeSkillOfChat
         case .showGallery: false
         case .explainSelection, .rewriteSelection: canUseSelection
@@ -1047,6 +1052,7 @@ final class ShellModel {
             if let id = store.tabs.activeID { copyAddress(of: id) }
         case .toggleSidebar: toggleSidebar(from: origin)
         case .settings: openSettings()
+        case .customize: customize(from: origin)
         case .setup: openSetup()
         case .toggleAssistant: toggleAssistant(from: origin)
         case .showTasks: toggleList(from: origin)

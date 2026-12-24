@@ -49,9 +49,8 @@ import Testing
                 #expect(rect.height == CodeBox.lineHeight)
                 tops[line] = top
                 seen = max(seen, line + 1)
-                #expect(
-                    text.attribute(.foregroundColor, at: start, effectiveRange: nil) as? NSColor
-                        == NSColor(Theme.code(.keyword)))
+                let color = text.attribute(.foregroundColor, at: start, effectiveRange: nil) as? NSColor
+                #expect(color.flatMap { Shade($0.cgColor) } == Shade(Theme.code(.keyword).ns(.standard).cgColor))
             }
         }
         #expect(seen == 12)

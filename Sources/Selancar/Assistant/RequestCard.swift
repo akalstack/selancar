@@ -29,6 +29,7 @@ struct RequestCard: View {
     var connectors: Connectors?
     /// Where an answer lands. Nil without a chat around the card.
     var landing: CardLanding?
+    @Environment(\.look) private var look
 
     init(request: ChatRequest, actions: CardActions, connectors: Connectors? = nil, landing: CardLanding? = nil) {
         self.request = request
@@ -71,6 +72,7 @@ struct RequestCard: View {
                 RoundedRectangle(cornerRadius: 12, style: .continuous).fill(
                     Theme.accent.opacity(request.answer == nil ? 0.08 : 0))
             )
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.surface))
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(
                     request.answer == nil ? Theme.accent.opacity(0.5) : Theme.hairline, lineWidth: request.answer == nil ? 1.5 : 1
@@ -78,6 +80,8 @@ struct RequestCard: View {
             )
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Selancar asks: \(request.text)")
+            // The same in every theme, so nobody has to wonder who asks.
+            .themed(nil).environment(\.look, look)
         }
     }
 

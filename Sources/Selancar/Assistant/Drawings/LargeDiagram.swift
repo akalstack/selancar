@@ -103,7 +103,7 @@ final class LargeDiagramView: NSView {
     private let panel = SurfaceView(fill: Theme.surface, border: Theme.floatingEdge, radius: 16, clips: true)
     private let scroll = NSScrollView()
     private let canvas = DiagramCanvas()
-    private let text = CodeText.make()
+    private let text: CodeText
     private let textScroll = NSScrollView()
     private let top: HostView<AnyView>, bottom: HostView<AnyView>
     private weak var before: NSResponder?
@@ -116,6 +116,7 @@ final class LargeDiagramView: NSView {
         (self.model, self.shell, motion) = (model, shell, shell.motion)
         top = HostView(rootView: AnyView(EmptyView()))
         bottom = HostView(rootView: AnyView(EmptyView()))
+        text = CodeText.make(shell.space.look.live)
         super.init(frame: .zero)
         wantsLayer = true
         top.rootView = AnyView(
@@ -123,8 +124,8 @@ final class LargeDiagramView: NSView {
                 model: model, zoom: { [weak self] in self?.zoom(by: $0) }, fit: { [weak self] in self?.fit(animated: true) },
                 copy: { [weak self] in self?.copyPicture() }, save: { [weak self] in self?.save($0) },
                 showText: { [weak self] in self?.toggleText() }, close: { [weak self] in self?.close() }
-            ).stageEnvironment(motion))
-        bottom.rootView = AnyView(LargeDiagramFoot(model: model).stageEnvironment(motion))
+            ).stageEnvironment(motion, shell.space.look))
+        bottom.rootView = AnyView(LargeDiagramFoot(model: model).stageEnvironment(motion, shell.space.look))
 
         addSubview(panel)
         let clip = CenteringClip()
@@ -160,7 +161,7 @@ final class LargeDiagramView: NSView {
 
     override var isFlipped: Bool { true }
     override var wantsUpdateLayer: Bool { true }
-    override func updateLayer() { layer?.backgroundColor = NSColor(Theme.veil).cgColor }
+    override func updateLayer() { layer?.backgroundColor = Theme.veil.cg(in: self) }
 
     // MARK: Open and close
 
@@ -221,7 +222,7 @@ final class LargeDiagramView: NSView {
         canvas.show(picture, scale: 1)
         canvas.offset = CGPoint(x: 24, y: 24)
         canvas.setFrameSize(CGSize(width: picture.size.width + 48, height: picture.size.height + 48))
-        text.textStorage?.setAttributedString(NSAttributedString(string: version.source, attributes: CodeText.plain))
+        text.textStorage?.setAttributedString(NSAttributedString(string: version.source, attributes: text.plain))
         setAccessibilityLabel(version.diagram.summary)
         canvas.setAccessibilityElement(true)
         canvas.setAccessibilityRole(.image)
@@ -274,7 +275,7 @@ final class LargeDiagramView: NSView {
 
     // MARK: Files
 
-    private var painter: DiagramPainter { DiagramPainter(picture: canvas.picture) }
+    private var painter: DiagramPainter { DiagramPainter(picture: canvas.picture, colors: liveColors) }
 
     private func copyPicture() {
         guard let png = painter.png(effectiveAppearance) else { return }

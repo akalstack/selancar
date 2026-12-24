@@ -16,7 +16,7 @@ final class VeilView: NSView {
     required init?(coder: NSCoder) { fatalError("Not used") }
 
     override var wantsUpdateLayer: Bool { true }
-    override func updateLayer() { layer?.backgroundColor = NSColor(Theme.veil).cgColor }
+    override func updateLayer() { layer?.backgroundColor = Theme.veil.cg(in: self) }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
@@ -38,7 +38,7 @@ final class CommandFlight {
         guard let spring = motion.layerSpring(origin == .keyboard ? .messageFromKeyboard : .message),
             start.width > 0, goal.width > 0, stage.bounds.contains(goal)
         else { return false }
-        let box = FlyingBox(text, frame: start)
+        let box = FlyingBox(text, frame: start, stage.liveColors.palette)
         self.box = box
         stage.addSubview(box, positioned: .below, relativeTo: top)
         box.fly(to: goal, middle: middle, with: spring)
@@ -67,11 +67,12 @@ private final class FlyingBox: NSView {
     private let words: NSHostingView<AnyView>
     private static let lead: CGFloat = 38
 
-    init(_ text: String, frame: CGRect) {
+    init(_ text: String, frame: CGRect, _ palette: Palette) {
         words = NSHostingView(
             rootView: AnyView(
                 Text(text).font(.system(size: 16)).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.tail)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                    .environment(\.palette, palette)))
         super.init(frame: frame)
         wantsLayer = true
         layer?.cornerCurve = .continuous
@@ -92,8 +93,8 @@ private final class FlyingBox: NSView {
     override var wantsUpdateLayer: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
     override func updateLayer() {
-        layer?.backgroundColor = NSColor(Theme.input).cgColor
-        layer?.borderColor = NSColor(Theme.hairline).cgColor
+        layer?.backgroundColor = Theme.input.cg(in: self)
+        layer?.borderColor = Theme.hairline.cg(in: self)
     }
 
     func fly(to goal: CGRect, middle: CGFloat, with spring: LayerSpring) {

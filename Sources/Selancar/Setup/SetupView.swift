@@ -511,39 +511,47 @@ private struct LookStep: View {
                 }
             }
             AppearanceRow(look: look).padding(.top, 6)
+            ThemeDots(look: model.shell.space.look).padding(.top, 6)
         }
     }
 }
 
-/// Its own control: the one of macOS turns grey while the window is not in front.
+/// The ready themes in one row. The picture of the window beside it shows the chosen one.
+private struct ThemeDots: View {
+    let look: ProfileLook
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text("Theme").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
+            Text(look.look.name).font(.system(size: 13)).foregroundStyle(Theme.quiet).padding(.leading, 8)
+            Spacer(minLength: 8)
+            ForEach(ReadyTheme.allCases) { theme in
+                let isChosen = look.look.colors == .ready(theme)
+                Button {
+                    look.change { $0.colors = .ready(theme) }
+                } label: {
+                    Circle().fill(Theme.accent).frame(width: 16, height: 16).environment(\.palette, theme.palette)
+                        .padding(3).overlay { if isChosen { Circle().strokeBorder(Theme.ink, lineWidth: 1.5) } }
+                        .padding(2).contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle(scale: 0.94))
+                .accessibilityLabel(theme.name).accessibilityAddTraits(isChosen ? .isSelected : []).help(theme.name)
+            }
+        }
+        .padding(.leading, 13).padding(.trailing, 8).frame(height: 46)
+        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Theme.surface).strokeBorder(Theme.hairline))
+        .accessibilityElement(children: .contain).accessibilityLabel("Theme")
+    }
+}
+
 private struct AppearanceRow: View {
     let look: LookSettings
-    @Environment(MotionSettings.self) private var motion
 
     var body: some View {
         HStack(spacing: 0) {
             Text("Appearance").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
             Spacer(minLength: 8)
-            HStack(spacing: 2) {
-                ForEach(Appearance.allCases) { choice in
-                    let isChosen = look.appearance == choice
-                    Button {
-                        withAnimation(motion.fade) { look.set(choice) }
-                    } label: {
-                        Text(choice.rawValue.capitalized).font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(isChosen ? Theme.onAccent : Theme.quiet)
-                            .padding(.horizontal, 10).frame(height: 24)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous).fill(isChosen ? Theme.accent : .clear)
-                            )
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(PressStyle(scale: 0.96))
-                    .accessibilityAddTraits(isChosen ? .isSelected : [])
-                }
-            }
-            .padding(2)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.field))
+            AppearancePicker(look: look)
         }
         .padding(.leading, 13).padding(.trailing, 10).frame(height: 46)
         .background(

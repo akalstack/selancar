@@ -79,7 +79,7 @@ extension ShellModel {
                     close()
                     self.clearSiteData()
                 }, close: close)
-            sheet.contentViewController = NSHostingController(rootView: view.tint(Theme.accent).ruledRing())
+            sheet.contentViewController = NSHostingController(rootView: view.ruledRing().themed(space.look))
             sheet.styleMask = [.titled, .fullSizeContentView]
             sheet.titlebarAppearsTransparent = true
             sheet.appearance = window.appearance

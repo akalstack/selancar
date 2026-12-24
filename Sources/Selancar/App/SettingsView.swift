@@ -246,12 +246,31 @@ private struct AppearanceSettings: View {
         Section("Look") {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 120, maximum: 180), spacing: 14)], alignment: .leading, spacing: 14) {
                 ForEach(Appearance.allCases) { choice in
-                    LookPicture(look: choice, isChosen: look.appearance == choice) { look.set(choice) }
+                    PictureChoice(name: choice.rawValue.capitalized, isChosen: look.appearance == choice) {
+                        look.set(choice)
+                    } picture: {
+                        SlantedWindow(sides: choice)
+                    }
                 }
             }
             .padding(.vertical, 8)
             .accessibilityElement(children: .contain).accessibilityLabel("Light or dark")
             .setting("Automatic Light Dark")
+        }
+        .settings(.appearance)
+        Section {
+            if shell.space.look.isFixed {
+                Text("A private window always has the same dark look.").font(.system(size: 13)).foregroundStyle(Theme.quiet)
+            } else {
+                ThemeGrid(look: shell.space.look).padding(.vertical, 8)
+                    .setting("Theme Color " + ReadyTheme.allCases.map(\.name).joined(separator: " "))
+                OwnColorRow(look: shell.space.look).setting("Your color")
+                SettingRow("New tab") { Button("Customize…") { shell.customize(from: .pointer) } }
+            }
+        } header: {
+            Text("Theme")
+        } footer: {
+            Text("For \(shell.space.profile.displayName) only. Each profile has its own.").modifier(SettingsFooter())
         }
         .settings(.appearance)
         Section("Toolbar") {
@@ -282,80 +301,6 @@ private struct AppearanceSettings: View {
             .modifier(SettingsFooter())
         }
         .settings(.motion)
-    }
-}
-
-/// The Selancar window in small, in the real colors of that look.
-private struct LookPicture: View {
-    let look: Appearance
-    let isChosen: Bool
-    let choose: () -> Void
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-        Button(action: choose) {
-            VStack(alignment: .leading, spacing: 8) {
-                ZStack {
-                    if look != .dark { window.environment(\.colorScheme, .light) }
-                    if look != .light { window.environment(\.colorScheme, .dark).clipShape(Slanted(isWhole: look == .dark)) }
-                }
-                .frame(height: 84).clipShape(shape).overlay(shape.strokeBorder(Theme.hairline))
-                .padding(3)
-                .overlay {
-                    if isChosen {
-                        RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Theme.accent, lineWidth: 2)
-                    }
-                }
-                Text(look.rawValue.capitalized).font(.system(size: 13, weight: isChosen ? .semibold : .regular))
-                    .foregroundStyle(isChosen ? Theme.ink : Theme.quiet).padding(.leading, 4)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .modifier(OneOfSeveral(name: look.rawValue.capitalized, isChosen: isChosen, choose: choose))
-    }
-
-    private var window: some View {
-        HStack(spacing: 5) {
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(0..<3) { row in
-                    Capsule().fill(row == 1 ? Theme.accent : Theme.quiet.opacity(0.35)).frame(height: 5)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(6).frame(width: 40).background(RoundedRectangle(cornerRadius: 5).fill(Theme.panel))
-            RoundedRectangle(cornerRadius: 5).fill(Theme.surface)
-        }
-        .padding(6).background(Theme.chrome)
-    }
-
-    /// The right part, cut at a slant, so both looks are seen at once.
-    nonisolated private struct Slanted: Shape {
-        let isWhole: Bool
-        func path(in area: CGRect) -> Path {
-            guard !isWhole else { return Path(area) }
-            return Path { path in
-                path.move(to: CGPoint(x: area.width * 0.58, y: 0))
-                path.addLine(to: CGPoint(x: area.maxX, y: 0))
-                path.addLine(to: CGPoint(x: area.maxX, y: area.maxY))
-                path.addLine(to: CGPoint(x: area.width * 0.42, y: area.maxY))
-                path.closeSubpath()
-            }
-        }
-    }
-}
-
-/// A picture that is a radio button for VoiceOver.
-private struct OneOfSeveral: ViewModifier {
-    let name: String
-    let isChosen: Bool
-    let choose: () -> Void
-
-    func body(content: Content) -> some View {
-        content.accessibilityRepresentation {
-            Picker(name, selection: Binding(get: { isChosen }, set: { if $0 { choose() } })) { Text(name).tag(true) }
-                .pickerStyle(.radioGroup).labelsHidden()
-        }
     }
 }
 

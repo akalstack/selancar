@@ -207,6 +207,19 @@ enum Rehearsal {
         case "tabs": if let tabs = TabLayout(rawValue: value) { shell.look.set(tabs) }
         case "look": if let look = Appearance(rawValue: value) { shell.look.set(look) }
         // As if asked for in the settings of the Mac: "display:contrast,color", or "display:" for none.
+        case "theme":
+            shell.space.look.change { look in
+                if let theme = ReadyTheme(rawValue: value) { look.colors = .ready(theme) }
+                if let hex = UInt32(value, radix: 16) { look.colors = .own(Shade(hex)) }
+            }
+            print("theme", shell.space.look.look.name, shell.space.look.made.isMovedInLight, shell.space.look.made.isMovedInDark)
+        case "background":
+            shell.space.look.change { look in
+                look.newTab.background =
+                    DrawnBackground(rawValue: value).map { .drawn($0) } ?? (value == "plain" ? .plain : .glow)
+            }
+        case "ownPicture":
+            do { try await shell.space.look.usePicture(URL(filePath: value)) } catch { print("picture", error) }
         case "display":
             DisplayNeeds.shared.ask(for: Set(value.split(separator: ",").compactMap { DisplayNeeds.Need(rawValue: String($0)) }))
         case "effects": shell.motion.choice = MotionSettings.Choice(rawValue: value) ?? .automatic

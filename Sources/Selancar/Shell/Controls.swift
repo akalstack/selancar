@@ -34,7 +34,7 @@ struct WordButtonStyle: ButtonStyle {
         @Environment(\.isEnabled) private var isEnabled
         @State private var isHovering = false
 
-        private var ink: Color { isMain ? Theme.onAccent : configuration.role == .destructive ? Theme.warning : Theme.ink }
+        private var ink: ThemeColor { isMain ? Theme.onAccent : configuration.role == .destructive ? Theme.warning : Theme.ink }
 
         var body: some View {
             let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)

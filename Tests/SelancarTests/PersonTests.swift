@@ -337,7 +337,7 @@ extension AppTests {
         @Test func `every card can be used without seeing it`() async throws {
             let motion = shell.motion
             func look(_ name: String, _ request: ChatRequest) async -> AccessibilityTree {
-                await AccessibilityTree.checkWindow(name, RequestCard(request: request) { _ in }.stageEnvironment(motion))
+                await AccessibilityTree.checkWindow(name, RequestCard(request: request) { _ in }.stageEnvironment(motion, nil))
             }
             let turn = await look("your turn", ChatRequest(.yourTurn, "Your turn on shop.test", detail: "Sign in", options: []))
             #expect(turn.has("Button", "Done") && turn.has("Button", "I Can’t"), "\(turn.description)")

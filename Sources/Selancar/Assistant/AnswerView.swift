@@ -7,7 +7,7 @@ struct AnswerView: NSViewRepresentable {
     let text: String
     /// More is coming, so symbols that are not finished stay hidden and new words fade in.
     let isGrowing: Bool
-    let background: Color
+    let background: ThemeColor
     /// Where the lines are, for the scroll position.
     var register: (AnswerTextView) -> Void = { _ in }
     /// What is open in this answer, and what the answer is called there.
@@ -15,9 +15,10 @@ struct AnswerView: NSViewRepresentable {
     var openLarge: (DiagramBox) -> Void = { _ in }
     let open: (URL) -> Void
     @Environment(MotionSettings.self) private var motion
+    @Environment(\.look) private var look
 
     func makeNSView(context: Context) -> AnswerTextView {
-        let view = AnswerTextView.make()
+        let view = AnswerTextView.make(look)
         register(view)
         return view
     }
@@ -50,6 +51,8 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
     var folds = Folds()
     var name = ""
     var motion: MotionSettings?
+    private(set) var look: ProfileLook?
+    private var colors: LiveColors { look?.live ?? .standard }
     var fades = false
     private var document = AnswerDocument()
     /// Where each block begins in the text.
@@ -63,8 +66,9 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
     private var heights: [CGFloat: CGFloat] = [:]
     static let revealTime = 0.24
 
-    static func make() -> AnswerTextView {
+    static func make(_ look: ProfileLook? = nil) -> AnswerTextView {
         let view = AnswerTextView(usingTextLayoutManager: false)
+        view.look = look
         view.isEditable = false
         view.isSelectable = true
         view.isRichText = true
@@ -74,8 +78,8 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         view.textContainer?.widthTracksTextView = false
         view.isVerticallyResizable = false
         view.isHorizontallyResizable = false
-        view.linkTextAttributes = [.foregroundColor: NSColor(Theme.accent), .cursor: NSCursor.pointingHand]
-        view.selectedTextAttributes = [.backgroundColor: NSColor(Theme.selection)]
+        view.linkTextAttributes = [.foregroundColor: Theme.accent.ns(view.colors), .cursor: NSCursor.pointingHand]
+        view.selectedTextAttributes = [.backgroundColor: Theme.selection.ns(view.colors)]
         view.wantsLayer = true
         view.delegate = view
         view.setAccessibilityLabel("Answer")
@@ -247,21 +251,22 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
     private func codeBox(_ id: Int) -> CodeBox {
         let name = "\(name).\(id)"
         let box = CodeBox(
-            motion: motion ?? MotionSettings(), isOpen: folds.isOpen("code \(name)"), wraps: folds.isOpen("wrap \(name)"))
+            motion: motion ?? MotionSettings(), look: look, isOpen: folds.isOpen("code \(name)"),
+            wraps: folds.isOpen("wrap \(name)"))
         box.keep = { [weak self] kind in self?.folds.toggle("\(kind) \(name)") }
         return box
     }
 
     private func chartBox(_ id: Int) -> ChartBox {
         let name = "table \(name).\(id)"
-        let box = ChartBox(motion: motion ?? MotionSettings(), showsTable: folds.isOpen(name))
+        let box = ChartBox(motion: motion ?? MotionSettings(), look: look, showsTable: folds.isOpen(name))
         box.keep = { [weak self] in self?.folds.toggle(name) }
         box.follow = { [weak self] in self?.open($0) }
         return box
     }
 
     private func diagramBox() -> DiagramBox {
-        let box = DiagramBox(motion: motion ?? MotionSettings())
+        let box = DiagramBox(motion: motion ?? MotionSettings(), look: look)
         box.open = { [weak self] in self?.openLarge($0) }
         return box
     }
@@ -441,7 +446,7 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             for (line, rect) in lines {
                 let cover = CALayer()
-                cover.backgroundColor = NSColor(paper).cgColor
+                cover.backgroundColor = paper.cg(in: self)
                 cover.frame = rect
                 cover.opacity = 0
                 cover.zPosition = 1
@@ -524,7 +529,7 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
             lead = marker + "\t"
         case .quote:
             if previous?.kind != .quote { quoteBox = nil }
-            let box = quoteBox ?? Self.quoteBox()
+            let box = quoteBox ?? makeQuoteBox()
             quoteBox = box
             style.textBlocks = [box]
             style.paragraphSpacingBefore = previous?.kind == .quote ? 6 : 0
@@ -547,7 +552,7 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
                 NSAttributedString(
                     string: lead,
                     attributes: [
-                        .font: NSFont.systemFont(ofSize: Self.size), .foregroundColor: NSColor(Theme.quiet),
+                        .font: NSFont.systemFont(ofSize: Self.size), .foregroundColor: Theme.quiet.ns(colors),
                     ]))
         }
         text.append(styled(block.runs, size: size, weight: weight, color: color))
@@ -575,12 +580,12 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
     }
 
     private func styled(
-        _ runs: [AnswerDocument.Run], size: CGFloat, weight: NSFont.Weight, color: Color
+        _ runs: [AnswerDocument.Run], size: CGFloat, weight: NSFont.Weight, color: ThemeColor
     ) -> NSAttributedString {
         let text = NSMutableAttributedString()
         for run in runs {
             if let formula = run.formula,
-                let room = FormulaRoom.room(for: formula, words: run.text, size: size, color: color)
+                let room = FormulaRoom.room(for: formula, words: run.text, size: size, color: color.ns(colors))
             {
                 let part = NSMutableAttributedString(attachment: room)
                 let spoken = FormulaShelf.shared.formula(formula)?.words ?? run.text
@@ -595,7 +600,7 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
                 ? NSFont.monospacedSystemFont(ofSize: size - 1.5, weight: weight)
                 : NSFont.systemFont(ofSize: size, weight: run.style.contains(.bold) ? .semibold : weight)
             if run.style.contains(.italic) { font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask) }
-            var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor(color)]
+            var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color.ns(colors)]
             if let link = run.link { attributes[.link] = link }
             text.append(NSAttributedString(string: run.text, attributes: attributes))
         }
@@ -603,11 +608,11 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
     }
 
     /// A thin line at the left of the words of someone else.
-    private static func quoteBox() -> NSTextBlock {
+    private func makeQuoteBox() -> NSTextBlock {
         let box = NSTextBlock()
         box.setContentWidth(100, type: .percentageValueType)
         box.setWidth(2, type: .absoluteValueType, for: .border, edge: .minX)
-        box.setBorderColor(NSColor(Theme.quiet.opacity(0.5)), for: .minX)
+        box.setBorderColor(Theme.quiet.opacity(0.5).ns(colors), for: .minX)
         box.setWidth(12, type: .absoluteValueType, for: .padding, edge: .minX)
         box.setWidth(10, type: .absoluteValueType, for: .margin, edge: .minY)
         box.setWidth(4, type: .absoluteValueType, for: .margin, edge: .maxY)
@@ -638,7 +643,7 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
             cell.setWidth(7, type: .absoluteValueType, for: .padding)
             cell.setWidth(0, type: .absoluteValueType, for: .padding, edge: .minX)
             cell.setWidth(1, type: .absoluteValueType, for: .border, edge: .maxY)
-            cell.setBorderColor(NSColor(Theme.hairline))
+            cell.setBorderColor(Theme.hairline.ns(colors))
             let style = NSMutableParagraphStyle()
             style.textBlocks = [cell]
             style.lineSpacing = 2
