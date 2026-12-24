@@ -440,6 +440,8 @@ typedef struct SelancarEngine {
                      const char* site,
                      SelancarTextDone done,
                      void* context);
+  // Answers with the site that `data_clear` really clears: "example.com" for "mail.example.com".
+  void (*data_reach)(const char* site, SelancarTextDone done, void* context);
 
   // The cookies that a host would get, as JSON: [{"name": "...", "httpOnly": true}].
   void (*cookies_list)(SelancarProfileID profile, const char* host, SelancarTextDone done, void* context);

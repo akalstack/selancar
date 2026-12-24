@@ -158,8 +158,28 @@ final class EngineCheck {
         check("clearing another site leaves it", await visit() == "Cookie yes", page.title)
         await store.space.engine.clearData(ofSite: "127.0.0.1")
         check("clearing this site deletes it", await visit() == "Cookie no", page.title)
+        await clearingParts()
         await store.space.engine.clearData(since: nil)
         check("clearing everything deletes it too", await visit() == "Cookie no", page.title)
+    }
+
+    /// Its parts share a sign-in, so clearing one of them clears all, and the panel has to say that.
+    private func clearingParts() async {
+        // Only Chromium finds these made-up names on this Mac.
+        guard store.space.engine.hasMemorySaver else { return }
+        func visit(_ host: String) async -> String {
+            var address = URLComponents(url: pages.appending(path: "cookie"), resolvingAgainstBaseURL: false)!
+            address.host = host
+            page.engine.load(address.url!)
+            _ = await wait { !self.page.isLoading && self.page.url?.host() == host && self.page.title.hasPrefix("Cookie") }
+            return page.title
+        }
+        for host in ["docs.waves.example", "mail.waves.example"] { _ = await visit(host) }
+        let reach = await store.space.engine.reach(ofSite: "mail.waves.example")
+        check("clearing names the whole site it reaches", reach == "waves.example", reach ?? "nothing")
+        await store.space.engine.clearData(ofSite: "mail.waves.example")
+        check("and its other parts are really cleared", await visit("docs.waves.example") == "Cookie no", page.title)
+        await show("page/1")
     }
 
     private func failures() async {

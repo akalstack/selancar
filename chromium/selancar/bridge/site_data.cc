@@ -63,6 +63,14 @@ class Answer : public BrowsingDataRemover::Observer {
 
 }  // namespace
 
+// Cookies belong to the main part of a site.
+std::string ReachOf(const char* site) {
+  std::string domain = net::registry_controlled_domains::GetDomainAndRegistry(
+      site, net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES);
+  // A number or "localhost" has no such part.
+  return domain.empty() ? site : domain;
+}
+
 void ClearData(Profile* profile, double since, const char* site, SelancarTextDone done, void* context) {
   BrowsingDataRemover* remover = profile->GetBrowsingDataRemover();
   const base::Time start = since > 0 ? base::Time::FromSecondsSinceUnixEpoch(since) : base::Time();
@@ -75,11 +83,8 @@ void ClearData(Profile* profile, double since, const char* site, SelancarTextDon
                             kinds | chrome_browsing_data_remover::DATA_TYPE_HISTORY, origins, answer);
     return;
   }
-  // Cookies belong to the main part of a site: "example.com" for "mail.example.com".
-  std::string domain = net::registry_controlled_domains::GetDomainAndRegistry(
-      site, net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES);
   auto filter = content::BrowsingDataFilterBuilder::Create(content::BrowsingDataFilterBuilder::Mode::kDelete);
-  filter->AddRegisterableDomain(domain.empty() ? site : domain);
+  filter->AddRegisterableDomain(ReachOf(site));
   remover->RemoveWithFilterAndReply(start, base::Time::Max(), kinds, origins, std::move(filter), answer);
 }
 
