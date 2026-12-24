@@ -227,7 +227,10 @@ struct AddressSite: View {
             HStack(spacing: 8) {
                 LoadingGlyph(
                     icon: page?.favicon, fallback: page == nil ? "magnifyingglass" : "globe",
-                    isLoading: page?.isLoading == true, progress: page?.progress ?? 0, hasFailed: page?.failure != nil)
+                    isLoading: page?.isLoading == true, progress: page?.progress ?? 0, hasFailed: page?.failure != nil
+                )
+                // The ring of one tab does not close over the icon of the next.
+                .id(shell.store.activeID)
                 if shell.showsNotSecure { NotSecure(bar: area.size.width) }
                 Text(isEmpty ? Self.placeholder : shell.addressTitle)
                     .font(.system(size: 13, weight: .medium)).foregroundStyle(isEmpty ? Theme.quiet : Theme.ink).lineLimit(1)

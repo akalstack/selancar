@@ -112,13 +112,15 @@ What shows for one thing, and then for another. The tests are in `NextOneTests` 
 | The names of two buttons | `HoverLabels` | measured | It slid over and faded in anew | 984b53c |
 | A covered page, on the way to another tab | `PageHost` | measured | It was seen for a moment | 984b53c |
 | A pinned tab after an ordinary one | `TabStrip` | measured | The highlight lay on its background | 803be8f |
-| What a site asks, a password, the find bar, with another tab | `PageTools` | measured | They slid and faded for 200 ms, although only the tab was another one | a1ef1e8 |
-| What the page of AI says at its bottom, with another tab | `NoticeView` | measured | The same | a1ef1e8 |
-| Two notices of the same kind | `NoticeView` | measured | The card grew or shrank, and its words slid | a1ef1e8 |
-| Two lists over the input | `PickerView` | measured | The one that closed jumped to the place of the next, and lay over the input | a1ef1e8 |
-| What the AI button says | `AssistantButton`, `StageView` | measured | "Needs you" slid in by its whole width | a1ef1e8 |
-| The tabs of a task, with another chat | `TaskTabs` | measured | They folded or opened because the other chat had them so | a1ef1e8 |
-| The arrow to the newest text, and what stands beside it | `ReachButtons` | measured | The button beside it moved aside. Now the arrow floats in the middle and nothing makes room for it | a1ef1e8 |
+| What a site asks, a password, the find bar, with another tab | `PageTools` | measured | They slid and faded for 200 ms, although only the tab was another one | f9a2148 |
+| The input of a new tab, its button and what goes with a question, with another tab | `InputBarView`, `StartView` | read only | They faded, although only the tab was another one | see git log |
+| The ring of a page that loads, with another tab | `AddressSite` | read only | It closed over the icon of the next page | see git log |
+| What the page of AI says at its bottom, with another tab | `NoticeView` | measured | The same | f9a2148 |
+| Two notices of the same kind | `NoticeView` | measured | The card grew or shrank, and its words slid | f9a2148 |
+| Two lists over the input | `PickerView` | measured | The one that closed jumped to the place of the next, and lay over the input | f9a2148 |
+| What the AI button says | `AssistantButton`, `StageView` | measured | "Needs you" slid in by its whole width | f9a2148 |
+| The tabs of a task, with another chat | `TaskTabs` | measured | They folded or opened because the other chat had them so | f9a2148 |
+| The arrow to the newest text, and what stands beside it | `ReachButtons` | measured | The button beside it moved aside. Now the arrow floats in the middle and nothing makes room for it | f9a2148 |
 | Names below one field and the next | `PasswordsOnPage` | measured | None | |
 | The pointer of AI, on another page | `PageHost` | measured | None | |
 | The marks of AI on tabs | `TabStrip` | measured | None | |
@@ -130,11 +132,11 @@ Color changes at once when the pointer comes. Something new waits until the poin
 | What would appear | Where | How | Fault | Fixed in |
 |---|---|---|---|---|
 | The handles between two parts | `SidebarViews`, `PagesView` | measured | They came at once | 984b53c |
-| The handle at the top of a page | `PaneHandle` | measured | It came at once, on the way to the toolbar | a1ef1e8 |
-| The sign on the live picture | `LivePicture` | measured | The same | a1ef1e8 |
+| The handle at the top of a page | `PaneHandle` | measured | It came at once, on the way to the toolbar | f9a2148 |
+| The sign on the live picture | `LivePicture` | measured | The same | f9a2148 |
 | Names of buttons, the live picture beside the list, the hidden sidebar | `HoverLabels`, `TaskList`, `SidebarViews` | measured | None. Each has its own wait | |
 | Buttons on a tab, an answer, a question and a step | `TabStrip`, `TranscriptView`, `WorkView` | read only | None. They come at once, and nothing beside them moves | |
-| Buttons on a tab of a task | `TaskTabs` | read only | The marks beside them moved aside | a1ef1e8 |
+| Buttons on a tab of a task | `TaskTabs` | read only | The marks beside them moved aside | f9a2148 |
 
 ## The S and the light
 

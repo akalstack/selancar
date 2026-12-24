@@ -45,6 +45,7 @@ struct StartView: View {
                 .opacity(isTyping ? 0 : 1)
                 .allowsHitTesting(!isTyping)
                 .accessibilityHidden(isTyping)
+                .transaction(value: shell.store.activeID) { $0.animation = nil }
                 .animation(motion.fade, value: isTyping)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

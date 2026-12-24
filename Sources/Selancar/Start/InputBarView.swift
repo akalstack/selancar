@@ -401,6 +401,8 @@ private struct InputPills: View {
         }
         .buttonStyle(PressStyle(scale: 0.96))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        // What belongs to another tab is there at once.
+        .transaction(value: shell.store.activeID) { $0.animation = nil }
         .animation(motion.fade, value: shell.hasPages)
     }
 
@@ -568,6 +570,7 @@ private struct SharedTabs: View {
             }
         }
         .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
+        .transaction(value: shell.store.activeID) { $0.animation = nil }
         .animation(motion.fade, value: shell.input?.skill)
         .animation(motion.fade, value: tabs.map(\.id))
         .animation(motion.fade, value: shell.input?.drafts.map(\.id))
@@ -723,6 +726,7 @@ private struct SendButton: View {
         }
         .buttonStyle(PressStyle())
         .disabled(!isActive)
+        .transaction(value: shell.store.activeID) { $0.animation = nil }
         .animation(motion.fade, value: stops)
         .hoverLabel(stops ? "Stop" : "Send", keys: stops ? shell.keys(.stopAnswer) : "↩")
         .accessibilityLabel(stops ? "Stop" : "Send")

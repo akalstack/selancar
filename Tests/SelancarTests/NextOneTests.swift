@@ -93,6 +93,19 @@ extension AppTests {
             try await between(in: bar, "to a tab without") { store.select(one, from: .pointer) }
         }
 
+        @Test func `what was typed in one new tab leaves the input of the next at once`() async throws {
+            _ = await page("bay")
+            _ = shell.store.openNewTab(from: .keyboard)
+            let one = try #require(store.activeID)
+            shell.tab?.input.text = "tides in the bay"
+            _ = shell.store.openNewTab(from: .keyboard)
+            let two = try #require(store.activeID)
+            try #require(one != two)
+            for id in [one, two] {
+                try await between(in: layout.page, "to the other new tab") { store.select(id, from: .pointer) }
+            }
+        }
+
         @Test func `the names below a field stand at the next field at once`() async throws {
             _ = await page("bay")
             let model = try #require(store.activePage)

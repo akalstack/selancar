@@ -102,7 +102,7 @@ Again nobody was asked. All of these are easy to change.
 | A window with only an empty new tab is not restored | There is nothing in it |
 | History keeps one row for each page, with the last visit | Short lists and fast search. "Clear the last hour" removes pages that were last seen in that hour |
 | Deleted history is also overwritten in the file | Deleted should mean gone |
-| Each profile has its own window. A small letter in the toolbar shows which one, once there are two | Work and personal logins never mix in one window |
+| Each profile has its own window. One click on its letter at the bottom of the sidebar shows it, and in the toolbar when the tabs are on top or the sidebar is hidden | Work and personal logins never mix in one window |
 | A private window uses the bookmarks of its profile, and downloaded files stay | Both are things the person saves on purpose. The new tab says so |
 | AI is off in a private window, until **Use AI in This Window**. That chat is gone when the window closes | Private means that nothing is sent anywhere by surprise |
 | AI is in one window at a time, and moves by command, in Settings, or when its window closes | Two AI cores would write over each other's chats |
