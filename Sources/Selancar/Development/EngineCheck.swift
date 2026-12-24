@@ -78,7 +78,8 @@ final class EngineCheck {
 
     private func run() async {
         let parts: [(String, () async -> Void)] = [
-            ("loading", loading), ("history", history), ("everyday", everyday), ("data", siteData), ("failures", failures),
+            ("loading", loading), ("history", history), ("everyday", everyday), ("files", files), ("data", siteData),
+            ("failures", failures),
             ("input", input),
             ("resizing", resizing),
             ("windows", windows), ("profiles", profiles), ("passwords", passwords), ("apple", apple), ("control", control),
