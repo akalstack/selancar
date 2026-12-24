@@ -654,6 +654,14 @@ AI works in its own tabs without getting in the way. The person can watch at any
 - **Never interrupts:** AI does not take the keyboard, the pointer or the front window, and opens no window over the person's work.
 - **When AI needs an answer** or is done, the AI button says **Needs you** or shows the quiet dot, with a Mac notification if Selancar is not in front. The view does not jump.
 - **Several tasks** can run at once, each with its own tabs. One is watched at a time.
+- **Several pages in one task,** approved by the owner on 2026-12-24. AI may work on up to four pages of a task at once, fewer when the Mac is low on memory. The pace for each site stays. With one page everything looks as described above.
+  - **One live picture, the others as small icons below it,** each the icon of its site with a mark for working, done or needs you. Beyond six, a number.
+  - **Which page the picture shows:** one that needs an answer, then one where AI clicks or types, then one it reads. It stays at least 3 seconds on a page, except when one needs an answer. A click on an icon keeps that page there, until another click or until AI is done with it.
+  - **Show all** turns the main area into a calm grid of up to four pages, with the chat beside it. A click lets one grow into the real page. Escape leads back.
+  - **Watching does not chase AI.** The view stays on the chosen page, and the same icons, now beside "Watching AI", switch to another.
+  - **In the chat** it is one line, such as "Reading 4 pages · 2 done", with the pages inside when it is opened. The order of the pages does not change while they work.
+  - **Taking over** one page pauses only that page. AI goes on with the others and waits when it needs this one. **Stop** ends the whole task.
+  - **Questions come one at a time,** each with the icon and name of its page, and "1 of 2" when more wait. A yes counts for that page only.
 - **Pace:** AI works at full speed in the background. While watched, its pointer moves quickly but visibly, and never slows the task noticeably.
 
 **Words on screen**
@@ -1107,6 +1115,8 @@ This is the main thing that should make Selancar feel special.
 | A task starts, ends or needs an answer | The AI button changes in place. The number and **Needs you** slide out beside its symbol, and nothing else moves |
 | Open a task | The list slides aside for its chat, and back again. The live picture is there at once |
 | Open the page from the live picture | The picture grows into the page while the chat becomes the side panel, and the same way back |
+| The live picture shows another page | A short fade in its place. The icons below do not move, only their marks change |
+| Show all | The live picture grows into its place in the grid and the others fade in, finished. The same way back |
 | Peek | The panel grows from the link, and shrinks back to it when closed. **Open as Tab** lets it grow into the page while its tab appears in the list |
 | Small window to tab | It glides into the main window, and the new tab lights up briefly |
 | Translate a page | The words in view fade to the new language in place. Nothing scrolls or jumps |
@@ -1573,6 +1583,14 @@ Right after real clicks, because both use the same gate and the same bridge to C
 - The gate, the cards, the steps in the chat and Replay know them, also in routines and for other AI apps
 
 **Pass when:** on local test pages AI uses an action with a form and one with a script, and goes on by clicking when there is none, when it fails, takes too long or disappears; every hostile action is stopped, such as one that says it only reads but buys, one whose description gives orders to AI, one with a very long answer, one that asks for a password, and one from a frame of another site; a buy, a send and a delete ask in all modes; and a page without actions costs no measurable time.
+
+### Stage 4AA: Several pages in one task
+After real clicks and the actions of sites. Needs Chromium as the usual engine.
+
+- Steps of one task on up to four pages at once, with the gate, the pace and take over for each page
+- The live picture with icons, **Show all**, watching one of several, and the line in the chat
+
+**Pass when:** a task that compares four local test pages is clearly faster than one page after the other; two questions at the same time never mix, and a yes for one page does nothing on another; taking over one page leaves the others working; Stop ends all within a second; hostile pages cannot use a neighbour's permission; the picture never changes more often than every 3 seconds unless a page needs an answer; with one page nothing looks different; and four working pages with **Show all** open keep scrolling and typing smooth, and closed cost no more than without the grid.
 
 ### Stage 4I: Peek, small windows, translation, video and draft preview
 - The five features as in section 2, each with its motion from section 4
