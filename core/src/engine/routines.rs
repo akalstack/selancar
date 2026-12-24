@@ -186,6 +186,7 @@ impl Inner {
         let ai = plan.ai.clone().or(ai_for(AiWork::Routines, &self.shared.common.settings().shown()));
         let now = now();
         let mut record = Record {
+            waiting: vec![],
             id: chat.clone(),
             title: plan.title.clone(),
             created_at: now,
@@ -233,7 +234,7 @@ impl Inner {
 
         let session = self.add(record);
         let skill = plan.skill.as_ref().map(|id| self.skill(id).map(|s| MessageSkill { id: s.id, title: s.skill.title })).transpose();
-        let started = skill.and_then(|skill| self.start(&session, Outgoing { text: plan.task.clone(), attachments: vec![], only_sites: vec![], skill }, extra));
+        let started = skill.and_then(|skill| self.start(&session, Outgoing { text: plan.task.clone(), skill, ..Default::default() }, extra));
         match started {
             Err(e) => {
                 self.end_run(routine, run, RunState::Failed { reason: e.to_string() }, String::new());

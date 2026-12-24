@@ -60,6 +60,13 @@ impl Service {
         self.script.lock().unwrap().extend(answers);
     }
 
+    /// Whatever else was to be said is forgotten.
+    pub fn will_instead(&self, answers: impl IntoIterator<Item = Say>) {
+        let mut script = self.script.lock().unwrap();
+        script.clear();
+        script.extend(answers);
+    }
+
     /// Everything the core sent, oldest first.
     pub fn seen(&self) -> Vec<Value> {
         self.seen.lock().unwrap().iter().map(|(_, b)| b.clone()).collect()

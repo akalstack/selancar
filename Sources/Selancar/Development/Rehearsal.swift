@@ -110,6 +110,9 @@ enum Rehearsal {
                 shell.store.load(url, in: id)
             }
         case "ask": shell.ask(value)
+        case "asklater": shell.ask(value, waits: true)
+        case "sendwaiting": shell.sendWaiting()
+        case "stop": shell.stopAnswer()
         // A skill for every page: "skill:Weekly report", or for one site: "skill:Weekly report@example.com"
         case "skill":
             let parts = value.split(separator: "@").map(String.init), title = parts.first ?? ""
@@ -449,6 +452,10 @@ enum Rehearsal {
                     page.failure.map { "\($0)" } ?? "fine",
                     page.engine.view.frame)
             }
+            if let list = shell.shownChat?.waiting, !list.messages.isEmpty {
+                print("  waiting", list.title, list.messages.map(\.text))
+            }
+            if let chat = shell.shownChat { print("  chat", chat.isRunning, chat.entries.count) }
             if shell.picker.kind == .skills {
                 for row in shell.picker.skills { print("  skill", row.heading ?? "", row.skill.title, row.skill.sites) }
                 print("  row", shell.picker.selection, shell.picker.hasNoSkill ? "no match" : "")

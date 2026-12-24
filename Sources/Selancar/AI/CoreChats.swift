@@ -1,6 +1,7 @@
 import AppKit
 import SelancarAI
 import SelancarCore
+import SwiftUI
 
 /// What AI does with a tab right now, for its mark.
 enum AgentMark: Equatable {
@@ -54,8 +55,8 @@ struct Question {
 
 /// The chats of the AI core, as the interface sees them. The core owns them; here is only how they look.
 final class CoreChats {
-    private unowned let controller: ChatController
-    private unowned let host: ProfileAI
+    unowned let controller: ChatController
+    unowned let host: ProfileAI
     let center: AICenter
     private var hands: BrowserHands { center.hands }
     private var transcripts: [ChatID: Transcript] = [:]
@@ -77,6 +78,7 @@ final class CoreChats {
     // MARK: Names
 
     func core(_ id: ChatID) -> String? { coreIDs[id] }
+    func lastQuestion(of id: ChatID) -> String? { transcripts[id]?.lastQuestion }
     func app(_ core: String) -> ChatID? { appIDs[core] }
 
     private func connect(_ id: ChatID, _ core: String) {
@@ -220,7 +222,8 @@ final class CoreChats {
             transcripts[id] = Transcript()
         }
         let isRunning = transcripts[id]?.isWorking == true
-        if isRunning, let open = transcripts[id]?.question {
+        // One that waits is no answer.
+        if isRunning, !question.waits, let open = transcripts[id]?.question {
             // What is typed while AI asks something is the answer.
             if case .ask = open.kind, question.drafts.isEmpty, question.skill == nil, question.tabs.isEmpty {
                 answerInWords(question.text, for: id)
@@ -285,14 +288,13 @@ final class CoreChats {
         if let url = question.opens { tabs.insert(try await hands.openPage(url, for: core), at: 0) }
         var shared: [TabFacts] = []
         for tab in tabs { if let facts = try? await hands.tabFacts(tab) { shared.append(facts) } }
-        if !shared.isEmpty { try await engine.shareTabs(chat: core, tabs: shared) }
         var attachments: [Attachment] = []
         for draft in question.drafts where draft.problem == nil {
             attachments.append(try await engine.attach(chat: core, attachment: Attachments.forCore(draft)))
         }
         try Task.checkCancellation()
         try await engine.send(
-            chat: core, text: question.text, attachments: attachments, skill: question.skill?.id,
+            chat: core, text: question.text, attachments: attachments, skill: question.skill?.id, tabs: shared,
             delivery: question.waits ? .whenDone : .nextStep)
         if infos[id] == nil { await refresh(id) }
     }
@@ -575,6 +577,8 @@ final class CoreChats {
 
     // MARK: Hearing
 
+    private static func say(_ words: String) { AccessibilityNotification.Announcement(words).post() }
+
     private func heard(_ core: String, _ events: [ChatEvent]) {
         guard let id = appIDs[core] ?? adopt(core), transcripts[id] != nil else { return }
         var needsReading = false, isOver = false
@@ -583,7 +587,8 @@ final class CoreChats {
             switch event {
             case .changed: needsReading = true
             case .usage(let usage): if let ai = infos[id]?.ai ?? controller.models[id]?.ai { center.take(usage, for: ai) }
-            case .notSent(let texts): controller.giveBack(texts, to: id)
+            case .messageAdded(let message) where message.unread: Self.say("Sent. \(controller.whenRead(id))")
+            case .read: Self.say("AI read your message")
             case .ended(_, let ending):
                 isOver = true
                 hands.didEnd(core)
@@ -610,13 +615,15 @@ final class CoreChats {
     }
 
     /// The title, the AI and the permissions. After an answer also the words, in case one was missed.
-    private func refresh(_ id: ChatID) async {
+    func refresh(_ id: ChatID) async {
         guard let core = coreIDs[id], let engine = center.engine, let chat = try? await engine.chat(chat: core) else { return }
         take(chat, for: id)
     }
 
     private func take(_ chat: CoreChat, for id: ChatID) {
+        let before = infos[id]?.waiting.count ?? 0
         infos[id] = chat
+        if chat.working, chat.waiting.count > before { Self.say("Waits until AI is done") }
         if let model = controller.models[id] {
             if model.ai != chat.ai { model.ai = chat.ai }
             if model.mode != chat.mode { model.mode = chat.mode }
@@ -641,7 +648,7 @@ final class CoreChats {
                 id: id, title: title, entries: transcript.entries, status: transcript.words,
                 startedAt: transcript.isExpecting ? controller.book[id]?.startedAt ?? .now : asked,
                 updatedAt: transcript.isWorking ? .now : info.map { Self.date($0.updatedAt) } ?? .now,
-                waiting: info?.waiting ?? []))
+                waiting: info.map(Self.waiting) ?? WaitingList()))
     }
 
     private static func date(_ seconds: UInt64) -> Date { Date(timeIntervalSince1970: TimeInterval(seconds)) }

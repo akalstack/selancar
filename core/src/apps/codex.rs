@@ -202,7 +202,9 @@ async fn talk(codex: &mut Connection, thread: &str, input: &Input, text: &str, w
     let start = |input: Value| json!({"threadId": thread, "input": input, "effort": effort, "environments": []});
     let mut started = codex.post("turn/start", start(person(text, &input.files, work))).await?;
     let mut turn = String::new();
-    let mut steering: Vec<(u64, String)> = vec![];
+    let mut steering: Vec<(u64, Added)> = vec![];
+    // Codex has them, and says so once more when the AI reads them.
+    let mut unread: Vec<(String, String)> = vec![];
     // Tool calls run beside the reading, so Stop and new messages keep working while a card is open.
     let mut calls: tokio::task::JoinSet<(Value, crate::broker::Reply)> = tokio::task::JoinSet::new();
     let stop = work.stop.clone();
@@ -221,7 +223,7 @@ async fn talk(codex: &mut Connection, thread: &str, input: &Input, text: &str, w
                 continue;
             }
             Some(more) = work.steer.recv(), if !turn.is_empty() => {
-                let id = codex.post("turn/steer", json!({"threadId": thread, "expectedTurnId": turn, "input": person(&more, &[], work)})).await?;
+                let id = codex.post("turn/steer", json!({"threadId": thread, "expectedTurnId": turn, "input": person(&more.text, &more.files, work)})).await?;
                 steering.push((id, more));
                 continue;
             }
@@ -231,11 +233,15 @@ async fn talk(codex: &mut Connection, thread: &str, input: &Input, text: &str, w
         let Some(method) = message["method"].as_str() else {
             // An answer to one of our requests.
             if let Some(i) = steering.iter().position(|(id, _)| message["id"] == *id) {
-                let (_, text) = steering.remove(i);
+                let (_, more) = steering.remove(i);
                 if message.get("error").is_some() {
                     // The turn was over already. The message then starts the next one.
                     turn.clear();
-                    started = codex.post("turn/start", start(person(&text, &[], work))).await?;
+                    started = codex.post("turn/start", start(person(&more.text, &more.files, work))).await?;
+                    work.chat.taken(&more.id);
+                } else {
+                    work.chat.accepted(&more.id);
+                    unread.push((more.id, more.text));
                 }
             } else if message["id"] == started
                 && let Some(error) = message.get("error")
@@ -268,6 +274,12 @@ async fn talk(codex: &mut Connection, thread: &str, input: &Input, text: &str, w
                     came_in_parts = false;
                     work.chat.new_paragraph();
                     work.chat.status(Status::Writing);
+                }
+                "userMessage" => {
+                    let says = |text: &str| params.pointer("/item/content").and_then(Value::as_array).is_some_and(|c| c.iter().any(|c| c["text"] == text));
+                    if let Some(at) = unread.iter().position(|(_, text)| says(text)) {
+                        work.chat.taken(&unread.remove(at).0);
+                    }
                 }
                 "reasoning" => work.chat.status(Status::Thinking),
                 kind if !HARMLESS_ITEMS.contains(&kind) => {
@@ -304,7 +316,8 @@ async fn talk(codex: &mut Connection, thread: &str, input: &Input, text: &str, w
                 }
                 turn.clear();
                 if let Ok(more) = work.steer.try_recv() {
-                    started = codex.post("turn/start", start(person(&more, &[], work))).await?;
+                    started = codex.post("turn/start", start(person(&more.text, &more.files, work))).await?;
+                    work.chat.taken(&more.id);
                 } else if steering.is_empty() {
                     return Ok(Ending::Done);
                 }

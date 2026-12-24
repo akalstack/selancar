@@ -185,6 +185,7 @@ async fn talk(app: &mut Running, input: &Input, text: &str, work: &mut Work) -> 
     app.send(&person(text, &input.files, &first, work)).await?;
     // Messages Claude Code has not taken up yet. While there are any, the end of a turn is not the end.
     let mut open = vec![first];
+    let mut added: Vec<(String, String)> = vec![];
     let mut resets_at = None;
     let mut failed: Option<Problem> = None;
     let stop: Stop = work.stop.clone();
@@ -193,7 +194,8 @@ async fn talk(app: &mut Running, input: &Input, text: &str, work: &mut Work) -> 
             _ = stop.stopped() => return Ok(Ending::Stopped),
             Some(more) = work.steer.recv() => {
                 let id = super::uuid();
-                app.send(&person(&more, &[], &id, work)).await?;
+                app.send(&person(&more.text, &more.files, &id, work)).await?;
+                added.push((id.clone(), more.id));
                 open.push(id);
                 continue;
             }
@@ -216,6 +218,9 @@ async fn talk(app: &mut Running, input: &Input, text: &str, work: &mut Work) -> 
             "user" => {
                 if let Some(id) = event["uuid"].as_str() {
                     open.retain(|o| o != id);
+                    if let Some(at) = added.iter().position(|(ours, _)| ours == id) {
+                        work.chat.taken(&added.remove(at).1);
+                    }
                 }
             }
             "stream_event" if event["parent_tool_use_id"].is_null() => {

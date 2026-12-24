@@ -34,7 +34,12 @@ final class ChatModel: Identifiable {
     private(set) var hasNews = false
     private(set) var updatedAt = Date.now
     /// Messages that go out when AI is done.
-    private(set) var waiting: [String] = []
+    private(set) var waiting = WaitingList()
+    /// More than three are one line until the person opens it.
+    var isWaitingOpen = false
+
+    /// The row is at its new place before the core says so.
+    func moveWaiting(_ id: String, to place: Int) { waiting.move(id, to: place) }
 
     func setNews(_ hasNews: Bool) { if self.hasNews != hasNews { self.hasNews = hasNews } }
     func setPaused(_ isPaused: Bool) { if self.isPaused != isPaused { self.isPaused = isPaused } }
@@ -76,6 +81,7 @@ final class ChatModel: Identifiable {
         if !chat.isRunning, updatedAt != chat.updatedAt { updatedAt = chat.updatedAt }
         if chat.isRunning, hasNews { hasNews = false }
         if waiting != chat.waiting { waiting = chat.waiting }
+        if isWaitingOpen, waiting.messages.count <= WaitingList.mostRows { isWaitingOpen = false }
         let needsAnswer = chat.openRequest != nil
         if self.needsAnswer != needsAnswer { self.needsAnswer = needsAnswer }
         // Many quick steps would make the line flicker. It names the newest one a few times a second.
@@ -393,6 +399,7 @@ final class ChatController {
     }
 
     func keepUnsent(_ input: InputModel, of id: ChatID) {
+        input.endEditing()
         guard !input.text.isEmpty || !input.drafts.isEmpty else { return }
         unsent[id] = Left(text: input.text, drafts: input.drafts)
     }
@@ -401,13 +408,6 @@ final class ChatController {
         guard let left = unsent.removeValue(forKey: id) else { return }
         input.text = [left.text, input.text].filter { !$0.isEmpty }.joined(separator: "\n\n")
         input.drafts = left.drafts + input.drafts
-    }
-
-    /// Nobody has a place for it open.
-    func leave(_ text: String, for id: ChatID) {
-        let known = unsent[id]
-        unsent[id] = Left(
-            text: [known?.text ?? "", text].filter { !$0.isEmpty }.joined(separator: "\n\n"), drafts: known?.drafts ?? [])
     }
 
     // MARK: Asking and stopping

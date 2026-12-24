@@ -59,7 +59,7 @@ final class InputBarView: SurfaceView, ShapesPointer {
         text.cursorMoved = { [unowned self] in shell.mention(mention) }
         text.focusChanged = { [unowned self] in isFocused = $0 }
         text.command = { [unowned self] in handle($0) }
-        text.sendWhenDone = { [unowned self] in sendWhenDone() }
+        text.commandReturn = { [unowned self] in commandReturn(hasShift: $0) }
         // Files, pictures and long texts become cards.
         text.takesFiles = { [unowned shell] in shell.center != nil && shell.ai.isOn(.chat) }
         text.tookFiles = { [unowned shell] in shell.add($0) }
@@ -92,9 +92,11 @@ final class InputBarView: SurfaceView, ShapesPointer {
             describe()
             _ = shell.inputRows.count
             _ = shell.ai.isOn(.chat)
+            isAtWork = shell.view != .start && shell.chat?.isRunning == true
             let input = shell.input
             hasCards =
-                shell.ai.isOn(.chat) && (!shell.sharedTabs.isEmpty || input?.drafts.isEmpty == false || input?.skill != nil)
+                input?.editing == nil && shell.ai.isOn(.chat)
+                && (!shell.sharedTabs.isEmpty || input?.drafts.isEmpty == false || input?.skill != nil)
         } onChange: { [weak self] in
             // It says so on the thread that changes something, and that is the main thread.
             MainActor.assumeIsolated {
@@ -143,11 +145,15 @@ final class InputBarView: SurfaceView, ShapesPointer {
 
     private func describe() {
         let asks = shell.view != .start
+        // Addresses would all be underlined.
+        if text.isContinuousSpellCheckingEnabled != asks { text.isContinuousSpellCheckingEnabled = asks }
         text.placeholder =
-            asks
-            ? (shell.isListOpen && shell.view == .page
-                ? "Give AI a new task" : shell.chat == nil ? "Ask about this page" : "Reply")
-            : shell.ai.isOn(.chat) ? "Search, open a site or ask" : "Search or open a site"
+            shell.input?.editing != nil
+            ? "Change the message"
+            : asks
+                ? (shell.isListOpen && shell.view == .page
+                    ? "Give AI a new task" : shell.chat == nil ? "Ask about this page" : "Reply")
+                : shell.ai.isOn(.chat) ? "Search, open a site or ask" : "Search or open a site"
         text.setAccessibilityLabel(asks ? "Message to AI" : text.placeholder)
         let kind = asks ? nil : shell.inputDestination?.kind
         if shell.inputKind != kind { shell.inputKind = kind }
@@ -159,6 +165,8 @@ final class InputBarView: SurfaceView, ShapesPointer {
 
     // MARK: Tabs that go with the question
 
+    /// Stop and Send are both there then.
+    private var isAtWork = false
     private var hasCards = false { didSet { if hasCards != oldValue { tellHeight() } } }
 
     /// The "@" that is being typed.
@@ -236,7 +244,8 @@ final class InputBarView: SurfaceView, ShapesPointer {
         }
         let count = shell.inputRows.count
         switch selector {
-        case #selector(NSResponder.insertNewline(_:)): shell.submitInput()
+        case #selector(NSResponder.insertNewline(_:)):
+            if makesNewLine { text.insertNewlineIgnoringFieldEditor(nil) } else { shell.submitInput() }
         case #selector(NSResponder.cancelOperation(_:)): shell.escapeInput()
         case #selector(NSResponder.insertTab(_:)) where shell.view == .start && !text.string.isEmpty:
             model?.cycle(shell.destinations(for: text.string))
@@ -246,17 +255,19 @@ final class InputBarView: SurfaceView, ShapesPointer {
         case #selector(NSResponder.insertBacktab(_:)): window?.selectPreviousKeyView(nil)
         case #selector(NSResponder.moveDown(_:)) where count > 0: model?.moveRow(by: 1, count: count)
         case #selector(NSResponder.moveUp(_:)) where count > 0: model?.moveRow(by: -1, count: count)
+        case #selector(NSResponder.moveUp(_:)) where text.string.isEmpty: return shell.bringBackMessage()
         default: return false
         }
         return true
     }
 
-    private func sendWhenDone() {
-        if shell.view != .start, shell.chat?.isRunning == true {
-            shell.ask(text.string, waits: true)
-        } else {
-            shell.submitInput()
-        }
+    /// A new tab is for addresses too, so there Return always goes.
+    private var makesNewLine: Bool { shell.look.returnMakesNewLine && shell.view != .start }
+
+    private func commandReturn(hasShift: Bool) -> Bool {
+        if !makesNewLine, hasShift { return false }
+        shell.submitInput(inOtherWay: makesNewLine ? hasShift : true)
+        return true
     }
 
     // MARK: Layout
@@ -340,7 +351,9 @@ final class InputBarView: SurfaceView, ShapesPointer {
         cards.fill(CGRect(x: button.gap, y: button.gap, width: max(0, target.width - button.gap * 2), height: SharedTabs.height))
         leading.isHidden = !hasAI
         // In a chat only the send button is on the right.
-        let right = layout.view == .start ? Self.trailingWidth : button.height + button.gap * 2
+        let right =
+            layout.view == .start
+            ? Self.trailingWidth : button.height * (isAtWork ? 2 : 1) + button.gap * 2 + (isAtWork ? SendButtons.gap : 0)
         leading.fill(CGRect(x: button.gap, y: row.minY, width: max(0, target.width - right - button.gap), height: row.height))
         rows.fill(CGRect(x: 0, y: inputHeight, width: target.width, height: extra))
         drop.fill(CGRect(origin: .zero, size: target.size))
@@ -735,7 +748,7 @@ private struct InputActions: View {
                         .accessibilityIdentifier(shell.ai.isOn(.chat) ? AIMark.prefix + "destination" : "destination")
                 }
             } else {
-                AIItem(.chat, "send", shell.ai) { SendButton(shell: shell, size: button.height, radius: button.radius) }
+                AIItem(.chat, "send", shell.ai) { SendButtons(shell: shell, size: button.height, radius: button.radius) }
             }
         }
         .padding(.trailing, button.gap)
@@ -769,38 +782,115 @@ struct DestinationPill: View {
     }
 }
 
-private struct SendButton: View {
+/// Send, or Stop while AI works. With something typed both are there: Stop stays where it is, and Send comes beside it.
+struct SendButtons: View {
+    static let gap: CGFloat = 6
     let shell: ShellModel
     let size: CGFloat
     let radius: CGFloat
     @Environment(MotionSettings.self) private var motion
+    /// Send is where Stop just was. A click meant for Stop must not send.
+    @State private var stoppedAt = -1.0
 
     var body: some View {
-        let _ = WorkCount.built("SendButton")
-        let hasText = !(shell.input?.isEmpty ?? true)
-        // A new question interrupts the answer, so with text in the input it sends.
-        let stops = shell.chat?.isRunning == true && !hasText
-        let isActive = hasText || stops
-        Button {
-            if stops { shell.stopAnswer() } else { shell.submitInput() }
-        } label: {
-            ZStack {
-                Image(systemName: "arrow.up").opacity(stops ? 0 : 1).scaleEffect(stops ? 0.5 : 1)
-                RoundedRectangle(cornerRadius: 2.5, style: .continuous).frame(width: 10, height: 10)
-                    .opacity(stops ? 1 : 0).scaleEffect(stops ? 1 : 0.5)
+        let _ = WorkCount.built("SendButtons")
+        let isEditing = shell.input?.editing != nil
+        let hasText = shell.input.map { !$0.isEmpty || !$0.drafts.isEmpty || $0.skill != nil } ?? false
+        let stops = shell.chat?.isRunning == true
+        HStack(spacing: Self.gap) {
+            if stops, hasText {
+                SendWhileWorking(shell: shell, size: size, radius: radius, isEditing: isEditing).transition(.opacity)
             }
-            .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(isActive ? Theme.onAccent : Theme.quiet)
-            .frame(width: size, height: size)
-            .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(isActive ? Theme.accent : Theme.field))
-            .contentShape(Rectangle())
+            Button {
+                if stops {
+                    shell.stopAnswer()
+                } else if CACurrentMediaTime() - stoppedAt > 0.5 {
+                    shell.submitInput()
+                }
+            } label: {
+                ZStack {
+                    Image(systemName: isEditing ? "checkmark" : "arrow.up").opacity(stops ? 0 : 1).scaleEffect(stops ? 0.5 : 1)
+                    RoundedRectangle(cornerRadius: 2.5, style: .continuous).frame(width: 10, height: 10)
+                        .opacity(stops ? 1 : 0).scaleEffect(stops ? 1 : 0.5)
+                }
+                .modifier(SendLook(size: size, radius: radius, isActive: stops || hasText, isMain: !stops || !hasText))
+            }
+            .buttonStyle(PressStyle())
+            .disabled(!stops && !hasText)
+            .hoverLabel(
+                stops ? "Stop" : isEditing ? "Save" : "Send",
+                keys: stops ? shell.keys(.stopAnswer) : shell.look.returnMakesNewLine ? "⌘↩" : "↩"
+            )
+            .accessibilityLabel(stops ? "Stop" : isEditing ? "Save the message" : "Send")
         }
-        .buttonStyle(PressStyle())
-        .disabled(!isActive)
+        .onChange(of: stops) { if !stops { stoppedAt = CACurrentMediaTime() } }
         .transaction(value: shell.store.activeID) { $0.animation = nil }
         .animation(motion.fade, value: stops)
-        .hoverLabel(stops ? "Stop" : "Send", keys: stops ? shell.keys(.stopAnswer) : "↩")
-        .accessibilityLabel(stops ? "Stop" : "Send")
+        .animation(motion.fade, value: hasText)
+    }
+}
+
+private struct SendLook: ViewModifier {
+    let size: CGFloat
+    let radius: CGFloat
+    let isActive: Bool
+    /// The one that Return is for.
+    let isMain: Bool
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(isActive ? isMain ? Theme.onAccent : Theme.ink : Theme.quiet)
+            .frame(width: size, height: size)
+            .background(
+                RoundedRectangle(cornerRadius: radius, style: .continuous).fill(isActive && isMain ? Theme.accent : Theme.field)
+            )
+            .contentShape(Rectangle())
+    }
+}
+
+/// A click does what Return does. Holding it or a right click offers both ways.
+private struct SendWhileWorking: View {
+    let shell: ShellModel
+    let size: CGFloat
+    let radius: CGFloat
+    let isEditing: Bool
+
+    var body: some View {
+        if isEditing {
+            Button {
+                shell.submitInput()
+            } label: {
+                face("checkmark")
+            }.buttonStyle(PressStyle())
+                .hoverLabel("Save").accessibilityLabel("Save the message")
+        } else {
+            let waits = shell.look.sendsWhenDone, line = shell.look.returnMakesNewLine
+            Menu {
+                ways
+            } label: {
+                face("arrow.up")
+            } primaryAction: {
+                shell.submitInput()
+            }
+            .menuStyle(.button).buttonStyle(PressStyle()).menuIndicator(.hidden).fixedSize()
+            .contextMenu { ways }
+            .hoverLabel(
+                waits ? "Send when done" : "Send now", keys: line ? "⌘↩" : "↩",
+                detail: "\(waits ? "Send now" : "Send when done"): \(line ? "⇧⌘↩" : "⌘↩"), or hold"
+            )
+            .accessibilityLabel(waits ? "Send when done" : "Send now")
+            .accessibilityHint("Opens a choice when held")
+        }
+    }
+
+    @ViewBuilder private var ways: some View {
+        let waits = shell.look.sendsWhenDone
+        Button("Send Now") { shell.submitInput(inOtherWay: waits) }
+        Button("Send When Done") { shell.submitInput(inOtherWay: !waits) }
+    }
+
+    private func face(_ symbol: String) -> some View {
+        Image(systemName: symbol).modifier(SendLook(size: size, radius: radius, isActive: true, isMain: true))
     }
 }
 

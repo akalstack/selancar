@@ -406,7 +406,8 @@ async fn talk(connection: &mut Connection, input: &Input, text: &str, work: &mut
             }
             // The protocol takes no message during an answer, so what the person added comes next.
             let Ok(more) = work.steer.try_recv() else { return Ok(Ending::Done) };
-            asked = pipe.post("session/prompt", prompt(person(&more, &[], *sees_pictures, work))).await?;
+            asked = pipe.post("session/prompt", prompt(person(&more.text, &more.files, *sees_pictures, work))).await?;
+            work.chat.taken(&more.id);
             paragraph = None;
             continue;
         };

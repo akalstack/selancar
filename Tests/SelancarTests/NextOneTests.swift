@@ -201,7 +201,7 @@ extension AppTests {
             let chats = try #require(shell.chats)
             var long = chat("Alpha")
             long.ask("And then?", at: .now)
-            long.waiting = (0..<waiting).map { "Message \($0)" }
+            long.waiting = WaitingList((0..<waiting).map { .init(id: "\($0)", text: "Message \($0)") })
             chats.put(long)
             store.openNewTab(from: .keyboard)
             shell.openChat(long.id, from: .keyboard)

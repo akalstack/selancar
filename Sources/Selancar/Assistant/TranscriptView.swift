@@ -314,6 +314,9 @@ private struct QuestionRow: View {
                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.bubble))
                     .accessibilityElement(children: .ignore).accessibilityLabel("With the skill \(skill)")
             }
+            if entry.isUnread {
+                Text(chats.whenRead(chat.id)).font(.system(size: 12)).foregroundStyle(Theme.quiet).transition(.opacity)
+            }
             let with = entry.sharedTabs + entry.files
             if !with.isEmpty {
                 Label(
@@ -325,6 +328,8 @@ private struct QuestionRow: View {
         }
         .padding(.leading, BubbleText.room)
         .frame(maxWidth: .infinity, alignment: .trailing)
+        // The line has its own room only while it is there, and what follows is not written before AI read this.
+        .animation(motion.fade, value: entry.isUnread)
         .contentShape(Rectangle())
         .onHover { isHovering = $0 }
     }

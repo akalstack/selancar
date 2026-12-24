@@ -173,15 +173,11 @@ extension ChatController {
         return "Answer: \(plain.prefix(400))\(plain.count > 400 ? "… The rest is in the chat." : "")"
     }
 
-    /// Messages that waited for a task that was stopped. They go back to where they were typed.
-    func giveBack(_ texts: [String], to id: ChatID) {
-        let tab = owners.first { $0.value == id && host.tab($0.key)?.task == nil }?.key
-        guard
-            let input = tab.flatMap({ host.model($0)?.input })
-                ?? host.visible.first(where: { $0.panel == .task(id) })?.input(of: id)
-        else {
-            return leave(texts.joined(separator: "\n\n"), for: id)
+    /// What stands below a message that AI has not read yet. Some AI apps take nothing in the middle of an answer.
+    func whenRead(_ id: ChatID) -> String {
+        switch models[id]?.ai?.kind {
+        case .grokBuild, .antigravity: "AI reads this after its answer"
+        default: "AI reads this at its next step"
         }
-        input.text = ([input.text] + texts).filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 }

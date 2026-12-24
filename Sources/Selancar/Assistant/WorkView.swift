@@ -1,55 +1,6 @@
 import SelancarCore
 import SwiftUI
 
-/// The messages that wait, in rows of their own above the input.
-struct ChatStatus: View {
-    let shell: ShellModel
-    let chats: ChatController
-
-    private static let message: CGFloat = 41
-
-    static func height(_ chat: ChatModel?) -> CGFloat {
-        guard let chat else { return 0 }
-        return CGFloat(min(chat.waiting.count, 2)) * message
-    }
-
-    var body: some View {
-        let _ = WorkCount.built("ChatStatus")
-        if let chat = shell.shownChat {
-            VStack(alignment: .trailing, spacing: 0) {
-                ForEach(Array(chat.waiting.suffix(2).enumerated()), id: \.offset) { _, text in
-                    WaitingMessage(text: text, key: FlightKey(chat: chat.id, entry: nil), flights: shell.flights)
-                        .frame(height: Self.message, alignment: .top)
-                }
-            }
-            .frame(maxHeight: .infinity, alignment: .bottom)
-            // The line in the chat is hidden while AI writes. Who listens still hears what happens, and hears it once.
-            .overlay(alignment: .topLeading) {
-                if chat.isRunning, let status = chat.status {
-                    Color.clear.frame(width: 1, height: 1).accessibilityElement().accessibilityLabel(status)
-                        .accessibilityAddTraits(.updatesFrequently)
-                }
-            }
-        }
-    }
-}
-
-/// Sent while AI works, and read at its next step or when it is done.
-private struct WaitingMessage: View {
-    let text: String
-    let key: FlightKey
-    let flights: Flights
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text("Sent next").font(.system(size: 12)).foregroundStyle(Theme.quiet)
-            BubbleText(text: text).lineLimit(1).landing(key, text, flights)
-        }
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .accessibilityElement(children: .combine)
-    }
-}
-
 /// What floats above the input, in the middle: the way to a question that is out of view, the button that lets AI go on,
 /// and the arrow to the newest text. Each has a solid shape of its own, and beside them the text can be read and clicked.
 struct ReachButtons: View {

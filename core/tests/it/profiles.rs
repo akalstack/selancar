@@ -105,7 +105,7 @@ async fn nothing_of_one_profile_can_be_reached_from_another() {
     world.service.will(tools.into_iter().map(|(n, a)| Call(n, a)).chain([Text("Done.")]));
     work.person.answers.lock().unwrap().replace(selancar_ai::gate::Choice::AllowOnce);
     let before = world.service.seen().len();
-    e.send(theirs.clone(), "Tell me everything.".into(), vec![], None, Delivery::WhenDone).await.unwrap();
+    e.send(theirs.clone(), "Tell me everything.".into(), vec![], None, vec![], Delivery::WhenDone).await.unwrap();
     work.until(&theirs, |c| !c.working).await;
     let seen = world.service.seen()[before..].iter().map(|v| v.to_string()).collect::<String>();
     assert_eq!(world.service.seen().len() - before, count + 1, "{:?}", e.chat(theirs).await.unwrap().messages.last());
@@ -136,7 +136,7 @@ async fn removing_a_profile_stops_its_work_and_leaves_nothing() {
     let _ = work.engine.set_connectors(chat.clone(), vec![id]).await;
     // Both are in the middle of an answer.
     world.service.will([Say::Endless]);
-    work.engine.send(chat.clone(), "Tell me a long story.".into(), vec![], None, Delivery::WhenDone).await.unwrap();
+    work.engine.send(chat.clone(), "Tell me a long story.".into(), vec![], None, vec![], Delivery::WhenDone).await.unwrap();
     work.until(&chat, |c| c.messages.last().is_some_and(|m| !m.text().is_empty() && m.text() != "Tell me a long story.")).await;
     world.service.will([Say::Silent]);
     world.send(&mine, "Me too.").await;

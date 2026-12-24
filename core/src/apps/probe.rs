@@ -322,6 +322,7 @@ fn nobody() -> Result<Arc<crate::broker::ChatState>, Problem> {
         undo: Default::default(),
         connectors: vec![],
         routine: None,
+        waiting: vec![],
     };
     let chat = crate::broker::ChatState::new(Arc::new(shared), record);
     chat.deleted.store(true, std::sync::atomic::Ordering::SeqCst);

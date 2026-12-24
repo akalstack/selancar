@@ -284,7 +284,9 @@ async fn talk(muse: &mut Connection, input: &Input, text: &str, work: &mut Work)
         let message = tokio::select! {
             _ = stop.stopped() => return Ok(Ending::Stopped),
             Some(more) = work.steer.recv() => {
-                asked.insert(muse.say(person(&more, &[], work), effort).await?);
+                asked.insert(muse.say(person(&more.text, &more.files, work), effort).await?);
+                // Muse Code never says when the AI reads it.
+                work.chat.accepted(&more.id);
                 continue;
             }
             message = muse.pipe.read() => message?,

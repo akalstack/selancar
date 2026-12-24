@@ -199,7 +199,7 @@ final class StageView: NSView, ShellStage {
             _ = shell.sign.width
             _ = shell.pictured
             _ = shell.inputHeight
-            _ = shell.shownChat?.waiting.count
+            _ = ChatStatus.height(shell.shownChat)
         } onChange: { [weak self] in
             Task { @MainActor in self?.tasksChanged(from: before) }
         }

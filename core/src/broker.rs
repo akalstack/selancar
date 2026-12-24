@@ -3,17 +3,18 @@
 //! pipe or from our loop.
 
 use crate::actions::*;
+use crate::backend::Added;
 use crate::chat::*;
 use crate::common::Common;
 use crate::connectors::Hub;
-use crate::gate::{self, Check, Choice, Gate, Level, Need, PageEvent, Rules, Verdict};
+use crate::gate::{self, Check, Choice, Gate, Level, Mode, Need, PageEvent, Rules, Verdict};
 use crate::routines::{RoutineNews, Routines};
 use crate::say::{count, say, step};
 use crate::store::{Record, Settings, Store};
 use crate::tools::{self, Numbers, Request};
 use crate::{now, random_id, site};
 use serde_json::Value;
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -89,7 +90,9 @@ impl Shared {
 pub struct Running {
     pub stop: Stop,
     pub message: String,
-    pub steer: mpsc::UnboundedSender<String>,
+    pub steer: mpsc::UnboundedSender<Added>,
+    /// What was sent meanwhile and no AI has yet, with the id of its message in the chat.
+    pub open: Vec<(String, Outgoing)>,
 }
 
 /// How a card was answered. Which of them a card takes depends on its kind, see `answer`.
@@ -117,7 +120,13 @@ pub struct ChatState {
     pub gate: Mutex<Gate>,
     pub numbers: Mutex<Numbers>,
     pub running: Mutex<Option<Running>>,
-    pub waiting: Mutex<VecDeque<Outgoing>>,
+    /// Messages that wait go out only when the person says so.
+    pub waiting_paused: AtomicBool,
+    pub waiting_problem: Mutex<Option<String>>,
+    /// The one the person is changing. It and those after it stay until that is over.
+    pub held: Mutex<Option<String>>,
+    /// Whether the AI at work takes files with a message sent now.
+    pub takes_files: AtomicBool,
     pub paused: watch::Sender<bool>,
     question: Mutex<Option<OpenQuestion>>,
     /// What the step under way was allowed, for things the page does because of it.
@@ -139,12 +148,16 @@ pub struct ChatState {
     same: Mutex<HashMap<String, u32>>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Outgoing {
     pub text: String,
     pub attachments: Vec<Attachment>,
     pub only_sites: Vec<String>,
     pub skill: Option<MessageSkill>,
+    pub tabs: Vec<crate::actions::TabFacts>,
+    /// From when it was written. Nil for what the chat has now.
+    pub ai: Option<AiChoice>,
+    pub mode: Option<Mode>,
 }
 
 /// What goes back to the AI.
@@ -194,10 +207,13 @@ impl ChatState {
                 None => Gate::new(record.mode, record.memory.clone()),
             }),
             shared,
+            waiting_paused: AtomicBool::new(!record.waiting.is_empty()),
+            waiting_problem: Mutex::default(),
+            held: Mutex::default(),
+            takes_files: AtomicBool::new(true),
             record: Mutex::new(record),
             numbers: Mutex::default(),
             running: Mutex::default(),
-            waiting: Mutex::default(),
             paused: watch::channel(false).0,
             question: Mutex::default(),
             just_allowed: Mutex::default(),
@@ -300,6 +316,22 @@ impl ChatState {
             return false;
         }
         question.take().is_some_and(|q| q.answer.send(reaction).is_ok())
+    }
+
+    /// The AI has read this message, and said so.
+    pub fn taken(&self, id: &str) {
+        self.accepted(id);
+        if let Some(message) = lock(&self.record).messages.iter_mut().rfind(|m| m.id == id) {
+            message.unread = false;
+        }
+        self.emit(ChatEvent::Read { message: id.to_owned() });
+    }
+
+    /// The AI's app has this message, so it is not sent again. Nobody knows yet whether the AI read it.
+    pub fn accepted(&self, id: &str) {
+        if let Some(running) = lock(&self.running).as_mut() {
+            running.open.retain(|(open, _)| open != id);
+        }
     }
 
     fn message_id(&self) -> String {

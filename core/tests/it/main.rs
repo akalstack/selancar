@@ -16,4 +16,5 @@ mod skills;
 mod tasks;
 mod tool_server;
 mod tricks;
+mod waiting;
 mod world;

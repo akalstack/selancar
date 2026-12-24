@@ -190,7 +190,7 @@ pub enum RemoveKind {
 }
 
 /// What the browser itself knows about a tab.
-#[derive(Debug, Clone, PartialEq, Default, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize, uniffi::Record)]
 pub struct TabFacts {
     pub id: String,
     pub url: String,

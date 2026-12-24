@@ -32,6 +32,9 @@ pub struct Record {
     pub connectors: Vec<String>,
     #[serde(default)]
     pub routine: Option<OfRoutine>,
+    /// Goes out when the AI is done.
+    #[serde(default)]
+    pub waiting: Vec<WaitingMessage>,
 }
 
 /// The routine that started a chat, and what it had to keep to at that time.
@@ -397,6 +400,7 @@ mod tests {
             undo: BTreeMap::new(),
             connectors: vec![],
             routine: None,
+            waiting: vec![],
         }
     }
 

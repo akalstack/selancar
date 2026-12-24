@@ -11,8 +11,8 @@ final class InputTextView: NSTextView {
     var focusChanged: (Bool) -> Void = { _ in }
     /// Returns true when it used the key.
     var command: (Selector) -> Bool = { _ in false }
-    /// Command-Return.
-    var sendWhenDone: () -> Void = {}
+    /// Command-Return, with Shift or without. Returns true when it used it.
+    var commandReturn: (_ hasShift: Bool) -> Bool = { _ in false }
 
     /// Whether files and long texts are taken as cards.
     var takesFiles: () -> Bool = { false }
@@ -40,7 +40,8 @@ final class InputTextView: NSTextView {
         view.textContainer?.lineFragmentPadding = 0
         view.isAutomaticQuoteSubstitutionEnabled = false
         view.isAutomaticDashSubstitutionEnabled = false
-        view.isAutomaticTextReplacementEnabled = false
+        // As the person set it for the Mac.
+        view.isAutomaticTextReplacementEnabled = NSSpellChecker.isAutomaticTextReplacementEnabled
         view.isAutomaticSpellingCorrectionEnabled = false
         view.isContinuousSpellCheckingEnabled = false
         // macOS shows its own hints at the text cursor. They do not travel with the input.
@@ -194,10 +195,11 @@ final class InputTextView: NSTextView {
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let used = event.modifierFlags.intersection([.command, .shift, .option, .control])
-        guard Self.isReturn(event), used == .command, window?.firstResponder === self, !hasMarkedText() else {
+        guard Self.isReturn(event), used == .command || used == [.command, .shift],
+            window?.firstResponder === self, !hasMarkedText(), commandReturn(used.contains(.shift))
+        else {
             return super.performKeyEquivalent(with: event)
         }
-        sendWhenDone()
         return true
     }
 

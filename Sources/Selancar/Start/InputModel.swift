@@ -59,6 +59,25 @@ final class InputModel {
 
     func follow(_ next: SkillItem?) { (skill, skillPlace) = (next, nil) }
 
+    // MARK: Changing a message that waits
+
+    /// The message that is changed here instead of writing a new one.
+    private(set) var editing: EditedMessage?
+
+    func edit(_ message: EditedMessage, _ words: String) {
+        endEditing()
+        message.kept = text
+        editing = message
+        text = words
+    }
+
+    /// What was typed before is back.
+    func endEditing() {
+        guard let editing else { return }
+        self.editing = nil
+        text = editing.kept
+    }
+
     func clear() {
         text = ""
         choice = nil
@@ -77,4 +96,20 @@ final class InputModel {
         let next = row + step
         self.row = (0..<count).contains(next) ? next : nil
     }
+}
+
+/// A message that waits and is being changed. It does not go out meanwhile, also not when its tab or window closes: the
+/// hold ends with this.
+final class EditedMessage {
+    let chat: ChatID
+    let id: String
+    /// What was in the input before.
+    fileprivate(set) var kept = ""
+    private let release: @Sendable () -> Void
+
+    init(_ id: String, of chat: ChatID, release: @escaping @Sendable () -> Void) {
+        (self.id, self.chat, self.release) = (id, chat, release)
+    }
+
+    deinit { release() }
 }

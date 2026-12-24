@@ -28,7 +28,8 @@ struct TranscriptTests {
         return CoreChat(
             id: "c", title: "Long", createdAt: 0, updatedAt: 0,
             ai: AiChoice(kind: .api, connection: nil, model: nil, effort: nil, fast: false), mode: .auto, fullAccess: nil,
-            sharedTabs: [], aiTabs: [], messages: messages, question: nil, working: false, paused: false, waiting: [])
+            sharedTabs: [], aiTabs: [], messages: messages, question: nil, working: false, paused: false, waiting: [],
+            waitingPaused: false, waitingProblem: nil)
     }
 
     @Test func `new words cost the same in a very long chat`() {
@@ -62,6 +63,28 @@ struct TranscriptTests {
         _ = transcript.apply(.text(message: "m1", text: "Seen."))
         _ = transcript.apply(.ended(message: "m1", ending: .done))
         #expect(transcript.entries.last?.content == .answer("Seen.") && !transcript.isWorking)
+    }
+
+    @Test func `messages that no AI got leave the chat, and what was written below them stays`() {
+        var transcript = Transcript()
+        var added = Self.message(2, .person, [.text(text: "Size 42")])
+        added.unread = true
+        for message in [Self.message(0, .person, [.text(text: "Buy it")]), Self.message(1, .ai, [.text(text: "First.")]), added] {
+            _ = transcript.apply(.messageAdded(message: message))
+        }
+        #expect(transcript.entries.last?.isUnread == true)
+        _ = transcript.apply(.messageAdded(message: Self.message(3, .ai, [])))
+        _ = transcript.apply(.text(message: "m3", text: "Second."))
+        _ = transcript.apply(.takenBack(messages: ["m2"]))
+        #expect(transcript.entries.map(\.content) == [.question("Buy it"), .answer("First."), .answer("Second.")])
+    }
+
+    @Test func `a message counts as unread until the AI says that it read it`() {
+        var transcript = Transcript(), added = Self.message(0, .person, [.text(text: "Size 42")])
+        added.unread = true
+        _ = transcript.apply(.messageAdded(message: added))
+        _ = transcript.apply(.read(message: "m0"))
+        #expect(transcript.entries.first?.isUnread == false)
     }
 
     @Test func `events that do not fit ask for the chat again`() {

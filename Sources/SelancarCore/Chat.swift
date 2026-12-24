@@ -43,6 +43,8 @@ public struct ChatEntry: Equatable, Sendable, Identifiable {
     public var files: [String] = []
     /// The skill it was started with.
     public var skill: String?
+    /// Sent while AI worked, and AI has not said that it read it.
+    public var isUnread = false
     public var offers: [Offer] = []
 
     public init(
@@ -207,6 +209,66 @@ public enum AssistantEvent: Equatable, Sendable {
     case problem(String)
 }
 
+/// What goes out when AI is done, in this order.
+public struct WaitingList: Equatable, Sendable {
+    public struct Message: Equatable, Sendable, Identifiable {
+        public enum Reason: Sendable {
+            /// This AI takes no files in the middle of its work.
+            case files
+            /// A skill is a task of its own.
+            case skill
+        }
+        public let id: String
+        public var text: String
+        /// The names of the tabs, files and the skill it goes with.
+        public var with: [String]
+        /// Why it could not be sent now.
+        public var reason: Reason?
+
+        public init(id: String, text: String, with: [String] = [], reason: Reason? = nil) {
+            (self.id, self.text, self.with, self.reason) = (id, text, with, reason)
+        }
+
+        /// In one line.
+        public var title: String {
+            let line = text.split(whereSeparator: \.isNewline).joined(separator: " ")
+            return line.isEmpty ? with.joined(separator: ", ") : line
+        }
+    }
+
+    public var messages: [Message]
+    /// After Stop, an error, a plan limit or a restart they go out only when the person says so.
+    public var isPaused: Bool
+    /// Why the first one could not go out.
+    public var problem: String?
+
+    public init(_ messages: [Message] = [], isPaused: Bool = false, problem: String? = nil) {
+        (self.messages, self.isPaused, self.problem) = (messages, isPaused, problem)
+    }
+
+    /// More than this many fold into one line.
+    public static let mostRows = 3
+    /// Open, a long list scrolls.
+    public static let mostOpenRows = 6
+
+    public func rows(isOpen: Bool) -> Int {
+        messages.count <= Self.mostRows ? messages.count : isOpen ? min(messages.count, Self.mostOpenRows) : 0
+    }
+
+    public var title: String {
+        let count = messages.count == 1 ? "1 message" : "\(messages.count) messages"
+        if let problem { return "Paused: \(problem)" }
+        return isPaused
+            ? "Paused, \(count)" : messages.count == 1 ? "Sends when AI is done" : "\(messages.count) send when AI is done"
+    }
+
+    public mutating func move(_ id: String, to place: Int) {
+        guard let at = messages.firstIndex(where: { $0.id == id }) else { return }
+        let message = messages.remove(at: at)
+        messages.insert(message, at: min(max(place, 0), messages.count))
+    }
+}
+
 /// One task: the questions, the answers and what was done for them.
 public struct Chat: Equatable, Sendable, Identifiable {
     public let id: ChatID
@@ -219,12 +281,12 @@ public struct Chat: Equatable, Sendable, Identifiable {
     public private(set) var updatedAt: Date
     private var nextID = 0
     /// Messages that go out when AI is done.
-    public var waiting: [String] = []
+    public var waiting = WaitingList()
 
     /// One that is kept elsewhere: this is only how it looks now.
     public init(
         id: ChatID, title: String, entries: [ChatEntry] = [], status: String? = nil, startedAt: Date, updatedAt: Date,
-        waiting: [String] = []
+        waiting: WaitingList = WaitingList()
     ) {
         self.id = id
         self.title = title

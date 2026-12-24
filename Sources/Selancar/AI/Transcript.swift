@@ -89,9 +89,29 @@ nonisolated struct Transcript: Sendable {
             status = nil
             dropQuestion()
             return change(id) { $0.ending = ending }
-        case .usage, .changed, .notSent: break
+        case .read(let id): return change(id) { $0.unread = false }
+        case .takenBack(let ids): takeBack(ids)
+        case .usage, .changed: break
         }
         return true
+    }
+
+    /// No AI got these, so they wait again. What was written below them belongs to the answer before.
+    private mutating func takeBack(_ ids: [String]) {
+        var kept: [CoreMessage] = [], joins = false
+        for message in messages {
+            if message.author == .person {
+                joins = ids.contains(message.id)
+                if joins { continue }
+            } else if joins, let last = kept.indices.last {
+                kept[last].parts += message.parts
+                continue
+            }
+            kept.append(message)
+        }
+        messages = kept
+        rebuild()
+        entries += tail
     }
 
     /// It works already, and its words are on their way.
@@ -234,11 +254,11 @@ nonisolated struct Transcript: Sendable {
     private mutating func entries(of index: Int) -> [ChatEntry] {
         let message = messages[index]
         if message.author == .person {
-            return [
-                ChatEntry(
-                    id: id(message.id), content: .question(message.text), sharedTabs: tabs[message.id] ?? [],
-                    files: message.attachments.map(\.name), skill: message.skill?.title)
-            ]
+            var entry = ChatEntry(
+                id: id(message.id), content: .question(message.text), sharedTabs: tabs[message.id] ?? [],
+                files: message.attachments.map(\.name), skill: message.skill?.title)
+            entry.isUnread = message.unread
+            return [entry]
         }
         var result: [ChatEntry] = []
         var steps: [WorkStep] = []

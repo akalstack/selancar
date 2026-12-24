@@ -91,6 +91,11 @@ What was built and tried is in [the findings](stage-3-findings.md), and the step
 - [x] Remove the pretend keychain when the app with Chromium is signed. Done on 2026-12-23. Only tests still use it
 - [ ] Decide who watches Chromium's security releases, and a machine that can build them within 72 hours
 
+## Stage 4Q
+- [ ] **Send a message while each real AI works**, once with Return and once with a file. It was only built from what the apps document and compiled. The run at the very end tries it with pretend ones. Muse Code never says when a message was read, so its line stays until the answer ends
+- [ ] Look at the list of waiting messages above the input, and drag one. Hold Send while AI works, and see whether the choice opens where you expect it
+- [ ] Listen to it with VoiceOver: "Sent", "Waits until AI is done" and "AI read your message"
+
 ## Stage 4O
 Tests and measurements were stopped by the owner on 2026-12-23, to run once everything is on main. What was run before and what was not is in [the findings](stage-4o-findings.md#not-tested-and-not-measured).
 

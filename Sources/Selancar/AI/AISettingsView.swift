@@ -14,6 +14,7 @@ struct AISettingsView: View {
         } footer: {
             Text("On means ready, not running. AI starts with the first question.").modifier(SettingsFooter())
         }
+        if shell.ai.isOn(.chat) { WritingSettings(look: shell.look) }
         if let center = shell.center {
             WhoAnswers(center: center)
             if shell.ai.isOn(.connectors) { ConnectorSettings(connectors: center.connectors) }
@@ -21,6 +22,34 @@ struct AISettingsView: View {
             MemorySettings(shell: shell, memory: center.memory)
             Permissions(center: center, shell: shell)
             SkillSettings(shell: shell, skills: center.shared.skills)
+        }
+    }
+}
+
+/// The keys of the input.
+private struct WritingSettings: View {
+    let look: LookSettings
+
+    var body: some View {
+        Section {
+            SettingPicker(
+                "While AI works, Return", selection: Binding(get: { look.sendsWhenDone }, set: { look.setSendsWhenDone($0) })
+            ) {
+                Text("Sends now").tag(false)
+                Text("Sends when done").tag(true)
+            }
+            Toggle(
+                "Return makes a new line",
+                isOn: Binding(get: { look.returnMakesNewLine }, set: { look.setReturnMakesNewLine($0) }))
+        } header: {
+            Text("Writing")
+        } footer: {
+            Text(
+                look.returnMakesNewLine
+                    ? "In a chat, Command-Return sends, and Shift-Command-Return does the other of the two. In a new tab, Return still opens and asks."
+                    : "Command-Return does the other of the two. Shift-Return and Option-Return make a new line."
+            )
+            .modifier(SettingsFooter())
         }
     }
 }

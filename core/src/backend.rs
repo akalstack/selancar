@@ -52,7 +52,16 @@ pub struct Work {
     pub chat: Arc<ChatState>,
     pub stop: Stop,
     /// Messages the person sends in the meantime.
-    pub steer: mpsc::UnboundedReceiver<String>,
+    pub steer: mpsc::UnboundedReceiver<Added>,
+}
+
+/// Sent while the AI works. Whoever hands it on tells the chat with `taken` or `accepted`, or it is sent once more.
+#[derive(Debug)]
+pub struct Added {
+    /// Of the message in the chat.
+    pub id: String,
+    pub text: String,
+    pub files: Vec<File>,
 }
 
 #[async_trait::async_trait]
@@ -62,6 +71,10 @@ pub trait Backend: Send {
     /// Whether it can go on from its own memory. When not, it is thrown away.
     fn is_alive(&mut self) -> bool;
     async fn close(&mut self);
+    /// Whether files can go with a message in the middle of its work.
+    fn takes_files_meanwhile(&self) -> bool {
+        true
+    }
 }
 
 pub const SYSTEM: &str = "\
@@ -218,6 +231,7 @@ mod tests {
                 ai: None,
                 ending: None,
                 only_sites: vec![],
+                unread: false,
                 skill: None,
             })
             .collect();
@@ -234,6 +248,7 @@ mod tests {
             undo: Default::default(),
             connectors: vec![],
             routine: None,
+            waiting: vec![],
         }
     }
 

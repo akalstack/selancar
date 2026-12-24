@@ -1,6 +1,6 @@
 //! What a chat is, as the app and the disk see it.
 
-use crate::actions::Step;
+use crate::actions::{Step, TabFacts};
 use crate::gallery::ConnectorSignIn;
 use crate::gate::{Choice, Mode};
 use crate::routines::RoutineNews;
@@ -144,6 +144,34 @@ pub struct Message {
     #[serde(default)]
     #[uniffi(default)]
     pub skill: Option<MessageSkill>,
+    /// Sent while the AI worked, and not read by it as far as anybody knows.
+    #[serde(default)]
+    #[uniffi(default)]
+    pub unread: bool,
+}
+
+/// A message that goes out when the AI is done, with all it was written with.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct WaitingMessage {
+    pub id: String,
+    pub text: String,
+    pub attachments: Vec<Attachment>,
+    pub tabs: Vec<TabFacts>,
+    pub skill: Option<MessageSkill>,
+    pub only_sites: Vec<String>,
+    pub ai: AiChoice,
+    /// A stricter one that the chat has by then wins.
+    pub mode: Mode,
+    pub why: WaitReason,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
+pub enum WaitReason {
+    Chosen,
+    /// This AI takes no files in the middle of its work.
+    Files,
+    /// A skill is a task of its own.
+    Skill,
 }
 
 /// It is named here, so the chat still says so after the skill was removed.
@@ -245,8 +273,12 @@ pub struct Chat {
     pub question: Option<Question>,
     pub working: bool,
     pub paused: bool,
-    /// Messages that go out when the AI is done.
-    pub waiting: Vec<String>,
+    /// Messages that go out when the AI is done, in this order.
+    pub waiting: Vec<WaitingMessage>,
+    /// After Stop, an error, a plan limit or a restart. Then they go out only when the person says so.
+    pub waiting_paused: bool,
+    /// Why the first one could not go out.
+    pub waiting_problem: Option<String>,
     /// Ids of the connectors it may use.
     #[uniffi(default)]
     pub connectors: Vec<String>,
@@ -342,9 +374,13 @@ pub enum ChatEvent {
         message: String,
         ending: Ending,
     },
-    /// Messages that waited when the task was stopped or failed. They belong back in the input.
-    NotSent {
-        texts: Vec<String>,
+    /// The AI took up a message that was sent while it worked.
+    Read {
+        message: String,
+    },
+    /// No AI got these, so they wait again. What was written below them belongs to the answer before.
+    TakenBack {
+        messages: Vec<String>,
     },
 }
 

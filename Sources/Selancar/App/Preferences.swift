@@ -113,6 +113,11 @@ final class LookSettings {
     /// With several profiles the sidebar glows in the color of the one in view, and the open tab has it.
     private(set) var glowsInProfileColor: Bool
 
+    /// What Return does while AI works. Command-Return does the other.
+    private(set) var sendsWhenDone: Bool
+    /// In a chat. Then Command-Return sends.
+    private(set) var returnMakesNewLine: Bool
+
     static let earlierChoices = [1, 3, 7, 30, 0]
 
     // Every window listens to these.
@@ -144,7 +149,19 @@ final class LookSettings {
         tidiesItself = store.bool(forKey: "tidiesItself")
         suggestsGroups = store.object(forKey: "suggestsGroups") as? Bool ?? true
         memorySaving = saved("memorySaving", .balanced)
+        sendsWhenDone = store.bool(forKey: "sendsWhenDone")
+        returnMakesNewLine = store.bool(forKey: "returnMakesNewLine")
         glowsInProfileColor = store.object(forKey: "tintsSidebar") as? Bool ?? true
+    }
+
+    func setSendsWhenDone(_ waits: Bool) {
+        sendsWhenDone = waits
+        Preferences.store.set(waits, forKey: "sendsWhenDone")
+    }
+
+    func setReturnMakesNewLine(_ makes: Bool) {
+        returnMakesNewLine = makes
+        Preferences.store.set(makes, forKey: "returnMakesNewLine")
     }
 
     func setGlowsInProfileColor(_ glows: Bool) {

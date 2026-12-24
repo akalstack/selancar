@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Write while AI works.** Return sends now, and AI reads it at its next step. Command-Return sends when AI is done. Such messages stand in a small list above the input, where they can be changed, moved, deleted or sent now, also with the keyboard. Each keeps its AI, files and tabs, and what AI may do. After Stop, an error, a plan limit or a restart nothing goes out by itself
+- **Stop and Send are both there** when something is typed while AI works. Holding Send offers both ways. Settings > AI > Writing has what Return does, and "Return makes a new line"
+- The arrow up in an empty input brings back the last message
 - **Tabs on top** look new: the toolbar stays where it is, and one round bar with all tabs lies right above the page. Tabs share its whole width, with icon and name in the middle and the cross at the left. New Tab is beside the AI button. While you close tabs one after the other, the next cross comes under the pointer
 - **A quieter close button** in tabs: a small cross that belongs to the row, with a background only when the pointer is on it. The title no longer jumps. Small buttons in other rows look the same
 - **Drop a tab on another tab** to see both side by side. Hold it still over the middle of a tab until that one lights up, then let go. Undo puts both back. Press a page of a shared item for a moment to drag only that page out

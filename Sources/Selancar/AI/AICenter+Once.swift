@@ -69,7 +69,7 @@ extension AICenter {
             }
         }
         return try await withTaskCancellationHandler {
-            try await engine.send(chat: id, text: question, attachments: [], skill: nil, delivery: .nextStep)
+            try await engine.send(chat: id, text: question, attachments: [], skill: nil, tabs: [], delivery: .nextStep)
             if Task.isCancelled { engine.stop(chat: id) }
             return try await chat.answer()
         } onCancel: {

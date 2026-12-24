@@ -58,7 +58,7 @@ async fn a_skill_the_person_starts_needs_no_words() {
     core.set_skill_ai_picks(skills[0].id.clone(), false).await.unwrap();
     let chat = world.chat(Mode::Auto).await;
     world.service.will([Text("Ombak.")]);
-    world.engine.send(chat.clone(), String::new(), vec![], Some(skills[0].id.clone()), Delivery::WhenDone).await.unwrap();
+    world.engine.send(chat.clone(), String::new(), vec![], Some(skills[0].id.clone()), vec![], Delivery::WhenDone).await.unwrap();
     world.ended(&chat).await;
     assert!(sent(&world).contains("the word Ombak"));
     let now = world.read(&chat).await;

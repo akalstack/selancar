@@ -110,11 +110,10 @@ final class ChatSurface: SurfaceView {
     /// Fixed just above the input, whatever the text does.
     func arrangeStatus(_ layout: ShellLayout, with spring: LayerSpring?) {
         guard layout.view != .start else { return }
-        let width = layout.chat().width, left = Self.columnLeft(width)
         let height = ChatStatus.height(shell.shownChat)
         let input = layout.input(height: shell.inputHeight)
         let place = CGRect(
-            x: left, y: input.minY - layout.chat().minY - height, width: max(0, width - left * 2), height: height)
+            x: input.minX - layout.chat().minX, y: input.minY - layout.chat().minY - height, width: input.width, height: height)
         if spring == nil, status.frame != place { status.frame = place } else { status.move(to: place, with: spring) }
     }
 

@@ -9,6 +9,7 @@ Everything about AI that is not interface lives in `core/`, written in Rust: cha
 - [The permission gate](#the-permission-gate)
 - [AI apps](#ai-apps)
 - [What the providers' terms say](#what-the-providers-terms-say)
+- [Messages while an AI works](#messages-while-an-ai-works)
 - [APIs and the own agent loop](#apis-and-the-own-agent-loop)
 - [Chats on disk](#chats-on-disk)
 - [Choices made](#choices-made)
@@ -298,6 +299,27 @@ Measured on 2026-12-24 with version 2.6.7: it starts in 0.2 seconds, and the fir
 
 - **Ollama.** Its OpenAI-style address cannot set how much text it keeps, and 4,000 tokens on most Macs hold neither our tools nor a page. OpenCode only knows that address.
 - **At most 24,000 tokens.** With 8,000, OpenCode shortens only when the server counts tokens. Otherwise it sent 78,000 characters. A small model that does not fill in its summary form also ends the whole task.
+
+## Messages while an AI works
+
+`engine/waiting.rs` has all of it. A message is sent now (`Delivery::NextStep`) or waits (`WhenDone`).
+
+- **Sent now** it stands in the chat at once and is `unread`. It counts as read only when the AI's app says so (`taken`):
+
+| AI | How it takes one | How we know |
+| --- | --- | --- |
+| Claude Code | A line on its input | It repeats the line with our id |
+| Codex | `turn/steer` | `item/started` with the same words |
+| OpenCode | `delivery: steer` | `session.inbox.delivered`, in order |
+| Muse Code | `ifBusy: steer` | It never says. The mark goes when the answer ends |
+| Grok Build, Antigravity | Not during an answer. It becomes the next prompt | When we send it |
+| Our own loop | With its next request, words only | When we send it |
+
+- **What no AI got** when the work ends leaves the chat again and is the first of those that wait. So nothing is lost or sent twice.
+- **Those that wait** are part of the chat's file, each with its files, tabs, skill, AI and mode. A message leaves the list and enters the chat in one save. Tabs are shared only when it goes out.
+- **The list is paused** after anything but a finished answer, and after a restart. Only `send_waiting` or `send_waiting_now` go on.
+- **It gives no permission:** it is no answer to a card, Full access ends before it begins, and the stricter of its own mode and the chat's holds.
+- **Waits although it was to be sent now:** a skill, because it is a task of its own, and files for our own loop. The list says why.
 
 ## APIs and the own agent loop
 

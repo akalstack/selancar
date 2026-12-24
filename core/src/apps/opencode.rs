@@ -14,6 +14,7 @@ use crate::say::say;
 use crate::store::Leftover;
 use crate::tools;
 use serde_json::{Value, json};
+use std::collections::VecDeque;
 use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -381,23 +382,29 @@ const OWN_STEPS: u32 = 60;
 /// The same step with the same result, this often, means that it goes in circles.
 const OWN_REPEATS: u32 = 3;
 
-async fn talk(run: &mut Run, input: &Input, text: &str, work: &mut Work, own: Option<&OwnModel>) -> Result<Ending, Problem> {
-    let mut files = vec![];
-    let mut all = String::new();
-    for file in &input.files {
+/// The files as OpenCode takes them, and those with text in front of the words.
+fn with_files(files: &[File], work: &Work) -> (Value, String) {
+    let mut found = vec![];
+    let mut text = String::new();
+    for file in files {
         if file.is_text() {
-            all += &file.marked_text(200_000);
-            all += "\n\n";
+            text += &file.marked_text(200_000);
+            text += "\n\n";
         } else if file.is_picture() || file.mime == "application/pdf" {
-            files.push(json!({"uri": format!("data:{};base64,{}", file.mime, file.base64()), "name": file.name, "source": {"type": "inline"}}));
+            found.push(json!({"uri": format!("data:{};base64,{}", file.mime, file.base64()), "name": file.name, "source": {"type": "inline"}}));
         } else {
             work.chat.add_part(MessagePart::Notice { notice: Notice::NotReadable { name: file.name.clone() } });
         }
     }
-    all += text;
-    run.connection.say(&run.session, &all, &files.into(), false).await?;
+    (found.into(), text)
+}
+
+async fn talk(run: &mut Run, input: &Input, text: &str, work: &mut Work, own: Option<&OwnModel>) -> Result<Ending, Problem> {
+    let (files, all) = with_files(&input.files, work);
+    run.connection.say(&run.session, &(all + text), &files, false).await?;
     let stop = work.stop.clone();
     let mut open = 1;
+    let mut added: VecDeque<String> = VecDeque::new();
     let mut steps = 0;
     loop {
         if own.is_some() && work.chat.repeats() >= OWN_REPEATS {
@@ -406,7 +413,9 @@ async fn talk(run: &mut Run, input: &Input, text: &str, work: &mut Work, own: Op
         let event = tokio::select! {
             _ = stop.stopped() => return Ok(Ending::Stopped),
             Some(more) = work.steer.recv() => {
-                run.connection.say(&run.session, &more, &json!([]), true).await?;
+                let (files, text) = with_files(&more.files, work);
+                run.connection.say(&run.session, &(text + &more.text), &files, true).await?;
+                added.push_back(more.id);
                 open += 1;
                 continue;
             }
@@ -417,7 +426,15 @@ async fn talk(run: &mut Run, input: &Input, text: &str, work: &mut Work, own: Op
             continue;
         }
         match event["type"].as_str().unwrap_or_default() {
-            "session.inbox.delivered" => open -= 1,
+            // In the order they were sent, and the question itself comes first.
+            "session.inbox.delivered" => {
+                open -= 1;
+                if open < added.len() as i32
+                    && let Some(id) = added.pop_front()
+                {
+                    work.chat.taken(&id);
+                }
+            }
             "session.step.started" if own.is_some() => {
                 steps += 1;
                 if steps > OWN_STEPS {

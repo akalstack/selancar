@@ -185,6 +185,10 @@ fn looks_like_call(text: &str, names: &[&str]) -> bool {
 
 #[async_trait::async_trait]
 impl Backend for ApiAgent {
+    fn takes_files_meanwhile(&self) -> bool {
+        false
+    }
+
     fn is_alive(&mut self) -> bool {
         // It keeps nothing between answers. Everything comes from the chat itself.
         true
@@ -197,7 +201,7 @@ impl Backend for ApiAgent {
         let max_answer = (context / 4).clamp(512, 8_000);
         let set = |work: &Work| {
             let gate = lock(&work.chat.gate).clone();
-            let acting = gate.mode != crate::gate::Mode::ReadOnly || gate.full_access(crate::now()).is_some();
+            let acting = gate.mode_now() != crate::gate::Mode::ReadOnly || gate.full_access(crate::now()).is_some();
             ToolSet { acting, small: context < LITTLE, pictures: self.model.reads_pictures == Some(true), ..work.chat.tool_set() }
         };
         let can_act = self.model.can_act != Some(false);
@@ -372,8 +376,9 @@ fn complaint(said: &str, why: &str) -> Done {
 
 fn pending(work: &mut Work) -> Vec<Content> {
     let mut found = vec![];
-    while let Ok(text) = work.steer.try_recv() {
-        found.push(Content::Text(format!("The person adds: {text}")));
+    while let Ok(more) = work.steer.try_recv() {
+        found.push(Content::Text(format!("The person adds: {}", more.text)));
+        work.chat.taken(&more.id);
     }
     found
 }

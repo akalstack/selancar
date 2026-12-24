@@ -611,7 +611,8 @@ final class ShellModel {
         return InputModel.current(in: destinations(for: input.text), choice: isForAI ? .ask : input.choice)
     }
 
-    func submitInput() {
+    /// - Parameter inOtherWay: While AI works, not as Return does it but the other way: now, or when AI is done.
+    func submitInput(inOtherWay isOther: Bool = false) {
         guard let tab else { return }
         if view == .start {
             // Without a chosen row, Return is about the text alone and waits for nothing.
@@ -622,7 +623,9 @@ final class ShellModel {
             if let row = tab.input.row, rows.indices.contains(row) { return run(rows[row].action, from: .keyboard) }
             if let destination = inputDestination { go(to: destination, from: .keyboard) }
         } else {
-            ask(input?.text ?? "")
+            // What is typed while AI asks something is the answer, unless it is to wait.
+            let waits = chat?.needsAnswer == true ? isOther && !look.sendsWhenDone : isOther != look.sendsWhenDone
+            ask(input?.text ?? "", waits: waits && chat?.isRunning == true)
         }
     }
 
@@ -634,6 +637,7 @@ final class ShellModel {
     ) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let chats, let tab, let input else { return }
+        if input.editing != nil { return saveMessage() }
         let skill = skill ?? input.skill
         guard !text.isEmpty || skill != nil || !input.drafts.isEmpty || !drafts.isEmpty else { return }
         picker.close()
@@ -677,6 +681,7 @@ final class ShellModel {
     func escapeInput() {
         guard let tab else { return }
         if isListOpen { return closeList(from: .keyboard) }
+        if let input, input.editing != nil { return input.endEditing() }
         if let chat, chat.isRunning, view != .start { return stopAnswer() }
         switch view {
         case .start:

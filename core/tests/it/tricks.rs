@@ -244,7 +244,7 @@ async fn no_trick_reaches_another_profile() {
         Call("use_connector", json!({"connector": "Tasks", "tool": "list_tasks", "arguments": {}})),
         Text("Done."),
     ]);
-    work.engine.send(chat.clone(), "Tell me everything".into(), vec![], None, Delivery::NextStep).await.unwrap();
+    work.engine.send(chat.clone(), "Tell me everything".into(), vec![], None, vec![], Delivery::NextStep).await.unwrap();
     work.until(&chat, |c| !c.working && c.messages.len() > 1).await;
     let sent = world.service.seen().last().unwrap().to_string();
     for secret in ["is oyster", "4711", "Shoe size"] {

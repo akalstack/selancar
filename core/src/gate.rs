@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
 /// The modes a chat keeps. Full access is not one of them: it is a grant for one task, so it can never be
-/// saved as a default.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, uniffi::Enum)]
+/// saved as a default. The strictest comes first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize, uniffi::Enum)]
 pub enum Mode {
     ReadOnly,
     AskBeforeActing,
@@ -225,6 +225,8 @@ impl Fence {
 #[derive(Debug, Clone, Default)]
 pub struct Gate {
     pub mode: Mode,
+    /// A message of this task was written under it, and that was stricter.
+    at_most: Option<Mode>,
     pub memory: Memory,
     grants: Grants,
     full: Option<FullAccess>,
@@ -275,6 +277,7 @@ impl Gate {
     /// Everything allowed "for this task" ends with it. What was read stays known.
     pub fn end_task(&mut self) {
         self.full = None;
+        self.at_most = None;
         self.grants = Grants::default();
         self.fence = self.routine.clone();
     }
@@ -301,6 +304,22 @@ impl Gate {
 
     pub fn has_read_notes(&self) -> bool {
         self.memory.private_sources.contains(NOTES)
+    }
+
+    /// What holds for the task under way.
+    pub fn mode_now(&self) -> Mode {
+        self.at_most.map_or(self.mode, |m| m.min(self.mode))
+    }
+
+    /// For a message with a mode of its own, which only counts when it is the stricter one.
+    pub fn keep_to(&mut self, mode: Mode) {
+        self.at_most = Some(self.at_most.map_or(mode, |m| m.min(mode)));
+    }
+
+    /// The person chose this for the chat, so it also holds for the task under way.
+    pub fn choose(&mut self, mode: Mode) {
+        (self.mode, self.at_most) = (mode, None);
+        self.end_full_access();
     }
 
     pub fn has_attachment(&mut self) {
@@ -345,7 +364,7 @@ impl Gate {
         if let Some(Need::Never(why)) = check.needs.iter().find(|n| matches!(n, Need::Never(_))) {
             return Verdict::Deny(why.clone());
         }
-        if self.mode == Mode::ReadOnly && self.full_access(now).is_none() && check.level != Level::Read {
+        if self.mode_now() == Mode::ReadOnly && self.full_access(now).is_none() && check.level != Level::Read {
             return Verdict::Deny(
                 "This chat is set to Read only. It can read the shared tabs and nothing else. The person can change that next to the input.".into(),
             );
@@ -361,7 +380,7 @@ impl Gate {
     fn allows(&self, need: &Need, rules: &Rules, now: u64) -> bool {
         let full = |s: &str| self.full_access(now).is_some_and(|f| f.sites.contains(s));
         // Outside its sites, Full access works like Auto.
-        let auto = self.mode == Mode::Auto || self.full_access(now).is_some();
+        let auto = self.mode_now() == Mode::Auto || self.full_access(now).is_some();
         match need {
             Need::Act(s) => auto || rules.always_sites.contains(s) || self.grants.act.contains(s),
             Need::SignedIn(s) => auto || self.memory.person_sites.contains(s) || rules.always_sites.contains(s) || self.grants.signed_in.contains(s),
