@@ -86,7 +86,16 @@ Measured on 23 December 2026 on an M4 with a build that is not the fully optimiz
 - **The Keychain.** Cookies and passwords are locked with a key named "Selancar Safe Storage". macOS gives it only to apps with our signature, so an app that is signed for this Mac only makes macOS ask. Tests use a pretend keychain. `scripts/check-keychain.sh` looks at the real one.
 - **Room while updating.** Sparkle unpacks the new app beside the old one. For a moment that takes about 1.4 GB.
 - **Memory of older versions.** `generate_appcast` unpacks every older dmg to make small updates. Three older versions, still for both kinds of Mac, needed about 5 GB in the temporary folder.
-- **Rights for hardware.** Chromium also asks for Bluetooth, USB and printing. Add them to `Selancar.entitlements` only when the interface has a card to ask the person for them.
+- **Rights for hardware.** Bluetooth and USB are for signing in with a phone or a security key. macOS asks before the first use of Bluetooth.
+
+### Widevine, once there is a contract
+
+Nothing of this is on today, and nobody has been asked. It waits for the owner, see [what is deferred](DEFERRED.md#stage-4x). The steps as castLabs and Chromium describe them, not tried:
+
+1. The contract and the check by Google's partner, which also says how each build is signed.
+2. `enable_widevine = true` in `chromium/args/common.gn`, and a new build. Chromium then fetches Google's module as a component of its own. It is never copied out of Chrome and never put into this repository.
+3. Every release is signed by the partner's service, after the framework is in the app and before `scripts/sign.sh`. Any change afterwards makes the signature worthless.
+4. Play a protected test video in a normal tab, then offer the sites with protected playback to go back to the normal engine.
 
 ## How updates work in the app
 

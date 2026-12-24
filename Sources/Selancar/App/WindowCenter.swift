@@ -82,6 +82,14 @@ final class WindowCenter {
         return new.engineFolder(of: new.first.id)
     }
 
+    /// Tabs, history and settings came along to our own engine. What sites keep did not, and nothing copies it.
+    private func tellAboutSignIns(wasUsed: Bool) {
+        guard engine != nil, !Preferences.store.bool(forKey: "toldAboutSignIns") else { return }
+        Preferences.store.set(true, forKey: "toldAboutSignIns")
+        guard wasUsed else { return }
+        front?.notify(Notice(text: "Selancar now runs on Chromium. You will need to sign in to sites again", lasts: 20))
+    }
+
     /// Reads everything first, then opens what was open.
     /// - Parameter behind: Opens nothing. What was open stays saved until somebody wants it.
     func start(behind: Bool = false) async {
@@ -113,6 +121,8 @@ final class WindowCenter {
         }
         if saved.windows.isEmpty == false, !saved.endedWell {
             front?.notify(Notice(text: "Selancar closed unexpectedly. Your tabs are back"))
+        } else {
+            tellAboutSignIns(wasUsed: !saved.windows.isEmpty)
         }
         saveSession()
         // It has been running for a while, so whatever comes next is another problem.

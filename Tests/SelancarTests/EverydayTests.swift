@@ -213,6 +213,25 @@ extension AppTests {
             center.windows.forEach { $0.shell.shutDown() }
         }
 
+        @Test func `after the change of the engine it says once that sites ask to sign in again`() async throws {
+            Preferences.store.removeObject(forKey: "toldAboutSignIns")
+            var said: [Bool] = []
+            // As before the change, then twice with our own engine.
+            for engine in [nil, BlankEngine(), BlankEngine()] as [(any BrowserEngine)?] {
+                let center = WindowCenter()
+                center.motion.override(.reduced)
+                center.engine = engine
+                await center.start()
+                said.append(center.front?.notice?.text.contains("sign in to sites again") == true)
+                center.front?.store.addSleeping(URL(string: "https://desk.example/")!, title: "Desk")
+                #expect(center.front?.store.tabs.tabs.contains { $0.title == "Desk" } == true)
+                await center.prepareToQuit()
+                center.windows.forEach { $0.window.orderOut(nil) }
+                center.windows.forEach { $0.shell.shutDown() }
+            }
+            #expect(said == [false, true, false])
+        }
+
         @Test func `a restart brings back windows, tabs, pins, groups, drafts and split view`() async throws {
             let first = WindowCenter()
             first.motion.override(.reduced)
