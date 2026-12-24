@@ -234,6 +234,11 @@ Decided on 2026-12-23. A call, a film, a form or a PDF has to work on the first 
   - A copy is part of the app. A newer one is fetched at most once a day from one fixed https address, the whole file for everybody, so nobody learns which sites a person opens. Settings can turn that off.
   - The list can only choose the engine. It holds no scripts, permissions or sign-ins. A file that is broken, too big or older than the one in use is ignored.
   - A change never touches an open tab. A site that leaves the list stays as it is for people who already use it like that.
+- **Sites known to protect their videos, but not tried by us** (the owner, 2026-12-24: use a list that exists, and add ours). They stand in a second part of the same file and never switch by themselves.
+  - On the first visit the offer comes at once, before anybody signs in: "Videos here are usually protected" with **Play here** and **Not now**. Not now is remembered. Once somebody has seen the site play, it moves up to the known sites.
+  - The start is the list of yt-dlp (`KnownDRMIE`, public domain), about 45 services that protect all their videos, such as Disney+, Prime Video, Hulu, Crunchyroll and Deezer. It is copied by hand with its source and checked, never fetched from there. Ours are added, each with a source.
+  - An entry can be limited to a part of a site, such as `www.bilibili.com/bangumi/`, because most videos there play normally. A site that is seen not to play in the system's engine says so instead of offering it.
+  - **Suggest for everybody**, beside a site of one's own in Settings, opens a form on GitHub with only the name of the site and the system. The person sees and sends it. Selancar sends nothing by itself.
 - **A person's own sites:** **Open with Protected playback** in the site's panel of a normal tab, at any time and without waiting for a video, which is remembered like Play here, and **Add Site…** in Settings. Settings shows one list, with what the person added and what came with Selancar, and each can be turned off.
   - The person's choice always wins over Selancar's list, also after an update. It stays on the Mac, for each profile.
 - **The mark:** a quiet **Protected playback** in the address bar and a small sign on the tab, with the same words for VoiceOver. In a narrow window only the sign is left. No logo of Apple or Microsoft.
