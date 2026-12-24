@@ -91,7 +91,9 @@ extension AppTests {
                 await window.rest()
                 #expect(all(SnapshotView.self).filter { !$0.isHidden }.isEmpty, "\(name)")
                 for host in all(PageHostView.self) where !host.isHidden {
-                    let page = try #require(host.subviews.first { $0 === store.activePage?.engine.view } ?? host.subviews.first)
+                    // The pages of before are still in it, hidden, with the size they had.
+                    let page = try #require(
+                        store.models.values.compactMap(\.page?.engine.view).first { $0.isDescendant(of: host) && !$0.isHidden })
                     #expect(abs(page.frame.width - host.frame.width) < 1, "\(name)")
                 }
             }

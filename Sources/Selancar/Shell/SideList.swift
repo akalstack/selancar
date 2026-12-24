@@ -4,7 +4,8 @@ import SwiftUI
 struct SideList<Item: Hashable, Rows: View>: View {
     let label: String
     let items: [Item]
-    let chosen: Item?
+    /// Asked at the moment of a key. Two quick presses can come before the list is drawn again.
+    let chosen: () -> Item?
     let open: (Item) -> Void
     /// Gets whether the chosen row shows the ring of the keyboard.
     @ViewBuilder let rows: (Bool) -> Rows
@@ -18,7 +19,7 @@ struct SideList<Item: Hashable, Rows: View>: View {
         VStack(alignment: .leading, spacing: 1) { rows(isInList && KeyboardRing.shared.isShown) }
             .focusable().focusEffectDisabled().focused($isInList)
             .onKeyPress(keys: [.upArrow, .downArrow]) { press in
-                let now = chosen.flatMap { items.firstIndex(of: $0) } ?? 0
+                let now = chosen().flatMap { items.firstIndex(of: $0) } ?? 0
                 let next = now + (press.key == .downArrow ? 1 : -1)
                 if items.indices.contains(next) { open(items[next]) }
                 return .handled

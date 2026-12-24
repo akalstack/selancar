@@ -44,7 +44,7 @@ struct LibraryView: View {
         let _ = WorkCount.built("LibraryView")
         PanelSheet {
             LibraryField(search: search, name: page.title)
-            SideList(label: "Part of the library", items: LibraryPage.tabs, chosen: page, open: { page = $0 }) { hasRing in
+            SideList(label: "Part of the library", items: LibraryPage.tabs, chosen: { page }, open: { page = $0 }) { hasRing in
                 ForEach(LibraryPage.tabs, id: \.self) { tab in
                     SideListButton(title: tab.title, symbol: tab.symbol, isChosen: page == tab, hasRing: hasRing) { page = tab }
                 }

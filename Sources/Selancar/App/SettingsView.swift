@@ -186,7 +186,7 @@ private struct SettingsList: View {
 
     private var pages: some View {
         SideList(
-            label: "Parts of Settings", items: SettingsPage.allCases, chosen: model.page, open: model.open
+            label: "Parts of Settings", items: SettingsPage.allCases, chosen: { model.page }, open: model.open
         ) { hasRing in
             ForEach(Array(SettingsPage.groups.enumerated()), id: \.offset) { index, group in
                 if index > 0 { Color.clear.frame(height: 11).accessibilityHidden(true) }

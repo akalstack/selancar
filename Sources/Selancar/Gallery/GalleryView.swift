@@ -257,7 +257,7 @@ private struct GalleryList: View {
     private var wide: some View {
         VStack(alignment: .leading, spacing: 12) {
             search
-            SideList(label: "Parts of the Gallery", items: parts, chosen: model.part, open: { model.open(.part($0)) }) {
+            SideList(label: "Parts of the Gallery", items: parts, chosen: { model.part }, open: { model.open(.part($0)) }) {
                 hasRing in
                 ForEach(parts, id: \.self) { part in
                     let isOpen = model.part == part, names = isOpen ? categories(of: part) : []
