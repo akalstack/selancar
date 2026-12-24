@@ -1310,12 +1310,12 @@ Decided on 2026-12-24, asked for by the owner: "customize whole browser, for exa
 **How AI makes one**
 1. The AI of the chat writes the theme: colors, font, icons, corners, and a short description of each picture. Every AI can do that, also a local one. Selancar makes the colors readable and builds the light and the dark side.
 2. The pictures come from the first of these that is there:
-   - **An AI that can make pictures** and that the person already uses. When the one in the chat cannot, such as Claude, another one does this part: Codex with its own picture tool, later Grok Build and Antigravity, or an added model that makes pictures.
+   - **An AI that can make pictures** and that the person already uses. When the one in the chat cannot, such as Claude, another one does this part: Codex or Antigravity with its own picture tool, or an added model that makes pictures.
    - **The AI of the chat draws them** as simple shapes (SVG). Good for icons, patterns and calm scenes, not for a painting.
    - **Free pictures from the internet,** only with a license that allows it. The maker and the license stay with the theme.
    - **An own picture,** always.
 3. **Asked once.** Before a second AI is used for the first time, Selancar says so: "Claude can't make pictures. Codex can, with your ChatGPT plan." The choice is kept and stands in Settings. The other AI gets only the description of the picture: no chat, no page, no name.
-4. **A run for pictures has its own check.** The app may offer its picture tool and nothing else. It runs in an empty folder, and only finished pictures of a sensible size are taken out of it. Pictures cost more of a plan than text, so Selancar makes two at first and more only when asked.
+4. **A run for pictures has its own check.** The app may offer its picture tool and nothing else, apart from the three small ones of Antigravity. It runs in an empty folder, and only finished pictures of a sensible size are taken out of it. Pictures cost more of a plan than text, so Selancar makes two at first and more only when asked.
 
 **What no theme can do**
 - **Hide or move anything.** Buttons keep their place, name and size. **View > Standard Look** in the menu bar always brings the normal look back.
@@ -1364,7 +1364,7 @@ There are two ways to connect an AI. The chat looks and works the same with both
     - Its own tools are left out with an empty list. The check has to show that only ours remain.
   - **Antigravity** runs through Google's own unmodified program over ACP, also as in Ramu. Selancar can get it and start its sign-in, so nobody needs a terminal. Google's terms allow this way and forbid taking its login out of it.
     - Google's Antigravity SDK is not used: its documents name a Gemini key, Google Cloud or a local model as sign-ins, but no Google plan. It would cost extra money for each message. With a Gemini key, OpenCode does the work already.
-    - The check has to show that only our tools remain. Three small ones of its own are still there in version 1.6.2.
+    - **One exception to "ours and nothing else"** (the owner, 2026-12-24): three small tools of its own that cannot be turned off, `manage_task`, `list_resources` and `read_resource`, and only these. In version 1.6.2, with a pretend model, they reached nothing. For every new version the check looks again at both: that there is no other tool, and that these three still reach nothing. Otherwise it is "Not available yet" again. The exception is for Antigravity alone.
   - **Muse** from Meta uses its program, Muse Code, with the person's plan or an API key (the owner, 2026-12-24). Meta describes a way to start it with no tools of its own, only those it is given. The check has to show that this holds. With a key and without Muse Code, OpenCode does the work.
   - One that fails the check is listed as "Not available yet", with the reason in one line. A safe choice is offered beside it where there is one, such as an API key through OpenCode.
 - **How an API or a local model works:** OpenCode talks to it and plans the steps. It gets Selancar's browser actions and nothing else, as in a chat with OpenCode itself, and Selancar checks each action the same way.
