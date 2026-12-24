@@ -1081,6 +1081,7 @@ This is the main thing that should make Selancar feel special.
 |---|---|
 | Press a button | It compresses slightly, then springs back |
 | Switch tab | The highlight glides from the old tab to the new one |
+| Choose a pinned tab | It presses in and springs back. Its own background stays, and only its color changes, where it is (the owner, 2026-12-24). The highlight of the list does not travel there |
 | Open or close a tab | Neighbours make room, then settle |
 | Switch profile | The sidebar's tabs follow the fingers and settle on the other profile, and can go back halfway. The page changes with a short fade once it is decided. Shortcuts change at once |
 | First start | The logo's drops settle into the S, then setup opens into the window |
@@ -1116,7 +1117,7 @@ This is the main thing that should make Selancar feel special.
 
 **Switching**, decided on 2026-12-23 after the owner saw odd movement between a page, a task's tab and its chat.
 
-Going to something that is already open is not opening it. It shows at once, finished, the way it was left. Only the highlight in the tab list glides.
+Going to something that is already open is not opening it. It shows at once, finished, the way it was left. Only the highlight in the tab list glides, and only between tabs that have no background of their own.
 
 | From and to | What happens |
 |---|---|
