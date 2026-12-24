@@ -53,7 +53,11 @@ Devices::Devices() {
     monitor->AddDevicesChangedObserver(this);
   }
   content::SetDeviceChosenCallback(
-      base::BindRepeating(&Devices::ChosenFor, weak_factory_.GetWeakPtr()));
+      base::BindRepeating(
+          [](base::WeakPtr<Devices> devices, content::RenderFrameHost* frame, blink::mojom::MediaStreamType type) {
+            return devices ? devices->ChosenFor(frame, type) : std::string();
+          },
+          weak_factory_.GetWeakPtr()));
   content::SetDeviceReplacedCallback(base::BindRepeating(
       [](content::WebContents* contents, const std::string& gone, const std::string& now) {
         if (Page* page = Engine::Get().Find(contents)) {

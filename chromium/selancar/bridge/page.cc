@@ -124,7 +124,7 @@ void Page::Show(const std::string& html, const GURL& url) {
       GURL(base::StrCat({"data:text/html;charset=utf-8;base64,", base::Base64Encode(html)})));
   params.load_type = content::NavigationController::LOAD_TYPE_DATA;
   params.base_url_for_data_url = url;
-  params.virtual_url_for_data_url = url;
+  params.virtual_url_for_special_cases = url;
   params.transition_type = ui::PAGE_TRANSITION_AUTO_TOPLEVEL;
   contents()->GetController().LoadURLWithParams(params);
 }
