@@ -169,7 +169,9 @@ final class BrowserHands {
 
     /// The person took this page over while others go on. False when it is the only one, and the whole task waits.
     func takesOneOfSeveral(_ tab: TabID, of chat: String) -> Bool {
-        works[chat]?.pages.all.contains { $0.id != tab && $0.doing != .paused && works[chat]?.pages.isInUse($0.id, at: .now) == true }
+        works[chat]?.pages.all.contains {
+            $0.id != tab && $0.doing != .paused && works[chat]?.pages.isInUse($0.id, at: .now) == true
+        }
             == true
     }
 
@@ -617,7 +619,9 @@ final class BrowserHands {
     func check(_ chat: String, _ tab: TabID? = nil) throws {
         try Task.checkCancellation()
         guard let chats, chats.isWorking(chat), host.ai.isOn(.browsing) else { throw CancellationError() }
-        if chats.isPaused(chat) || tab.map({ works[chat]?.paused.contains($0) == true }) == true { throw BrowserError.PageChanged }
+        if chats.isPaused(chat) || tab.map({ works[chat]?.paused.contains($0) == true }) == true {
+            throw BrowserError.PageChanged
+        }
     }
 
     /// The page has to be loaded and awake, and AI is there from now on.

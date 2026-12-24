@@ -22,6 +22,8 @@ final class LivePicture: SurfaceView, ShapesPointer {
     private let edge = SurfaceView(border: Theme.hairline, radius: LivePicture.radius)
 
     private var watch: PointerWatch?
+    /// What a click does, where that is not going to the page.
+    var chosen: ((TabID, ActionOrigin) -> Void)?
 
     init(shell: ShellModel) {
         self.shell = shell
@@ -58,10 +60,12 @@ final class LivePicture: SurfaceView, ShapesPointer {
 
     // MARK: What it shows
 
-    /// - Parameter size: How large the page is in the window.
-    func show(_ tab: TabID, at size: CGSize) {
+    /// - Parameters:
+    ///   - size: How large the page is in the window.
+    ///   - takesPageInView: The picture covers the page of its own window, so it can have it.
+    func show(_ tab: TabID, at size: CGSize, takesPageInView: Bool = false) {
         guard let page = shell.profile.model(tab)?.page, size.width > 0 else { return hide() }
-        let isOwn = shell.store.models[tab] != nil && shell.center?.hands.isInView(tab) != true
+        let isOwn = shell.store.models[tab] != nil && (takesPageInView || shell.center?.hands.isInView(tab) != true)
         let isNew = self.tab != tab
         if isNew { letGo() }
         self.tab = tab
@@ -161,7 +165,10 @@ final class LivePicture: SurfaceView, ShapesPointer {
         if bounds.contains(convert(event.locationInWindow, from: nil)) { open(from: .pointer) }
     }
 
-    private func open(from origin: ActionOrigin) { if let tab { shell.showPage(ofTask: tab, from: origin) } }
+    private func open(from origin: ActionOrigin) {
+        guard let tab else { return }
+        if let chosen { chosen(tab, origin) } else { shell.showPage(ofTask: tab, from: origin) }
+    }
 
     override func accessibilityPerformPress() -> Bool {
         open(from: .keyboard)

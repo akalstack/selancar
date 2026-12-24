@@ -256,6 +256,7 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate, HasLiveColors {
         guard event.type == .keyDown else { return super.sendEvent(event) }
         if let cancel = shell.cancelHold, event.characters == "\u{1B}" { return cancel() }
         if event.keyCode == 53, !shell.bar.isOpen, stage.checkPanel?.escape() == true { return }
+        if event.keyCode == 53, !shell.bar.isOpen, shell.allPages != nil { return shell.closeAllPages() }
         if let setup, !event.modifierFlags.contains(.command) {
             if !setup.handle(event) { super.sendEvent(event) }
             return

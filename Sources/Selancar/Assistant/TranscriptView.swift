@@ -214,6 +214,13 @@ private struct EntryView: View, Equatable {
         }
     }
 
+    /// Only where it could be about another one.
+    private func page(of request: ChatRequest) -> RequestPage? {
+        guard request.answer == nil, let tab = request.tab.flatMap(TabID.init(text:)), chats.taskPages[chat.id]?.count ?? 0 > 1
+        else { return nil }
+        return RequestPage(name: shell.nameOfPage(tab), site: shell.siteOfPage(tab), store: shell.store)
+    }
+
     var body: some View {
         let _ = WorkCount.built("EntryView")
         switch entry.content {
@@ -236,7 +243,7 @@ private struct EntryView: View, Equatable {
         case .request(let request):
             RequestCard(
                 request: request, actions: chats.actions(of: request, in: chat.id, entry: entry.id, shell),
-                connectors: shell.center?.connectors,
+                connectors: shell.center?.connectors, page: page(of: request),
                 landing: CardLanding(flights: shell.flights, key: FlightKey(chat: chat.id, entry: entry.id)))
         case .table(let table):
             ResultTableView(

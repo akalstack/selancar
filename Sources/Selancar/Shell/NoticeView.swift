@@ -72,7 +72,18 @@ struct NoticeArea: View {
                 .transition(.opacity)
             } else if let agent = shell.agentBar {
                 AIItem(.browsing, "watching", shell.ai) {
-                    NoticeCard(text: agent.text) { NoticeButton(title: agent.button, isMain: true, action: agent.run) }
+                    NoticeCard(text: agent.text) {
+                        // Beside its open chat they are there already.
+                        if !shell.isAssistantOpen, let id = shell.store.activeID, let chats = shell.chats,
+                            let chat = chats.model(of: id), (chats.taskPages[chat.id]?.count ?? 0) > 1
+                        {
+                            PageIcons(shell: shell, chats: chats, chat: chat.id, current: id, most: 4) {
+                                shell.showPage(ofTask: $0, from: .pointer)
+                            }
+                            .padding(.trailing, 6)
+                        }
+                        NoticeButton(title: agent.button, isMain: true, action: agent.run)
+                    }
                 }
                 .id(agent.text)
                 .transition(.opacity)

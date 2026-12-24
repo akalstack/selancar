@@ -380,6 +380,34 @@ extension ShellModel {
 
     // MARK: The live picture
 
+    /// The chat in view, when its task works on several pages.
+    var chatWithPages: ChatID? {
+        guard let chats, view == .chat ? hasRoomForPicture : isAssistantOpen && !isListOpen, let id = chatID,
+            chats.models[id]?.isRunning == true, (chats.taskPages[id]?.count ?? 0) > 1
+        else { return nil }
+        return id
+    }
+
+    /// All pages of a task beside each other, with the chat at their side.
+    func showAllPages(of id: ChatID, from origin: ActionOrigin) {
+        guard let chats, (chats.taskPages[id]?.count ?? 0) > 1 else { return }
+        if view != .page || chatID != id {
+            // They stand where the page is, and a full chat has no room for them.
+            guard let tab = chats.places[id] else { return }
+            showPage(ofTask: tab, from: origin)
+            guard view == .page else { return }
+        }
+        if !isAssistantOpen { showPagePanel(from: origin) }
+        allPages = id
+        stage?.showAllPages()
+    }
+
+    func closeAllPages() {
+        guard allPages != nil else { return }
+        allPages = nil
+        stage?.showAllPages()
+    }
+
     /// The page AI works on in the task in the panel or in the full chat, while it is not in view anyway.
     var pictured: TabID? { view == .chat && !hasRoomForPicture ? nil : pageOfWork }
 
@@ -394,7 +422,7 @@ extension ShellModel {
         guard let chats, hasPanel || view == .chat, let id = isListOpen ? hoveredTask : chatID,
             let tab = chats.places[id], chats.models[id]?.isRunning == true, tab != store.activeID || view != .page,
             store.tabs.split(of: store.activeID)?.panes.contains(tab) != true,
-            let page = profile.model(tab)?.page, page.failure == nil, chats.checks.open?.tab != tab
+            let page = profile.model(tab)?.page, page.failure == nil, chats.checks.open?.tab != tab, allPages == nil
         else { return nil }
         return tab
     }

@@ -79,13 +79,40 @@ public struct TaskPages: Equatable, Sendable {
         guard let page = page(tab) else { return false }
         return page.doing != .done || now.timeIntervalSince(page.since) < 10
     }
+}
 
-    /// The four that say most, in their usual order: what needs the person, then what works, then the newest.
-    public var together: [TaskPage] {
-        let best = all.enumerated().sorted { a, b in
-            a.element.doing != b.element.doing ? a.element.doing.rawValue > b.element.doing.rawValue : a.offset > b.offset
-        }.prefix(Self.together).map(\.element.id)
-        return all.filter { best.contains($0.id) }
+extension [TaskPage] {
+    /// The four that are shown beside each other, in their usual order. What is shown already stays, and only a page that
+    /// has rested for three seconds gives way to one where something goes on.
+    /// - Returns: The pages, and how long until another one may come in, when nothing else happens.
+    public func together(after shown: [TabID], at now: Date) -> (pages: [TaskPage], wait: TimeInterval?) {
+        var chosen = filter { shown.contains($0.id) }
+        var others = filter { page in !chosen.contains { $0.id == page.id } }
+        func next() -> TaskPage? {
+            guard let best = others.map(\.doing.rank).max(), let index = others.lastIndex(where: { $0.doing.rank == best })
+            else { return nil }
+            return others.remove(at: index)
+        }
+        while chosen.count < TaskPages.together, let page = next() { chosen.append(page) }
+        chosen = Array(chosen.prefix(TaskPages.together))
+        var wait: TimeInterval?
+        while let page = next(), page.doing.rank > 0 {
+            guard let resting = chosen.filter({ $0.doing.rank == 0 }).min(by: { $0.since < $1.since }) else {
+                // Everything here works. Only a question may take a place.
+                if page.doing == .needsAnswer, let last = chosen.lastIndex(where: { $0.doing != .needsAnswer }) {
+                    chosen[last] = page
+                }
+                continue
+            }
+            let left = PageChoice.rest - now.timeIntervalSince(resting.since)
+            if left > 0, page.doing != .needsAnswer {
+                wait = Swift.min(wait ?? left, left)
+                continue
+            }
+            chosen.removeAll { $0.id == resting.id }
+            chosen.append(page)
+        }
+        return (filter { page in chosen.contains { $0.id == page.id } }, wait)
     }
 }
 

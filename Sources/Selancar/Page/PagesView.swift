@@ -86,7 +86,8 @@ final class PagesView: NSView {
             let id = store.activeID
             let host = host(for: id)
             // In a full chat its live picture has it.
-            let isPictured = layout.view == .chat && id != nil && shell.pictured == id
+            let isPictured =
+                layout.view == .chat && id != nil && shell.pictured == id || id.map(shell.pagesTogether.contains) == true
             host.arrange(
                 tab: id, page: isPictured ? nil : shell.tab?.page, frame: area, rest: layout.pageRest,
                 offset: layout.view == .chat ? -layout.pageRest.width : 0, isHidden: layout.view == .start, movement)
@@ -114,7 +115,9 @@ final class PagesView: NSView {
             host.isHeld = false
             var movement = movement
             if !wasHere, case .spring = movement { movement = .none }
-            host.arrange(tab: id, page: store.models[id]?.page, frame: frame, rest: frame.size, isHidden: false, movement)
+            host.arrange(
+                tab: id, page: shell.pagesTogether.contains(id) ? nil : store.models[id]?.page, frame: frame, rest: frame.size,
+                isHidden: false, movement)
             host.setPlace(place, with: movement.spring)
             host.setPart(
                 ofSplit: true, isActive: id == store.activeID, isHeld: preview != nil, isMoving: movement.spring != nil)

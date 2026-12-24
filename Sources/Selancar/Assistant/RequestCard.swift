@@ -22,6 +22,13 @@ struct CardLanding {
     let key: FlightKey
 }
 
+/// Which page of several a question is about.
+struct RequestPage {
+    let name: String
+    let site: String
+    let store: BrowserStore
+}
+
 /// The task waits for the person. What Selancar itself asks has a frame and a mark that nothing else in a chat has, and
 /// what AI asks looks different, so words of a page or of an AI cannot pass for a permission.
 struct RequestCard: View {
@@ -29,15 +36,21 @@ struct RequestCard: View {
     let actions: CardActions
     /// For the icon of the one it is about.
     var connectors: Connectors?
+    /// The page it is about, when the task works on several.
+    var page: RequestPage?
     /// Where an answer lands. Nil without a chat around the card.
     var landing: CardLanding?
     @Environment(\.look) private var look
     @State private var showsAll = false
 
-    init(request: ChatRequest, actions: CardActions, connectors: Connectors? = nil, landing: CardLanding? = nil) {
+    init(
+        request: ChatRequest, actions: CardActions, connectors: Connectors? = nil, page: RequestPage? = nil,
+        landing: CardLanding? = nil
+    ) {
         self.request = request
         self.actions = actions
         self.connectors = connectors
+        self.page = page
         self.landing = landing
     }
 
@@ -47,7 +60,10 @@ struct RequestCard: View {
 
     var body: some View {
         if request.kind.isOfAI {
-            AskCard(request: request, actions: actions, landing: landing)
+            VStack(alignment: .leading, spacing: 8) {
+                if request.answer == nil, page != nil || request.waiting > 0 { place }
+                AskCard(request: request, actions: actions, landing: landing)
+            }
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 if let answer = request.answer { answered(answer) }
@@ -57,6 +73,23 @@ struct RequestCard: View {
             .accessibilityLabel("Selancar asks: \(request.text)")
             // The same in every theme, so nobody has to wonder who asks.
             .themed(nil).environment(\.look, look)
+        }
+    }
+
+    /// Which page asks, and how many questions there are.
+    private var place: some View {
+        HStack(spacing: 7) {
+            if let page {
+                SiteIcon(site: page.site, size: 16, store: page.store)
+                // The site comes first. The title is words of the page, so they are shown as such.
+                Text(page.site).words(12, .semibold).foregroundStyle(Theme.ink).lineLimit(1).layoutPriority(1)
+                Text("“\(page.name)”").words(12).foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.tail)
+            }
+            Spacer(minLength: 0)
+            if request.waiting > 0 {
+                Text("1 of \(request.waiting + 1)").words(12, .medium).monospacedDigit().foregroundStyle(Theme.quiet)
+                    .accessibilityLabel("Question 1 of \(request.waiting + 1)")
+            }
         }
     }
 
@@ -73,6 +106,7 @@ struct RequestCard: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
+                    if isOpen, page != nil || request.waiting > 0 { place.padding(.bottom, 4) }
                     Text("Selancar asks").words(12, .semibold).foregroundStyle(Theme.accent).accessibilityHidden(true)
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
                         if let id = request.connector {

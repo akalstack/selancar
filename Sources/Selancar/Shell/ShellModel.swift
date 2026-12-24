@@ -15,6 +15,8 @@ protocol ShellStage: AnyObject {
     func lookForPointer()
     /// A diagram over the whole window. It grows out of its place in the chat.
     func showLarge(_ diagram: LargeDiagramModel, from place: NSView)
+    /// The pages of a task beside each other, over the page in view. They go away when `allPages` is nil.
+    func showAllPages()
     /// A site's test for people, over the page in view. It goes away when none is open.
     func showCheck(_ checks: PersonChecks)
     /// The list beside the input just opened.
@@ -331,6 +333,11 @@ final class ShellModel {
     let taskSearch = TaskSearch()
     /// The task in the list that the pointer rests on.
     var hoveredTask: ChatID?
+    /// The task whose pages are shown beside each other.
+    var allPages: ChatID?
+    /// The ones that are there. The page in view may be among them, and then it is not in its usual place.
+    var pagesTogether: [TabID] = []
+
     /// What the transcript keeps clear of at its bottom: the input, the messages that wait and the live picture. Set by the stage.
     var bottomHeight: CGFloat = 0
     /// How each chat is read in this window.
