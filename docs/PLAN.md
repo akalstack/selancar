@@ -12,7 +12,7 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 | Phone app | Companion to the desktop browser, after Mac 1.0 and before Windows | Decided |
 | Phone connection | Works like Ramu Link | Decided |
 | License | GPL-3.0 | Decided |
-| AI | Claude Code, Codex, OpenCode, and any local model or API the person adds. Next: Cursor, Antigravity and Muse | Decided |
+| AI | Claude Code, Codex, OpenCode, and any local model or API the person adds. Next: Grok Build, Antigravity and Muse | Decided |
 | Engine | Our own Chromium build, without CEF | Decided |
 | Mac interface | SwiftUI first, with AppKit only where it is needed | Decided |
 | Shared logic | Rust core for the AI part, added in Stage 2 | Proposed |
@@ -1265,7 +1265,7 @@ There are two ways to connect an AI. The chat looks and works the same with both
 
 | | AI apps | Models through an API |
 |---|---|---|
-| Which | Claude Code, Codex, OpenCode. Next: Cursor, Antigravity, Muse | Local: Ollama, LM Studio, llama.cpp, vLLM and others. Online: any provider with a common API |
+| Which | Claude Code, Codex, OpenCode. Next: Grok Build, Antigravity, Muse | Local: Ollama, LM Studio, llama.cpp, vLLM and others. Online: any provider with a common API |
 | Who pays | The person's existing plan or login in that app | Free for local models. Online, the provider bills the person's key by use |
 | Who plans the steps | The app. Selancar only gives it the browser actions | OpenCode, a free open source agent. An API alone only answers one message at a time |
 | Setup | Found automatically | Local ones found automatically, others by address, key and model |
@@ -1278,8 +1278,8 @@ There are two ways to connect an AI. The chat looks and works the same with both
   - **Off:** the AI leaves the list of models, and Selancar neither starts it nor looks for it. Its key and old chats stay. A chat or routine that used it says "Claude is off", with **Turn On** and **Choose Another**. It never moves to another AI by itself.
   - What works already is on, so nobody has to open this page. Setup shows the same rows, short, with what was found on this Mac.
 - **OpenCode:** used in the same way, with the models and logins the person set up there.
-- **Cursor, Antigravity and Muse,** asked for by the owner on 2026-12-24. Each comes on its own, once Selancar's check has seen that its AI gets our browser actions and nothing else. What their makers say, read on 2026-12-24 and not tried yet:
-  - **Cursor** is now called Grok Build by its maker. People find it under both names, "Cursor (Grok Build)". Its own tools can be left out when it starts.
+- **Grok Build, Antigravity and Muse,** asked for by the owner on 2026-12-24. Each comes on its own, once Selancar's check has seen that its AI gets our browser actions and nothing else. What their makers say, read on 2026-12-24 and not tried yet:
+  - **Grok Build** is what Cursor is called now. Selancar only says "Grok Build" (the owner, 2026-12-24). Its own tools can be left out when it starts.
   - **Antigravity:** Google's terms allow other apps to show its unmodified program. They forbid taking its login out of it. Its tools can be refused by rules, but no single switch removes them all.
   - **Muse** from Meta works in two ways. With an API key it is a ready entry under **Add a model**, because its API speaks the common formats. With a Muse plan it needs Meta's program, Muse Code, where no way to remove its own tools was found, and Meta's terms do not clearly cover other apps.
   - One that fails the check is listed as "Not available yet", with the reason in one line. A safe choice is offered beside it where there is one, such as Muse with a key.
@@ -1539,7 +1539,7 @@ Seven parts, right after the model names.
 - One model for everything, or one each for chats, routines and quick jobs
 - Plan, API key or off for each AI
 - OpenCode as the agent for keys and local models, instead of our own
-- Cursor, Antigravity and Muse in the list of AIs, each only after the check of its tools
+- Grok Build, Antigravity and Muse in the list of AIs, each only after the check of its tools
 - Memory that tidies itself, with undo
 
 **Pass when:** every setting is found by search and by keyboard; text on the glow keeps its contrast in all eight colors, light and dark, and nothing moves at rest; tests show which model each kind of work uses, also with old settings and a missing model, and that nothing goes from this Mac to an online model by itself; made-up answers that add a fact, change a number or drop a "not" never reach the memory; a key reaches only its own AI and appears in no log, file, chat or list of running programs; an AI that is off is never started, also not by a routine; nothing goes from a plan to a key by itself; and each new AI app either gets our tools and nothing else in the check, or cannot be chosen.
