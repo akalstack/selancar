@@ -23,21 +23,21 @@ struct GroupHeading: View {
         let _ = WorkCount.built("GroupHeading")
         let color = Theme.group(group?.color ?? .blue)
         HStack(spacing: isRow ? 8 : 6) {
-            RoundedRectangle(cornerRadius: 3.5, style: .continuous).fill(color).frame(width: 10, height: 10)
+            Rounded(3.5).fill(color).frame(width: 10, height: 10)
                 .frame(width: isRow ? 20 : 10)
             if shell.store.renamedGroup == id {
                 NameField(name: group?.name ?? "") { shell.finishRenaming($0) }
             } else {
-                Text(name).font(.system(size: isRow ? 12.5 : 12, weight: .semibold)).foregroundStyle(Theme.ink.opacity(0.86))
+                Text(name).words(isRow ? 12.5 : 12, .semibold).foregroundStyle(Theme.ink.opacity(0.86))
                     .lineLimit(1)
                 if isRow { Spacer(minLength: 0) }
                 if isFolded, let mark { AgentMarkView(mark: mark, size: 12).transition(.opacity) }
                 if isFolded {
-                    Text("\(count)").font(.system(size: 11, weight: .medium)).monospacedDigit().foregroundStyle(Theme.quiet)
+                    Text("\(count)").words(11, .medium).monospacedDigit().foregroundStyle(Theme.quiet)
                         .fixedSize()
                 }
                 if isRow {
-                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.quiet)
+                    Sign("chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.quiet)
                         .rotationEffect(.degrees(isFolded ? 0 : 90))
                         .animation(motion.move(.toggle), value: isFolded)
                         .frame(width: 14)
@@ -48,7 +48,7 @@ struct GroupHeading: View {
         .padding(.leading, isRow ? 9 : 10).padding(.trailing, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: corner, style: .continuous).fill(isHovering ? color.opacity(0.1) : .clear)
+            Rounded(corner).fill(isHovering ? color.opacity(0.1) : .clear)
         )
         .contentShape(Reaching(reach))
         .onHover { isHovering = $0 }
@@ -77,7 +77,7 @@ private struct NameField: View {
 
     var body: some View {
         TextField("Name", text: $name)
-            .textFieldStyle(.plain).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.ink)
+            .textFieldStyle(.plain).words(12.5, .semibold).foregroundStyle(Theme.ink)
             .focused($isFocused)
             .onAppear { isFocused = true }
             .onSubmit { end(name) }
@@ -109,12 +109,12 @@ struct EarlierHeading: View {
         let _ = WorkCount.built("EarlierHeading")
         Button(action: toggle) {
             HStack(spacing: 8) {
-                Image(systemName: "clock").font(.system(size: 12, weight: .medium)).frame(width: isRow ? 20 : 14)
-                Text("Earlier").font(.system(size: 13)).lineLimit(1).fixedSize()
+                Sign("clock").font(.system(size: 12, weight: .medium)).frame(width: isRow ? 20 : 14)
+                Text("Earlier").words(13).lineLimit(1).fixedSize()
                 if isRow { Spacer(minLength: 0) }
-                Text("\(count)").font(.system(size: 11, weight: .medium)).monospacedDigit()
+                Text("\(count)").words(11, .medium).monospacedDigit()
                 if isRow {
-                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
+                    Sign("chevron.right").font(.system(size: 9, weight: .semibold))
                         .rotationEffect(.degrees(isOpen ? 90 : 0)).animation(motion.move(.toggle), value: isOpen).frame(width: 14)
                 }
             }
@@ -122,7 +122,7 @@ struct EarlierHeading: View {
             .padding(.leading, isRow ? 9 : 8).padding(.trailing, 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: corner, style: .continuous).fill(
+                Rounded(corner).fill(
                     isHovering ? Theme.hover(of: profileColor) : .clear)
             )
             .contentShape(Reaching(reach))
@@ -140,7 +140,7 @@ struct CursorRing: View {
     let frame: CGRect
 
     var body: some View {
-        RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(Theme.accent, lineWidth: 2)
+        Rounded(corner).strokeBorder(Theme.accent, lineWidth: 2)
             .frame(width: frame.width, height: frame.height)
             .offset(x: frame.minX, y: frame.minY)
             .transaction { $0.animation = nil }
@@ -159,7 +159,7 @@ struct UnreadBadge: View {
             if unread.label.isEmpty {
                 Circle().fill(Theme.accent).frame(width: 7, height: 7).padding(2)
             } else {
-                Text(unread.label).font(.system(size: 9.5, weight: .bold)).monospacedDigit().foregroundStyle(Theme.onAccent)
+                Text(unread.label).words(9.5, .bold).monospacedDigit().foregroundStyle(Theme.onAccent)
                     .padding(.horizontal, 4).frame(minWidth: 15, minHeight: 15)
                     .background(Capsule().fill(Theme.accent))
                     .fixedSize()

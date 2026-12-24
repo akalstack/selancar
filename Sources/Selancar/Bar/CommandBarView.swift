@@ -116,7 +116,7 @@ struct CommandBarView: View {
     private var page: PageModel? { shell.view == .page ? shell.store.activePage : nil }
 
     private var commandSymbol: some View {
-        Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
+        Sign("magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
             .frame(width: 20, height: inputHeight).padding(.leading, 10).accessibilityHidden(true)
     }
 
@@ -142,7 +142,7 @@ struct CommandBarView: View {
             HStack(spacing: 0) {
                 PromptField(placeholder, text: Bindable(bar).text, prompt: isAddress ? "" : placeholder)
                     .textFieldStyle(.plain)
-                    .font(.system(size: isAddress ? 13 : 16, weight: isAddress ? .medium : .regular))
+                    .words(isAddress ? 13 : 16, isAddress ? .medium : .regular)
                     .foregroundStyle(Theme.ink)
                     .focused($isFocused)
                     .autocorrectionDisabled()
@@ -189,7 +189,7 @@ struct CommandBarView: View {
     ) -> some View {
         let list = ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
             if let heading = item.heading {
-                Text(heading).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.quiet)
+                Text(heading).words(11, .medium).foregroundStyle(Theme.quiet)
                     .padding(.leading, 10).padding(.bottom, 4)
                     .frame(maxWidth: .infinity, alignment: .bottomLeading).frame(height: Self.headingHeight, alignment: .bottom)
                     .accessibilityAddTraits(.isHeader)
@@ -244,14 +244,14 @@ struct CommandBarRow: View, Equatable {
             // Icon and text stand exactly below the site's icon and the address: 10 and 38 points from the edge.
             HStack(spacing: 8) {
                 icon.frame(width: 20)
-                Text(item.title).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
+                Text(item.title).words(13).foregroundStyle(Theme.ink).lineLimit(1)
                 Spacer(minLength: 12)
-                Text(item.detail).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1).fixedSize()
+                Text(item.detail).words(12).foregroundStyle(Theme.quiet).lineLimit(1).fixedSize()
             }
             .padding(.leading, 4).padding(.trailing, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(
-                RoundedRectangle(cornerRadius: radius, style: .continuous).fill(
+                Rounded(radius).fill(
                     isSelected ? Theme.hover : isHovering ? Theme.field : .clear)
             )
             .contentShape(Rectangle())
@@ -290,12 +290,12 @@ struct CommandBarRow: View, Equatable {
         case .switchProfile(let id):
             if let profile = shell.windows?.profiles[id] { ProfileMark(profile: profile, size: 16) }
         case .moveToGroup(let id):
-            RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+            Rounded(3.5)
                 .fill(Theme.group(shell.store.tabs[group: id]?.color ?? .blue)).frame(width: 10, height: 10)
         }
     }
 
     private func symbol(_ name: String) -> some View {
-        Image(systemName: name).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
+        Sign(name).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
     }
 }

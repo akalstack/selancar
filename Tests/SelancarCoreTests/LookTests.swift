@@ -130,4 +130,21 @@ import Testing
             #expect(theme.palette[.quiet][side].contrast(to: ground) >= 4.5)
         }
     }
+
+    // MARK: Letters, icons and corners
+
+    @Test func `letters, icons and corners come back from the file`() throws {
+        var look = Look.standard
+        look.style = LookStyle(font: .family("Space Grotesk"), icons: .pixel, corners: 0.4)
+        #expect(try JSONDecoder().decode(Look.self, from: JSONEncoder().encode(look)) == look)
+    }
+
+    @Test(arguments: [
+        #"{"font":"../../x","icons":"none","corners":1e300}"#, #"{"font":7,"icons":7,"corners":"round"}"#,
+        #"{"font":".AppleSystemUIFont"}"#, #"{"font":"<script>"}"#,
+    ])
+    func `what cannot be is as in the standard look`(file: String) throws {
+        let style = try JSONDecoder().decode(Look.self, from: Data(file.utf8)).style
+        #expect(style.font == .system && style.icons == .standard && LookStyle.cornerRange.contains(style.corners))
+    }
 }

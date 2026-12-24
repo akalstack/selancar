@@ -99,13 +99,15 @@ nonisolated extension Shade {
     var cgColor: CGColor { CGColor(srgbRed: red, green: green, blue: blue, alpha: alpha) }
 }
 
-/// The colors of a profile at this moment, safe to read on every thread.
+/// How a profile looks at this moment, safe to read on every thread.
 nonisolated final class LiveColors: Sendable {
-    private let value: OSAllocatedUnfairLock<Palette>
-    init(_ palette: Palette) { value = OSAllocatedUnfairLock(initialState: palette) }
+    private let value: OSAllocatedUnfairLock<(palette: Palette, style: LookStyle)>
+    init(_ palette: Palette) { value = OSAllocatedUnfairLock(initialState: (palette, .standard)) }
 
-    var palette: Palette { value.withLock { $0 } }
-    func set(_ palette: Palette) { value.withLock { $0 = palette } }
+    var palette: Palette { value.withLock { $0.palette } }
+    var style: LookStyle { value.withLock { $0.style } }
+    func set(_ palette: Palette) { value.withLock { $0.palette = palette } }
+    func set(_ style: LookStyle) { value.withLock { $0.style = style } }
 
     /// For what belongs to no profile.
     static let standard = LiveColors(.selancar)

@@ -14,14 +14,14 @@ struct ResultTableView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !table.title.isEmpty {
-                Text(table.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink)
+                Text(table.title).words(14, .semibold).foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             }
             ScrollView(.horizontal) {
                 Grid(alignment: .topLeading, horizontalSpacing: 18, verticalSpacing: 0) {
                     GridRow {
                         ForEach(Array(table.columns.enumerated()), id: \.offset) { _, name in
-                            Text(name).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.quiet)
+                            Text(name).words(12, .semibold).foregroundStyle(Theme.quiet)
                                 .frame(maxWidth: 220, alignment: .leading)
                         }
                     }
@@ -39,7 +39,7 @@ struct ResultTableView: View {
                 .padding(.horizontal, 12)
             }
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.field))
+            .background(Rounded(10).fill(Theme.field))
             HStack(spacing: 8) {
                 if table.rows.count > Self.shortest {
                     ChoiceButton(title: showsAll ? "Show Fewer" : "Show All \(table.rows.count)", isMain: false) {
@@ -58,7 +58,7 @@ struct ResultTableView: View {
     private var rows: ArraySlice<[ResultTable.Cell]> { table.rows.prefix(showsAll ? .max : Self.shortest) }
 
     @ViewBuilder private func cell(_ cell: ResultTable.Cell, _ column: String) -> some View {
-        let text = Text(cell.text.isEmpty ? "–" : cell.text).font(.system(size: 13))
+        let text = Text(cell.text.isEmpty ? "–" : cell.text).words(13)
         Group {
             if let source = cell.source {
                 Button {

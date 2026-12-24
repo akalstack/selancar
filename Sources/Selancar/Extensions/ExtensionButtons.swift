@@ -149,7 +149,7 @@ struct ExtensionButtons: View {
             Divider()
             Button("Extension Settings…") { shell.openSettings(.extensions) }
         } label: {
-            Image(systemName: "puzzlepiece.extension").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.quiet)
+            Sign("puzzlepiece.extension").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.quiet)
                 .frame(width: ShellLayout.button, height: ShellLayout.button)
                 .padding(ShellLayout.buttonReach)
                 .contentShape(Rectangle())
@@ -164,7 +164,7 @@ struct ExtensionButtons: View {
                 // Drawn by the engine in the size of the button, with its badge.
                 Image(nsImage: icon).resizable().interpolation(.high)
             } else {
-                Image(systemName: "puzzlepiece.extension")
+                Sign("puzzlepiece.extension")
             }
         }
         .frame(width: ShellLayout.button, height: ShellLayout.button)

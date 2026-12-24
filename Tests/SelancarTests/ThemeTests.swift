@@ -61,6 +61,51 @@ extension AppTests {
             #expect(Theme.accent.cg(in: one.stage) != Theme.accent.cg(in: two.stage))
         }
 
+        @Test(arguments: [9.0, 12, 13, 16, 24])
+        func `no font of this Mac makes text higher or wider`(size: Double) {
+            let faces = ThemeFont.ofSystem + NSFontManager.shared.availableFontFamilies.compactMap(ThemeFont.init(name:))
+            func facts(_ font: NSFont) -> CGSize {
+                NSAttributedString(string: "Search or ask anything", attributes: [.font: font]).size()
+            }
+            for weight in [NSFont.Weight.regular, .semibold] {
+                let plain = facts(.systemFont(ofSize: size, weight: weight))
+                for face in faces {
+                    let own = facts(Typeface.font(size, weight, in: face))
+                    #expect(own.height <= plain.height + 1.5 && own.width <= plain.width * 1.08, "\(face.name)")
+                }
+            }
+        }
+
+        @Test(arguments: ["Space Grotesk", "Quicksand", "Pixelify Sans"])
+        func `the open fonts are in the app with their license`(name: String) throws {
+            let folder = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent().appending(path: "Resources/Fonts")
+            let file = name.replacing(" ", with: "")
+            let found = CTFontManagerCreateFontDescriptorsFromURL(folder.appending(path: "\(file).ttf") as CFURL)
+            let fonts = try #require(found as? [CTFontDescriptor])
+            #expect(fonts.allSatisfy { CTFontDescriptorCopyAttribute($0, kCTFontFamilyNameAttribute) as? String == name })
+            let license = try String(contentsOf: folder.appending(path: "\(file)-OFL.txt"), encoding: .utf8)
+            #expect(license.contains("SIL Open Font License"))
+        }
+
+        @Test func `corners follow the theme, and Standard Look brings all back`() async throws {
+            let (shell, window) = testWindow()
+            defer { window.close() }
+            let surface = SurfaceView(fill: Theme.panel, radius: 10)
+            window.stage.addSubview(surface)
+            shell.space.look.change {
+                $0.colors = .ready(.forest)
+                $0.style = LookStyle(font: .serif, icons: .bold, corners: 0)
+            }
+            surface.updateLayer()
+            #expect(surface.layer?.cornerRadius == 0 && window.stage.liveColors.style.font == .serif)
+            #expect(shell.isAvailable(.standardLook))
+            shell.perform(.standardLook, from: .keyboard)
+            surface.updateLayer()
+            #expect(surface.layer?.cornerRadius == 10 && window.stage.liveColors.style == .standard)
+            #expect(shell.space.look.palette == .selancar && !shell.isAvailable(.standardLook))
+        }
+
         @Test func `text that was made before follows the theme`() {
             let live = LiveColors(.selancar), color = Theme.ink.ns(live)
             func hex() -> UInt32? { color.usingColorSpace(.sRGB).flatMap { Shade($0.cgColor)?.hex } }

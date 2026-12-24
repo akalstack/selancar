@@ -44,7 +44,7 @@ struct PickerView: View {
             let layout = shell.layout(in: window.size)
             if shell.picker.isOpen {
                 let frame = Self.frame(in: layout, shell: shell)
-                let shape = RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+                let shape = Rounded(Self.radius)
                 content
                     .frame(width: frame.width, height: frame.height, alignment: .top)
                     .background(FloatingPanel(shape: shape))
@@ -82,9 +82,9 @@ struct PickerView: View {
             VStack(spacing: 0) {
                 ForEach(Array(shell.picker.additions.enumerated()), id: \.element) { index, addition in
                     PickerRow(shell: shell, index: index) {
-                        Image(systemName: addition.symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.quiet)
+                        Sign(addition.symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.quiet)
                             .frame(width: 18)
-                        Text(addition.title).font(.system(size: 13)).foregroundStyle(Theme.ink)
+                        Text(addition.title).words(13).foregroundStyle(Theme.ink)
                     } trailing: {
                     }
                 }
@@ -110,10 +110,10 @@ struct PickerSearch: View {
     var body: some View {
         let picker = shell.picker
         HStack(spacing: 9) {
-            Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
+            Sign("magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
                 .accessibilityHidden(true)
             PromptField(prompt, text: Bindable(picker).query, prompt: prompt).accessibilityLabel(prompt)
-                .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.ink)
+                .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink)
                 .focused($isFocused)
                 .autocorrectionDisabled()
                 .onSubmit {
@@ -157,7 +157,7 @@ private struct SkillRows: View {
                 Rectangle().fill(Theme.hairline).frame(height: 1)
             }
             if picker.hasNoSkill {
-                Text("No skill matches “\(picker.lookedFor)”").font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1)
+                Text("No skill matches “\(picker.lookedFor)”").words(12).foregroundStyle(Theme.quiet).lineLimit(1)
                     .padding(.horizontal, 16).frame(maxWidth: .infinity, alignment: .leading)
                     .frame(height: Self.nothing, alignment: .bottom)
                 Spacer(minLength: 0)
@@ -166,9 +166,9 @@ private struct SkillRows: View {
             }
             Rectangle().fill(Theme.hairline).frame(height: 1)
             PickerRow(shell: shell, index: picker.skills.count, height: Self.last) {
-                Image(systemName: picker.hasNoSkill ? "magnifyingglass" : "ellipsis").font(.system(size: 12, weight: .semibold))
+                Sign(picker.hasNoSkill ? "magnifyingglass" : "ellipsis").font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.quiet).frame(width: 18)
-                Text(picker.hasNoSkill ? "Look in the Gallery" : "Skills and Gallery").font(.system(size: 13))
+                Text(picker.hasNoSkill ? "Look in the Gallery" : "Skills and Gallery").words(13)
                     .foregroundStyle(Theme.ink)
             } trailing: {
             }
@@ -209,12 +209,12 @@ private struct SkillRow: View {
         PickerRow(shell: shell, index: index, height: SkillRows.row) {
             SkillIcon(sites: skill.sites, id: shell.skills?[skill.id]?.galleryID ?? "", size: 16).frame(width: 18)
             VStack(alignment: .leading, spacing: 1) {
-                Text(skill.title).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
-                Text(skill.about).font(.system(size: 11)).foregroundStyle(Theme.quiet).lineLimit(1)
+                Text(skill.title).words(13).foregroundStyle(Theme.ink).lineLimit(1)
+                Text(skill.about).words(11).foregroundStyle(Theme.quiet).lineLimit(1)
             }
         } trailing: {
             if let site = skill.sites.first {
-                Text(skill.sites.count > 1 ? "\(site) +\(skill.sites.count - 1)" : site).font(.system(size: 11))
+                Text(skill.sites.count > 1 ? "\(site) +\(skill.sites.count - 1)" : site).words(11)
                     .foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.middle).frame(maxWidth: 130, alignment: .trailing)
             }
         }
@@ -227,7 +227,7 @@ struct PickerHeading: View {
     let text: String
 
     var body: some View {
-        Text(text).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.quiet)
+        Text(text).words(11, .semibold).foregroundStyle(Theme.quiet)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 10).frame(height: PickerView.heading, alignment: .bottom)
             .accessibilityAddTraits(.isHeader)
@@ -241,7 +241,7 @@ private struct TabRows: View {
     var body: some View {
         let picker = shell.picker
         if picker.rows.isEmpty {
-            Text("No tab matches").font(.system(size: 13)).foregroundStyle(Theme.quiet)
+            Text("No tab matches").words(13).foregroundStyle(Theme.quiet)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollViewReader { scroll in
@@ -280,8 +280,8 @@ private struct TabRow: View {
         PickerRow(shell: shell, index: index) {
             TabIcon(shell: shell, id: row.id, name: row.address.isEmpty ? title : row.address, size: 18)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 13)).foregroundStyle(Theme.ink)
-                Text(row.address).font(.system(size: 11)).foregroundStyle(Theme.quiet)
+                Text(title).words(13).foregroundStyle(Theme.ink)
+                Text(row.address).words(11).foregroundStyle(Theme.quiet)
             }
             .lineLimit(1).truncationMode(.tail)
         } trailing: {
@@ -295,7 +295,7 @@ private struct TabRow: View {
 
 struct PickerCheck: View {
     var body: some View {
-        Image(systemName: "checkmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent)
+        Sign("checkmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent)
             .transition(.opacity)
     }
 }
@@ -319,7 +319,7 @@ struct PickerRow<Content: View, Trailing: View>: View {
             }
             .padding(.horizontal, 10).frame(height: height)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                Rounded(8)
                     .fill(shell.picker.selection == index ? Theme.hover : .clear)
             )
             .contentShape(Rectangle())
@@ -340,7 +340,7 @@ struct TabIcon: View {
 
     var body: some View {
         if let symbol = shell.store.tabs[id]?.url?.ownSymbol {
-            Image(systemName: symbol).font(.system(size: size * 0.85)).foregroundStyle(Theme.quiet)
+            Sign(symbol).font(.system(size: size * 0.85)).foregroundStyle(Theme.quiet)
                 .frame(width: size, height: size).accessibilityHidden(true)
         } else if let icon = shell.store.icon(of: id) {
             SitePicture(icon: icon, size: size)
@@ -360,13 +360,13 @@ struct ProviderIcon: View {
     var body: some View {
         Group {
             if provider == .demo {
-                Image(systemName: "testtube.2").font(.system(size: size * 0.8)).foregroundStyle(Theme.quiet)
+                Sign("testtube.2").font(.system(size: size * 0.8)).foregroundStyle(Theme.quiet)
             } else if let image = Self.image(provider, isDark: scheme == .dark) {
                 Image(nsImage: image).resizable().interpolation(.high).scaledToFit()
             } else if provider != .other {
-                Image(systemName: "terminal").font(.system(size: size * 0.8)).foregroundStyle(Theme.quiet)
+                Sign("terminal").font(.system(size: size * 0.8)).foregroundStyle(Theme.quiet)
             } else {
-                Image(systemName: "server.rack").font(.system(size: size * 0.8)).foregroundStyle(Theme.quiet)
+                Sign("server.rack").font(.system(size: size * 0.8)).foregroundStyle(Theme.quiet)
             }
         }
         .frame(width: size, height: size)

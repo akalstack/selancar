@@ -62,7 +62,7 @@ struct RoutineEditor: View {
             // It stays where it is and only pales, so nothing jumps when the fields are filled in.
             .disabled(isSaving).opacity(isReading ? 0.55 : 1).animation(.easeOut(duration: 0.15), value: isReading)
             HStack(spacing: 10) {
-                Text(problem ?? often ?? "").font(.callout).foregroundStyle(problem == nil ? Theme.quiet : Theme.warning)
+                Text(problem ?? often ?? "").words(12).foregroundStyle(problem == nil ? Theme.quiet : Theme.warning)
                     .fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
                     .accessibilityIdentifier("routine.note")
                 Spacer(minLength: 8)
@@ -182,7 +182,7 @@ struct RoutineEditor: View {
                     }, in: Date.now..., displayedComponents: [.date, .hourAndMinute])
                 Toggle(isOn: $draft.plan.justRemind) {
                     Text("Only remind me")
-                    Text("You get a notification, and AI does nothing").font(.caption).foregroundStyle(Theme.quiet)
+                    Text("You get a notification, and AI does nothing").words(10).foregroundStyle(Theme.quiet)
                 }
             case .days(let days, let at):
                 LabeledContent("Days") { DayPicker(days: days) { draft.plan.when = .days(days: $0, at: at) } }
@@ -273,7 +273,7 @@ struct RoutineEditor: View {
         Section {
             Toggle(isOn: $draft.plan.notes) {
                 Text("May read your notes")
-                Text("From the folder you chose in Settings").font(.caption).foregroundStyle(Theme.quiet)
+                Text("From the folder you chose in Settings").words(10).foregroundStyle(Theme.quiet)
             }
         }
     }
@@ -287,7 +287,7 @@ struct RoutineEditor: View {
                     Button {
                         draft.plan.sites.removeAll { $0 == site }
                     } label: {
-                        Image(systemName: "minus.circle").foregroundStyle(Theme.quiet)
+                        Sign("minus.circle").foregroundStyle(Theme.quiet)
                     }
                     .buttonStyle(.borderless).help("Remove").accessibilityLabel("Remove \(site)")
                 } label: {
@@ -416,10 +416,10 @@ private struct DayPicker: View {
                     let next = isOn ? days.filter { $0 != day } : days + [day]
                     if !next.isEmpty { set(Data(next.sorted())) }
                 } label: {
-                    Text(calendar.veryShortStandaloneWeekdaySymbols[weekday]).font(.system(size: 12, weight: .medium))
+                    Text(calendar.veryShortStandaloneWeekdaySymbols[weekday]).words(12, .medium)
                         .foregroundStyle(isOn ? Theme.onAccent : Theme.ink).frame(width: 26, height: 24)
                         .background(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(isOn ? Theme.accent : Theme.field)
+                            Rounded(6).fill(isOn ? Theme.accent : Theme.field)
                         )
                         .contentShape(.rect)
                 }

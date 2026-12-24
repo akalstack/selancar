@@ -18,7 +18,7 @@ struct WindowPicture: View {
                 hasAssistant: ai.isOn(.chat), view: showsPage ? .page : .start, hasPage: showsPage)
             ZStack(alignment: .topLeading) {
                 Theme.chrome
-                RoundedRectangle(cornerRadius: Theme.sidebarRadius, style: .continuous).fill(Theme.panel).strokeBorder(
+                Rounded(Theme.sidebarRadius).fill(Theme.panel).strokeBorder(
                     Theme.hairline
                 )
                 .place(layout.sidebar)
@@ -28,11 +28,11 @@ struct WindowPicture: View {
                     }
                 }
                 .offset(x: 20, y: 20)
-                RoundedRectangle(cornerRadius: Theme.pageRadius, style: .continuous).fill(Theme.surface).strokeBorder(
+                Rounded(Theme.pageRadius).fill(Theme.surface).strokeBorder(
                     Theme.hairline
                 )
                 .place(layout.page)
-                RoundedRectangle(cornerRadius: Theme.pageRadius, style: .continuous).fill(Theme.surface).place(layout.addressBar)
+                Rounded(Theme.pageRadius).fill(Theme.surface).place(layout.addressBar)
                     .opacity(showsPage ? 1 : 0)
                 tabs(layout)
                 if showsPage { page(layout, ai).transition(.opacity) } else { newTab(layout, ai).transition(.opacity) }
@@ -41,8 +41,8 @@ struct WindowPicture: View {
             .frame(width: window.width, height: window.height, alignment: .topLeading)
             .scaleEffect(area.size.width / max(window.width, 1), anchor: .topLeading)
             .frame(width: area.size.width, height: area.size.height, alignment: .topLeading)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.hairline))
+            .clipShape(Rounded(12))
+            .overlay(Rounded(12).strokeBorder(Theme.hairline))
             .shadow(color: Theme.shadow.opacity(0.16), radius: 24, y: 10)
         }
     }
@@ -64,7 +64,7 @@ struct WindowPicture: View {
                 // They come from the side of the choices, one after the other.
                 SiteTile(name: model.arrived.indices.contains(index) ? model.arrived[index] : "", size: 22)
                     .frame(width: pinWidth, height: isVertical ? 40 : 28)
-                    .background(RoundedRectangle(cornerRadius: isVertical ? 9 : 14, style: .continuous).fill(Theme.field))
+                    .background(Rounded(isVertical ? 9 : 14).fill(Theme.field))
                     .offset(x: inset + CGFloat(index) * (pinWidth + 4), y: inset)
                     .offset(x: index >= pins ? -260 : 0, y: index >= pins ? 120 : 0)
                     .opacity(index >= pins ? 0 : 1)
@@ -72,16 +72,16 @@ struct WindowPicture: View {
             }
             ForEach(0..<4, id: \.self) { index in
                 HStack(spacing: 10) {
-                    RoundedRectangle(cornerRadius: 5).fill(index == 0 ? Theme.accent : Theme.quiet.opacity(0.45))
+                    Rounded(5).fill(index == 0 ? Theme.accent : Theme.quiet.opacity(0.45))
                         .frame(width: 16, height: 16)
-                    RoundedRectangle(cornerRadius: 4).fill(Theme.quiet.opacity(index == 0 ? 0.6 : 0.35))
+                    Rounded(4).fill(Theme.quiet.opacity(index == 0 ? 0.6 : 0.35))
                         .frame(width: [84, 104, 70, 92][index], height: 8)
                 }
                 .padding(.leading, 10)
                 .frame(width: tabWidth, height: isVertical ? 36 : 28, alignment: isVertical ? .leading : .center)
                 .clipped()
                 .background(
-                    RoundedRectangle(cornerRadius: corner, style: .continuous).fill(
+                    Rounded(corner).fill(
                         index == 0 ? Theme.highlight : .clear)
                 )
                 .offset(
@@ -89,7 +89,7 @@ struct WindowPicture: View {
                     y: isVertical ? below + CGFloat(index) * 40 : inset)
             }
             if model.shell.ai.isOn(.tidy), isVertical {
-                Label("Tidy", systemImage: "square.3.layers.3d").font(.system(size: 15, weight: .medium))
+                Label("Tidy", systemImage: "square.3.layers.3d").words(15, .medium)
                     .foregroundStyle(Theme.accent)
                     .offset(x: 12, y: area.height - 40)
                     .transition(.opacity)
@@ -111,15 +111,15 @@ struct WindowPicture: View {
             HStack(alignment: .bottom) {
                 line(180).frame(maxHeight: .infinity, alignment: .top)
                 Spacer()
-                Text(ai.isOn(.chat) ? "Ask AI" : "Search").font(.system(size: 14, weight: .semibold))
+                Text(ai.isOn(.chat) ? "Ask AI" : "Search").words(14, .semibold)
                     .foregroundStyle(Theme.onAccent)
                     .padding(.horizontal, 12).frame(height: 30)
-                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.accent))
+                    .background(Rounded(9).fill(Theme.accent))
             }
             .padding(.leading, 20).padding(.trailing, 10).padding(.top, 22).padding(.bottom, 10)
             .frame(width: input.width, height: input.height)
             .background(
-                RoundedRectangle(cornerRadius: Theme.inputRadius, style: .continuous).fill(Theme.input).strokeBorder(
+                Rounded(Theme.inputRadius).fill(Theme.input).strokeBorder(
                     Theme.hairline)
             )
             .offset(x: input.minX, y: input.minY)
@@ -130,20 +130,20 @@ struct WindowPicture: View {
         let page = layout.page
         let width = max(0, min(page.width - 96, 460))
         return ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 6).fill(Theme.ink.opacity(0.7)).frame(width: min(240, width * 0.55), height: 20)
+            Rounded(6).fill(Theme.ink.opacity(0.7)).frame(width: min(240, width * 0.55), height: 20)
             ForEach(0..<9, id: \.self) { index in
                 line(width * [1, 0.94, 0.98, 0.6, 1, 0.92, 0.97, 0.88, 0.45][index]).offset(y: 56 + CGFloat(index) * 30)
             }
             if ai.isOn(.writing) {
                 ZStack(alignment: .topLeading) {
-                    RoundedRectangle(cornerRadius: 5).fill(Theme.accent.opacity(0.2)).frame(width: width * 0.7, height: 22)
+                    Rounded(5).fill(Theme.accent.opacity(0.2)).frame(width: width * 0.7, height: 22)
                     chip("Explain").offset(x: 10, y: 28)
                 }
                 .offset(y: 109)
                 .transition(.opacity)
             }
             if ai.isOn(.browsing) {
-                Image(systemName: "cursorarrow").font(.system(size: 34, weight: .semibold)).foregroundStyle(Theme.accent)
+                Sign("cursorarrow").font(.system(size: 34, weight: .semibold)).foregroundStyle(Theme.accent)
                     .offset(x: width * 0.62, y: 250)
                     .transition(.opacity)
             }
@@ -156,10 +156,10 @@ struct WindowPicture: View {
         let input = layout.input()
         return ZStack(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: Theme.sidebarRadius, style: .continuous).fill(Theme.panel).strokeBorder(
+                Rounded(Theme.sidebarRadius).fill(Theme.panel).strokeBorder(
                     Theme.hairline)
                 VStack(alignment: .leading, spacing: 14) {
-                    RoundedRectangle(cornerRadius: 14).fill(Theme.field).frame(width: 190, height: 38)
+                    Rounded(14).fill(Theme.field).frame(width: 190, height: 38)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                     ForEach([1, 0.92, 0.97, 0.5], id: \.self) { line((frame.width - 40) * $0) }
                 }
@@ -167,14 +167,14 @@ struct WindowPicture: View {
             }
             .place(frame)
             .opacity(layout.view == .page ? 1 : 0)
-            RoundedRectangle(cornerRadius: Theme.inputRadius, style: .continuous).fill(Theme.input).strokeBorder(Theme.hairline)
+            Rounded(Theme.inputRadius).fill(Theme.input).strokeBorder(Theme.hairline)
                 .place(input)
                 .opacity(layout.view == .page ? 1 : 0)
             if ai.isOn(.suggestions), layout.view == .page {
                 VStack(alignment: .leading, spacing: 16) {
                     ForEach([0.62, 0.48], id: \.self) { part in
                         HStack(spacing: 10) {
-                            Image(systemName: "arrow.turn.down.right").font(.system(size: 14, weight: .medium))
+                            Sign("arrow.turn.down.right").font(.system(size: 14, weight: .medium))
                                 .foregroundStyle(Theme.accent)
                             line(input.width * part)
                         }
@@ -184,7 +184,7 @@ struct WindowPicture: View {
                 .transition(.opacity)
             }
             if ai.isOn(.chat) {
-                Image(systemName: layout.view == .page ? "xmark" : "bubble.left").font(.system(size: 19, weight: .semibold))
+                Sign(layout.view == .page ? "xmark" : "bubble.left").font(.system(size: 19, weight: .semibold))
                     .foregroundStyle(Theme.accent)
                     .place(layout.assistantButton)
                     .transition(.scale(scale: 0.4).combined(with: .opacity))
@@ -193,13 +193,13 @@ struct WindowPicture: View {
     }
 
     private func chip(_ text: String) -> some View {
-        Text(text).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.accent)
+        Text(text).words(14, .semibold).foregroundStyle(Theme.accent)
             .padding(.horizontal, 12).frame(height: 30)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.input).strokeBorder(Theme.hairline))
+            .background(Rounded(9).fill(Theme.input).strokeBorder(Theme.hairline))
     }
 
     private func line(_ width: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: 4).fill(Theme.quiet.opacity(0.32)).frame(width: max(0, width), height: 9)
+        Rounded(4).fill(Theme.quiet.opacity(0.32)).frame(width: max(0, width), height: 9)
     }
 }
 

@@ -32,7 +32,7 @@ struct ChatStatus: View {
                         }
                     }
                     .background {
-                        let shape = RoundedRectangle(cornerRadius: Theme.inputRadius, style: .continuous)
+                        let shape = Rounded(Theme.inputRadius)
                         shape.fill(Theme.input)
                         shape.strokeBorder(Theme.hairline)
                     }
@@ -67,7 +67,7 @@ private struct WaitingHeader: View {
                 } label: {
                     HStack(spacing: 6) {
                         words(list)
-                        Image(systemName: "chevron.up").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.quiet)
+                        Sign("chevron.up").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.quiet)
                             .rotationEffect(.degrees(chat.isWaitingOpen ? 180 : 0))
                     }
                     .frame(maxHeight: .infinity).contentShape(Rectangle())
@@ -87,12 +87,12 @@ private struct WaitingHeader: View {
     }
 
     private func words(_ list: WaitingList) -> some View {
-        Text(list.title).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.tail)
+        Text(list.title).words(12).foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.tail)
     }
 
     private func button(_ title: String, isMain: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(isMain ? Theme.accent : Theme.quiet)
+            Text(title).words(12, .medium).foregroundStyle(isMain ? Theme.accent : Theme.quiet)
                 .padding(.horizontal, 8).frame(height: 24).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.96))
@@ -123,7 +123,7 @@ private struct WaitingRows: View {
                     .frame(height: ChatStatus.row)
                     .overlay {
                         if focused == message.id, KeyboardRing.shared.isShown {
-                            RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Theme.accent, lineWidth: 2)
+                            Rounded(9).strokeBorder(Theme.accent, lineWidth: 2)
                                 .padding(.horizontal, 5)
                         }
                     }
@@ -196,15 +196,15 @@ private struct WaitingRow: View {
     var body: some View {
         let isChanging = shell.input?.editing?.id == message.id
         HStack(spacing: 8) {
-            Text(message.title).font(.system(size: 13)).foregroundStyle(isChanging ? Theme.accent : Theme.ink).lineLimit(1)
+            Text(message.title).words(13).foregroundStyle(isChanging ? Theme.accent : Theme.ink).lineLimit(1)
                 .background { if let flight { Color.clear.landing(flight, message.text, shell.flights) } }
             if !message.with.isEmpty, !message.text.isEmpty {
-                Image(systemName: "paperclip").font(.system(size: 11)).foregroundStyle(Theme.quiet)
+                Sign("paperclip").font(.system(size: 11)).foregroundStyle(Theme.quiet)
                     .help("With \(message.with.joined(separator: ", "))").accessibilityHidden(true)
             }
             Spacer(minLength: 0)
             if let why {
-                Text(why).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1).layoutPriority(-1)
+                Text(why).words(12).foregroundStyle(Theme.quiet).lineLimit(1).layoutPriority(-1)
             }
             HStack(spacing: 4) {
                 if chat.isRunning, message.reason == nil {
@@ -217,7 +217,7 @@ private struct WaitingRow: View {
         .padding(.leading, 14).padding(.trailing, 10)
         .frame(maxHeight: .infinity)
         .background(
-            RoundedRectangle(cornerRadius: 9, style: .continuous).fill(isHeld ? Theme.input : isHovering ? Theme.hover : .clear)
+            Rounded(9).fill(isHeld ? Theme.input : isHovering ? Theme.hover : .clear)
                 .shadow(color: isHeld ? Theme.shadow.opacity(0.18) : .clear, radius: 6, y: 2)
                 .padding(.horizontal, 5)
         )

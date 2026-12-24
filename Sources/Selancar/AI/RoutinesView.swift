@@ -11,7 +11,7 @@ struct RoutinesView: View {
             if shell.hasRoutines, let routines = shell.center?.routines {
                 RoutinesPage(shell: shell, routines: routines)
             } else {
-                Text("Routines are off. You can turn them on in Settings, under AI.").font(.system(size: 13))
+                Text("Routines are off. You can turn them on in Settings, under AI.").words(13)
                     .foregroundStyle(Theme.quiet).padding(24)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -58,13 +58,13 @@ private struct RoutinesPage: View {
 
     private var empty: some View {
         VStack(spacing: 6) {
-            Image(systemName: BrowserCommand.showRoutines.symbol).font(.system(size: 26, weight: .light))
+            Sign(BrowserCommand.showRoutines.symbol).font(.system(size: 26, weight: .light))
                 .foregroundStyle(Theme.quiet).padding(.bottom, 6).accessibilityHidden(true)
-            Text("No routine yet").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+            Text("No routine yet").words(15, .semibold).foregroundStyle(Theme.ink)
             Text(
                 "A routine lets AI do a task again: when you click it, at set times, or when a page changes. It only opens the sites you choose. Buying, sending, posting and deleting always wait for you."
             )
-            .font(.system(size: 13)).foregroundStyle(Theme.quiet).multilineTextAlignment(.center).frame(maxWidth: 380)
+            .words(13).foregroundStyle(Theme.quiet).multilineTextAlignment(.center).frame(maxWidth: 380)
             Button("New Routine…") { shell.makeRoutine(from: "") }.buttonStyle(.main).padding(.top, 12)
         }
         .padding(32)
@@ -74,7 +74,7 @@ private struct RoutinesPage: View {
         VStack(spacing: 0) {
             if routines.arePaused {
                 HStack(spacing: 8) {
-                    Text("Routines are paused").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+                    Text("Routines are paused").words(12).foregroundStyle(Theme.quiet)
                     Spacer(minLength: 0)
                     Button("Resume") { withAnimation(motion.fade) { routines.resume() } }
                         .accessibilityHint("Routines run by themselves again")
@@ -123,23 +123,21 @@ private struct RoutineRow: View {
         let needsAnswer = shell.waitsForAnswer(info)
         Button(action: action) {
             HStack(alignment: .firstTextBaseline, spacing: 9) {
-                Image(systemName: info.routine.plan.when.symbol).font(.system(size: 12, weight: .medium))
+                Sign(info.routine.plan.when.symbol).font(.system(size: 12, weight: .medium))
                     .foregroundStyle(info.isRunning ? Theme.accent : Theme.quiet).frame(width: 16)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(info.routine.plan.title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
+                    Text(info.routine.plan.title).words(13, .medium).foregroundStyle(Theme.ink)
                         .lineLimit(1)
-                    Text(info.status(needsAnswer: needsAnswer, isPaused: shell.center?.routines.arePaused == true)).font(
-                        .system(size: 12)
-                    )
-                    .foregroundStyle(needsAnswer || info.routine.pausedBecause != nil ? Theme.warning : Theme.quiet)
-                    .lineLimit(1).contentTransition(.opacity)
+                    Text(info.status(needsAnswer: needsAnswer, isPaused: shell.center?.routines.arePaused == true)).words(12)
+                        .foregroundStyle(needsAnswer || info.routine.pausedBecause != nil ? Theme.warning : Theme.quiet)
+                        .lineLimit(1).contentTransition(.opacity)
                 }
                 Spacer(minLength: 0)
             }
             .opacity(info.routine.on || info.isRunning ? 1 : 0.6)
             .padding(.horizontal, 10).padding(.vertical, 7)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                Rounded(8)
                     .fill(isChosen ? Theme.field : isHovering ? Theme.hover : .clear)
             )
             .contentShape(.rect)
@@ -186,10 +184,10 @@ private struct RoutineDetails: View {
                     } icon: {
                         SkillIcon(sites: skill?.skill.sites ?? [], id: skill?.galleryID ?? "", size: 15, color: Theme.accent)
                     }
-                    .font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accent).padding(.top, 14)
+                    .words(13, .medium).foregroundStyle(Theme.accent).padding(.top, 14)
                 }
                 if !plan.task.isEmpty {
-                    Text(plan.task).font(.system(size: 13)).foregroundStyle(Theme.ink).textSelection(.enabled)
+                    Text(plan.task).words(13).foregroundStyle(Theme.ink).textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true).padding(.top, 14)
                 }
                 facts.padding(.top, 18)
@@ -209,7 +207,7 @@ private struct RoutineDetails: View {
     private var head: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(plan.title).font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(2)
+                Text(plan.title).words(18, .semibold).foregroundStyle(Theme.ink).lineLimit(2)
                 Spacer(minLength: 8)
                 Toggle(
                     "On",
@@ -225,7 +223,7 @@ private struct RoutineDetails: View {
             }
             // One line for everything it does, that changes in place.
             let needsAnswer = shell.waitsForAnswer(info), problem = routines.problem.flatMap { $0.id == id ? $0.text : nil }
-            Text(problem ?? info.status(needsAnswer: needsAnswer, isPaused: routines.arePaused)).font(.system(size: 13))
+            Text(problem ?? info.status(needsAnswer: needsAnswer, isPaused: routines.arePaused)).words(13)
                 .foregroundStyle(
                     problem != nil || needsAnswer || info.routine.pausedBecause != nil ? Theme.warning : Theme.quiet
                 )
@@ -251,7 +249,7 @@ private struct RoutineDetails: View {
                     Button("Remove…", role: .destructive) { isRemoving = true }
                 } label: {
                     Label("More for this routine", systemImage: "ellipsis").labelStyle(.iconOnly)
-                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.quiet)
+                        .words(12, .semibold).foregroundStyle(Theme.quiet)
                         .frame(width: 26, height: 26).contentShape(Rectangle())
                 }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
@@ -288,7 +286,7 @@ private struct RoutineDetails: View {
             Text(name).foregroundStyle(Theme.quiet).gridColumnAlignment(.leading)
             Text(text).foregroundStyle(Theme.ink).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
         }
-        .font(.system(size: 13))
+        .words(13)
         .accessibilityElement(children: .combine)
     }
 
@@ -303,10 +301,10 @@ private struct RoutineDetails: View {
     }
 
     @ViewBuilder private var runList: some View {
-        Text("Past runs").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.quiet)
+        Text("Past runs").words(12, .semibold).foregroundStyle(Theme.quiet)
             .accessibilityAddTraits(.isHeader)
         if info.runs.isEmpty {
-            Text("It has not run yet.").font(.system(size: 13)).foregroundStyle(Theme.quiet).padding(.top, 8)
+            Text("It has not run yet.").words(13).foregroundStyle(Theme.quiet).padding(.top, 8)
         }
         LazyVStack(spacing: 0) {
             ForEach(info.runs, id: \.id) { run in
@@ -338,14 +336,14 @@ private struct RunRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 let day = RoutineInfo.words(run.start)
                 Text([day.prefix(1).uppercased() + day.dropFirst(), run.whyWords].compactMap { $0 }.joined(separator: " · "))
-                    .font(.system(size: 12)).monospacedDigit().foregroundStyle(Theme.quiet)
-                Text(words).font(.system(size: 13)).foregroundStyle(isBad ? Theme.warning : Theme.ink).lineLimit(3)
+                    .words(12).monospacedDigit().foregroundStyle(Theme.quiet)
+                Text(words).words(13).foregroundStyle(isBad ? Theme.warning : Theme.ink).lineLimit(3)
                     .multilineTextAlignment(.leading).contentTransition(.opacity)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 10).padding(.vertical, 8)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(isHovering && run.chat != nil ? Theme.hover : .clear)
+                Rounded(8).fill(isHovering && run.chat != nil ? Theme.hover : .clear)
             )
             .contentShape(.rect)
         }
@@ -372,7 +370,7 @@ struct RoutineSettings: View {
                     routines.all.isEmpty
                         ? "No routine yet" : routines.all.count == 1 ? "1 routine" : "\(routines.all.count) routines")
                 if !routines.all.isEmpty {
-                    Text(on == 1 ? "1 is on" : "\(on) are on").font(.caption).foregroundStyle(Theme.quiet)
+                    Text(on == 1 ? "1 is on" : "\(on) are on").words(10).foregroundStyle(Theme.quiet)
                 }
             }
             if let background = routines.background { rows(background) }

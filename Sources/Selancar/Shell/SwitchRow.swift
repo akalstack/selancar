@@ -25,14 +25,14 @@ struct SwitchRow: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 7) {
-                    Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
+                    Text(title).words(13, .medium).foregroundStyle(Theme.ink)
                     if let tag {
-                        Text(tag).font(.system(size: 10.5, weight: .medium)).foregroundStyle(Theme.quiet)
+                        Text(tag).words(10.5, .medium).foregroundStyle(Theme.quiet)
                             .padding(.horizontal, 6).frame(height: 16)
-                            .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Theme.field))
+                            .background(Rounded(5).fill(Theme.field))
                     }
                 }
-                if !detail.isEmpty { Text(detail).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1) }
+                if !detail.isEmpty { Text(detail).words(12).foregroundStyle(Theme.quiet).lineLimit(1) }
             }
             .opacity(isAvailable ? 1 : 0.55)
             Spacer(minLength: 0)
@@ -41,7 +41,7 @@ struct SwitchRow: View {
         .padding(.horizontal, inset)
         .frame(height: height)
         .background {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            Rounded(8)
                 .fill(isHovering && isAvailable ? Theme.hover.opacity(0.6) : .clear)
                 .strokeBorder(isFocused && KeyboardRing.shared.isShown ? Theme.accent : .clear, lineWidth: 2)
                 .padding(.horizontal, inset > 0 ? 5 : -7).padding(.vertical, inset > 0 ? 3 : -5)
@@ -97,7 +97,7 @@ private struct Pressable: ViewModifier {
         content
             .contentShape(Rectangle())
             .background {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                Rounded(radius)
                     .strokeBorder(isFocused && KeyboardRing.shared.isShown ? Theme.accent : .clear, lineWidth: 2).padding(-reach)
             }
             .onTapGesture(perform: action)

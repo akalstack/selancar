@@ -255,7 +255,7 @@ struct SitePanelView: View {
             if let site = panel.site {
                 content(site)
                     .frame(width: place.width)
-                    .background(FloatingPanel(shape: RoundedRectangle(cornerRadius: 12, style: .continuous)))
+                    .background(FloatingPanel(shape: Rounded(12)))
                     .onGeometryChange(for: CGFloat.self) {
                         $0.size.height
                     } action: {
@@ -297,15 +297,15 @@ struct SitePanelView: View {
 
     private func header(_ site: SitePanelModel.Site) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: site.connection.symbol).font(.system(size: 13, weight: .medium))
+            Sign(site.connection.symbol).font(.system(size: 13, weight: .medium))
                 .foregroundStyle(site.connection.isWarning ? Theme.warning : Theme.quiet).frame(width: 20, height: 18)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(site.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink)
+                Text(site.name).words(13, .semibold).foregroundStyle(Theme.ink)
                     .lineLimit(1).truncationMode(.middle).frame(height: 18).help(site.name)
-                Text(site.connection.title).font(.system(size: 12, weight: .medium))
+                Text(site.connection.title).words(12, .medium)
                     .foregroundStyle(site.connection.isWarning ? Theme.warning : Theme.ink)
-                Text(site.connection.detail).font(.system(size: 12)).foregroundStyle(Theme.quiet)
+                Text(site.connection.detail).words(12).foregroundStyle(Theme.quiet)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
@@ -355,7 +355,7 @@ struct SitePanelView: View {
 
     private var reload: some View {
         HStack(spacing: 8) {
-            Text("Reload to use the change.").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+            Text("Reload to use the change.").words(12).foregroundStyle(Theme.quiet)
             Spacer(minLength: 0)
             Button("Reload") { shell.reloadSite() }.buttonStyle(.quiet)
         }
@@ -366,7 +366,7 @@ struct SitePanelView: View {
         Group {
             if panel.isAsking {
                 HStack(spacing: 6) {
-                    Text(panel.question).font(.system(size: 12)).foregroundStyle(Theme.ink)
+                    Text(panel.question).words(12).foregroundStyle(Theme.ink)
                         .lineLimit(2).truncationMode(.middle).minimumScaleFactor(0.9).help(panel.question)
                     Spacer(minLength: 0)
                     Button("Cancel") { panel.isAsking = false }.focused($button, equals: .cancel)
@@ -396,12 +396,12 @@ struct SitePanelView: View {
         _ symbol: String, _ title: String, detail: String = "", isMarked: Bool, @ViewBuilder end: () -> some View
     ) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet).frame(width: 20)
+            Sign(symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet).frame(width: 20)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
+                Text(title).words(13).foregroundStyle(Theme.ink).lineLimit(1)
                 if !detail.isEmpty {
-                    Text(detail).font(.system(size: 12)).monospacedDigit().foregroundStyle(Theme.quiet).lineLimit(1)
+                    Text(detail).words(12).monospacedDigit().foregroundStyle(Theme.quiet).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
@@ -409,7 +409,7 @@ struct SitePanelView: View {
         }
         .padding(.leading, 8).padding(.trailing, 6).frame(height: detail.isEmpty ? Self.row : Self.dataRow)
         .background(
-            RoundedRectangle(cornerRadius: Corner.radius(in: 12, gap: 6), style: .continuous)
+            Rounded(Corner.radius(in: 12, gap: 6))
                 .fill(isMarked ? Theme.hover : .clear))
     }
 }

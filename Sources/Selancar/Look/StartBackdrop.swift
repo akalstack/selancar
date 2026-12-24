@@ -49,6 +49,7 @@ final class StartBackdrop: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
+        layer?.cornerRadius = look.style.radius(Theme.pageRadius)
         let tab = look.look.newTab, side = effectiveAppearance.side
         let image = tab.background == .picture ? look.picture : nil
         [picture, veil].forEach { $0.isHidden = image == nil }

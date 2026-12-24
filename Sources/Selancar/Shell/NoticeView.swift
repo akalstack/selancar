@@ -86,11 +86,11 @@ private struct NoticeCard<Buttons: View>: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(text).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1).padding(.trailing, 6)
+            Text(text).words(13).foregroundStyle(Theme.ink).lineLimit(1).padding(.trailing, 6)
             buttons
         }
         .padding(.leading, 16).padding(.trailing, 8).frame(minHeight: 44)
-        .background(FloatingPanel(shape: RoundedRectangle(cornerRadius: 12, style: .continuous)))
+        .background(FloatingPanel(shape: Rounded(12)))
         .accessibilityElement(children: .contain)
     }
 }
@@ -104,9 +104,9 @@ private struct AdjustMenu: View {
         Menu {
             ForEach(choices, id: \.title) { choice in Button(choice.title, action: choice.run) }
         } label: {
-            Text("Adjust").font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.quiet).fixedSize()
+            Text("Adjust").words(12.5, .medium).foregroundStyle(Theme.quiet).fixedSize()
                 .padding(.horizontal, 10).frame(height: 28)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(isHovering ? Theme.hover : Theme.field))
+                .background(Rounded(8).fill(isHovering ? Theme.hover : Theme.field))
                 .contentShape(Rectangle())
         }
         .menuStyle(.button).buttonStyle(PressStyle(scale: 0.96)).menuIndicator(.hidden).fixedSize()
@@ -122,10 +122,10 @@ struct NoticeButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title).font(.system(size: 12.5, weight: .medium)).foregroundStyle(isMain ? Theme.accent : Theme.quiet)
+            Text(title).words(12.5, .medium).foregroundStyle(isMain ? Theme.accent : Theme.quiet)
                 .fixedSize()
                 .padding(.horizontal, 10).frame(height: 28)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(isHovering ? Theme.hover : Theme.field))
+                .background(Rounded(8).fill(isHovering ? Theme.hover : Theme.field))
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.96))
@@ -144,7 +144,7 @@ struct SuggestionCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(Self.question(suggestion)).font(.system(size: 12.5)).foregroundStyle(Theme.ink)
+            Text(Self.question(suggestion)).words(12.5).foregroundStyle(Theme.ink)
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 6) {
                 NoticeButton(title: "Group", isMain: true) { shell.store.answerSuggestion(true) }
@@ -153,8 +153,8 @@ struct SuggestionCard: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous).fill(Theme.panel))
-        .background(RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous).fill(Theme.field))
+        .background(Rounded(Theme.tabRadius).fill(Theme.panel))
+        .background(Rounded(Theme.tabRadius).fill(Theme.field))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Suggestion")
     }

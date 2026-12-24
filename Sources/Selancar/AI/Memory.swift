@@ -97,7 +97,7 @@ struct MemorySettings: View {
                     Button("Show…") { isOpen = true }
                 } label: {
                     Text(memory.all.isEmpty ? "Nothing yet" : memory.all.count == 1 ? "1 memory" : "\(memory.all.count) memories")
-                    Text("AI adds one when you ask it to").font(.caption).foregroundStyle(Theme.quiet)
+                    Text("AI adds one when you ask it to").words(10).foregroundStyle(Theme.quiet)
                 }
                 if !shell.space.isPrivate, let center = shell.center { MemoryTidyRows(center: center, memory: memory) }
             } header: {
@@ -125,7 +125,7 @@ struct MemorySettings: View {
                     Button("Disconnect") { Task { await memory.setNotes(nil) } }
                 } label: {
                     Text((notes.path as NSString).lastPathComponent).lineLimit(1).truncationMode(.middle)
-                    Text((notes.path as NSString).abbreviatingWithTildeInPath).font(.caption).foregroundStyle(Theme.quiet)
+                    Text((notes.path as NSString).abbreviatingWithTildeInPath).words(10).foregroundStyle(Theme.quiet)
                         .lineLimit(2).truncationMode(.middle)
                 }
                 Toggle(
@@ -136,17 +136,17 @@ struct MemorySettings: View {
                     }
                 ) {
                     Text("Let AI save notes")
-                    Text("It shows you each one before").font(.caption).foregroundStyle(Theme.quiet)
+                    Text("It shows you each one before").words(10).foregroundStyle(Theme.quiet)
                 }
             } else {
                 LabeledContent {
                     Button("Choose…") { Task { await memory.chooseNotes() } }
                 } label: {
                     Text("Folder with your notes")
-                    Text("Markdown and text files").font(.caption).foregroundStyle(Theme.quiet)
+                    Text("Markdown and text files").words(10).foregroundStyle(Theme.quiet)
                 }
             }
-            if let problem = memory.problem, !isOpen { Text(problem).font(.callout).foregroundStyle(Theme.warning) }
+            if let problem = memory.problem, !isOpen { Text(problem).words(12).foregroundStyle(Theme.warning) }
         } header: {
             Text("Notes")
         } footer: {
@@ -170,20 +170,20 @@ struct MemoryPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Memory").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+            Text("Memory").words(15, .semibold).foregroundStyle(Theme.ink)
                 .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 10).accessibilityAddTraits(.isHeader)
             HStack(spacing: 8) {
                 PromptField("New memory", text: $new, prompt: "I am vegetarian", inset: 10)
-                    .textFieldStyle(.plain).font(.system(size: 13)).padding(.horizontal, 10).frame(height: 30)
+                    .textFieldStyle(.plain).words(13).padding(.horizontal, 10).frame(height: 30)
                     .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.input).strokeBorder(Theme.hairline)
+                        Rounded(8).fill(Theme.input).strokeBorder(Theme.hairline)
                     )
                     .onSubmit(add)
                 Button("Add", action: add).disabled(new.trimmed.isEmpty)
             }
             .padding(.horizontal, 20).padding(.bottom, 8)
             if let problem = memory.problem {
-                Text(problem).font(.system(size: 12)).foregroundStyle(Theme.warning).padding(.horizontal, 20).padding(.bottom, 6)
+                Text(problem).words(12).foregroundStyle(Theme.warning).padding(.horizontal, 20).padding(.bottom, 6)
             }
             FadingScroll {
                 LazyVStack(alignment: .leading, spacing: 0) { ForEach(memory.all.reversed(), id: \.self) { row($0) } }
@@ -191,7 +191,7 @@ struct MemoryPage: View {
             }
             .overlay {
                 if memory.all.isEmpty {
-                    Text("Nothing yet. Say “remember that…” in a chat, or write it here.").font(.system(size: 13))
+                    Text("Nothing yet. Say “remember that…” in a chat, or write it here.").words(13)
                         .foregroundStyle(Theme.quiet).multilineTextAlignment(.center).padding(40)
                 }
             }
@@ -216,18 +216,18 @@ struct MemoryPage: View {
         let isKept = memory.tidied.kept.contains(text)
         if edited == text {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                TextField("Memory", text: $words, axis: .vertical).makesNewLines().textFieldStyle(.plain).font(.system(size: 13))
+                TextField("Memory", text: $words, axis: .vertical).makesNewLines().textFieldStyle(.plain).words(13)
                     .lineLimit(1...6)
                     .focused($isEditing).onSubmit(save).onExitCommand { edited = nil }
                 Button("Cancel") { edited = nil }
                 Button("Save", action: save).disabled(words.trimmed.isEmpty)
             }
-            .padding(8).background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.field))
+            .padding(8).background(Rounded(8).fill(Theme.field))
         } else {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(text).font(.system(size: 13)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+                Text(text).words(13).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
                 if isKept {
-                    Image(systemName: "pin").font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.quiet)
+                    Sign("pin").font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.quiet)
                         .help("Stays as it is").accessibilityLabel("Stays as it is")
                 }
                 Spacer(minLength: 8)

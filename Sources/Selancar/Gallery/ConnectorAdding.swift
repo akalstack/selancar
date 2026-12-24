@@ -169,8 +169,8 @@ struct ConnectorRows: View {
                         PickerRow(shell: shell, index: index, height: Self.row) {
                             ConnectorIcon(connectors: shell.center?.connectors, id: connector.id, size: 18)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(connector.name).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
-                                Text(connector.detail).font(.system(size: 11)).foregroundStyle(Theme.quiet).lineLimit(1)
+                                Text(connector.name).words(13).foregroundStyle(Theme.ink).lineLimit(1)
+                                Text(connector.detail).words(11).foregroundStyle(Theme.quiet).lineLimit(1)
                             }
                         } trailing: {
                             if isChosen { PickerCheck() }
@@ -179,9 +179,9 @@ struct ConnectorRows: View {
                         .accessibilityAddTraits(isChosen ? .isSelected : [])
                     }
                     PickerRow(shell: shell, index: picker.connectors.count, height: Self.row) {
-                        Image(systemName: "plus").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.quiet)
+                        Sign("plus").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.quiet)
                         Text(picker.connectors.isEmpty ? "Add a connector in the Gallery…" : "Add or change in the Gallery…")
-                            .font(.system(size: 13)).foregroundStyle(Theme.ink)
+                            .words(13).foregroundStyle(Theme.ink)
                     } trailing: {
                     }
                     .id(picker.connectors.count)

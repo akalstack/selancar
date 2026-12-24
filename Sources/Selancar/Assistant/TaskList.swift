@@ -96,13 +96,13 @@ struct TaskList: View {
         let _ = WorkCount.built("TaskList")
         let board = board, search = shell.taskSearch
         VStack(alignment: .leading, spacing: 0) {
-            Text("All tasks").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink)
+            Text("All tasks").words(13, .semibold).foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.leading, 16).frame(height: ShellLayout.chatHeader)
             field(board, search).padding(.horizontal, 10).padding(.bottom, 8)
             if board.items.isEmpty {
                 Text(search.query.isEmpty ? "What you ask AI is listed here." : "Nothing found")
-                    .font(.system(size: 13)).foregroundStyle(Theme.quiet).padding(.horizontal, 16).padding(.top, 8)
+                    .words(13).foregroundStyle(Theme.quiet).padding(.horizontal, 16).padding(.top, 8)
                 Spacer(minLength: 0)
             } else {
                 list(board, search)
@@ -122,10 +122,10 @@ struct TaskList: View {
 
     private func field(_ board: TaskBoard, _ search: TaskSearch) -> some View {
         HStack(spacing: 7) {
-            Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
+            Sign("magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
                 .accessibilityHidden(true)
             PromptField("Search tasks", text: Bindable(search).query, prompt: "Search tasks")
-                .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.ink)
+                .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink)
                 .autocorrectionDisabled()
                 .focused($isSearching)
                 .onChange(of: search.query) { search.selection = search.query.isEmpty ? nil : self.board.items.first?.id }
@@ -144,10 +144,10 @@ struct TaskList: View {
                 }
         }
         .padding(.horizontal, 9).frame(height: 30)
-        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.field))
+        .background(Rounded(9).fill(Theme.field))
         .overlay {
             if DisplayNeeds.shared.increasesContrast {
-                RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Theme.strongEdge)
+                Rounded(9).strokeBorder(Theme.strongEdge)
             }
         }
     }
@@ -166,7 +166,7 @@ struct TaskList: View {
             ScrollView(.vertical) {
                 LazyVStack(alignment: .leading, spacing: 1) {
                     ForEach(board.parts) { part in
-                        Text(part.section.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.quiet)
+                        Text(part.section.title).words(12, .semibold).foregroundStyle(Theme.quiet)
                             .accessibilityAddTraits(.isHeader)
                             .padding(.horizontal, 10).padding(.top, 8).frame(height: 32, alignment: .bottomLeading)
                             .padding(.bottom, 3)
@@ -296,20 +296,20 @@ private struct TaskRow: View {
     private var height: CGFloat { item.state.isRunning ? Self.height : 34 }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        let shape = Rounded(9)
         Button(action: action) {
             HStack(spacing: 10) {
                 mark.frame(width: 20)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(item.title).font(.system(size: 13, weight: item.state == .past ? .regular : .medium))
+                    Text(item.title).words(13, item.state == .past ? .regular : .medium)
                         .foregroundStyle(Theme.ink).lineLimit(1)
                     if item.state.isRunning {
-                        Text(step).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1)
+                        Text(step).words(12).foregroundStyle(Theme.quiet).lineLimit(1)
                     }
                 }
                 Spacer(minLength: 0)
                 if !item.state.isRunning {
-                    Text(age).font(.system(size: 12)).monospacedDigit().foregroundStyle(Theme.quiet).fixedSize()
+                    Text(age).words(12).monospacedDigit().foregroundStyle(Theme.quiet).fixedSize()
                 }
             }
             .padding(.horizontal, 10).frame(height: height)

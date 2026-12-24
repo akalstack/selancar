@@ -14,7 +14,7 @@ struct GallerySection<Content: View>: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(title).font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.ink)
+                    Text(title).words(17, .semibold).foregroundStyle(Theme.ink)
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 8)
                     if let all {
@@ -22,7 +22,7 @@ struct GallerySection<Content: View>: View {
                     }
                 }
                 if !note.isEmpty {
-                    Text(note).font(.system(size: 12.5)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+                    Text(note).words(12.5).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
                 }
             }
             content
@@ -39,7 +39,7 @@ struct WordLink: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.accent).frame(height: 20)
+            Text(title).words(12.5, .medium).foregroundStyle(Theme.accent).frame(height: 20)
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.97, radius: 6)).accessibilityLabel(label ?? title)
@@ -61,9 +61,9 @@ struct GalleryIcon: View {
             ServiceIcon(mark: .letter(entry.title), size: size, hasTile: true)
         } else {
             let color = Theme.category(entry.category)
-            Image(systemName: symbol).font(.system(size: size * 0.42, weight: .medium)).foregroundStyle(color)
+            Sign(symbol).font(.system(size: size * 0.42, weight: .medium)).foregroundStyle(color)
                 .frame(width: size, height: size)
-                .background(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).fill(color.opacity(0.14)))
+                .background(Rounded(size * 0.24).fill(color.opacity(0.14)))
                 .accessibilityHidden(true)
         }
     }
@@ -90,7 +90,7 @@ struct GalleryButton: View {
         Button {
             shell.press(entry, state, in: model, from: row)
         } label: {
-            Text(Self.title(entry, state)).font(.system(size: isLarge ? 13.5 : 12.5, weight: .semibold)).lineLimit(1).fixedSize()
+            Text(Self.title(entry, state)).words(isLarge ? 13.5 : 12.5, .semibold).lineLimit(1).fixedSize()
                 .foregroundStyle(isMain ? Theme.onAccent : state == .new ? Theme.accent : Theme.ink)
                 .padding(.horizontal, isLarge ? 20 : 14).frame(minWidth: isLarge ? 88 : 62).frame(height: isLarge ? 34 : 28)
                 .background {
@@ -140,8 +140,8 @@ struct GalleryRow<Trailing: View>: View {
                 HStack(spacing: 12) {
                     GalleryIcon(entry: entry, connectors: shell.center?.connectors, size: 44)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(entry.title).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
-                        Text(line ?? entry.line).font(.system(size: 12.5))
+                        Text(entry.title).words(13.5, .semibold).foregroundStyle(Theme.ink).lineLimit(1)
+                        Text(line ?? entry.line).words(12.5)
                             .foregroundStyle(isWarning ? Theme.warning : Theme.quiet).lineLimit(1)
                     }
                     Spacer(minLength: 0)
@@ -154,7 +154,7 @@ struct GalleryRow<Trailing: View>: View {
             trailing
         }
         .padding(.vertical, 8).padding(.horizontal, 10)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(isHovering ? Theme.hover.opacity(0.6) : .clear))
+        .background(Rounded(12).fill(isHovering ? Theme.hover.opacity(0.6) : .clear))
         .onHover { isHovering = $0 }
         .accessibilityElement(children: .contain)
         .id(place)
@@ -240,7 +240,7 @@ private struct GalleryCard: View {
     @State private var isHovering = false
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous), place = "start " + entry.id
+        let shape = Rounded(16), place = "start " + entry.id
         VStack(alignment: .leading, spacing: 10) {
             Button {
                 model.open(entry.address, from: place)
@@ -248,8 +248,8 @@ private struct GalleryCard: View {
                 VStack(alignment: .leading, spacing: 10) {
                     GalleryIcon(entry: entry, connectors: shell.center?.connectors, size: 44)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(entry.title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
-                        Text(entry.line).font(.system(size: 12.5)).foregroundStyle(Theme.quiet).lineLimit(3)
+                        Text(entry.title).words(16, .semibold).foregroundStyle(Theme.ink).lineLimit(1)
+                        Text(entry.line).words(12.5).foregroundStyle(Theme.quiet).lineLimit(3)
                             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
@@ -259,7 +259,7 @@ private struct GalleryCard: View {
             .buttonStyle(PressStyle(scale: 0.99, radius: 10))
             .accessibilityLabel("\(entry.title). \(entry.line)").accessibilityHint("Opens its page")
             HStack(alignment: .bottom, spacing: 10) {
-                Text(entry.item.map { $0.example.isEmpty ? "" : "“\($0.example)”" } ?? "").font(.system(size: 12))
+                Text(entry.item.map { $0.example.isEmpty ? "" : "“\($0.example)”" } ?? "").words(12)
                     .foregroundStyle(Theme.ink).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
                 GalleryButton(shell: shell, model: model, entry: entry, row: place)
             }
@@ -293,13 +293,13 @@ private struct GalleryAppTile: View {
                     mark: ServiceMark.service(ofItem: app.id).map(ServiceMark.service) ?? .letter(app.title), size: 52,
                     hasTile: true)
                 VStack(spacing: 1) {
-                    Text(app.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
-                    Text(words).font(.system(size: 11.5)).foregroundStyle(Theme.quiet).lineLimit(2).multilineTextAlignment(
+                    Text(app.title).words(13, .semibold).foregroundStyle(Theme.ink).lineLimit(1)
+                    Text(words).words(11.5).foregroundStyle(Theme.quiet).lineLimit(2).multilineTextAlignment(
                         .center)
                 }
             }
             .padding(.vertical, 14).padding(.horizontal, 6).frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(isHovering ? Theme.hover : .clear))
+            .background(Rounded(14).fill(isHovering ? Theme.hover : .clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.97, radius: 14))
@@ -335,9 +335,9 @@ struct GalleryAppPage: View {
                         mark: ServiceMark.service(ofItem: app.id).map(ServiceMark.service) ?? .letter(app.title),
                         size: layout.isNarrow ? 64 : 84, hasTile: true)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(app.title).font(.system(size: 25, weight: .semibold)).foregroundStyle(Theme.ink)
+                        Text(app.title).words(25, .semibold).foregroundStyle(Theme.ink)
                             .accessibilityAddTraits(.isHeader)
-                        Text("Everything for \(app.title) in one place").font(.system(size: 13.5)).foregroundStyle(Theme.quiet)
+                        Text("Everything for \(app.title) in one place").words(13.5).foregroundStyle(Theme.quiet)
                     }
                 }
             }
@@ -366,8 +366,8 @@ struct GalleryBack: View {
             if let tab = shell.galleryTab, tab.model === model, tab.state.canGoBack { tab.goBack() } else { model.open(`else`) }
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold))
-                Text("Back").font(.system(size: 13, weight: .medium))
+                Sign("chevron.left").font(.system(size: 11, weight: .semibold))
+                Text("Back").words(13, .medium)
             }
             .foregroundStyle(Theme.quiet).padding(.vertical, 4).contentShape(Rectangle())
         }
@@ -396,9 +396,9 @@ struct GalleryAdded: View {
 
     private var empty: some View {
         VStack(spacing: 6) {
-            Text("Nothing added yet").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+            Text("Nothing added yet").words(15, .semibold).foregroundStyle(Theme.ink)
             Text("A skill tells AI how you want a kind of task done. A connector lets it look things up in a service you use.")
-                .font(.system(size: 13)).foregroundStyle(Theme.quiet).multilineTextAlignment(.center).frame(maxWidth: 380)
+                .words(13).foregroundStyle(Theme.quiet).multilineTextAlignment(.center).frame(maxWidth: 380)
             Button("Discover") { model.open(.part(.discover)) }.padding(.top, 10)
         }
         .padding(.top, 50).frame(maxWidth: .infinity)

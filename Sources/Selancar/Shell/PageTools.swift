@@ -55,6 +55,7 @@ struct PageTools: View {
                         .id(question.id).transition(enters)
                 }
             }
+            .keepingPeopleSafe()
             .frame(width: width)
             // Another tab asks something else, or nothing, at once.
             .transaction(value: shell.store.activeID) { $0.animation = nil }
@@ -78,7 +79,7 @@ private struct FindBar: View {
             PromptField("Find in page", text: Bindable(find).text, prompt: "Find in page").accessibilityLabel(
                 "Find in page"
             )
-            .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.ink)
+            .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink)
             .focused($isFocused)
             .autocorrectionDisabled()
             .onSubmit {
@@ -87,7 +88,7 @@ private struct FindBar: View {
             }
             .onExitCommand { shell.closeFind() }
             if let words = ShellModel.words(for: find.result), !isEmpty {
-                Text(words).font(.system(size: 12)).monospacedDigit().fixedSize()
+                Text(words).words(12).monospacedDigit().fixedSize()
                     .foregroundStyle(find.result?.isFound == false ? Theme.warning : Theme.quiet).padding(.horizontal, 6)
             }
             IconButton(symbol: "chevron.up", label: "Find Previous", keys: shell.keys(.findPrevious), iconSize: 11) {
@@ -102,7 +103,7 @@ private struct FindBar: View {
         }
         .padding(.leading, 14).padding(.trailing, 6)
         .frame(maxHeight: .infinity)
-        .background(FloatingPanel(shape: RoundedRectangle(cornerRadius: 12, style: .continuous)))
+        .background(FloatingPanel(shape: Rounded(12)))
         .onChange(of: find.text) { shell.findTyped() }
         .onChange(of: find.focus, initial: true) {
             isFocused = true
@@ -125,7 +126,7 @@ private struct QuestionCard: View {
                 // The site asks, and not Selancar.
                 SiteIcon(site: URL(string: "https://\(question.site)")?.siteName ?? question.site, size: 20, store: shell.store)
                     .frame(width: 22).accessibilityHidden(true)
-                Text(question.text).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(2)
+                Text(question.text).words(13).foregroundStyle(Theme.ink).lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .help(question.site)
@@ -138,7 +139,7 @@ private struct QuestionCard: View {
         }
         .padding(14)
         .frame(maxHeight: .infinity)
-        .background(FloatingPanel(shape: RoundedRectangle(cornerRadius: 12, style: .continuous)))
+        .background(FloatingPanel(shape: Rounded(12)))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(question.text)
     }

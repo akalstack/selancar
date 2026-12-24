@@ -103,7 +103,7 @@ struct MemoryTidyRows: View {
                 Button("Review…") { isOpen = true }
             } label: {
                 Text(title)
-                Text(memory.tidied.summary).font(.caption).foregroundStyle(Theme.quiet)
+                Text(memory.tidied.summary).words(10).foregroundStyle(Theme.quiet)
             }
             .setting("Tidied memory review undo")
             .sheet(isPresented: $isOpen) { TidyReview(memory: memory) { isOpen = false }.labeledContentStyle(.automatic) }
@@ -134,12 +134,12 @@ struct TidyReview: View {
         let tidied = memory.tidied
         let isAllUndone = !tidied.changes.isEmpty && tidied.changes.allSatisfy(\.undone)
         VStack(alignment: .leading, spacing: 0) {
-            Text("What was tidied").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+            Text("What was tidied").words(15, .semibold).foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
-            Text("You can undo each change for 30 days.").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+            Text("You can undo each change for 30 days.").words(12).foregroundStyle(Theme.quiet)
                 .padding(.top, 3).padding(.bottom, 10)
             if let problem = memory.problem {
-                Text(problem).font(.system(size: 12)).foregroundStyle(Theme.warning).padding(.bottom, 6)
+                Text(problem).words(12).foregroundStyle(Theme.warning).padding(.bottom, 6)
             }
             FadingScroll {
                 VStack(alignment: .leading, spacing: 0) {
@@ -150,7 +150,7 @@ struct TidyReview: View {
             }
             .overlay {
                 if tidied.questions.isEmpty, tidied.changes.isEmpty {
-                    Text("Nothing had to change.").font(.system(size: 13)).foregroundStyle(Theme.quiet)
+                    Text("Nothing had to change.").words(13).foregroundStyle(Theme.quiet)
                 }
             }
             HStack {
@@ -168,14 +168,14 @@ struct TidyReview: View {
 
     private func question(_ question: TidyQuestion) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("These do not fit together. Which is right?").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
+            Text("These do not fit together. Which is right?").words(13, .medium).foregroundStyle(Theme.ink)
             ForEach(question.memories, id: \.self) { text in
                 Button(text) { Task { await memory.answer(question, text) } }
             }
             Button("All of them") { Task { await memory.answer(question, nil) } }
         }
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.field))
+        .background(Rounded(10).fill(Theme.field))
         .padding(.bottom, 8)
         .accessibilityElement(children: .contain)
     }
@@ -183,14 +183,14 @@ struct TidyReview: View {
     private func change(_ change: TidyChange) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(change.undone ? "Kept as it was" : change.kind.title).font(.system(size: 11, weight: .medium))
+                Text(change.undone ? "Kept as it was" : change.kind.title).words(11, .medium)
                     .foregroundStyle(Theme.quiet)
                 ForEach(change.before, id: \.self) { text in
-                    Text(text).font(.system(size: 13)).foregroundStyle(change.undone ? Theme.ink : Theme.quiet)
+                    Text(text).words(13).foregroundStyle(change.undone ? Theme.ink : Theme.quiet)
                         .strikethrough(!change.undone)
                 }
                 if let after = change.after, !change.undone {
-                    Text(after).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
+                    Text(after).words(13, .medium).foregroundStyle(Theme.ink)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)

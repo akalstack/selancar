@@ -61,7 +61,7 @@ private struct PanelTitle: View {
                 if let icon = shell.extensions.buttons.first(where: { $0.id == panel.id })?.icon {
                     Image(nsImage: icon).resizable().interpolation(.high).frame(width: 18, height: 18).accessibilityHidden(true)
                 }
-                Text(panel.name).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
+                Text(panel.name).words(13, .medium).foregroundStyle(Theme.ink).lineLimit(1)
             }
             Spacer(minLength: 0)
             IconButton(symbol: "xmark", label: "Close Side Panel", iconSize: 11) { shell.extensions.closePanel() }

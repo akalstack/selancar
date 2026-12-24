@@ -47,7 +47,7 @@ struct RequestCard: View {
             AskCard(request: request, actions: actions, landing: landing)
         } else {
             VStack(alignment: .leading, spacing: 10) {
-                Label("Selancar asks", systemImage: "checkmark.shield.fill").font(.system(size: 12, weight: .semibold))
+                Label("Selancar asks", systemImage: "checkmark.shield.fill").words(12, .semibold)
                     .foregroundStyle(Theme.accent).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
@@ -56,10 +56,10 @@ struct RequestCard: View {
                                 $0.height - 3
                             }
                         }
-                        Text(request.text).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink)
+                        Text(request.text).words(14, .semibold).foregroundStyle(Theme.ink)
                     }
                     if !request.detail.isEmpty {
-                        Text(isTask ? "AI says: “\(request.detail)”" : request.detail).font(.system(size: 13))
+                        Text(isTask ? "AI says: “\(request.detail)”" : request.detail).words(13)
                             .foregroundStyle(Theme.quiet)
                     }
                 }
@@ -69,12 +69,12 @@ struct RequestCard: View {
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(
+                Rounded(12).fill(
                     Theme.accent.opacity(request.answer == nil ? 0.08 : 0))
             )
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.surface))
+            .background(Rounded(12).fill(Theme.surface))
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(
+                Rounded(12).strokeBorder(
                     request.answer == nil ? Theme.accent.opacity(0.5) : Theme.hairline, lineWidth: request.answer == nil ? 1.5 : 1
                 )
             )
@@ -92,7 +92,7 @@ struct RequestCard: View {
         case .skill(let old, let new):
             if old == nil {
                 Text("\(new.title)\(new.about.isEmpty ? "" : "\n")\(Text(new.about).foregroundStyle(Theme.quiet))")
-                    .font(.system(size: 13)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+                    .words(13).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
             }
             SkillCompare(old: old, new: new)
             SkillPowers()
@@ -114,7 +114,7 @@ struct RequestCard: View {
 
     @ViewBuilder private var choices: some View {
         if let answer = request.answer {
-            Label(answer, systemImage: "checkmark").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accent)
+            Label(answer, systemImage: "checkmark").words(13, .medium).foregroundStyle(Theme.accent)
                 .accessibilityLabel("You answered: \(answer)")
         } else {
             CardButtons {
@@ -145,7 +145,7 @@ private struct CardNote: View {
     var isWarning = false
 
     var body: some View {
-        Text(text).font(.system(size: 12)).foregroundStyle(isWarning ? Theme.warning : Theme.quiet)
+        Text(text).words(12).foregroundStyle(isWarning ? Theme.warning : Theme.quiet)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -197,9 +197,9 @@ private struct AskCard: View {
     private func card(isOpen: Bool, without said: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Group {
-                Label("AI asks", systemImage: "bubble.left").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
+                Label("AI asks", systemImage: "bubble.left").words(12, .medium).foregroundStyle(Theme.quiet)
                     .accessibilityHidden(true)
-                Text(request.text).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink)
+                Text(request.text).words(14, .semibold).foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .opacity(said == nil ? 1 : 0)
@@ -212,8 +212,8 @@ private struct AskCard: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(isOpen ? Theme.field : .clear))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(isOpen ? .clear : Theme.hairline))
+        .background(Rounded(12).fill(isOpen ? Theme.field : .clear))
+        .overlay(Rounded(12).strokeBorder(isOpen ? .clear : Theme.hairline))
         .disabled(isSent)
     }
 
@@ -222,11 +222,11 @@ private struct AskCard: View {
             PromptField(
                 "Your answer", text: $own, prompt: request.options.isEmpty ? "Your answer" : "Something else", axis: .vertical
             )
-            .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1...6).onSubmit(send)
+            .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink).lineLimit(1...6).onSubmit(send)
             .accessibilityLabel("Your answer")
             .padding(.horizontal, 12).padding(.vertical, 7)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.input).strokeBorder(Theme.hairline)
+                Rounded(8).fill(Theme.input).strokeBorder(Theme.hairline)
             )
             .modifier(Placed(name: "", places: $places))
             if many || !own.trimmed.isEmpty {
@@ -248,16 +248,16 @@ private struct AskCard: View {
         } label: {
             HStack(alignment: .firstTextBaseline, spacing: 9) {
                 if many {
-                    Image(systemName: isChosen ? "checkmark.square.fill" : "square").font(.system(size: 13))
+                    Sign(isChosen ? "checkmark.square.fill" : "square").font(.system(size: 13))
                         .foregroundStyle(isChosen ? Theme.accent : Theme.quiet)
                 }
-                Text(title).font(.system(size: 14)).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
+                Text(title).words(14).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(
+                Rounded(8).fill(
                     isChosen ? Theme.bubble : isHovering == title ? Theme.hover : Theme.input)
             )
             .contentShape(Rectangle())
@@ -330,9 +330,9 @@ private struct PrivateContent: View {
         VStack(alignment: .leading, spacing: 4) {
             if !field.label.isEmpty { CardNote(text: "The page calls it “\(field.label)”") }
             PromptField("Private", text: $text, prompt: "Only the page gets it", isSecret: true, inset: 10)
-                .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.ink).onSubmit(fill)
+                .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink).onSubmit(fill)
                 .padding(.horizontal, 10).frame(height: 32)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.input).strokeBorder(Theme.hairline))
+                .background(Rounded(8).fill(Theme.input).strokeBorder(Theme.hairline))
                 .accessibilityLabel("Private: \(field.label)")
         }
         CardNote(text: problem ?? "AI does not see it, and Selancar does not keep it.", isWarning: problem != nil)
@@ -369,7 +369,7 @@ private struct ConnectorContent: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 8) {
                 ServiceIcon(mark: mark, size: 18)
-                Text(words.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                Text(words.name).words(13, .semibold).foregroundStyle(Theme.ink).lineLimit(1)
                 if !words.isReviewed { NotReviewed() }
             }
             Text(words.address).font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.ink).textSelection(.enabled)
@@ -378,11 +378,11 @@ private struct ConnectorContent: View {
         }
         if words.needsKey {
             PromptField("Key", text: $key, prompt: "Key from the service", isSecret: true, inset: 10)
-                .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.ink).onSubmit(setUp).accessibilityLabel(
+                .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink).onSubmit(setUp).accessibilityLabel(
                     "Key"
                 )
                 .padding(.horizontal, 10).frame(height: 32)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.input).strokeBorder(Theme.hairline))
+                .background(Rounded(8).fill(Theme.input).strokeBorder(Theme.hairline))
         }
         CardNote(
             text: problem

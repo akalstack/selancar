@@ -16,6 +16,7 @@ struct AnswerView: NSViewRepresentable {
     let open: (URL) -> Void
     @Environment(MotionSettings.self) private var motion
     @Environment(\.look) private var look
+    @Environment(\.style) private var style
 
     func makeNSView(context: Context) -> AnswerTextView {
         let view = AnswerTextView.make(look)
@@ -29,6 +30,7 @@ struct AnswerView: NSViewRepresentable {
         if let folds { (view.folds, view.name) = folds }
         view.motion = motion
         view.paper = background
+        view.write(in: style.font)
         view.show(text, isComplete: !isGrowing)
         // What was there when somebody began to look is simply there. So is everything while nobody does.
         view.fades = motion.effects != .reduced
@@ -62,6 +64,8 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
     /// What stands between the words and is drawn by itself, by the number of its block of code.
     private(set) var boxes: [Int: AnswerBox] = [:]
     private var quoteBox: NSTextBlock?
+    /// The font it is written in.
+    private var face = ThemeFont.system
     /// How high the text is at every width somebody asked about.
     private var heights: [CGFloat: CGFloat] = [:]
     static let revealTime = 0.24
@@ -87,6 +91,17 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
     }
 
     // MARK: Text
+
+    /// Another font. What is there is written again with the next text.
+    func write(in face: ThemeFont) {
+        guard face != self.face else { return }
+        self.face = face
+        guard !document.blocks.isEmpty else { return }
+        document = AnswerDocument()
+        boxes.values.forEach { $0.removeFromSuperview() }
+        (boxes, starts, heights) = ([:], [], [:])
+        textStorage?.setAttributedString(NSAttributedString())
+    }
 
     func show(_ text: String, isComplete: Bool) {
         let old = document.blocks
@@ -552,7 +567,7 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
                 NSAttributedString(
                     string: lead,
                     attributes: [
-                        .font: NSFont.systemFont(ofSize: Self.size), .foregroundColor: Theme.quiet.ns(colors),
+                        .font: Typeface.font(Self.size, in: face), .foregroundColor: Theme.quiet.ns(colors),
                     ]))
         }
         text.append(styled(block.runs, size: size, weight: weight, color: color))
@@ -590,7 +605,7 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
                 let part = NSMutableAttributedString(attachment: room)
                 let spoken = FormulaShelf.shared.formula(formula)?.words ?? run.text
                 part.addAttributes(
-                    [.font: NSFont.systemFont(ofSize: size), .accessibilityCustomText: [spoken]],
+                    [.font: Typeface.font(size, in: face), .accessibilityCustomText: [spoken]],
                     range: NSRange(location: 0, length: part.length))
                 text.append(part)
                 continue
@@ -598,7 +613,7 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
             var font =
                 run.style.contains(.code)
                 ? NSFont.monospacedSystemFont(ofSize: size - 1.5, weight: weight)
-                : NSFont.systemFont(ofSize: size, weight: run.style.contains(.bold) ? .semibold : weight)
+                : Typeface.font(size, run.style.contains(.bold) ? .semibold : weight, in: face)
             if run.style.contains(.italic) { font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask) }
             var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color.ns(colors)]
             if let link = run.link { attributes[.link] = link }

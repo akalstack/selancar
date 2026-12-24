@@ -16,7 +16,7 @@ struct AppsStep: View {
                 FadingScroll {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(model.apps) { app in
-                            AIAppRow(center: center, provider: app, isShort: true).font(.system(size: 13))
+                            AIAppRow(center: center, provider: app, isShort: true).words(13)
                                 // Room for two lines from the beginning, so an answer moves nothing.
                                 .frame(minHeight: 58, alignment: .center)
                             Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, 30)
@@ -41,15 +41,15 @@ struct AppsStep: View {
 
     private func others(_ center: AICenter) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: "cpu").font(.system(size: 14)).foregroundStyle(Theme.quiet).frame(width: 20)
+            Sign("cpu").font(.system(size: 14)).foregroundStyle(Theme.quiet).frame(width: 20)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Local models and API keys").foregroundStyle(Theme.ink)
                 Text(Self.found(local.map(\.name), added: center.sources.filter { $0.provider == .other }.map(\.name)))
-                    .font(.caption).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+                    .words(10).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
-        .font(.system(size: 13)).frame(minHeight: 58)
+        .words(13).frame(minHeight: 58)
         .accessibilityElement(children: .combine)
     }
 

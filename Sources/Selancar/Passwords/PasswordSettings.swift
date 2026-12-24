@@ -62,7 +62,7 @@ private struct PlaceSection: View {
                 ForEach(PasswordPlace.allCases, id: \.self) { place in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(place.title)
-                        Text(passwords.detail(of: place)).font(.system(size: 12)).foregroundStyle(Theme.quiet)
+                        Text(passwords.detail(of: place)).words(12).foregroundStyle(Theme.quiet)
                     }
                     .tag(place)
                     .selectionDisabled(!passwords.canChoose(place))
@@ -181,14 +181,14 @@ private struct LoginRow: View {
         VStack(alignment: .leading, spacing: 10) {
             Button(action: press) {
                 HStack(spacing: 10) {
-                    Image(systemName: "key").foregroundStyle(Theme.quiet).frame(width: 20).accessibilityHidden(true)
+                    Sign("key").foregroundStyle(Theme.quiet).frame(width: 20).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(site).foregroundStyle(Theme.ink)
-                        Text(login.username.isEmpty ? "No username" : login.username).font(.system(size: 12))
+                        Text(login.username.isEmpty ? "No username" : login.username).words(12)
                             .foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.middle)
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.quiet)
+                    Sign("chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.quiet)
                         .rotationEffect(.degrees(isOpen ? 180 : 0)).accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())

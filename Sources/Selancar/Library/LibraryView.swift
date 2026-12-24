@@ -114,7 +114,7 @@ private struct SiteRow: View {
             Spacer(minLength: 8)
             if let detail { Text(detail).foregroundStyle(Theme.quiet).monospacedDigit().fixedSize() }
         }
-        .font(.system(size: 13))
+        .words(13)
         .padding(.vertical, 3)
         .help(url.absoluteString)
         .accessibilityElement(children: .combine)
@@ -124,7 +124,7 @@ private struct SiteRow: View {
 private struct Empty: View {
     let text: String
     var body: some View {
-        Text(text).font(.system(size: 13)).foregroundStyle(Theme.quiet).multilineTextAlignment(.center)
+        Text(text).words(13).foregroundStyle(Theme.quiet).multilineTextAlignment(.center)
             .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -321,11 +321,11 @@ private struct BookmarkList: View {
             SiteRow(shell: shell, title: bookmark.displayTitle, url: url)
         } else {
             HStack(spacing: 10) {
-                Image(systemName: "folder").foregroundStyle(Theme.quiet).frame(width: 16).accessibilityLabel("Folder")
+                Sign("folder").foregroundStyle(Theme.quiet).frame(width: 16).accessibilityLabel("Folder")
                 Text(bookmark.displayTitle).foregroundStyle(Theme.ink).lineLimit(1)
                 Text(bookmark.pages.count.formatted()).foregroundStyle(Theme.quiet).monospacedDigit()
             }
-            .font(.system(size: 13)).padding(.vertical, 3)
+            .words(13).padding(.vertical, 3)
             .accessibilityElement(children: .combine)
         }
     }
@@ -474,9 +474,9 @@ private struct DownloadList: View {
             )
             .resizable().frame(width: 28, height: 28).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text(download.name).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
+                Text(download.name).words(13).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
                 if download.isRunning { ProgressView(value: download.progress ?? 0).controlSize(.small).labelsHidden() }
-                Text(download.detail).font(.system(size: 12)).monospacedDigit()
+                Text(download.detail).words(12).monospacedDigit()
                     .foregroundStyle(isFailed(download) ? Theme.warning : Theme.quiet).lineLimit(1)
             }
             .accessibilityElement(children: .combine)
@@ -507,15 +507,15 @@ private struct HeldDownload: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 18)).foregroundStyle(Theme.warning)
+                Sign("exclamationmark.triangle.fill").font(.system(size: 18)).foregroundStyle(Theme.warning)
                     .frame(width: 28).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(download.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                    Text(download.name).words(13, .semibold).foregroundStyle(Theme.ink).lineLimit(1)
                         .truncationMode(.middle)
-                    Text(danger.warning).font(.system(size: 12)).foregroundStyle(Theme.quiet)
+                    Text(danger.warning).words(12).foregroundStyle(Theme.quiet)
                         .fixedSize(horizontal: false, vertical: true)
                     if let site = download.source?.siteName {
-                        Text("From \(site)").font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1)
+                        Text("From \(site)").words(12).foregroundStyle(Theme.quiet).lineLimit(1)
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -527,7 +527,7 @@ private struct HeldDownload: View {
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.warning.opacity(0.08)))
+        .background(Rounded(10).fill(Theme.warning.opacity(0.08)))
         .padding(.vertical, 5)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Selancar held back \(download.name)")

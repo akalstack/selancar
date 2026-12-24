@@ -56,7 +56,7 @@ struct ChartView: View {
             ForEach(chart.series.indices, id: \.self) { index in
                 HStack(spacing: 6) {
                     ChartSign(series: index, kind: chart.kind).frame(width: 14, height: 10)
-                    Text(chart.series[index].name).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1)
+                    Text(chart.series[index].name).words(12).foregroundStyle(Theme.quiet).lineLimit(1)
                 }
             }
         }
@@ -99,7 +99,7 @@ struct ChartView: View {
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(Theme.hairline)
                 AxisValueLabel {
                     if let number = value.as(Double.self) {
-                        Text(Self.short(number)).font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.quiet)
+                        Text(Self.short(number)).words(11).monospacedDigit().foregroundStyle(Theme.quiet)
                     }
                 }
             }
@@ -125,7 +125,7 @@ struct ChartView: View {
             BarMark(x: .value("Value", mark.value), y: .value(chart.about, "\(mark.row)"), height: .fixed(14)).cornerRadius(4)
                 .foregroundStyle(Theme.chart(0))
                 .annotation(position: mark.value < 0 ? .leading : .trailing, spacing: 6) {
-                    Text(chart.written(mark.value)).font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.quiet)
+                    Text(chart.written(mark.value)).words(11).monospacedDigit().foregroundStyle(Theme.quiet)
                 }
                 .accessibilityLabel(label(mark.row, "")).accessibilityValue(chart.written(mark.value))
         }
@@ -133,7 +133,7 @@ struct ChartView: View {
         .chartYAxis {
             AxisMarks(preset: .extended, position: .leading) { value in
                 AxisValueLabel {
-                    Text(chart.labels.indices.contains(value.index) ? chart.labels[value.index] : "").font(.system(size: 12))
+                    Text(chart.labels.indices.contains(value.index) ? chart.labels[value.index] : "").words(12)
                         .foregroundStyle(Theme.ink).lineLimit(1).frame(maxWidth: 150, alignment: .leading)
                 }
             }
@@ -160,14 +160,14 @@ struct ChartView: View {
     }
 
     private func xLabel(_ row: Int?) -> some View {
-        Text(row.map { chart.labels[$0] } ?? "").font(.system(size: 11)).foregroundStyle(Theme.quiet).lineLimit(1)
+        Text(row.map { chart.labels[$0] } ?? "").words(11).foregroundStyle(Theme.quiet).lineLimit(1)
     }
 
     /// The numbers at the place that was pointed at. They have their own corner, so nothing jumps after the pointer.
     @ViewBuilder private var said: some View {
         if let chosen, chart.labels.indices.contains(chosen) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(chart.labels[chosen]).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.ink)
+                Text(chart.labels[chosen]).words(11, .semibold).foregroundStyle(Theme.ink)
                 ForEach(chart.series.indices, id: \.self) { index in
                     if let value = chart.series[index].values[chosen] {
                         HStack(spacing: 6) {
@@ -177,12 +177,12 @@ struct ChartView: View {
                             }
                             Text(chart.written(value)).monospacedDigit().foregroundStyle(Theme.ink)
                         }
-                        .font(.system(size: 11))
+                        .words(11)
                     }
                 }
             }
             .padding(.horizontal, 9).padding(.vertical, 7)
-            .background(FloatingPanel(shape: RoundedRectangle(cornerRadius: 9, style: .continuous)))
+            .background(FloatingPanel(shape: Rounded(9)))
             .allowsHitTesting(false).accessibilityHidden(true)
         }
     }
@@ -217,12 +217,12 @@ struct ChartView: View {
             VStack(alignment: .leading, spacing: 7) {
                 ForEach(chart.labels.indices, id: \.self) { index in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        RoundedRectangle(cornerRadius: 3).fill(Theme.chart(index)).frame(width: 10, height: 10)
+                        Rounded(3).fill(Theme.chart(index)).frame(width: 10, height: 10)
                         Text(chart.labels[index]).foregroundStyle(Theme.ink).lineLimit(2)
                         Spacer(minLength: 6)
                         Text(partWords(index)).monospacedDigit().foregroundStyle(Theme.quiet).fixedSize()
                     }
-                    .font(.system(size: 12)).contentShape(Rectangle())
+                    .words(12).contentShape(Rectangle())
                     .onHover { isOver in chosen = isOver ? index : chosen == index ? nil : chosen }
                 }
             }
@@ -309,7 +309,7 @@ private struct ChartSign: View {
             }
             .stroke(Theme.chart(series), style: ChartView.line(series))
         case .points: ChartView.symbol(series).fill(Theme.chart(series)).frame(width: 9, height: 9)
-        case .bar, .parts: RoundedRectangle(cornerRadius: 3).fill(Theme.chart(series)).frame(width: 10, height: 10)
+        case .bar, .parts: Rounded(3).fill(Theme.chart(series)).frame(width: 10, height: 10)
         }
     }
 }

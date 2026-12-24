@@ -89,16 +89,16 @@ struct HoverLabelArea: View {
     @Environment(MotionSettings.self) private var motion
 
     var body: some View {
-        let label = labels.label, shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
+        let label = labels.label, shape = Rounded(7)
         NearPlace(anchor: labels.anchor, isBeside: labels.isBeside) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(label.text).foregroundStyle(Theme.ink).lineLimit(2)
                     if let keys = label.keys { Text(keys).foregroundStyle(Theme.quiet).fixedSize() }
                 }
-                .font(.system(size: 12, weight: .medium))
+                .words(12, .medium)
                 if let detail = label.detail {
-                    Text(detail).font(.system(size: 11)).foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.middle)
+                    Text(detail).words(11).foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.middle)
                 }
             }
             .padding(.horizontal, 9).padding(.vertical, 5.5)

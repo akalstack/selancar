@@ -40,12 +40,12 @@ struct LoadingGlyph: View {
 
     @ViewBuilder private var iconView: some View {
         if hasFailed {
-            Image(systemName: "exclamationmark.triangle.fill")
+            Sign("exclamationmark.triangle.fill")
                 .font(.system(size: 12)).foregroundStyle(Theme.warning)
         } else if let icon {
             SitePicture(icon: icon, size: 20)
         } else {
-            Image(systemName: fallback).font(.system(size: 13)).foregroundStyle(Theme.quiet)
+            Sign(fallback).font(.system(size: 13)).foregroundStyle(Theme.quiet)
         }
     }
 }

@@ -10,7 +10,7 @@ struct ChatSymbol: View {
     @Environment(MotionSettings.self) private var motion
 
     var body: some View {
-        Image(systemName: "bubble.left").font(.system(size: 13, weight: .medium))
+        Sign("bubble.left").font(.system(size: 13, weight: .medium))
             .foregroundStyle(Theme.ink.opacity(Theme.presence(0.75)))
             .scaleEffect(isWorking ? 0.7 : 1)
             .animation(motion.fade, value: isWorking)

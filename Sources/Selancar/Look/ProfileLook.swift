@@ -6,6 +6,8 @@ import SelancarCore
 final class ProfileLook {
     private(set) var look = Look.standard
     private(set) var palette: Palette
+    /// Its letters, symbols and corners.
+    private(set) var style = LookStyle.standard
     /// The own color had to move, so that it can be read.
     private(set) var made: PaletteMaker.Made
     /// The same colors, for what is drawn on other threads.
@@ -92,16 +94,18 @@ final class ProfileLook {
         let before = self.look
         self.look = look
         if look.newTab.picture?.file != before.newTab.picture?.file { readPicture() }
-        if look.colors != before.colors || look.amount != before.amount { showColors(fades: fades) }
+        if look.colors != before.colors || look.amount != before.amount || look.style != before.style { showColors(fades: fades) }
         if look.newTab != before.newTab { changed() }
     }
 
     private func showColors(fades: Bool) {
         made = look.made()
-        guard made.palette != palette else { return }
+        guard made.palette != palette || look.style != style else { return }
         live.set(made.palette)
+        live.set(look.style)
         if fades { eachWindow { $0.dissolve() } }
         palette = made.palette
+        style = look.style
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         eachWindow(Self.redraw)

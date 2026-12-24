@@ -210,10 +210,10 @@ struct TabStrip: View {
             }
             TabCard(isLifted: isLifted(unit.id)).opacity(hasCard ? 1 : 0)
             // On the glow of a profile it would be too dark for its text, so it has the plain ground below it.
-            RoundedRectangle(cornerRadius: corner, style: .continuous).fill(isSelected ? Theme.selected : .clear)
+            Rounded(corner).fill(isSelected ? Theme.selected : .clear)
                 .background {
                     if isSelected, shell.profileColor != nil {
-                        RoundedRectangle(cornerRadius: corner, style: .continuous).fill(Theme.panel)
+                        Rounded(corner).fill(Theme.panel)
                     }
                 }
         }
@@ -233,7 +233,7 @@ struct TabStrip: View {
         ForEach(store.tabs.groups) { group in
             if let frame = frames.groups[group.id], frame.intersects(visible) || held?.group == group.id {
                 let isHeld = held?.group == group.id && held?.isInList == true
-                RoundedRectangle(cornerRadius: corner + 2, style: .continuous)
+                Rounded(corner + 2)
                     .fill(isVertical ? Theme.group(group.color).opacity(0.1) : .clear)
                     .background {
                         if isHeld { TabCard(isLifted: true) }
@@ -704,7 +704,7 @@ private struct JoiningIcons: View {
     var body: some View {
         let _ = WorkCount.built("JoiningIcons")
         ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: corner, style: .continuous).fill(Theme.selected)
+            Rounded(corner).fill(Theme.selected)
                 .strokeBorder(Theme.accent.opacity(Theme.presence(0.45)), lineWidth: 1)
                 .frame(width: row.width, height: row.height)
                 .offset(x: row.minX, y: row.minY)
@@ -785,7 +785,7 @@ private struct TabGround: View {
 
     var body: some View {
         let isMarked = isChosen && DisplayNeeds.shared.increasesContrast
-        RoundedRectangle(cornerRadius: corner, style: .continuous)
+        Rounded(corner)
             .fill(isChosen ? Theme.highlight(of: profileColor) : Theme.field)
             .strokeBorder(isMarked ? Theme.accent : .clear, lineWidth: 1.5)
             .animation(isSoft ? .easeOut(duration: 0.12) : nil, value: isChosen)
@@ -800,7 +800,7 @@ private struct TabCard: View {
     @Environment(\.profileColor) private var profileColor
 
     var body: some View {
-        RoundedRectangle(cornerRadius: corner, style: .continuous)
+        Rounded(corner)
             .fill(Theme.highlight(of: profileColor))
             // Which tab is open must not depend on a slightly lighter color.
             .strokeBorder(
@@ -852,7 +852,7 @@ private struct SharedChatGroups: View {
         let _ = WorkCount.built("SharedChatGroups")
         ForEach(groups, id: \.first) { group in
             let area = group.compactMap { frames.tabs[$0] }.reduce(CGRect.null) { $0.union($1) }
-            RoundedRectangle(cornerRadius: corner + 2, style: .continuous)
+            Rounded(corner + 2)
                 .fill(Theme.field)
                 .frame(width: area.width, height: area.height + 4)
                 .offset(x: area.minX, y: area.minY - 2)
@@ -913,17 +913,17 @@ private struct TabCell: View {
                             .padding(1.5).background(Circle().fill(isActive ? Theme.surface : Theme.panel))
                             .offset(x: 3.5, y: 3.5).transition(.opacity)
                     } else if let use = page?.use {
-                        Image(systemName: use.symbol).font(.system(size: 7.5, weight: .bold)).foregroundStyle(Theme.warning)
+                        Sign(use.symbol).font(.system(size: 7.5, weight: .bold)).foregroundStyle(Theme.warning)
                             .padding(2).background(Circle().fill(isActive ? Theme.surface : Theme.panel))
                             .offset(x: 4.5, y: 4.5).transition(.opacity)
                     } else if isProtected {
-                        Image(systemName: "play.fill").font(.system(size: 6.5, weight: .bold)).foregroundStyle(Theme.quiet)
+                        Sign("play.fill").font(.system(size: 6.5, weight: .bold)).foregroundStyle(Theme.quiet)
                             .padding(2.5).background(Circle().fill(isActive ? Theme.surface : Theme.panel))
                             .offset(x: 4.5, y: 4.5).transition(.opacity)
                     }
                 }
                 Text(title)
-                    .font(.system(size: 13, weight: isActive ? .medium : .regular))
+                    .words(13, isActive ? .medium : .regular)
                     .foregroundStyle(
                         isActive ? Theme.ink : Theme.ink.opacity(Theme.presence(isFaded && !isHovering ? 0.66 : 0.78))
                     )
@@ -940,7 +940,7 @@ private struct TabCell: View {
             .clipped()
         }
         .background {
-            RoundedRectangle(cornerRadius: corner, style: .continuous)
+            Rounded(corner)
                 .fill(isHovering && !isActive && !isDragging ? Theme.hover(of: shell.profileColor) : .clear)
         }
         .overlay {
@@ -1063,7 +1063,8 @@ private struct TabCell: View {
         guard !isDragging else { return nil }
         let size = place().size, around = Self.start(size, isPart, isInSidebar)
         let room = size.width - around - 20 - (isPart ? 6 : 8) - (isInSidebar ? 8 : around)
-        let isCut = isPinned || size.width <= 72 || TabTitle.width(title, isActive: isActive) > room
+        let isCut =
+            isPinned || size.width <= 72 || TabTitle.width(title, isActive: isActive, in: shell.space.look.style.font) > room
         guard isCut || isFaded else { return nil }
         let site = showsPage ? page?.url?.siteName : nil
         return HoverLabels.Label(text: title, detail: isFaded ? sleeping : site == title ? nil : site)
@@ -1098,7 +1099,7 @@ private struct TabCell: View {
                 ChatSymbol(isWorking: chat.isRunning, moves: shell.moves(chat.id, at: .tab))
             }
         } else if let symbol = tab.url?.ownSymbol {
-            Image(systemName: symbol).font(.system(size: 13)).foregroundStyle(Theme.quiet)
+            Sign(symbol).font(.system(size: 13)).foregroundStyle(Theme.quiet)
                 .frame(width: 20, height: 20)
         } else if showsPage, let page {
             LoadingGlyph(
@@ -1114,7 +1115,7 @@ private struct TabCell: View {
             }
             .opacity(isFaded ? 0.55 : 1)
         } else {
-            Image(systemName: "magnifyingglass").font(.system(size: 13)).foregroundStyle(Theme.quiet)
+            Sign("magnifyingglass").font(.system(size: 13)).foregroundStyle(Theme.quiet)
                 .frame(width: 20, height: 20)
         }
     }
@@ -1183,8 +1184,8 @@ private struct NewTabButton: View {
         let _ = WorkCount.built("NewTabButton")
         Button(action: action) {
             HStack(spacing: 8) {
-                Image(systemName: "plus").font(.system(size: 12, weight: .medium)).frame(width: 20)
-                Text("New Tab").font(.system(size: 13)).lineLimit(1).fixedSize()
+                Sign("plus").font(.system(size: 12, weight: .medium)).frame(width: 20)
+                Text("New Tab").words(13).lineLimit(1).fixedSize()
             }
             // The hover may lie on the glow of a profile.
             .foregroundStyle(isHovering ? Theme.ink : Theme.quiet)
@@ -1193,7 +1194,7 @@ private struct NewTabButton: View {
             .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .clipped()
             .background(
-                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                Rounded(corner)
                     .fill(isTarget ? Theme.selected : isHovering ? Theme.hover(of: profileColor) : .clear)
             )
             .contentShape(Reaching(reach))
@@ -1345,8 +1346,8 @@ private final class LivePositions {
 
 /// How long a title is when nothing cuts it off.
 private enum TabTitle {
-    static func width(_ title: String, isActive: Bool) -> CGFloat {
-        (title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13, weight: isActive ? .medium : .regular)])
+    static func width(_ title: String, isActive: Bool, in face: ThemeFont) -> CGFloat {
+        (title as NSString).size(withAttributes: [.font: Typeface.font(13, isActive ? .medium : .regular, in: face)])
             .width
     }
 }

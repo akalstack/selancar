@@ -111,7 +111,8 @@ final class AddressHead: NSView {
 
     init(shell: ShellModel) {
         self.shell = shell
-        content = .of(AddressSite(shell: shell).accessibilityHidden(true), shell.motion, shell.space.look, isCalm: true)
+        content = .of(
+            AddressSite(shell: shell).accessibilityHidden(true).keepingPeopleSafe(), shell.motion, shell.space.look, isCalm: true)
         super.init(frame: .zero)
         wantsLayer = true
         addSubview(content)
@@ -245,7 +246,7 @@ struct AddressSite: View {
                 if shell.showsNotSecure { NotSecure(bar: area.size.width) }
                 if shell.showsPlaybackMark { PlaybackMark(bar: area.size.width) }
                 Text(isEmpty ? Self.placeholder : shell.addressTitle)
-                    .font(.system(size: 13, weight: .medium)).foregroundStyle(isEmpty ? Theme.quiet : Theme.ink).lineLimit(1)
+                    .words(13, .medium).foregroundStyle(isEmpty ? Theme.quiet : Theme.ink).lineLimit(1)
                     .opacity(isOpen && !isEmpty ? 0 : 1)
                 Spacer(minLength: 0)
             }
@@ -283,8 +284,8 @@ struct NotSecure: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: "lock.slash").font(.system(size: 11, weight: .semibold))
-            if Self.hasRoom(in: bar) { Text("Not secure").font(.system(size: 12, weight: .medium)).fixedSize() }
+            Sign("lock.slash").font(.system(size: 11, weight: .semibold))
+            if Self.hasRoom(in: bar) { Text("Not secure").words(12, .medium).fixedSize() }
         }
         .frame(width: Self.width(in: bar), alignment: .leading)
         .foregroundStyle(Theme.warning)

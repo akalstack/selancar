@@ -104,7 +104,7 @@ private struct Welcome: View {
             Theme.title("Welcome to Selancar", size: 33).foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
             Text("Set it up in under a minute, or skip and change it later.")
-                .font(.system(size: 14)).foregroundStyle(Theme.quiet)
+                .words(14).foregroundStyle(Theme.quiet)
             HStack(spacing: 8) {
                 QuietButton(title: "Skip setup") { model.finish() }
                 MainButton(title: "Get started") { model.next() }
@@ -170,9 +170,9 @@ private struct MainButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.onAccent)
+            Text(title).words(13, .semibold).foregroundStyle(Theme.onAccent)
                 .padding(.horizontal, 16).frame(height: 34)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.accent))
+                .background(Rounded(10).fill(Theme.accent))
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.96))
@@ -185,9 +185,9 @@ private struct QuietButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
+            Text(title).words(13, .medium).foregroundStyle(Theme.ink)
                 .padding(.horizontal, 14).frame(height: 34)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.field))
+                .background(Rounded(10).fill(Theme.field))
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.96))
@@ -204,7 +204,7 @@ struct StepText: View {
         VStack(alignment: .leading, spacing: 6) {
             Theme.title(title, size: 26).foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
-            Text(detail).font(.system(size: 13)).foregroundStyle(Theme.quiet).lineSpacing(2)
+            Text(detail).words(13).foregroundStyle(Theme.quiet).lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         // Other words take the place at once and fade in.
@@ -226,14 +226,14 @@ private struct Choice<Icon: View, More: View>: View {
     @ViewBuilder let more: () -> More
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+        let shape = Rounded(11)
         VStack(spacing: 0) {
             Button(action: action) {
                 HStack(spacing: 11) {
                     icon()
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
-                        if !detail.isEmpty { Text(detail).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1) }
+                        Text(title).words(13, .medium).foregroundStyle(Theme.ink)
+                        if !detail.isEmpty { Text(detail).words(12).foregroundStyle(Theme.quiet).lineLimit(1) }
                     }
                     Spacer(minLength: 0)
                     Circle().strokeBorder(isChosen ? Theme.accent : Theme.quiet.opacity(0.5), lineWidth: isChosen ? 5 : 1.5)
@@ -280,7 +280,7 @@ private struct PasswordStep: View {
                         Choice(title: place.title, detail: detail(place), isChosen: passwords.place == place) {
                             model.choose(place)
                         } icon: {
-                            Image(systemName: symbol(place)).font(.system(size: 15, weight: .medium)).foregroundStyle(
+                            Sign(symbol(place)).font(.system(size: 15, weight: .medium)).foregroundStyle(
                                 Theme.accent
                             )
                             .frame(width: 24)
@@ -300,7 +300,7 @@ private struct PasswordStep: View {
         VStack(alignment: .leading, spacing: 8) {
             if model.canBringPasswords {
                 Toggle("Import them from Chrome", isOn: Bindable(model).bringsPasswords)
-                    .toggleStyle(.checkbox).font(.system(size: 12.5)).foregroundStyle(Theme.ink)
+                    .toggleStyle(.checkbox).words(12.5).foregroundStyle(Theme.ink)
                 if model.bringsPasswords {
                     note(
                         "macOS asks for the password of your Mac, because a key called “Chrome Safe Storage” locks them. "
@@ -321,7 +321,7 @@ private struct PasswordStep: View {
     private var isEmpty: Bool { !model.canBringPasswords && model.passwords.importing == .idle }
 
     private func note(_ text: String, isProblem: Bool = false) -> some View {
-        Text(text).font(.system(size: 12)).foregroundStyle(isProblem ? Theme.warning : Theme.quiet).lineSpacing(2)
+        Text(text).words(12).foregroundStyle(isProblem ? Theme.warning : Theme.quiet).lineSpacing(2)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -351,7 +351,7 @@ private struct BringStep: View {
             if model.hasImported, model.importer.leftover != nil {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("The file from your browser also holds your passwords, and anyone who opens it can read them.")
-                        .font(.system(size: 13)).foregroundStyle(Theme.ink).lineSpacing(2)
+                        .words(13).foregroundStyle(Theme.ink).lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                     QuietButton(title: "Move File to Trash") { model.importer.throwAway() }
                 }
@@ -369,7 +369,7 @@ private struct BringStep: View {
                             }
                         }
                         if case .problem(let text) = model.importer.state {
-                            Text(text).font(.system(size: 12)).foregroundStyle(Theme.warning)
+                            Text(text).words(12).foregroundStyle(Theme.warning)
                                 .fixedSize(horizontal: false, vertical: true).padding(.top, 6)
                         }
                     }
@@ -393,20 +393,20 @@ private struct BringStep: View {
     @ViewBuilder private func more(_ browser: InstalledBrowser) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             if model.needsFile {
-                Text(browser.guide).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineSpacing(2)
+                Text(browser.guide).words(12).foregroundStyle(Theme.quiet).lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
                 if browser.source == .safari {
                     Text("For open tabs too, allow Selancar under Full Disk Access and open it again.")
-                        .font(.system(size: 12)).foregroundStyle(Theme.quiet).lineSpacing(2)
+                        .words(12).foregroundStyle(Theme.quiet).lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                     Button("Open System Settings") { model.openPrivacySettings() }
                         .buttonStyle(PressStyle(scale: 0.96))
-                        .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.accent)
+                        .words(12, .medium).foregroundStyle(Theme.accent)
                 }
             } else {
                 if model.profiles.count > 1 {
                     HStack(spacing: 8) {
-                        Text("Profile").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+                        Text("Profile").words(12).foregroundStyle(Theme.quiet)
                         Picker("Profile", selection: Bindable(model).profile) {
                             ForEach(model.profiles) { Text($0.name).tag(OtherBrowser.Profile?.some($0)) }
                         }
@@ -419,18 +419,18 @@ private struct BringStep: View {
                         Button {
                             if isOn { model.brings.remove(item) } else { model.brings.insert(item) }
                         } label: {
-                            Text(item.title).font(.system(size: 12, weight: .medium))
+                            Text(item.title).words(12, .medium)
                                 .foregroundStyle(isOn ? Theme.accent : Theme.quiet)
                                 .padding(.horizontal, 9).frame(height: 26)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    Rounded(8)
                                         .fill(isOn ? Theme.accent.opacity(0.13) : Theme.field))
                         }
                         .buttonStyle(PressStyle(scale: 0.96))
                         .accessibilityAddTraits(isOn ? .isSelected : [])
                     }
                 }
-                Text("Passwords cannot be brought along yet.").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+                Text("Passwords cannot be brought along yet.").words(12).foregroundStyle(Theme.quiet)
             }
         }
         .padding(.horizontal, 13).padding(.bottom, 13)
@@ -502,12 +502,12 @@ private struct LookStep: View {
                 ) {
                     model.choose(.vertical)
                 } icon: {
-                    Image(systemName: "sidebar.left").font(.system(size: 16)).foregroundStyle(Theme.quiet).frame(width: 24)
+                    Sign("sidebar.left").font(.system(size: 16)).foregroundStyle(Theme.quiet).frame(width: 24)
                 }
                 Choice(title: "Tabs on top", detail: "More width for the page", isChosen: look.tabs == .horizontal) {
                     model.choose(.horizontal)
                 } icon: {
-                    Image(systemName: "menubar.rectangle").font(.system(size: 16)).foregroundStyle(Theme.quiet).frame(width: 24)
+                    Sign("menubar.rectangle").font(.system(size: 16)).foregroundStyle(Theme.quiet).frame(width: 24)
                 }
             }
             AppearanceRow(look: look).padding(.top, 6)
@@ -522,8 +522,8 @@ private struct ThemeDots: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Text("Theme").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
-            Text(look.look.name).font(.system(size: 13)).foregroundStyle(Theme.quiet).padding(.leading, 8)
+            Text("Theme").words(13, .medium).foregroundStyle(Theme.ink)
+            Text(look.look.name).words(13).foregroundStyle(Theme.quiet).padding(.leading, 8)
             Spacer(minLength: 8)
             ForEach(ReadyTheme.allCases) { theme in
                 let isChosen = look.look.colors == .ready(theme)
@@ -539,7 +539,7 @@ private struct ThemeDots: View {
             }
         }
         .padding(.leading, 13).padding(.trailing, 8).frame(height: 46)
-        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Theme.surface).strokeBorder(Theme.hairline))
+        .background(Rounded(11).fill(Theme.surface).strokeBorder(Theme.hairline))
         .accessibilityElement(children: .contain).accessibilityLabel("Theme")
     }
 }
@@ -549,13 +549,13 @@ private struct AppearanceRow: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Text("Appearance").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
+            Text("Appearance").words(13, .medium).foregroundStyle(Theme.ink)
             Spacer(minLength: 8)
             AppearancePicker(look: look)
         }
         .padding(.leading, 13).padding(.trailing, 10).frame(height: 46)
         .background(
-            RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Theme.surface).strokeBorder(Theme.hairline)
+            Rounded(11).fill(Theme.surface).strokeBorder(Theme.hairline)
         )
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Appearance")

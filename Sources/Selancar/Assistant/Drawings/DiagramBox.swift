@@ -191,7 +191,7 @@ struct DrawingLine: View {
 
     var body: some View {
         Label(words, systemImage: symbol)
-            .font(.system(size: 13)).foregroundStyle(Theme.quiet)
+            .words(13).foregroundStyle(Theme.quiet)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }
@@ -208,7 +208,7 @@ private struct DiagramButton: View {
             symbol: "arrow.up.left.and.arrow.down.right", label: "Open the diagram large", size: 26, iconSize: 11, reach: 0,
             action: open
         )
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.surface.opacity(0.85)))
+        .background(Rounded(8).fill(Theme.surface.opacity(0.85)))
         .focused($isFocused)
         .animation(motion.fade) { $0.opacity(nearness.isNear || isFocused ? 1 : 0) }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

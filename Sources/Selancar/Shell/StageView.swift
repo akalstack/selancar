@@ -107,7 +107,7 @@ final class StageView: NSView, ShellStage {
         bar = host(CommandBarView(shell: shell))
         veil = VeilView(frame: .zero)
         picker = host(PickerView(shell: shell))
-        sitePanel = host(SitePanelView(shell: shell))
+        sitePanel = host(SitePanelView(shell: shell).keepingPeopleSafe())
         labelArea = host(HoverLabelArea(labels: shell.labels))
         super.init(frame: .zero)
         labelArea.clickArea = { .zero }
@@ -808,6 +808,7 @@ private struct Themed: ViewModifier {
     func body(content: Content) -> some View {
         let palette = look?.palette ?? .selancar
         content.tint(Theme.accent.color(palette)).environment(\.palette, palette).environment(\.look, look)
+            .environment(\.style, look?.style ?? .standard)
     }
 }
 

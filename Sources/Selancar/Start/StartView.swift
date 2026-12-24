@@ -38,7 +38,7 @@ struct StartView: View {
                         Text(
                             "Private window. History, cookies and searches are forgotten when it closes. Downloads and bookmarks stay."
                         )
-                        .font(.system(size: 13)).foregroundStyle(Theme.quiet).multilineTextAlignment(.center)
+                        .words(13).foregroundStyle(Theme.quiet).multilineTextAlignment(.center)
                         .frame(width: min(input.width, 440))
                     }
                     if shell.hasStartSites, card.size.height > 480 { StartSites(shell: shell, isOnPicture: isOnPicture) }
@@ -137,13 +137,13 @@ private struct Chip: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 Circle().fill(Theme.accent).frame(width: 7, height: 7)
-                Text(title).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
+                Text(title).words(13).foregroundStyle(Theme.ink).lineLimit(1)
                 if isSample { DemoTag() }
             }
             .padding(.leading, 13).padding(.trailing, isSample ? 8 : 13).frame(height: 34)
-            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Theme.surface.opacity(0.6)))
-            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(isHovering ? Theme.hover : Theme.field))
-            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Theme.hairline))
+            .background(Rounded(11).fill(Theme.surface.opacity(0.6)))
+            .background(Rounded(11).fill(isHovering ? Theme.hover : Theme.field))
+            .overlay(Rounded(11).strokeBorder(Theme.hairline))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.97))
@@ -237,13 +237,13 @@ private struct StartSite<Icon: View>: View {
     @ViewBuilder let icon: Icon
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        let shape = Rounded(12)
         Button(action: open) {
             VStack(spacing: 7) {
                 icon.frame(width: 44, height: 44)
                     .background(shape.fill(Theme.field)).background { if isOnPicture { shape.fill(Theme.surface.opacity(0.75)) } }
                     .overlay(alignment: .topTrailing) { if let unread { UnreadBadge(unread: unread).offset(x: 4, y: -4) } }
-                Text(name).font(.system(size: 11)).foregroundStyle(isOnPicture ? Theme.ink : Theme.quiet).lineLimit(1)
+                Text(name).words(11).foregroundStyle(isOnPicture ? Theme.ink : Theme.quiet).lineLimit(1)
             }
             .frame(width: 66)
             .contentShape(Rectangle())

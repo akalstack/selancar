@@ -113,7 +113,7 @@ private struct CustomizeView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Customize").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+                Text("Customize").words(15, .semibold).foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 IconButton(symbol: "xmark", label: "Close", iconSize: 12) { shell.endCustomizing() }
@@ -126,6 +126,7 @@ private struct CustomizeView: View {
                         OwnColorRow(look: look)
                     }
                     CustomizePart("Light or dark") { AppearancePicker(look: shell.look) }
+                    CustomizePart("Letters, icons and corners") { StyleChoice(look: look) }
                     CustomizePart("Background") { BackgroundChoice(look: look, customizer: shell.customizer) }
                     CustomizePart("Show") { PartSwitches(shell: shell, look: look) }
                     if look.look.newTab.showsSites { CustomizePart("Sites") { SiteChoice(shell: shell, look: look) } }
@@ -152,7 +153,7 @@ private struct CustomizePart<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.quiet).accessibilityAddTraits(.isHeader)
+            Text(title).words(12, .semibold).foregroundStyle(Theme.quiet).accessibilityAddTraits(.isHeader)
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -186,10 +187,10 @@ struct ChoiceRow<Value: Hashable>: View {
                 Button {
                     withAnimation(motion.fade) { choose(value) }
                 } label: {
-                    Text(title(value)).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                    Text(title(value)).words(12, .medium).lineLimit(1)
                         .foregroundStyle(isChosen ? Theme.onAccent : Theme.quiet)
                         .padding(.horizontal, 10).frame(height: 24)
-                        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(isChosen ? Theme.accent : .clear))
+                        .background(Rounded(6).fill(isChosen ? Theme.accent : .clear))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(PressStyle(scale: 0.96))
@@ -197,7 +198,7 @@ struct ChoiceRow<Value: Hashable>: View {
             }
         }
         .padding(2)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.field))
+        .background(Rounded(8).fill(Theme.field))
         .accessibilityElement(children: .contain).accessibilityLabel(name)
     }
 }
@@ -225,7 +226,7 @@ private struct BackgroundChoice: View {
                     if let picture = look.picture {
                         Image(decorative: picture, scale: 1).resizable().scaledToFill()
                     } else {
-                        Image(systemName: "photo").foregroundStyle(Theme.quiet)
+                        Sign("photo").foregroundStyle(Theme.quiet)
                     }
                 }
             }
@@ -234,7 +235,7 @@ private struct BackgroundChoice: View {
             PicturePlacer(look: look, image: image, placed: placed)
             if !look.pictureColors.isEmpty {
                 HStack(spacing: 8) {
-                    Text("Theme from it").font(.system(size: 13)).foregroundStyle(Theme.ink)
+                    Text("Theme from it").words(13).foregroundStyle(Theme.ink)
                     Spacer(minLength: 4)
                     ForEach(Array(look.pictureColors.enumerated()), id: \.offset) { index, color in
                         let isChosen = look.look.colors == .own(Shade(color.hex))
@@ -256,14 +257,14 @@ private struct BackgroundChoice: View {
             choosePicture()
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: "photo.badge.plus").font(.system(size: 13)).foregroundStyle(Theme.accent)
+                Sign("photo.badge.plus").font(.system(size: 13)).foregroundStyle(Theme.accent)
                 Text(customizer.isReading ? "Reading the picture…" : tab.picture == nil ? "Your picture…" : "Another picture…")
-                    .font(.system(size: 13)).foregroundStyle(Theme.ink)
+                    .words(13).foregroundStyle(Theme.ink)
                 Spacer(minLength: 4)
-                Text("or drop one").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+                Text("or drop one").words(12).foregroundStyle(Theme.quiet)
             }
             .padding(.horizontal, 12).frame(height: 38)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(isAimedAt ? Theme.selected : Theme.field))
+            .background(Rounded(9).fill(isAimedAt ? Theme.selected : Theme.field))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).disabled(customizer.isReading)
@@ -275,10 +276,10 @@ private struct BackgroundChoice: View {
             isAimedAt = $0
         }
         if let problem = customizer.problem {
-            Text(problem).font(.system(size: 12)).foregroundStyle(Theme.warning).fixedSize(horizontal: false, vertical: true)
+            Text(problem).words(12).foregroundStyle(Theme.warning).fixedSize(horizontal: false, vertical: true)
         }
         if let image = look.picture, tab.background == .picture, max(image.width, image.height) < OwnPictures.small {
-            Text("This picture is small, so it looks soft in a large window.").font(.system(size: 12))
+            Text("This picture is small, so it looks soft in a large window.").words(12)
                 .foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -362,8 +363,8 @@ private struct PicturePlacer: View {
                     .onEnded { _ in last = .zero })
         }
         .aspectRatio(1.55, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.hairline) }
+        .clipShape(Rounded(10))
+        .overlay { Rounded(10).strokeBorder(Theme.hairline) }
         .accessibilityElement().accessibilityLabel("Place of the picture")
         .accessibilityHint("The arrow keys move it")
         .focusable()
@@ -377,7 +378,7 @@ private struct PicturePlacer: View {
             }
         }
         HStack(spacing: 10) {
-            Text("Size").font(.system(size: 12)).foregroundStyle(Theme.quiet).accessibilityHidden(true)
+            Text("Size").words(12).foregroundStyle(Theme.quiet).accessibilityHidden(true)
             Slider(
                 value: Binding(
                     get: { placed.scale },
@@ -408,7 +409,7 @@ private struct PartSwitches: View {
 
     private func row(_ title: String, _ isOn: Bool, set: @escaping (Bool) -> Void) -> some View {
         HStack {
-            Text(title).font(.system(size: 13)).foregroundStyle(Theme.ink).accessibilityHidden(true)
+            Text(title).words(13).foregroundStyle(Theme.ink).accessibilityHidden(true)
             Spacer(minLength: 8)
             SwitchButton(title: title, isOn: isOn, set: set)
         }
@@ -439,19 +440,19 @@ private struct SiteChoice: View {
             if tab.chosen.count < NewTabLook.mostSites {
                 HStack(spacing: 8) {
                     PromptField("Address", text: $address, prompt: "Add an address").textFieldStyle(.plain).labelsHidden()
-                        .font(.system(size: 13)).foregroundStyle(Theme.ink).autocorrectionDisabled()
+                        .words(13).foregroundStyle(Theme.ink).autocorrectionDisabled()
                         .accessibilityLabel("Add an address").onSubmit(add)
                     Button("Add", action: add).buttonStyle(WordButtonStyle()).disabled(address.isEmpty)
                 }
                 .padding(.leading, 10).padding(.trailing, 4).frame(height: 34)
-                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.field))
+                .background(Rounded(9).fill(Theme.field))
                 if isRefused { hint("This is no address of a website, or it is there already.") }
             }
         }
     }
 
     private func hint(_ words: String) -> some View {
-        Text(words).font(.system(size: 12)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+        Text(words).words(12).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
     }
 
     private func add() {
@@ -476,9 +477,9 @@ private struct ChosenSite: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "line.3.horizontal").font(.system(size: 11)).foregroundStyle(Theme.quiet).accessibilityHidden(true)
+            Sign("line.3.horizontal").font(.system(size: 11)).foregroundStyle(Theme.quiet).accessibilityHidden(true)
             StartSiteIcon(shell: shell, url: site.url, name: site.name, size: 16).frame(width: 18)
-            TextField("Name", text: $name).textFieldStyle(.plain).labelsHidden().font(.system(size: 13)).foregroundStyle(
+            TextField("Name", text: $name).textFieldStyle(.plain).labelsHidden().words(13).foregroundStyle(
                 Theme.ink
             )
             .accessibilityLabel("Name of \(site.name)")
@@ -488,7 +489,7 @@ private struct ChosenSite: View {
             }
         }
         .padding(.leading, 6).frame(height: 32)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.surface))
+        .background(Rounded(8).fill(Theme.surface))
         .contentShape(Rectangle())
         .draggable(site.id.uuidString)
         .dropDestination(for: String.self) { ids, _ in

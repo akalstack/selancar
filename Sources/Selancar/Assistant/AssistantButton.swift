@@ -10,8 +10,7 @@ struct AssistantButton: View {
     var body: some View {
         AIItem(.chat, "button", shell.ai) {
             let isOpen = shell.hasPanel, sign = isOpen ? .rest : shell.sign
-            let shape = RoundedRectangle(
-                cornerRadius: shell.look.tabs == .horizontal ? ShellLayout.button / 2 : Theme.buttonRadius, style: .continuous)
+            let shape = Rounded(shell.look.tabs == .horizontal ? ShellLayout.button / 2 : Theme.buttonRadius)
             Button {
                 shell.pressAssistantButton()
             } label: {
@@ -50,19 +49,19 @@ struct AssistantButton: View {
 
     private func symbols(isOpen: Bool, hasNews: Bool) -> some View {
         ZStack {
-            Image(systemName: "bubble.left")
+            Sign("bubble.left")
                 .overlay(alignment: .topTrailing) {
                     Circle().fill(Theme.accent).frame(width: 6, height: 6).offset(x: 3, y: -2).opacity(hasNews ? 1 : 0)
                 }
                 .scaleEffect(isOpen ? 0.4 : 1)
                 .rotationEffect(.degrees(isOpen ? 60 : 0))
                 .opacity(isOpen ? 0 : 1)
-            Image(systemName: "xmark")
+            Sign("xmark")
                 .scaleEffect(isOpen ? 1 : 0.4)
                 .rotationEffect(.degrees(isOpen ? 0 : -60))
                 .opacity(isOpen ? 1 : 0)
         }
-        .font(.system(size: 13, weight: .medium))
+        .words(13, .medium)
         .foregroundStyle(Theme.ink.opacity(Theme.presence(0.8)))
         .frame(width: ShellLayout.button, height: ShellLayout.button)
     }
@@ -70,7 +69,7 @@ struct AssistantButton: View {
     private func working(_ count: Int) -> some View {
         HStack(spacing: 3) {
             ChatSymbol(isWorking: true, moves: shell.buttonMoves)
-            Text("\(count)").font(.system(size: 13, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.ink)
+            Text("\(count)").words(13, .semibold).monospacedDigit().foregroundStyle(Theme.ink)
         }
         .frame(maxWidth: .infinity)
     }
@@ -78,7 +77,7 @@ struct AssistantButton: View {
     private var needsAnswer: some View {
         HStack(spacing: 6) {
             Circle().fill(Theme.accent).frame(width: 7, height: 7)
-            Text("Needs you").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink).fixedSize()
+            Text("Needs you").words(13, .medium).foregroundStyle(Theme.ink).fixedSize()
         }
         .frame(maxWidth: .infinity)
     }

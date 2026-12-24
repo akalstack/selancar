@@ -956,6 +956,7 @@ final class ShellModel {
         case .routineFromChat: hasRoutines && canMakeRoutineOfChat
         case .showSkills, .newSkill: skills != nil
         case .customize: !space.look.isFixed
+        case .standardLook: !space.look.isFixed && !space.look.isOriginal
         case .skillFromChat: canMakeSkillOfChat
         case .showGallery: false
         case .explainSelection, .rewriteSelection: canUseSelection
@@ -1053,6 +1054,7 @@ final class ShellModel {
         case .toggleSidebar: toggleSidebar(from: origin)
         case .settings: openSettings()
         case .customize: customize(from: origin)
+        case .standardLook: space.look.goBackToOriginal()
         case .setup: openSetup()
         case .toggleAssistant: toggleAssistant(from: origin)
         case .showTasks: toggleList(from: origin)

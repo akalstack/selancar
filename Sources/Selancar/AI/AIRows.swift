@@ -68,7 +68,7 @@ struct AIRows: View {
             PickerRow(shell: shell, index: index, height: Self.row) {
                 if row.isFavorite, let source = row.source { ProviderIcon(provider: source.provider, size: 14).frame(width: 16) }
                 Text(model.flatMap { model in row.source.map { $0.title(of: model) } } ?? row.source?.name ?? "")
-                    .font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
+                    .words(13).foregroundStyle(Theme.ink).lineLimit(1)
                     .padding(.leading, row.isFavorite ? 0 : 26)
                 if row.isFavorite, let name = row.source?.name { note(name) }
                 if let refusal = shell.refusal(model) {
@@ -94,7 +94,7 @@ struct AIRows: View {
                 Button {
                     withAnimation(motion.fade) { shell.toggleFavorite(row) }
                 } label: {
-                    Image(systemName: isFavorite ? "star.fill" : "star").font(.system(size: 11, weight: .medium))
+                    Sign(isFavorite ? "star.fill" : "star").font(.system(size: 11, weight: .medium))
                         .foregroundStyle(isFavorite ? Theme.accent : Theme.quiet)
                         .frame(width: 28, height: Self.row).contentShape(Rectangle())
                 }
@@ -106,7 +106,7 @@ struct AIRows: View {
             }
         case .sameAsChats(let name):
             PickerRow(shell: shell, index: index, height: Self.row) {
-                Text("Same as chats").font(.system(size: 13)).foregroundStyle(Theme.ink)
+                Text("Same as chats").words(13).foregroundStyle(Theme.ink)
                 note(name)
             } trailing: {
                 if shell.isChosen(row) { PickerCheck() }
@@ -114,32 +114,32 @@ struct AIRows: View {
             .accessibilityAddTraits(shell.isChosen(row) ? .isSelected : [])
         case .more:
             PickerRow(shell: shell, index: index, height: Self.row) {
-                Text("More models").font(.system(size: 13)).foregroundStyle(Theme.quiet).padding(.leading, 26)
+                Text("More models").words(13).foregroundStyle(Theme.quiet).padding(.leading, 26)
             } trailing: {
-                Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.quiet)
+                Sign("chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.quiet)
             }
             .accessibilityLabel("More models of \(row.source?.name ?? "")")
         case .problem(let text):
             PickerRow(shell: shell, index: index, height: Self.row) {
-                Text(text).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.tail)
+                Text(text).words(12).foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.tail)
                     .padding(.leading, 26)
             } trailing: {
             }
             .help(text)
         case .looking:
-            Text("Looking…").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+            Text("Looking…").words(12).foregroundStyle(Theme.quiet)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 36).frame(height: Self.row)
         case .addModel:
             PickerRow(shell: shell, index: index, height: Self.row) {
-                Image(systemName: "plus").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.quiet).frame(width: 16)
-                Text("Add a model…").font(.system(size: 13)).foregroundStyle(Theme.ink)
+                Sign("plus").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.quiet).frame(width: 16)
+                Text("Add a model…").words(13).foregroundStyle(Theme.ink)
             } trailing: {
             }
         }
     }
 
     private func note(_ text: String) -> some View {
-        Text(text).font(.system(size: 11)).foregroundStyle(Theme.quiet).fixedSize()
+        Text(text).words(11).foregroundStyle(Theme.quiet).fixedSize()
     }
 
     /// Only for a model that has them.
@@ -148,7 +148,7 @@ struct AIRows: View {
         if let model = shell.pickedModel {
             if !model.efforts.isEmpty {
                 HStack(spacing: 10) {
-                    Text("Effort").font(.system(size: 12)).foregroundStyle(Theme.quiet).fixedSize()
+                    Text("Effort").words(12).foregroundStyle(Theme.quiet).fixedSize()
                     Spacer(minLength: 0)
                     SmallChoice(
                         values: model.efforts.map(Optional.some), chosen: shell.pickedAI?.effort ?? model.defaultEffort,
@@ -164,7 +164,7 @@ struct AIRows: View {
             }
             if model.fast {
                 HStack {
-                    Text("Fast mode").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+                    Text("Fast mode").words(12).foregroundStyle(Theme.quiet)
                     Spacer(minLength: 0)
                     SmallChoice(values: [false, true], chosen: shell.pickedAI?.fast ?? false, title: { $0 ? "On" : "Off" }) {
                         isFast in
@@ -181,8 +181,8 @@ struct AIRows: View {
 private struct FavoritesHeading: View {
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "star.fill").font(.system(size: 11)).foregroundStyle(Theme.quiet).frame(width: 16)
-            Text("Favorites").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink)
+            Sign("star.fill").font(.system(size: 11)).foregroundStyle(Theme.quiet).frame(width: 16)
+            Text("Favorites").words(12, .semibold).foregroundStyle(Theme.ink)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 10).padding(.top, 8)
@@ -197,10 +197,10 @@ private struct SourceHeading: View {
     var body: some View {
         HStack(spacing: 10) {
             ProviderIcon(provider: source.provider, size: 14).frame(width: 16)
-            Text(source.name).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+            Text(source.name).words(12, .semibold).foregroundStyle(Theme.ink).lineLimit(1)
             Spacer(minLength: 8)
             if source.isReady, let usage = AIList.usage(of: source) {
-                Text(usage).font(.system(size: 11)).foregroundStyle(source.isUsedUp ? Theme.warning : Theme.quiet)
+                Text(usage).words(11).foregroundStyle(source.isUsedUp ? Theme.warning : Theme.quiet)
                     .monospacedDigit().lineLimit(1)
             }
         }
@@ -223,12 +223,12 @@ struct SmallChoice<Value: Hashable>: View {
                 Button {
                     choose(value)
                 } label: {
-                    Text(title(value)).font(.system(size: 12, weight: value == chosen ? .medium : .regular))
+                    Text(title(value)).words(12, value == chosen ? .medium : .regular)
                         .foregroundStyle(value == chosen ? Theme.ink : Theme.quiet)
                         .lineLimit(1).fixedSize()
                         .padding(.horizontal, 6).frame(height: 24)
                         .background(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(value == chosen ? Theme.field : .clear)
+                            Rounded(6).fill(value == chosen ? Theme.field : .clear)
                         )
                         .contentShape(Rectangle())
                 }
@@ -260,11 +260,11 @@ struct PermissionRows: View {
                 ForEach(Array(Permission.allCases.enumerated()), id: \.element) { index, permission in
                     let isChosen = shell.permission == permission
                     PickerRow(shell: shell, index: index, height: Self.row) {
-                        Image(systemName: permission.symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.quiet)
+                        Sign(permission.symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.quiet)
                             .frame(width: 20)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(permission.title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
-                            Text(permission.summary).font(.system(size: 11)).foregroundStyle(Theme.quiet)
+                            Text(permission.title).words(13, .medium).foregroundStyle(Theme.ink)
+                            Text(permission.summary).words(11).foregroundStyle(Theme.quiet)
                                 .lineLimit(2).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
                         }
                     } trailing: {
@@ -288,16 +288,16 @@ private struct FullAccessForm: View {
         if let draft = shell.picker.fullAccess {
             VStack(alignment: .leading, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Full access for this task").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink)
+                    Text("Full access for this task").words(13, .semibold).foregroundStyle(Theme.ink)
                     Text(
                         "AI may send, delete, upload and download there without asking. It still asks before it pays, signs in or deletes an account. It ends with the task, or after an hour."
                     )
-                    .font(.system(size: 11)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+                    .words(11).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
                 }
                 FadingScroll {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(draft.sites, id: \.self) { site in
-                            Toggle(site, isOn: isChosen(site)).toggleStyle(.checkbox).font(.system(size: 13)).tint(Theme.accent)
+                            Toggle(site, isOn: isChosen(site)).toggleStyle(.checkbox).words(13).tint(Theme.accent)
                                 .frame(height: 30)
                         }
                     }
@@ -307,9 +307,9 @@ private struct FullAccessForm: View {
                 HStack(spacing: 8) {
                     PromptField("Add a site", text: typed, prompt: "Add a site, such as example.com")
                         .accessibilityLabel("Add a site")
-                        .textFieldStyle(.plain).font(.system(size: 13)).focused($isTyping).onSubmit(submit)
+                        .textFieldStyle(.plain).words(13).focused($isTyping).onSubmit(submit)
                         .padding(.horizontal, 10).frame(height: 30)
-                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.field))
+                        .background(Rounded(8).fill(Theme.field))
                     Button("Allow") { shell.confirmFullAccess() }
                         .buttonStyle(GoButton()).disabled(draft.chosen.isEmpty)
                 }
@@ -351,10 +351,10 @@ struct GoButton: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 13, weight: .medium))
+            .words(13, .medium)
             .foregroundStyle(isEnabled ? Theme.onAccent : Theme.quiet)
             .padding(.horizontal, 12).frame(height: 30)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(isEnabled ? Theme.accent : Theme.field))
+            .background(Rounded(8).fill(isEnabled ? Theme.accent : Theme.field))
             .opacity(configuration.isPressed ? 0.8 : 1)
             .contentShape(Rectangle())
     }

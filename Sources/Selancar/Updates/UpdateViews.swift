@@ -14,10 +14,10 @@ struct UpdateButton: View {
             Divider()
             Text("Your tabs come back. Or just quit later, it updates then.")
         } label: {
-            Image(systemName: "arrow.down.app").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accent)
+            Sign("arrow.down.app").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accent)
                 .frame(width: ShellLayout.button, height: ShellLayout.button)
                 .background(
-                    RoundedRectangle(cornerRadius: Theme.buttonRadius, style: .continuous).fill(isHovering ? Theme.hover : .clear)
+                    Rounded(Theme.buttonRadius).fill(isHovering ? Theme.hover : .clear)
                 )
                 .padding(ShellLayout.buttonReach)
                 .contentShape(Rectangle())
@@ -44,7 +44,7 @@ struct UpdateSettings: View {
                 }
             } label: {
                 Text("Selancar \(UpdateCenter.currentVersion)")
-                Text(detail).font(.system(size: 12)).foregroundStyle(Theme.quiet)
+                Text(detail).words(12).foregroundStyle(Theme.quiet)
             }
             if updates.isAvailable {
                 SwitchRow(

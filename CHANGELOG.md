@@ -4,6 +4,8 @@
 
 - **Themes:** eight ready ones, each with a light and a dark side, or a whole theme made from any color, with a slider for how much of it is seen. A color that would be hard to read is moved to the nearest one that works. Each profile has its own, and a change is a short fade of the window
 - **Customize the new tab** with the button in its corner: a theme, the quiet glow, a plain or a drawn background, or your own picture, which you can move and enlarge. Logo, sites and suggestions can be hidden, and the sites can be the pinned ones, your own or the ones you visit most. Undo and Back to the Original are always there
+- **Letters, icons and corners** belong to a theme too: seven fonts to begin with or any on this Mac, five sets of icons, and corners from square to very round. Text is never higher or wider than before. Questions, warnings, passwords and the name of the site always keep the normal ones
+- **View > Standard Look** brings the normal look back
 - Your own picture stays on this Mac as a copy without the place it was taken. Selancar lightens or darkens it just enough for the text on it, and offers a theme in its colors
 - **A private window** always has the same dark look
 - **The Gallery is one page in a tab** for everything you can add and everything you added: Discover, Skills, Connectors and Added, with search over all of it. Each thing has one button and a page of its own, with an example to try, what AI may do by itself and what it asks first. It takes the place of the windows for skills and for the Gallery, and of the connectors in Settings

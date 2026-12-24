@@ -21,7 +21,7 @@ struct GalleryView: View {
                 GalleryPages(shell: shell, model: model, shelf: shelf, skills: skills)
             } else {
                 VStack(spacing: 12) {
-                    Text("The Gallery needs AI chat. You can turn it on in Settings, under AI.").font(.system(size: 13))
+                    Text("The Gallery needs AI chat. You can turn it on in Settings, under AI.").words(13)
                         .foregroundStyle(Theme.quiet).multilineTextAlignment(.center)
                     Button("Open Settings") { shell.openSettings(.ai) }
                 }
@@ -136,7 +136,7 @@ private struct GalleryPages: View {
         let entries = shelf.search(query)
         if entries.isEmpty {
             VStack(spacing: 12) {
-                Text("Nothing found for “\(query)”").font(.system(size: 13)).foregroundStyle(Theme.quiet).lineLimit(2)
+                Text("Nothing found for “\(query)”").words(13).foregroundStyle(Theme.quiet).lineLimit(2)
                 if shell.isAvailable(.newSkill) { Button("Create a Skill for It…") { shell.makeSkill(query) } }
             }
             .padding(.top, 60).frame(maxWidth: .infinity)
@@ -167,7 +167,7 @@ private struct GalleryPages: View {
 
     private var gone: some View {
         VStack(spacing: 12) {
-            Text("This is not here any more").font(.system(size: 13)).foregroundStyle(Theme.quiet)
+            Text("This is not here any more").words(13).foregroundStyle(Theme.quiet)
             Button("Show Everything") { model.open(.part(.discover)) }
         }
         .padding(.top, 60).frame(maxWidth: .infinity)
@@ -178,7 +178,7 @@ private struct GalleryProblem: View {
     let text: String
 
     var body: some View {
-        Text(text).font(.system(size: 12)).foregroundStyle(Theme.warning).fixedSize(horizontal: false, vertical: true)
+        Text(text).words(12).foregroundStyle(Theme.warning).fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("gallery.problem")
     }
 }
@@ -218,7 +218,7 @@ private struct GalleryBar: View {
     }
 
     private var title: some View {
-        Text("Gallery").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+        Text("Gallery").words(17, .semibold).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
     }
 
     private var tabs: some View {
@@ -230,7 +230,7 @@ private struct GalleryBar: View {
             }
         }
         .padding(3)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.field))
+        .background(Rounded(10).fill(Theme.field))
         .accessibilityElement(children: .contain).accessibilityLabel("Parts of the Gallery")
     }
 
@@ -264,7 +264,7 @@ private struct GalleryBar: View {
                 }
             }
         } label: {
-            Label("Add your own", systemImage: "plus").labelStyle(.iconOnly).font(.system(size: 13, weight: .semibold))
+            Label("Add your own", systemImage: "plus").labelStyle(.iconOnly).words(13, .semibold)
                 .foregroundStyle(Theme.ink).frame(width: 28, height: 28).background(Circle().fill(Theme.field))
                 .contentShape(Circle())
         }
@@ -282,7 +282,7 @@ private struct GalleryPartButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 5) {
-                Text(title).font(.system(size: 12.5, weight: .medium)).foregroundStyle(isOn ? Theme.ink : Theme.quiet)
+                Text(title).words(12.5, .medium).foregroundStyle(isOn ? Theme.ink : Theme.quiet)
                 if let count, count > 0 {
                     Text("\(count)").font(.system(size: 11, weight: .medium).monospacedDigit()).foregroundStyle(Theme.quiet)
                 }
@@ -290,7 +290,7 @@ private struct GalleryPartButton: View {
             .lineLimit(1).fixedSize()
             .padding(.horizontal, 11).frame(height: 26)
             .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                Rounded(7)
                     .fill(isOn ? Theme.input : isHovering ? Theme.hover : .clear)
             )
             .contentShape(Rectangle())
@@ -309,7 +309,7 @@ private struct GalleryChip: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title).font(.system(size: 12.5, weight: .medium)).foregroundStyle(isOn ? Theme.onAccent : Theme.ink)
+            Text(title).words(12.5, .medium).foregroundStyle(isOn ? Theme.onAccent : Theme.ink)
                 .padding(.horizontal, 12).frame(height: 28)
                 .background(Capsule().fill(isOn ? Theme.accent : isHovering ? Theme.hover : Theme.field))
                 .contentShape(Capsule())

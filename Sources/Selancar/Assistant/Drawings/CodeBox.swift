@@ -334,7 +334,7 @@ private struct CodeHeader: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            Text(model.language).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet).lineLimit(1)
+            Text(model.language).words(12, .medium).foregroundStyle(Theme.quiet).lineLimit(1)
             Spacer(minLength: 8)
             if model.isLong || model.wraps {
                 IconButton(
@@ -360,10 +360,10 @@ private struct CodeFooter: View {
         Button(action: toggle) {
             HStack(spacing: 6) {
                 Text(model.isOpen ? "Show less" : "Show all \(model.count) lines").monospacedDigit()
-                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+                Sign("chevron.down").font(.system(size: 9, weight: .bold))
                     .rotationEffect(.degrees(model.isOpen ? 180 : 0))
             }
-            .font(.system(size: 12, weight: .medium)).foregroundStyle(isHovering ? Theme.ink : Theme.quiet)
+            .words(12, .medium).foregroundStyle(isHovering ? Theme.ink : Theme.quiet)
             .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.985)).onHover { isHovering = $0 }

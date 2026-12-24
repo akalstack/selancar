@@ -175,6 +175,8 @@ class SurfaceView: NSView {
     var border: ThemeColor? { didSet { needsDisplay = true } }
     enum BorderRule { case always, withContrast }
     var showsBorder = BorderRule.always
+    /// In the standard look. The theme can make corners rounder or square.
+    private var radius: CGFloat = 0
 
     init(fill: ThemeColor? = nil, border: ThemeColor? = nil, radius: CGFloat = 0, clips: Bool = false) {
         self.fill = fill
@@ -183,6 +185,7 @@ class SurfaceView: NSView {
         wantsLayer = true
         layer?.cornerCurve = .continuous
         layer?.cornerRadius = radius
+        self.radius = radius
         layer?.masksToBounds = clips
     }
 
@@ -191,7 +194,14 @@ class SurfaceView: NSView {
     override var isFlipped: Bool { true }
     override var wantsUpdateLayer: Bool { true }
 
+    /// Corners that follow the surface to where it goes.
+    func round(to radius: CGFloat, with spring: LayerSpring?) {
+        self.radius = radius
+        setCornerRadius(liveColors.style.radius(radius), with: spring)
+    }
+
     override func updateLayer() {
+        layer?.cornerRadius = liveColors.style.radius(radius)
         layer?.backgroundColor = fill?.cg(in: self)
         let strong = DisplayNeeds.shared.increasesContrast
         layer?.borderColor = border.map { (strong ? Theme.strongEdge : $0).cg(in: self) }

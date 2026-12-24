@@ -14,6 +14,7 @@ public struct Look: Equatable, Sendable {
     public var colors = Colors.ready(.selancar)
     /// The slider **Color**, from hardly any to clear. Only for an own color.
     public var amount = PaletteMaker.usualAmount
+    public var style = LookStyle.standard
     public var newTab = NewTabLook()
 
     public init() {}
@@ -180,7 +181,7 @@ public enum DrawnBackground: String, CaseIterable, Identifiable, Sendable, Codab
 // MARK: The file
 
 extension Look: Codable {
-    private enum Key: String, CodingKey { case theme, color, amount, newTab }
+    private enum Key: String, CodingKey { case theme, color, amount, font, icons, corners, newTab }
 
     public init(from decoder: any Decoder) throws {
         let file = try decoder.container(keyedBy: Key.self)
@@ -190,6 +191,10 @@ extension Look: Codable {
             colors = .ready(theme)
         }
         if let amount = try? file.decode(Double.self, forKey: .amount), (0...1).contains(amount) { self.amount = amount }
+        style = LookStyle(
+            font: (try? file.decode(String.self, forKey: .font)).flatMap(ThemeFont.init(name:)) ?? .system,
+            icons: (try? file.decode(IconSet.self, forKey: .icons)) ?? .standard,
+            corners: (try? file.decode(Double.self, forKey: .corners)) ?? 1)
         if let newTab = try? file.decode(NewTabLook.self, forKey: .newTab) { self.newTab = newTab }
     }
 
@@ -200,6 +205,9 @@ extension Look: Codable {
         case .own(let color): try file.encode(color.hex, forKey: .color)
         }
         try file.encode(amount, forKey: .amount)
+        if style.font != .system { try file.encode(style.font.name, forKey: .font) }
+        if style.icons != .standard { try file.encode(style.icons, forKey: .icons) }
+        if style.corners != 1 { try file.encode(style.corners, forKey: .corners) }
         try file.encode(newTab, forKey: .newTab)
     }
 }

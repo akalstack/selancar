@@ -59,15 +59,15 @@ struct GalleryDetail: View {
         HStack(alignment: .top, spacing: 18) {
             GalleryIcon(entry: entry, connectors: shell.center?.connectors, size: layout.isNarrow ? 64 : 84)
             VStack(alignment: .leading, spacing: 4) {
-                Text(entry.title).font(.system(size: 25, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(2)
+                Text(entry.title).words(25, .semibold).foregroundStyle(Theme.ink).lineLimit(2)
                     .accessibilityAddTraits(.isHeader)
-                Text(entry.line).font(.system(size: 13.5)).foregroundStyle(Theme.quiet).fixedSize(
+                Text(entry.line).words(13.5).foregroundStyle(Theme.quiet).fixedSize(
                     horizontal: false, vertical: true
                 )
                 .textSelection(.enabled)
                 if let connector = entry.connector, let connectors = shell.center?.connectors {
                     // One line for everything it does, that changes in place.
-                    Text(connectors.words(for: connector)).font(.system(size: 12.5, weight: .medium))
+                    Text(connectors.words(for: connector)).words(12.5, .medium)
                         .foregroundStyle(state.needsPerson ? Theme.warning : state == .ready ? Theme.fine : Theme.quiet)
                         .fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
                         .accessibilityIdentifier("connector.status")
@@ -105,10 +105,8 @@ struct GalleryDetail: View {
             Divider()
             Button("Remove…", role: .destructive) { isRemoving = true }
         } label: {
-            Label("More for \(entry.title)", systemImage: "ellipsis").labelStyle(.iconOnly).font(
-                .system(size: 12, weight: .semibold)
-            )
-            .foregroundStyle(Theme.quiet).frame(width: 28, height: 28).contentShape(Rectangle())
+            Label("More for \(entry.title)", systemImage: "ellipsis").labelStyle(.iconOnly).words(12, .semibold)
+                .foregroundStyle(Theme.quiet).frame(width: 28, height: 28).contentShape(Rectangle())
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("More")
     }
@@ -125,8 +123,8 @@ struct GalleryDetail: View {
         return Flow(spacing: 0) {
             ForEach(Array(all.enumerated()), id: \.offset) { index, fact in
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(fact.0).font(.system(size: 11.5)).foregroundStyle(Theme.quiet)
-                    Text(fact.1).font(.system(size: 13, weight: .semibold)).foregroundStyle(fact.2 ? Theme.warning : Theme.ink)
+                    Text(fact.0).words(11.5).foregroundStyle(Theme.quiet)
+                    Text(fact.1).words(13, .semibold).foregroundStyle(fact.2 ? Theme.warning : Theme.ink)
                         .lineLimit(1).textSelection(.enabled)
                 }
                 .frame(minWidth: 96, maxWidth: 300, alignment: .leading)
@@ -175,12 +173,12 @@ struct GalleryBox<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+            Text(title).words(13, .semibold).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
             content
             Spacer(minLength: 0)
         }
         .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.field))
+        .background(Rounded(14).fill(Theme.field))
     }
 }
 
@@ -211,9 +209,9 @@ struct GalleryPower: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 9) {
-            Image(systemName: isAsked ? "hand.raised" : "checkmark").font(.system(size: 12, weight: .semibold))
+            Sign(isAsked ? "hand.raised" : "checkmark").font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(isAsked ? Theme.accent : Theme.fine).frame(width: 16).accessibilityHidden(true)
-            Text("\(Text(name.map { "\($0) " } ?? "").fontWeight(.semibold))\(text)").font(.system(size: 13)).foregroundStyle(
+            Text("\(Text(name.map { "\($0) " } ?? "").fontWeight(.semibold))\(text)").words(13).foregroundStyle(
                 Theme.ink
             )
             .fixedSize(horizontal: false, vertical: true)
@@ -287,11 +285,11 @@ private struct SkillPartsOfPage: View {
                 VStack(alignment: .trailing, spacing: 6) {
                     HStack(spacing: 6) {
                         SkillIcon(sites: entry.sites, id: entry.item?.id ?? "", size: 14, color: Theme.accent)
-                        Text(entry.title).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.accent).lineLimit(1)
+                        Text(entry.title).words(12.5, .medium).foregroundStyle(Theme.accent).lineLimit(1)
                     }
-                    Text(example).font(.system(size: 13.5)).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
+                    Text(example).words(13.5).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
                         .padding(.horizontal, 14).padding(.vertical, 9)
-                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.bubble))
+                        .background(Rounded(14).fill(Theme.bubble))
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing).contentShape(Rectangle())
             }
@@ -322,19 +320,19 @@ private struct SkillPartsOfPage: View {
         let isLong = words.text.count > 420 || words.text.split(separator: "\n", omittingEmptySubsequences: false).count > 7
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("What it tells AI").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.ink)
+                Text("What it tells AI").words(17, .semibold).foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 if isLong {
                     WordLink(title: model.showsText ? "Show less" : "Show all") { model.showsText.toggle() }
                 }
             }
-            if !words.about.isEmpty { Text(words.about).font(.system(size: 13)).foregroundStyle(Theme.quiet) }
-            Text(words.text).font(.system(size: 13)).lineSpacing(3).foregroundStyle(Theme.ink)
+            if !words.about.isEmpty { Text(words.about).words(13).foregroundStyle(Theme.quiet) }
+            Text(words.text).words(13).lineSpacing(3).foregroundStyle(Theme.ink)
                 .lineLimit(isLong && !model.showsText ? 7 : nil).textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if !words.files.isEmpty {
-                Text("With \(words.files.formatted(.list(type: .and)))").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+                Text("With \(words.files.formatted(.list(type: .and)))").words(12).foregroundStyle(Theme.quiet)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -342,14 +340,14 @@ private struct SkillPartsOfPage: View {
 
     private var earlier: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Earlier versions").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.ink)
+            Text("Earlier versions").words(17, .semibold).foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
             ForEach(versions, id: \.number) { version in
                 HStack {
                     Text(
                         "Until \(Date(timeIntervalSince1970: TimeInterval(version.until)).formatted(date: .abbreviated, time: .shortened))"
                     )
-                    .font(.system(size: 13)).foregroundStyle(Theme.ink)
+                    .words(13).foregroundStyle(Theme.ink)
                     Spacer()
                     Button("Compare…") { older = Older(version: version) }
                 }
@@ -392,13 +390,13 @@ private struct ConnectorParts: View {
                             ? "A chat uses it only when you choose it with the + button, or when this is on."
                             : "A chat uses it only when you choose it with the + button, or turn it on for new chats."
                     )
-                    .font(.system(size: 13)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+                    .words(13).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
                 }
             }
             if let place {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(isProgram ? "Runs on this Mac and can do what you can do" : "What AI asks it goes to this address")
-                        .font(.system(size: 12)).foregroundStyle(Theme.quiet)
+                        .words(12).foregroundStyle(Theme.quiet)
                     Text(place).font(.system(size: 11.5, design: .monospaced)).foregroundStyle(Theme.ink).textSelection(.enabled)
                         .lineLimit(4)
                     if let about {
@@ -433,10 +431,10 @@ private struct ConnectorParts: View {
                 LazyVGrid(columns: Array(repeating: column, count: layout.isNarrow ? 1 : 2), alignment: .leading, spacing: 12) {
                     ForEach(tools, id: \.name) { tool in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(Connectors.title(of: tool)).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
+                            Text(Connectors.title(of: tool)).words(13, .medium).foregroundStyle(Theme.ink)
                                 .lineLimit(2)
                             if !tool.description.isEmpty {
-                                Text(tool.description).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(2)
+                                Text(tool.description).words(12).foregroundStyle(Theme.quiet).lineLimit(2)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -456,7 +454,7 @@ private struct ConnectorParts: View {
                         ? "It goes to the Mac’s Keychain. AI does not see it."
                         : "This service only lets apps in that it knows. You enter the one you made there next."
                 )
-                .font(.system(size: 12)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+                .words(12).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 Button("Connect", action: connect).buttonStyle(.main).disabled(entry.signIn == .key && key.trimmed.isEmpty)
             }
@@ -474,9 +472,9 @@ private struct ConnectorParts: View {
         if let id = entry.connector?.id, let connectors = shell.center?.connectors {
             GalleryBox(title: "Your app") {
                 Text("This service only lets apps in that it knows. Make an app in its settings, and enter what it gives you.")
-                    .font(.system(size: 12)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+                    .words(12).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
                 HStack {
-                    Text("Address to come back to").font(.system(size: 13)).foregroundStyle(Theme.quiet)
+                    Text("Address to come back to").words(13).foregroundStyle(Theme.quiet)
                     Text(connectors.returnAddress).font(.system(size: 12, design: .monospaced)).foregroundStyle(Theme.ink)
                         .textSelection(.enabled)
                 }
@@ -494,9 +492,9 @@ private struct ConnectorParts: View {
         _ title: String, _ text: Binding<String>, _ prompt: String, isSecret: Bool = true, _ done: @escaping () -> Void
     ) -> some View {
         PromptField(title, text: text, prompt: prompt, isSecret: isSecret, inset: 10).textFieldStyle(.plain)
-            .font(.system(size: 13)).foregroundStyle(Theme.ink).autocorrectionDisabled().onSubmit(done).accessibilityLabel(title)
+            .words(13).foregroundStyle(Theme.ink).autocorrectionDisabled().onSubmit(done).accessibilityLabel(title)
             .padding(.horizontal, 10).frame(height: 32)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.input).strokeBorder(Theme.hairline))
+            .background(Rounded(8).fill(Theme.input).strokeBorder(Theme.hairline))
     }
 }
 
@@ -529,7 +527,7 @@ struct GallerySettings: View {
                 Text(
                     "\(skills == 1 ? "1 skill" : "\(skills) skills"), \(connectors == 1 ? "1 connector" : "\(connectors) connectors")"
                 )
-                .font(.caption).foregroundStyle(Theme.quiet)
+                .words(10).foregroundStyle(Theme.quiet)
             }
         } header: {
             Text("Gallery")

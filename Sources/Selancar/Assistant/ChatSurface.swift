@@ -88,7 +88,7 @@ final class ChatSurface: SurfaceView {
         if isShown || layout.view == .page { isHidden = isHidden && !isShown }
 
         move(to: target, with: spring)
-        setCornerRadius(layout.view == .page ? Theme.sidebarRadius : Theme.pageRadius, with: spring)
+        round(to: layout.view == .page ? Theme.sidebarRadius : Theme.pageRadius, with: spring)
         fade(to: layout.view == .start || (!slides && !isShown) ? 0 : 1, over: chatFade(layout, spring, fades))
         paper.move(to: CGRect(origin: .zero, size: CGSize(width: 4000, height: 4000)), with: nil)
         paper.fade(to: layout.view == .page ? 0 : 1, over: spring == nil ? nil : 0.25)

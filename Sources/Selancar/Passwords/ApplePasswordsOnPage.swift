@@ -146,9 +146,9 @@ struct AppleCodeCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                Image(systemName: "key.fill").font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.accent)
+                Sign("key.fill").font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.accent)
                     .frame(width: 22).accessibilityHidden(true)
-                Text(AppleCodeField.text(pairing)).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(2)
+                Text(AppleCodeField.text(pairing)).words(13).foregroundStyle(Theme.ink).lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
@@ -163,7 +163,7 @@ struct AppleCodeCard: View {
         }
         .padding(14)
         .frame(maxHeight: .infinity)
-        .background(FloatingPanel(shape: RoundedRectangle(cornerRadius: 12, style: .continuous)))
+        .background(FloatingPanel(shape: Rounded(12)))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Connect Apple Passwords")
     }
@@ -186,7 +186,7 @@ struct AppleCodeField: View {
             .textFieldStyle(.plain).font(.system(size: isLarge ? 15 : 13).monospacedDigit()).foregroundStyle(Theme.ink)
             .autocorrectionDisabled().focused($isFocused).disabled(pairing.isWaiting)
             .padding(.horizontal, 10).frame(height: 30)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.field))
+            .background(Rounded(8).fill(Theme.field))
             .onChange(of: code) {
                 let digits = String(code.filter { $0.isASCII && $0.isNumber }.prefix(6))
                 if digits != code { code = digits }

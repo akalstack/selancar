@@ -15,13 +15,13 @@ struct ProblemsSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(problems.isEmpty ? "Nothing Is Wrong with This Page" : "What Is Wrong with This Page")
-                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+                .words(15, .semibold).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
             Text(
                 problems.isEmpty
                     ? "Selancar found no errors, and nothing that failed to load. If the page still does not work, loading it again or clearing what \(site) has saved often helps."
                     : site
             )
-            .font(.system(size: 13)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true).padding(.top, 3)
+            .words(13).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true).padding(.top, 3)
             if !problems.isEmpty {
                 FadingScroll(upTo: 320) { list }
             }
@@ -43,8 +43,8 @@ struct ProblemsSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(problems) { problem in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(problem.title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
-                    Text(problem.advice).font(.system(size: 13)).foregroundStyle(Theme.quiet)
+                    Text(problem.title).words(13, .medium).foregroundStyle(Theme.ink)
+                    Text(problem.advice).words(13).foregroundStyle(Theme.quiet)
                     if !problem.what.isEmpty {
                         Text(problem.what).font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.quiet)
                             .lineLimit(2).truncationMode(.middle).textSelection(.enabled)

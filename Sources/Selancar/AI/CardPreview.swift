@@ -35,16 +35,16 @@ struct DraftPreview: View {
                     .frame(width: 440)
                 case .pages(let document): PDFPages(document: document).frame(width: 440, height: 420)
                 case .nothing:
-                    Text(draft.problem ?? "There is no preview for this kind of file").font(.system(size: 12))
+                    Text(draft.problem ?? "There is no preview for this kind of file").words(12)
                         .foregroundStyle(Theme.quiet).frame(width: 300, height: 80)
                 }
             }
             Rectangle().fill(Theme.hairline).frame(height: 1)
             HStack(spacing: 10) {
-                Text(draft.name).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
+                Text(draft.name).words(12, .medium).foregroundStyle(Theme.ink).lineLimit(1)
                     .truncationMode(.middle).help(draft.name)
                 Spacer(minLength: 0)
-                Text(Int64(draft.size).formatted(.byteCount(style: .file))).font(.system(size: 11)).foregroundStyle(Theme.quiet)
+                Text(Int64(draft.size).formatted(.byteCount(style: .file))).words(11).foregroundStyle(Theme.quiet)
                     .fixedSize()
             }
             .padding(.horizontal, 14).frame(height: 38)
@@ -108,8 +108,8 @@ struct TabPreview: View {
             HStack(spacing: 10) {
                 TabIcon(shell: shell, id: tab.id, name: tab.url?.siteName ?? tab.title, size: 18)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(tab.displayTitle).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink)
-                    Text(tab.url?.shortAddress ?? "").font(.system(size: 11)).foregroundStyle(Theme.quiet)
+                    Text(tab.displayTitle).words(12, .medium).foregroundStyle(Theme.ink)
+                    Text(tab.url?.shortAddress ?? "").words(11).foregroundStyle(Theme.quiet)
                 }
                 .lineLimit(1).help(tab.displayTitle)
                 Spacer(minLength: 0)

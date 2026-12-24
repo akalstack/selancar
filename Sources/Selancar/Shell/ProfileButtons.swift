@@ -26,8 +26,8 @@ private struct ProfileFace: View {
     let waits: Bool
 
     var body: some View {
-        let color = Theme.group(profile.color), shape = RoundedRectangle(cornerRadius: 6.5, style: .continuous)
-        Text(profile.letter).font(.system(size: 12, weight: .semibold))
+        let color = Theme.group(profile.color), shape = Rounded(6.5)
+        Text(profile.letter).words(12, .semibold)
             .foregroundStyle(isHere ? Theme.onAccent : isHovering ? color : Theme.quiet)
             .frame(width: 22, height: 22)
             .background(shape.fill(isHere ? color : isHovering ? color.opacity(0.18) : Theme.field))
@@ -134,7 +134,7 @@ struct ProfileRowView: View {
     }
 
     private var ring: some View {
-        RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Theme.accent, lineWidth: 2)
+        Rounded(9).strokeBorder(Theme.accent, lineWidth: 2)
             .frame(width: 28, height: 28)
     }
 
@@ -149,7 +149,7 @@ struct ProfileRowView: View {
                 }
             }
         } label: {
-            Image(systemName: "ellipsis").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.quiet)
+            Sign("ellipsis").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.quiet)
                 .overlay(alignment: .topTrailing) {
                     Circle().fill(Theme.accent).frame(width: 7, height: 7).offset(x: 6, y: -6)
                         .opacity(rest.contains { shell.windows?.needsAnswer($0) == true } ? 1 : 0)

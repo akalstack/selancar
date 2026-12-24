@@ -45,7 +45,7 @@ struct TaskTabs: View {
                         Button {
                             shell.showOwnPage(from: .pointer)
                         } label: {
-                            Label("Back to my page", systemImage: "arrow.uturn.backward").font(.system(size: 12, weight: .medium))
+                            Label("Back to my page", systemImage: "arrow.uturn.backward").words(12, .medium)
                                 .foregroundStyle(Theme.accent).padding(.horizontal, 8).frame(height: 26)
                                 .contentShape(Rectangle())
                         }
@@ -68,7 +68,7 @@ struct TaskTabs: View {
             Button {
                 shell.reopenPage(of: chat.id, from: .pointer)
             } label: {
-                Label("Open page again", systemImage: "arrow.clockwise").font(.system(size: 12, weight: .medium))
+                Label("Open page again", systemImage: "arrow.clockwise").words(12, .medium)
                     .foregroundStyle(Theme.accent).padding(.horizontal, 8).frame(height: 26)
                     .contentShape(Rectangle())
             }
@@ -89,13 +89,13 @@ struct TaskTabs: View {
                         SiteIcon(site: shell.profile.tab(id)?.url?.siteName ?? "", size: 15, store: shell.store)
                     }
                 }
-                Text(tabs.count == 1 ? "1 tab" : "\(tabs.count) tabs").font(.system(size: 12, weight: .medium))
+                Text(tabs.count == 1 ? "1 tab" : "\(tabs.count) tabs").words(12, .medium)
                     .foregroundStyle(Theme.quiet)
-                Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.quiet)
+                Sign("chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.quiet)
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
             }
             .padding(.horizontal, 8).frame(height: 26)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(isHovering ? Theme.hover : .clear))
+            .background(Rounded(8).fill(isHovering ? Theme.hover : .clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.98))
@@ -122,7 +122,7 @@ private struct TaskTabRow: View {
                 } label: {
                     HStack(spacing: 8) {
                         SiteIcon(site: tab.url?.siteName ?? "", size: 16, store: shell.store)
-                        Text(tab.displayTitle).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
+                        Text(tab.displayTitle).words(13).foregroundStyle(Theme.ink).lineLimit(1)
                         Spacer(minLength: 0)
                         if let mark = chats.marks[id] { AgentMarkView(mark: mark, size: 13) }
                     }
@@ -148,7 +148,7 @@ private struct TaskTabRow: View {
             }
             .padding(.leading, 8).padding(.trailing, 4).frame(height: 32)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                Rounded(8)
                     .fill(id == shell.store.activeID ? Theme.selected : isHovering ? Theme.hover : .clear)
             )
             .opacity(isHeld ? 0.4 : 1)

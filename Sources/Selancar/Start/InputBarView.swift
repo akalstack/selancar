@@ -400,13 +400,13 @@ private struct DropHint: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: model.drop?.symbol ?? "plus").font(.system(size: 13, weight: .medium))
-            Text(model.drop?.title ?? "").font(.system(size: 14, weight: .medium)).lineLimit(1)
+            Sign(model.drop?.symbol ?? "plus").font(.system(size: 13, weight: .medium))
+            Text(model.drop?.title ?? "").words(14, .medium).lineLimit(1)
         }
         .foregroundStyle(Theme.accent)
         .padding(.horizontal, 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(RoundedRectangle(cornerRadius: Theme.inputRadius, style: .continuous).fill(Theme.accent.opacity(0.12)))
+        .background(Rounded(Theme.inputRadius).fill(Theme.accent.opacity(0.12)))
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -447,7 +447,7 @@ private struct InputPills: View {
                     shell.togglePicker(.add)
                 } label: {
                     Pill(title: nil, isOpen: isAdding) {
-                        Image(systemName: "plus").font(.system(size: 11, weight: .semibold))
+                        Sign("plus").font(.system(size: 11, weight: .semibold))
                     }
                 }
                 .hoverLabel("Add", detail: "Files, tabs, skills or connectors")
@@ -459,7 +459,7 @@ private struct InputPills: View {
                         input.includesPage.toggle()
                     } label: {
                         Pill(title: names > 2 ? "This page" : nil, isOpen: false, isOn: input.includesPage) {
-                            Image(systemName: input.includesPage ? "doc.text.fill" : "doc.text").font(
+                            Sign(input.includesPage ? "doc.text.fill" : "doc.text").font(
                                 .system(size: 11, weight: .medium))
                         }
                     }
@@ -514,7 +514,7 @@ private struct InputPills: View {
                             title: names > 1 ? permission.short : nil, isOpen: shell.picker.kind == .permission,
                             isOn: permission == .fullAccess
                         ) {
-                            Image(systemName: permission.symbol).font(.system(size: 11, weight: .medium))
+                            Sign(permission.symbol).font(.system(size: 11, weight: .medium))
                         }
                     }
                     .hoverLabel(permission.title, detail: permission.summary)
@@ -538,13 +538,13 @@ private struct Pill<Icon: View>: View {
         let button = InputBarView.button(hasAI: true)
         HStack(spacing: 6) {
             icon
-            if let title { Text(title).font(.system(size: 12.5)).lineLimit(1).frame(maxWidth: 170).fixedSize() }
+            if let title { Text(title).words(12.5).lineLimit(1).frame(maxWidth: 170).fixedSize() }
         }
         .foregroundStyle(isOn ? Theme.accent : Theme.quiet)
         .padding(.horizontal, title == nil ? 0 : 10)
         .frame(minWidth: button.height).frame(height: button.height)
         .background(
-            RoundedRectangle(cornerRadius: button.radius, style: .continuous)
+            Rounded(button.radius)
                 .fill(isHovering || isOpen ? Theme.hover : Theme.field)
         )
         .contentShape(Rectangle())
@@ -581,7 +581,7 @@ private struct SharedTabs: View {
                 }
                 if tabs.count > 3 {
                     card(title: "\(tabs.count) tabs", remove: "Remove all tabs", action: shell.removeShared) {
-                        Image(systemName: "square.on.square").font(.system(size: 11)).foregroundStyle(Theme.quiet)
+                        Sign("square.on.square").font(.system(size: 11)).foregroundStyle(Theme.quiet)
                     } open: {
                         shell.togglePicker(.tabs)
                     }
@@ -635,8 +635,8 @@ private struct SharedTabs: View {
         return HStack(spacing: 6) {
             HStack(spacing: 6) {
                 icon()
-                Text(short).font(.system(size: 12)).foregroundStyle(note == nil ? Theme.ink : Theme.quiet).lineLimit(1)
-                if let note { Text(note).font(.system(size: 11)).foregroundStyle(Theme.warning).lineLimit(1) }
+                Text(short).words(12).foregroundStyle(note == nil ? Theme.ink : Theme.quiet).lineLimit(1)
+                if let note { Text(note).words(11).foregroundStyle(Theme.warning).lineLimit(1) }
             }
             .contentShape(Rectangle())
             .onTapGesture { open?() }
@@ -648,7 +648,7 @@ private struct SharedTabs: View {
         }
         .padding(.leading, 8).padding(.trailing, 5).frame(height: Self.height)
         .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.field)
+            Rounded(8).fill(Theme.field)
                 .strokeBorder(DisplayNeeds.shared.increasesContrast ? Theme.hairline : .clear)
         )
         .help(note.map { "\(title). \($0)" } ?? title)
@@ -676,8 +676,8 @@ private struct SkillPlaceMenu: View {
                 }
             } label: {
                 HStack(spacing: 3) {
-                    Text(words).font(.system(size: 11.5)).lineLimit(1)
-                    Image(systemName: "chevron.down").font(.system(size: 7, weight: .semibold))
+                    Text(words).words(11.5).lineLimit(1)
+                    Sign("chevron.down").font(.system(size: 7, weight: .semibold))
                 }
                 .foregroundStyle(Theme.quiet).contentShape(Rectangle())
             }
@@ -711,9 +711,9 @@ private struct DraftIcon: View {
         Group {
             if let picture {
                 Image(nsImage: picture).resizable().scaledToFill().frame(width: 18, height: 18)
-                    .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    .clipShape(Rounded(4))
             } else {
-                Image(systemName: draft.isPicture ? "photo" : draft.mime == "application/pdf" ? "doc.richtext" : "doc.text")
+                Sign(draft.isPicture ? "photo" : draft.mime == "application/pdf" ? "doc.richtext" : "doc.text")
                     .font(.system(size: 11)).foregroundStyle(Theme.quiet).frame(width: 18)
             }
         }
@@ -747,9 +747,9 @@ private struct InputActions: View {
                 } else {
                     // Nothing to send yet, so it stays quiet.
                     Text((shell.ai.isOn(.chat) ? Destination.Kind.ask : .search).title)
-                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.quiet)
+                        .words(13, .semibold).foregroundStyle(Theme.quiet)
                         .padding(.horizontal, 12).frame(height: button.height)
-                        .background(RoundedRectangle(cornerRadius: button.radius, style: .continuous).fill(Theme.field))
+                        .background(Rounded(button.radius).fill(Theme.field))
                         .accessibilityHidden(true)
                         .accessibilityIdentifier(shell.ai.isOn(.chat) ? AIMark.prefix + "destination" : "destination")
                 }
@@ -770,15 +770,15 @@ struct DestinationPill: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text("Tab").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.quiet)
+            Text("Tab").words(11, .medium).foregroundStyle(Theme.quiet)
                 .padding(.horizontal, 5).frame(height: 18)
-                .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(Theme.hairline))
+                .overlay(Rounded(5).strokeBorder(Theme.hairline))
                 .help("Tab changes where Return goes")
                 .accessibilityHidden(true)
             Button(action: action) {
-                Text(kind.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.onAccent)
+                Text(kind.title).words(13, .semibold).foregroundStyle(Theme.onAccent)
                     .padding(.horizontal, 12).frame(height: height)
-                    .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Theme.accent))
+                    .background(Rounded(radius).fill(Theme.accent))
                     .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle(scale: 0.96))
@@ -815,8 +815,8 @@ struct SendButtons: View {
                 }
             } label: {
                 ZStack {
-                    Image(systemName: isEditing ? "checkmark" : "arrow.up").opacity(stops ? 0 : 1).scaleEffect(stops ? 0.5 : 1)
-                    RoundedRectangle(cornerRadius: 2.5, style: .continuous).frame(width: 10, height: 10)
+                    Sign(isEditing ? "checkmark" : "arrow.up").opacity(stops ? 0 : 1).scaleEffect(stops ? 0.5 : 1)
+                    Rounded(2.5).frame(width: 10, height: 10)
                         .opacity(stops ? 1 : 0).scaleEffect(stops ? 1 : 0.5)
                 }
                 .modifier(SendLook(size: size, radius: radius, isActive: stops || hasText, isMain: !stops || !hasText))
@@ -844,11 +844,11 @@ private struct SendLook: ViewModifier {
     let isMain: Bool
 
     func body(content: Content) -> some View {
-        content.font(.system(size: 14, weight: .semibold))
+        content.words(14, .semibold)
             .foregroundStyle(isActive ? isMain ? Theme.onAccent : Theme.ink : Theme.quiet)
             .frame(width: size, height: size)
             .background(
-                RoundedRectangle(cornerRadius: radius, style: .continuous).fill(isActive && isMain ? Theme.accent : Theme.field)
+                Rounded(radius).fill(isActive && isMain ? Theme.accent : Theme.field)
             )
             .contentShape(Rectangle())
     }
@@ -896,7 +896,7 @@ private struct SendWhileWorking: View {
     }
 
     private func face(_ symbol: String) -> some View {
-        Image(systemName: symbol).modifier(SendLook(size: size, radius: radius, isActive: true, isMain: true))
+        Sign(symbol).modifier(SendLook(size: size, radius: radius, isActive: true, isMain: true))
     }
 }
 

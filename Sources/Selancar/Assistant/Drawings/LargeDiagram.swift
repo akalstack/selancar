@@ -369,7 +369,7 @@ private struct LargeDiagramBar: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Text(model.now.diagram.title ?? "Diagram").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink)
+            Text(model.now.diagram.title ?? "Diagram").words(13, .semibold).foregroundStyle(Theme.ink)
                 .lineLimit(1).padding(.leading, 8)
             Spacer(minLength: 12)
             if model.versions.count > 1 {
@@ -379,7 +379,7 @@ private struct LargeDiagramBar: View {
             if !model.showsText {
                 IconButton(symbol: "minus.magnifyingglass", label: "Smaller", keys: "−") { zoom(0.8) }
                 Button(action: fit) {
-                    Text("\(Int((model.zoom * 100).rounded())) %").font(.system(size: 12)).monospacedDigit()
+                    Text("\(Int((model.zoom * 100).rounded())) %").words(12).monospacedDigit()
                         .foregroundStyle(Theme.quiet).frame(width: 46, height: 28).contentShape(Rectangle())
                 }
                 .buttonStyle(PressStyle(scale: 0.96)).hoverLabel("Show all of it", keys: "0")
@@ -392,7 +392,7 @@ private struct LargeDiagramBar: View {
             Menu {
                 ForEach(LargeDiagramView.Kind.allCases, id: \.self) { kind in Button("Save as \(kind.rawValue)") { save(kind) } }
             } label: {
-                Image(systemName: "square.and.arrow.down").font(.system(size: 13, weight: .medium))
+                Sign("square.and.arrow.down").font(.system(size: 13, weight: .medium))
             }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 30, height: 30).hoverLabel("Save")
             .accessibilityLabel("Save")
@@ -408,12 +408,12 @@ private struct LargeDiagramFoot: View {
     var body: some View {
         HStack(spacing: 10) {
             TextField("Change it, for example: make the second step red", text: $model.draft)
-                .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.ink).onSubmit(model.change)
+                .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink).onSubmit(model.change)
                 .accessibilityLabel("What to change in the diagram")
                 .padding(.horizontal, 12).frame(height: 36)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.field))
+                .background(Rounded(10).fill(Theme.field))
             if model.isChanging || model.status != nil {
-                Text(model.isChanging ? "Changing the diagram" : model.status ?? "").font(.system(size: 12))
+                Text(model.isChanging ? "Changing the diagram" : model.status ?? "").words(12)
                     .foregroundStyle(Theme.quiet).lineLimit(1).fixedSize()
             }
             ChoiceButton(title: "Change", isMain: true, action: model.change)

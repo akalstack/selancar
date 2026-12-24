@@ -26,7 +26,7 @@ struct ServiceIcon: View {
         }
         .frame(width: size, height: size)
         .background {
-            let shape = RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+            let shape = Rounded(size * 0.24)
             if hasTile {
                 shape.fill(Theme.serviceTile).strokeBorder(Theme.hairline)
             } else if image == nil {
@@ -76,7 +76,7 @@ struct SkillIcon: View {
         if let service = ServiceMark.service(ofSites: sites) {
             ServiceIcon(mark: .service(service), size: size)
         } else {
-            Image(systemName: ServiceMark.symbol(ofSkill: id, hasSites: !sites.isEmpty))
+            Sign(ServiceMark.symbol(ofSkill: id, hasSites: !sites.isEmpty))
                 .font(.system(size: size * 0.78, weight: .medium)).foregroundStyle(color)
                 .frame(width: size, height: size).accessibilityHidden(true)
         }
@@ -113,7 +113,7 @@ struct ConnectorIcon: View {
             ServiceIcon(
                 mark: connectors.mark(of: connector), size: size, picture: connectors.pictures[id], hasTile: hasTile)
         } else {
-            Image(systemName: "powerplug").font(.system(size: size * 0.72, weight: .medium)).foregroundStyle(Theme.quiet)
+            Sign("powerplug").font(.system(size: size * 0.72, weight: .medium)).foregroundStyle(Theme.quiet)
                 .frame(width: size, height: size).accessibilityHidden(true)
         }
     }

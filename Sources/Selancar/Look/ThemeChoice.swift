@@ -9,7 +9,7 @@ struct SmallWindow: View {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(0..<3) { row in
                     if row == 1 {
-                        RoundedRectangle(cornerRadius: 2.5).fill(Theme.highlight).frame(height: 9)
+                        Rounded(2.5).fill(Theme.highlight).frame(height: 9)
                             .overlay(alignment: .leading) {
                                 Capsule().fill(Theme.accent).frame(width: 16, height: 4).padding(.leading, 3)
                             }
@@ -19,18 +19,18 @@ struct SmallWindow: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(5).frame(width: 40).background(RoundedRectangle(cornerRadius: 5).fill(Theme.panel))
-            RoundedRectangle(cornerRadius: 5).fill(Theme.surface)
+            .padding(5).frame(width: 40).background(Rounded(5).fill(Theme.panel))
+            Rounded(5).fill(Theme.surface)
                 .overlay {
                     VStack(spacing: 5) {
                         Circle().fill(Theme.logoLowerFlat).frame(width: 7, height: 7)
-                        RoundedRectangle(cornerRadius: 3).fill(Theme.input).strokeBorder(Theme.hairline).frame(height: 13)
+                        Rounded(3).fill(Theme.input).strokeBorder(Theme.hairline).frame(height: 13)
                             .overlay(alignment: .trailing) { Circle().fill(Theme.accent).frame(width: 7, height: 7).padding(3) }
                             .background { Ellipse().fill(Theme.glow).frame(height: 24).blur(radius: 8).offset(y: 6) }
                     }
                     .padding(.horizontal, 9)
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 5))
+                .clipShape(Rounded(5))
         }
         .padding(6).background(Theme.chrome)
     }
@@ -73,17 +73,17 @@ struct PictureChoice<Picture: View>: View {
     @ViewBuilder let picture: Picture
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        let shape = Rounded(10)
         Button(action: choose) {
             VStack(alignment: .leading, spacing: 5) {
                 picture.frame(maxWidth: .infinity).frame(height: height).clipShape(shape)
                     .overlay(shape.strokeBorder(Theme.hairline)).padding(3)
                     .overlay {
                         if isChosen {
-                            RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Theme.accent, lineWidth: 2)
+                            Rounded(13).strokeBorder(Theme.accent, lineWidth: 2)
                         }
                     }
-                Text(name).font(.system(size: 13, weight: isChosen ? .semibold : .regular)).lineLimit(1)
+                Text(name).words(13, isChosen ? .semibold : .regular).lineLimit(1)
                     .foregroundStyle(isChosen ? Theme.ink : Theme.quiet).padding(.leading, 4)
             }
             .contentShape(Rectangle())
@@ -139,7 +139,7 @@ struct OwnColorRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Text("Your color").font(.system(size: 13)).foregroundStyle(Theme.ink)
+                Text("Your color").words(13).foregroundStyle(Theme.ink)
                 Spacer(minLength: 8)
                 ColorPicker(
                     "Your color",
@@ -152,7 +152,7 @@ struct OwnColorRow: View {
             }
             if color != nil {
                 HStack(spacing: 10) {
-                    Text("Color").font(.system(size: 12)).foregroundStyle(Theme.quiet).accessibilityHidden(true)
+                    Text("Color").words(12).foregroundStyle(Theme.quiet).accessibilityHidden(true)
                     Slider(
                         value: Binding(get: { look.look.amount }, set: { value in look.change("amount") { $0.amount = value } })
                     ) {
@@ -161,7 +161,7 @@ struct OwnColorRow: View {
                     .labelsHidden().controlSize(.small)
                 }
                 if let words {
-                    Text(words).font(.system(size: 12)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+                    Text(words).words(12).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }

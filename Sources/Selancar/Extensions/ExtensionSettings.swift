@@ -17,7 +17,7 @@ struct ExtensionSettings: View {
             if all.isPossible {
                 ForEach(all.questions.filter { $0.page == nil }) { question in
                     Section {
-                        ExtensionCard(question: question) { all.answer(question, $0) }
+                        ExtensionCard(question: question) { all.answer(question, $0) }.keepingPeopleSafe()
                             .frame(height: ExtensionCard.height(question))
                     }
                 }
@@ -78,12 +78,12 @@ private struct ExtensionRowView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(item.name).foregroundStyle(Theme.ink).lineLimit(1)
                             if !item.about.isEmpty {
-                                Text(item.about).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(isOpen ? nil : 1)
+                                Text(item.about).words(12).foregroundStyle(Theme.quiet).lineLimit(isOpen ? nil : 1)
                                     .fixedSize(horizontal: false, vertical: isOpen)
                             }
                         }
                         Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.quiet)
+                        Sign("chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.quiet)
                             .rotationEffect(.degrees(isOpen ? 90 : 0)).accessibilityHidden(true)
                     }
                     .contentShape(Rectangle())
@@ -107,7 +107,7 @@ private struct ExtensionRowView: View {
         if let image = NSImage(contentsOfFile: item.icon) {
             Image(nsImage: image).resizable().interpolation(.high)
         } else {
-            Image(systemName: "puzzlepiece.extension").font(.system(size: 18)).foregroundStyle(Theme.quiet)
+            Sign("puzzlepiece.extension").font(.system(size: 18)).foregroundStyle(Theme.quiet)
         }
     }
 
@@ -119,7 +119,7 @@ private struct ExtensionRowView: View {
                     Text(permission.text).help(permission.details.joined(separator: "\n"))
                 }
             }
-            .font(.system(size: 12.5)).fixedSize(horizontal: false, vertical: true)
+            .words(12.5).fixedSize(horizontal: false, vertical: true)
             SwitchRow(
                 title: "Show in the toolbar", detail: "Else it is in the menu at the end",
                 isOn: !all.choices.hidden.contains(item.id)
@@ -141,10 +141,10 @@ private struct ExtensionRowView: View {
                 }
             }
             if let message {
-                Text(message).font(.system(size: 12)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+                Text(message).words(12).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 8) {
-                Text("Version \(item.version)\(item.isFromStore ? "" : ", not from the store")").font(.system(size: 12))
+                Text("Version \(item.version)\(item.isFromStore ? "" : ", not from the store")").words(12)
                     .foregroundStyle(Theme.quiet)
                 Spacer(minLength: 0)
                 if let options = URL(string: item.options), item.isOn, !item.options.isEmpty {

@@ -78,7 +78,7 @@ struct SettingsView: View {
                 ScrollViewReader { scroll in
                     ScrollView(.vertical) {
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(query.isEmpty ? model.page.title : "Search").font(.system(size: 26, weight: .semibold))
+                            Text(query.isEmpty ? model.page.title : "Search").words(26, .semibold)
                                 .foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
                                 .padding(.top, isNarrow ? 12 : 24)
                             if query.isEmpty {
@@ -88,7 +88,7 @@ struct SettingsView: View {
                                     SettingsForm(page: page, query: query) { content(of: page, isSearch: true) }
                                 }
                                 if found == 0 {
-                                    Text("Nothing found for “\(query)”. Try another word.").font(.system(size: 13))
+                                    Text("Nothing found for “\(query)”. Try another word.").words(13)
                                         .foregroundStyle(Theme.quiet).padding(.top, 18)
                                 }
                             }
@@ -127,7 +127,7 @@ struct SettingsView: View {
         case .privacy:
             PrivacySettings(shell: shell, center: center)
             if isSearch, shell.space.engine.choices != nil { EngineSettingRows(shell: shell) }
-        case .passwords: PasswordSettings(shell: shell, center: center)
+        case .passwords: PasswordSettings(shell: shell, center: center).keepingPeopleSafe()
         case .extensions: ExtensionSettings(shell: shell, center: center)
         case .profiles: ProfileSettings(shell: shell, center: center)
         case .shortcuts: ShortcutSettings(shell: shell)
@@ -147,16 +147,16 @@ private struct SettingsList: View {
         let layout = isNarrow ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
         layout {
             HStack(spacing: 7) {
-                Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
+                Sign("magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
                     .accessibilityHidden(true)
                 PromptField("Search settings", text: $model.query, prompt: "Search")
-                    .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.ink).autocorrectionDisabled()
+                    .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink).autocorrectionDisabled()
                     .labelsHidden().accessibilityLabel("Search settings")
                     .focused($isSearching)
                     .onExitCommand { model.query = "" }
             }
             .padding(.horizontal, 9).frame(height: 31)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.field))
+            .background(Rounded(9).fill(Theme.field))
             if isNarrow {
                 Picker("Part of Settings", selection: Binding(get: { model.page }, set: { model.open($0) })) {
                     ForEach(SettingsPage.allCases) { Text($0.title).tag($0) }
@@ -206,12 +206,12 @@ private struct SettingsPageButton: View {
     @State private var isHovering = false
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        let shape = Rounded(9)
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: page.symbol).font(.system(size: 13)).frame(width: 18)
+                Sign(page.symbol).font(.system(size: 13)).frame(width: 18)
                     .foregroundStyle(isChosen ? Theme.accent : Theme.quiet)
-                Text(page.title).font(.system(size: 13, weight: isChosen ? .semibold : .regular)).foregroundStyle(Theme.ink)
+                Text(page.title).words(13, isChosen ? .semibold : .regular).foregroundStyle(Theme.ink)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 9).frame(height: 32)
@@ -260,7 +260,7 @@ private struct AppearanceSettings: View {
         .settings(.appearance)
         Section {
             if shell.space.look.isFixed {
-                Text("A private window always has the same dark look.").font(.system(size: 13)).foregroundStyle(Theme.quiet)
+                Text("A private window always has the same dark look.").words(13).foregroundStyle(Theme.quiet)
             } else {
                 ThemeGrid(look: shell.space.look).padding(.vertical, 8)
                     .setting("Theme Color " + ReadyTheme.allCases.map(\.name).joined(separator: " "))
@@ -312,18 +312,18 @@ private struct ToolbarChoice: View {
     @State private var isHovering = false
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        let shape = Rounded(9)
         Button {
             set(!isOn)
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: button.command.symbol).font(.system(size: 13)).frame(width: 18)
+                Sign(button.command.symbol).font(.system(size: 13)).frame(width: 18)
                     .foregroundStyle(isOn ? Theme.accent : Theme.quiet)
-                Text(button.title).font(.system(size: 13, weight: isOn ? .medium : .regular)).lineLimit(1)
+                Text(button.title).words(13, isOn ? .medium : .regular).lineLimit(1)
                     .foregroundStyle(isOn ? Theme.ink : Theme.quiet)
                 Spacer(minLength: 0)
                 // Not only by its color.
-                Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.accent)
+                Sign("checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.accent)
                     .opacity(isOn ? 1 : 0)
             }
             .padding(.horizontal, 11).frame(height: 34)
@@ -414,7 +414,7 @@ private struct ShortcutSettings: View {
                 }
                 .disabled(!look.shortcuts.hasChanges)
             } label: {
-                Text(message ?? "Click the keys of a command to change them.").font(.callout).foregroundStyle(Theme.quiet)
+                Text(message ?? "Click the keys of a command to change them.").words(12).foregroundStyle(Theme.quiet)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -440,7 +440,7 @@ private struct ShortcutSettings: View {
                     Button {
                         change(command) { $0.reset(command) }
                     } label: {
-                        Image(systemName: "arrow.counterclockwise")
+                        Sign("arrow.counterclockwise")
                     }
                     .buttonStyle(.borderless).help("Back to the usual keys").accessibilityLabel("Back to the usual keys")
                 }
@@ -492,11 +492,11 @@ struct ShortcutField: View {
     var body: some View {
         Button(action: toggle) {
             Text(isRecording ? "Press keys" : label ?? "None")
-                .font(.system(size: 12, weight: .medium)).monospacedDigit()
+                .words(12, .medium).monospacedDigit()
                 .foregroundStyle(isRecording ? Theme.accent : label == nil ? Theme.quiet : Theme.ink)
                 .padding(.horizontal, 8).frame(minWidth: 64, minHeight: 24)
                 .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(isRecording ? Theme.selected : Theme.field)
+                    Rounded(6).fill(isRecording ? Theme.selected : Theme.field)
                 )
                 .contentShape(Rectangle())
         }

@@ -88,7 +88,7 @@ struct OpenCodeRow: View {
             }
         } label: {
             Text("OpenCode")
-            Text(line).font(.caption).foregroundStyle(helper.problem == nil ? Theme.quiet : Theme.warning).monospacedDigit()
+            Text(line).words(10).foregroundStyle(helper.problem == nil ? Theme.quiet : Theme.warning).monospacedDigit()
             if let progress = helper.progress {
                 ProgressView(value: progress).progressViewStyle(.linear).frame(maxWidth: 260)
                     .accessibilityLabel("Getting OpenCode")

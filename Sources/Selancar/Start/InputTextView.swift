@@ -32,7 +32,7 @@ final class InputTextView: NSTextView {
         view.importsGraphics = false
         view.allowsUndo = true
         view.drawsBackground = false
-        view.font = .systemFont(ofSize: 16)
+        view.font = Typeface.font(16, in: colors.style.font)
         view.textColor = Theme.ink.ns(colors)
         view.insertionPointColor = Theme.accent.ns(colors)
         view.selectedTextAttributes = [.backgroundColor: Theme.selection.ns(colors)]

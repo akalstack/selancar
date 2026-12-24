@@ -32,7 +32,7 @@ struct SkillEditor: View {
             if let suggestion { compare(suggestion) } else { form }
             Rectangle().fill(Theme.hairline).frame(height: 1)
             HStack(spacing: 10) {
-                Text(problem ?? note).font(.callout).foregroundStyle(problem == nil ? Theme.quiet : Theme.warning)
+                Text(problem ?? note).words(12).foregroundStyle(problem == nil ? Theme.quiet : Theme.warning)
                     .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("skill.note")
                 Spacer(minLength: 8)
                 if let suggestion {
@@ -83,7 +83,7 @@ struct SkillEditor: View {
                     .modifier(SettingsFooter())
             }
             Section("What AI should do") {
-                TextEditor(text: $draft.text.text).font(.system(size: 13)).scrollContentBackground(.hidden)
+                TextEditor(text: $draft.text.text).words(13).scrollContentBackground(.hidden)
                     .frame(minHeight: 190).accessibilityLabel("What AI should do")
             }
             if shell.center != nil {
@@ -115,7 +115,7 @@ struct SkillEditor: View {
 
     private func compare(_ new: SkillText) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("AI suggests this text").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+            Text("AI suggests this text").words(15, .semibold).foregroundStyle(Theme.ink)
             SkillCompare(old: isEmpty ? nil : draft.text.words, new: new.words, maxHeight: 440)
             Spacer(minLength: 0)
         }
@@ -180,12 +180,12 @@ struct SkillReview: View {
         let isUpdate = review.old != nil, words = draft.skill.words
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(isUpdate ? "Update “\(words.title)”?" : words.title).font(.system(size: 17, weight: .semibold))
+                Text(isUpdate ? "Update “\(words.title)”?" : words.title).words(17, .semibold)
                     .foregroundStyle(Theme.ink).lineLimit(2)
                 Spacer(minLength: 8)
                 if review.item == nil { NotReviewed() }
             }
-            if !isUpdate { Text(words.about).font(.system(size: 13)).foregroundStyle(Theme.quiet).lineLimit(4) }
+            if !isUpdate { Text(words.about).words(13).foregroundStyle(Theme.quiet).lineLimit(4) }
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 6) {
                 fact("Maker", words.maker.isEmpty ? "Not named" : words.maker)
                 fact("Sites", SkillCompare.sites(words.sites))
@@ -194,12 +194,12 @@ struct SkillReview: View {
             }
             SkillCompare(old: review.old?.skill.words, new: words, maxHeight: 300)
             ForEach(warnings(draft), id: \.self) { warning in
-                Label(warning, systemImage: "exclamationmark.triangle").font(.system(size: 12)).foregroundStyle(Theme.warning)
+                Label(warning, systemImage: "exclamationmark.triangle").words(12).foregroundStyle(Theme.warning)
                     .fixedSize(horizontal: false, vertical: true)
             }
             SkillPowers()
             HStack {
-                if let problem = skills.problem { Text(problem).font(.system(size: 12)).foregroundStyle(Theme.warning) }
+                if let problem = skills.problem { Text(problem).words(12).foregroundStyle(Theme.warning) }
                 Spacer()
                 Button(isUpdate ? "Keep Mine" : "Cancel", action: close).keyboardShortcut(.cancelAction)
                 Button(isUpdate ? "Update" : "Add") {
@@ -239,14 +239,14 @@ struct SkillReview: View {
             Text(name).foregroundStyle(Theme.quiet)
             Text(text).foregroundStyle(Theme.ink).textSelection(.enabled).lineLimit(3)
         }
-        .font(.system(size: 13)).accessibilityElement(children: .combine)
+        .words(13).accessibilityElement(children: .combine)
     }
 
     private func several(_ review: Skills.Review) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(review.found.isEmpty ? "No skill was found there" : "\(review.found.count) skills were found")
-                .font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.ink)
-            Text("Choose one to read it. Nothing is added yet.").font(.system(size: 13)).foregroundStyle(Theme.quiet)
+                .words(17, .semibold).foregroundStyle(Theme.ink)
+            Text("Choose one to read it. Nothing is added yet.").words(13).foregroundStyle(Theme.quiet)
             FadingScroll {
                 LazyVStack(spacing: 2) {
                     ForEach(review.found, id: \.place) { found in
@@ -258,7 +258,7 @@ struct SkillReview: View {
             }
             .frame(height: 300).disabled(skills.isBusy)
             HStack {
-                if let problem = skills.problem { Text(problem).font(.system(size: 12)).foregroundStyle(Theme.warning) }
+                if let problem = skills.problem { Text(problem).words(12).foregroundStyle(Theme.warning) }
                 Spacer()
                 Button("Cancel", action: close).keyboardShortcut(.cancelAction)
             }
@@ -275,14 +275,14 @@ struct SkillAddress: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Add a skill from GitHub").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+            Text("Add a skill from GitHub").words(15, .semibold).foregroundStyle(Theme.ink)
             Text("Paste the address of a repository, a folder or a SKILL.md. You can read it before it is added.")
-                .font(.system(size: 13)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+                .words(13).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
             PromptField("Address", text: $address, prompt: "https://github.com/…", inset: 6).textFieldStyle(.roundedBorder)
                 .labelsHidden().focused($isFocused).autocorrectionDisabled()
             HStack {
                 if let problem = skills.problem {
-                    Text(problem).font(.system(size: 12)).foregroundStyle(Theme.warning).fixedSize(
+                    Text(problem).words(12).foregroundStyle(Theme.warning).fixedSize(
                         horizontal: false, vertical: true)
                 }
                 Spacer()

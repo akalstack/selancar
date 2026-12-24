@@ -11,9 +11,9 @@ struct BubbleText: View {
     let text: String
 
     var body: some View {
-        Text(text).font(.system(size: 14)).foregroundStyle(Theme.ink)
+        Text(text).words(14).foregroundStyle(Theme.ink)
             .padding(.horizontal, Self.inset.width).padding(.vertical, Self.inset.height)
-            .background(RoundedRectangle(cornerRadius: Self.radius, style: .continuous).fill(Theme.bubble))
+            .background(Rounded(Self.radius).fill(Theme.bubble))
     }
 }
 
@@ -147,7 +147,7 @@ final class FlightDeck {
         above top: NSView
     ) {
         guard motion.effects != .reduced, !text.isEmpty else { return }
-        let view = FlyingBubble(text, width: width, scale: top.window?.backingScaleFactor ?? 2, top.liveColors.palette)
+        let view = FlyingBubble(text, width: width, scale: top.window?.backingScaleFactor ?? 2, top.liveColors)
         guard view.lines <= Self.mostLines else { return }
         let flight = flights.begin(text, chat: chat, after: after, entry: entry)
         view.start(start)
@@ -219,16 +219,18 @@ private final class FlyingBubble: NSView {
     let lines: CGFloat
     let made: CGSize
 
-    init(_ text: String, width: CGFloat, scale: CGFloat, _ palette: Palette) {
+    init(_ text: String, width: CGFloat, scale: CGFloat, _ look: LiveColors) {
         let inset = BubbleText.inset
         let room = max(40, width - inset.width * 2)
         words = NSHostingView(
             rootView: AnyView(
-                Text(text).font(.system(size: 14)).foregroundStyle(Theme.ink).frame(width: room, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true).environment(\.palette, palette)))
+                Text(text).words(14).foregroundStyle(Theme.ink).frame(width: room, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .environment(\.palette, look.palette).environment(\.style, look.style)))
         // The bubble itself says how large it will be, so its lines break in the same places. Without a window it does not
         // know the screen, and would round to whole points.
-        let bubble = NSHostingController(rootView: BubbleText(text: text).environment(\.displayScale, scale))
+        let bubble = NSHostingController(
+            rootView: BubbleText(text: text).environment(\.displayScale, scale).environment(\.style, look.style))
         let size = bubble.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
         // Up to the next pixel, as the bubble in the chat. On a Retina screen that can be half a point.
         made = CGSize(width: ceil(size.width * scale) / scale, height: ceil(size.height * scale) / scale)
@@ -236,7 +238,7 @@ private final class FlyingBubble: NSView {
         super.init(frame: CGRect(origin: .zero, size: made))
         wantsLayer = true
         layer?.cornerCurve = .continuous
-        layer?.cornerRadius = BubbleText.radius
+        layer?.cornerRadius = look.style.radius(BubbleText.radius)
         words.sizingOptions = []
         words.wantsLayer = true
         words.frame = CGRect(x: inset.width, y: inset.height, width: room, height: made.height - inset.height * 2)
@@ -291,7 +293,7 @@ private final class FlyingBubble: NSView {
         words.move(
             to: CGRect(origin: CGPoint(x: inset.width, y: inset.height), size: words.frame.size),
             with: spring)
-        setCornerRadius(BubbleText.radius, with: spring)
+        setCornerRadius(liveColors.style.radius(BubbleText.radius), with: spring)
         effectiveAppearance.performAsCurrentDrawingAppearance {
             let change = CABasicAnimation(keyPath: "backgroundColor")
             change.fillMode = .backwards

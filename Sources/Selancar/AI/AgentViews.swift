@@ -32,7 +32,7 @@ struct AgentFrame: View {
     let mark: AgentMark
 
     var body: some View {
-        RoundedRectangle(cornerRadius: Theme.pageRadius, style: .continuous)
+        Rounded(Theme.pageRadius)
             .strokeBorder(Theme.accent.opacity(mark == .paused ? 0.35 : 0.9), lineWidth: 1.5)
             .accessibilityHidden(true)
     }
@@ -121,7 +121,7 @@ struct ChatMenuButton: View {
             Divider()
             Button("Delete Chat…", role: .destructive) { isDeleting = true }
         } label: {
-            Label("More for this chat", systemImage: "ellipsis").labelStyle(.iconOnly).font(.system(size: 12, weight: .semibold))
+            Label("More for this chat", systemImage: "ellipsis").labelStyle(.iconOnly).words(12, .semibold)
                 .foregroundStyle(Theme.quiet)
                 .frame(width: 24, height: 24).contentShape(Rectangle())
         }
@@ -160,7 +160,7 @@ struct ActivityList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("What AI did").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink)
+            Text("What AI did").words(13, .semibold).foregroundStyle(Theme.ink)
                 .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 6)
             if !steps.isEmpty {
                 FadingScroll(upTo: 380) {
@@ -170,7 +170,7 @@ struct ActivityList: View {
                     .padding(.bottom, 8)
                 }
             } else {
-                Text("Nothing yet. It has only written.").font(.system(size: 12))
+                Text("Nothing yet. It has only written.").words(12)
                     .foregroundStyle(Theme.quiet).padding(.horizontal, 14).padding(.bottom, 14)
             }
         }
@@ -180,13 +180,13 @@ struct ActivityList: View {
     private func row(_ step: CoreStep) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(Date(timeIntervalSince1970: TimeInterval(step.startedAt)).formatted(date: .omitted, time: .shortened))
-                .font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.quiet).frame(width: 52, alignment: .leading)
+                .words(11).monospacedDigit().foregroundStyle(Theme.quiet).frame(width: 52, alignment: .leading)
             VStack(alignment: .leading, spacing: 1) {
-                Text(step.title).font(.system(size: 12.5, weight: step.important ? .semibold : .regular)).foregroundStyle(
+                Text(step.title).words(12.5, step.important ? .semibold : .regular).foregroundStyle(
                     Theme.ink
                 )
                 .lineLimit(2)
-                if let note = note(step) { Text(note).font(.system(size: 11)).foregroundStyle(Theme.quiet).lineLimit(2) }
+                if let note = note(step) { Text(note).words(11).foregroundStyle(Theme.quiet).lineLimit(2) }
             }
             Spacer(minLength: 0)
             if step.canUndo, step.state == .done {

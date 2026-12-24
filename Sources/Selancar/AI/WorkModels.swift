@@ -198,13 +198,13 @@ private struct ModelRow: View {
                     if let choice, let source = center.source(of: choice) {
                         ProviderIcon(provider: source.provider, size: 14)
                     }
-                    Text(name).font(.system(size: 13)).foregroundStyle(choice == nil ? Theme.quiet : Theme.ink).lineLimit(1)
-                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold))
+                    Text(name).words(13).foregroundStyle(choice == nil ? Theme.quiet : Theme.ink).lineLimit(1)
+                    Sign("chevron.up.chevron.down").font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(Theme.quiet)
                 }
                 .padding(.horizontal, 10).frame(height: 28)
                 .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    Rounded(8)
                         .fill(isHovering || isOpen ? Theme.hover : Theme.field)
                 )
                 .contentShape(Rectangle())
@@ -217,7 +217,7 @@ private struct ModelRow: View {
         } label: {
             Text(title)
             let line = problem ?? [detail, effort].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-            if !line.isEmpty { Text(line).font(.caption).foregroundStyle(problem == nil ? Theme.quiet : Theme.warning) }
+            if !line.isEmpty { Text(line).words(10).foregroundStyle(problem == nil ? Theme.quiet : Theme.warning) }
         }
         .setting("\(title) \(detail) model AI Claude Codex OpenCode Grok Build Antigravity Muse effort default")
     }

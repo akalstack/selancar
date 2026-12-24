@@ -206,7 +206,7 @@ private struct EntryView: View, Equatable {
                     }
                 }
                 if offers.contains(.useKey) {
-                    Text("A key is billed by use, outside your plan.").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+                    Text("A key is billed by use, outside your plan.").words(12).foregroundStyle(Theme.quiet)
                 }
                 if offers.contains(.getOpenCode), let problem = shell.center?.shared.openCode.problem {
                     ProblemRow(text: problem)
@@ -219,7 +219,7 @@ private struct EntryView: View, Equatable {
         let _ = WorkCount.built("EntryView")
         switch entry.content {
         case .question where entry.asksToDrawAgain:
-            Text("The drawing could not be shown, so AI tries once more").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+            Text("The drawing could not be shown, so AI tries once more").words(12).foregroundStyle(Theme.quiet)
         case .question(let text):
             QuestionRow(shell: shell, chats: chats, chat: chat, entry: entry, text: text, isLast: isLastQuestion)
         case .work(let steps):
@@ -242,7 +242,7 @@ private struct EntryView: View, Equatable {
         case .problem(let text): ProblemRow(text: text)
         case .stopped:
             VStack(alignment: .leading, spacing: 10) {
-                Text("Stopped").font(.system(size: 13)).foregroundStyle(Theme.quiet)
+                Text("Stopped").words(13).foregroundStyle(Theme.quiet)
                 offers
             }
         case .failed(let reason):
@@ -252,12 +252,12 @@ private struct EntryView: View, Equatable {
             }
         case .change(let change):
             ChangeRow(change: change) { chats.core?.undo(change.step, in: chat.id) }
-        case .notice(let text): Text(text).font(.system(size: 12)).foregroundStyle(Theme.quiet)
+        case .notice(let text): Text(text).words(12).foregroundStyle(Theme.quiet)
         case .usedNote(let path):
             Button {
                 chats.core?.openNote(path)
             } label: {
-                Label("Read the note \(path)", systemImage: "note.text").font(.system(size: 13)).foregroundStyle(Theme.quiet)
+                Label("Read the note \(path)", systemImage: "note.text").words(13).foregroundStyle(Theme.quiet)
                     .lineLimit(2).contentShape(Rectangle())
             }
             .buttonStyle(PressStyle(scale: 0.985)).help("Open the note")
@@ -267,7 +267,7 @@ private struct EntryView: View, Equatable {
             } icon: {
                 NamedSkillIcon(skills: shell.skills, name: text, size: 14)
             }
-            .font(.system(size: 13)).foregroundStyle(Theme.quiet)
+            .words(13).foregroundStyle(Theme.quiet)
             .lineLimit(2).accessibilityElement(children: .combine)
         }
     }
@@ -322,14 +322,14 @@ private struct QuestionRow: View {
                 } icon: {
                     NamedSkillIcon(skills: shell.skills, name: skill, size: 15, color: Theme.accent)
                 }
-                .font(.system(size: 13, weight: .medium))
+                .words(13, .medium)
                 .foregroundStyle(Theme.accent).lineLimit(2)
                 .padding(.horizontal, 12).padding(.vertical, 7)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.bubble))
+                .background(Rounded(12).fill(Theme.bubble))
                 .accessibilityElement(children: .ignore).accessibilityLabel("With the skill \(skill)")
             }
             if entry.isUnread {
-                Text(chats.whenRead(chat.id)).font(.system(size: 12)).foregroundStyle(Theme.quiet).transition(.opacity)
+                Text(chats.whenRead(chat.id)).words(12).foregroundStyle(Theme.quiet).transition(.opacity)
             }
             let with = entry.sharedTabs + entry.files
             if !with.isEmpty {
@@ -337,7 +337,7 @@ private struct QuestionRow: View {
                     "With \(with.formatted(.list(type: .and).locale(Locale(identifier: "en"))))",
                     systemImage: entry.sharedTabs.isEmpty ? "paperclip" : "square.on.square"
                 )
-                .font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(2).multilineTextAlignment(.trailing)
+                .words(12).foregroundStyle(Theme.quiet).lineLimit(2).multilineTextAlignment(.trailing)
             }
         }
         .padding(.leading, BubbleText.room)
@@ -368,13 +368,13 @@ private struct QuestionRow: View {
             TextField("Question", text: Binding(get: { draft ?? "" }, set: { draft = $0 }), axis: .vertical).accessibilityLabel(
                 "Your question"
             )
-            .textFieldStyle(.plain).font(.system(size: 14)).foregroundStyle(Theme.ink).lineLimit(1...8)
+            .textFieldStyle(.plain).words(14).foregroundStyle(Theme.ink).lineLimit(1...8)
             .focused($isWriting)
             .makesNewLines()
             .onSubmit(send)
             .onExitCommand { draft = nil }
             .padding(.horizontal, 14).padding(.vertical, 9)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.bubble))
+            .background(Rounded(12).fill(Theme.bubble))
             HStack(spacing: 8) {
                 ChoiceButton(title: "Cancel", isMain: false) { draft = nil }
                 ChoiceButton(title: "Send", isMain: true, action: send).keyboardShortcut(.return, modifiers: .command)
@@ -415,7 +415,7 @@ struct SiteTile: View {
             .font(.system(size: size * 0.5, weight: .semibold, design: .rounded))
             .foregroundStyle(Theme.accent)
             .frame(width: size, height: size)
-            .background(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).fill(Theme.accent.opacity(0.13)))
+            .background(Rounded(size * 0.28).fill(Theme.accent.opacity(0.13)))
             .accessibilityHidden(true)
     }
 }
@@ -431,7 +431,7 @@ struct ChatTitle: View {
         HStack(spacing: 8) {
             if shell.view == .page { AllTasksButton(shell: shell, chats: chats).padding(.trailing, -4) }
             Text(shell.shownChat?.title ?? "Ask")
-                .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                .words(13, .semibold).foregroundStyle(Theme.ink).lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
             if chats.core == nil {
                 DemoTag()
@@ -454,9 +454,9 @@ struct ChatTitle: View {
 /// Always beside the name of a chat until a real AI answers.
 struct DemoTag: View {
     var body: some View {
-        Text("Demo").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.accent)
+        Text("Demo").words(11, .semibold).foregroundStyle(Theme.accent)
             .padding(.horizontal, 6).frame(height: 18)
-            .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Theme.accent.opacity(0.13)))
+            .background(Rounded(5).fill(Theme.accent.opacity(0.13)))
             .fixedSize()
             .help("Answers are prepared. No AI is connected yet.")
             .accessibilityLabel("Demo. Answers are prepared, no AI is connected yet.")
@@ -520,14 +520,14 @@ private struct ShowPageButton: View {
     @State private var isHovering = false
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.buttonRadius, style: .continuous)
+        let shape = Rounded(Theme.buttonRadius)
         Button(action: action) {
             HStack(spacing: 7) {
                 Group {
                     if let icon = page.favicon {
                         SitePicture(icon: icon, size: 15)
                     } else {
-                        Image(systemName: "doc").font(.system(size: 12, weight: .medium))
+                        Sign("doc").font(.system(size: 12, weight: .medium))
                     }
                 }
                 .frame(width: 15, height: 15)
@@ -536,7 +536,7 @@ private struct ShowPageButton: View {
                         .offset(x: 3, y: -3)
                         .opacity(isWaiting ? 1 : 0)
                 }
-                if !isNarrow { Text("Show page").font(.system(size: 13, weight: .medium)).fixedSize() }
+                if !isNarrow { Text("Show page").words(13, .medium).fixedSize() }
             }
             .foregroundStyle(isWaiting ? Theme.accent : Theme.ink)
             .padding(.horizontal, isNarrow ? 0 : 10)
@@ -643,7 +643,7 @@ struct ChatSuggestions: View {
     private func section(_ title: String, isDemo: Bool, @ViewBuilder rows: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
-                Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.quiet)
+                Text(title).words(12, .semibold).foregroundStyle(Theme.quiet)
                     .accessibilityAddTraits(.isHeader)
                 if isDemo { DemoTag() }
             }
@@ -667,14 +667,14 @@ struct SuggestionRow: View {
                 if let service {
                     ServiceIcon(mark: .service(service), size: 16).frame(width: 18)
                 } else {
-                    Image(systemName: symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet).frame(
+                    Sign(symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet).frame(
                         width: 18)
                 }
-                Text(title).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
+                Text(title).words(13).foregroundStyle(Theme.ink).lineLimit(1)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 10).frame(height: 34)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(isHovering ? Theme.hover : .clear))
+            .background(Rounded(9).fill(isHovering ? Theme.hover : .clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.985))

@@ -49,6 +49,7 @@ final class LivePicture: SurfaceView, ShapesPointer {
 
     override func updateLayer() {
         super.updateLayer()
+        still.layer?.cornerRadius = liveColors.style.radius(Self.radius)
         layer?.shadowColor = Theme.shadow.cg(in: self)
         layer?.shadowOpacity = shell.motion.effects == .full ? 0.16 : 0
         layer?.shadowRadius = 10
@@ -172,7 +173,7 @@ final class LivePicture: SurfaceView, ShapesPointer {
 
 private struct ExpandSign: View {
     var body: some View {
-        Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 11, weight: .semibold))
+        Sign("arrow.up.left.and.arrow.down.right").font(.system(size: 11, weight: .semibold))
             .foregroundStyle(Theme.ink)
             .frame(width: 26, height: 26)
             .background(Circle().fill(Theme.input).strokeBorder(Theme.hairline))

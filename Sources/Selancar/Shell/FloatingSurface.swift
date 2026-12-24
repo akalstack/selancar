@@ -18,6 +18,7 @@ struct SidebarSurface: View {
     @Environment(MotionSettings.self) private var motion
     @Environment(\.colorScheme) private var scheme
     @Environment(\.palette) private var palette
+    @Environment(\.style) private var style
 
     /// In the light theme a change in tone and a very soft shadow set it apart, and no line. On black a shadow cannot be
     /// seen, so there it keeps its faint edge. Increase Contrast has a clear line in both.
@@ -31,11 +32,11 @@ struct SidebarSurface: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.sidebarRadius, style: .continuous)
+        let shape = Rounded(Theme.sidebarRadius)
         surface(shape).background { if isSoft { SoftShadow(shape: shape) } }
     }
 
-    @ViewBuilder private func surface(_ shape: RoundedRectangle) -> some View {
+    @ViewBuilder private func surface(_ shape: Rounded) -> some View {
         switch material {
         case .glass:
             if #available(macOS 26, *) {
@@ -45,7 +46,7 @@ struct SidebarSurface: View {
                     Color.clear.glassEffect(.regular.tint(Theme.glassTint.color(palette)), in: Rectangle()).padding(-Self.rim)
                         .overlay(shape.fill(Theme.glassCover)).clipShape(shape)
                 } else {
-                    Color.clear.glassEffect(.regular.tint(Theme.glassTint.color(palette)), in: shape)
+                    Color.clear.glassEffect(.regular.tint(Theme.glassTint.color(palette)), in: shape.shape(in: style))
                         .overlay(shape.fill(Theme.glassCover).strokeBorder(edge))
                 }
             }
@@ -61,7 +62,7 @@ struct SidebarSurface: View {
 
 /// Only around the shape. Under glass it would make the glass darker.
 private struct SoftShadow: View {
-    let shape: RoundedRectangle
+    let shape: Rounded
 
     var body: some View {
         shape.fill(Theme.panel)
@@ -76,7 +77,7 @@ private struct SoftShadow: View {
 /// A panel that floats over the window: the open address bar, the list of commands, the tab list. Its shadow and a
 /// lighter color set it apart, not a line around it. On black no shadow can be seen, so there it has a faint edge.
 struct FloatingPanel: View {
-    let shape: RoundedRectangle
+    let shape: Rounded
 
     var body: some View {
         shape.fill(Theme.input)
@@ -89,7 +90,7 @@ struct FloatingPanel: View {
 /// The surface of the bar at the top. While nobody uses it, it is only a faint place to click. Its color goes from
 /// there to the one of a panel, and what lies below never shines through more than before.
 struct BarSurface: View {
-    let shape: RoundedRectangle
+    let shape: Rounded
     /// 0 at rest, 1 in use.
     let progress: CGFloat
     let isHovering: Bool

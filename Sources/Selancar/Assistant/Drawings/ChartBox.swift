@@ -101,11 +101,11 @@ private struct ChartFigure: View {
             if !chart.title.isEmpty || !chart.unit.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
                     if !chart.title.isEmpty {
-                        Text(chart.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink)
+                        Text(chart.title).words(14, .semibold).foregroundStyle(Theme.ink)
                             .accessibilityAddTraits(.isHeader)
                     }
                     if !chart.unit.isEmpty, chart.kind != .parts {
-                        Text("In \(chart.unit)").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+                        Text("In \(chart.unit)").words(12).foregroundStyle(Theme.quiet)
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -114,14 +114,14 @@ private struct ChartFigure: View {
             HStack(spacing: 12) {
                 Button(action: toggle) {
                     Label(showsTable ? "Show as chart" : "Show as table", systemImage: showsTable ? "chart.bar" : "tablecells")
-                        .font(.system(size: 12)).foregroundStyle(Theme.quiet).frame(height: 24).contentShape(Rectangle())
+                        .words(12).foregroundStyle(Theme.quiet).frame(height: 24).contentShape(Rectangle())
                 }
                 .buttonStyle(PressStyle(scale: 0.97))
                 if let source = chart.source {
                     Button {
                         follow(source)
                     } label: {
-                        Text("From \(source.siteName)").font(.system(size: 12)).foregroundStyle(Theme.accent).lineLimit(1)
+                        Text("From \(source.siteName)").words(12).foregroundStyle(Theme.accent).lineLimit(1)
                             .frame(height: 24).contentShape(Rectangle())
                     }
                     .buttonStyle(PressStyle(scale: 0.97)).help(source.absoluteString)
@@ -145,7 +145,7 @@ private struct ChartTable: View {
                         Text(chart.series[index].name.isEmpty ? "Value" : chart.series[index].name).gridColumnAlignment(.trailing)
                     }
                 }
-                .font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.quiet).padding(.vertical, 6)
+                .words(12, .semibold).foregroundStyle(Theme.quiet).padding(.vertical, 6)
                 ForEach(chart.labels.indices, id: \.self) { row in
                     Rectangle().fill(Theme.hairline).frame(height: 1).gridCellUnsizedAxes(.horizontal)
                     GridRow {
@@ -154,12 +154,12 @@ private struct ChartTable: View {
                             Text(chart.series[index].values[row].map { chart.written($0) } ?? "–").monospacedDigit()
                         }
                     }
-                    .font(.system(size: 13)).foregroundStyle(Theme.ink).padding(.vertical, 5)
+                    .words(13).foregroundStyle(Theme.ink).padding(.vertical, 5)
                 }
             }
             .textSelection(.enabled).padding(.horizontal, 12)
         }
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.field))
+        .background(Rounded(10).fill(Theme.field))
     }
 }

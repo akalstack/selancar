@@ -95,15 +95,15 @@ struct ExtensionCard: View {
                     if let icon = question.icon {
                         Image(nsImage: icon).resizable().interpolation(.high)
                     } else {
-                        Image(systemName: "puzzlepiece.extension").foregroundStyle(Theme.accent)
+                        Sign("puzzlepiece.extension").foregroundStyle(Theme.accent)
                     }
                 }
                 .frame(width: 28, height: 28).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(Self.title(question)).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
+                    Text(Self.title(question)).words(13, .medium).foregroundStyle(Theme.ink).lineLimit(1)
                         .truncationMode(.middle)
                     Text(question.permissions.isEmpty ? "It needs no permission" : "It can")
-                        .font(.system(size: 12)).foregroundStyle(Theme.quiet)
+                        .words(12).foregroundStyle(Theme.quiet)
                 }
             }
             .frame(height: 34)
@@ -132,7 +132,7 @@ struct ExtensionCard: View {
         }
         .padding(14)
         .frame(maxHeight: .infinity)
-        .background(FloatingPanel(shape: RoundedRectangle(cornerRadius: 12, style: .continuous)))
+        .background(FloatingPanel(shape: Rounded(12)))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Self.title(question))
         .task {

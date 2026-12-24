@@ -75,7 +75,7 @@ struct ReachButtons: View {
             return Button {
                 reading.goToNewest()
             } label: {
-                Image(systemName: "arrow.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink)
+                Sign("arrow.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink)
                     .frame(width: ReachButtons.height, height: ReachButtons.height)
                     .background(Floating(shape: Circle(), fill: Theme.input))
                     .contentShape(Circle())
@@ -105,7 +105,7 @@ private struct FloatingButton: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 if !isMain { Circle().fill(Theme.accent).frame(width: 8, height: 8) }
-                Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(isMain ? Theme.onAccent : Theme.accent)
+                Text(title).words(13, .medium).foregroundStyle(isMain ? Theme.onAccent : Theme.accent)
             }
             .padding(.horizontal, 14).frame(height: ReachButtons.height)
             .background(Floating(shape: Capsule(), fill: isMain ? Theme.accent : Theme.input))
@@ -191,7 +191,7 @@ struct FinishedSteps: View {
                 withAnimation(motion.morph(.entry)) { chat.folds.toggle("group \(id)") }
             } content: {
                 SiteIcons(sites: steps.sites, store: shell.store)
-                Text(steps.summary).font(.system(size: 13)).foregroundStyle(Theme.quiet).lineLimit(1)
+                Text(steps.summary).words(13).foregroundStyle(Theme.quiet).lineLimit(1)
             }
             .frame(height: 24)
             // A folded group costs only its line.
@@ -214,13 +214,13 @@ private struct FoldButton<Content: View>: View {
         Button(action: action) {
             HStack(spacing: 9) {
                 content
-                Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.quiet)
+                Sign("chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.quiet)
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
             }
             .frame(height: 24)
             .contentShape(Rectangle())
             .background {
-                RoundedRectangle(cornerRadius: 7, style: .continuous).fill(isHovering ? Theme.hover : .clear)
+                Rounded(7).fill(isHovering ? Theme.hover : .clear)
                     .padding(.horizontal, -6)
             }
         }
@@ -241,7 +241,7 @@ private struct SiteIcons: View {
             HStack(spacing: 3) {
                 ForEach(sites.prefix(StepGroup.shownSites), id: \.self) { SiteIcon(site: $0, size: 16, store: store).help($0) }
                 if sites.count > StepGroup.shownSites {
-                    Text("+\(sites.count - StepGroup.shownSites)").font(.system(size: 11, weight: .medium)).foregroundStyle(
+                    Text("+\(sites.count - StepGroup.shownSites)").words(11, .medium).foregroundStyle(
                         Theme.quiet)
                 }
             }
@@ -294,7 +294,7 @@ private struct StepList: View {
                 ForEach(shown) { step in
                     PageLink(shell: shell, page: step.page) {
                         Text(line.isSite ? step.words(namesSite: false) : step.subject)
-                            .font(.system(size: 12)).foregroundStyle(step.state == .failed ? Theme.quiet : Theme.ink).lineLimit(1)
+                            .words(12).foregroundStyle(step.state == .failed ? Theme.quiet : Theme.ink).lineLimit(1)
                     }
                 }
                 if shown.count < line.steps.count {
@@ -326,23 +326,23 @@ private struct StepRow: View, Equatable {
                     } else if let connector = line.connector, line.state != .failed {
                         ConnectorIcon(connectors: connectors, id: connector, size: 16)
                     } else {
-                        Image(systemName: symbol).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.quiet)
+                        Sign(symbol).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.quiet)
                     }
                 }
                 .frame(width: 16)
-                Text(line.title).font(.system(size: 13)).foregroundStyle(line.state == .failed ? Theme.quiet : Theme.ink)
+                Text(line.title).words(13).foregroundStyle(line.state == .failed ? Theme.quiet : Theme.ink)
                     .lineLimit(1)
                     .layoutPriority(1)
                 if !line.detail.isEmpty {
-                    Text(line.detail).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1)
+                    Text(line.detail).words(12).foregroundStyle(Theme.quiet).lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold)).foregroundStyle(Theme.quiet)
+                Sign("chevron.right").font(.system(size: 8, weight: .bold)).foregroundStyle(Theme.quiet)
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
                     .opacity(isHovering || isOpen ? 1 : 0)
             }
             .padding(.horizontal, 8).frame(height: 28)
-            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(isHovering ? Theme.hover : .clear))
+            .background(Rounded(7).fill(isHovering ? Theme.hover : .clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.985))
@@ -374,17 +374,17 @@ private struct StepDetail: View {
         VStack(alignment: .leading, spacing: 6) {
             if let page = step.page {
                 PageLink(shell: shell, page: page) {
-                    Text(page.siteName).font(.system(size: 12)).foregroundStyle(Theme.accent).lineLimit(1)
+                    Text(page.siteName).words(12).foregroundStyle(Theme.accent).lineLimit(1)
                 }
             }
             if let picture {
                 Image(nsImage: picture).resizable().aspectRatio(contentMode: .fill)
                     .frame(width: 200, height: 124, alignment: .top)
-                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.hairline))
+                    .clipShape(Rounded(8))
+                    .overlay(Rounded(8).strokeBorder(Theme.hairline))
                     .accessibilityLabel("The page at that moment")
             } else if step.page == nil {
-                Text(step.startedAt.formatted(date: .omitted, time: .shortened)).font(.system(size: 12)).foregroundStyle(
+                Text(step.startedAt.formatted(date: .omitted, time: .shortened)).words(12).foregroundStyle(
                     Theme.quiet)
             }
         }
@@ -419,7 +419,7 @@ private struct MoreButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text("Show \(count) \(word)").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.accent)
+            Text("Show \(count) \(word)").words(12, .medium).foregroundStyle(Theme.accent)
                 .padding(.horizontal, 8).frame(height: 26).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.985))
@@ -436,14 +436,14 @@ struct ChoiceButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title).font(.system(size: 13, weight: .medium))
+            Text(title).words(13, .medium)
                 .foregroundStyle(isMain ? Theme.onAccent : Theme.ink)
                 .padding(.horizontal, 12).frame(height: 28)
                 .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous).fill(
+                    Rounded(8).fill(
                         isMain ? Theme.accent : isHovering ? Theme.hover : Theme.input)
                 )
-                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(isMain ? .clear : Theme.hairline))
+                .overlay(Rounded(8).strokeBorder(isMain ? .clear : Theme.hairline))
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.96))
@@ -456,11 +456,11 @@ struct ActionRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
-            Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent)
+            Sign(symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent)
                 .frame(width: 28, height: 28).background(Circle().fill(Theme.accent.opacity(0.13)))
             VStack(alignment: .leading, spacing: 2) {
-                Text(action.title).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.ink)
-                if !action.detail.isEmpty { Text(action.detail).font(.system(size: 12)).foregroundStyle(Theme.quiet) }
+                Text(action.title).words(14, .medium).foregroundStyle(Theme.ink)
+                if !action.detail.isEmpty { Text(action.detail).words(12).foregroundStyle(Theme.quiet) }
             }
         }
         .accessibilityElement(children: .combine)
@@ -485,13 +485,13 @@ struct ChangeRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
-            Image(systemName: change.isUndone ? "arrow.uturn.backward" : "checkmark").font(.system(size: 11, weight: .semibold))
+            Sign(change.isUndone ? "arrow.uturn.backward" : "checkmark").font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(change.isUndone ? Theme.quiet : Theme.accent)
                 .frame(width: 28, height: 28).background(
                     Circle().fill(change.isUndone ? Theme.field : Theme.accent.opacity(0.13)))
             VStack(alignment: .leading, spacing: 2) {
-                Text(change.title).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.ink)
-                if let detail { Text(detail).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(2) }
+                Text(change.title).words(14, .medium).foregroundStyle(Theme.ink)
+                if let detail { Text(detail).words(12).foregroundStyle(Theme.quiet).lineLimit(2) }
             }
             .accessibilityElement(children: .combine)
             if change.canUndo, !change.isUndone {
@@ -514,8 +514,8 @@ struct ProblemRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 9) {
-            Image(systemName: "exclamationmark.triangle").font(.system(size: 12, weight: .medium))
-            Text(text).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
+            Sign("exclamationmark.triangle").font(.system(size: 12, weight: .medium))
+            Text(text).words(13).fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(Theme.warning)
         .accessibilityElement(children: .combine)

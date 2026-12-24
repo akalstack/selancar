@@ -157,12 +157,12 @@ struct PlaybackCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: PlaybackMark.symbol).font(.system(size: 15, weight: .medium))
+                Sign(PlaybackMark.symbol).font(.system(size: 15, weight: .medium))
                     .foregroundStyle(Theme.accent).frame(width: 22).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(offer.title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
+                    Text(offer.title).words(13, .medium).foregroundStyle(Theme.ink)
                     Text(offer.text)
-                        .font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(3)
+                        .words(12).foregroundStyle(Theme.quiet).lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -178,7 +178,7 @@ struct PlaybackCard: View {
         }
         .padding(14)
         .frame(maxHeight: .infinity)
-        .background(FloatingPanel(shape: RoundedRectangle(cornerRadius: 12, style: .continuous)))
+        .background(FloatingPanel(shape: Rounded(12)))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(offer.title)
     }
@@ -196,8 +196,8 @@ struct PlaybackMark: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            Image(systemName: Self.symbol).font(.system(size: 11, weight: .medium))
-            if Self.hasRoom(in: bar) { Text(Self.title).font(.system(size: 12)).fixedSize() }
+            Sign(Self.symbol).font(.system(size: 11, weight: .medium))
+            if Self.hasRoom(in: bar) { Text(Self.title).words(12).fixedSize() }
         }
         .frame(width: Self.width(in: bar), alignment: .leading)
         .foregroundStyle(Theme.quiet)
@@ -214,11 +214,11 @@ struct PlaybackRows: View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(works, id: \.ability) { ability, isThere in
                 HStack(spacing: 10) {
-                    Image(systemName: isThere ? "checkmark" : "minus").font(.system(size: 10, weight: .semibold)).frame(width: 20)
+                    Sign(isThere ? "checkmark" : "minus").font(.system(size: 10, weight: .semibold)).frame(width: 20)
                         .accessibilityHidden(true)
-                    Text(ability.title).font(.system(size: 12))
+                    Text(ability.title).words(12)
                     Spacer(minLength: 0)
-                    if !isThere { Text(EngineAbility.reason).font(.system(size: 11)).lineLimit(1).layoutPriority(-1) }
+                    if !isThere { Text(EngineAbility.reason).words(11).lineLimit(1).layoutPriority(-1) }
                 }
                 .foregroundStyle(isThere ? Theme.ink : Theme.quiet)
                 .accessibilityElement(children: .ignore)

@@ -77,7 +77,7 @@ struct SuggestionList: View {
             .padding(Self.inset)
         }
         .frame(width: frame.width, height: frame.height)
-        .background(FloatingPanel(shape: RoundedRectangle(cornerRadius: 12, style: .continuous)))
+        .background(FloatingPanel(shape: Rounded(12)))
         .offset(x: frame.minX, y: frame.minY)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Saved passwords")
@@ -93,15 +93,15 @@ private struct SavedNameRow: View {
     var body: some View {
         Button(action: press) {
             HStack(spacing: 10) {
-                Image(systemName: symbol).font(.system(size: 12, weight: .medium))
+                Sign(symbol).font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.quiet).frame(width: 18).accessibilityHidden(true)
-                Text(title).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
+                Text(title).words(13).lineLimit(1).truncationMode(.middle)
                     .foregroundStyle(row.name.isEmpty ? Theme.quiet : Theme.ink)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 10)
             .frame(maxHeight: .infinity)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(isSelected ? Theme.hover : .clear))
+            .background(Rounded(8).fill(isSelected ? Theme.hover : .clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -154,9 +154,9 @@ struct PasswordCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                Image(systemName: "key.fill").font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.accent)
+                Sign("key.fill").font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.accent)
                     .frame(width: 22).accessibilityHidden(true)
-                Text(Self.text(question)).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(2)
+                Text(Self.text(question)).words(13).foregroundStyle(Theme.ink).lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .help(question.site)
@@ -164,10 +164,10 @@ struct PasswordCard: View {
             if !question.isUpdate {
                 PromptField("Username", text: $username, prompt: "Username").labelsHidden().textFieldStyle(.plain)
                     .accessibilityLabel("Username")
-                    .font(.system(size: 13)).foregroundStyle(Theme.ink).autocorrectionDisabled()
+                    .words(13).foregroundStyle(Theme.ink).autocorrectionDisabled()
                     .onSubmit { answer(.save) }
                     .padding(.horizontal, 10).frame(height: 30)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.field))
+                    .background(Rounded(8).fill(Theme.field))
                 Spacer(minLength: 8)
             }
             HStack(spacing: 6) {
@@ -179,7 +179,7 @@ struct PasswordCard: View {
         }
         .padding(14)
         .frame(maxHeight: .infinity)
-        .background(FloatingPanel(shape: RoundedRectangle(cornerRadius: 12, style: .continuous)))
+        .background(FloatingPanel(shape: Rounded(12)))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Self.text(question))
     }

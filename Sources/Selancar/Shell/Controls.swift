@@ -17,7 +17,7 @@ struct PressStyle: ButtonStyle {
             .scaleEffect(isPressed && motion?.effects != .reduced ? scale : 1)
             .opacity(isPressed && motion?.effects == .reduced ? 0.6 : 1)
             .animation(motion?.move(isPressed ? .pressDown : .pressUp), value: isPressed)
-            .contentShape(.focusEffect, RoundedRectangle(cornerRadius: radius, style: .continuous).inset(by: reach))
+            .contentShape(.focusEffect, Rounded(radius).inset(by: reach))
     }
 }
 
@@ -37,9 +37,9 @@ struct WordButtonStyle: ButtonStyle {
         private var ink: ThemeColor { isMain ? Theme.onAccent : configuration.role == .destructive ? Theme.warning : Theme.ink }
 
         var body: some View {
-            let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
+            let shape = Rounded(7)
             PressStyle(scale: 0.96, radius: 7).makeBody(configuration: configuration)
-                .font(.system(size: 12.5, weight: .medium)).foregroundStyle(ink).lineLimit(1)
+                .words(12.5, .medium).foregroundStyle(ink).lineLimit(1)
                 .padding(.horizontal, 11).frame(height: 26)
                 .background {
                     shape.fill(isMain ? Theme.accent : Theme.field)
@@ -79,12 +79,12 @@ struct IconButton: View {
         let _ = WorkCount.built("IconButton")
         let radius = radius ?? (isRound ? size / 2 : min(Theme.buttonRadius, size * 0.36))
         Button(action: action) {
-            Image(systemName: symbol)
+            Sign(symbol)
                 .font(.system(size: iconSize, weight: .medium))
                 .foregroundStyle(Theme.ink.opacity(isEnabled ? Theme.presence(0.8) : 0.28))
                 .frame(width: size, height: size)
                 .background(
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    Rounded(radius)
                         .fill(isHovering && isEnabled ? Theme.hover : .clear)
                 )
                 .padding(reach)
@@ -121,7 +121,7 @@ struct RowButton: View {
         let _ = WorkCount.built("RowButton")
         Button(action: action) {
             // A cross looks larger than other symbols.
-            Image(systemName: symbol).font(.system(size: symbol == "xmark" ? size * 0.44 : size * 0.52, weight: .medium))
+            Sign(symbol).font(.system(size: symbol == "xmark" ? size * 0.44 : size * 0.52, weight: .medium))
         }
         .buttonStyle(Style(size: size, reach: reach, isHovering: isHovering))
         .onHover { isHovering = $0 }
@@ -136,7 +136,7 @@ struct RowButton: View {
         @Environment(\.isEnabled) private var isEnabled
 
         func makeBody(configuration: Configuration) -> some View {
-            let shape = RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
+            let shape = Rounded(size * 0.3)
             let isLit = isHovering && isEnabled
             configuration.label
                 .foregroundStyle(isLit ? Theme.ink : Theme.quiet)
@@ -186,7 +186,7 @@ struct MorphSurface<Content: View, Surface: View>: View, Animatable {
     var isOpen: Bool
     @ViewBuilder var content: (CGFloat) -> Content
     /// What it is made of, for how far it is open.
-    @ViewBuilder var surface: (CGFloat, RoundedRectangle) -> Surface
+    @ViewBuilder var surface: (CGFloat, Rounded) -> Surface
 
     var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGRect.AnimatableData, CGRect.AnimatableData>> {
         get { .init(progress, .init(closed.animatableData, open.animatableData)) }
@@ -209,8 +209,7 @@ struct MorphSurface<Content: View, Surface: View>: View, Animatable {
     var body: some View {
         let rect = rect
         let _ = MotionProbe.record("commandBar", progress)
-        let shape = RoundedRectangle(
-            cornerRadius: max(0, closedRadius + (openRadius - closedRadius) * progress), style: .continuous)
+        let shape = Rounded(max(0, closedRadius + (openRadius - closedRadius) * progress))
         content(progress)
             .frame(width: open.width, height: open.height, alignment: .topLeading)
             .frame(width: rect.width, height: rect.height, alignment: .topLeading)

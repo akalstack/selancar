@@ -347,7 +347,7 @@ private struct PageOverlay: View {
     var body: some View {
         ZStack {
             if let page, let failure = page.failure {
-                FailureView(failure: failure) { page.engine.reload() }
+                FailureView(failure: failure) { page.engine.reload() }.keepingPeopleSafe()
             }
             if let page, let suggestions = page.suggestions, page.failure == nil {
                 GeometryReader { SuggestionList(shell: shell, page: page, suggestions: suggestions, size: $0.size) }
@@ -376,7 +376,7 @@ private struct AgentPointer: View {
         ZStack(alignment: .topLeading) {
             Color.clear
             if let target = presence.target {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                Rounded(6)
                     .fill(Theme.accent.opacity(0.16))
                     .strokeBorder(Theme.accent, lineWidth: 2)
                     .frame(width: target.width + 12, height: target.height + 8)
@@ -384,7 +384,7 @@ private struct AgentPointer: View {
                     .transition(.opacity)
             }
             if let pointer = presence.pointer {
-                Image(systemName: "cursorarrow")
+                Sign("cursorarrow")
                     .font(.system(size: 24, weight: .semibold))
                     .foregroundStyle(Theme.accent)
                     .shadow(color: Theme.shadow.opacity(0.35), radius: 3, y: 1)
@@ -405,13 +405,13 @@ private struct FailureView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Text(title).font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.ink)
-            Text(detail).font(.system(size: 13)).foregroundStyle(Theme.quiet)
+            Text(title).words(20, .semibold).foregroundStyle(Theme.ink)
+            Text(detail).words(13).foregroundStyle(Theme.quiet)
                 .multilineTextAlignment(.center).frame(maxWidth: 380)
             Button(action: retry) {
-                Text("Try Again").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
+                Text("Try Again").words(13, .medium).foregroundStyle(Theme.ink)
                     .padding(.horizontal, 14).frame(height: 32)
-                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.field))
+                    .background(Rounded(9).fill(Theme.field))
             }
             .buttonStyle(PressStyle(scale: 0.96))
             .padding(.top, 8)

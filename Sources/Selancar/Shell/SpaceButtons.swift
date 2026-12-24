@@ -41,7 +41,7 @@ struct SpaceBadge: View {
             .animation(motion.fade, value: waits)
             .frame(width: ShellLayout.button, height: ShellLayout.button)
             .background(
-                RoundedRectangle(cornerRadius: Theme.buttonRadius, style: .continuous).fill(isHovering ? Theme.hover : .clear)
+                Rounded(Theme.buttonRadius).fill(isHovering ? Theme.hover : .clear)
             )
             .padding(ShellLayout.buttonReach)
             .contentShape(Rectangle())
@@ -62,7 +62,7 @@ struct SpaceBadge: View {
 
     @ViewBuilder private var mark: some View {
         if shell.space.isPrivate {
-            Image(systemName: "eyeglasses").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accent)
+            Sign("eyeglasses").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accent)
         } else {
             ProfileMark(profile: shell.space.profile)
         }
@@ -104,9 +104,9 @@ struct ProfileMark: View {
     var body: some View {
         let _ = WorkCount.built("ProfileMark")
         let color = Theme.group(profile.color)
-        Text(profile.letter).font(.system(size: size * 0.55, weight: .semibold)).foregroundStyle(color)
+        Text(profile.letter).words(size * 0.55, .semibold).foregroundStyle(color)
             .frame(width: size, height: size)
-            .background(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous).fill(color.opacity(0.18)))
+            .background(Rounded(size * 0.3).fill(color.opacity(0.18)))
             .accessibilityHidden(true)
     }
 }

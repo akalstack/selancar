@@ -67,7 +67,7 @@ private struct WhoAnswers: View {
                 Text("AI apps on this Mac")
                 Spacer()
                 if center.looking.isEmpty {
-                    Button("Look Again") { Task { await center.look() } }.buttonStyle(.link).font(.callout)
+                    Button("Look Again") { Task { await center.look() } }.buttonStyle(.link).words(12)
                 } else {
                     ProgressView().controlSize(.small)
                 }
@@ -100,7 +100,7 @@ private struct WhoAnswers: View {
                     }
                 } label: {
                     Text(source.name)
-                    Text(details(source)).font(.caption).foregroundStyle(Theme.quiet)
+                    Text(details(source)).words(10).foregroundStyle(Theme.quiet)
                 }
             }
             if showsOpenCode { OpenCodeRow(helper: center.shared.openCode) }
@@ -108,7 +108,7 @@ private struct WhoAnswers: View {
                 Button("Add a Model…") { isAdding = true }
             } label: {
                 Text("Local model or API")
-                Text("Ollama, LM Studio, OpenAI, Anthropic and others").font(.caption).foregroundStyle(Theme.quiet)
+                Text("Ollama, LM Studio, OpenAI, Anthropic and others").words(10).foregroundStyle(Theme.quiet)
             }
         } header: {
             Text("Added models")
@@ -213,7 +213,7 @@ private struct AddModel: View {
                             Button("Use") { fill(app.name, app.address, tests: true) }
                         } label: {
                             Text(app.name)
-                            Text("Running on this Mac").font(.caption).foregroundStyle(Theme.quiet)
+                            Text("Running on this Mac").words(10).foregroundStyle(Theme.quiet)
                         }
                     }
                     SettingRow("Online service") {
@@ -333,7 +333,7 @@ private struct AddModel: View {
 /// Below a group, on the same left edge as its titles.
 struct SettingsFooter: ViewModifier {
     func body(content: Content) -> some View {
-        content.font(.caption).foregroundStyle(Theme.quiet).multilineTextAlignment(.leading)
+        content.words(10).foregroundStyle(Theme.quiet).multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

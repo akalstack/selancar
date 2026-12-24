@@ -397,14 +397,14 @@ final class GhostView: NSView {
 
         var body: some View {
             let tabs = tabs
-            let shape = RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous)
+            let shape = Rounded(Theme.tabRadius)
             HStack(spacing: 8) {
                 if let id = lead {
                     TabIcon(shell: shell, id: id, name: shell.store.tabs[id]?.url?.siteName ?? "", size: 16)
                 } else {
-                    Image(systemName: "link").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
+                    Sign("link").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
                 }
-                Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
+                Text(title).words(13, .medium).foregroundStyle(Theme.ink).lineLimit(1)
                 Spacer(minLength: 0)
                 if tabs.count > 1 { CountBadge(count: tabs.count) }
             }
@@ -437,7 +437,7 @@ struct CountBadge: View {
     let count: Int
 
     var body: some View {
-        Text("\(count)").font(.system(size: 11, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.onAccent)
+        Text("\(count)").words(11, .semibold).monospacedDigit().foregroundStyle(Theme.onAccent)
             .padding(.horizontal, 6).frame(minWidth: 18, minHeight: 18)
             .background(Capsule().fill(Theme.accent))
             .fixedSize()

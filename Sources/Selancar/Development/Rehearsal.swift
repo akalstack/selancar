@@ -213,6 +213,16 @@ enum Rehearsal {
                 if let hex = UInt32(value, radix: 16) { look.colors = .own(Shade(hex)) }
             }
             print("theme", shell.space.look.look.name, shell.space.look.made.isMovedInLight, shell.space.look.made.isMovedInDark)
+        // "style:Quicksand,pixel,0.4"
+        case "style":
+            let parts = value.split(separator: ",").map(String.init)
+            shell.space.look.change { look in
+                look.style = LookStyle(
+                    font: parts.first.flatMap(ThemeFont.init(name:)) ?? .system,
+                    icons: parts.dropFirst().first.flatMap(IconSet.init(rawValue:)) ?? .standard,
+                    corners: parts.dropFirst(2).first.flatMap(Double.init) ?? 1)
+            }
+            print("style", Typeface.font(13, in: shell.space.look.style.font).familyName ?? "-", shell.space.look.style.icons)
         case "background":
             shell.space.look.change { look in
                 look.newTab.background =

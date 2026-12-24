@@ -74,7 +74,7 @@ struct SettingsForm<Content: View>: View {
             Form { content }.formStyle(CalmFormStyle(page: page, query: query))
         } else if query.map({ SettingsSearch.finds($0, in: page) }) ?? true {
             VStack(alignment: .leading, spacing: 0) {
-                if query != nil { Text(page.title).font(.system(size: 14, weight: .semibold)).padding(.top, 24) }
+                if query != nil { Text(page.title).words(14, .semibold).padding(.top, 24) }
                 // The rows cannot be told apart there, so a page that fits shows all of its rows.
                 Form { content }.formStyle(.grouped).scrollContentBackground(.hidden).scrollDisabled(true)
                     .fixedSize(horizontal: false, vertical: true)
@@ -150,7 +150,7 @@ private struct CalmFormStyle: FormStyle {
     }
 
     private func heading(@ViewBuilder _ title: () -> some View) -> some View {
-        title().font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink)
+        title().words(14, .semibold).foregroundStyle(Theme.ink)
             .padding(.top, 26).padding(.bottom, 4).accessibilityAddTraits(.isHeader)
     }
 }
@@ -162,13 +162,13 @@ private struct CalmRowStyle: LabeledContentStyle {
             VStack(alignment: .leading, spacing: 2) {
                 // The first text is the name, and what follows is about it.
                 Group(subviews: configuration.label) { parts in
-                    parts.first.font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
-                    ForEach(parts.dropFirst()) { $0.font(.system(size: 12)).foregroundStyle(Theme.quiet) }
+                    parts.first.words(13, .medium).foregroundStyle(Theme.ink)
+                    ForEach(parts.dropFirst()) { $0.words(12).foregroundStyle(Theme.quiet) }
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            configuration.content.font(.system(size: 13)).foregroundStyle(Theme.ink)
+            configuration.content.words(13).foregroundStyle(Theme.ink)
         }
     }
 }

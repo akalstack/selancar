@@ -9,7 +9,7 @@ struct SitePicture: View {
 
     var body: some View {
         let vanishes = Vanishing.of(icon, isDark: scheme == .dark)
-        let shape = RoundedRectangle(cornerRadius: size * 0.2, style: .continuous)
+        let shape = Rounded(size * 0.2)
         Image(nsImage: icon).resizable().interpolation(.high).scaledToFit()
             .padding(vanishes ? size * 0.1 : 0)
             .frame(width: size, height: size)
