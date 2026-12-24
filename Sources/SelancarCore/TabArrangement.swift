@@ -290,9 +290,15 @@ public struct HorizontalTabArrangement: TabArrangement, Equatable {
     /// Between the edge of the bar and its tabs.
     public static let inset: CGFloat = 3
     private static let widthOfActive: CGFloat = 132
+    /// A few tabs do not spread over the whole bar, so the button for a new one stays beside them.
+    public static let widest: CGFloat = 240
+    /// Between the last tab and the button for a new one.
+    private static let beforeButton: CGFloat = 4
     /// How far a tab can be pulled past the left end.
     private static let pull: CGFloat = 120
     private var icon: CGFloat { height + 8 }
+    /// What the button for a new tab takes after the last one.
+    private var end: CGFloat { Self.beforeButton + height }
 
     /// Of the bar.
     public static func height(_ size: TabSize) -> CGFloat { size == .compact ? 28 : 34 }
@@ -331,7 +337,7 @@ public struct HorizontalTabArrangement: TabArrangement, Equatable {
     /// What each item gets, unless it needs more than that.
     /// - Parameter isComing: One more is held over the bar, and the others leave room for it.
     public func share(_ outline: TabOutline, isComing: Bool = false) -> CGFloat {
-        var least: [CGFloat] = [], room = width - rowsLeft(outline) - Self.inset - extra + gap
+        var least: [CGFloat] = [], room = width - rowsLeft(outline) - end - extra + gap
         var hasActive = active == nil || outline.pinned.contains { $0.tabs.contains(active!) }
         for row in outline.rows {
             if case .unit(let unit) = row {
@@ -355,7 +361,7 @@ public struct HorizontalTabArrangement: TabArrangement, Equatable {
             left -= 1
             share = need
         }
-        return max(icon, min(share, kept ?? .infinity))
+        return max(icon, min(share, kept ?? .infinity, Self.widest))
     }
 
     /// Where every row begins and how wide it is.
@@ -366,7 +372,7 @@ public struct HorizontalTabArrangement: TabArrangement, Equatable {
             let width: CGFloat =
                 switch row {
                 case .unit(let unit): max(share, least(unit))
-                // The button for a new tab is in the toolbar.
+                // The button for a new tab is no tab, and has a place of its own.
                 case .newTab: 0
                 case .group, .earlier: headingWidth(row)
                 }
@@ -394,8 +400,8 @@ public struct HorizontalTabArrangement: TabArrangement, Equatable {
             case .newTab, .earlier: break
             }
         }
-        frames.newTabButton = CGRect(x: end + Self.inset, y: Self.inset, width: 0, height: height)
-        frames.size = CGSize(width: end + Self.inset + extra, height: height + Self.inset * 2)
+        frames.newTabButton = CGRect(x: end + Self.beforeButton, y: Self.inset, width: height, height: height)
+        frames.size = CGSize(width: frames.newTabButton.maxX + extra, height: height + Self.inset * 2)
         return frames
     }
 

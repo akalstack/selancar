@@ -28,7 +28,6 @@ final class StageView: NSView, ShellStage {
     private let tabBar: TabBarView
     private let navigationGround: NSView
     private let actionGround: NSView
-    private let newTab: NSView
     private let address: AddressBarView
     let addressHead: AddressHead
     private let extensions: NSView
@@ -105,7 +104,6 @@ final class StageView: NSView, ShellStage {
         tabBar = TabBarView(shell: shell)
         navigationGround = host(BarGround(), on: onBar)
         actionGround = host(BarGround(), on: onBar)
-        newTab = host(ToolbarNewTab(shell: shell), on: onBar)
         address = AddressBarView(shell: shell)
         addressHead = AddressHead(shell: shell)
         extensions = host(ExtensionButtons(shell: shell), isCalm: true, on: onBar)
@@ -131,7 +129,6 @@ final class StageView: NSView, ShellStage {
         for view in [
             backstage, frameGround, background, barPicture, barGlow, dragArea, sheet, sheetGround, tabBar, navigationGround,
             actionGround, navigation,
-            newTab,
             address,
             addressHead, extensions, pages, sidePanel,
             panelShadow,
@@ -423,7 +420,6 @@ final class StageView: NSView, ShellStage {
         profiles.move(to: layout.profileRow, with: trades ? nil : spring)
         for (view, frame) in [
             (tabBar, layout.tabBar), (navigationGround, layout.navigationGroup), (actionGround, layout.actionGroup),
-            (newTab, Self.reach(layout.newTabButton)),
         ] as [(NSView, CGRect)] {
             view.isHidden = layout.tabs == .vertical || frame.isEmpty
             view.move(to: frame, with: trades ? nil : spring)

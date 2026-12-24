@@ -12,6 +12,8 @@ struct TabStrip: View {
     /// Where the list begins in the window's content, while it scrolls.
     let place: ListPlace
     let scroller: ListScroller
+    /// There are more tabs on top than fit. The buttons after them then stand beside the list and do not scroll.
+    var isCut = false
 
     private var store: BrowserStore { shell.store }
     @Environment(MotionSettings.self) private var motion
@@ -100,12 +102,13 @@ struct TabStrip: View {
                 }
                 .frame(width: frames.newTabButton.width, height: frames.newTabButton.height)
                 .offset(x: frames.newTabButton.minX, y: frames.newTabButton.minY)
+                TidyButton(shell: shell)
+                    .frame(width: 28, height: frames.newTabButton.height)
+                    .offset(x: frames.newTabButton.maxX - TidyButton.width, y: frames.newTabButton.minY)
+            } else if !isCut {
+                BarEnd(shell: shell, height: frames.newTabButton.height)
+                    .offset(x: frames.newTabButton.minX, y: frames.newTabButton.minY)
             }
-            TidyButton(shell: shell)
-                .frame(width: 28, height: frames.newTabButton.height)
-                // In a row of its own beside the words, or at the end of the bar.
-                .offset(
-                    x: frames.newTabButton.maxX - (isVertical ? TidyButton.width : 0), y: frames.newTabButton.minY)
             if case .earlier(let count, let isOpen)? = outline.rows.first(where: { $0.id == .earlier }),
                 let frame = frames.rows[.earlier]
             {
@@ -119,7 +122,7 @@ struct TabStrip: View {
                 .transition(.opacity)
             }
             if store.showsCursor, held?.isDragging != true, let row = store.selection.cursor, let frame = frames.rows[row],
-                // On top the button for a new tab is in the toolbar, and has its own ring.
+                // On top the button for a new tab has its own ring.
                 frame.width > 0
             {
                 CursorRing(frame: frame)

@@ -413,9 +413,9 @@ struct SidebarLayoutTests {
             #expect(top.assistantPanel == side.assistantPanel && top.assistantButton == side.assistantButton)
             #expect(top.tabBar.minX == top.page.minX && top.tabBar.maxX == top.page.maxX)
             #expect(top.tabBar.minY > top.addressBar.maxY && top.tabBar.maxY < top.page.minY)
-            let parts = [top.navigationGroup, top.addressBar, top.actionGroup]
+            let parts = [top.navigationGroup, top.addressBar, top.actionGroup].filter { $0.width > 0 }
             for (left, right) in zip(parts, parts.dropFirst()) { #expect(left.maxX < right.minX, "\(size)") }
-            #expect(top.navigationGroup.minX >= 88 && top.actionGroup.contains(top.newTabButton))
+            #expect(top.navigationGroup.minX >= 88)
             #expect(
                 top.actionGroup.maxX
                     <= (panel && hasAssistant && !top.isPanelFloating ? top.page.maxX : size.width - ShellLayout.margin))

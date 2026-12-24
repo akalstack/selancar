@@ -338,13 +338,24 @@ struct TabArrangementTests {
 
     // MARK: Tabs on top
 
-    @Test(arguments: [1, 4, 10], [500.0, 900, 2000]) func `tabs on top share the whole bar equally`(count: Int, width: Double) {
+    @Test(arguments: [1, 4, 10], [500.0, 900, 2000])
+    func `tabs on top share the bar equally up to a largest width, and the button for a new one follows the last`(
+        count: Int, width: Double
+    ) {
         let list = list(pinned: 0, regular: count), ids = list.tabs.map(\.id)
         let frames = HorizontalTabArrangement(width: width, active: ids[0]).frames(list.outline())
         let widths = ids.map { frames.tabs[$0]!.width }
-        #expect(abs(frames.size.width - width) < 0.01, "from one end to the other")
+        #expect(frames.newTabButton.minX == frames.tabs[ids[count - 1]]!.maxX + 4, "right beside the last tab")
+        #expect(frames.newTabButton.width == frames.newTabButton.height && frames.size.width == frames.newTabButton.maxX)
+        if widths[count - 1] == 36 {
+            #expect(frames.size.width >= width, "only icons, and the bar scrolls")
+        } else if widths[count - 1] < HorizontalTabArrangement.widest {
+            #expect(abs(frames.size.width - width) < 0.01, "from one end to the other")
+        } else {
+            #expect(frames.size.width < width && widths.max()! == HorizontalTabArrangement.widest)
+        }
         if widths.min()! >= 132 { #expect(widths.max()! - widths.min()! < 0.01) }
-        #expect(widths[0] >= 132 || count == 1)
+        #expect(widths[0] >= 132)
     }
 
     @Test func `many tabs shrink to their icons, and the one in view keeps its name`() {

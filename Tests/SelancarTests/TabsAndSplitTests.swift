@@ -284,7 +284,8 @@ extension AppTests {
             let layout = stage.layout
             for (edge, gap) in [(stage.sidebarEdge, layout.sidebarGap), (try #require(stage.panelEdge), layout.panelGap)] {
                 let handle = edge.line.convert(edge.line.bounds, to: stage)
-                #expect(handle.midX == gap.midX && abs(handle.midY - layout.page.midY) <= 0.5)
+                // The toolbar belongs to the sheet of the page.
+                #expect(handle.midX == gap.midX && abs(handle.midY - layout.card.midY) <= 0.5)
             }
         }
 

@@ -305,19 +305,10 @@ public struct ShellLayout: Equatable, Sendable {
         return button
     }
 
-    /// With tabs on top it is in the toolbar, beside the AI button.
-    public var newTabButton: CGRect {
-        let isAlone = isPanelBeside || !hasAssistant
-        let end = isAlone ? edge - Self.groupEdge.width : assistantButton.minX - Corner.gap
-        return CGRect(x: end - Self.button, y: buttonTop, width: Self.button, height: Self.button)
-    }
-
     /// The round field behind back, forward and the others.
     public var navigationGroup: CGRect { Self.group(navigation) }
     /// The one behind the buttons at the other end.
-    public var actionGroup: CGRect {
-        Self.group(hasPanel || !hasAssistant ? newTabButton : newTabButton.union(assistantButton))
-    }
+    public var actionGroup: CGRect { Self.group(hasPanel || !hasAssistant ? .zero : assistantButton) }
     private static func group(_ buttons: CGRect) -> CGRect {
         buttons.width > 0 ? buttons.insetBy(dx: -groupEdge.width, dy: -groupEdge.height) : .zero
     }
@@ -327,7 +318,6 @@ public struct ShellLayout: Equatable, Sendable {
 
     /// Where the parts between the page and the buttons at the end stop.
     private var toolbarEnd: CGFloat {
-        if tabs == .horizontal { return newTabButton.minX - beside }
         // Under a panel that floats nothing moves.
         return isPanelBeside || !hasAssistant ? edge : assistantButton.minX - 8
     }

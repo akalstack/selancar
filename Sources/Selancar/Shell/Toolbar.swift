@@ -96,11 +96,16 @@ struct TabArea: View {
         let _ = WorkCount.built("TabArea")
         let isVertical = shell.look.tabs == .vertical
         GeometryReader { area in
+            let isCut = !isVertical && shell.windowWidth > 0 && !fits(in: area.size)
+            let frames = isCut ? Self.arrangement(for: shell).frames(shell.store.outline) : nil
+            // What stands beside the list then is no part of it.
+            let end = frames.map { $0.size.width - $0.newTabButton.minX } ?? 0
             ScrollView(isVertical ? .vertical : .horizontal) {
                 TabStrip(
                     shell: shell, arrangement: arrangement(in: area.size), visible: visible(in: area.size), place: place,
-                    scroller: scroller
+                    scroller: scroller, isCut: isCut
                 )
+                .padding(.trailing, -end)
                 .modifier(LiveOffset(offset: CGPoint(x: 0, y: scroller.slide), live: nil, name: "list"))
                 .background(alignment: .topLeading) { ListGround(scroller: scroller) }
                 .padding(.bottom, isVertical ? ShellLayout.tabInset + scroller.room : 0)
@@ -130,6 +135,13 @@ struct TabArea: View {
             .scrollClipDisabled(fits(in: area.size))
             .modifier(SoftEnded(isInBar: !isVertical, isOn: !fits(in: area.size), ends: ends))
             .scrollDisabled(!isVertical && shell.windowWidth == 0)
+            .padding(.trailing, end)
+            .overlay(alignment: .topTrailing) {
+                if let frames {
+                    BarEnd(shell: shell, height: frames.newTabButton.height).frame(width: end, alignment: .leading)
+                        .padding(.top, frames.newTabButton.minY)
+                }
+            }
             .onChange(of: shell.store.activeID) { reveal { $0.activeID.flatMap($0.outline.row(of:)) } }
             .onChange(of: shell.store.selection.cursor) { reveal { $0.selection.cursor } }
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -337,18 +349,23 @@ struct BarGround: View {
     }
 }
 
-/// The plus in the toolbar, with tabs on top.
-struct ToolbarNewTab: View {
+/// Right behind the last tab on top: the plus, and the button that tidies them.
+struct BarEnd: View {
     let shell: ShellModel
+    /// As high as a tab.
+    let height: CGFloat
 
     var body: some View {
-        let store = shell.store
-        IconButton(symbol: "plus", label: "New Tab", keys: shell.keys(.newTab)) { shell.perform(.newTab, from: .pointer) }
-            .background(Circle().fill(store.isLinkOverList ? Theme.selected : .clear).padding(ShellLayout.buttonReach))
+        let store = shell.store, shape = Rounded(min(Theme.buttonRadius, height * 0.36))
+        HStack(spacing: 0) {
+            IconButton(
+                symbol: "plus", label: "New Tab", keys: shell.keys(.newTab), size: height, iconSize: 12, reach: 0
+            ) { shell.perform(.newTab, from: .pointer) }
+            .background(shape.fill(store.isLinkOverList ? Theme.selected : .clear))
             .overlay {
-                if store.showsCursor, store.selection.cursor == .newTab {
-                    Circle().strokeBorder(Theme.accent, lineWidth: 2).padding(ShellLayout.buttonReach)
-                }
+                if store.showsCursor, store.selection.cursor == .newTab { shape.strokeBorder(Theme.accent, lineWidth: 2) }
             }
+            TidyButton(shell: shell).frame(width: 28, height: height)
+        }
     }
 }

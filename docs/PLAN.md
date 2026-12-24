@@ -340,9 +340,10 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 
 - **Order:** the row with the window buttons, back, forward, the address bar and the AI button is on top. The tabs are below it, right above the page. So the toolbar is in the same place as with tabs in the sidebar, and changing the layout moves only the tabs.
 - **One bar for all tabs:** a quiet field as wide as the page, 34 points high, with the tabs in it. The open tab is raised in it: 28 points high, lighter, with a soft edge that also shows in dark. The other tabs are quieter text with a thin line between them, and a soft background under the pointer.
-- **Tabs fill the bar,** changed by the owner on 2026-12-23: they share its whole width equally and follow the window. Icon and name stand together in the middle of the tab. The close button appears at the left, and in a narrow tab it takes the place of the icon, so the name does not move.
+- **Tabs share the bar equally,** up to 240 points each, changed on 2026-12-24. So a few tabs do not spread over the whole window. The close button appears at the right, over the end of the name, so nothing moves.
+- **The button for a new tab stands right beside the last tab,** asked for by the owner on 2026-12-24, as in Chrome. It moves along when tabs come and go. When there are more tabs than fit, it stays at the end of the bar while they scroll. Behind it is the button that tidies them.
 - **When tabs are closed one after the other with the pointer,** the others keep their width until the pointer leaves the bar, so the next close button is under it.
-- **The first row:** back, forward and reload, the address in the middle, **+** and the AI button. All of it stands on the ground of the window without a box around it. The open tab is a small white card.
+- **The first row:** back, forward and reload, the address in the middle, and the AI button. All of it stands on the ground of the window without a box around it. The open tab is a small white card.
 - **Many tabs** shrink together, down to the icon. The open tab keeps its name and its close button. When even icons do not fit, the bar scrolls with a soft edge, and the open tab always comes into view.
 - **Pinned tabs** are icons at the start. **A group** lies on a soft field in its color, with its name before the first one. Folded, only the name and the number stay.
 - **The AI panel** stands beside all of it at full height, as with the sidebar. The toolbar and the tabs become narrower together with the page.

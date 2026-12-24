@@ -89,7 +89,7 @@ struct WindowPicture: View {
                     y: isVertical ? below + CGFloat(index) * 40 : inset)
             }
             if model.shell.ai.isOn(.tidy), isVertical {
-                Label("Tidy", sign: "square.3.layers.3d").words(15, .medium)
+                Label("Tidy", sign: "rectangle.3.group").words(15, .medium)
                     .foregroundStyle(Theme.accent)
                     .offset(x: 12, y: area.height - 40)
                     .transition(.opacity)
