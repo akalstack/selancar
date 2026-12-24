@@ -35,27 +35,43 @@ nonisolated enum Typeface {
             }
         guard let own else { return plain }
         let scale = scale(of: own, name: "\(face.name) \(weight.rawValue)", beside: weight)
-        return scale == 1 ? own : NSFont(descriptor: own.fontDescriptor, size: size * scale) ?? plain
+        // Small sizes are rounded, each font in its own way.
+        var fitting = own.withSize(size * scale)
+        let most = line(plain).height + 1
+        for _ in 0..<12 where line(fitting).height > most { fitting = own.withSize(fitting.pointSize * 0.97) }
+        return fitting
     }
 
     private static func member(of family: String, _ size: CGFloat, _ weight: NSFont.Weight) -> NSFont? {
         let traits = [NSFontDescriptor.TraitKey.weight: weight.rawValue]
         let found = NSFont(descriptor: NSFontDescriptor(fontAttributes: [.family: family, .traits: traits]), size: size)
         // macOS gives another family where this one is missing.
-        if let found, found.familyName == family { return found }
         let any = NSFont(descriptor: NSFontDescriptor(fontAttributes: [.family: family]), size: size)
-        return any?.familyName == family ? any : nil
+        // One without letters of its own would show those of others, in any size.
+        return [found, any].compactMap(\.self).first { $0.familyName == family && hasLetters($0) }
+    }
+
+    private static func hasLetters(_ font: NSFont) -> Bool {
+        // Ornaments stand where the letters are.
+        guard font.fontDescriptor.symbolicTraits.intersection(.classSymbolic) != .classSymbolic,
+            !["Ornaments", "Dingbats", "Webdings", "Wingdings"].contains(where: { font.familyName?.contains($0) == true })
+        else { return false }
+        var letters = Array("AZaz09,?".utf16), glyphs = [CGGlyph](repeating: 0, count: letters.count)
+        return CTFontGetGlyphsForCharacters(font, &letters, &glyphs, letters.count)
     }
 
     private static let sample = "Handgloves, New Tab 0123 Search or ask anything"
 
+    private static func line(_ font: NSFont) -> CGSize { NSAttributedString(string: sample, attributes: [.font: font]).size() }
+
     private static func scale(of font: NSFont, name: String, beside weight: NSFont.Weight) -> CGFloat {
         if let scale = scales.withLock({ $0[name] }) { return scale }
         func facts(_ font: NSFont) -> (height: CGFloat, width: CGFloat) {
-            let width = NSAttributedString(string: sample, attributes: [.font: font]).size().width
-            return ((font.ascender - font.descender + font.leading) / font.pointSize, width / font.pointSize)
+            // As macOS lays it out. What a font says of itself is often less.
+            let line = line(font)
+            return (max(line.height, font.ascender - font.descender + font.leading) / font.pointSize, line.width / font.pointSize)
         }
-        let own = facts(font), plain = facts(.systemFont(ofSize: 40, weight: weight))
+        let own = facts(font.withSize(40)), plain = facts(.systemFont(ofSize: 40, weight: weight))
         let scale =
             own.width > 0 && own.height > 0 ? min(1.12, plain.height / own.height, plain.width / own.width) : 1
         scales.withLock { $0[name] = scale }
