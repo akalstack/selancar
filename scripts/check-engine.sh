@@ -42,8 +42,12 @@ case " $* " in *bitwarden*) if [ -d "$bitwarden" ]; then
 fi ;; esac
 # Chromium stops drawing a window that others cover, which happens to a check behind a locked screen.
 set -- --disable-backgrounding-occluded-windows "$@"
+# Nobody has to hear the songs of a check.
+set -- --mute-audio "$@"
 # Pretend devices, so the real camera and microphone are never used.
 set -- --use-fake-device-for-media-stream=device-count=2 "$@"
+# The call of that page is with itself. It has no name on the network, which macOS would have to allow.
+case " $* " in *codecs*) set -- --disable-features=WebRtcHideLocalIpsWithMdns --allow-loopback-in-peer-connection "$@" ;; esac
 # A pretend key for passkeys can only be plugged in through Chromium's tools.
 case " $* " in *passkeys*) set -- --remote-debugging-port=0 "$@" ;; esac
 # A site whose certificate nobody vouches for, and two that the list of dangerous sites would have.

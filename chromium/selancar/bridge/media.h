@@ -57,6 +57,7 @@ class PageMedia : public media_session::mojom::MediaSessionObserver {
   void Send();
   void SendPicture(const SkBitmap& picture);
   void FloatIfMain();
+  void FloatWhenHidden(int tries);
   void FindVideo();
   void TakePicture();
   bool Has(media_session::mojom::MediaSessionAction action) const;

@@ -1,0 +1,37 @@
+diff --git a/libavformat/aacdec.c b/libavformat/aacdec.c
+index 7968e52..c4fb1ee 100644
+--- a/libavformat/aacdec.c
++++ b/libavformat/aacdec.c
+@@ -22,6 +22,7 @@
+ 
+ #include "libavutil/avassert.h"
+ #include "libavutil/intreadwrite.h"
++#include "libavcodec/adts_header.h"
+ #include "avformat.h"
+ #include "avio_internal.h"
+ #include "demux.h"
+@@ -129,6 +130,24 @@ static int adts_aac_read_header(AVFormatContext *s)
+     if (ret < 0)
+         return ret;
+ 
++    // Selancar: without a decoder nobody else finds out how it sounds. The
++    // decoder of the Mac looks for itself whether there is more in it.
++    {
++        uint8_t header[AV_AAC_ADTS_HEADER_SIZE + AV_INPUT_BUFFER_PADDING_SIZE] = {0};
++        AACADTSHeaderInfo info;
++        if (ffio_ensure_seekback(s->pb, ADTS_HEADER_SIZE) >= 0 &&
++            avio_read(s->pb, header, ADTS_HEADER_SIZE) == ADTS_HEADER_SIZE) {
++            avio_seek(s->pb, -ADTS_HEADER_SIZE, SEEK_CUR);
++            if (ff_adts_header_parse_buf(header, &info) >= 0) {
++                st->codecpar->sample_rate = info.sample_rate;
++                st->codecpar->profile = info.object_type - 1;
++                st->codecpar->frame_size = info.samples;
++                av_channel_layout_default(&st->codecpar->ch_layout,
++                                          info.chan_config == 7 ? 8 : info.chan_config ? info.chan_config : 2);
++            }
++        }
++    }
++
+     // LCM of all possible ADTS sample rates
+     avpriv_set_pts_info(st, 64, 1, 28224000);
+ 

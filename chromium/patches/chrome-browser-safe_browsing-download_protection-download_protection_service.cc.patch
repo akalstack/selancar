@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/safe_browsing/download_protection/download_protection_service.cc b/chrome/browser/safe_browsing/download_protection/download_protection_service.cc
-index 43739a1f1d..593535b70f 100644
+index 43739a1f1d..5dcb2d54d9 100644
 --- a/chrome/browser/safe_browsing/download_protection/download_protection_service.cc
 +++ b/chrome/browser/safe_browsing/download_protection/download_protection_service.cc
 @@ -64,6 +64,7 @@
@@ -10,11 +10,12 @@ index 43739a1f1d..593535b70f 100644
  #include "services/network/public/cpp/shared_url_loader_factory.h"
  #include "ui/base/mojom/window_open_disposition.mojom.h"
  #include "ui/base/page_transition_types.h"
-@@ -212,6 +213,11 @@ void DownloadProtectionService::CheckClientDownload(
+@@ -212,6 +213,12 @@ void DownloadProtectionService::CheckClientDownload(
      download::DownloadItem* item,
      CheckDownloadRepeatingCallback callback,
      base::optional_ref<const std::string> password) {
-+  // Selancar: this would send the address, the name and facts about the file. The list on this Mac was asked already.
++  // Selancar: this would send the address, the name and facts about the file. The list on this Mac was asked already, and
++  // `IsSupportedDownload` lets Chromium warn by the kind of the file.
 +  if (selancar::GetHooks().safe_browsing_key) {
 +    callback.Run(DownloadCheckResult::UNKNOWN);
 +    return;
@@ -22,7 +23,28 @@ index 43739a1f1d..593535b70f 100644
    auto request = std::make_unique<CheckClientDownloadRequest>(
        item, std::move(callback), this, database_manager_,
        binary_feature_extractor_, password);
-@@ -334,7 +340,8 @@ bool DownloadProtectionService::IsSupportedDownload(
+@@ -247,7 +254,8 @@ bool DownloadProtectionService::MaybeCheckClientDownload(
+     return true;
+   }
+ 
+-  if (delegate_->MayCheckClientDownload(item)) {
++  if (!selancar::GetHooks().safe_browsing_key &&
++      delegate_->MayCheckClientDownload(item)) {
+     CheckClientDownload(item, std::move(callback), /*password=*/std::nullopt);
+     return true;
+   }
+@@ -327,6 +335,10 @@ void DownloadProtectionService::CheckDownloadUrl(
+ bool DownloadProtectionService::IsSupportedDownload(
+     download::DownloadItem& item,
+     const base::FilePath& target_path) const {
++  // Selancar: nobody looks into the file, see `CheckClientDownload`.
++  if (selancar::GetHooks().safe_browsing_key) {
++    return false;
++  }
+   return delegate_->IsSupportedDownload(item, target_path) !=
+          MayCheckDownloadResult::kMayNotCheckDownload;
+ }
+@@ -334,7 +346,8 @@ bool DownloadProtectionService::IsSupportedDownload(
  void DownloadProtectionService::CheckFileSystemAccessWrite(
      std::unique_ptr<content::FileSystemAccessWriteItem> item,
      CheckDownloadCallback callback) {

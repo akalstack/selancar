@@ -30,10 +30,12 @@ onclick = () => { show(); a.play() }</script>""",
     "aside": START % ("A text", "A text") + "<video id=v loop playsinline style='float:right;width:300px' src='/media/film.mp4'></video><p>The tide comes twice a day.</p>"
              "<script>onclick = () => v.play()</script>",
     "live": START % ("Harbour live", "Harbour live") + "<video id=v playsinline></video><script>" + """
-onclick = () => { const c = document.createElement('canvas'); c.width = 640; c.height = 360; const g = c.getContext('2d');
-  setInterval(() => { g.fillStyle = '#1f6fb8'; g.fillRect(0, 0, 640, 360); g.fillStyle = '#fff'; g.font = '60px sans-serif'; g.fillText(new Date().toLocaleTimeString(), 60, 200) }, 100);
-  const x = new AudioContext(), t = x.createOscillator(), q = x.createGain(), d = x.createMediaStreamDestination(); q.gain.value = .05; t.connect(q).connect(d); t.start();
-  v.srcObject = new MediaStream([...c.captureStream(10).getTracks(), ...d.stream.getTracks()]); v.play() }</script>""",
+onclick = async () => { const m = new MediaSource(); v.src = URL.createObjectURL(m); await new Promise(done => m.onsourceopen = done);
+  const b = m.addSourceBuffer('video/mp4; codecs="avc1.42E01E, mp4a.40.2"'), get = async name => (await fetch('/media/' + name)).arrayBuffer();
+  const add = async name => { b.appendBuffer(await get(name)); await new Promise(done => b.onupdateend = done) };
+  b.mode = 'sequence'; await add('film-start.mp4'); m.duration = Infinity;
+  for (const n of [1, 2, 3]) await add(`film-${n}.m4s`); v.play();
+  for (let n = 4; m.readyState == 'open'; n++) { await new Promise(done => setTimeout(done, 3000)); await add(`film-${n % 6 + 1}.m4s`) } }</script>""",
     "call": START % ("Weekly planning", "Weekly planning") + "<video id=v playsinline></video><script>" + COVER + """
 let mic = true, cam = true; const say = () => { o.value = `microphone ${mic ? 'on' : 'off'}, camera ${cam ? 'on' : 'off'}`; session.setMicrophoneActive(mic); session.setCameraActive(cam) };
 onclick = () => { const c = document.createElement('canvas'); c.width = 640; c.height = 360; const g = c.getContext('2d'); setInterval(() => { g.fillStyle = '#5c86cf'; g.fillRect(0, 0, 640, 360) }, 200);

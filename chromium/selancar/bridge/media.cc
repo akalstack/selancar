@@ -252,14 +252,24 @@ void PageMedia::FloatIfMain() {
       kMeasureVideo,
       base::BindOnce(
           [](base::WeakPtr<PageMedia> media, base::Value share) {
-            // The person may be back by now.
-            if (media && share.GetIfDouble().value_or(0) >= kMainVideo &&
-                media->contents_->GetVisibility() != content::Visibility::VISIBLE) {
-              media->session_->EnterPictureInPicture();
+            if (media && share.GetIfDouble().value_or(0) >= kMainVideo) {
+              media->FloatWhenHidden(/*tries=*/20);
             }
           },
           weak_factory_.GetWeakPtr()),
       ISOLATED_WORLD_ID_CHROME_INTERNAL);
+}
+
+void PageMedia::FloatWhenHidden(int tries) {
+  if (contents_->GetVisibility() != content::Visibility::VISIBLE) {
+    return session_->EnterPictureInPicture();
+  }
+  // The interface asks a little before the page goes, or the person is back by now.
+  if (tries > 0) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+        FROM_HERE, base::BindOnce(&PageMedia::FloatWhenHidden, weak_factory_.GetWeakPtr(), tries - 1),
+        base::Milliseconds(50));
+  }
 }
 
 void PageMedia::FindVideo() {
