@@ -75,7 +75,7 @@ enum Rehearsal {
             guard let origin = shell.store.activePage?.url.flatMap(SiteRules.origin) else { break }
             for name in value.split(separator: ",") {
                 guard let kind = SitePermission(rawValue: name.filter { $0 != "-" }) else { continue }
-                shell.space.sites.change { $0.set(!name.hasPrefix("-"), [kind], for: origin) }
+                shell.space.sites.setPermission(!name.hasPrefix("-"), [kind], for: origin)
             }
         case "wait": await pause(Double(value) ?? 1)
         case "type":

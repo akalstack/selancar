@@ -3,7 +3,6 @@
 
 #include "selancar/bridge/permission_prompt.h"
 
-#include <algorithm>
 #include <optional>
 #include <string>
 #include <variant>
@@ -18,12 +17,12 @@
 #include "components/permissions/permission_decision_auto_blocker.h"
 #include "components/permissions/permission_request.h"
 #include "components/permissions/permission_uma_constants.h"
-#include "components/permissions/permission_util.h"
 #include "components/permissions/permissions_client.h"
 #include "components/permissions/request_type.h"
 #include "content/public/browser/web_contents.h"
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/page.h"
+#include "selancar/bridge/site_permissions.h"
 #include "ui/gfx/geometry/rect.h"
 #include "url/gurl.h"
 
@@ -33,39 +32,26 @@ namespace {
 
 using permissions::RequestType;
 
-// Null for what the interface has no words for.
-const char* NameOf(RequestType type) {
-  switch (type) {
-    case RequestType::kCameraStream:
-      return "camera";
-    case RequestType::kMicStream:
-      return "microphone";
-    case RequestType::kGeolocation:
-      return "location";
-    case RequestType::kNotifications:
-      return "notifications";
-    default:
-      return nullptr;
-  }
-}
-
 class Prompt : public permissions::PermissionPrompt {
  public:
   Prompt(Page& page, Delegate* delegate) : delegate_(delegate) {
     std::vector<std::string> names;
     bool is_known = true;
     for (const auto& request : delegate->Requests()) {
-      if (const char* name = NameOf(request->request_type())) {
-        names.push_back(name);
-      } else if (request->request_type() != RequestType::kMultipleDownloads || !page.guard()) {
+      const char* name = NameOf(request->request_type());
+      if (request->request_type() == RequestType::kMultipleDownloads && page.guard()) {
         // Every download of a guarded page is asked for anyway.
+        is_silent_ = true;
+      } else if (name) {
+        names.push_back(name);
+      } else {
         is_known = false;
       }
     }
     // What nobody can ask for is refused, but never while Chromium still makes this object.
     if (names.empty() || !is_known) {
       Page::AnswerSoon(base::BindOnce(&Prompt::Answered, weak_factory_.GetWeakPtr()),
-                       is_known ? SELANCAR_ANSWER_YES : SELANCAR_ANSWER_NO);
+                       is_known ? SELANCAR_ANSWER_YES : SELANCAR_ANSWER_NONE);
       return;
     }
     page.Ask(SELANCAR_QUESTION_PERMISSION, delegate->GetRequestingOrigin(),
@@ -89,8 +75,7 @@ class Prompt : public permissions::PermissionPrompt {
   }
 
  private:
-  // The interface remembers the answers. So Chromium should not: it gets a yes for this time where it
-  // can, and does not count how often the answer was no.
+  // Chromium remembers a yes and a no. Without either it asks again next time, and does not count how often.
   void Answered(SelancarAnswer answer) {
     std::vector<ContentSettingsType> types;
     for (const auto& request : delegate_->Requests()) {
@@ -98,26 +83,32 @@ class Prompt : public permissions::PermissionPrompt {
     }
     content::BrowserContext* profile = delegate_->GetAssociatedWebContents()->GetBrowserContext();
     const GURL site = delegate_->GetRequestingOrigin();
+    const bool is_silent = is_silent_;
     auto* client = permissions::PermissionsClient::Get();
     const PromptOptions options = std::monostate();
     // Chromium deletes this object in the calls of the delegate.
-    if (answer != SELANCAR_ANSWER_YES) {
-      delegate_->Dismiss(options);
-      for (ContentSettingsType type : types) {
-        client->GetPermissionDecisionAutoBlocker(profile)->RemoveEmbargoAndResetCounts(site, type);
-      }
-    } else if (std::ranges::all_of(types,
-                                   &permissions::PermissionUtil::DoesSupportTemporaryGrants)) {
-      delegate_->AcceptThisTime(options);
-    } else {
-      delegate_->Accept(options);
-      if (std::ranges::contains(types, ContentSettingsType::AUTOMATIC_DOWNLOADS)) {
-        client->GetSettingsMap(profile)->SetContentSettingDefaultScope(
-            site, GURL(), ContentSettingsType::AUTOMATIC_DOWNLOADS, CONTENT_SETTING_DEFAULT);
-      }
+    switch (answer) {
+      case SELANCAR_ANSWER_YES:
+        delegate_->Accept(options);
+        if (is_silent) {
+          // The person has not said yes to this one.
+          client->GetSettingsMap(profile)->SetContentSettingDefaultScope(
+              site, GURL(), ContentSettingsType::AUTOMATIC_DOWNLOADS, CONTENT_SETTING_DEFAULT);
+        }
+        break;
+      case SELANCAR_ANSWER_NO:
+        delegate_->Deny(options);
+        break;
+      case SELANCAR_ANSWER_NONE:
+        delegate_->Dismiss(options);
+        for (ContentSettingsType type : types) {
+          client->GetPermissionDecisionAutoBlocker(profile)->RemoveEmbargoAndResetCounts(site, type);
+        }
+        break;
     }
   }
 
+  bool is_silent_ = false;
   const raw_ptr<Delegate> delegate_;
   base::WeakPtrFactory<Prompt> weak_factory_{this};
 };

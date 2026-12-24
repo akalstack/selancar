@@ -707,7 +707,7 @@ extension WebKitPage: WKUIDelegate {
         site.host = origin.host
         site.port = origin.port == 0 ? nil : origin.port
         guard let url = site.url, let delegate else { return .deny }
-        return await delegate.page(self, asksFor: kinds, site: url) ? .grant : .deny
+        return await delegate.page(self, asksFor: kinds, site: url) == true ? .grant : .deny
     }
 
     private func ask(_ message: String, frame: WKFrameInfo, buttons: [String], field: NSTextField? = nil) async

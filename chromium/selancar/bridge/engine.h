@@ -37,6 +37,7 @@ class ExtensionCenter;
 class Page;
 class Passwords;
 class SelancarWindow;
+class SitePermissions;
 
 // Joins Selancar's interface to Chromium's own tabs, profiles and extensions. Chromium's tab strip
 // model stays the owner of the pages, so that everything built on it, such as the extension system,
@@ -67,6 +68,8 @@ class Engine : public TabStripModelObserver {
   // Null when there is no page in it.
   SelancarWindow* WindowFor(SelancarWindowID id);
   ExtensionButtons* ExtensionsOf(SelancarWindowID id);
+  // Null while the profile is loaded.
+  SitePermissions* PermissionsOf(SelancarProfileID id);
   // Null for a private one, and while the profile is loaded.
   ExtensionCenter* CenterOf(SelancarProfileID id);
   // 0 when the interface did not open it.
@@ -127,6 +130,7 @@ class Engine : public TabStripModelObserver {
     SelancarPasswordPlace password_place = SELANCAR_PASSWORDS_OFF;
     std::unique_ptr<Passwords> passwords;
     std::unique_ptr<ExtensionCenter> extensions;
+    std::unique_ptr<SitePermissions> permissions;
   };
   // A window of the interface. Chromium has one for it as long as there are pages in it.
   struct Shell {

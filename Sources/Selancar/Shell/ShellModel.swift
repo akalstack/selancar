@@ -178,9 +178,9 @@ final class ShellModel {
         store.didClose = { [unowned self] in
             chats?.core?.didClose($0)
             chats?.detach($0)
-            answerQuestions(of: $0, false)
+            endQuestions(of: $0)
         }
-        store.didGiveAway = { [unowned self] in answerQuestions(of: $0, false) }
+        store.didGiveAway = { [unowned self] in endQuestions(of: $0) }
         store.selectionMenu = { [unowned self] in selectionMenu() }
         store.keepsBehind = { [unowned self] tab in center?.hands.chat(using: tab) != nil }
         store.didOpen = { [unowned self] in center?.hands.pageOpened($0, from: $1) }

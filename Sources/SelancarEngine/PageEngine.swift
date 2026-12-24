@@ -39,7 +39,11 @@ public struct PageActivity: Equatable, Sendable {
 }
 
 /// What a page may ask the person for.
-public enum PagePermission: String, Sendable { case camera, microphone, location, notifications }
+public enum PagePermission: String, Sendable {
+    case camera, cameraMovement, microphone, location, notifications
+    // Only Chromium asks for these.
+    case clipboard, downloads, localNetwork, thisMac, screens, music, fonts, presence, pointer, keyboard, embedded
+}
 
 /// What a search in the page found.
 public struct FindResult: Equatable, Sendable {
@@ -136,7 +140,8 @@ public protocol PageEngineDelegate: AnyObject {
     func menuForSelection(in page: any PageEngine) -> [NSMenuItem]
     /// The site wants something that needs a yes. The page waits for the answer.
     /// - Parameter site: Its scheme, host and port.
-    func page(_ page: any PageEngine, asksFor permissions: [PagePermission], site: URL) async -> Bool
+    /// - Returns: Nil when nobody answered. Then it is refused this time, and asked again the next.
+    func page(_ page: any PageEngine, asksFor permissions: [PagePermission], site: URL) async -> Bool?
     func page(_ page: any PageEngine, didStart download: any PageDownload)
     /// An extension chose this page.
     func pageDidActivate(_ page: any PageEngine)
@@ -261,6 +266,14 @@ public protocol BrowserEngine: AnyObject {
     var keepsZoom: Bool { get }
     /// For what was chosen before this engine kept it.
     func setZoom(_ zoom: Double, ofHost host: String)
+    /// The engine remembers what the person allowed each site, and asks only when it does not know. Otherwise the shell does.
+    var keepsPermissions: Bool { get }
+    /// By the site as the engine names it, such as "https://meet.example".
+    func permissions() async -> [String: [PagePermission: Bool]]
+    /// - Parameter isAllowed: Nil asks again next time.
+    func setPermission(_ isAllowed: Bool?, _ permission: PagePermission, for site: String)
+    /// Something in `permissions` is different now. Also when an answer came from a page.
+    var permissionsChanged: () -> Void { get set }
     /// Sites that its memory saver leaves alone, such as "example.com". In place of all from before.
     func setAwakeSites(_ sites: [String])
     /// Where files go, for an engine that keeps them, and whether it asks for each one.
@@ -294,6 +307,13 @@ extension BrowserEngine {
     public func setMemorySaver(_ level: MemorySaver) {}
     public var keepsZoom: Bool { false }
     public func setZoom(_ zoom: Double, ofHost host: String) {}
+    public var keepsPermissions: Bool { false }
+    public func permissions() async -> [String: [PagePermission: Bool]] { [:] }
+    public func setPermission(_ isAllowed: Bool?, _ permission: PagePermission, for site: String) {}
+    public var permissionsChanged: () -> Void {
+        get { {} }
+        set {}
+    }
     public func setAwakeSites(_ sites: [String]) {}
     public func deleteVisits(_ visits: DeletedVisits) {}
     public func setDownloads(folder: URL, asksWhere: Bool) {}

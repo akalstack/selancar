@@ -59,8 +59,8 @@ extension ShellModel {
         if bar.isOpen { closeBar(from: .keyboard) }
         picker.close()
         let asked = questions.filter { $0.site == site.origin }.flatMap(\.kinds)
-        let answers = site.origin.flatMap { space.sites.rules.permissions[$0] } ?? [:]
-        sitePanel.kinds = SitePermission.allCases.filter { answers[$0] != nil || asked.contains($0) }
+        let answers = site.origin.flatMap { space.sites.permissions[$0] } ?? [:]
+        sitePanel.kinds = SitePermission.allCases.filter { $0 != .embedded && (answers[$0] != nil || asked.contains($0)) }
         sitePanel.hasChanged = false
         sitePanel.isAsking = false
         sitePanel.isClearing = false
@@ -96,8 +96,8 @@ extension ShellModel {
 
     /// - Parameter isAllowed: Nil asks again next time.
     func setPermission(_ kind: SitePermission, _ isAllowed: Bool?) {
-        guard let origin = sitePanel.site?.origin, space.sites.rules.permissions[origin]?[kind] != isAllowed else { return }
-        space.sites.change { $0.set(isAllowed, [kind], for: origin) }
+        guard let origin = sitePanel.site?.origin, space.sites.permissions[origin]?[kind] != isAllowed else { return }
+        space.sites.setPermission(isAllowed, [kind], for: origin)
         withAnimation(motion.fade) { sitePanel.hasChanged = true }
     }
 
@@ -170,7 +170,7 @@ extension ShellModel {
         case .leftArrow, .rightArrow:
             guard let kind, let origin = panel.site?.origin else { return true }
             let all = SiteAnswer.allCases
-            let now = all.firstIndex(of: SiteAnswer(space.sites.rules.permissions[origin]?[kind])) ?? 0
+            let now = all.firstIndex(of: SiteAnswer(space.sites.permissions[origin]?[kind])) ?? 0
             let next = min(max(now + (key == .rightArrow ? 1 : -1), 0), all.count - 1)
             setPermission(kind, all[next].isAllowed)
         case .return, .space:
@@ -276,7 +276,7 @@ struct SitePanelView: View {
     private var line: some View { Theme.hairline.frame(height: 1).padding(.horizontal, 8).padding(.vertical, 4) }
 
     private func permission(_ kind: SitePermission, _ index: Int, _ site: SitePanelModel.Site) -> some View {
-        let answer = SiteAnswer(site.origin.flatMap { shell.space.sites.rules.permissions[$0]?[kind] })
+        let answer = SiteAnswer(site.origin.flatMap { shell.space.sites.permissions[$0]?[kind] })
         return row(kind.symbol, kind.title, isMarked: panel.line == index) {
             SmallChoice(values: SiteAnswer.allCases, chosen: answer, title: \.rawValue) {
                 shell.setPermission(kind, $0.isAllowed)

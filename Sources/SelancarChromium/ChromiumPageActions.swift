@@ -34,8 +34,9 @@ extension ChromiumPage: PageActions {
             var answer = SELANCAR_ANSWER_NONE
             if kind == SELANCAR_QUESTION_PERMISSION {
                 let wanted = text.split(separator: ",").compactMap { PagePermission(rawValue: String($0)) }
-                let mayUse = if let url, let delegate { await delegate.page(self, asksFor: wanted, site: url) } else { false }
-                answer = mayUse ? SELANCAR_ANSWER_YES : SELANCAR_ANSWER_NO
+                if let url, let mayUse = await delegate?.page(self, asksFor: wanted, site: url) {
+                    answer = mayUse ? SELANCAR_ANSWER_YES : SELANCAR_ANSWER_NO
+                }
             } else if let guardian {
                 switch (kind, url) {
                 case (SELANCAR_QUESTION_ALERT, _): answer = guardian.page(self, says: text) ? SELANCAR_ANSWER_YES : answer

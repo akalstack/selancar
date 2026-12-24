@@ -3,11 +3,41 @@ import Foundation
 /// What a site can ask for.
 public enum SitePermission: String, CaseIterable, Sendable, Codable, Identifiable {
     case camera, microphone, location, notifications
+    // Only Chromium asks for the rest.
+    case cameraMovement, clipboard, downloads, localNetwork, thisMac, screens, music, fonts, presence, pointer, keyboard
+    /// Its cookies while it is inside another site. The answer belongs to both, so it stands in no list.
+    case embedded
     public var id: Self { self }
 
-    public var title: String { rawValue.capitalized }
+    public var title: String {
+        switch self {
+        case .camera, .microphone, .location, .notifications, .clipboard, .fonts: rawValue.capitalized
+        case .cameraMovement: "Moving the camera"
+        case .downloads: "Several downloads"
+        case .localNetwork: "Your network"
+        case .thisMac: "Apps on this Mac"
+        case .screens: "Screens"
+        case .music: "Music devices"
+        case .presence: "Whether you are here"
+        case .pointer: "Holding the pointer"
+        case .keyboard: "All keys"
+        case .embedded: "Inside other sites"
+        }
+    }
     public var symbol: String {
         switch self {
+        case .cameraMovement: "arrow.up.and.down.and.arrow.left.and.right"
+        case .clipboard: "doc.on.clipboard"
+        case .downloads: "square.and.arrow.down.on.square"
+        case .localNetwork: "network"
+        case .thisMac: "desktopcomputer"
+        case .screens: "rectangle.on.rectangle"
+        case .music: "pianokeys"
+        case .fonts: "textformat"
+        case .presence: "person"
+        case .pointer: "cursorarrow"
+        case .keyboard: "keyboard"
+        case .embedded: "square.on.square"
         case .camera: "video"
         case .microphone: "mic"
         case .location: "location"
@@ -19,8 +49,16 @@ public enum SitePermission: String, CaseIterable, Sendable, Codable, Identifiabl
     public static func phrase(_ kinds: [SitePermission]) -> String {
         let used = kinds.filter { $0 == .camera || $0 == .microphone }.map(\.rawValue)
         var parts = used.isEmpty ? [] : ["use your " + used.joined(separator: " and ")]
-        if kinds.contains(.location) { parts.append("know where you are") }
-        if kinds.contains(.notifications) { parts.append("send you notifications") }
+        let others: [(SitePermission, String)] = [
+            (.location, "know where you are"), (.notifications, "send you notifications"),
+            (.cameraMovement, "move and zoom your camera"), (.clipboard, "read what you copied"),
+            (.downloads, "download several files"), (.localNetwork, "reach devices in your network"),
+            (.thisMac, "reach other apps on this Mac"), (.screens, "place windows on all your screens"),
+            (.music, "use your music devices"), (.fonts, "see which fonts you have"),
+            (.presence, "know when you are away"), (.pointer, "hold your pointer"),
+            (.keyboard, "take every key you press"), (.embedded, "know you while you are on another site"),
+        ]
+        parts += others.filter { kinds.contains($0.0) }.map(\.1)
         return parts.joined(separator: " and ")
     }
 }
@@ -35,6 +73,8 @@ public struct SiteRules: Equatable, Sendable, Codable {
     /// An engine that remembers the zoom itself has taken over what is listed here. The list stays as it was, for the
     /// engine that does not. Nil is no: older files do not have it.
     private var isZoomTaken: Bool?
+    /// The same for the permissions.
+    private var arePermissionsTaken: Bool?
 
     public init() {}
 
@@ -59,6 +99,14 @@ public struct SiteRules: Equatable, Sendable, Codable {
         var answers = permissions[origin] ?? [:]
         for kind in kinds { answers[kind] = isAllowed }
         permissions[origin] = answers.isEmpty ? nil : answers
+    }
+
+    /// For an engine that remembers the answers itself.
+    /// - Returns: What was answered before. Only the first time, because from then on the engine knows better.
+    public mutating func takePermissions() -> [String: [SitePermission: Bool]] {
+        guard arePermissionsTaken != true else { return [:] }
+        arePermissionsTaken = true
+        return permissions
     }
 
     // MARK: Zoom

@@ -136,7 +136,7 @@ final class BrowserStore {
     /// Anything that the next start should know.
     @ObservationIgnored var didChange: () -> Void = {}
     /// A site wants something. The window asks the person.
-    @ObservationIgnored var askPermission: (TabID, [SitePermission], String) async -> Bool = { _, _, _ in false }
+    @ObservationIgnored var askPermission: (TabID, [SitePermission], String) async -> Bool? = { _, _, _ in nil }
     /// Something about signing in on a page.
     @ObservationIgnored var passwordEvent: (PageModel, PasswordEvent) -> Void = { _, _ in }
     /// AI works in this tab, or something else needs its page.
@@ -826,10 +826,10 @@ extension BrowserStore: PageEngineDelegate {
         if let id = id(of: page) { close(id, from: .pointer) }
     }
 
-    func page(_ page: any PageEngine, asksFor permissions: [PagePermission], site: URL) async -> Bool {
+    func page(_ page: any PageEngine, asksFor permissions: [PagePermission], site: URL) async -> Bool? {
         let kinds = permissions.compactMap { SitePermission(rawValue: $0.rawValue) }
-        guard let id = id(of: page), let origin = SiteRules.origin(site), !kinds.isEmpty else { return false }
-        if let answer = space.sites.rules.answer(origin, kinds) { return answer }
+        guard let id = id(of: page), let origin = SiteRules.origin(site), !kinds.isEmpty else { return nil }
+        if let answer = space.sites.answer(origin, kinds) { return answer }
         return await askPermission(id, kinds, origin)
     }
 

@@ -101,7 +101,7 @@ private final class HiddenPage: PageEngineDelegate, PageGuardian {
     func page(_ page: any PageEngine, opensApart url: URL) -> Bool { false }
     func pageDidClose(_ page: any PageEngine) {}
     func menuForSelection(in page: any PageEngine) -> [NSMenuItem] { [] }
-    func page(_ page: any PageEngine, asksFor permissions: [PagePermission], site: URL) async -> Bool { false }
+    func page(_ page: any PageEngine, asksFor permissions: [PagePermission], site: URL) async -> Bool? { nil }
     func page(_ page: any PageEngine, didStart download: any PageDownload) { download.cancel() }
     func pageDidActivate(_ page: any PageEngine) {}
     func page(_ page: any PageEngine, didMoveTo index: Int, isPinned: Bool) {}

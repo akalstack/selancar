@@ -20,7 +20,8 @@ struct SiteQuestion: Identifiable {
     let kinds: [SitePermission]
     /// Such as "https://meet.example".
     let site: String
-    let answer: (Bool) -> Void
+    /// Nil when nobody answered.
+    let answer: (Bool?) -> Void
 
     var name: String { URL(string: site)?.siteName ?? site }
     var text: String { "\(name) wants to \(SitePermission.phrase(kinds))" }
@@ -153,7 +154,7 @@ extension ShellModel {
         return questions.first { panes.contains($0.tab) }
     }
 
-    func ask(_ tab: TabID, _ kinds: [SitePermission], _ site: String) async -> Bool {
+    func ask(_ tab: TabID, _ kinds: [SitePermission], _ site: String) async -> Bool? {
         await withCheckedContinuation { done in
             let question = SiteQuestion(tab: tab, kinds: kinds, site: site) { done.resume(returning: $0) }
             withAnimation(motion.morph(.entry)) { questions.append(question) }
@@ -164,16 +165,16 @@ extension ShellModel {
     /// Remembered for the site, and can be changed in Settings. A private window forgets it.
     func answer(_ question: SiteQuestion, _ isAllowed: Bool) {
         guard let index = questions.firstIndex(where: { $0.id == question.id }) else { return }
-        space.sites.change { $0.set(isAllowed, question.kinds, for: question.site) }
+        space.sites.remember(isAllowed, question.kinds, for: question.site)
         withAnimation(motion.morph(.entry)) { _ = questions.remove(at: index) }
         question.answer(isAllowed)
     }
 
     /// Its tab is gone. That is no answer to remember.
-    func answerQuestions(of tab: TabID, _ isAllowed: Bool) {
+    func endQuestions(of tab: TabID) {
         let mine = questions.filter { $0.tab == tab }
         questions.removeAll { $0.tab == tab }
-        for question in mine { question.answer(isAllowed) }
+        for question in mine { question.answer(nil) }
     }
 
     // MARK: Sleeping

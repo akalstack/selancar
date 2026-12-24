@@ -201,7 +201,7 @@ private struct SitePermissionRows: View {
     }
 
     var body: some View {
-        let rows = sites.rules.permissions.sorted { $0.key < $1.key }.flatMap { site, answers in
+        let rows = sites.permissions.sorted { $0.key < $1.key }.flatMap { site, answers in
             answers.sorted { $0.key.rawValue < $1.key.rawValue }.map { Row(site: site, kind: $0.key, isAllowed: $0.value) }
         }
         Section {
@@ -212,7 +212,7 @@ private struct SitePermissionRows: View {
                 Picker(
                     selection: Binding(
                         get: { Bool?.some(row.isAllowed) },
-                        set: { answer in sites.change { $0.set(answer, [row.kind], for: row.site) } })
+                        set: { answer in sites.setPermission(answer, [row.kind], for: row.site) })
                 ) {
                     Text("Allow").tag(Bool?.some(true))
                     Text("Don’t allow").tag(Bool?.some(false))

@@ -13,6 +13,14 @@ private final class KeepingEngine: BrowserEngine {
     var places: [Bool] = []
     var deleted: [DeletedVisits] = []
     var keepsZoom: Bool { true }
+    var keepsPermissions: Bool { true }
+    var permissionsChanged: () -> Void = {}
+    var kept: [String: [PagePermission: Bool]] = [:]
+    func permissions() async -> [String: [PagePermission: Bool]] { kept }
+    func setPermission(_ isAllowed: Bool?, _ permission: PagePermission, for site: String) {
+        kept[site, default: [:]][permission] = isAllowed
+        permissionsChanged()
+    }
 
     func makePage() -> any PageEngine {
         let page = ZoomedPage()
@@ -60,6 +68,39 @@ extension AppTests {
             shell.zoom(1)
             shell.zoom(0)
             #expect(page.asked == [1.5, 1.75, 1] && shell.space.sites.rules.zooms.isEmpty)
+        }
+
+        @Test func `answers to sites are kept by the engine only, and shown from there`() async throws {
+            let id = shell.store.open(URL(string: "https://meet.example/")!, from: .keyboard)
+            let page = try #require(engine.pages.first), site = URL(string: "https://meet.example/")!
+            let answer = Task { await shell.store.page(page, asksFor: [.clipboard], site: site) }
+            try await until("the question") { shell.question != nil }
+            #expect(shell.question?.text.contains("read what you copied") == true)
+            shell.answer(try #require(shell.question), true)
+            #expect(await answer.value == true && engine.kept.isEmpty, "the page's own answer tells the engine")
+            // As Chromium does after the yes.
+            engine.setPermission(true, .clipboard, for: "https://meet.example")
+            try await until("the answer") { shell.space.sites.permissions["https://meet.example"] == [.clipboard: true] }
+            shell.space.sites.setPermission(nil, [.clipboard], for: "https://meet.example")
+            #expect(shell.space.sites.permissions.isEmpty && engine.kept["https://meet.example"]?.isEmpty == true)
+            #expect(shell.space.sites.rules.permissions.isEmpty, "never kept twice")
+            shell.store.close(id, from: .keyboard)
+        }
+
+        @Test func `answers from before move into the engine once`() async throws {
+            let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            var rules = SiteRules()
+            rules.set(false, [.camera], for: "https://meet.example")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try JSONEncoder().encode(rules).write(to: folder.appending(path: "sites.json"))
+            for isFirst in [true, false] {
+                let engine = KeepingEngine()
+                let space = Space(profile: ProfileList().first, isPrivate: false, engine: engine, folder: folder)
+                try await until("the engine to hear about awake sites") { !engine.awake.isEmpty }
+                await space.flush()
+                #expect(engine.kept == (isFirst ? ["https://meet.example": [.camera: false]] : [:]))
+            }
         }
 
         @Test func `a private window takes nothing out of the engine of its profile`() async throws {
