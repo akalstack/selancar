@@ -182,6 +182,8 @@ pub struct Problem {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
 pub enum ProblemKind {
     NotInstalled,
+    /// The person turned this AI off in Settings.
+    TurnedOff,
     NotSignedIn,
     LimitReached,
     /// The app's own tools could not be proven to be off.

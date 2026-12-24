@@ -5,6 +5,7 @@ mod browser;
 mod connectors;
 mod hostile;
 mod installed;
+mod keys;
 mod people;
 mod profiles;
 mod routines;

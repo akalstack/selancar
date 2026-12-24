@@ -211,6 +211,7 @@ async fn past_chats_are_found_but_not_those_that_stayed_on_this_computer() {
         address: "http://127.0.0.1:1/v1".into(),
         models: vec![],
         has_key: false,
+        off: false,
     };
     chat.shared.common.change(|s| s.apis.push(api));
     let found = chat.call("find_chats", &json!({"query": "ferry"}), &Default::default()).await.text;

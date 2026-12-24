@@ -198,9 +198,15 @@ private struct EntryView: View, Equatable {
     /// The ways on. Only the newest entry has them, a new question takes them away.
     @ViewBuilder private var offers: some View {
         if !entry.offers.isEmpty, isNewest, !chat.isRunning {
-            HStack(spacing: 8) {
-                ForEach(entry.offers, id: \.self) { offer in
-                    ChoiceButton(title: offer.title, isMain: false) { shell.take(offer, in: chat.id) }
+            let offers = shell.possible(entry.offers, in: chat)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    ForEach(offers, id: \.self) { offer in
+                        ChoiceButton(title: offer.title, isMain: false) { shell.take(offer, in: chat.id) }
+                    }
+                }
+                if offers.contains(.useKey) {
+                    Text("A key is billed by use, outside your plan.").font(.system(size: 12)).foregroundStyle(Theme.quiet)
                 }
             }
         }
@@ -262,6 +268,8 @@ extension ChatEntry.Offer {
         case .tryAgain: "Try again"
         case .otherAI: "Use another AI"
         case .settings: "Open Settings"
+        case .turnOn: "Turn on"
+        case .useKey: "Use my API key"
         }
     }
 }

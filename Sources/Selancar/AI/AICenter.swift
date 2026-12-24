@@ -187,7 +187,7 @@ final class AICenter {
     func look() async {
         _ = try? await open()
         await shared.look()
-        if let lost = shared.takeLostPick() { host.notify(Notice(text: lost, kind: "model")) }
+        tell()
     }
 
     /// Another model answered than the list names as the default: the plan has changed, so the list is old.
@@ -214,6 +214,40 @@ final class AICenter {
     }
 
     func removeAPI(_ id: String) async { await shared.removeAPI(id) }
+
+    func setOn(_ isOn: Bool, api id: String) async {
+        _ = try? await open()
+        await shared.setOn(isOn, api: id)
+    }
+
+    // Plan, key or off
+
+    func setOn(_ isOn: Bool, _ provider: AIProvider) async {
+        _ = try? await open()
+        await shared.setOn(isOn, provider)
+        tell()
+    }
+
+    func setWay(_ way: AppWay, _ provider: AIProvider) async {
+        _ = try? await open()
+        await shared.setWay(way, provider)
+        tell()
+    }
+
+    func setKey(_ key: String, _ provider: AIProvider) async throws {
+        _ = try await open()
+        try await shared.setKey(key, provider)
+        tell()
+    }
+
+    func removeKey(_ provider: AIProvider) async {
+        _ = try? await open()
+        await shared.removeKey(provider)
+        tell()
+    }
+
+    /// A model the person had chosen may be missing now.
+    private func tell() { if let lost = shared.takeLostPick() { host.notify(Notice(text: lost, kind: "model")) } }
 
     func addLogin(_ provider: AIProvider, name: String, folder: URL) async throws {
         _ = try await open()

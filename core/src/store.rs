@@ -93,6 +93,8 @@ pub struct CommonSettings {
     pub default_mode: Mode,
     pub search_site: Option<String>,
     pub apis: Vec<ApiConnection>,
+    /// How each installed AI app is used. One that is not here uses its login.
+    pub apps: Vec<AppUse>,
     pub logins: Vec<Login>,
     /// Chats of OpenCode that could not be removed yet, by login.
     pub leftovers: Vec<Leftover>,
@@ -115,6 +117,7 @@ impl Default for CommonSettings {
             default_mode: Mode::Auto,
             search_site: None,
             apis: vec![],
+            apps: vec![],
             logins: vec![],
             leftovers: vec![],
         }
@@ -125,6 +128,54 @@ impl Default for CommonSettings {
 pub struct Leftover {
     pub login: Option<String>,
     pub session: String,
+}
+
+/// How an AI app is used. Nothing but the person changes it, so nobody pays for a key without having chosen it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
+pub enum AppWay {
+    /// With the login the app has on this computer.
+    #[default]
+    SignIn,
+    /// With a key of the person, which the service bills by use.
+    Key,
+    /// Neither started nor looked for.
+    Off,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct AppUse {
+    pub kind: AiKind,
+    pub way: AppWay,
+    /// The last four characters of the key, when there is one. The key is in the app's key storage.
+    pub key_end: Option<String>,
+    /// What it goes back to when it is turned on again.
+    pub before_off: AppWay,
+}
+
+impl AppUse {
+    pub fn new(kind: AiKind) -> Self {
+        Self { kind, way: AppWay::SignIn, key_end: None, before_off: AppWay::SignIn }
+    }
+
+    pub fn set(&mut self, way: AppWay) {
+        if way == AppWay::Off && self.way != AppWay::Off {
+            self.before_off = self.way;
+        }
+        self.way = way;
+    }
+}
+
+impl CommonSettings {
+    pub fn app(&self, kind: AiKind) -> AppUse {
+        self.apps.iter().find(|a| a.kind == kind).cloned().unwrap_or_else(|| AppUse::new(kind))
+    }
+
+    pub fn change_app(&mut self, kind: AiKind, change: impl FnOnce(&mut AppUse)) {
+        let mut one = self.app(kind);
+        change(&mut one);
+        self.apps.retain(|a| a.kind != kind);
+        self.apps.push(one);
+    }
 }
 
 /// Another login of an AI app, such as work and personal. The folder is the one that app keeps it in.
@@ -153,6 +204,10 @@ pub struct ApiConnection {
     pub address: String,
     pub has_key: bool,
     pub models: Vec<ApiModel>,
+    /// The person turned it off. Its key and models stay.
+    #[serde(default)]
+    #[uniffi(default = false)]
+    pub off: bool,
 }
 
 /// What the Test step found out about a model.

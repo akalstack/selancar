@@ -1,14 +1,14 @@
 //! Claude Code, through its documented programmatic mode (`claude -p` with streaming JSON).
 
+use super::key::is_allowed;
 use super::mcp::ToolServer;
 use super::process::{self, Running};
-use super::{Launch, ModelInfo, SERVER, window_name};
+use super::{Launch, ModelInfo, SERVER, allowed, window_name};
 use crate::backend::*;
 use crate::broker::Stop;
 use crate::chat::*;
 use crate::say::say;
 use serde_json::{Value, json};
-use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
@@ -56,7 +56,7 @@ pub fn arguments(url: &str, system: &str, ai: &AiChoice) -> Vec<String> {
     args
 }
 
-pub fn environment(secret: &str, folder: Option<&str>) -> Vec<(String, String)> {
+pub fn environment(secret: &str, launch: &Launch) -> Vec<(String, String)> {
     let mut env = process::environment();
     for (k, v) in [
         ("SELANCAR_SECRET", secret),
@@ -70,9 +70,13 @@ pub fn environment(secret: &str, folder: Option<&str>) -> Vec<(String, String)> 
     ] {
         env.push((k.into(), v.into()));
     }
-    if let Some(folder) = folder {
+    if let Some(key) = &launch.key {
+        env.push(("ANTHROPIC_API_KEY".into(), key.text.clone()));
+        env.push(("ANTHROPIC_BASE_URL".into(), key.service.clone()));
+    }
+    if let Some(folder) = &launch.login {
         env.retain(|(k, _)| k != "CLAUDE_CONFIG_DIR");
-        env.push(("CLAUDE_CONFIG_DIR".into(), folder.into()));
+        env.push(("CLAUDE_CONFIG_DIR".into(), folder.clone()));
     }
     env
 }
@@ -153,7 +157,7 @@ impl Backend for Claude {
             let app = process::start(
                 &self.launch.program,
                 &arguments(&server.url(), &input.system, &input.ai),
-                &environment(&server.secret, self.launch.login.as_deref()),
+                &environment(&server.secret, &self.launch),
                 &self.launch.folder,
             )?;
             server.app.store(app.pid, Ordering::SeqCst);
@@ -172,7 +176,7 @@ impl Backend for Claude {
         if result.is_err() {
             self.end().await;
         }
-        result
+        result.map_err(|p| self.launch.problem(p))
     }
 }
 
@@ -290,14 +294,16 @@ pub struct About {
 }
 
 /// Asks Claude Code about its models, whether it is signed in, and the plan. Sends no message to a model.
-pub async fn about(program: &Path, login: Option<&str>, folder: &Path) -> Result<About, Problem> {
+pub async fn about(launch: &Launch) -> Result<About, Problem> {
     let args = arguments("http://127.0.0.1:1/mcp", "", &AiChoice::app(AiKind::ClaudeCode));
     // Without the tool server, since nothing is asked of it here.
     let args: Vec<String> = {
         let at = args.iter().position(|a| a == "--mcp-config").unwrap();
         args.into_iter().enumerate().filter(|(i, _)| *i != at && *i != at + 1).map(|(_, a)| a).collect()
     };
-    let mut app = process::start(program, &args, &environment("", login), folder)?;
+    // The service knows best what a key may use, and says so when it is wrong.
+    let allowed = allowed(AiKind::ClaudeCode, launch).await?;
+    let mut app = process::start(&launch.program, &args, &environment("", launch), &launch.folder)?;
     app.send(&json!({"type": "control_request", "request_id": "about", "request": {"subtype": "initialize"}})).await?;
     app.send(&json!({"type": "control_request", "request_id": "usage", "request": {"subtype": "get_usage"}})).await?;
     let mut about = About { signed_in: false, models: vec![], usage: None };
@@ -316,8 +322,8 @@ pub async fn about(program: &Path, login: Option<&str>, folder: &Path) -> Result
                 let account = &body["account"];
                 about.signed_in =
                     ["subscriptionType", "tokenSource", "apiKeySource"].iter().any(|k| account[*k].as_str().is_some_and(|v| !v.is_empty() && v != "none"));
-                about.models = models(&body["models"]);
-            } else if let Some(limits) = body["rate_limits"].as_object() {
+                about.models = models(&body["models"], allowed.as_deref());
+            } else if let (Some(limits), None) = (body["rate_limits"].as_object(), &launch.key) {
                 let windows: Vec<_> = limits.iter().filter_map(|(k, v)| window(k, v, 1.0)).collect();
                 about.usage = (!windows.is_empty()).then(|| PlanUsage { limit_reached: windows.iter().any(|w| w.used_percent >= 100.0), windows });
             }
@@ -334,8 +340,11 @@ pub async fn about(program: &Path, login: Option<&str>, folder: &Path) -> Result
 }
 
 /// Claude Code lists its default as a model called "default" and says which one that is. The person sees the real one.
-fn models(list: &Value) -> Vec<ModelInfo> {
-    let list: Vec<&Value> = list.as_array().into_iter().flatten().collect();
+///
+/// `allowed` are the ones a key may use, when there is a key.
+fn models(list: &Value, allowed: Option<&[String]>) -> Vec<ModelInfo> {
+    let works = |m: &&Value| allowed.is_none_or(|all| m["resolvedModel"].as_str().is_none_or(|id| is_allowed(id, all)));
+    let list: Vec<&Value> = list.as_array().into_iter().flatten().filter(works).collect();
     let default = list.iter().copied().find(|m| m["value"] == DEFAULT);
     let real = default.and_then(|m| m["resolvedModel"].as_str());
     let named = |m: &&&Value| m["value"] != DEFAULT && real.is_some() && m["resolvedModel"].as_str() == real;
@@ -397,7 +406,7 @@ mod tests {
     }
 
     fn shown(list: Value) -> Vec<(String, String, bool)> {
-        models(&list).into_iter().map(|m| (m.id, m.name, m.is_default)).collect()
+        models(&list, None).into_iter().map(|m| (m.id, m.name, m.is_default)).collect()
     }
 
     fn row(id: &str, name: &str, is_default: bool) -> (String, String, bool) {
@@ -414,6 +423,20 @@ mod tests {
         // An older entry of the same model does not win.
         let old = entry("claude-opus-5-6", "claude-opus-5-6", "Opus 5.6 old", true);
         assert_eq!(shown(json!([default("claude-opus-5-6"), old, opus]))[0], row("opus", "Opus 5.6", true));
+    }
+
+    #[test]
+    fn only_models_the_key_may_use_are_there() {
+        let list = json!([
+            entry("default", "claude-opus-5-6", "Default", false),
+            entry("opus", "claude-opus-5-6", "Opus 5.6", false),
+            entry("sonnet", "claude-sonnet-5-6", "Sonnet 5.6", false)
+        ]);
+        let ids = |allowed: &[&str]| {
+            models(&list, Some(&allowed.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>())).into_iter().map(|m| (m.id, m.is_default)).collect::<Vec<_>>()
+        };
+        assert_eq!(ids(&["claude-opus-5-6", "claude-sonnet-5-6"]), [("opus".to_owned(), true), ("sonnet".to_owned(), false)]);
+        assert_eq!(ids(&["claude-sonnet-5-6"]), [("sonnet".to_owned(), true)], "the default is another one then");
     }
 
     #[test]
@@ -436,7 +459,7 @@ mod tests {
         let list =
             json!([{"value": "default", "displayName": "Default"}, {"value": "opus", "displayName": "Opus"}, {"value": "haiku", "displayName": "Haiku"}]);
         assert_eq!(shown(list), [row("opus", "Opus", true), row("haiku", "Haiku", false)]);
-        assert!(models(&Value::Null).is_empty());
+        assert!(models(&Value::Null, None).is_empty());
     }
 
     #[test]

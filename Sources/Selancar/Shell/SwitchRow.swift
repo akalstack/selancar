@@ -74,6 +74,54 @@ struct SwitchRow: View {
     }
 }
 
+/// Only the switch, for a row that does something else when it is clicked.
+struct SwitchButton: View {
+    let title: String
+    let isOn: Bool
+    let set: (Bool) -> Void
+    @Environment(MotionSettings.self) private var motion
+
+    var body: some View {
+        SwitchMark(isOn: isOn).pressable(radius: 12, reach: 3, action: toggle)
+            .accessibilityRepresentation { Toggle(title, isOn: Binding(get: { isOn }, set: { _ in toggle() })) }
+    }
+
+    private func toggle() { withAnimation(motion.move(.toggle)) { set(!isOn) } }
+}
+
+/// A click, Space or Return does it. The ring belongs to the keyboard.
+private struct Pressable: ViewModifier {
+    let radius: CGFloat
+    let reach: CGFloat
+    let action: () -> Void
+    @FocusState private var isFocused: Bool
+    @State private var showsRing = false
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .background {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(isFocused && showsRing ? Theme.accent : .clear, lineWidth: 2).padding(-reach)
+            }
+            .onTapGesture(perform: action)
+            .focusable()
+            .focusEffectDisabled()
+            .focused($isFocused)
+            .onChange(of: isFocused) { showsRing = NSApp.currentEvent?.type != .leftMouseDown }
+            .onKeyPress(keys: [.space, .return], phases: .down) { _ in
+                action()
+                return .handled
+            }
+    }
+}
+
+extension View {
+    func pressable(radius: CGFloat = 8, reach: CGFloat = 4, action: @escaping () -> Void) -> some View {
+        modifier(Pressable(radius: radius, reach: reach, action: action))
+    }
+}
+
 /// Clear blue with a white knob, also while the window is not in front: macOS turns its own switches grey then.
 private struct SwitchMark: View {
     let isOn: Bool

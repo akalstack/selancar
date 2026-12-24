@@ -100,6 +100,11 @@ impl Common {
         self.root.join("empty")
     }
 
+    /// Where an app keeps its settings when it runs with a key, so that its normal login takes no part.
+    pub fn key_home(&self, kind: AiKind) -> PathBuf {
+        self.root.join("with-key").join(crate::apps::program_name(kind).unwrap_or("api"))
+    }
+
     pub fn cache_file(&self) -> PathBuf {
         self.root.join("checked-apps.json")
     }

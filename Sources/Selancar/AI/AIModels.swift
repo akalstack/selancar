@@ -39,6 +39,14 @@ nonisolated struct AISource: Codable, Identifiable, Equatable, Sendable {
     var usage: [Usage] = []
     var isUsedUp = false
 
+    enum Way: String, Codable, Sendable { case signIn, key, off }
+    /// How the person uses it. Nil, as an older Selancar remembered it, is with its login.
+    var way: Way?
+    /// There is a key, whether it is used or not.
+    var hasKey: Bool?
+
+    var isOff: Bool { way == .off }
+    var isByKey: Bool { way == .key }
     var id: String { provider.rawValue + (connection.map { ":\($0)" } ?? "") }
     var kind: AiKind { AIModels.kind(of: provider) }
 

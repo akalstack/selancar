@@ -32,6 +32,8 @@ final class AICore {
     @ObservationIgnored private var lookWork: Task<Void, Never>?
     private(set) var apis: [ApiConnection] = []
     private(set) var logins: [Login] = []
+    /// How each installed app is used: with its login, with a key, or not at all.
+    private(set) var uses: [AppUse] = []
     private(set) var settings: AiSettings?
     @ObservationIgnored private(set) var skills: Skills!
     @ObservationIgnored private var settingsWork: Task<Void, Never>?
@@ -125,6 +127,7 @@ final class AICore {
         }
         self.settings = settings
         logins = try await core.logins()
+        uses = try await core.appUses()
         await refreshAPIs(core)
         await skills.begin(core)
     }
@@ -167,7 +170,12 @@ final class AICore {
 
     /// Who answers in a new chat.
     var defaultChoice: AiChoice? {
-        if let choice = settings?.defaultAi, let source = source(of: choice), source.isReady || !hasLooked { return choice }
+        if let choice = settings?.defaultAi, let source = source(of: choice),
+            // One the person turned off is not replaced. The chat says so and asks.
+            source.isReady || source.isOff || !hasLooked
+        {
+            return choice
+        }
         return sources.first { $0.isReady }.map { choice(for: $0) }
     }
 
@@ -197,20 +205,24 @@ final class AICore {
 
     // MARK: Looking who is there
 
-    private static let apps: [AIProvider] = [.claude, .codex, .openCode]
+    static let apps: [AIProvider] = [.claude, .codex, .openCode]
 
     /// Asks the installed AI apps. This starts each of them for a moment, so it only happens when someone needs it.
     /// Whoever asks while it is under way waits for the same answer.
     func look() async {
-        let task = lookWork ?? Task { await lookNow() }
+        let task = lookWork ?? Task { await lookNow(Self.apps) }
         lookWork = task
         await task.value
         if lookWork == task { lookWork = nil }
     }
 
-    private func lookNow() async {
+    private func lookNow(_ apps: [AIProvider]) async {
+        for app in apps where way(of: app) == .off { markOff(app) }
+        let apps = apps.filter { way(of: $0) != .off }
         guard home.api == nil, let core else { return hasLooked = true }
-        let wanted = Self.apps.map { ($0, nil as Login?) } + logins.map { (AIModels.provider(of: $0.kind), $0) }
+        let wanted =
+            apps.map { ($0, nil as Login?) }
+            + logins.map { (AIModels.provider(of: $0.kind), $0) }.filter { apps.contains($0.0) }
         await withTaskGroup(of: (AIProvider, Login?, AppInfo?).self) { group in
             for (provider, login) in wanted {
                 let id = provider.rawValue + (login.map { ":\($0.id)" } ?? "")
@@ -225,6 +237,8 @@ final class AICore {
 
     private func take(_ info: AppInfo?, _ provider: AIProvider, _ login: Login?) {
         looking.remove(provider.rawValue + (login.map { ":\($0.id)" } ?? ""))
+        // Turned off while it was looked at.
+        guard way(of: provider) != .off else { return markOff(provider) }
         var source = AISource(provider: provider, connection: login?.id, name: login?.name ?? provider.title)
         if let info {
             source.version = info.version
@@ -237,6 +251,9 @@ final class AICore {
             }
             if source.isReady { lostPick = dropPicks(from: source) ?? lostPick }
             source.take(info.usage)
+            // An extra login is always a login.
+            source.way = login == nil ? way(of: provider) : .signIn
+            source.hasKey = login == nil && use(of: provider)?.keyEnd != nil
         } else {
             source.problem = "Could not be checked"
         }
@@ -251,7 +268,7 @@ final class AICore {
 
     /// How much of a plan is used, as the last answer said.
     func take(_ usage: PlanUsage, for choice: AiChoice) {
-        guard var source = source(of: choice) else { return }
+        guard var source = source(of: choice), !source.isByKey, !source.isOff else { return }
         source.take(usage)
         put(source)
     }
@@ -275,6 +292,67 @@ final class AICore {
         if !home.isTemporary { Preferences.save(sources, "aiSources") }
     }
 
+    // MARK: Plan, key or off
+
+    func use(of provider: AIProvider) -> AppUse? { uses.first { $0.kind == AIModels.kind(of: provider) } }
+
+    func way(of provider: AIProvider) -> AISource.Way {
+        switch use(of: provider)?.way {
+        case .key: .key
+        case .off: .off
+        case .signIn, nil: .signIn
+        }
+    }
+
+    /// Its models stay remembered, so old chats keep the names.
+    private func markOff(_ provider: AIProvider) {
+        var known = sources.filter { $0.provider == provider }
+        if !known.contains(where: { $0.connection == nil }) { known.append(AISource(provider: provider, name: provider.title)) }
+        for var source in known {
+            (source.way, source.isReady, source.isUsedUp, source.usage, source.problem) = (.off, false, false, [], nil)
+            put(source)
+        }
+    }
+
+    /// From the next message on. On again it is as it was before.
+    func setOn(_ isOn: Bool, _ provider: AIProvider) async {
+        await setWay(isOn ? use(of: provider)?.beforeOff ?? .signIn : .off, provider)
+    }
+
+    func setWay(_ way: AppWay, _ provider: AIProvider) async {
+        guard let core, use(of: provider)?.way != way else { return }
+        try? await core.setAppWay(kind: AIModels.kind(of: provider), way: way)
+        await changed(provider, core)
+    }
+
+    /// Throws when the service does not take the key. Then nothing has changed.
+    func setKey(_ key: String, _ provider: AIProvider) async throws {
+        let core = try opened()
+        try await core.setAppKey(kind: AIModels.kind(of: provider), key: key)
+        await changed(provider, core)
+    }
+
+    func removeKey(_ provider: AIProvider) async {
+        guard let core else { return }
+        try? await core.removeAppKey(kind: AIModels.kind(of: provider))
+        await changed(provider, core)
+    }
+
+    func setOn(_ isOn: Bool, api id: String) async {
+        guard let core else { return }
+        try? await core.setApiOn(id: id, on: isOn)
+        await refreshAPIs(core)
+    }
+
+    /// The other way can have other models and another default.
+    private func changed(_ provider: AIProvider, _ core: Core) async {
+        uses = (try? await core.appUses()) ?? uses
+        if way(of: provider) == .off { return markOff(provider) }
+        // One look that began before still has the old way.
+        await lookWork?.value
+        await lookNow([provider])
+    }
+
     // MARK: Models that were added
 
     private func refreshAPIs(_ core: Core) async {
@@ -284,6 +362,7 @@ final class AICore {
             var source = AISource(provider: .other, connection: api.id, name: api.name, isReady: !api.models.isEmpty)
             source.place = Self.place(of: api.address)
             source.problem = api.models.isEmpty ? "It has no model yet" : nil
+            if api.off { (source.isReady, source.way) = (false, .off) }
             source.models = api.models.map {
                 AISource.Model(id: $0.id, name: $0.id, readsPictures: $0.readsPictures ?? false, canAct: $0.canAct ?? true)
             }

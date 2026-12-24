@@ -4,8 +4,9 @@
 //! so no other program can even see them. A normal thread with an added tool server keeps Codex's shell and
 //! file tools, which is why that way is not used (see docs/ai-core.md).
 
+use super::key::is_allowed;
 use super::process::{self, Running};
-use super::{Launch, ModelInfo};
+use super::{Launch, ModelInfo, allowed};
 use crate::backend::*;
 use crate::chat::*;
 use crate::say::{count, say};
@@ -14,13 +15,32 @@ use serde_json::{Value, json};
 use std::path::Path;
 use std::time::Duration;
 
-pub fn environment(folder: Option<&str>) -> Vec<(String, String)> {
+/// The variable that carries the key. Codex reads it from there and writes it nowhere.
+const KEY: &str = "SELANCAR_OPENAI_KEY";
+
+pub fn environment(launch: &Launch) -> Vec<(String, String)> {
     let mut env = process::environment();
-    if let Some(folder) = folder {
+    if let Some(key) = &launch.key {
+        env.push((KEY.into(), key.text.clone()));
+    }
+    if let Some(folder) = &launch.login {
         env.retain(|(k, _)| k != "CODEX_HOME");
-        env.push(("CODEX_HOME".into(), folder.into()));
+        env.push(("CODEX_HOME".into(), folder.clone()));
     }
     env
+}
+
+/// With a key Codex asks the service itself, without a login. The rest it would fetch into its new folder first.
+fn key_arguments(launch: &Launch) -> Vec<String> {
+    let Some(key) = &launch.key else { return vec![] };
+    let provider = format!(
+        "model_providers.selancar={{name=\"OpenAI\",base_url=\"{}\",env_key=\"{KEY}\",wire_api=\"responses\",requires_openai_auth=false}}",
+        key.service
+    );
+    [&provider, "model_provider=\"selancar\"", "features.plugins=false", "features.apps=false", "features.memories=false"]
+        .into_iter()
+        .flat_map(|c| ["-c".to_owned(), c.to_owned()])
+        .collect()
 }
 
 /// The thread that takes everything away but our tools. Used in the same form by the check in `probe.rs`.
@@ -49,10 +69,11 @@ pub struct Connection {
 }
 
 impl Connection {
-    pub async fn open(program: &Path, extra: &[String], login: Option<&str>, folder: &Path) -> Result<Self, Problem> {
+    pub async fn open(launch: &Launch, extra: &[String]) -> Result<Self, Problem> {
         let mut args = vec!["app-server".to_owned()];
+        args.extend(key_arguments(launch));
         args.extend_from_slice(extra);
-        let mut this = Self { app: process::start(program, &args, &environment(login), folder)?, next: 0 };
+        let mut this = Self { app: process::start(&launch.program, &args, &environment(launch), &launch.folder)?, next: 0 };
         let hello =
             json!({"clientInfo": {"name": "selancar", "title": "Selancar", "version": env!("CARGO_PKG_VERSION")}, "capabilities": {"experimentalApi": true}});
         this.request("initialize", hello).await?;
@@ -156,7 +177,7 @@ impl Backend for Codex {
     async fn answer(&mut self, input: &Input, work: &mut Work) -> Result<Ending, Problem> {
         let mut text = input.text.clone();
         if self.run.is_none() {
-            let mut connection = Connection::open(&self.launch.program, &[], self.launch.login.as_deref(), &self.launch.folder).await?;
+            let mut connection = Connection::open(&self.launch, &[]).await?;
             let tools = tools::tools(work.chat.tool_set());
             let id = connection.start_thread(thread(&self.launch.folder, &input.system, input.ai.model.as_deref(), input.ai.fast, &tools)).await?;
             text = with_history(work, &text, 60_000);
@@ -171,7 +192,7 @@ impl Backend for Codex {
         if result.is_err() {
             self.end().await;
         }
-        result
+        result.map_err(|p| self.launch.problem(p))
     }
 }
 
@@ -337,20 +358,22 @@ pub struct About {
 }
 
 /// Asks Codex about its models, whether it is signed in, and the plan. Sends no message to a model.
-pub async fn about(program: &Path, login: Option<&str>, folder: &Path) -> Result<About, Problem> {
-    let mut codex = Connection::open(program, &[], login, folder).await?;
+pub async fn about(launch: &Launch) -> Result<About, Problem> {
+    let allowed = allowed(AiKind::Codex, launch).await?;
+    let mut codex = Connection::open(launch, &[]).await?;
     let account = codex.request("account/read", json!({"refreshToken": false})).await?;
     // Only whether there is a login. Name and address are not looked at.
     let signed_in = !account["account"].is_null() || account["requiresOpenaiAuth"] == false;
     let list = codex.request("model/list", json!({})).await.unwrap_or_default();
-    let models = models(&list["data"]);
-    let limits = if signed_in { codex.request("account/rateLimits/read", Value::Null).await.unwrap_or_default() } else { Value::Null };
+    let models = models(&list["data"], allowed.as_deref());
+    let limits = if signed_in && launch.key.is_none() { codex.request("account/rateLimits/read", Value::Null).await.unwrap_or_default() } else { Value::Null };
     codex.end().await;
     Ok(About { signed_in, models, usage: usage(&limits["rateLimits"]) })
 }
 
-fn models(list: &Value) -> Vec<ModelInfo> {
-    super::in_order(list.as_array().into_iter().flatten().filter(|m| m["hidden"] != true).filter_map(model).collect())
+fn models(list: &Value, allowed: Option<&[String]>) -> Vec<ModelInfo> {
+    let works = |m: &ModelInfo| allowed.is_none_or(|all| is_allowed(&m.id, all));
+    super::in_order(list.as_array().into_iter().flatten().filter(|m| m["hidden"] != true).filter_map(model).filter(works).collect())
 }
 
 fn model(value: &Value) -> Option<ModelInfo> {
@@ -377,7 +400,7 @@ mod tests {
         let list = |default: Option<&str>| {
             let entry =
                 |id: &str| json!({"model": id, "displayName": id.to_uppercase(), "isDefault": default.map(|d| d == id), "defaultReasoningEffort": "medium"});
-            models(&json!([entry("ombak"), entry("pasir")])).into_iter().map(|m| (m.id, m.is_default)).collect::<Vec<_>>()
+            models(&json!([entry("ombak"), entry("pasir")]), None).into_iter().map(|m| (m.id, m.is_default)).collect::<Vec<_>>()
         };
         assert_eq!(list(Some("pasir")), [("pasir".to_owned(), true), ("ombak".to_owned(), false)]);
         assert_eq!(list(None), [("ombak".to_owned(), true), ("pasir".to_owned(), false)], "an older version does not say it");

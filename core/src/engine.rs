@@ -32,7 +32,7 @@ mod routines;
 mod skills;
 
 use core::House;
-pub use core::{AiSettings, AiWork, Core, ProfileRules, ai_for};
+pub use core::{AiSettings, AiWork, Core, ProfileRules, ai_for, takes_key};
 
 /// Where API keys live. On the Mac the app answers from the Keychain.
 #[uniffi::export(with_foreign)]
@@ -106,8 +106,8 @@ const MAX_FILE: u64 = 20 * 1024 * 1024;
 /// How long an AI app stays ready after an answer, so the next message starts at once.
 const KEEP_APP: Duration = Duration::from_secs(300);
 
-/// An AI that is started, for this choice and what it was told.
-type Ready = ((AiChoice, String), Box<dyn Backend>);
+/// An AI that is started, for this choice, what it was told, and the way to it at that time.
+type Ready = ((AiChoice, String, u64), Box<dyn Backend>);
 
 struct Session {
     state: Arc<ChatState>,
@@ -785,10 +785,6 @@ impl Inner {
         lock(&self.shared.settings).connectors.iter().find(|c| c.id == id).cloned().ok_or_else(gone)
     }
 
-    fn login(&self, id: &str) -> Option<Login> {
-        self.shared.common.settings().logins.iter().find(|l| l.id == id).cloned()
-    }
-
     fn add(&self, record: Record) -> Arc<Session> {
         let mut sessions = lock(&self.sessions);
         sessions
@@ -990,7 +986,7 @@ impl Inner {
             let record = lock(&session.state.record);
             routines::system_of(&connectors, &self.shared.common.skills.offered(&self.shared.profile), &memory, has_notes, &record)
         };
-        let with = (ai.clone(), system.clone());
+        let with = (ai.clone(), system.clone(), self.house.changes(ai.kind));
         let mut files = vec![];
         for file in attachments {
             let path = self.shared.store.attachment(&session.state.id, &file.id).map_err(|_| Problem::new(ProblemKind::Other, say!("The file is gone.")))?;
@@ -1023,6 +1019,9 @@ impl Inner {
         if ai.kind == AiKind::Api {
             let api = self.shared.common.settings().apis.iter().find(|a| Some(&a.id) == ai.connection.as_ref()).cloned();
             let api = api.ok_or_else(|| Problem::new(ProblemKind::ModelMissing, say!("This connection was removed. Choose another AI.")))?;
+            if api.off {
+                return Err(Problem::new(ProblemKind::TurnedOff, say!("{name} is off.", name = api.name)));
+            }
             let key = if api.has_key {
                 let (keys, id) = (self.house.keys.clone(), api.id.clone());
                 let key = tokio::task::spawn_blocking(move || keys.read(id)).await.ok().flatten();
@@ -1036,16 +1035,7 @@ impl Inner {
             let model = agent::known_model(&endpoint, &api.models, ai.model.as_deref()).await?;
             return Ok(Box::new(ApiAgent { endpoint, model, limits: Limits::default() }));
         }
-        let name = apps::display_name(ai.kind);
-        let login = match &ai.connection {
-            Some(id) => Some(self.login(id).ok_or_else(|| Problem::new(ProblemKind::NotSignedIn, say!("This login was removed. Choose another one.")))?.folder),
-            None => None,
-        };
-        let chosen = lock(&self.house.programs).get(&ai.kind).cloned();
-        let program = chosen
-            .or_else(|| process::find_program(apps::program_name(ai.kind)?))
-            .ok_or_else(|| Problem::new(ProblemKind::NotInstalled, format!("{name} is not installed.")))?;
-        let launch = Launch { program, login, folder: self.shared.common.empty_dir() };
+        let launch = self.house.launch(ai.kind, ai.connection.as_deref()).await?;
         probe::prove(ai.kind, &launch, &self.shared.common.cache_file()).await?;
         Ok(match ai.kind {
             AiKind::ClaudeCode => Box::new(Claude::new(launch)),
@@ -1071,17 +1061,13 @@ impl Inner {
 
     /// The same when a chat is deleted, since it may be one of them. OpenCode is only started if there are any.
     async fn remove_leftovers_now(&self) {
-        if self.must_be_on().is_err() || self.house.stale.lock().await.is_empty() {
+        let is_off = self.shared.common.settings().app(AiKind::OpenCode).way == AppWay::Off;
+        if is_off || self.must_be_on().is_err() || self.house.stale.lock().await.is_empty() {
             return;
         }
-        if let Some(program) = self.program(AiKind::OpenCode) {
-            self.remove_leftovers(&Launch { program, login: None, folder: self.shared.common.empty_dir() }).await;
+        if let Some(program) = self.house.program(AiKind::OpenCode) {
+            self.remove_leftovers(&Launch { program, login: None, key: None, folder: self.shared.common.empty_dir() }).await;
         }
-    }
-
-    fn program(&self, kind: AiKind) -> Option<PathBuf> {
-        let chosen = lock(&self.house.programs).get(&kind).cloned();
-        chosen.or_else(|| process::find_program(apps::program_name(kind)?))
     }
 
     fn finish(&self, session: &Arc<Session>, ending: Ending, steered: Option<mpsc::UnboundedReceiver<String>>) {
@@ -1200,6 +1186,18 @@ impl Inner {
         self.shared.routines.quitting.store(true, Ordering::SeqCst);
         self.close_all().await;
         self.shared.routines.wake.notify_one();
+    }
+
+    /// Ends an AI that waits for a next message. One that is answering ends as it began.
+    async fn end_waiting(&self, kind: AiKind) {
+        let sessions: Vec<_> = lock(&self.sessions).values().cloned().collect();
+        for session in sessions {
+            // Held while it answers.
+            let Ok(mut slot) = session.backend.try_lock() else { continue };
+            if let Some((_, mut backend)) = slot.take_if(|(with, _)| with.0.kind == kind) {
+                backend.close().await;
+            }
+        }
     }
 
     async fn close_all(&self) {

@@ -102,6 +102,29 @@ extension ShellModel {
 
     func listModelChoices() { if picker.kind == .providers { countModelChoices() } }
 
+    /// The ways on that make sense now. Settings may have changed since the answer ended.
+    func possible(_ offers: [ChatEntry.Offer], in chat: ChatModel) -> [ChatEntry.Offer] {
+        guard let center, let ai = chat.ai else { return offers.filter { $0 != .useKey } }
+        let provider = AIModels.provider(of: ai.kind), use = center.shared.use(of: provider)
+        return offers.compactMap { offer in
+            switch offer {
+            case .turnOn: center.source(of: ai)?.isOff == true ? .turnOn : .tryAgain
+            // Never by itself, and only while the plan is what is used up.
+            case .useKey: use?.keyEnd != nil && use?.way == .signIn && ai.connection == nil ? .useKey : nil
+            default: offer
+            }
+        }
+    }
+
+    private func turnOn(_ ai: AIChoice) async {
+        guard let center else { return }
+        if ai.kind == .api, let id = ai.connection {
+            await center.setOn(true, api: id)
+        } else {
+            await center.setOn(true, AIModels.provider(of: ai.kind))
+        }
+    }
+
     /// Below something that did not work.
     func take(_ offer: ChatEntry.Offer, in chat: ChatID) {
         switch offer {
@@ -111,6 +134,12 @@ extension ShellModel {
             togglePicker(.providers)
             picker.triesAgain = true
         case .settings: openSettings(.ai)
+        case .turnOn, .useKey:
+            guard let ai = chats?.models[chat]?.ai ?? currentAI, let center else { return }
+            Task {
+                if offer == .turnOn { await turnOn(ai) } else { await center.setWay(.key, AIModels.provider(of: ai.kind)) }
+                chats?.core?.tryAgain(chat)
+            }
         }
     }
 

@@ -464,6 +464,7 @@ private struct AIStep: View {
                             Color.clear.frame(height: 1).alignmentGuide(.top) { _ in 16 }.id(SetupModel.AIChoice.some)
                         }
                         option(.none, "No AI", "A plain browser, with nothing of AI in it")
+                        if model.aiChoice != .none, let center = model.shell.center { found(center) }
                     }
                 }
                 // In a low window the switches would open below the edge.
@@ -475,6 +476,24 @@ private struct AIStep: View {
                 }
             }
         }
+    }
+
+    /// What is on this Mac, so nobody has to open Settings for it.
+    @ViewBuilder private func found(_ center: AICenter) -> some View {
+        let apps = AICore.apps.filter { app in
+            center.sources.contains { $0.provider == app && ($0.isOff || $0.version != nil) }
+        }
+        VStack(alignment: .leading, spacing: 8) {
+            Text(
+                apps.isEmpty && center.hasLooked
+                    ? "No AI app was found. You can add one later in Settings." : "AI apps on this Mac"
+            )
+            .font(.system(size: 12)).foregroundStyle(Theme.quiet)
+            ForEach(apps) { AIAppRow(center: center, provider: $0, isShort: true).font(.system(size: 13)).frame(minHeight: 36) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 13).padding(.top, 10)
+        // A run for trying things out starts nobody's AI.
+        .task { if !center.shared.home.isTemporary { await center.look() } }
     }
 
     private func option(_ choice: SetupModel.AIChoice, _ title: String, _ detail: String) -> some View {

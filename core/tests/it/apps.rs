@@ -14,12 +14,21 @@ use selancar_ai::store::ApiStyle;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-fn launch(name: &str, folder: &Path) -> Option<Launch> {
+pub fn launch(name: &str, folder: &Path) -> Option<Launch> {
     let program = process::find_program(name);
     if program.is_none() {
         eprintln!("skipped: {name} is not installed");
     }
-    Some(Launch { program: program?, login: None, folder: folder.to_owned() })
+    Some(Launch { program: program?, login: None, key: None, folder: folder.to_owned() })
+}
+
+/// Says that a pretend program passed the check of its tools, with its login and with a key.
+pub fn proven(folder: &Path, kind: AiKind, program: &Path) {
+    let launch = Launch { program: program.to_owned(), login: None, key: None, folder: folder.to_owned() };
+    let key = selancar_ai::apps::key::Key { text: "pretend".into(), service: "https://ai.test".into() };
+    let with_key = launch.clone().with_key(key, folder.join("home")).unwrap();
+    let checked = [launch, with_key].map(|l| probe::fingerprint(kind, &l).unwrap());
+    std::fs::write(folder.join("ai/checked-apps.json"), serde_json::json!(checked).to_string()).unwrap();
 }
 
 async fn proof(kind: AiKind, name: &str) {
@@ -47,7 +56,7 @@ async fn opencode_offers_only_our_tools() {
     proof(AiKind::OpenCode, "opencode").await;
 }
 
-fn script(folder: &Path, text: &str) -> PathBuf {
+pub fn script(folder: &Path, text: &str) -> PathBuf {
     let path = folder.join("claude");
     std::fs::write(&path, format!("#!/bin/sh\n{text}\n")).unwrap();
     std::fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
@@ -75,7 +84,7 @@ async fn answer_of(text: &str, stop_at: Option<&str>) -> (Result<Ending, Problem
     let stop = Stop::default();
     let (_steer, steer) = tokio::sync::mpsc::unbounded_channel();
     let mut work = Work { chat, stop: stop.clone(), steer };
-    let mut claude = Claude::new(Launch { program, login: None, folder: folder.path().to_owned() });
+    let mut claude = Claude::new(Launch { program, login: None, key: None, folder: folder.path().to_owned() });
     let input = Input { text: "Hi".into(), files: vec![], system: String::new(), ai: AiChoice::app(AiKind::ClaudeCode) };
     if let Some(file) = stop_at.map(|name| folder.path().join(name)) {
         tokio::spawn(async move {
@@ -225,8 +234,7 @@ esac; done"#,
     let core = world.engine.core();
     core.use_program(AiKind::ClaudeCode, program.clone());
     // The proof itself has its own tests above.
-    let checked = probe::fingerprint(AiKind::ClaudeCode, &Launch { program, login: None, folder: folder.clone() }).unwrap();
-    std::fs::write(folder.join("ai/checked-apps.json"), serde_json::json!([checked]).to_string()).unwrap();
+    proven(&folder, AiKind::ClaudeCode, &program);
 
     offering(&folder, "sonnet", &["opus", "sonnet"]);
     let chat = world.engine.new_chat(Some(AiChoice::app(AiKind::ClaudeCode)), None).await.unwrap();

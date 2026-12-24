@@ -5,6 +5,7 @@
 //! our tools and nothing else is the app used. This needs no login, sends nothing out and costs nothing.
 //! It runs once for each version of an app, and again after an update.
 
+use super::key::Key;
 use super::process::{self};
 use super::{Launch, claude, codex, display_name, opencode};
 use crate::broker::lock;
@@ -70,7 +71,9 @@ pub fn fingerprint(kind: AiKind, launch: &Launch) -> Option<String> {
     let real = std::fs::canonicalize(&launch.program).ok()?;
     let meta = std::fs::metadata(&real).ok()?;
     let changed = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_secs();
-    Some(format!("{CHECK} {} {kind:?} {} {} {changed}", env!("CARGO_PKG_VERSION"), real.display(), meta.len()))
+    // With a key it starts in another way, which is checked by itself.
+    let way = if launch.key.is_some() { " key" } else { "" };
+    Some(format!("{CHECK} {} {kind:?} {} {} {changed}{way}", env!("CARGO_PKG_VERSION"), real.display(), meta.len()))
 }
 
 /// Every tool name in a request, in all forms the three apps use.
@@ -266,10 +269,8 @@ async fn check_claude(launch: &Launch, base: &str, chat: Arc<crate::broker::Chat
     let server = super::mcp::ToolServer::start(chat).await.map_err(|_| Problem::new(ProblemKind::Other, say!("The browser tools could not be started.")))?;
     // Its own empty login folder and a made-up key, so the real login is not even near.
     let login = std::env::temp_dir().join(format!("selancar-check-{}", crate::random_id(8)));
-    std::fs::create_dir_all(&login).map_err(|_| Problem::new(ProblemKind::Other, say!("The check of the app could not be started.")))?;
-    let mut env = claude::environment(&server.secret, login.to_str());
-    env.push(("ANTHROPIC_API_KEY".into(), "pretend".into()));
-    env.push(("ANTHROPIC_BASE_URL".into(), base.into()));
+    let pretend = launch.clone().with_key(Key { text: "pretend".into(), service: base.into() }, login.clone())?;
+    let env = claude::environment(&server.secret, &pretend);
     let result = async {
         let mut app = process::start(&launch.program, &claude::arguments(&server.url(), "Check.", &AiChoice::app(AiKind::ClaudeCode)), &env, &launch.folder)?;
         server.app.store(app.pid, std::sync::atomic::Ordering::SeqCst);
@@ -289,6 +290,14 @@ async fn check_claude(launch: &Launch, base: &str, chat: Arc<crate::broker::Chat
 }
 
 async fn check_codex(launch: &Launch, base: &str) -> Result<(), Problem> {
+    if launch.key.is_some() {
+        // Exactly the start with a key, in a folder that is thrown away.
+        let home = std::env::temp_dir().join(format!("selancar-check-{}", crate::random_id(8)));
+        let pretend = launch.clone().with_key(Key { text: "pretend".into(), service: format!("{base}/v1") }, home.clone())?;
+        let result = say_ok_to_codex(&pretend, &[], None).await;
+        let _ = std::fs::remove_dir_all(home);
+        return result;
+    }
     // The person's real configuration takes part, but the service is ours and gets no login.
     let extra = [
         "-c",
@@ -297,9 +306,15 @@ async fn check_codex(launch: &Launch, base: &str) -> Result<(), Problem> {
         "model_provider=\"selancar_check\"",
     ]
     .map(str::to_owned);
-    let mut connection = codex::Connection::open(&launch.program, &extra, launch.login.as_deref(), &launch.folder).await?;
+    say_ok_to_codex(launch, &extra, Some("selancar_check")).await
+}
+
+async fn say_ok_to_codex(launch: &Launch, extra: &[String], provider: Option<&str>) -> Result<(), Problem> {
+    let mut connection = codex::Connection::open(launch, extra).await?;
     let mut thread = codex::thread(&launch.folder, "Check.", None, false, &tools::tools(ToolSet::ALL));
-    thread["modelProvider"] = "selancar_check".into();
+    if let Some(provider) = provider {
+        thread["modelProvider"] = provider.into();
+    }
     let id = connection.start_thread(thread).await?;
     connection.request("turn/start", json!({"threadId": id, "input": [{"type": "text", "text": "ok"}], "effort": "low", "environments": []})).await?;
     loop {

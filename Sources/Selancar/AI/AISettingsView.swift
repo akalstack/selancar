@@ -31,10 +31,8 @@ private struct WhoAnswers: View {
 
     var body: some View {
         Section {
-            ForEach(center.sources.filter { $0.provider != .other }) { row($0) }
-            if center.sources.allSatisfy({ $0.provider == .other }) {
-                Text(center.failure ?? "Looking for AI apps on this Mac…").foregroundStyle(Theme.quiet)
-            }
+            ForEach(AICore.apps) { AIAppRow(center: center, provider: $0) }
+            if let failure = center.failure { Text(failure).foregroundStyle(Theme.warning) }
         } header: {
             HStack {
                 Text("AI apps on this Mac")
@@ -46,14 +44,21 @@ private struct WhoAnswers: View {
                 }
             }
         } footer: {
-            Text("Selancar uses the login and plan these apps already have. It never sees their passwords.")
-                .modifier(SettingsFooter())
+            Text(
+                "Selancar uses the login and plan these apps already have, unless you give it a key. It never sees their passwords."
+            )
+            .modifier(SettingsFooter())
         }
         .task { await center.look() }
         Section {
             ForEach(center.sources.filter { $0.provider == .other }) { source in
                 LabeledContent {
-                    Button("Remove") { if let id = source.connection { Task { await center.removeAPI(id) } } }
+                    HStack(spacing: 10) {
+                        Button("Remove") { if let id = source.connection { Task { await center.removeAPI(id) } } }
+                        SwitchButton(title: source.name, isOn: !source.isOff) { isOn in
+                            if let id = source.connection { Task { await center.setOn(isOn, api: id) } }
+                        }
+                    }
                 } label: {
                     Text(source.name)
                     Text(details(source)).font(.caption).foregroundStyle(Theme.quiet)
@@ -74,64 +79,10 @@ private struct WhoAnswers: View {
     }
 
     private func details(_ source: AISource) -> String {
+        if source.isOff { return "Off" }
         let models = source.models.count == 1 ? source.models[0].name : "\(source.models.count) models"
         return [models, source.place, source.models.allSatisfy(\.canAct) ? nil : "some only read"].compactMap { $0 }
             .joined(separator: ", ")
-    }
-
-    private func row(_ source: AISource) -> some View {
-        LabeledContent {
-            HStack(spacing: 8) {
-                if source.isReady {
-                    Text("Ready").foregroundStyle(Theme.quiet)
-                } else if center.looking.contains(source.id) {
-                    ProgressView().controlSize(.small)
-                }
-                Menu {
-                    Button("Add Another Login…") { addLogin(source.provider) }
-                    if let login = source.connection {
-                        Button("Remove This Login") { Task { await center.removeLogin(login) } }
-                    }
-                } label: {
-                    Label("More for \(source.name)", systemImage: "ellipsis").labelStyle(.iconOnly)
-                }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-            }
-        } label: {
-            HStack(spacing: 10) {
-                ProviderIcon(provider: source.provider, size: 16).frame(width: 20)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(source.name)
-                    let detail =
-                        source.isReady ? AIList.usage(of: source) ?? source.version.map { "Version \($0)" } : source.problem
-                    if let detail {
-                        Text(detail).font(.caption).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-        }
-    }
-
-    /// Another account of the same app lives in a settings folder of its own.
-    private func addLogin(_ provider: AIProvider) {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.showsHiddenFiles = true
-        panel.message = "Choose the settings folder of the other \(provider.title) login."
-        panel.prompt = "Use This Login"
-        guard panel.runModal() == .OK, let folder = panel.url else { return }
-        let name = "\(provider.title) (\(folder.lastPathComponent.trimmingCharacters(in: ["."])))"
-        Task {
-            do {
-                try await center.addLogin(provider, name: name, folder: folder)
-            } catch {
-                let alert = NSAlert()
-                alert.messageText = "This login cannot be used"
-                alert.informativeText = AICenter.words(error)
-                alert.runModal()
-            }
-        }
     }
 }
 

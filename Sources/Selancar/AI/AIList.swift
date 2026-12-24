@@ -28,7 +28,7 @@ nonisolated enum AIList {
         var isFavorite = false
     }
 
-    static func count(_ sources: [AISource]) -> Int { sources.reduce(0) { $0 + max(1, $1.models.count) } }
+    static func count(_ sources: [AISource]) -> Int { sources.filter { !$0.isOff }.reduce(0) { $0 + max(1, $1.models.count) } }
 
     /// What a model is called among the favorites.
     static func key(_ source: AISource, _ model: AISource.Model?) -> String { source.id + (model.map { " " + $0.id } ?? "") }
@@ -45,6 +45,8 @@ nonisolated enum AIList {
     )
         -> [Row]
     {
+        // One that is off is only in Settings.
+        let sources = sources.filter { !$0.isOff }
         let words = query.lowercased().split(separator: " ")
         if !words.isEmpty { SearchCount.began("models") }
         func fits(_ source: AISource, _ model: AISource.Model) -> Bool {
@@ -92,7 +94,30 @@ nonisolated enum AIList {
     }
 
     /// "5 hours 32%, Week 10%", or when a used-up plan starts again.
+    ///
+    /// Where there is a key too, it begins with who pays.
     static func usage(of source: AISource, now: Date = .now) -> String? {
+        if source.isByKey { return "API key" }
+        let used = planUsage(of: source, now: now)
+        guard source.hasKey == true else { return used }
+        return ["Plan", used].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// The one line of an AI app in Settings.
+    static func line(of source: AISource?, keyEnd: String?, isLooking: Bool) -> String {
+        guard let source else { return isLooking ? "Looking…" : "Not looked for yet" }
+        if source.isOff { return "Off" }
+        if !source.isReady { return isLooking && source.problem == nil ? "Looking…" : source.problem ?? "Not ready" }
+        if source.isByKey { return ["API key", keyEnd.map(ending)].compactMap { $0 }.joined(separator: " ") }
+        guard source.provider != .openCode else { return "With the sign-ins you made in OpenCode" }
+        let used = planUsage(of: source)
+        return used.map { "Your \(source.provider.title) plan · \($0)" } ?? "Your \(source.provider.title) sign-in"
+    }
+
+    /// Only the end of a key is ever shown.
+    static func ending(_ keyEnd: String) -> String { keyEnd.isEmpty ? "" : "ending in \(keyEnd)" }
+
+    private static func planUsage(of source: AISource, now: Date = .now) -> String? {
         if source.isUsedUp {
             let next =
                 source.usage.filter { $0.percent >= 99 }.compactMap(\.resetsAt).max() ?? source.usage.compactMap(\.resetsAt).min()

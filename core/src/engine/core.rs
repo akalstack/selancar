@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::apps::ModelInfo;
+use crate::apps::key::Key;
 use crate::common::Common;
 use crate::say::say;
 use crate::store::CommonSettings;
@@ -88,6 +89,17 @@ pub struct ProfileRules {
     pub history_allowed: bool,
 }
 
+/// The name of an app's key in the key storage.
+fn key_name(kind: AiKind) -> String {
+    format!("app-{}", apps::program_name(kind).unwrap_or("api"))
+}
+
+/// Whether the person can use this app with a key of their own.
+#[uniffi::export]
+pub fn takes_key(kind: AiKind) -> bool {
+    apps::key::service(kind).is_some()
+}
+
 /// The core's threads. Dropping them never waits, because the app may do that on any thread.
 struct Runtime(Option<tokio::runtime::Runtime>);
 
@@ -113,6 +125,9 @@ pub(super) struct House {
     pub keys: Arc<dyn KeyStorage>,
     /// Programs the person or a test chose instead of the found ones.
     pub programs: Mutex<HashMap<AiKind, PathBuf>>,
+    /// Services for tests, instead of the real ones.
+    pub services: Mutex<HashMap<AiKind, String>>,
+    changes: Mutex<HashMap<AiKind, u64>>,
     /// What each login of an app offered when it was last looked at.
     pub offers: Mutex<HashMap<(AiKind, Option<String>), Offer>>,
     /// Sessions in OpenCode from before this start.
@@ -127,24 +142,77 @@ impl House {
     async fn app(&self, kind: AiKind, login: Option<String>) -> Result<AppInfo> {
         self.must_be_on()?;
         let key = (kind, login.clone());
-        let login = match login {
-            Some(id) => Some(
-                self.common
-                    .settings()
-                    .logins
-                    .into_iter()
-                    .find(|l| l.id == id)
-                    .ok_or_else(|| Problem::new(ProblemKind::NotSignedIn, say!("This login was removed.")))?,
-            )
-            .map(|l| (l.id, l.folder)),
-            None => None,
+        let changes = self.changes(kind);
+        let launch = match self.launch(kind, login.as_deref()).await {
+            Err(problem) if problem.kind == ProblemKind::NotInstalled => None,
+            // One that is off is not even looked for.
+            Err(problem) => return Ok(AppInfo { problem: Some(problem), ..AppInfo::empty(kind, login) }),
+            Ok(launch) => Some(launch),
         };
-        let program = lock(&self.programs).get(&kind).cloned();
-        let info = apps::look_at(kind, program, login, &self.common.empty_dir(), &self.common.cache_file()).await;
-        if info.ready {
+        let info = apps::look_at(kind, login, launch, &self.common.cache_file()).await;
+        // Whoever changed the way meanwhile must not get the models of the old one.
+        if info.ready && changes == self.changes(kind) {
             lock(&self.offers).insert(key, Offer { seen: Instant::now(), models: info.models.clone() });
         }
         Ok(info)
+    }
+
+    /// How often the way to an app was changed since Selancar started.
+    pub fn changes(&self, kind: AiKind) -> u64 {
+        lock(&self.changes).get(&kind).copied().unwrap_or(0)
+    }
+
+    /// Apps that were started the old way and wait for a next message.
+    async fn end_waiting(&self, kind: AiKind) {
+        for profile in self.profiles() {
+            profile.end_waiting(kind).await;
+        }
+    }
+
+    /// From the next message on everything uses the new way. An answer that is being written ends as it began.
+    fn changed(&self, kind: AiKind) {
+        *lock(&self.changes).entry(kind).or_default() += 1;
+        lock(&self.offers).retain(|(k, _), _| *k != kind);
+        self.wake_all();
+    }
+
+    pub fn program(&self, kind: AiKind) -> Option<PathBuf> {
+        let chosen = lock(&self.programs).get(&kind).cloned();
+        chosen.or_else(|| process::find_program(apps::program_name(kind)?))
+    }
+
+    /// How to start an app, the way the person chose. An extra login always is a login.
+    pub async fn launch(&self, kind: AiKind, login: Option<&str>) -> std::result::Result<Launch, Problem> {
+        let name = apps::display_name(kind);
+        let settings = self.common.settings();
+        let chosen = settings.app(kind);
+        if chosen.way == AppWay::Off {
+            return Err(Problem::new(ProblemKind::TurnedOff, say!("{name} is off.", name = name.trim_end_matches(" Code"))));
+        }
+        let login = match login {
+            Some(id) => {
+                let found = settings.logins.into_iter().find(|l| l.id == id);
+                Some(found.ok_or_else(|| Problem::new(ProblemKind::NotSignedIn, say!("This login was removed. Choose another one.")))?.folder)
+            }
+            None => None,
+        };
+        let program = self.program(kind).ok_or_else(|| Problem::new(ProblemKind::NotInstalled, say!("{name} is not installed.", name)))?;
+        let with_key = login.is_none() && chosen.way == AppWay::Key;
+        let launch = Launch { program, login, key: None, folder: self.common.empty_dir() };
+        if !with_key {
+            return Ok(launch);
+        }
+        let keys = self.keys.clone();
+        let text = tokio::task::spawn_blocking(move || keys.read(key_name(kind))).await.ok().flatten();
+        let text =
+            text.ok_or_else(|| Problem::new(ProblemKind::KeyRefused, say!("The key for {name} is not in the Keychain. Enter it again in Settings.", name)))?;
+        launch.with_key(self.key(kind, text)?, self.common.key_home(kind))
+    }
+
+    fn key(&self, kind: AiKind, text: String) -> std::result::Result<Key, Problem> {
+        let service = lock(&self.services).get(&kind).cloned().or(apps::key::service(kind).map(str::to_owned));
+        let service = service.ok_or_else(|| Problem::new(ProblemKind::Other, say!("This AI takes no key here.")))?;
+        Ok(Key { text, service })
     }
 
     /// The models of an app and login, from the last hour.
@@ -228,6 +296,8 @@ impl Core {
             common: Arc::new(common),
             keys,
             programs: Mutex::default(),
+            services: Mutex::default(),
+            changes: Mutex::default(),
             offers: Mutex::default(),
             stale,
             turn: Mutex::default(),
@@ -244,6 +314,11 @@ impl Core {
     /// Uses this program instead of looking for one.
     pub fn use_program(&self, kind: AiKind, program: PathBuf) {
         lock(&self.house.programs).insert(kind, program);
+    }
+
+    /// Asks this address about keys, instead of the service of the AI.
+    pub fn use_service(&self, kind: AiKind, address: String) {
+        lock(&self.house.services).insert(kind, address);
     }
 }
 
@@ -387,7 +462,7 @@ impl Core {
         self.on_disk(move |house| {
             let address = api_address(&address)?.to_string();
             let key = key.map(|k| k.trim().to_owned()).filter(|k| !k.is_empty());
-            let api = ApiConnection { id: random_id(12), name, style, address, has_key: key.is_some(), models };
+            let api = ApiConnection { id: random_id(12), name, style, address, has_key: key.is_some(), models, off: false };
             if let Some(key) = key
                 && !house.keys.write(api.id.clone(), key)
             {
@@ -395,6 +470,103 @@ impl Core {
             }
             house.common.change(|s| s.apis.push(api.clone()));
             Ok(api)
+        })
+        .await
+    }
+
+    /// An added AI that is off keeps its key and its models.
+    pub async fn set_api_on(&self, id: String, on: bool) -> Result<()> {
+        self.on_disk(move |house| {
+            house.common.change(|s| s.apis.iter_mut().filter(|a| a.id == id).for_each(|a| a.off = !on));
+            house.changed(AiKind::Api);
+            Ok(())
+        })
+        .await?;
+        let house = self.house.clone();
+        self.on_core(async move {
+            house.end_waiting(AiKind::Api).await;
+            Ok(())
+        })
+        .await
+    }
+
+    /// How each installed app is used, in the order of the list.
+    pub async fn app_uses(&self) -> Result<Vec<AppUse>> {
+        let settings = self.house.common.settings();
+        Ok([AiKind::ClaudeCode, AiKind::Codex, AiKind::OpenCode].map(|kind| settings.app(kind)).into())
+    }
+
+    /// Turns an app off or on, or changes between its login and the key. Counts from the next message on.
+    pub async fn set_app_way(&self, kind: AiKind, way: AppWay) -> Result<()> {
+        self.on_disk(move |house| {
+            if way == AppWay::Key && house.common.settings().app(kind).key_end.is_none() {
+                return Err(Problem::new(ProblemKind::KeyRefused, say!("There is no key yet. Enter one first.")).into());
+            }
+            house.common.change(|s| s.change_app(kind, |a| a.set(way)));
+            house.changed(kind);
+            Ok(())
+        })
+        .await?;
+        let house = self.house.clone();
+        self.on_core(async move {
+            house.end_waiting(kind).await;
+            Ok(())
+        })
+        .await
+    }
+
+    /// Tries a key and uses it from then on. Trying is free. One that does not work is not kept.
+    pub async fn set_app_key(&self, kind: AiKind, key: String) -> Result<()> {
+        let house = self.house.clone();
+        self.on_core(async move {
+            house.must_be_on()?;
+            let text = key.trim().to_owned();
+            if text.is_empty() || text.contains(|c: char| c.is_whitespace() || c.is_control()) {
+                return Err(Problem::new(ProblemKind::KeyRefused, say!("This does not look like a key.")).into());
+            }
+            house.key(kind, text.clone())?.models(kind).await?;
+            // Of a short one four characters would say too much.
+            let end = if text.chars().count() >= 12 { text.chars().rev().take(4).collect::<Vec<_>>().into_iter().rev().collect() } else { String::new() };
+            let keys = house.keys.clone();
+            if !tokio::task::spawn_blocking(move || keys.write(key_name(kind), text)).await.unwrap_or(false) {
+                return Err(EngineError::CouldNotSave { reason: say!("The key could not be kept safely.") });
+            }
+            house.common.change(|s| {
+                s.change_app(kind, |a| {
+                    a.key_end = Some(end);
+                    a.set(AppWay::Key);
+                })
+            });
+            house.changed(kind);
+            house.end_waiting(kind).await;
+            Ok(())
+        })
+        .await
+    }
+
+    /// Forgets the key. An app that used it goes back to its login.
+    pub async fn remove_app_key(&self, kind: AiKind) -> Result<()> {
+        self.on_disk(move |house| {
+            house.keys.remove(key_name(kind));
+            // What the app wrote while it ran with the key.
+            let _ = std::fs::remove_dir_all(house.common.key_home(kind));
+            house.common.change(|s| {
+                s.change_app(kind, |a| {
+                    a.key_end = None;
+                    a.before_off = AppWay::SignIn;
+                    if a.way == AppWay::Key {
+                        a.way = AppWay::SignIn;
+                    }
+                })
+            });
+            house.changed(kind);
+            Ok(())
+        })
+        .await?;
+        let house = self.house.clone();
+        self.on_core(async move {
+            house.end_waiting(kind).await;
+            Ok(())
         })
         .await
     }

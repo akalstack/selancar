@@ -57,7 +57,8 @@ extension AICore {
     /// on this Mac never goes online by itself.
     func choice(for work: AiWork) -> AiChoice? {
         guard work != .chats, let settings, let wanted = aiFor(work: work, settings: settings) else { return defaultChoice }
-        return settings.isOwn(work) || isReady(wanted) || wanted.kind == .api ? wanted : defaultChoice
+        let isOff = source(of: wanted)?.isOff == true
+        return settings.isOwn(work) || isReady(wanted) || isOff || wanted.kind == .api ? wanted : defaultChoice
     }
 
     private func isReady(_ choice: AiChoice) -> Bool { !hasLooked || source(of: choice)?.isReady == true }
@@ -66,6 +67,7 @@ extension AICore {
     func problem(with work: AiWork) -> String? {
         guard hasLooked, let choice = choice(for: work), !isReady(choice) else { return nil }
         guard let source = source(of: choice) else { return "\(name(of: choice)) is no longer there. Choose another model." }
+        if source.isOff { return "\(source.name) is off. Turn it on or choose another model." }
         return "\(source.name) is not ready. \(source.problem ?? "")".trimmingCharacters(in: .whitespaces)
     }
 

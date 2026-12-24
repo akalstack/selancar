@@ -3,6 +3,7 @@
 use crate::say::say;
 pub mod claude;
 pub mod codex;
+pub mod key;
 pub mod mcp;
 pub mod opencode;
 pub mod probe;
@@ -20,6 +21,8 @@ pub struct Launch {
     pub program: PathBuf,
     /// The folder of an extra login. Nil for the normal one.
     pub login: Option<String>,
+    /// Used instead of a login. `login` is then a folder made for it.
+    pub key: Option<key::Key>,
     /// An empty folder to run in.
     pub folder: PathBuf,
 }
@@ -68,6 +71,12 @@ pub struct AppInfo {
     pub usage: Option<PlanUsage>,
 }
 
+impl AppInfo {
+    pub fn empty(kind: AiKind, login: Option<String>) -> Self {
+        Self { kind, login, installed: false, version: None, signed_in: false, ready: false, problem: None, models: vec![], usage: None }
+    }
+}
+
 pub fn program_name(kind: AiKind) -> Option<&'static str> {
     match kind {
         AiKind::ClaudeCode => Some("claude"),
@@ -87,43 +96,52 @@ pub fn display_name(kind: AiKind) -> &'static str {
 }
 
 /// Everything the list needs about one app. Costs nothing of the person's plan.
-pub async fn look_at(kind: AiKind, program: Option<PathBuf>, login: Option<(String, String)>, folder: &Path, cache: &Path) -> AppInfo {
+///
+/// `login` is the id of an extra one, and `launch` starts the app with it. Nil when the app is not there.
+pub async fn look_at(kind: AiKind, login: Option<String>, launch: Option<Launch>, cache: &Path) -> AppInfo {
     let name = display_name(kind);
-    let (login, login_folder) = login.unzip();
-    let mut info = AppInfo { kind, login, installed: false, version: None, signed_in: false, ready: false, problem: None, models: vec![], usage: None };
-    let Some(program) = program.or_else(|| process::find_program(program_name(kind)?)) else {
+    let mut info = AppInfo::empty(kind, login);
+    let Some(launch) = launch else {
         info.problem = Some(Problem::new(ProblemKind::NotInstalled, format!("{name} is not installed.")));
         return info;
     };
     info.installed = true;
-    info.version = process::version(&program).await;
-    let launch = Launch { program, login: login_folder, folder: folder.to_owned() };
+    info.version = process::version(&launch.program).await;
     if let Err(problem) = probe::prove(kind, &launch, cache).await {
         info.problem = Some(problem);
         return info;
     }
-    let login = launch.login.as_deref();
     let about = match kind {
-        AiKind::ClaudeCode => claude::about(&launch.program, login, folder).await.map(|a| (a.signed_in, a.models, a.usage)),
-        AiKind::Codex => codex::about(&launch.program, login, folder).await.map(|a| (a.signed_in, a.models, a.usage)),
+        AiKind::ClaudeCode => claude::about(&launch).await.map(|a| (a.signed_in, a.models, a.usage)),
+        AiKind::Codex => codex::about(&launch).await.map(|a| (a.signed_in, a.models, a.usage)),
         // Free models work in OpenCode without a login, so having a model is what counts.
-        AiKind::OpenCode => opencode::about(&launch.program, login, folder).await.map(|m| (!m.is_empty(), m, None)),
+        AiKind::OpenCode => opencode::about(&launch.program, launch.login.as_deref(), &launch.folder).await.map(|m| (!m.is_empty(), m, None)),
         AiKind::Api => return info,
     };
     match about {
-        Err(problem) => info.problem = Some(problem),
+        Err(problem) => info.problem = Some(launch.problem(problem)),
         Ok((signed_in, models, usage)) => {
             (info.signed_in, info.models, info.usage) = (signed_in, models, usage);
             info.ready = signed_in;
             if !signed_in {
-                info.problem = Some(Problem::new(
+                info.problem = Some(launch.problem(Problem::new(
                     ProblemKind::NotSignedIn,
                     say!("{name} is not signed in. Open Terminal, run {program} and sign in there.", name, program = program_name(kind).unwrap_or_default()),
-                ));
+                )));
             }
         }
     }
     info
+}
+
+/// What a key may use. None without a key, and when the list cannot be had right now, so the app shows its own.
+async fn allowed(kind: AiKind, launch: &Launch) -> Result<Option<Vec<String>>, Problem> {
+    let Some(key) = &launch.key else { return Ok(None) };
+    match key.models(kind).await {
+        Ok(models) => Ok(Some(models)),
+        Err(problem) if problem.kind == ProblemKind::KeyRefused => Err(problem),
+        Err(_) => Ok(None),
+    }
 }
 
 pub fn window_name(key: &str) -> String {

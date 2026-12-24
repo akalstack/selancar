@@ -201,6 +201,22 @@ Nobody may be watching, so the gate is stricter: only the routine's own sites, n
 
 The core starts the installed program as it is and never reads or stores its login. Beside each program waits a tiny guard, which ends it when Selancar crashed or was forced to quit. Keys in the environment are not passed on, so a chat never runs on somebody's API key by surprise.
 
+### Plan, API key or off
+
+`AppUse` says how each app is used, for all profiles. `Core.appUses`, `setAppWay`, `setAppKey` and `removeAppKey` read and change it, and `setApiOn` turns an added model off. Every change counts from the next message on, and the models are asked for again.
+
+- **Its login** is the usual way, so nothing changes for anybody who never opens the page.
+- **A key** is tried first by asking the service which models it may use, which is free. Only one that works is kept, in the `KeyStorage`. On disk are only its last four characters. The app gets it in the environment of its own process, never as an argument, because everybody on the Mac can read those. The list shows only models the key may use, and no plan.
+- **Off** means the app is neither started nor looked for. A chat or routine with it ends with `TurnedOff`, and no other AI steps in.
+
+| App | How it takes a key |
+| --- | --- |
+| Claude Code | `ANTHROPIC_API_KEY`, with an empty `CLAUDE_CONFIG_DIR` in Selancar's folder |
+| Codex | An own provider with `env_key`, given with `-c`, with an empty `CODEX_HOME` in Selancar's folder. Plugins, apps and memories are off, because Codex would first download 112 MB for them |
+| OpenCode | Not from us. Its sign-ins and keys are in OpenCode |
+
+With their own folders the person's normal login takes no part and is not changed. Both programs were tried with a made-up key, and it was in none of the files they wrote. The proof below runs once for each way, because an app could offer other tools with a key.
+
 ### How their own tools are turned off
 
 | App | How it is started | How our tools get in |

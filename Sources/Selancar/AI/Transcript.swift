@@ -379,7 +379,9 @@ nonisolated struct Transcript: Sendable {
         case .failed(let problem):
             let offers: [ChatEntry.Offer] =
                 switch problem.kind {
-                case .notInstalled, .notSafe, .limitReached, .modelMissing: [.otherAI]
+                case .notInstalled, .notSafe, .modelMissing: [.otherAI]
+                case .limitReached: [.useKey, .otherAI]
+                case .turnedOff: [.turnOn, .otherAI]
                 case .notSignedIn, .keyRefused: [.settings, .otherAI]
                 case .notReachable, .badAnswer, .appEnded, .needsClientId, .other: [.tryAgain, .otherAI]
                 }
