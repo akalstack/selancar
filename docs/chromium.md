@@ -1,6 +1,6 @@
 # Our Chromium build
 
-Selancar shows pages with its own build of Chromium. You need this only to work on the engine. Without it, `make dev` uses WebKit and everything else works.
+Selancar shows pages with its own build of Chromium. Without it, `make dev` uses WebKit, says so, and everything else works.
 
 ## What it needs
 - A Mac with Apple silicon and Xcode (tried with 27.3). 16 GB of memory works with four to six compilers at once.
@@ -24,7 +24,11 @@ open build/chromium-arm64/Selancar.app
 
 For plain Chromium, leave out `patch.sh` and start `src/out/arm64/Chromium.app`.
 
-An app with Chromium inside uses it. `--webkit` makes it use WebKit instead. An app made with `make build` or `make dev` has no Chromium and always uses WebKit.
+An app with Chromium inside uses it. `--webkit` makes it use WebKit instead. An app made with `make build` has no Chromium and always uses WebKit.
+
+**`make dev` uses a finished build.** It looks in `CHROMIUM_ROOT` for one with the bridge version of this code, joins it with the new app in `build/chromium-dev`, and starts that. It never builds Chromium itself. When nothing changed, a start took 6.0 to 6.5 seconds on an M4, and 4.3 with `--webkit`. The first one after a new Chromium takes about 15 seconds longer, because all of it is copied and signed.
+
+**Going from one to the other keeps tabs, history, bookmarks, spaces, settings, chats and saved passwords,** in both directions. Cookies are not copied, so sites ask to sign in again, and Selancar says that once.
 
 Check the result with `APP=build/chromium-arm64/Selancar.app scripts/check-engine.sh chromium`, and its movements with `APP=build/chromium-arm64/Selancar.app scripts/bench.sh chromium`.
 

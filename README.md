@@ -2,9 +2,9 @@
 
 An open source browser for Mac, by akalstack.
 
-Selancar is at an early stage. The native interface, the everyday browser and the chat with a real AI work. It browses real sites through the WebKit that comes with macOS. That engine is temporary: Selancar's own Chromium already runs in the app and replaces it later ([findings so far](docs/stage-0b-findings.md)). The [complete plan](docs/PLAN.md) says what comes when, and the findings of [Stage 0A](docs/stage-0a-findings.md), [Stage 0C](docs/stage-0c-findings.md), [Stage 1](docs/stage-1-findings.md), [Stage 2](docs/stage-2-findings.md) and [Stage 3](docs/stage-3-findings.md) say what works, what was measured and what was not tested.
+Selancar is at an early stage. The native interface, the everyday browser and the chat with a real AI work. It browses real sites with Selancar's own build of Chromium ([findings](docs/stage-0b-findings.md)), or, without that build, with the engine that comes with macOS. The [complete plan](docs/PLAN.md) says what comes when, and the findings of [Stage 0A](docs/stage-0a-findings.md), [Stage 0C](docs/stage-0c-findings.md), [Stage 1](docs/stage-1-findings.md), [Stage 2](docs/stage-2-findings.md) and [Stage 3](docs/stage-3-findings.md) say what works, what was measured and what was not tested.
 
-**Not ready for daily use.** It is young, and the engine will still change. AI answers with Claude Code, Codex or OpenCode if they are installed, or with a local model or API you add in Settings.
+**Not ready for daily use.** It is young, and much will still change. AI answers with Claude Code, Codex or OpenCode if they are installed, or with a local model or API you add in Settings.
 
 ## Run it
 
@@ -18,7 +18,7 @@ make dev
 
 `make dev` builds from source and starts the app. The first build takes a few minutes, most of it for the AI part. After that only what changed is built. Open a page straight away with `make dev ARGS="https://example.com"`.
 
-This shows pages with WebKit. The app can also run on our own Chromium, which takes hours to build: see [docs/chromium.md](docs/chromium.md).
+With a finished build of our Chromium in `CHROMIUM_ROOT`, the app runs on it. It takes hours to build, so `make dev` never does that by itself: see [docs/chromium.md](docs/chromium.md). Without one, pages show with WebKit, which comes with macOS, and `make dev` says so. `make dev ARGS="--webkit"` always uses that.
 
 | Command | What it does |
 | --- | --- |

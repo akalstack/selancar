@@ -20,7 +20,7 @@ You need a Mac with Apple silicon, macOS 14 or later, Xcode with Swift 6.2 or la
 
 Intel may follow. `make build UNIVERSAL=1` makes an app for both kinds of Mac, after `rustup target add x86_64-apple-darwin`, but nobody tries it for now.
 
-The first build takes a few minutes. You do not need an Apple Developer account or our Chromium build: pages show with WebKit, which comes with macOS. [docs/chromium.md](docs/chromium.md) is for working on the engine.
+The first build takes a few minutes. You do not need an Apple Developer account or our Chromium build: without one, pages show with WebKit, which comes with macOS. [docs/chromium.md](docs/chromium.md) says how to get one.
 
 `make dev` uses the same data as an installed Selancar. To leave that alone, use `make dev ARGS="--scratch"`: it starts empty and forgets everything when it quits.
 

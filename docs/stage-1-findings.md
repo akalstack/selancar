@@ -116,9 +116,9 @@ Again nobody was asked. All of these are easy to change.
 
 ## What changes with Chromium
 
-The shell only talks to `PageEngine` and `BrowserEngine`. These parts were added in 1B, with what WebKit does now and what Chromium should bring:
+The shell only talks to `PageEngine` and `BrowserEngine`. These parts were added in 1B, with what WebKit does and what Chromium should bring. **All of them are built since 2026-12-24** ([Stage 4S](stage-0b-findings.md#known-gaps)), and Chromium is the usual engine:
 
-| Part | With WebKit now | With Chromium |
+| Part | With WebKit | With Chromium |
 | --- | --- | --- |
 | `savedState`, `restore` | WebKit's own state, with the scroll position | Chromium's navigation entries |
 | Sleeping | The page is closed. A picture and its state are kept | Discarding tabs, as Memory Saver does. `SleepPlan` still chooses which |
