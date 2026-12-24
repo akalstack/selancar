@@ -31,8 +31,10 @@ http-body-util = "0.1"
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 psl = "2"
-# native-tls uses the Mac's own secure connections and certificates.
-reqwest = { version = "0.13", default-features = false, features = ["native-tls", "stream", "json"] }
+# Secure connections with rustls. Which certificates count is still up to the Mac.
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "json"] }
+# Only for this choice: the key exchange that also holds against quantum computers comes first.
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "prefer-post-quantum", "std", "tls12"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 # Time zones and their changes, for routines.

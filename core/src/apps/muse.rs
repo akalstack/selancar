@@ -6,7 +6,7 @@
 use super::mcp::ToolServer;
 use super::pipe::{self, Pipe, answer, not_signed_in, too_old, unsafe_tool};
 use super::process;
-use super::{Launch, ModelInfo, SERVER, allowed, is_ours, key::is_allowed};
+use super::{Launch, ModelInfo, SERVER, allowed, is_ours, is_slip, key::is_allowed};
 use crate::backend::*;
 use crate::chat::*;
 use crate::say::say;
@@ -324,7 +324,7 @@ async fn talk(muse: &mut Connection, input: &Input, text: &str, work: &mut Work)
                 "reasoning" => work.chat.status(Status::Thinking),
                 "toolCall" => {
                     let tool = item["tool"].as_str().unwrap_or("?");
-                    if !is_ours(KIND, tool) {
+                    if !is_ours(KIND, tool) && !is_slip(KIND, tool) {
                         return Err(unsafe_tool(KIND, tool));
                     }
                 }

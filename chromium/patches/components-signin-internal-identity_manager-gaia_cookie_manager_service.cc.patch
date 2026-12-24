@@ -1,0 +1,17 @@
+diff --git a/components/signin/internal/identity_manager/gaia_cookie_manager_service.cc b/components/signin/internal/identity_manager/gaia_cookie_manager_service.cc
+index 92b4854771..63576075f1 100644
+--- a/components/signin/internal/identity_manager/gaia_cookie_manager_service.cc
++++ b/components/signin/internal/identity_manager/gaia_cookie_manager_service.cc
+@@ -921,6 +921,12 @@ void GaiaCookieManagerService::set_ignore_missing_gaia_cookies_for_testing(
+ }
+ 
+ void GaiaCookieManagerService::StartFetchingListAccounts() {
++  // Selancar has no Google account of its own, so it never asks Google which
++  // accounts are signed in. Google's sites use their cookies as always.
++  if (!ignore_missing_gaia_cookies_for_testing_) {
++    OnGaiaCookiesForListAccounts({}, {});
++    return;
++  }
+   gaia_auth_fetcher_ =
+       signin_client_->CreateGaiaAuthFetcher(this, requests_.front().source());
+   gaia_auth_fetcher_->StartListAccounts();

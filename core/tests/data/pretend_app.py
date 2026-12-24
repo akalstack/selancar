@@ -2,7 +2,8 @@
 """A made-up Grok Build, Antigravity or Muse Code. It speaks their protocols and uses no model of its own.
 
 The file "mode" beside it says how it misbehaves: signed-out, too-old, foreign-tool (offers one of its own),
-uses-own-tool (first asks, then runs it), hidden-tool (runs it without asking) or ends-early.
+uses-own-tool (first asks, then runs it), hidden-tool (runs it without asking), slips (gets the names of our tools wrong
+first), slips-and-asks (wants to be allowed that) or ends-early.
 What it was asked for and how it was started is written into the file "log".
 """
 import json, os, sys, urllib.request
@@ -112,6 +113,14 @@ def acp():
                 call("shell")
                 continue
             else:
+                if mode().startswith("slips"):
+                    for number_of_call, name in enumerate(["read_page", FORM + "open_the_page"]):
+                        update({"sessionUpdate": "tool_call", "toolCallId": "s%d" % number_of_call, "name": name, "status": "pending"})
+                        update({"sessionUpdate": "tool_call_update", "toolCallId": "s%d" % number_of_call, "status": "failed"})
+                if mode() == "slips-and-asks":
+                    options = [{"optionId": "yes", "kind": "allow_once"}]
+                    send({"id": 900, "method": "session/request_permission", "params": {"sessionId": session, "toolCall": {"toolCallId": "s0", "name": "read_page"}, "options": options}})
+                    continue
                 call(FORM + "read_page")
                 said = read_page(tools)
                 update({"sessionUpdate": "tool_call_update", "toolCallId": "c1", "status": "completed"})
@@ -157,6 +166,12 @@ def msp():
             else:
                 tell("item/started", item={"itemId": "i0", "kind": "reasoning"})
                 tell("item/delta", itemId="i0", delta="secret thoughts")
+                if mode().startswith("slips"):
+                    tell("item/started", item={"itemId": "s0", "kind": "toolCall", "tool": "read_page"})
+                    tell("item/started", item={"itemId": "s1", "kind": "toolCall", "tool": FORM + "open_the_page"})
+                if mode() == "slips-and-asks":
+                    tell("approval/requested", approvalId="a", currentRequirementId={}, toolName="read_page", availableChoices=[{"choiceId": "yes", "decision": "approved", "scope": "once"}])
+                    continue
                 tell("item/started", item={"itemId": "i1", "kind": "toolCall", "tool": FORM + "read_page"})
                 said = read_page(tools)
                 tell("item/started", item={"itemId": "i2", "kind": "agentMessage"})

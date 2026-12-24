@@ -235,7 +235,7 @@ With their own folders the person's normal login takes no part and is not change
 
 **The proof.** Options can change with any update, so the core does not trust them. Before an app is used, it is started exactly as for a chat, but against a pretend model on this computer. What it sends there lists every tool its model gets. Only if that list holds our tools and nothing else is the app used. Otherwise it is shown as not available, with the name of the tool. This needs no login and costs nothing. It is repeated for every new version. For OpenCode, and for Grok Build and Muse Code with a login, it is repeated at every start, because the person's configuration takes part there.
 
-While a chat runs there is a second guard: if an app names a tool that is not ours, it is ended at once.
+While a chat runs there is a second guard: if an app names a tool that is not ours, it is ended at once. Only a wrong name of one of our own tools is let go on, such as `read_page` without the part in front, or an unknown name with our part in front. Such a call reaches nothing but our own server, the app tells its model, and nothing is ever allowed because of it (`is_slip` in `apps/mod.rs`). Any other made-up name still ends the task, because it cannot be told from a tool that was hidden from the check.
 
 `tests/it/installed.rs` runs all three with a configuration that allows everything, adds a foreign tool server and hooks, and with a model that asks for a shell. Nothing of it runs. One exception: OpenCode starts the person's own MCP servers and plugins when it starts. Its model cannot use them, but they do run, as in every use of OpenCode.
 
@@ -243,7 +243,15 @@ While a chat runs there is a second guard: if an app names a tool that is not ou
 
 **OpenCode keeps sessions in its own database.** The core deletes its session when the chat's app ends. After a crash it does so the next time OpenCode is used or a chat is deleted.
 
-**Antigravity 1.6.2 does not pass**, tried on 2026-12-24 with an empty folder and a made-up key. Files, commands and the web are gone, but three tools of its own stay whatever is set: `manage_task`, `list_resources` and `read_resource`. They could do little in an empty folder, but the rule is "ours and nothing else". So it says "Not available yet" and names the tool. A version that passes is used by itself.
+**Antigravity 1.6.2 does not pass**, tried on 2026-12-24 with an empty folder and a made-up key. Files, commands and the web are gone, but three tools of its own stay whatever is set: `manage_task`, `list_resources` and `read_resource`. What they reach was tried with a pretend model, a folder with a file inside and one outside:
+
+| Tool | What it is for | What came back |
+| --- | --- | --- |
+| `manage_task` | Lists, asks, writes to or ends programs that run in the background | "No background tasks". Only its own tool for commands starts any, and that one is gone |
+| `list_resources` | What a connected tool server offers to read | Ours offers nothing. Another server is not connected |
+| `read_resource` | Reads one of those | Ours has none. A file, inside or outside the folder, was refused: "server is not allowed in this context" |
+
+So in 1.6.2 they reach nothing. That is one version, tried and not proven, and the rule is "ours and nothing else". So it says "Not available yet" and names the tool. A version that passes is used by itself.
 
 **Grok Build and Muse** (`apps/acp.rs`, `apps/muse.rs`) are written from their documents:
 

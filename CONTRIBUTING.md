@@ -22,7 +22,7 @@ Intel may follow. `make build UNIVERSAL=1` makes an app for both kinds of Mac, a
 
 The first build takes a few minutes. You do not need an Apple Developer account or our Chromium build: without one, pages show with WebKit, which comes with macOS. [docs/chromium.md](docs/chromium.md) says how to get one.
 
-`make dev` uses the same data as an installed Selancar. To leave that alone, use `make dev ARGS="--scratch"`: it starts empty and forgets everything when it quits.
+`make dev` in a terminal uses the same data as an installed Selancar. Started by a script or by an AI that writes code, the app always begins empty and says so. To leave your data alone yourself, use `make dev ARGS="--scratch"`: it starts empty and forgets everything when it quits.
 
 - **Working on the core?** `SELANCAR_CORE=fast make dev` builds it only for your Mac and without optimizing, which is much quicker.
 - **Rust in another folder?** `git config selancar.rust <folder>`, where the folder holds `rustup/` and `cargo/`. Finished builds of the core are then kept there and shared between checkouts.

@@ -1911,7 +1911,7 @@ Decided on 2026-12-24. Somebody can record encrypted traffic today and open it o
 |---|---|---|
 | Pages in Chromium | On by default in the version we build (read in its source, not measured yet) | Never turned off. The check of the engine looks at it after every Chromium update |
 | Apple's engine and the app's own requests | macOS does it. Measured on macOS 27 | Older versions of macOS may not. Nothing for us to build |
-| The AI core: connectors, online models | **Not protected.** Measured: TLS 1.2 with P-256, because `native-tls` uses an old part of macOS | Move to `rustls` with `aws-lc-rs`, which gave TLS 1.3 with X25519MLKEM768 in the same test. It still follows the Mac's own certificates |
+| The AI core: connectors, online models | Uses it since 2026-12-24, with `rustls` and `aws-lc-rs`. Before that it was TLS 1.2 with P-256 | A test looks at the first message of a connection. Which certificates count is still up to the Mac |
 | Phone connection and Selancar Sync | Not built yet | End-to-end encrypted and hybrid from the first version, so no weaker version ever has to be supported |
 | Saved passwords and cookies on this Mac | Chromium's own way: AES-128 with a key from the Keychain | Stays. Quantum computers are no practical danger to it |
 | API keys and tokens | In the Mac's Keychain, only on this Mac | Stays |

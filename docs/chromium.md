@@ -19,7 +19,7 @@ make build                         # the app itself, for both architectures
 scripts/chromium/bundle.sh arm64   # joins them: build/chromium-arm64/Selancar.app
 # or, with our signature, so that the Keychain and saved passwords work:
 SELANCAR_SIGN_TIME=none scripts/with-signature.sh scripts/chromium/bundle.sh arm64
-open build/chromium-arm64/Selancar.app
+open -R build/chromium-arm64/Selancar.app   # shows it in the Finder. A double click there opens it with your data
 ```
 
 For plain Chromium, leave out `patch.sh` and start `src/out/arm64/Chromium.app`.

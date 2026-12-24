@@ -7,7 +7,7 @@
 use super::mcp::ToolServer;
 use super::own::{self, Home, OwnModel};
 use super::process::{self, Running};
-use super::{Launch, ModelInfo, SERVER};
+use super::{Launch, ModelInfo, SERVER, is_slip};
 use crate::backend::*;
 use crate::chat::*;
 use crate::say::say;
@@ -451,7 +451,7 @@ async fn talk(run: &mut Run, input: &Input, text: &str, work: &mut Work, own: Op
             "session.reasoning.started" => work.chat.status(Status::Thinking),
             "session.tool.input.started" | "session.tool.called" => {
                 let name = data["name"].as_str().or(data["tool"].as_str()).unwrap_or_default();
-                if !name.is_empty() && !is_ours(name) {
+                if !name.is_empty() && !is_ours(name) && !is_slip(AiKind::OpenCode, name) {
                     return Err(Problem::new(
                         ProblemKind::NotSafe,
                         say!("OpenCode wanted to use its own tool ({tool}), so Selancar stopped it.", tool = tools::clip(name, 40)),

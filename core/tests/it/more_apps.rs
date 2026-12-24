@@ -108,6 +108,25 @@ async fn one_that_hid_its_tool_from_the_check_is_stopped() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_wrong_name_of_our_tool_does_not_end_the_task() {
+    for kind in ALL {
+        let world = with(kind, "slips").await;
+        let slipped = chat(&world, AiChoice::app(kind)).await;
+        world.send(&slipped, "What do they cost?").await;
+        assert_eq!(world.ended(&slipped).await, Ending::Done, "{kind:?}");
+        assert!(world.read(&slipped).await.messages.last().unwrap().text().contains("45"), "{kind:?}");
+
+        // It is not allowed anything for it either.
+        let world = with(kind, "slips-and-asks").await;
+        let asking = chat(&world, AiChoice::app(kind)).await;
+        world.send(&asking, "What do they cost?").await;
+        assert_eq!(problem(world.ended(&asking).await).kind, ProblemKind::NotSafe, "{kind:?}");
+        let folder = world.folder.path();
+        assert!(asked(folder, "answer").is_empty() && asked(folder, "approval/decide").is_empty(), "nobody allowed it");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn who_is_not_signed_in_reads_how_to() {
     for (kind, command) in [(AiKind::GrokBuild, "grok login"), (AiKind::Antigravity, "agy acp --login"), (AiKind::Muse, "muse")] {
         let world = with(kind, "signed-out").await;

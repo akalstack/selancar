@@ -3,6 +3,7 @@
 mod apps;
 mod browser;
 mod connectors;
+mod encryption;
 mod hostile;
 mod installed;
 mod keys;

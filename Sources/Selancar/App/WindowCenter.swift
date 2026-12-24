@@ -101,6 +101,10 @@ final class WindowCenter {
         for profile in profiles.all { _ = aiOf(profile) }
         InputModel.anyChanged = { [weak self] in self?.saveSession() }
         isLoading = false
+        if LaunchOptions.wasStartedByAScript {
+            front?.notify(
+                Notice(text: "Started by a script, so without your data. Open Selancar in the Finder to see yours", lasts: 30))
+        }
         follower.start()
         updates.start()
     }

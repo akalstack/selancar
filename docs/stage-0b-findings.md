@@ -207,7 +207,7 @@ The last row of Privacy opens it in the tab of Settings, and Back returns. The s
 |---|---|---|
 | `update.googleapis.com`, `edgedl.me.gvt1.com` | Chromium's small parts, such as lists of withdrawn certificates, dangerous files and known bad extensions | Security. They carry no account |
 | `clients2.google.com/time` | The right time, to judge certificates on a Mac with a wrong clock | Security |
-| `accounts.google.com/ListAccounts` | Asks which Google accounts are signed in on the web, once at each start | No setting turns it off. It sends only what a visit to Google sends. A patch for it is possible |
+| `accounts.google.com/ListAccounts` | Asks which Google accounts are signed in on the web, once at each start | It does not: a small patch leaves the question out since 2026-12-24. It is in the next Chromium build |
 
 A request for Google's AI search (`www.google.com/async/folae`) went out too and is turned off now. Extensions from the store ask Google for their updates. Suggestions, spelling, translation, reports about pages, sync and advertising were turned off before.
 

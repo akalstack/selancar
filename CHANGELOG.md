@@ -9,6 +9,9 @@
 - **A quieter close button** in tabs: a small cross that belongs to the row, with a background only when the pointer is on it. The title no longer jumps. Small buttons in other rows look the same
 - **Drop a tab on another tab** to see both side by side. Hold it still over the middle of a tab until that one lights up, then let go. Undo puts both back. Press a page of a shared item for a moment to drag only that page out
 - A question asked right after you choose a connector, another AI or what AI may do now always goes with that choice. Before, the question could be faster
+- **What AI sends is encrypted for later too:** connections to online models and connectors use a key exchange that also holds against quantum computers, when the other side knows it
+- A wrong name of one of our own tools no longer ends a task. AI hears about it and tries again
+- Started by a script or by an AI that writes code, Selancar begins empty and never opens your data
 - Import from Chrome no longer takes over a password that cannot be opened. By chance it could become an empty or a wrong one
 
 Stage 4D: skills, the Gallery, and more tools for AI and people.

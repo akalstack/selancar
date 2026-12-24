@@ -53,6 +53,7 @@ Tests do not see that something is ugly. After a change to how something looks o
 
 - Weaken, skip or delete a test to get green. If a test is wrong, say why in the commit.
 - Read real data: browsers, passwords, chats, the Keychain. `python3 Tools/demo/browsers.py <folder>` makes up browsers.
+- Start the app with the person's data. It begins empty when a script or an AI starts it. Never work around that, and still say `--scratch`.
 - Run a plain `swift test` or `swift build`. They can ask the Keychain, and nothing keeps two window tests apart.
 - Say that something passes that you did not run.
 - Copy code from GPL or AGPL projects.

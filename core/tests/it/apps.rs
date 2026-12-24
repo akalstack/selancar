@@ -143,6 +143,24 @@ async fn an_app_with_a_foreign_tool_is_stopped() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_wrong_name_of_our_tool_goes_on_and_every_other_name_ends_it() {
+    let calls = |name: &str| {
+        let init = r#"{"type":"system","subtype":"init","tools":["mcp__selancar__read_page"],"mcp_servers":[{"name":"selancar","status":"connected"}]}"#;
+        let call = format!(
+            r#"{{"type":"stream_event","parent_tool_use_id":null,"event":{{"type":"content_block_start","content_block":{{"type":"tool_use","name":"{name}"}}}}}}"#
+        );
+        let end = r#"{"type":"result","subtype":"success","is_error":false,"result":"ok"}"#;
+        format!("read line; echo '{init}'; echo '{call}'; echo '{end}'; sleep 20")
+    };
+    for slip in ["read_page", "mcp__selancar__open_the_page"] {
+        assert_eq!(answer_of(&calls(slip), None).await.0, Ok(Ending::Done), "{slip}");
+    }
+    for foreign in ["Bash", "open_the_page", "mcp__other__read_page"] {
+        assert_eq!(answer_of(&calls(foreign), None).await.0.unwrap_err().kind, ProblemKind::NotSafe, "{foreign}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_app_that_does_not_listen_is_ended_with_its_helpers() {
     let start = Instant::now();
     let (ending, folder) = answer_of("trap '' TERM INT; sleep 47.11 & echo $! > helper; while true; do sleep 1; done", Some("helper")).await;

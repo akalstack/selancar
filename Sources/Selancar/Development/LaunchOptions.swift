@@ -1,5 +1,6 @@
 import Foundation
 import SelancarAssistant
+import SelancarCore
 
 /// Arguments for measuring and for looking at the app. None of them is needed to use it.
 enum LaunchOptions {
@@ -20,8 +21,23 @@ enum LaunchOptions {
 
     /// These runs begin with default choices and leave the person's own alone.
     static var usesScratch: Bool {
-        dataFolder == nil && !AppFolders.isTestBuild && (isMeasuring || has("--scratch"))
+        dataFolder == nil && !AppFolders.isTestBuild && (isMeasuring || has("--scratch") || wasStartedByAScript)
     }
+
+    /// Nobody asked for an empty folder, but it was not a person who started the app. The window says so.
+    static var wasStartedByAScript: Bool {
+        AppFolders.isTheApp && dataFolder == nil && !AppFolders.isTestBuild && !isMeasuring && !has("--scratch")
+            && !starter.isAPerson
+    }
+
+    private static let starter: Starter = {
+        let folder = Bundle.main.bundleURL.deletingLastPathComponent().standardizedFileURL
+        let folders = FileManager.default.urls(for: .applicationDirectory, in: [.localDomainMask, .userDomainMask])
+        return Starter(
+            isMacOS: getppid() == 1, environment: Set(ProcessInfo.processInfo.environment.keys),
+            hasTerminal: isatty(STDIN_FILENO) == 1, saysMyData: has(Starter.word),
+            isInstalled: folders.contains { folder.path.hasPrefix($0.standardizedFileURL.path) })
+    }()
 
     /// Keeps everything in this folder instead of the usual place, also for the next run: for trying what a restart brings
     /// back.

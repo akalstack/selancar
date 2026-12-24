@@ -3,7 +3,7 @@
 use super::key::is_allowed;
 use super::mcp::ToolServer;
 use super::process::{self, Running};
-use super::{Launch, ModelInfo, SERVER, allowed, window_name};
+use super::{Launch, ModelInfo, SERVER, allowed, is_slip, window_name};
 use crate::backend::*;
 use crate::broker::Stop;
 use crate::chat::*;
@@ -233,7 +233,7 @@ async fn talk(app: &mut Running, input: &Input, text: &str, work: &mut Work) -> 
                         }
                         "tool_use" | "server_tool_use" => {
                             let name = event["content_block"]["name"].as_str().unwrap_or_default();
-                            if !is_ours(name) {
+                            if !is_ours(name) && !is_slip(AiKind::ClaudeCode, name) {
                                 return Err(unsafe_tool(name));
                             }
                         }

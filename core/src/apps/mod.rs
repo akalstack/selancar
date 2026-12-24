@@ -108,18 +108,33 @@ pub fn display_name(kind: AiKind) -> &'static str {
     }
 }
 
-/// Whether a tool an app names is one of ours, in the form this app gives it.
-pub fn is_ours(kind: AiKind, tool: &str) -> bool {
-    let forms: &[&str] = match kind {
+/// What an app puts before the names of our tools.
+fn forms(kind: AiKind) -> &'static [&'static str] {
+    match kind {
         AiKind::ClaudeCode => &["mcp__selancar__"],
         AiKind::OpenCode => &["selancar_"],
         AiKind::GrokBuild => &["selancar__"],
         AiKind::Antigravity => &["mcp_selancar_"],
         AiKind::Muse => &["mcp__selancar__", "selancar__"],
         AiKind::Codex | AiKind::Api => &[""],
-    };
-    let ours = crate::tools::tools(crate::tools::ToolSet::ALL);
-    forms.iter().filter_map(|form| tool.strip_prefix(form)).any(|name| ours.iter().any(|t| t.name == name))
+    }
+}
+
+fn has_name_of_ours(tool: &str) -> bool {
+    crate::tools::tools(crate::tools::ToolSet::ALL).iter().any(|t| t.name == tool)
+}
+
+/// Whether a tool an app names is one of ours, in the form this app gives it.
+pub fn is_ours(kind: AiKind, tool: &str) -> bool {
+    forms(kind).iter().filter_map(|form| tool.strip_prefix(form)).any(has_name_of_ours)
+}
+
+/// Whether a model that called this only got the name of one of our tools wrong. Such a call can do nothing: with our
+/// form in front it goes to our own server, which knows no such tool, and the check has shown that the app has none of
+/// its own with a plain name of ours. The app tells the model, and the task goes on. Every other name may be a tool that
+/// was hidden from the check, so it ends the task. Never allow anything because of this.
+pub fn is_slip(kind: AiKind, tool: &str) -> bool {
+    !is_ours(kind, tool) && (has_name_of_ours(tool) || forms(kind).iter().any(|form| !form.is_empty() && tool.len() > form.len() && tool.starts_with(form)))
 }
 
 /// Everything the list needs about one app. Costs nothing of the person's plan.
@@ -228,6 +243,22 @@ mod tests {
         assert_eq!(seconds_of("2026-12-23T00:00:00.123Z"), Some(1_797_984_000));
         assert_eq!(seconds_of("2026-12-23T07:00:00+07:00"), Some(1_797_984_000));
         assert_eq!(seconds_of("soon"), None);
+    }
+
+    #[test]
+    fn a_wrong_name_of_our_own_tool_is_only_a_slip() {
+        for (kind, form) in [
+            (AiKind::ClaudeCode, "mcp__selancar__"),
+            (AiKind::OpenCode, "selancar_"),
+            (AiKind::GrokBuild, "selancar__"),
+            (AiKind::Antigravity, "mcp_selancar_"),
+            (AiKind::Muse, "mcp__selancar__"),
+        ] {
+            assert!(is_slip(kind, "read_page") && is_slip(kind, &format!("{form}open_the_page")), "{kind:?}");
+            for other in ["Bash", "shell", "run_command", "open_the_page", "mcp__other__read_page", "", form, &format!("{form}read_page")] {
+                assert!(!is_slip(kind, other), "{kind:?} {other}");
+            }
+        }
     }
 
     #[test]

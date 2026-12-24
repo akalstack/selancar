@@ -8,7 +8,7 @@ use super::mcp::ToolServer;
 use super::own::Home;
 use super::pipe::{self, Pipe, answer, not_signed_in, too_old, unsafe_tool};
 use super::process;
-use super::{Launch, ModelInfo, SERVER, allowed, is_ours, key::is_allowed};
+use super::{Launch, ModelInfo, SERVER, allowed, is_ours, is_slip, key::is_allowed};
 use crate::backend::*;
 use crate::chat::*;
 use crate::say::say;
@@ -386,6 +386,8 @@ async fn talk(connection: &mut Connection, input: &Input, text: &str, work: &mut
     let mut asked = pipe.post("session/prompt", prompt(person(text, &input.files, *sees_pictures, work))).await?;
     // Calls that were seen to be ours. Later news about them only have their number.
     let mut calls: HashSet<String> = HashSet::new();
+    // Those that got the name of one of our tools wrong. They are never allowed anything.
+    let mut slips: HashSet<String> = HashSet::new();
     let mut paragraph: Option<String> = None;
     let stop = work.stop.clone();
     loop {
@@ -445,10 +447,13 @@ async fn talk(connection: &mut Connection, input: &Input, text: &str, work: &mut
             "tool_call" | "tool_call_update" => {
                 let id = update["toolCallId"].as_str().unwrap_or_default();
                 if !calls.contains(id) {
-                    if !is_ours(kind, tool_of(update)) {
+                    if is_ours(kind, tool_of(update)) {
+                        calls.insert(id.into());
+                    } else if is_slip(kind, tool_of(update)) {
+                        slips.insert(id.into());
+                    } else if !slips.contains(id) {
                         return Err(unsafe_tool(kind, tool_of(update)));
                     }
-                    calls.insert(id.into());
                 }
                 paragraph = None;
             }
