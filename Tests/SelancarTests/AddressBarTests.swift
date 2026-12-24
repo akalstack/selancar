@@ -5,6 +5,14 @@ import Testing
 
 @testable import Selancar
 
+/// Stands in for the engine of the system.
+private final class PlayerEngine: BrowserEngine {
+    final class Page: BlankPage { override var playsProtected: Bool { true } }
+    func makePage() -> any PageEngine { Page() }
+    func clearData(since time: Date?) async {}
+    func clearData(ofSite site: String) async {}
+}
+
 /// The address bar is two views that hand over to each other. Nobody may see that: these look at pictures of the
 /// window, one after the other, while it opens and closes.
 extension AppTests {
@@ -171,6 +179,34 @@ extension AppTests {
             shell.bar.text = "tides"
             await window.rest()
             #expect(try warning() == 0)
+        }
+
+        @Test func `the mark for protected playback goes with the icon and the name`() async throws {
+            let (shell, window) = testWindow(engine: EnginePair(main: BlankEngine()) { PlayerEngine() })
+            shell.motion.override(.full)
+            let host = "waves.example", page = URL(string: "https://\(host)/tides")!
+            let playback = try #require(shell.space.playback)
+            try await until("the choices to be read") { playback.isReady }
+            playback.choose(true, host)
+            shell.store.open(page, from: .keyboard)
+            for width in [2560.0, 1280, 760] {
+                window.setContentSize(CGSize(width: width, height: 800))
+                await window.rest()
+                let bar = window.stage.layout.addressBar.width, start = shell.addressStart(in: bar)
+                #expect(shell.showsPlaybackMark)
+                let content = shell.addressTextStart(in: bar) - 10 + AddressSite.width(of: host)
+                #expect(start == 0 || abs(start + 10 + content / 2 - bar / 2) <= 0.75, "in the middle at \(width)")
+                shell.openBar(.address, from: .pointer)
+                #expect(shell.showsPlaybackMark, "opening alone does not take it away")
+                CATransaction.flush()
+                let way = window.stage.addressHead.way
+                #expect(abs(way.head - way.field) < 0.1, "one piece at \(width): \(way)")
+                await window.rest()
+                shell.bar.text = "tides"
+                #expect(!shell.showsPlaybackMark, "it belongs to the page, not to what is typed")
+                shell.closeBar(from: .keyboard)
+                await window.rest()
+            }
         }
 
         private var stage: StageView { window.stage }
