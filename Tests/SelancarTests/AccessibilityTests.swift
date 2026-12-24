@@ -211,6 +211,7 @@ extension AppTests {
 
         /// Setup, Settings and the library.
         @Test func `every control of setup, Settings and the library says what it is`() async {
+            window.shell.space.search.choose(.duckDuckGo)
             window.showSetup()
             var steps = 0
             while let setup = window.setup, steps < 12 {

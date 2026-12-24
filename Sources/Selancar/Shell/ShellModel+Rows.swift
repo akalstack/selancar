@@ -24,6 +24,7 @@ extension ShellModel {
         sources.commands = BrowserCommand.allCases.filter { $0 != .openCommands && $0.profileNumber == nil && isAvailable($0) }
         sources.groups = store.tabs.groups.filter { $0.id != store.tabs.active?.groupID }
         sources.settings = SettingsPlace.allCases.filter { $0 != .ai || !ai.features.isAllOff }
+        if !space.isPrivate { sources.engines = space.search.choice.all.filter { $0 != space.search.engine } }
         let own = chat?.id
         sources.chats = chats?.recentChats.filter { $0.id != own }.map { ($0.id, $0.title) } ?? []
         sources.skills = usableSkills

@@ -94,7 +94,6 @@ pub struct CommonSettings {
     pub routine_ai: Option<AiChoice>,
     pub quick_ai: Option<AiChoice>,
     pub default_mode: Mode,
-    pub search_site: Option<String>,
     pub apis: Vec<ApiConnection>,
     /// How each installed AI app is used. One that is not here uses its login.
     pub apps: Vec<AppUse>,
@@ -118,7 +117,6 @@ impl Default for CommonSettings {
             memory_on: true,
             tidies_memory: true,
             default_mode: Mode::Auto,
-            search_site: None,
             apis: vec![],
             apps: vec![],
             logins: vec![],

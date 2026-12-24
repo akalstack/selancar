@@ -41,8 +41,6 @@ pub struct AiSettings {
     pub quick_ai: Option<AiChoice>,
     /// Full access is not here, because it can only be given to one task.
     pub default_mode: Mode,
-    /// The site of the person's search engine, such as "google.com".
-    pub search_site: Option<String>,
 }
 
 impl CommonSettings {
@@ -60,7 +58,6 @@ impl CommonSettings {
             routine_ai: self.routine_ai,
             quick_ai: self.quick_ai,
             default_mode: self.default_mode,
-            search_site: self.search_site,
         }
     }
 }
@@ -1077,7 +1074,7 @@ impl Core {
             house.common.change(|s| {
                 (s.ai_on, s.browsing_on, s.connectors_on) = (new.ai_on, new.browsing_on, new.connectors_on);
                 (s.routines_on, s.routines_paused, s.memory_on) = (new.routines_on, new.routines_paused, new.memory_on);
-                (s.default_ai, s.default_mode, s.search_site) = (new.default_ai, new.default_mode, new.search_site);
+                (s.default_ai, s.default_mode) = (new.default_ai, new.default_mode);
                 (s.models_apart, s.routine_ai, s.quick_ai) = (new.models_apart, new.routine_ai, new.quick_ai);
                 s.tidies_memory = new.tidies_memory;
             });

@@ -82,7 +82,7 @@ impl Shared {
     }
 
     pub fn rules(&self) -> Rules {
-        Rules { search_site: self.common.settings().search_site, ..lock(&self.settings).rules.clone() }
+        lock(&self.settings).rules.clone()
     }
 }
 

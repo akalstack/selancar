@@ -75,6 +75,7 @@ struct SetupView: View {
             case .passwords: PasswordStep(model: model).transition(slide)
             case .ai: AIStep(model: model).transition(slide)
             case .apps: AppsStep(model: model).transition(slide)
+            case .search: SearchStep(model: model).transition(slide)
             case .look: LookStep(model: model).transition(slide)
             case .ready: ReadyStep(model: model).transition(slide)
             }
@@ -106,7 +107,7 @@ private struct Welcome: View {
             Text("Set it up in under a minute, or skip and change it later.")
                 .words(14).foregroundStyle(Theme.quiet)
             HStack(spacing: 8) {
-                QuietButton(title: "Skip setup") { model.finish() }
+                QuietButton(title: "Skip setup") { model.leave() }
                 MainButton(title: "Get started") { model.next() }
             }
             .padding(.top, 18)
@@ -126,11 +127,12 @@ private struct Buttons: View {
             // The arrow itself stands on the left edge of the words above.
             if !model.isSingle { way }
             Spacer()
-            if model.step != .ready, !(model.step == .bring && model.hasImported) {
+            if model.step != .ready, model.step != .search, !(model.step == .bring && model.hasImported) {
                 QuietButton(title: model.isSingle ? "Cancel" : "Skip") { model.skip() }
             }
             MainButton(title: title) { model.next() }
-                .disabled(model.importer.state == .working || model.passwords.importing == .working)
+                .disabled(model.importer.state == .working || model.passwords.importing == .working || !model.canGoOn)
+                .opacity(model.canGoOn ? 1 : 0.45)
         }
     }
 
@@ -215,7 +217,7 @@ struct StepText: View {
 }
 
 /// One of several choices. The chosen one can hold more, inside the same card.
-private struct Choice<Icon: View, More: View>: View {
+struct SetupChoice<Icon: View, More: View>: View {
     static var inset: CGFloat { 13 }
     let title: String
     var detail = ""
@@ -255,7 +257,7 @@ private struct Choice<Icon: View, More: View>: View {
     }
 }
 
-extension Choice where More == EmptyView {
+extension SetupChoice where More == EmptyView {
     init(
         title: String, detail: String = "", isChosen: Bool, height: CGFloat = 52, action: @escaping () -> Void,
         @ViewBuilder icon: @escaping () -> Icon
@@ -277,7 +279,7 @@ private struct PasswordStep: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(PasswordPlace.allCases, id: \.self) { place in
                         let canChoose = passwords.canChoose(place)
-                        Choice(title: place.title, detail: detail(place), isChosen: passwords.place == place) {
+                        SetupChoice(title: place.title, detail: detail(place), isChosen: passwords.place == place) {
                             model.choose(place)
                         } icon: {
                             Sign(symbol(place)).font(.system(size: 15, weight: .medium)).foregroundStyle(
@@ -360,7 +362,7 @@ private struct BringStep: View {
                 FadingScroll {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(model.browsers) { browser in
-                            Choice(title: browser.name, isChosen: browser == model.browser, height: 42) {
+                            SetupChoice(title: browser.name, isChosen: browser == model.browser, height: 42) {
                                 withAnimation(model.shell.motion.morph(.setupStep)) { model.choose(browser) }
                             } icon: {
                                 Image(nsImage: browser.icon).resizable().frame(width: 24, height: 24)
@@ -450,7 +452,7 @@ private struct AIStep: View {
                 FadingScroll {
                     VStack(spacing: 6) {
                         option(.all, "All AI features", "Chat, browsing and small helpers")
-                        Choice(
+                        SetupChoice(
                             title: "Choose what I want", detail: "Turn single features on or off",
                             isChosen: model.aiChoice == .some
                         ) {
@@ -481,7 +483,7 @@ private struct AIStep: View {
     }
 
     private func option(_ choice: SetupModel.AIChoice, _ title: String, _ detail: String) -> some View {
-        Choice(title: title, detail: detail, isChosen: model.aiChoice == choice) {
+        SetupChoice(title: title, detail: detail, isChosen: model.aiChoice == choice) {
             model.choose(choice)
         } icon: {
             EmptyView()
@@ -497,14 +499,14 @@ private struct LookStep: View {
         VStack(alignment: .leading, spacing: 0) {
             StepText(title: "Make it yours", detail: "Both keep every tab and pin. You can switch at any time in Settings.")
             VStack(spacing: 6) {
-                Choice(
+                SetupChoice(
                     title: "Tabs in the sidebar", detail: "Room for many tabs and long titles", isChosen: look.tabs == .vertical
                 ) {
                     model.choose(.vertical)
                 } icon: {
                     Sign("sidebar.left").font(.system(size: 16)).foregroundStyle(Theme.symbol).frame(width: 24)
                 }
-                Choice(title: "Tabs on top", detail: "More width for the page", isChosen: look.tabs == .horizontal) {
+                SetupChoice(title: "Tabs on top", detail: "More width for the page", isChosen: look.tabs == .horizontal) {
                     model.choose(.horizontal)
                 } icon: {
                     Sign("menubar.rectangle").font(.system(size: 16)).foregroundStyle(Theme.symbol).frame(width: 24)

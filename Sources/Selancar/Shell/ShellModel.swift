@@ -615,7 +615,8 @@ final class ShellModel {
     // MARK: The input of a tab
 
     func destinations(for text: String) -> [Destination] {
-        EnterRouting.destinations(for: text, frequentSites: space.library.frequentSites, allowsAI: ai.isOn(.chat))
+        EnterRouting.destinations(
+            for: text, frequentSites: space.library.frequentSites, allowsAI: ai.isOn(.chat), engine: space.search.engine)
     }
 
     /// Where Enter goes from the new tab right now. Nil while there is nothing to send.
@@ -825,6 +826,9 @@ final class ShellModel {
         case .openSettings(let place):
             closeBar(from: origin)
             openSettings(place)
+        case .searchWith(let engine):
+            closeBar(from: origin)
+            useSearchEngine(engine.id)
         case .switchProfile(let id):
             closeBar(from: origin)
             windows?.show(id, from: origin)

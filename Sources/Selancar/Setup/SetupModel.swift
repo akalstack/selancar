@@ -8,7 +8,7 @@ import SwiftUI
 /// choices when setup is shown again.
 @Observable
 final class SetupModel {
-    enum Step: Int, CaseIterable { case welcome, bring, passwords, ai, apps, look, ready }
+    enum Step: Int, CaseIterable { case welcome, bring, passwords, ai, apps, search, look, ready }
     /// Without the ones that this version, or a browser without AI, has nothing for.
     var steps: [Step] { possible.filter { $0 != .apps || aiChoice != .none && shell.center != nil } }
     private let possible: [Step]
@@ -95,19 +95,41 @@ final class SetupModel {
     }
 
     func skip() {
-        if isSingle { return finish() }
-        guard let next = neighbor(1) else { return finish() }
+        if !canGoOn { return NSSound.beep() }
+        if isSingle || isLeaving { return leave() }
+        guard let next = neighbor(1) else { return leave() }
         move(to: next)
     }
 
     func back() {
         if isSingle { return }
+        isLeaving = false
         if let previous = neighbor(-1) { move(to: previous) }
     }
 
     private func neighbor(_ offset: Int) -> Step? {
         guard let place = steps.firstIndex(of: step), steps.indices.contains(place + offset) else { return nil }
         return steps[place + offset]
+    }
+
+    // MARK: Search
+
+    /// The same order for as long as the person has Selancar.
+    let engines = SearchSettings.order
+    var engine: SearchEngine? { shell.space.search.choice.engine }
+    /// The search engine is the one thing that needs an answer.
+    var canGoOn: Bool { step != .search || engine != nil }
+    /// The person wants to end setup, and only the search engine was missing.
+    private var isLeaving = false
+
+    func choose(_ engine: SearchEngine) { withAnimation(shell.motion.morph(.setupStep)) { shell.space.search.choose(engine) } }
+
+    /// Ends setup from any step.
+    func leave() {
+        guard engine == nil, !(isSingle && step != .search) else { return finish() }
+        guard step != .search else { return NSSound.beep() }
+        isLeaving = true
+        move(to: .search)
     }
 
     // MARK: Your AIs
@@ -195,7 +217,7 @@ final class SetupModel {
     func handle(_ event: NSEvent) -> Bool {
         switch event.keyCode {
         case 36, 76: next()
-        case 53: finish()
+        case 53: leave()
         case 123: back()
         case 124: skip()
         case 125: change(by: 1)
@@ -213,6 +235,9 @@ final class SetupModel {
         case .bring: if let browser, !browsers.isEmpty { choose(neighbor(browsers, browser)) }
         case .ai: choose(neighbor(AIChoice.allCases, aiChoice))
         case .passwords: choose(neighbor(PasswordPlace.allCases.filter(passwords.canChoose), passwords.place))
+        case .search:
+            guard let engine else { return choose(offset > 0 ? engines[0] : engines[engines.count - 1]) }
+            choose(neighbor(engines, engine))
         case .look: choose(neighbor(TabLayout.allCases, shell.look.tabs))
         case .welcome, .apps, .ready: break
         }

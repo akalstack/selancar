@@ -11,22 +11,15 @@ public enum AddressInput: Equatable, Sendable {
         }
     }
 
-    public init?(_ text: String) {
+    /// - Parameter engine: Where words go.
+    public init?(_ text: String, with engine: SearchEngine = .duckDuckGo) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
         if let url = Self.address(from: text) {
             self = .address(url)
         } else {
-            self = .search(text, Self.searchURL(for: text))
+            self = .search(text, engine.url(for: text))
         }
-    }
-
-    public static func searchURL(for text: String) -> URL {
-        var components = URLComponents(string: "https://duckduckgo.com/")!
-        components.queryItems = [URLQueryItem(name: "q", value: text)]
-        // URLComponents leaves "+" alone, but search engines read it as a space.
-        components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
-        return components.url!
     }
 
     private static func address(from text: String) -> URL? {

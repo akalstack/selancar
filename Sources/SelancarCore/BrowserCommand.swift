@@ -238,13 +238,15 @@ public enum ToolbarButton: String, CaseIterable, Sendable, Identifiable {
 
 /// A place in Settings that the command bar can open.
 public enum SettingsPlace: String, CaseIterable, Sendable {
-    case tabs, sidebar, earlier, sleep, privacy, permissions, passwords, extensions, profiles, start, downloads, importing,
+    case search, tabs, sidebar, earlier, sleep, privacy, permissions, passwords, extensions, profiles, start, downloads,
+        importing,
         appearance,
         toolbar,
         shortcuts, motion, updates, ai
 
     public var title: String {
         switch self {
+        case .search: "Search Engine"
         case .tabs: "Tabs"
         case .sidebar: "Sidebar"
         case .earlier: "Earlier Tabs"
@@ -268,6 +270,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable {
 
     public var words: String {
         switch self {
+        case .search: "default google duckduckgo bing brave ecosia startpage web"
         case .tabs: "layout horizontal vertical size compact groups"
         case .sidebar: "left right hide width"
         case .earlier: "unused days tidy"

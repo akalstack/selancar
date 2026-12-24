@@ -122,7 +122,6 @@ final class AICore {
         var settings = try await core.settings()
         settings.aiOn = true
         take(ai.features, &settings)
-        settings.searchSite = AddressInput.searchURL(for: "").host()
         try await core.changeSettings(new: settings)
         // The pretend model needs no program beside it.
         if home.api != nil { core.useLoop() }

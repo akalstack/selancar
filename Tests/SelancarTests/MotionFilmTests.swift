@@ -332,6 +332,7 @@ extension AppTests {
 
         @Test func `setup opens into the window without a flash`() async throws {
             await pageAndChat()
+            window.shell.space.search.choose(.duckDuckGo)
             window.showSetup()
             while let setup = window.setup, setup.step != .ready { setup.skip() }
             await window.rest()

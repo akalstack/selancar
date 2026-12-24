@@ -68,7 +68,7 @@ extension AppTests {
             setup.choose(SetupModel.AIChoice.none)
             #expect(setup.steps.count == count - 1)
             setup.skip()
-            #expect(setup.step == .look)
+            #expect(setup.step == .search)
             setup.back()
             #expect(setup.step == .ai)
         }

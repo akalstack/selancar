@@ -153,9 +153,14 @@ final class WindowCenter {
 
     func space(of profile: Profile) -> Space {
         if let space = spaces[profile.id] { return space }
+        // Who used Selancar before there was a choice keeps what was built in. Another profile begins like the first one.
+        let beginning =
+            profile.id == profiles.first.id
+            ? SearchChoice(Preferences.hasSeenSetup ? .duckDuckGo : nil) : self.space(of: profiles.first).search.choice
         let space = Space.make(
-            profile, engine: profile.id == engineProfile ? engine : engine?.sibling(folder: profiles.engineFolder(of: profile.id))
-        )
+            profile,
+            engine: profile.id == engineProfile ? engine : engine?.sibling(folder: profiles.engineFolder(of: profile.id)),
+            search: beginning)
         spaces[profile.id] = space
         return space
     }

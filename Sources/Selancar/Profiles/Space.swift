@@ -16,6 +16,7 @@ final class Space {
     let look: ProfileLook
     let maker: ThemeMaker
     let sites: SiteSettings
+    let search: SearchSettings
     let downloads: DownloadCenter
     let icons: IconShelf
     let passwords: Passwords
@@ -31,7 +32,7 @@ final class Space {
     init(
         profile: Profile, isPrivate: Bool, engine: any BrowserEngine, folder: URL?, bookmarks: BookmarkShelf? = nil,
         passwords: Passwords? = nil, extensions: Extensions? = nil, downloads: DownloadCenter? = nil,
-        playback: PlaybackChoices? = nil
+        playback: PlaybackChoices? = nil, search: SearchSettings? = nil
     ) {
         self.profile = profile
         self.isPrivate = isPrivate
@@ -40,6 +41,7 @@ final class Space {
         look = ProfileLook(file: folder?.appending(path: "look.json"), isPrivate: isPrivate)
         maker = ThemeMaker(look)
         sites = SiteSettings(file: folder?.appending(path: "sites.json"))
+        self.search = search ?? SearchSettings(file: folder?.appending(path: "search.json"))
         self.downloads = downloads ?? DownloadCenter(file: folder?.appending(path: "downloads.json"))
         icons = IconShelf(folder: folder?.appending(path: "Icons", directoryHint: .isDirectory))
         self.passwords = passwords ?? Passwords(engine: engine.passwords, file: folder?.appending(path: "passwords.json"))
@@ -66,15 +68,18 @@ final class Space {
     }
 
     /// - Parameter engine: Nil for the one of the system alone.
-    static func make(_ profile: Profile, engine: (any BrowserEngine)? = nil) -> Space {
+    static func make(
+        _ profile: Profile, engine: (any BrowserEngine)? = nil, search: SearchChoice = SearchChoice()
+    ) -> Space {
         // Tests must not leave data of sites behind.
         let storage: WebKitEngine.Storage =
             AppFolders.usesScratch && LaunchOptions.dataFolder == nil ? .memory : .profile(profile.id.value)
         // The same data in both cases, so nobody who used the engine of the system before has to sign in there again.
+        let folder = AppFolders.profile(profile.id)
         return Space(
             profile: profile, isPrivate: false,
             engine: engine.map { EnginePair(main: $0) { WebKitEngine(storage) } } ?? WebKitEngine(storage),
-            folder: AppFolders.profile(profile.id))
+            folder: folder, search: SearchSettings(file: folder.appending(path: "search.json"), beginning: search))
     }
 
     /// Nothing of it is written anywhere. Bookmarks are the ones of the profile, because saving one is on purpose.
@@ -84,7 +89,8 @@ final class Space {
         space.passwords.add(engine.passwords)
         return Space(
             profile: space.profile, isPrivate: true, engine: engine, folder: nil, bookmarks: space.library.shelf,
-            passwords: space.passwords, extensions: space.extensions, playback: space.playback?.choices)
+            passwords: space.passwords, extensions: space.extensions, playback: space.playback?.choices,
+            search: space.search)
     }
 
     /// For tests: in memory, with any engine.
@@ -96,6 +102,7 @@ final class Space {
     func flush() async {
         await library.shelf.file.flush()
         await sites.file.flush()
+        await search.flush()
         await look.flush()
         await downloads.file.flush()
         await passwords.file.flush()

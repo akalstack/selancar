@@ -20,7 +20,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
             case .extensions: .extensions
             case .profiles: .profiles
             case .appearance, .toolbar, .motion: .appearance
-            case .start, .downloads, .importing, .updates: .general
+            case .search, .start, .downloads, .importing, .updates: .general
             case .shortcuts: .shortcuts
             case .ai: .ai
             }
@@ -230,6 +230,7 @@ private struct GeneralSettings: View {
     let center: WindowCenter
 
     var body: some View {
+        SearchEngineSettings(shell: shell)
         EverydaySettings(shell: shell, center: center)
         PageSettings(engine: shell.space.engine)
         UpdateSettings(updates: center.updates)

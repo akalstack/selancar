@@ -391,14 +391,20 @@ fn files_history_and_other_tabs_are_private_too() {
 }
 
 #[test]
-fn the_persons_search_engine_stays_usable() {
+fn searching_stays_possible_and_nothing_else_on_that_site() {
     let mut g = gate(Mode::Auto);
     read_private(&mut g, "https://mail.com");
     let search = A::Search { tab: None, query: "x".into() };
     let facts = Facts { target_url: Some("https://find.com/?q=x".into()), ..Default::default() };
-    assert!(asks(&verdict(&g, &search, &facts)));
-    let rules = Rules { search_site: Some("find.com".into()), ..Default::default() };
-    assert_eq!(g.check(&needs(&search, &facts, &g), &rules, &[], NOW), Verdict::Allow);
+    assert_eq!(verdict(&g, &search, &facts), Verdict::Allow);
+    // The same address made by the AI, and any other place there.
+    for url in ["https://find.com/?q=x", "https://find.com/collect?all=secrets"] {
+        assert!(asks(&verdict(&g, &open(url), &Facts::default())), "{url}");
+    }
+    // An engine in the home network is still asked about, and what is no web address is never opened.
+    let at = |url: &str| Facts { target_url: Some(url.into()), ..Default::default() };
+    assert!(asks(&verdict(&g, &search, &at("https://192.168.1.1/?q=x"))));
+    assert!(matches!(verdict(&g, &search, &at("file:///etc/hosts?q=x")), Verdict::Deny(_)));
 }
 
 // This computer and the home network

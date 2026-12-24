@@ -40,7 +40,9 @@ struct AddressTests {
     }
 
     @Test func `search text is encoded`() {
-        #expect(AddressInput.searchURL(for: "c++ & café").absoluteString == "https://duckduckgo.com/?q=c%2B%2B%20%26%20caf%C3%A9")
+        #expect(
+            SearchEngine.duckDuckGo.url(for: "c++ & café").absoluteString == "https://duckduckgo.com/?q=c%2B%2B%20%26%20caf%C3%A9"
+        )
     }
 
     @Test func `short site names`() {
@@ -116,7 +118,7 @@ struct CommandBarTests {
         #expect(actions("reload", .commands).first == .run(.reload))
         #expect(
             actions("nothing like it", .commands).first
-                == .go(.search("nothing like it", AddressInput.searchURL(for: "nothing like it"))))
+                == .go(.search("nothing like it", SearchEngine.duckDuckGo.url(for: "nothing like it"))))
     }
 
     @Test(arguments: ["", "a", "chat", "ai", "stop", "how do I fix this"])

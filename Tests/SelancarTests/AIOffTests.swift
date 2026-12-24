@@ -60,7 +60,7 @@ extension AppTests {
                     case .openChat, .useSkill, .makeRoutine: item.title
                     case .go(let destination): destination.kind == .ask ? destination.kind.title : nil
                     case .openSettings(let place): place == .ai ? place.title : nil
-                    case .switchTo, .openPage, .moveToGroup, .switchProfile: nil
+                    case .switchTo, .openPage, .moveToGroup, .switchProfile, .searchWith: nil
                     }
                 }
             }
@@ -176,9 +176,13 @@ extension AppTests {
             var isFinished = false
             setup.finish = { isFinished = true }
             if atOnce {
-                setup.finish()
+                setup.leave()
+                #expect(setup.step == .search && !isFinished, "the one thing that needs an answer")
+                setup.choose(.duckDuckGo)
+                setup.next()
             } else {
                 while !isFinished {
+                    if setup.step == .search { setup.choose(.duckDuckGo) }
                     if setup.step == .ai { #expect(setup.aiChoice == .all, "already selected") }
                     setup.skip()
                 }
@@ -199,6 +203,7 @@ extension AppTests {
         @Test func `skipping setup when it is shown again keeps the person's choices`() {
             shell.ai.set(.none)
             shell.look.set(.horizontal)
+            shell.space.search.choose(.duckDuckGo)
             let setup = SetupModel(shell: shell)
             var isFinished = false
             setup.finish = { isFinished = true }

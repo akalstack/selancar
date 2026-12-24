@@ -388,7 +388,8 @@ final class BrowserHands {
             target = URL(string: url)
         case .search(let tab, let query):
             facts = try await tab.async { try await self.facts($0) } ?? Facts(targetSignedIn: false)
-            target = AddressInput.searchURL(for: query)
+            // Only its search page: whatever else is on that site is asked about like any other.
+            target = try place(of: chat).space.search.engine.url(for: query)
         case .goBack(let tab):
             facts = try await self.facts(tab)
             target = try page(id(tab)).previousURL

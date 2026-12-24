@@ -17,6 +17,7 @@ public struct CommandBarItem: Identifiable, Equatable, Sendable {
         case run(BrowserCommand)
         case moveToGroup(TabGroup.ID)
         case openSettings(SettingsPlace)
+        case searchWith(SearchEngine)
         case openChat(ChatID)
         case useSkill(SkillItem)
         /// What was typed sounds like something to do again and again.
@@ -87,6 +88,8 @@ public enum CommandBar {
         /// Groups the active tab can move to.
         public var groups: [TabGroup] = []
         public var settings: [SettingsPlace] = []
+        /// Those that could be used instead of the one there is.
+        public var engines: [SearchEngine] = []
         /// Recent chats, newest first. Empty while AI chat is off.
         public var chats: [(id: ChatID, title: String)] = []
         /// Every skill that is on. Empty while AI chat is off.
@@ -135,6 +138,15 @@ public enum CommandBar {
         let settings = ranked(sources.settings, query: query) { [$0.title, $0.words] }.map {
             (score: $0.score, item: CommandBarItem(action: .openSettings($0.value), title: $0.value.title, detail: "Settings"))
         }
+        let engines =
+            asksForEngine(query)
+            ? ranked(sources.engines, query: query) { ["Search engine: \($0.name)"] }.map {
+                (
+                    score: $0.score,
+                    item: CommandBarItem(
+                        action: .searchWith($0.value), title: "Search with \($0.value.name)", detail: "Search engine")
+                )
+            } : []
         let profiles = ranked(sources.profiles, query: query) { ["Switch to \($0.displayName)", $0.displayName + " profile"] }.map
         {
             (
@@ -159,7 +171,7 @@ public enum CommandBar {
             )
         }
         if named != nil { return Array(skills.map(\.item).prefix(limit)) }
-        let actions = stableSorted(skills + commands + groups + (query.isEmpty ? [] : settings + profiles)) {
+        let actions = stableSorted(skills + commands + groups + (query.isEmpty ? [] : settings + engines + profiles)) {
             $0.score > $1.score
         }.map(
             \.item)
@@ -269,6 +281,12 @@ public enum CommandBar {
             if let url = value.bookmark.url, seen.insert(url).inserted { found.append(value) }
         }
         return found
+    }
+
+    /// "search engine", also while it is typed. Not for every search that has one of these words.
+    private static func asksForEngine(_ query: String) -> Bool {
+        let query = query.lowercased()
+        return query.count > 3 && ("search engine".hasPrefix(query) || query.contains("engine"))
     }
 
     private static func ranked<T>(

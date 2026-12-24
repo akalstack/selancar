@@ -78,6 +78,14 @@ struct SettingsCatalog {
                 key: "motion", title: "Motion", words: "animation effects reduce", place: .motion,
                 values: MotionSettings.Choice.allCases.map(\.rawValue), get: { motion.choice.rawValue },
                 set: { MotionSettings.Choice(rawValue: $0).map { motion.choice = $0 } }))
+        let search = shell.space.search
+        items.append(
+            Item(
+                key: "search-engine", title: "Search engine of this profile", words: "default web google duckduckgo bing",
+                // Only those that are there. AI cannot add one.
+                place: .search, values: search.choice.all.map { $0.name.lowercased() },
+                isProtected: shell.space.isPrivate, get: { search.engine.name.lowercased() },
+                set: { name in search.choice.all.first { $0.name.lowercased() == name }.map(search.choose) }))
         items.append(
             Item(
                 key: "shortcuts", title: "Keyboard shortcuts", words: "keys hotkeys", place: .shortcuts, values: [],

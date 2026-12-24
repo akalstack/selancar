@@ -96,7 +96,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return
             }
             guard let first = center.windows.first else { return }
-            if !Preferences.hasSeenSetup, !LaunchOptions.skipsSetup { first.window.showSetup() }
+            if !LaunchOptions.skipsSetup {
+                if !Preferences.hasSeenSetup {
+                    first.window.showSetup()
+                } else if !first.shell.space.search.isChosen {
+                    first.window.showSetup(only: .search)
+                }
+            }
             Usage.timeStart(first.window)
             isReady = true
             open(waiting)
@@ -124,6 +130,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window?.showSetup(only: .bring)
         }
         window.handleShortcut = { [unowned self] in menu?.handleShortcut($0) ?? false }
+        // Somebody closed the window of setup and opens another one.
+        if isReady, !LaunchOptions.skipsSetup, !shell.space.search.isChosen {
+            Task { [weak window] in window?.showSetup(only: .search) }
+        }
     }
 
     /// The person quits, but routines are to go on.

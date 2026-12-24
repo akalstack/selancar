@@ -163,8 +163,6 @@ pub struct FullAccess {
 pub struct Rules {
     pub always_sites: BTreeSet<String>,
     pub history_allowed: bool,
-    /// The person's own search engine may be used at any time.
-    pub search_site: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -389,7 +387,7 @@ impl Gate {
                 // A page the person shared is still not to be trusted with what was read on a site the AI
                 // went to by itself, so both ends have to come from the person.
                 let fine = |from: &String| from == to || full(from) && full(to) || person.contains(to) && (from == OWN_FILES || person.contains(from));
-                self.grants.leave.contains(to) || rules.search_site.as_ref() == Some(to) || {
+                self.grants.leave.contains(to) || {
                     // Notes have a question of their own for each site, see `Need::Notes`.
                     let counts = |from: &&String| *from != NOTES || to.starts_with(crate::connectors::PLACE);
                     self.memory.private_sources.iter().filter(counts).all(fine)
@@ -630,6 +628,11 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
     }
     if gate.has_read_notes() {
         after_notes(action, gate, &mut needs);
+    }
+    if matches!(action, A::Search { .. }) {
+        // The browser makes this address itself, from the search engine the person chose, so searching stays possible
+        // after reading private things. Everything else on that site is judged like on any other.
+        needs.retain(|n| !matches!(n, Need::Leave(_)));
     }
     if let Some(fence) = &gate.fence {
         // The page it works in, where it goes, and nothing of the browser itself.

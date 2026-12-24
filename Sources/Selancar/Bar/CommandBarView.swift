@@ -274,13 +274,19 @@ struct CommandBarRow: View, Equatable {
         case .run(let command): command.feature != nil
         case .openChat, .useSkill, .makeRoutine: true
         case .openSettings(let place): place == .ai
-        case .switchTo, .openPage, .moveToGroup, .switchProfile: false
+        case .switchTo, .openPage, .moveToGroup, .switchProfile, .searchWith: false
         }
     }
 
     @ViewBuilder private var icon: some View {
         switch item.action {
-        case .go(let destination): symbol(destination.kind.symbol)
+        case .go(let destination):
+            if destination.kind == .search {
+                EngineIcon(engine: shell.space.search.engine)
+            } else {
+                symbol(destination.kind.symbol)
+            }
+        case .searchWith(let engine): EngineIcon(engine: engine)
         case .switchTo(let id): TabIcon(shell: shell, id: id, name: shell.store.tabs[id]?.url?.siteName ?? item.title, size: 16)
         case .openPage(let url): SiteIcon(site: url.siteName, size: 16, store: shell.store)
         case .run(let command): symbol(command.symbol)

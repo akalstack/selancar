@@ -34,10 +34,12 @@ extension Destination.Kind {
 public enum EnterRouting {
     /// The first one is where Enter goes, the rest are what Tab offers, in order.
     /// - Parameter frequentSites: Hosts the person visits often, such as "github.com".
-    public static func destinations(for text: String, frequentSites: [String] = [], allowsAI: Bool) -> [Destination] {
+    public static func destinations(
+        for text: String, frequentSites: [String] = [], allowsAI: Bool, engine: SearchEngine = .duckDuckGo
+    ) -> [Destination] {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let input = AddressInput(text) else { return [] }
-        let search = Destination.search(text, AddressInput.searchURL(for: text))
+        let search = Destination.search(text, engine.url(for: text))
         let ask: [Destination] = allowsAI ? [.ask(text)] : []
 
         if case .address(let url) = input { return [.open(url), search] + ask }
