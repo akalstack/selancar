@@ -14,92 +14,111 @@ struct WindowPicture: View {
             let ai = model.shell.ai
             let layout = ShellLayout(
                 window: window, tabs: model.shell.look.tabs, isSidebarOpen: true, side: model.shell.look.side,
-                isAssistantOpen: true,
+                isAssistantOpen: showsPage && ai.isOn(.chat),
                 hasAssistant: ai.isOn(.chat), view: showsPage ? .page : .start, hasPage: showsPage)
             ZStack(alignment: .topLeading) {
                 FrameGround()
-                Rounded(Theme.sheetRadius).fill(Theme.panelLayer).strokeBorder(
-                    Theme.hairline
-                )
-                .place(layout.sidebar)
+                if layout.tabs == .vertical { sheet(Theme.panelLayer).place(layout.sidebar).transition(.opacity) }
+                sheet(Theme.pageLayer).place(layout.sheet)
                 HStack(spacing: 8) {
                     ForEach(Array(Theme.windowButtons.enumerated()), id: \.offset) {
-                        Circle().fill($0.element).frame(width: 12, height: 12)
+                        Circle().fill($0.element).frame(width: 14, height: 14)
                     }
                 }
-                .offset(x: 20, y: 20)
-                Rounded(Theme.sheetRadius).fill(Theme.pageLayer).strokeBorder(
-                    Theme.hairline
-                )
-                .place(layout.page)
-                Rounded(Theme.sheetRadius).fill(Theme.surface).place(layout.addressBar)
-                    .opacity(showsPage ? 1 : 0)
+                .offset(x: 19, y: 19)
+                toolbar(layout, showsPage: showsPage, ai)
                 tabs(layout)
                 if showsPage { page(layout, ai).transition(.opacity) } else { newTab(layout, ai).transition(.opacity) }
-                panel(layout, ai)
+                if layout.isAssistantOpen { panel(layout, ai).transition(.opacity) }
             }
             .frame(width: window.width, height: window.height, alignment: .topLeading)
             .scaleEffect(area.size.width / max(window.width, 1), anchor: .topLeading)
             .frame(width: area.size.width, height: area.size.height, alignment: .topLeading)
             .clipShape(Rounded(12))
             .overlay(Rounded(12).strokeBorder(Theme.hairline))
-            .shadow(color: Theme.shadow.opacity(0.16), radius: 24, y: 10)
+            .shadow(color: Theme.shadow.opacity(0.2), radius: 34, y: 16)
         }
+    }
+
+    private func sheet(_ color: ThemeColor) -> some View {
+        Rounded(Theme.sheetRadius).fill(color).shadow(color: Theme.shadow.opacity(0.08), radius: 6, y: 1)
     }
 
     // MARK: Parts
 
+    private func toolbar(_ layout: ShellLayout, showsPage: Bool, _ ai: AISettings) -> some View {
+        ZStack(alignment: .topLeading) {
+            HStack(spacing: Corner.gap) {
+                ForEach(["chevron.left", "chevron.right", "arrow.clockwise"], id: \.self) { symbol($0) }
+            }
+            .frame(width: layout.navigation.width, height: layout.navigation.height)
+            .offset(x: layout.navigation.minX, y: layout.navigation.minY)
+            HStack(spacing: 8) {
+                Rounded(5).fill(Theme.group(.orange)).frame(width: 16, height: 16)
+                line(96)
+            }
+            .frame(width: layout.addressBar.width, height: layout.addressBar.height)
+            .background(Rounded(Theme.buttonRadius).fill(Theme.field))
+            .offset(x: layout.addressBar.minX, y: layout.addressBar.minY)
+            .opacity(showsPage ? 1 : 0)
+            if ai.isOn(.chat), !layout.hasPanel {
+                symbol("bubble.left").place(layout.assistantButton).transition(.scale(scale: 0.4).combined(with: .opacity))
+            }
+        }
+    }
+
     private func tabs(_ layout: ShellLayout) -> some View {
         let isVertical = layout.tabs == .vertical
         let area = layout.tabArea(contentWidth: .infinity)
-        let pins = model.arrived.count
-        let pinWidth: CGFloat = isVertical ? 50 : 36
-        let pinRoom = pins == 0 ? 0 : isVertical ? 0 : CGFloat(pins) * (pinWidth + 4) + 6
-        let tabWidth = isVertical ? area.width : max(0, (area.width - 6 - pinRoom) / 4)
-        let corner: CGFloat = isVertical ? Theme.tabRadius : 14, inset: CGFloat = isVertical ? 0 : 3
-        let below: CGFloat = pins > 0 && isVertical ? 52 : 0
+        let pins = model.arrived.count, gap = Corner.gap
+        let pinWidth: CGFloat = isVertical ? (area.width - gap * 3) / 4 : 34, pinHeight: CGFloat = isVertical ? 38 : 28
+        let pinRoom = pins == 0 || isVertical ? 0 : CGFloat(pins) * (pinWidth + gap) + 4
+        let tabWidth = isVertical ? area.width : max(0, min(200, (area.width - pinRoom) / 4 - 2))
+        let height: CGFloat = isVertical ? 34 : 28
+        let below: CGFloat = pins > 0 && isVertical ? pinHeight + 8 : 0
         return ZStack(alignment: .topLeading) {
-            if !isVertical { Capsule().fill(Theme.field).frame(width: area.width, height: area.height) }
             ForEach(0..<4, id: \.self) { index in
                 // They come from the side of the choices, one after the other.
-                SiteTile(name: model.arrived.indices.contains(index) ? model.arrived[index] : "", size: 22)
-                    .frame(width: pinWidth, height: isVertical ? 40 : 28)
-                    .background(Rounded(isVertical ? 9 : 14).fill(Theme.field))
-                    .offset(x: inset + CGFloat(index) * (pinWidth + 4), y: inset)
+                SiteTile(name: model.arrived.indices.contains(index) ? model.arrived[index] : "", size: 20)
+                    .frame(width: pinWidth, height: pinHeight)
+                    .background(Rounded(Theme.tabRadius).fill(Theme.field))
+                    .offset(x: CGFloat(index) * (pinWidth + gap))
                     .offset(x: index >= pins ? -260 : 0, y: index >= pins ? 120 : 0)
                     .opacity(index >= pins ? 0 : 1)
                     .animation(model.shell.motion.move(.setupStep)?.delay(Double(index) * 0.05), value: pins)
             }
             ForEach(0..<4, id: \.self) { index in
-                HStack(spacing: 10) {
-                    Rounded(5).fill(index == 0 ? Theme.accent : Theme.quiet.opacity(0.45))
-                        .frame(width: 16, height: 16)
-                    Rounded(4).fill(Theme.quiet.opacity(index == 0 ? 0.6 : 0.35))
+                HStack(spacing: 9) {
+                    Rounded(5).fill(Theme.group([.orange, .green, .purple, .teal][index])).frame(width: 18, height: 18)
+                    Rounded(4).fill(index == 0 ? Theme.ink.opacity(0.7) : Theme.quiet.opacity(0.4))
                         .frame(width: [84, 104, 70, 92][index], height: 8)
                 }
-                .padding(.leading, 10)
-                .frame(width: tabWidth, height: isVertical ? 36 : 28, alignment: isVertical ? .leading : .center)
-                .clipped()
+                .padding(.leading, 9).frame(width: tabWidth, height: height, alignment: .leading).clipped()
                 .background(
-                    Rounded(corner).fill(
-                        index == 0 ? Theme.highlight : .clear)
+                    Rounded(Theme.tabRadius).fill(index == 0 ? Theme.highlight : .clear)
+                        .shadow(color: Theme.shadow.opacity(index == 0 ? 0.08 : 0), radius: 3, y: 1)
                 )
                 .offset(
-                    x: isVertical ? 0 : inset + pinRoom + CGFloat(index) * tabWidth,
-                    y: isVertical ? below + CGFloat(index) * 40 : inset)
+                    x: isVertical ? 0 : pinRoom + CGFloat(index) * (tabWidth + 2),
+                    y: isVertical ? below + CGFloat(index) * (height + 2) : 0)
             }
-            if model.shell.ai.isOn(.tidy), isVertical {
-                Label("Tidy", sign: "rectangle.3.group").words(15, .medium)
-                    .foregroundStyle(Theme.accent)
-                    .offset(x: 12, y: area.height - 40)
-                    .transition(.opacity)
+            if isVertical {
+                HStack {
+                    Sign("plus").font(.system(size: 14)).frame(width: 18)
+                    Text("New Tab").words(13)
+                    Spacer()
+                    if model.shell.ai.isOn(.tidy) { Sign("rectangle.3.group").font(.system(size: 14)).transition(.opacity) }
+                }
+                .foregroundStyle(Theme.quiet)
+                .padding(.horizontal, 9).frame(width: area.width, height: height)
+                .offset(y: below + 4 * (height + 2))
             }
         }
         .offset(x: area.minX, y: area.minY)
     }
 
     private func newTab(_ layout: ShellLayout, _ ai: AISettings) -> some View {
-        let input = layout.input()
+        let input = layout.input(), sites: [TabGroup.Color] = [.blue, .orange, .purple, .teal]
         return ZStack(alignment: .topLeading) {
             let light = min(660, layout.card.width)
             RadialGradient(colors: [Theme.glow.color(palette), .clear], center: .center, startRadius: 0, endRadius: light / 2)
@@ -108,98 +127,127 @@ struct WindowPicture: View {
             LogoView().frame(width: ShellLayout.startLogo, height: ShellLayout.startLogo)
                 .offset(
                     x: input.midX - ShellLayout.startLogo / 2, y: input.minY - ShellLayout.startGap - ShellLayout.startLogo)
-            HStack(alignment: .bottom) {
-                line(180).frame(maxHeight: .infinity, alignment: .top)
-                Spacer()
-                Text(ai.isOn(.chat) ? "Ask AI" : "Search").words(14, .semibold)
-                    .foregroundStyle(Theme.onAccent)
-                    .padding(.horizontal, 12).frame(height: 30)
-                    .background(Rounded(9).fill(Theme.accent))
+            VStack(alignment: .leading, spacing: 0) {
+                Text(ai.isOn(.chat) ? "Search, open a site or ask" : "Search or open a site").words(15)
+                    .foregroundStyle(Theme.quiet)
+                Spacer(minLength: 0)
+                HStack {
+                    if ai.isOn(.chat) { symbol("plus").frame(width: 14).transition(.opacity) }
+                    Spacer()
+                    sendButton
+                }
             }
-            .padding(.leading, 20).padding(.trailing, 10).padding(.top, 22).padding(.bottom, 10)
+            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 10)
             .frame(width: input.width, height: input.height)
-            .background(
-                Rounded(Theme.inputRadius).fill(Theme.input).strokeBorder(
-                    Theme.hairline)
-            )
-            .offset(x: input.minX, y: input.minY)
+            .background(inputGround).offset(x: input.minX, y: input.minY)
+            HStack(spacing: 20) {
+                ForEach(sites, id: \.self) { color in
+                    Rounded(8).fill(Theme.group(color)).frame(width: 28, height: 28)
+                        .frame(width: 44, height: 44).background(Rounded(Theme.cardRadius).fill(Theme.field))
+                }
+            }
+            .frame(width: input.width).offset(x: input.minX, y: input.maxY + 32)
         }
     }
 
     private func page(_ layout: ShellLayout, _ ai: AISettings) -> some View {
         let page = layout.page
-        let width = max(0, min(page.width - 96, 460))
+        let width = max(0, min(page.width - 96, 520)), picture = width * 0.4
         return ZStack(alignment: .topLeading) {
-            Rounded(6).fill(Theme.ink.opacity(0.7)).frame(width: min(240, width * 0.55), height: 20)
-            ForEach(0..<9, id: \.self) { index in
-                line(width * [1, 0.94, 0.98, 0.6, 1, 0.92, 0.97, 0.88, 0.45][index]).offset(y: 56 + CGFloat(index) * 30)
-            }
-            if ai.isOn(.writing) {
-                ZStack(alignment: .topLeading) {
-                    Rounded(5).fill(Theme.accent.opacity(0.2)).frame(width: width * 0.7, height: 22)
-                    chip("Explain").offset(x: 10, y: 28)
+            Rounded(5).fill(Theme.ink.opacity(0.75)).frame(width: min(260, width * 0.6), height: 20)
+            Rounded(Theme.cardRadius)
+                .fill(
+                    LinearGradient(
+                        colors: [Theme.group(.orange), Theme.group(.purple)].map { $0.opacity(0.55).color(palette) },
+                        startPoint: .topLeading, endPoint: .bottomTrailing)
+                )
+                .frame(width: width, height: picture).offset(y: 44)
+            ZStack(alignment: .topLeading) {
+                ForEach(0..<7, id: \.self) { index in
+                    line(width * [1, 0.94, 0.98, 0.6, 1, 0.92, 0.45][index]).offset(y: CGFloat(index) * 28)
                 }
-                .offset(y: 109)
-                .transition(.opacity)
+                if ai.isOn(.writing) {
+                    ZStack(alignment: .topLeading) {
+                        Rounded(5).fill(Theme.accent.opacity(0.2)).frame(width: width * 0.7, height: 22)
+                        chip("Explain").offset(x: 10, y: 28)
+                    }
+                    .offset(y: 49).transition(.opacity)
+                }
+                if ai.isOn(.browsing) {
+                    Sign("cursorarrow").font(.system(size: 34, weight: .semibold)).foregroundStyle(Theme.accent)
+                        .offset(x: width * 0.74, y: 124).transition(.opacity)
+                }
             }
-            if ai.isOn(.browsing) {
-                Sign("cursorarrow").font(.system(size: 34, weight: .semibold)).foregroundStyle(Theme.accent)
-                    .offset(x: width * 0.62, y: 250)
-                    .transition(.opacity)
-            }
+            .offset(y: 44 + picture + 30)
         }
-        .offset(x: page.minX + 48, y: page.minY + 48)
+        .offset(x: page.minX + max(48, (page.width - width) / 2), y: page.minY + 36)
     }
 
     private func panel(_ layout: ShellLayout, _ ai: AISettings) -> some View {
-        let frame = layout.chat()
-        let input = layout.input()
+        let frame = layout.assistantPanel, input = layout.input()
         return ZStack(alignment: .topLeading) {
-            ZStack(alignment: .topLeading) {
-                Rounded(Theme.sheetRadius).fill(Theme.panelLayer).strokeBorder(
-                    Theme.hairline)
-                VStack(alignment: .leading, spacing: 14) {
-                    Rounded(14).fill(Theme.field).frame(width: 190, height: 38)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                    ForEach([1, 0.92, 0.97, 0.5], id: \.self) { line((frame.width - 40) * $0) }
+            sheet(Theme.pageLayer).place(frame)
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Rounded(4).fill(Theme.ink.opacity(0.7)).frame(width: 92, height: 8)
+                    Spacer()
+                    symbol("xmark")
                 }
-                .padding(20).padding(.top, 46)
+                .padding(.bottom, 12)
+                Rounded(16).fill(Theme.bubble).frame(width: 190, height: 38).frame(maxWidth: .infinity, alignment: .trailing)
+                ForEach([1, 0.92, 0.97, 0.5], id: \.self) { line((frame.width - 40) * $0) }
             }
-            .place(frame)
-            .opacity(layout.view == .page ? 1 : 0)
-            Rounded(Theme.inputRadius).fill(Theme.input).strokeBorder(Theme.hairline)
-                .place(input)
-                .opacity(layout.view == .page ? 1 : 0)
-            if ai.isOn(.suggestions), layout.view == .page {
-                VStack(alignment: .leading, spacing: 16) {
-                    ForEach([0.62, 0.48], id: \.self) { part in
-                        HStack(spacing: 10) {
-                            Sign("arrow.turn.down.right").font(.system(size: 14, weight: .medium))
-                                .foregroundStyle(Theme.accent)
-                            line(input.width * part)
+            .padding(20).frame(width: frame.width, height: frame.height, alignment: .topLeading)
+            .offset(x: frame.minX, y: frame.minY)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Ask about this page").words(14).foregroundStyle(Theme.quiet)
+                Spacer(minLength: 0)
+                sendButton.frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 10)
+            .frame(width: input.width, height: input.height).background(inputGround)
+            .offset(x: input.minX, y: input.minY)
+            if ai.isOn(.suggestions) {
+                HStack(spacing: 6) {
+                    ForEach([96.0, 72], id: \.self) { width in
+                        HStack(spacing: 7) {
+                            Circle().fill(Theme.accent).frame(width: 6, height: 6)
+                            line(width - 30)
                         }
+                        .frame(width: width, height: 28).background(Rounded(Theme.buttonRadius).fill(Theme.field))
                     }
                 }
-                .offset(x: input.minX + 10, y: input.minY - 70)
-                .transition(.opacity)
-            }
-            if ai.isOn(.chat) {
-                Sign(layout.view == .page ? "xmark" : "bubble.left").font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(Theme.accent)
-                    .place(layout.assistantButton)
-                    .transition(.scale(scale: 0.4).combined(with: .opacity))
+                .offset(x: input.minX, y: input.minY - 36).transition(.opacity)
             }
         }
     }
 
+    // MARK: Small things
+
+    private var inputGround: some View {
+        Rounded(Theme.inputRadius).fill(Theme.input).strokeBorder(Theme.hairline)
+            .shadow(color: Theme.shadow.opacity(0.08), radius: 10, y: 3)
+    }
+
+    private var sendButton: some View {
+        Sign("arrow.up").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.onAccent)
+            .frame(width: 28, height: 28).background(Rounded(Theme.buttonRadius).fill(Theme.accent))
+    }
+
+    private func symbol(_ name: String) -> some View {
+        Sign(name).font(.system(size: 14)).foregroundStyle(Theme.symbol)
+            .frame(width: ShellLayout.button, height: ShellLayout.button)
+    }
+
     private func chip(_ text: String) -> some View {
-        Text(text).words(14, .semibold).foregroundStyle(Theme.accent)
+        Text(text).words(14, .medium).foregroundStyle(Theme.ink)
             .padding(.horizontal, 12).frame(height: 30)
-            .background(Rounded(9).fill(Theme.input).strokeBorder(Theme.hairline))
+            .background(
+                Rounded(Theme.buttonRadius).fill(Theme.input).shadow(color: Theme.shadow.opacity(0.18), radius: 8, y: 3))
     }
 
     private func line(_ width: CGFloat) -> some View {
-        Rounded(4).fill(Theme.quiet.opacity(0.32)).frame(width: max(0, width), height: 9)
+        Rounded(4).fill(Theme.quiet.opacity(0.26)).frame(width: max(0, width), height: 9)
     }
 }
 

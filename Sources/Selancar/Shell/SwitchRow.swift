@@ -136,8 +136,6 @@ private struct SwitchMark: View {
 struct AISwitches: View {
     let ai: AISettings
     var inset: CGFloat = 0
-    /// Settings has the lines of macOS between its rows.
-    var hasDividers = false
 
     var body: some View {
         ForEach(AIFeature.allCases) { feature in
@@ -147,9 +145,6 @@ struct AISwitches: View {
                 title: feature.title, detail: missing.map { "Needs \($0.title)" } ?? feature.summary,
                 isOn: ai.isOn(feature), isAvailable: missing == nil, inset: inset
             ) { ai.set(feature, $0) }
-            .overlay(alignment: .top) {
-                if hasDividers { Rectangle().fill(Theme.hairline).frame(height: 1).padding(.horizontal, inset) }
-            }
         }
     }
 }

@@ -18,12 +18,11 @@ struct AppsStep: View {
                         ForEach(model.apps) { app in
                             AIAppRow(center: center, provider: app, isShort: true).words(13)
                                 // Room for two lines from the beginning, so an answer moves nothing.
-                                .frame(minHeight: 58, alignment: .center)
-                            Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, 30)
+                                .padding(.vertical, 6).frame(minHeight: 58, alignment: .center)
                         }
                         others(center)
                     }
-                    .padding(.trailing, 2)
+                    .padding(.horizontal, 13).padding(.vertical, 4).card()
                 }
                 .task {
                     // A run for trying things out starts nobody's AI.
@@ -45,7 +44,7 @@ struct AppsStep: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Local models and API keys").foregroundStyle(Theme.ink)
                 Text(Self.found(local.map(\.name), added: center.sources.filter { $0.provider == .other }.map(\.name)))
-                    .words(10).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+                    .words(12).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }

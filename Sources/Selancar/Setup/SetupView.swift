@@ -2,22 +2,27 @@ import SelancarCore
 import SelancarEngine
 import SwiftUI
 
-/// One choice per screen: words and choices on the left, a small picture of the window on the right that
+/// One choice per screen: words and choices on a sheet on the left, a small picture of the window on the ground beside it that
 /// follows every choice. At the end the picture opens into the real window.
 struct SetupView: View {
     let model: SetupModel
     @Environment(MotionSettings.self) private var motion
 
-    private static let columnWidth: CGFloat = 340
+    private static func inset(_ size: CGSize) -> CGFloat { size.width < 1000 ? 22 : 40 }
 
-    private static func columnLeft(_ size: CGSize) -> CGFloat { max(36, size.width * 0.07) }
+    /// Where the words and the choices are.
+    private static func sheet(in size: CGSize) -> CGRect {
+        let margin = ShellLayout.margin
+        return CGRect(
+            x: margin, y: margin, width: min(448, max(376, size.width * 0.34)), height: max(0, size.height - margin * 2))
+    }
 
     /// Where the picture is. It has the shape of the window, because it becomes the window.
     static func picture(in size: CGSize) -> CGRect {
-        let left = columnLeft(size) + columnWidth + max(32, size.width * 0.05)
-        let width = min(size.width - left - max(24, size.width * 0.05), (size.height - 120) * size.width / max(size.height, 1))
+        let left = sheet(in: size).maxX, room = size.width - left, edge = max(24, size.width * 0.04)
+        let width = max(0, min(room - edge * 2, (size.height - 120) * size.width / max(size.height, 1)))
         let height = width * size.height / max(size.width, 1)
-        return CGRect(x: left, y: (size.height - height) / 2, width: width, height: height)
+        return CGRect(x: left + (room - width) / 2, y: (size.height - height) / 2, width: width, height: height)
     }
 
     var body: some View {
@@ -26,18 +31,33 @@ struct SetupView: View {
             let size = window.size
             let isWelcome = model.step == .welcome
             let picture = Self.picture(in: size)
-            let left = Self.columnLeft(size)
+            let sheet = Self.sheet(in: size), left = sheet.minX + Self.inset(size), column = sheet.width - Self.inset(size) * 2
+            let isMoving = motion.effects != .reduced
             ZStack(alignment: .topLeading) {
                 FrameGround().accessibilityHidden(true)
+                Light().opacity(0.8).frame(
+                    width: isWelcome ? 900 : picture.width * 1.3, height: isWelcome ? 620 : picture.height * 1.5
+                )
+                .position(
+                    x: isWelcome ? size.width / 2 : picture.midX, y: isWelcome ? size.height / 2 - 60 : picture.midY + 40
+                )
+                .accessibilityHidden(true)
+
+                Rounded(Theme.sheetRadius).fill(Theme.pageLayer)
+                    .shadow(color: Theme.shadow.opacity(0.08), radius: 10, y: 2)
+                    .frame(width: sheet.width, height: sheet.height)
+                    .offset(x: sheet.minX - (isWelcome && isMoving ? 60 : 0), y: sheet.minY)
+                    .opacity(isWelcome ? 0 : 1)
+                    .accessibilityHidden(true)
 
                 WindowPicture(model: model, window: size)
                     .frame(width: picture.width, height: picture.height)
-                    .offset(x: picture.minX + (isWelcome && motion.effects != .reduced ? 60 : 0), y: picture.minY)
+                    .offset(x: picture.minX + (isWelcome && isMoving ? 60 : 0), y: picture.minY)
                     .opacity(isWelcome ? 0 : 1)
                     .accessibilityHidden(true)
 
                 // The same logo the whole way.
-                let logo: CGFloat = isWelcome ? 132 : 40
+                let logo: CGFloat = isWelcome ? 132 : 44
                 LogoView(motion: .settle)
                     .frame(width: logo, height: logo)
                     .offset(x: isWelcome ? (size.width - logo) / 2 : left, y: isWelcome ? size.height / 2 - 170 : columnTop(size))
@@ -50,13 +70,15 @@ struct SetupView: View {
                     .accessibilityHidden(!isWelcome)
 
                 steps
-                    .frame(width: Self.columnWidth, height: size.height - columnTop(size) * 2 - 56 - 52, alignment: .topLeading)
-                    .offset(x: left, y: columnTop(size) + 56)
+                    .frame(
+                        width: column, height: size.height - columnTop(size) - 68 - 56 - Self.inset(size), alignment: .topLeading
+                    )
+                    .offset(x: left, y: columnTop(size) + 68)
 
                 if !isWelcome {
                     Buttons(model: model)
-                        .frame(width: Self.columnWidth)
-                        .offset(x: left, y: size.height - columnTop(size) - 36)
+                        .frame(width: column)
+                        .offset(x: left, y: sheet.maxY - Self.inset(size) - 32)
                         .transition(.opacity)
                 }
             }
@@ -65,7 +87,7 @@ struct SetupView: View {
         .ignoresSafeArea()
     }
 
-    private func columnTop(_ size: CGSize) -> CGFloat { max(52, size.height * 0.13) }
+    private func columnTop(_ size: CGSize) -> CGFloat { max(56, size.height * 0.1) }
 
     private var steps: some View {
         ZStack(alignment: .topLeading) {
@@ -92,6 +114,23 @@ struct SetupView: View {
         let leaves = AnyTransition.opacity.animation(.easeOut(duration: 0.08))
         return .asymmetric(
             insertion: .offset(x: distance).combined(with: arrives), removal: .offset(x: -distance).combined(with: leaves))
+    }
+}
+
+/// A breath of the accent color on the ground, as below the input of a new tab.
+private struct Light: View {
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        GeometryReader { area in
+            RadialGradient(
+                colors: [Theme.glow.color(palette), .clear], center: .center, startRadius: 0, endRadius: area.size.width / 2
+            )
+            .frame(width: area.size.width, height: area.size.width)
+            .scaleEffect(y: area.size.height / max(area.size.width, 1))
+            .frame(width: area.size.width, height: area.size.height)
+        }
+        .allowsHitTesting(false)
     }
 }
 
@@ -173,8 +212,8 @@ private struct MainButton: View {
     var body: some View {
         Button(action: action) {
             Text(title).words(13, .semibold).foregroundStyle(Theme.onAccent)
-                .padding(.horizontal, 16).frame(height: 34)
-                .background(Rounded(10).fill(Theme.accent))
+                .padding(.horizontal, 16).frame(height: 32)
+                .background(Rounded(Theme.buttonRadius).fill(Theme.accent))
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.96))
@@ -188,8 +227,8 @@ private struct QuietButton: View {
     var body: some View {
         Button(action: action) {
             Text(title).words(13, .medium).foregroundStyle(Theme.ink)
-                .padding(.horizontal, 14).frame(height: 34)
-                .background(Rounded(10).fill(Theme.field))
+                .padding(.horizontal, 14).frame(height: 32)
+                .background(Rounded(Theme.buttonRadius).fill(Theme.field))
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.96))
@@ -226,9 +265,10 @@ struct SetupChoice<Icon: View, More: View>: View {
     let action: () -> Void
     @ViewBuilder let icon: () -> Icon
     @ViewBuilder let more: () -> More
+    @State private var isHovering = false
 
     var body: some View {
-        let shape = Rounded(11)
+        let shape = Rounded(Theme.cardRadius)
         VStack(spacing: 0) {
             Button(action: action) {
                 HStack(spacing: 11) {
@@ -251,9 +291,19 @@ struct SetupChoice<Icon: View, More: View>: View {
         // While it grows and closes, its rows are only uncovered.
         .frame(maxWidth: .infinity, alignment: .top)
         .clipShape(shape)
-        .background(shape.fill(Theme.surface))
-        .overlay(
-            shape.strokeBorder(isChosen ? Theme.accent : Theme.hairline, lineWidth: isChosen ? 1.5 : 1).allowsHitTesting(false))
+        .background {
+            shape.fill(Theme.field)
+            if isHovering, !isChosen { shape.fill(Theme.hover) }
+        }
+        .environment(\.isOnCard, true)
+        .overlay {
+            if isChosen {
+                shape.strokeBorder(Theme.accent, lineWidth: 2).allowsHitTesting(false)
+            } else if DisplayNeeds.shared.increasesContrast {
+                shape.strokeBorder(Theme.hairline).allowsHitTesting(false)
+            }
+        }
+        .onHover { isHovering = $0 }
     }
 }
 
@@ -301,8 +351,9 @@ private struct PasswordStep: View {
         let passwords = model.passwords
         VStack(alignment: .leading, spacing: 8) {
             if model.canBringPasswords {
-                Toggle("Import them from Chrome", isOn: Bindable(model).bringsPasswords)
-                    .toggleStyle(.checkbox).words(12.5).foregroundStyle(Theme.ink)
+                SwitchRow(title: "Import them from Chrome", detail: "", isOn: model.bringsPasswords) {
+                    model.bringsPasswords = $0
+                }
                 if model.bringsPasswords {
                     note(
                         "macOS asks for the password of your Mac, because a key called “Chrome Safe Storage” locks them. "
@@ -409,10 +460,9 @@ private struct BringStep: View {
                 if model.profiles.count > 1 {
                     HStack(spacing: 8) {
                         Text("Profile").words(12).foregroundStyle(Theme.quiet)
-                        Picker("Profile", selection: Bindable(model).profile) {
+                        ChoiceMenu("Profile", selection: Bindable(model).profile) {
                             ForEach(model.profiles) { Text($0.name).tag(OtherBrowser.Profile?.some($0)) }
                         }
-                        .labelsHidden().controlSize(.small).fixedSize()
                     }
                 }
                 HStack(spacing: 6) {
@@ -424,9 +474,9 @@ private struct BringStep: View {
                             Text(item.title).words(12, .medium)
                                 .foregroundStyle(isOn ? Theme.accent : Theme.quiet)
                                 .padding(.horizontal, 9).frame(height: 26)
-                                .background(
-                                    Rounded(8)
-                                        .fill(isOn ? Theme.accent.opacity(0.13) : Theme.field))
+                                .background {
+                                    if isOn { Rounded(8).fill(Theme.accent.opacity(0.13)) } else { QuietField() }
+                                }
                         }
                         .buttonStyle(PressStyle(scale: 0.96))
                         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -460,7 +510,7 @@ private struct AIStep: View {
                         } icon: {
                             EmptyView()
                         } more: {
-                            VStack(spacing: 0) { AISwitches(ai: model.shell.ai, inset: 13, hasDividers: true) }
+                            VStack(spacing: 0) { AISwitches(ai: model.shell.ai, inset: 13) }
                         }
                         // A little above the card, so its first line is not in the soft edge.
                         .overlay(alignment: .top) {
@@ -512,8 +562,11 @@ private struct LookStep: View {
                     Sign("menubar.rectangle").font(.system(size: 16)).foregroundStyle(Theme.symbol).frame(width: 24)
                 }
             }
-            AppearanceRow(look: look).padding(.top, 6)
-            ThemeDots(look: model.shell.space.look).padding(.top, 6)
+            VStack(spacing: 0) {
+                AppearanceRow(look: look)
+                ThemeDots(look: model.shell.space.look)
+            }
+            .padding(.vertical, 3).card().padding(.top, 6)
         }
     }
 }
@@ -525,7 +578,6 @@ private struct ThemeDots: View {
     var body: some View {
         HStack(spacing: 0) {
             Text("Theme").words(13, .medium).foregroundStyle(Theme.ink)
-            Text(look.look.name).words(13).foregroundStyle(Theme.quiet).padding(.leading, 8)
             Spacer(minLength: 8)
             ForEach(ReadyTheme.allCases) { theme in
                 let isChosen = look.look.colors == .ready(theme)
@@ -540,8 +592,7 @@ private struct ThemeDots: View {
                 .accessibilityLabel(theme.name).accessibilityAddTraits(isChosen ? .isSelected : []).help(theme.name)
             }
         }
-        .padding(.leading, 13).padding(.trailing, 8).frame(height: 46)
-        .background(Rounded(11).fill(Theme.surface).strokeBorder(Theme.hairline))
+        .padding(.leading, 13).padding(.trailing, 8).frame(height: 44)
         .accessibilityElement(children: .contain).accessibilityLabel("Theme")
     }
 }
@@ -553,12 +604,11 @@ private struct AppearanceRow: View {
         HStack(spacing: 0) {
             Text("Appearance").words(13, .medium).foregroundStyle(Theme.ink)
             Spacer(minLength: 8)
-            AppearancePicker(look: look)
+            ChoiceBar("Light or dark", selection: Binding(get: { look.appearance }, set: { look.set($0) })) {
+                ForEach(Appearance.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
+            }
         }
-        .padding(.leading, 13).padding(.trailing, 10).frame(height: 46)
-        .background(
-            Rounded(11).fill(Theme.surface).strokeBorder(Theme.hairline)
-        )
+        .padding(.leading, 13).padding(.trailing, 10).frame(height: 44)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Appearance")
     }
