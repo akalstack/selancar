@@ -191,9 +191,11 @@ extension EngineCheck {
             shell.openEngineSettings(setting)
             let shown = await wait { !self.page.isLoading && self.page.url?.scheme == "chrome" && !self.page.title.isEmpty }
             let isForAI = shell.pageIsForAI
+            let address = "\(page.url?.absoluteString ?? "none") \(page.title) \(page.isLoading)"
             shell.perform(.back, from: .keyboard)
-            let isBack = await wait { self.shell.settingsTab != nil && self.store.activeID == tab }
-            check("the engine's page for \(setting) opens, is not for AI, and Back returns", shown && !isForAI && isBack)
+            let isBack = await wait { self.store.settingsTab == tab && self.store.activeID == tab }
+            check("the engine's page for \(setting) opens, is not for AI, and Back returns", shown && !isForAI && isBack,
+                "\(shown), \(isForAI), \(isBack), \(address)")
         }
         if let tab { store.close(tab, from: .keyboard) }
         if let before { store.select(before, from: .keyboard) }
@@ -235,16 +237,25 @@ extension EngineCheck {
                 (Double(await self.say("return String(document.getElementById('small').offsetHeight)", self.page)) ?? 0) > 18
             })
         store.space.engine.choices?.setSmallestText(0)
+        // Everything on the page moves back to its place.
+        _ = await eventually {
+            (Double(await self.say("return String(document.getElementById('small').offsetHeight)", self.page)) ?? 99) < 18
+        }
 
         let before = store.tabs.tabs.count
         await tap("link", .option)
         let isBeside = await wait { self.store.tabs.split(of: self.store.activeID ?? self.store.tabs.tabs[0].id) != nil }
-        check("Option and a click open a link beside the page", isBeside && store.tabs.tabs.count == before + 1)
+        check("Option and a click open a link beside the page", isBeside && store.tabs.tabs.count == before + 1,
+            "\(store.tabs.tabs.count - before) new")
         if let split = store.tabs.split(of: store.activeID ?? store.tabs.tabs[0].id), let last = split.panes.last {
             store.close(last, from: .keyboard)
         }
         _ = await wait { self.page.title == "Studio" }
 
+        if (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true {
+            skip("a video fills the screen", "macOS lets no window fill a screen that is locked")
+            return await hanging()
+        }
         await tap("full")
         let isWhole = await eventually {
             await self.say("return String(document.fullscreenElement !== null)", self.page) == "true"

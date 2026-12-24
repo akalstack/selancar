@@ -54,8 +54,11 @@ extension EngineCheck {
         await write("tide4-made-up-secret")
         key("\r", 36)
         _ = await wait { page.title == "Signed in" }
-        let bar =
-            "return (await until(() => document.querySelector('#bit-notification-bar-iframe'))).getBoundingClientRect().left"
+        // Its frame is closed off from the page, so the place is where the page finds Bitwarden instead of itself.
+        let bar = """
+            const isBar = x => document.elementFromPoint(x, 60)?.localName.startsWith('bit-');
+            return String(await until(() => { for (let x = 1; x < innerWidth; x += 2) if (isBar(x)) return x; }));
+            """
         let left = Double(await say(Self.hand + bar, page)) ?? 0
         check("signing in with something new brings its question", left > 0)
         check("and none of Selancar", page.passwordQuestion == nil && page.suggestions == nil)
@@ -82,10 +85,13 @@ extension EngineCheck {
         }
         var tab = await open("login")
         // It starts with a few pages about itself.
-        _ = await say(Self.hand + "(await button('Log in')).click(); await wait(1500); return ''", tab)
-        // It remembers a little later that they were seen.
-        await pause(3)
-        tab = await open("login")
+        for _ in 1...3 {
+            _ = await say(Self.hand + "(await button('Log in')).click(); await wait(1500); return ''", tab)
+            // It remembers a little later that they were seen, on a busy Mac much later.
+            await pause(3)
+            tab = await open("login")
+            if await say("return location.hash", tab).contains("login") { break }
+        }
         let steps = """
             try {
             (await button('bitwarden.com')).click();
@@ -145,9 +151,9 @@ extension EngineCheck {
         }
         guard let popup else { return false }
         await pause(3)
-        // The one login of this site, in the middle.
-        for _ in 0..<4 where page.title == "Asking" {
-            mouse(at: CGPoint(x: popup.frame.width / 2, y: popup.contentLayoutRect.maxY - 210), in: popup)
+        // The one login of this site, in the middle. Making one and using one are laid out differently.
+        for down in [210.0, 210, 170, 250, 290, 130] where page.title == "Asking" {
+            mouse(at: CGPoint(x: popup.frame.width / 2, y: popup.contentLayoutRect.maxY - down), in: popup)
             await pause(1.5)
         }
         let isDone = await wait { page.title == "Passkey" }

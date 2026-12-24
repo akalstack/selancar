@@ -77,6 +77,12 @@ enum HandsOff {
         let usual = unsafeBitCast(method_getImplementation(method), to: Send.self)
         let sends: @convention(block) (NSApplication, NSEvent) -> Void = { app, event in
             if event.type == .keyDown || event.type == .keyUp, let window = event.window {
+                // As macOS does it: a shortcut is offered to the window and the menus before anybody gets the key.
+                if event.type == .keyDown, !event.modifierFlags.isDisjoint(with: [.command, .control]),
+                    window.performKeyEquivalent(with: event) || app.mainMenu?.performKeyEquivalent(with: event) == true
+                {
+                    return
+                }
                 _ = window.perform(#selector(NSWindow.sendEvent(_:)), with: event)
             } else {
                 usual(app, selector, event)
