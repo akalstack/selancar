@@ -43,17 +43,10 @@ final class DiagramBox: AnswerBox {
 
     required init?(coder: NSCoder) { fatalError("Not used") }
 
-    static func isDiagram(_ code: AnswerDocument.Code) -> Bool {
-        guard code.language == "mermaid" else { return false }
-        guard code.isClosed else { return true }
-        if case .success = DiagramShelf.shared.diagram(code.lines.joined(separator: "\n")) { return true }
-        return false
-    }
-
     override var paper: Color { didSet { canvas.paper = paper } }
     var source: String { code.lines.joined(separator: "\n") }
     override var words: String { source }
-    override func takes(_ code: AnswerDocument.Code) -> Bool { Self.isDiagram(code) }
+    override func takes(_ code: AnswerDocument.Code) -> Bool { Drawing.of(code) == .diagram }
 
     override func show(_ code: AnswerDocument.Code) {
         let isSame = code == self.code
@@ -192,9 +185,12 @@ final class DiagramCanvas: NSView {
 @Observable
 private final class DiagramNearness { var isNear = false }
 
-private struct DrawingLine: View {
+struct DrawingLine: View {
+    var words = "Drawing a diagram"
+    var symbol = "point.3.connected.trianglepath.dotted"
+
     var body: some View {
-        Label("Drawing a diagram", systemImage: "point.3.connected.trianglepath.dotted")
+        Label(words, systemImage: symbol)
             .font(.system(size: 13)).foregroundStyle(Theme.quiet)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }

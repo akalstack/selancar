@@ -219,7 +219,7 @@ private struct EntryView: View, Equatable {
         let _ = WorkCount.built("EntryView")
         switch entry.content {
         case .question where entry.asksToDrawAgain:
-            Text("The diagram could not be drawn, so AI tries once more").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+            Text("The drawing could not be shown, so AI tries once more").font(.system(size: 12)).foregroundStyle(Theme.quiet)
         case .question(let text):
             QuestionRow(shell: shell, chats: chats, chat: chat, entry: entry, text: text, isLast: isLastQuestion)
         case .work(let steps):

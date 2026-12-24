@@ -447,6 +447,42 @@ struct DiagramPainter {
     }
 }
 
+/// What becomes of a block of code in an answer.
+enum Drawing {
+    case code, diagram, chart
+
+    /// While it is written, what it will most likely be. What cannot be read stays code.
+    static func of(_ code: AnswerDocument.Code) -> Drawing {
+        switch code.language {
+        case "chart":
+            guard code.isClosed else { return .chart }
+            if case .success = DiagramShelf.shared.chart(code) { return .chart }
+        case "mermaid":
+            guard code.isClosed else { return .diagram }
+            let source = code.lines.joined(separator: "\n")
+            if NumberChart.isChart(source) {
+                if case .success = DiagramShelf.shared.chart(code) { return .chart }
+            } else if case .success = DiagramShelf.shared.diagram(source) {
+                return .diagram
+            }
+        default: break
+        }
+        return .code
+    }
+
+    /// Why it cannot be drawn.
+    static func problem(_ code: AnswerDocument.Code) -> Diagram.Problem? {
+        guard code.isClosed, ["mermaid", "chart"].contains(code.language), of(code) == .code else { return nil }
+        let source = code.lines.joined(separator: "\n")
+        if code.language == "chart" || NumberChart.isChart(source) {
+            if case .failure(let problem) = DiagramShelf.shared.chart(code) { return problem }
+        } else if case .failure(let problem) = DiagramShelf.shared.diagram(source) {
+            return problem
+        }
+        return nil
+    }
+}
+
 /// Diagrams that were read already. The same text is asked for whenever a chat comes into view.
 final class DiagramShelf {
     static let shared = DiagramShelf()
@@ -466,6 +502,18 @@ final class DiagramShelf {
             result = .failure(error)
         }
         known[text] = result
+        return result
+    }
+
+    private var charts: [String: Result<NumberChart, Diagram.Problem>] = [:]
+
+    func chart(_ code: AnswerDocument.Code) -> Result<NumberChart, Diagram.Problem> {
+        let text = code.lines.joined(separator: "\n")
+        if let result = charts[text] { return result }
+        if charts.count > 60 { charts = [:] }
+        let result: Result<NumberChart, Diagram.Problem>
+        do { result = .success(try NumberChart(reading: text, language: code.language)) } catch { result = .failure(error) }
+        charts[text] = result
         return result
     }
 

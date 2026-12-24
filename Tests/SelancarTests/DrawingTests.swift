@@ -77,6 +77,33 @@ extension AppTests {
             #expect(other.canvas.scale >= DiagramPicture.smallest && other.canvas.frame.width <= 602)
         }
 
+        private static let rain =
+            "```chart\ntype: line\ntitle: Rain\nunit: mm\nsource: https://rain.example/a\nMonth, Jakarta, Medan\nJan, 300, 200\nFeb, 280, 210\nMar, 100, 230\n```"
+
+        @Test(arguments: [300.0, 640]) func `a chart has its size at once, and its numbers as a table`(width: Double) throws {
+            let view = shown("Rain:\n\n\(Self.rain)\n\nDone", width: width), box = try #require(view.boxes[0] as? ChartBox)
+            #expect(box.accessibilityLabel() == "Line chart: Rain, from 100 mm to 300 mm")
+            #expect(box.frame.height > 250 && box.frame.height < 360 && box.frame.width == width)
+            let high = view.height(for: width)
+            box.toggleTable()
+            #expect(view.folds.isOpen("table .0") && box.height(for: width) != box.frame.height)
+            box.toggleTable()
+            #expect(view.height(for: width) == high)
+            #expect(box.words.hasPrefix("Month\tJakarta\tMedan\nJan\t300.0"), "a copy is a table for a sheet")
+        }
+
+        @Test func `a pie of Mermaid is a chart, and a chart without numbers stays text`() {
+            #expect(shown("```mermaid\npie\n\"A\" : 1\n```").boxes[0] is ChartBox)
+            #expect(shown("```chart\ntype: line\nA, B\nx, many\n```").boxes[0] is CodeBox)
+        }
+
+        @Test func `the largest chart does not slow the chat`() throws {
+            let rows = (0..<400).map { "\($0), \($0 % 17), \($0 % 5), \($0 % 11)" }.joined(separator: "\n")
+            let clock = ContinuousClock()
+            let time = clock.measure { _ = shown("```chart\ntype: line\nX, A, B, C\n\(rows)\n```") }
+            #expect(time < .seconds(3), "\(time)")
+        }
+
         @Test func `it is saved as a picture, a PDF and an SVG without anything active in it`() throws {
             let text = "flowchart TD\nA[\"<script>x</script> & more\"] --> B\nclick A \"https://bad.example\""
             let painter = DiagramPainter(picture: DiagramShelf.shared.picture(try Diagram(reading: text), room: 600))

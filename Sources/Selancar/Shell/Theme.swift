@@ -78,6 +78,19 @@ enum Theme {
         }
     }
 
+    /// The series of a chart, in this order. Neighbors can be told apart also by people who see fewer colors. Whoever
+    /// changes one has to check all of them again.
+    static func chart(_ series: Int) -> Color {
+        switch series {
+        case 0: dynamic(light: 0x2F6FD6, dark: 0x4F8FF0)
+        case 1: dynamic(light: 0xC2601A, dark: 0xD9762A)
+        case 2: dynamic(light: 0x0B8F80, dark: 0x1FA58F)
+        case 3: dynamic(light: 0x7553C4, dark: 0x9478E6)
+        case 4: dynamic(light: 0x9A7000, dark: 0xB08A20)
+        default: dynamic(light: 0xC04680, dark: 0xDB5C96)
+        }
+    }
+
     static func group(_ color: TabGroup.Color) -> Color {
         switch color {
         case .blue: dynamic(light: 0x2F6FD6, dark: 0x78B4FF, strong: (0x1F55AD, 0x78B4FF))

@@ -204,7 +204,12 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
 
     private func box(for code: AnswerDocument.Code) -> AnswerBox {
         if let box = boxes[code.id] { return box }
-        let box = DiagramBox.isDiagram(code) ? diagramBox() : codeBox(code.id)
+        let box: AnswerBox =
+            switch Drawing.of(code) {
+            case .diagram: diagramBox()
+            case .chart: chartBox(code.id)
+            case .code: codeBox(code.id)
+            }
         box.paper = paper
         box.show(code)
         box.resized = { [weak self, weak box] in
@@ -221,6 +226,14 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         let box = CodeBox(
             motion: motion ?? MotionSettings(), isOpen: folds.isOpen("code \(name)"), wraps: folds.isOpen("wrap \(name)"))
         box.keep = { [weak self] kind in self?.folds.toggle("\(kind) \(name)") }
+        return box
+    }
+
+    private func chartBox(_ id: Int) -> ChartBox {
+        let name = "table \(name).\(id)"
+        let box = ChartBox(motion: motion ?? MotionSettings(), showsTable: folds.isOpen(name))
+        box.keep = { [weak self] in self?.folds.toggle(name) }
+        box.follow = { [weak self] in self?.open($0) }
         return box
     }
 
