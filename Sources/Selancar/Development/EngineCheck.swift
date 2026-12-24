@@ -83,7 +83,7 @@ final class EngineCheck {
             ("passkeys", passkeys), ("data", siteData),
             ("failures", failures),
             ("warnings", warnings), ("proxy", proxy), ("hands", hands), ("offers", offers), ("media", media), ("codecs", codecs),
-            ("solve", solve),
+            ("solve", solve), ("several", several),
             ("input", input),
             ("resizing", resizing),
             ("windows", windows), ("profiles", profiles), ("passwords", passwords), ("forms", forms), ("apple", apple),
@@ -655,6 +655,11 @@ final class EngineCheck {
 
     func measure(_ name: String, since start: Double) {
         report.milliseconds[name] = (CACurrentMediaTime() - start) * 1000
+    }
+
+    func note(_ name: String, _ milliseconds: Double) {
+        report.milliseconds[name] = milliseconds
+        print("        ", name, String(format: "%.1f ms", milliseconds))
     }
 
     func wait(_ seconds: Double = 8, until isDone: () -> Bool) async -> Bool {

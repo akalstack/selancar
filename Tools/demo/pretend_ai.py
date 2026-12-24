@@ -103,6 +103,9 @@ SCENES = [
     # A page that wants to know whether a person is there.
     ("closed shop", [{"call": "open_page", "args": {"url": PAGES + "/hands/wall"}}, {"call": "read_page", "args": {}},
                      {"text": "I read it.", "slow": 0.02}]),
+    # One task on four pages, which never ends by itself.
+    ("all four pages", [{"calls": [{"call": "open_page", "args": {"url": PAGES + "/page/" + str(number)}} for number in range(2, 6)]},
+                        {"endless": True}]),
     ("remember", [
         {"call": "read_page", "args": {}},
         {"call": "remember", "args": {"text": "Surfs with a 7'2 board and prefers mornings"}},
