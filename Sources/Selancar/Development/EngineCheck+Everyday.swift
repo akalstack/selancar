@@ -8,6 +8,7 @@ extension EngineCheck {
         await finding()
         await zooming()
         await comingBack()
+        await keySounds()
         // WebKit's icons are fetched by us, and have tests of their own.
         if store.space.engine.hasMemorySaver { await icons() }
     }
@@ -50,6 +51,31 @@ extension EngineCheck {
     private func say(_ script: String, _ values: [String: any Sendable] = [:], in page: PageModel? = nil) async -> String {
         guard let actions = (page ?? self.page).engine as? any PageActions else { return "no scripts" }
         do { return try await actions.run(script, values) ?? "" } catch { return "\(error)" }
+    }
+
+    /// macOS makes its alert sound for a key that nobody took.
+    private func keySounds() async {
+        KeyAlarm.listen()
+        await show("page/1")
+        _ = await say(
+            "document.addEventListener('keydown', e => document.body.dataset.heard = (document.body.dataset.heard || '') + e.code + ' '); return ''"
+        )
+        page.engine.focus()
+        await pause(0.3)
+        KeyAlarm.count = 0
+        for (letter, code) in [(" ", 49), ("\r", 36), ("j", 38), ("\u{1B}", 53)] as [(String, UInt16)] {
+            key(letter, code)
+            await pause(0.15)
+        }
+        let heard = await until(3) { await self.say("return document.body.dataset.heard || ''").contains("Escape") }
+        await pause(0.3)
+        let keys = await say("return document.body.dataset.heard || ''")
+        check(
+            "keys a page leaves alone reach it and make no sound", heard && KeyAlarm.count == 0,
+            "\(KeyAlarm.count) sounds, \(keys)")
+        // Without this, silence could also mean that nothing is counted.
+        key("j", 38, [.command, .control, .option])
+        check("a shortcut that does not exist still sounds", await wait(3) { KeyAlarm.count > 0 })
     }
 
     private func finding() async {
@@ -141,5 +167,21 @@ extension EngineCheck {
             await pause(0.05)
         }
         return false
+    }
+}
+
+/// Counts the alert sound for keys, and makes none.
+private enum KeyAlarm {
+    static var count = 0
+    private static var isListening = false
+
+    static func listen() {
+        let selector = #selector(NSResponder.noResponder(for:))
+        guard !isListening, let method = class_getInstanceMethod(NSWindow.self, selector) else { return }
+        isListening = true
+        let counts: @convention(block) (NSObject, Selector) -> Void = { _, wanted in
+            if wanted == #selector(NSResponder.keyDown(with:)) { MainActor.assumeIsolated { count += 1 } }
+        }
+        class_replaceMethod(NSWindow.self, selector, imp_implementationWithBlock(counts), method_getTypeEncoding(method))
     }
 }
