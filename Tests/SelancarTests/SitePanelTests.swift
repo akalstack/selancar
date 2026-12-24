@@ -130,6 +130,18 @@ extension AppTests {
             try await until("the answer", sees: { shell.store.activePage?.title ?? "" }) {
                 shell.store.activePage?.title == "true false false"
             }
+            // The first script of a frame, which runs before anything else of it.
+            let frame = """
+                const frame = document.createElement('iframe');
+                frame.srcdoc = `<script>parent.document.title = 'frame ' + ('PublicKeyCredential' in window) + ' '
+                  + ('credentials' in navigator)</` + `script>`;
+                document.body.append(frame);
+                return '';
+                """
+            _ = try await page.run(frame, [:])
+            try await until("the answer of the frame", sees: { shell.store.activePage?.title ?? "" }) {
+                shell.store.activePage?.title == "frame false false"
+            }
             await window.rest()
         }
 
