@@ -22,10 +22,7 @@ extension ChromiumPage: PageActions {
     }
 
     func cookies(for url: URL) async -> [PageCookie] {
-        guard let host = url.host()?.lowercased(), let list = try? await answer({ bridge.cookies_list(engine.id, host, $0, $1) }),
-            let found = try? JSONDecoder().decode([Cookie].self, from: Data(list.utf8))
-        else { return [] }
-        return found.map { PageCookie(name: $0.name, isHTTPOnly: $0.httpOnly) }
+        await engine.cookies(for: url)
     }
 
     /// Chromium holds the page until it has an answer.
@@ -39,6 +36,8 @@ extension ChromiumPage: PageActions {
                 }
             } else if kind == SELANCAR_QUESTION_LINK {
                 if let url, opensElsewhere(url) { answer = SELANCAR_ANSWER_NO }
+            } else if kind == SELANCAR_QUESTION_ENGINE {
+                if let url, await delegate?.page(self, changesEngineFor: url) == true { answer = SELANCAR_ANSWER_NO }
             } else if let guardian {
                 switch (kind, url) {
                 case (SELANCAR_QUESTION_ALERT, _): answer = guardian.page(self, says: text) ? SELANCAR_ANSWER_YES : answer
@@ -80,6 +79,20 @@ extension ChromiumPage: PageActions {
             put(places.map { place in MenuAction.item(place.title) { place.open(link) } }, after: linkItem)
         }
         if let copy, let items = delegate?.menuForSelection(in: self), !items.isEmpty { put([.separator()] + items, after: copy) }
+    }
+}
+
+extension ChromiumEngine {
+    func cookies(for url: URL) async -> [PageCookie] {
+        guard let host = url.host()?.lowercased(), let list = try? await answer({ bridge.cookies_list(id, host, $0, $1) }),
+            let found = try? JSONDecoder().decode([Cookie].self, from: Data(list.utf8))
+        else { return [] }
+        return found.map { PageCookie(name: $0.name, isHTTPOnly: $0.httpOnly) }
+    }
+
+    public func hasCookies(for url: URL) async -> Bool {
+        await ready()
+        return await !cookies(for: url).isEmpty
     }
 }
 

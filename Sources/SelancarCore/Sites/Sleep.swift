@@ -43,12 +43,13 @@ public enum SleepPlan {
     /// - Parameters:
     ///   - loaded: Tabs that have a page in memory.
     ///   - rules: Sites that stay awake.
+    ///   - byChromium: These tabs lie beside tabs of Chromium, so they get the same time.
     /// - Returns: Unused for longest first. A split view sleeps as a whole. Whether a page is busy has to be asked before.
     public static func tabs(
         in list: TabList, loaded: Set<TabID>, saving: MemorySaving, rules: SiteRules = SiteRules(),
-        pressure: MemoryPressure = .normal, now: Date = .now
+        pressure: MemoryPressure = .normal, now: Date = .now, byChromium: Bool = false
     ) -> [[TabID]] {
-        guard var idle = saving.idle else { return [] }
+        guard var idle = byChromium ? saving.chromiumIdle : saving.idle else { return [] }
         if pressure == .short { idle = min(idle, 5 * 60) }
         if pressure == .critical { idle = min(idle, 30) }
         let units = list.units.filter { unit in

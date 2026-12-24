@@ -7,6 +7,18 @@ import SwiftUI
 @Observable
 final class PageModel {
     @ObservationIgnored let engine: any PageEngine
+    /// Where the tab was in the other engine, before and after this page. It cannot go back there itself.
+    fileprivate(set) var before: [Leaf] = []
+    fileprivate(set) var after: [Leaf] = []
+    /// The site protected playback was turned on for. Nil in our own engine.
+    @ObservationIgnored var player: String?
+    /// How closely it was looked whether it waits for protected playback.
+    enum PlaybackLook { case asked, pressed }
+    @ObservationIgnored var playbackLook: PlaybackLook?
+    /// It wants to play something that needs protected playback.
+    private(set) var wantsProtection = false
+    private(set) var needsProtection = false
+    private(set) var isPlaying = false
     private(set) var url: URL?
     private(set) var title = ""
     private(set) var isLoading = false
@@ -40,8 +52,12 @@ final class PageModel {
         if title != state.title { title = state.title }
         if isLoading != state.isLoading { isLoading = state.isLoading }
         if progress != state.progress { progress = state.progress }
-        if canGoBack != state.canGoBack { canGoBack = state.canGoBack }
-        if canGoForward != state.canGoForward { canGoForward = state.canGoForward }
+        let canGoBack = state.canGoBack || !before.isEmpty, canGoForward = state.canGoForward || !after.isEmpty
+        if self.canGoBack != canGoBack { self.canGoBack = canGoBack }
+        if self.canGoForward != canGoForward { self.canGoForward = canGoForward }
+        if wantsProtection != state.wantsProtection { wantsProtection = state.wantsProtection }
+        if needsProtection != state.needsProtection { needsProtection = state.needsProtection }
+        if isPlaying != state.isPlaying { isPlaying = state.isPlaying }
         if favicon !== state.favicon { favicon = state.favicon }
         let unread = Unread(title: state.title, icon: state.faviconURL)
         if self.unread != unread { self.unread = unread }
@@ -50,6 +66,22 @@ final class PageModel {
         let use = PageUse(state)
         if self.use != use { self.use = use }
         if isHanging != state.isHanging { isHanging = state.isHanging }
+    }
+
+    /// One place a tab was at, with the history before it.
+    struct Leaf {
+        let url: URL
+        let state: Data?
+        let isProtected: Bool
+        let player: String?
+    }
+
+    fileprivate var leaf: Leaf? {
+        // An address that never arrived is no place to go back to.
+        let arrived = (engine as? any PageActions).map(\.documentURL) ?? engine.state.url
+        return arrived.map {
+            Leaf(url: $0, state: engine.savedState(), isProtected: engine.playsProtected, player: player)
+        }
     }
 
     var displayTitle: String { title.isEmpty ? (url?.siteName ?? "Untitled") : title }
@@ -95,6 +127,10 @@ final class TabModel {
     let input: InputModel
     /// The page gave its memory back. How much that was, when the engine knows.
     fileprivate(set) var saved: Int?
+    /// Which engine opens this is being found out.
+    @ObservationIgnored fileprivate var goingTo: URL?
+    /// Protected playback opened this site for the first time, and nobody was told yet.
+    @ObservationIgnored var playbackNote: String?
     /// A picture of the page is waiting for it to come back.
     @ObservationIgnored var hasPicture = false
     /// Its place is in the list, but its page is not in memory.
@@ -165,6 +201,8 @@ final class BrowserStore {
     @ObservationIgnored var viewChanged: () -> Void = {}
     /// A page stopped answering, or answers again.
     @ObservationIgnored var didHang: () -> Void = {}
+    /// Something about protected playback can be said or offered now.
+    @ObservationIgnored var playbackChanged: () -> Void = {}
     @ObservationIgnored var didClose: (TabID) -> Void = { _ in }
     /// It went to another window, and is not closed.
     @ObservationIgnored var didGiveAway: (TabID) -> Void = { _ in }
@@ -269,20 +307,21 @@ final class BrowserStore {
         _ url: URL, activate: Bool = true, opener: TabID? = nil, task: String? = nil, from origin: ActionOrigin,
         prepare: (TabID, any PageEngine) -> Void = { _, _ in }
     ) -> TabID {
-        let page = engine.makePage()
+        let page = makePage(isProtected: space.playback?.isProtected(url) == true)
         let id = add(page, url: url, opener: opener, task: task, activate: activate, from: origin)
         prepare(id, page)
-        page.load(url)
-        didLoad(url, in: id)
+        go(url, in: id)
         return id
     }
 
     /// Zoom is per site, and has to be right before the first drawing.
     private func didLoad(_ url: URL?, in id: TabID) {
         guard let page = models[id]?.page else { return }
-        if !engine.keepsZoom { page.engine.zoom = space.sites.rules.zoom(of: url) }
+        if !keepsZoom(page) { page.engine.zoom = space.sites.rules.zoom(of: url) }
         page.refresh()
     }
+
+    private func keepsZoom(_ page: PageModel) -> Bool { engine.engine(of: page.engine).keepsZoom }
 
     /// Cmd+T. No page is made until there is something to show.
     @discardableResult
@@ -312,21 +351,115 @@ final class BrowserStore {
         guard let model = models[id] else { return }
         if fresh { removePage(of: id) }
         if model.page == nil {
-            let page = engine.makePage()
-            page.delegate = self
-            page.linkCatcher = linkCatcher
-            model.page = PageModel(engine: page)
+            put(makePage(isProtected: space.playback?.isProtected(url) == true), in: model)
             tellEngine()
         }
         guard let page = model.page else { return }
         prepare(page.engine)
-        if let state = states.removeValue(forKey: id), page.url == nil, url == tabs[id]?.url {
+        go(url, in: id)
+    }
+
+    // MARK: Two engines
+
+    private func makePage(isProtected: Bool) -> any PageEngine {
+        isProtected ? space.playback?.engines.makeProtectedPage() ?? engine.makePage() : engine.makePage()
+    }
+
+    private func put(_ page: any PageEngine, in model: TabModel) {
+        page.delegate = self
+        page.linkCatcher = linkCatcher
+        model.page = PageModel(engine: page)
+    }
+
+    /// Sends the tab to an address, in the engine this address opens in. Nothing is asked for before that is known.
+    private func go(_ url: URL, in id: TabID) {
+        guard let model = models[id], let page = model.page else { return }
+        guard let playback = space.playback else {
+            return arrive(at: url, in: model, isProtected: page.engine.playsProtected)
+        }
+        if let isProtected = playback.isProtected(url) { return arrive(at: url, in: model, isProtected: isProtected) }
+        guard model.goingTo != url else { return }
+        model.goingTo = url
+        Task {
+            let isProtected = await playback.decide(url)
+            // Meanwhile the tab closed, or the person went elsewhere.
+            guard models[id] === model, model.goingTo == url else { return }
+            arrive(at: url, in: model, isProtected: isProtected)
+        }
+    }
+
+    private func arrive(at url: URL, in model: TabModel, isProtected: Bool, keepsHistory: Bool = true) {
+        model.goingTo = nil
+        if let old = model.page, space.playback != nil, old.engine.playsProtected != isProtected {
+            changeEngine(of: model, isProtected: isProtected, keepsHistory: keepsHistory)
+        }
+        guard let page = model.page else { return }
+        page.after = []
+        if isProtected, space.playback != nil {
+            page.player = url.playbackHost
+            // What AI opens is nothing the person has seen.
+            if !needsPage(model.id), tabs[model.id]?.task == nil, space.playback?.isFirstVisit(url.playbackHost) == true {
+                model.playbackNote = url.playbackHost
+                playbackChanged()
+            }
+        }
+        if let state = states.removeValue(forKey: model.id), page.url == nil, url == tabs[model.id]?.url {
             page.engine.restore(state, url: url)
         } else {
             page.engine.load(url)
         }
         model.saved = nil
-        didLoad(url, in: id)
+        didLoad(url, in: model.id)
+    }
+
+    /// The tab, its place and its chat stay. Whoever watches over the page watches over the next one.
+    private func changeEngine(of model: TabModel, isProtected: Bool, keepsHistory: Bool) {
+        guard let old = model.page else { return }
+        let next = makePage(isProtected: isProtected)
+        (next as? any PageActions)?.guardian = (old.engine as? any PageActions)?.guardian
+        put(next, in: model)
+        if keepsHistory { model.page?.before = old.before + [old.leaf].compactMap(\.self) }
+        end(old)
+        tellEngine()
+        if isInView(model.id) { didChangeView() }
+    }
+
+    /// Goes on in the other engine, at the same address. Used after the person chose it.
+    func reopen(_ id: TabID, isProtected: Bool) async {
+        guard let model = models[id], let page = model.page, let url = page.url, page.engine.playsProtected != isProtected else {
+            return
+        }
+        // The old picture stays until the new page has something to show.
+        if isInView(id), let picture = await page.engine.snapshot() {
+            await space.archive.keep(picture: picture, of: id)
+            model.hasPicture = true
+        }
+        guard models[id] === model, model.page === page else { return }
+        arrive(at: url, in: model, isProtected: isProtected)
+    }
+
+    func goBack(_ page: PageModel) { step(page, isBack: true) }
+    func goForward(_ page: PageModel) { step(page, isBack: false) }
+
+    private func step(_ page: PageModel, isBack: Bool) {
+        if isBack ? page.engine.state.canGoBack : page.engine.state.canGoForward {
+            return isBack ? page.engine.goBack() : page.engine.goForward()
+        }
+        guard let model = models.values.first(where: { $0.page === page }),
+            let leaf = isBack ? page.before.last : page.after.first
+        else { return }
+        let here = [page.leaf].compactMap(\.self)
+        put(makePage(isProtected: leaf.isProtected), in: model)
+        guard let next = model.page else { return }
+        next.player = leaf.player
+        next.before = isBack ? page.before.dropLast() : page.before + here
+        next.after = isBack ? here + page.after : Array(page.after.dropFirst())
+        (next.engine as? any PageActions)?.guardian = (page.engine as? any PageActions)?.guardian
+        end(page)
+        tellEngine()
+        if let state = leaf.state { next.engine.restore(state, url: leaf.url) } else { next.engine.load(leaf.url) }
+        didLoad(leaf.url, in: model.id)
+        if isInView(model.id) { didChangeView() }
     }
 
     /// Some page that is open.
@@ -693,7 +826,7 @@ final class BrowserStore {
             guard let page = models[id]?.page else { continue }
             let activity = await page.engine.activity()
             guard !activity.isBusy else { continue }
-            if engine.hasMemorySaver {
+            if engine.engine(of: page.engine).hasMemorySaver {
                 guard mayRest(id), await page.engine.sleep() == nil else { continue }
                 count += 1
                 memory += Int(page.engine.state.memorySaved)
@@ -733,9 +866,14 @@ final class BrowserStore {
 
     func sleepUnused(_ saving: MemorySaving, _ pressure: MemoryPressure = .normal, now: Date = .now) async {
         // The engine then has its own rules and its own clock.
-        if engine.hasMemorySaver { return engine.setMemorySaver(MemorySaver(saving)) }
+        if engine.hasMemorySaver { engine.setMemorySaver(MemorySaver(saving)) }
+        let loaded = loaded.filter { id in
+            models[id]?.page.map { !engine.engine(of: $0.engine).hasMemorySaver } == true
+        }
+        guard !loaded.isEmpty else { return }
         let units = SleepPlan.tabs(
-            in: tabs, loaded: loaded, saving: saving, rules: space.sites.rules, pressure: pressure, now: now)
+            in: tabs, loaded: loaded, saving: saving, rules: space.sites.rules, pressure: pressure, now: now,
+            byChromium: engine.hasMemorySaver)
         for unit in units {
             // A split view sleeps as a whole, or not at all.
             var isBusy = false
@@ -796,11 +934,12 @@ final class BrowserStore {
             let hadFailed = page.failure != nil, wasHanging = page.isHanging
             page.refresh()
             if wasHanging != page.isHanging { didHang() }
+            if page.wantsProtection || page.url.map({ space.playback?.keepsSignIns($0) == true }) == true { playbackChanged() }
             if let icon = page.favicon, let site = page.url?.siteName { space.icons.keep(icon, for: site) }
             if tabs[id]?.url != page.url || tabs[id]?.title != page.title {
                 if let site = page.url?.siteName, site != tabs[id]?.url?.siteName, page.url?.host() != nil {
                     space.library.arrive(at: site)
-                    if !engine.keepsZoom { page.engine.zoom = space.sites.rules.zoom(of: page.url) }
+                    if !keepsZoom(page) { page.engine.zoom = space.sites.rules.zoom(of: page.url) }
                 }
                 remember(page, isNew: tabs[id]?.url != page.url)
                 tabs.update(id, url: page.url, title: page.title)
@@ -854,8 +993,23 @@ extension BrowserStore: PageEngineDelegate {
 
     func page(_ page: any PageEngine, takesElsewhere url: URL) -> Bool {
         guard let id = id(of: page), !needsPage(id) else { return false }
-        return takesElsewhere(id, url)
+        if takesElsewhere(id, url) { return true }
+        // A link to another site leaves protected playback, in the same tab.
+        guard space.playback != nil, let player = models[id]?.page?.player,
+            PlaybackPlan.leaves(url, from: page.state.url, player: player)
+        else { return false }
+        go(url, in: id)
+        return true
     }
+
+    func page(_ page: any PageEngine, changesEngineFor url: URL) async -> Bool {
+        guard let playback = space.playback, !page.playsProtected, id(of: page) != nil,
+            await playback.decide(url), let id = id(of: page), let model = models[id]
+        else { return false }
+        arrive(at: url, in: model, isProtected: true)
+        return true
+    }
+
     func placesForLink(in page: any PageEngine) -> [(title: String, open: (URL) -> Void)] { placesForLink() }
 
     func menuForSelection(in page: any PageEngine) -> [NSMenuItem] {

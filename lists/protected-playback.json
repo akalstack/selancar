@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "number": 1,
+  "sites": [
+    { "host": "open.spotify.com", "systems": ["mac"], "played": "2026-12-23" },
+    { "host": "tv.apple.com", "systems": ["mac"], "played": "2026-12-23" }
+  ]
+}

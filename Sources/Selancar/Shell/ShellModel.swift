@@ -67,6 +67,7 @@ final class ShellModel {
     let labels = HoverLabels()
     /// Sites that wait for a yes or a no, the first one first.
     var questions: [SiteQuestion] = []
+    var playbackOffer: PlaybackOffer?
     /// The other windows and profiles. Nil in tests.
     @ObservationIgnored weak var windows: WindowCenter?
     @ObservationIgnored private var pressure: (any DispatchSourceMemoryPressure)?
@@ -177,14 +178,20 @@ final class ShellModel {
         store.viewChanged = { [unowned self] in
             tabCameIntoView()
             pageMayHang()
+            playbackMayTell()
         }
+        store.playbackChanged = { [unowned self] in playbackMayTell() }
         store.didHang = { [unowned self] in pageMayHang() }
         store.didClose = { [unowned self] in
             chats?.core?.didClose($0)
             chats?.detach($0)
             endQuestions(of: $0)
+            endOffer(for: $0)
         }
-        store.didGiveAway = { [unowned self] in endQuestions(of: $0) }
+        store.didGiveAway = { [unowned self] in
+            endQuestions(of: $0)
+            endOffer(for: $0)
+        }
         store.selectionMenu = { [unowned self] in selectionMenu() }
         store.keepsBehind = { [unowned self] tab in center?.hands.chat(using: tab) != nil }
         store.didOpen = { [unowned self] in center?.hands.pageOpened($0, from: $1) }
@@ -840,12 +847,12 @@ final class ShellModel {
     }
 
     private func goBack(from origin: ActionOrigin) {
-        if view == .page, let page = store.activePage, page.canGoBack { return page.engine.goBack() }
+        if view == .page, let page = store.activePage, page.canGoBack { return store.goBack(page) }
         if !isInSplit, let place = tab?.place.back { step(to: place, from: origin) }
     }
 
     private func goForward(from origin: ActionOrigin) {
-        if view == .page, let page = store.activePage, page.canGoForward { return page.engine.goForward() }
+        if view == .page, let page = store.activePage, page.canGoForward { return store.goForward(page) }
         if !isInSplit, let place = tab?.place.forward { step(to: place, from: origin) }
     }
 

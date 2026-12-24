@@ -49,6 +49,8 @@ cp -R Resources/Fonts "$app/Contents/Resources/"
 cp -R Resources/Providers "$app/Contents/Resources/"
 # What the Gallery begins with.
 cp gallery/gallery.json "$app/Contents/Resources/"
+# Players that need the protected playback of the system. A newer one comes from the repository.
+cp lists/protected-playback.json "$app/Contents/Resources/"
 # Updates. The parts for sandboxed apps and for building against it are not needed in the app.
 sparkle="$app/Contents/Frameworks/Sparkle.framework"
 cp -R "$built/Sparkle.framework" "$sparkle"

@@ -96,6 +96,8 @@ final class ChromiumPage: PageEngine {
         state.usesMicrophone = new.uses_microphone
         state.sharesScreen = new.shares_screen
         state.isHanging = new.is_hanging
+        state.wantsProtection = new.wants_protection
+        state.needsProtection = new.needs_protection
         shownZoom = new.zoom
         ground = new.has_ground ? NSColor(argb: new.ground) : nil
         delegate?.pageDidChange(self)

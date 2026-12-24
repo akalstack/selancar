@@ -200,7 +200,13 @@ extension ShellModel {
     }
 
     /// How far from the left edge the text of the address begins, once it is open.
-    func addressTextStart(in width: CGFloat) -> CGFloat { 38 + (showsNotSecure ? NotSecure.width(in: width) + 8 : 0) }
+    func addressTextStart(in width: CGFloat) -> CGFloat {
+        38 + (showsNotSecure ? NotSecure.width(in: width) + 8 : 0) + playbackMark(in: width)
+    }
+
+    /// Leaves like "Not secure" when another address is typed. A page with one of them never has the other.
+    var showsPlaybackMark: Bool { isPlaybackProtected && !(bar.isOpen && bar.mode == .address && bar.isReplaced) }
+    private func playbackMark(in width: CGFloat) -> CGFloat { showsPlaybackMark ? PlaybackMark.width(in: width) + 8 : 0 }
 
     /// How far icon and name stand from the left edge while nobody uses the bar, so that they are in its middle.
     func addressStart(in width: CGFloat) -> CGFloat {
@@ -208,8 +214,12 @@ extension ShellModel {
         return max(0, (width - content).rounded(.down) / 2)
     }
 
-    /// In the coordinates of the bar.
-    func siteButton(in width: CGFloat) -> CGRect { ShellLayout.siteButton.offsetBy(dx: addressStart(in: width), dy: 0) }
+    /// In the coordinates of the bar. The mark for protected playback is a part of it.
+    func siteButton(in width: CGFloat) -> CGRect {
+        var button = ShellLayout.siteButton.offsetBy(dx: addressStart(in: width), dy: 0)
+        button.size.width += playbackMark(in: width)
+        return button
+    }
 }
 
 /// The icon of the site and its name.
@@ -229,6 +239,7 @@ struct AddressSite: View {
                     icon: page?.favicon, fallback: page == nil ? "magnifyingglass" : "globe",
                     isLoading: page?.isLoading == true, progress: page?.progress ?? 0, hasFailed: page?.failure != nil)
                 if shell.showsNotSecure { NotSecure(bar: area.size.width) }
+                if shell.showsPlaybackMark { PlaybackMark(bar: area.size.width) }
                 Text(isEmpty ? Self.placeholder : shell.addressTitle)
                     .font(.system(size: 13, weight: .medium)).foregroundStyle(isEmpty ? Theme.quiet : Theme.ink).lineLimit(1)
                     .opacity(isOpen && !isEmpty ? 0 : 1)

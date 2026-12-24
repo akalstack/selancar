@@ -56,6 +56,9 @@ typedef enum SelancarQuestion {
   // Also of pages that are not guarded, and only of these: the person clicked a link to `url`. No when the interface
   // opened it somewhere else.
   SELANCAR_QUESTION_LINK = 5,
+  // Also of pages that are not guarded: the tab goes to `url` now, also by a redirect. No when the interface opens it in
+  // another engine.
+  SELANCAR_QUESTION_ENGINE = 6,
 } SelancarQuestion;
 
 typedef enum SelancarAnswer {
@@ -168,6 +171,10 @@ typedef struct SelancarPageState {
   bool uses_microphone;
   bool shares_screen;  // or a window or tab
   bool is_hanging;     // It does not answer. See page_wait and page_end
+  // The page wanted to play something protected, which this engine cannot. It may only have looked.
+  bool wants_protection;
+  // It wanted that right after the person pressed something.
+  bool needs_protection;
 } SelancarPageState;
 
 // 32 bits per pixel, blue first, alpha last and premultiplied.

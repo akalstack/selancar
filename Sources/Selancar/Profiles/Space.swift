@@ -19,6 +19,8 @@ final class Space {
     let passwords: Passwords
     let extensions: Extensions
     @ObservationIgnored let archive: PageArchive
+    /// Nil when there is only one engine.
+    let playback: Playback?
 
     /// - Parameters:
     ///   - folder: Nil keeps nothing on the disk.
@@ -26,7 +28,8 @@ final class Space {
     ///   - passwords: The same.
     init(
         profile: Profile, isPrivate: Bool, engine: any BrowserEngine, folder: URL?, bookmarks: BookmarkShelf? = nil,
-        passwords: Passwords? = nil, extensions: Extensions? = nil, downloads: DownloadCenter? = nil
+        passwords: Passwords? = nil, extensions: Extensions? = nil, downloads: DownloadCenter? = nil,
+        playback: PlaybackChoices? = nil
     ) {
         self.profile = profile
         self.isPrivate = isPrivate
@@ -37,6 +40,9 @@ final class Space {
         icons = IconShelf(folder: folder?.appending(path: "Icons", directoryHint: .isDirectory))
         self.passwords = passwords ?? Passwords(engine: engine.passwords, file: folder?.appending(path: "passwords.json"))
         self.extensions = extensions ?? Extensions(engine: engine.extensions, file: folder?.appending(path: "extensions.json"))
+        self.playback = (engine as? EnginePair).map {
+            Playback(engines: $0, file: folder?.appending(path: "playback.json"), choices: playback)
+        }
         archive = PageArchive(folder: folder?.appending(path: "Pages", directoryHint: .isDirectory))
         sites.tellPermissions(engine, isPrivate: isPrivate)
         // Not for private windows: their engine can share these lists with the one of the profile.
@@ -55,24 +61,26 @@ final class Space {
         choose()
     }
 
-    /// - Parameter engine: Nil for WebKit.
+    /// - Parameter engine: Nil for the one of the system alone.
     static func make(_ profile: Profile, engine: (any BrowserEngine)? = nil) -> Space {
-        Space(
+        // Tests must not leave data of sites behind.
+        let storage: WebKitEngine.Storage =
+            AppFolders.usesScratch && LaunchOptions.dataFolder == nil ? .memory : .profile(profile.id.value)
+        // The same data in both cases, so nobody who used the engine of the system before has to sign in there again.
+        return Space(
             profile: profile, isPrivate: false,
-            // Tests must not leave data of sites behind.
-            engine: engine
-                ?? WebKitEngine(
-                    AppFolders.usesScratch && LaunchOptions.dataFolder == nil ? .memory : .profile(profile.id.value)),
+            engine: engine.map { EnginePair(main: $0) { WebKitEngine(storage) } } ?? WebKitEngine(storage),
             folder: AppFolders.profile(profile.id))
     }
 
     /// Nothing of it is written anywhere. Bookmarks are the ones of the profile, because saving one is on purpose.
     static func makePrivate(from space: Space) -> Space {
-        let engine = space.engine.privateSibling() ?? WebKitEngine(.memory)
+        let engine: any BrowserEngine =
+            space.engine.privateSibling().map { EnginePair(main: $0) { WebKitEngine(.memory) } } ?? WebKitEngine(.memory)
         space.passwords.add(engine.passwords)
         return Space(
             profile: space.profile, isPrivate: true, engine: engine, folder: nil, bookmarks: space.library.shelf,
-            passwords: space.passwords, extensions: space.extensions)
+            passwords: space.passwords, extensions: space.extensions, playback: space.playback?.choices)
     }
 
     /// For tests: in memory, with any engine.
@@ -87,6 +95,7 @@ final class Space {
         await downloads.file.flush()
         await passwords.file.flush()
         await extensions.file.flush()
+        await playback?.file.flush()
     }
 
     // MARK: Clearing
@@ -192,12 +201,15 @@ final class SiteSettings {
     }
 
     /// What the person said to a page. An engine that remembers it hears it with the answer.
-    func remember(_ isAllowed: Bool, _ kinds: [SitePermission], for site: String) {
-        if known == nil { change { $0.set(isAllowed, kinds, for: site) } }
+    /// - Parameter byEngine: The page is of the engine that remembers it.
+    func remember(_ isAllowed: Bool, _ kinds: [SitePermission], for site: String, byEngine: Bool = true) {
+        if known == nil || !byEngine { setPermission(isAllowed, kinds, for: site) }
     }
 
     /// Nil when it has to be asked. An engine that remembers asks only then.
-    func answer(_ site: String, _ kinds: [SitePermission]) -> Bool? { known == nil ? rules.answer(site, kinds) : nil }
+    func answer(_ site: String, _ kinds: [SitePermission], byEngine: Bool = true) -> Bool? {
+        known == nil || !byEngine ? SiteRules.answer(permissions[site], kinds) : nil
+    }
 
     @discardableResult
     func change<Result>(_ body: (inout SiteRules) -> Result) -> Result {

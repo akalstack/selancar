@@ -76,6 +76,8 @@ public final class WebKitEngine: BrowserEngine {
             delete Navigator.prototype.credentials;
             """, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .page)
 
+    public var abilities: Set<EngineAbility> { Self.mayUsePasskeys ? [.askAI, .passkeys] : [.askAI] }
+
     public func makePage() -> any PageEngine { WebKitPage(configuration: configuration) }
 
     public func clearData(since time: Date?) async {
@@ -117,6 +119,7 @@ final class WebKitPage: NSObject, PageEngine {
     private var status = 200
 
     var view: NSView { webView }
+    var playsProtected: Bool { true }
     /// The person chose another place for a link in its menu.
     fileprivate var nextLinkOpens: ((URL) -> Void)?
 

@@ -81,6 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         center.prepare = { [unowned self] in prepare($0) }
         News.listen(center)
+        PlaybackLists.shared.keepUpToDate()
         let behind =
             Background.returns() || LaunchOptions.has("--background")
             || LoginItem.isLogin(NSAppleEventManager.shared().currentAppleEvent)
