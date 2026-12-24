@@ -459,6 +459,8 @@ enum Rehearsal {
         case "shot", "shotSettings":
             let window = name == "shot" ? window : front(of: window) ?? window
             await shoot(window.windowNumber, value)
+        // With everything that lies over the window, such as a menu, a panel or a sheet.
+        case "shotScene": Camera.save(Camera.scene(in: window.frame.insetBy(dx: -24, dy: -24)), to: value)
         // One picture for each browser window: "/tmp/two" becomes /tmp/two-1.png and so on.
         case "shotWindows":
             for (index, open) in (shell.windows?.windows ?? []).enumerated() {

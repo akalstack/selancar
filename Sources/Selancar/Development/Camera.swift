@@ -52,7 +52,8 @@ enum Camera {
         film = timer
     }
 
-    private static func scene(in frame: CGRect) -> CGImage? {
+    /// Every window of this app in this part of the screen, one over the other.
+    static func scene(in frame: CGRect) -> CGImage? {
         guard
             let paper = CGContext(
                 data: nil, width: Int(frame.width), height: Int(frame.height), bitsPerComponent: 8, bytesPerRow: 0,
