@@ -197,15 +197,24 @@ Decided on 2026-12-23. A call, a film, a form or a PDF has to work on the first 
   - A service is only named as working after it has really played. Selancar never copies Widevine out of Chrome and never works around protection.
 
 **Protected playback in a tab** (the owner, 2026-12-23: one window, only the tab is different, and the site is remembered)
-- **The offer:** when a page asks for protection that our engine does not have, a small card under the address bar says "This video is protected" with **Play here** and **Not now**. It says beforehand that the site may ask to sign in again and that extensions stay off in this tab. Nothing on the page moves.
+- **Known sites open like this from the first visit** (the owner, 2026-12-24), so nobody signs in twice. No question and no second load. The first time, a small note says "Opened with Protected playback so it can play here", with **Open normally**, which is remembered. Setup says nothing about it.
+  - Only where nothing is lost: when the profile already has sign-ins for that site in the normal engine, the offer below comes instead.
+- **The offer** on every other site: when a page asks for protection that our engine does not have, a small card under the address bar says "This video is protected" with **Play here** and **Not now**. It says beforehand that the site may ask to sign in again and that extensions stay off in this tab. Nothing on the page moves.
 - **The switch:** the same tab goes on in the same place and window. The old picture stays until the new page has drawn, so nothing flashes.
 - **Remembered:** Play here keeps the choice for this site in this profile. Next time the site opens like that right away, without a question and without loading twice. Settings lists these sites and can remove them. A private window forgets them when it closes.
+- **The list of known sites** is one file in Selancar's repository on GitHub, so it can change without a new version of the app. Its first entries are the players of Spotify and Apple TV, both played by the owner in WebKit.
+  - An entry is one exact address of a player, such as `open.spotify.com`, the systems it was really played on, and the day. Never a whole company's sites, and nothing that was not seen playing. Netflix is not on it.
+  - A copy is part of the app. A newer one is fetched at most once a day from one fixed https address, the whole file for everybody, so nobody learns which sites a person opens. Settings can turn that off.
+  - The list can only choose the engine. It holds no scripts, permissions or sign-ins. A file that is broken, too big or older than the one in use is ignored.
+  - A change never touches an open tab. A site that leaves the list stays as it is for people who already use it like that.
+- **A person's own sites:** **Open with Protected playback** in the site's panel of a normal tab, at any time and without waiting for a video, which is remembered like Play here, and **Add Site…** in Settings. Settings shows one list, with what the person added and what came with Selancar, and each can be turned off.
+  - The person's choice always wins over Selancar's list, also after an update. It stays on the Mac, for each profile.
 - **The mark:** a quiet **Protected playback** in the address bar and a small sign on the tab, with the same words for VoiceOver. In a narrow window only the sign is left. No logo of Apple or Microsoft.
 - **What works here:** a click on the mark lists what works in this tab and what does not, with **Always for this site** and **Open normally**. The list comes from the engine itself and is never fixed text, because WebKit and WebView2 can do different things. On the Mac today, extensions, passkeys and Selancar's saved passwords are missing. Ask AI works, except for real clicks.
 - What does not work is shown faded with the reason, instead of vanishing.
 - **Links:** the site and its sign-in stay in this tab. A link to another site opens in the normal engine.
 - **Data:** the two engines share no cookies, and Selancar copies none. Clearing the data of a site or profile clears both.
-- AI can neither switch a tab nor answer the offer.
+- AI can neither switch a tab, answer the offer nor change either list.
 - Once Widevine is installed, a remembered site is offered to go back to the normal engine.
 
 **PDF**
@@ -1508,7 +1517,7 @@ Comes in two halves. What needs a new build of Chromium goes into the same build
 - **With Stage 4S:** H.264 and AAC, HEVC through the Mac, the choice of devices, sharing the screen, the PDF viewer, developer tools, spelling, security keys and passkeys, and protected playback with the system's engine
 - **After Stage 4V:** Selancar's own look for all of them, reader view, a proxy for each profile, dangerous sites and connections, addresses and cards in forms, devices, crashed pages, and what uses the most memory
 
-**Pass when:** on local test pages a call changes its camera, microphone and speaker while it runs and survives unplugging them; a site gets no picture, sound or screen before the yes; H.264, AAC and HEVC play with the Mac's decoder; protected test video plays in a tab with the system's engine, between normal tabs in the same window, without a flash; the site opens there again after a restart without loading twice, Open normally goes back, and clearing its data clears both engines; a PDF of 500 pages scrolls smoothly and AI's answer goes to the right page; the reader view keeps all text and pictures of 20 saved articles of different kinds, stays away from shops, lists and mail, runs nothing of the page, and going back leaves the page as it was; Google's test pages for dangerous sites are stopped; a crashed page leaves the rest alone; AI cannot answer any of these questions in any mode; and a list says for each everyday service whether it was really tried.
+**Pass when:** on local test pages a call changes its camera, microphone and speaker while it runs and survives unplugging them; a site gets no picture, sound or screen before the yes; H.264, AAC and HEVC play with the Mac's decoder; protected test video plays in a tab with the system's engine, between normal tabs in the same window, without a flash; the site opens there again after a restart without loading twice, Open normally goes back, and clearing its data clears both engines; a site on Selancar's list opens there on the first visit with one load, a person's own choice wins over the list also after an update, and a broken, older or missing list changes nothing; a PDF of 500 pages scrolls smoothly and AI's answer goes to the right page; the reader view keeps all text and pictures of 20 saved articles of different kinds, stays away from shops, lists and mail, runs nothing of the page, and going back leaves the page as it was; Google's test pages for dangerous sites are stopped; a crashed page leaves the rest alone; AI cannot answer any of these questions in any mode; and a list says for each everyday service whether it was really tried.
 
 ### Stage 4R: Real clicks, and sites that check for bots
 Needs the Chromium version from Stage 4L and **Your turn** from Stage 4D.
