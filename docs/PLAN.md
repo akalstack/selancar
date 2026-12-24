@@ -1212,6 +1212,12 @@ There are two ways to connect an AI. The chat looks and works the same with both
 | Setup | Found automatically | Local ones found automatically, others by address, key and model |
 
 - **AI apps:** Selancar uses the app's own login and never reads or stores it. The app's own file and shell tools are turned off. An app where that cannot be done reliably is not offered.
+- **Plan, API key or off, for each AI** (the owner, 2026-12-24). Settings > AI has one calm row for each: its name, one line such as "Your Claude plan" or "API key", and a switch.
+  - A click opens the row in place, with **Use my sign-in on this Mac** and **Use an API key**. Only what that AI supports is offered. The key is pasted once, tested right there, and kept in the Keychain. Afterwards only its last four characters are shown.
+  - With a key, the AI's own app still does the work, when it is installed and takes one. The key is given to that app for that chat only, and never written into its settings. The person's own sign-in there stays as it is.
+  - **Who pays is always clear:** the row and the list of models say "Plan" or "API key" when both exist. Selancar never goes from one to the other by itself. When a plan is used up, the chat offers the key as a choice and says that it costs money.
+  - **Off:** the AI leaves the list of models, and Selancar neither starts it nor looks for it. Its key and old chats stay. A chat or routine that used it says "Claude is off", with **Turn On** and **Choose Another**. It never moves to another AI by itself.
+  - What works already is on, so nobody has to open this page. Setup shows the same rows, short, with what was found on this Mac.
 - **OpenCode:** used in the same way, with the models and logins the person set up there.
 - **Cursor, Antigravity and Muse,** asked for by the owner on 2026-12-24. Each comes on its own, once Selancar's check has seen that its AI gets our browser actions and nothing else. What their makers say, read on 2026-12-24 and not tried yet:
   - **Cursor** is now called Grok Build by its maker. People find it under both names, "Cursor (Grok Build)". Its own tools can be left out when it starts.
@@ -1457,15 +1463,16 @@ Starts after Stage 4N, which makes switching calm.
 **Pass when:** pictures with 1, 4, 10, 30 and 100 tabs, with and without the panel, in light, dark and Increase Contrast, at 760 by 480 points and on a large screen were looked at; the toolbar does not move by a point when the layout changes; closing several tabs in a row keeps the close button under the pointer; every drag that works in the sidebar works here; and opening, closing and resizing with 100 tabs drops no frames.
 
 ### Stage 4W: Settings, models and memory
-Five parts, right after the model names.
+Six parts, right after the model names.
 
 - Settings in a tab, with the list of pages, search and the page Appearance
 - The soft glow for a profile, with the selected tab in its color
 - One model for everything, or one each for chats, routines and quick jobs
+- Plan, API key or off for each AI
 - Cursor, Antigravity and Muse in the list of AIs, each only after the check of its tools
 - Memory that tidies itself, with undo
 
-**Pass when:** every setting is found by search and by keyboard; text on the glow keeps its contrast in all eight colors, light and dark, and nothing moves at rest; tests show which model each kind of work uses, also with old settings and a missing model, and that nothing goes from this Mac to an online model by itself; made-up answers that add a fact, change a number or drop a "not" never reach the memory; and each new AI app either gets our tools and nothing else in the check, or cannot be chosen.
+**Pass when:** every setting is found by search and by keyboard; text on the glow keeps its contrast in all eight colors, light and dark, and nothing moves at rest; tests show which model each kind of work uses, also with old settings and a missing model, and that nothing goes from this Mac to an online model by itself; made-up answers that add a fact, change a number or drop a "not" never reach the memory; a key reaches only its own AI and appears in no log, file, chat or list of running programs; an AI that is off is never started, also not by a routine; nothing goes from a plan to a key by itself; and each new AI app either gets our tools and nothing else in the check, or cannot be chosen.
 
 ### Stage 4P: Themes and your own new tab
 Starts after Stage 4H, which makes the light theme softer.
