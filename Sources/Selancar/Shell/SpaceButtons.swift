@@ -4,6 +4,8 @@ import SwiftUI
 /// Whose window this is, in the toolbar: a private one, or one of so many profiles that their letters need a list.
 struct SpaceBadge: View {
     let shell: ShellModel
+    /// Room for the sign and the word, in buttons.
+    static let privatePlaces = 3
     @State private var isHovering = false
     @Environment(MotionSettings.self) private var motion
 
@@ -39,10 +41,8 @@ struct SpaceBadge: View {
                 }
             }
             .animation(motion.fade, value: waits)
-            .frame(width: ShellLayout.button, height: ShellLayout.button)
-            .background(
-                Rounded(Theme.buttonRadius).fill(isHovering ? Theme.hover : .clear)
-            )
+            .frame(width: width, height: ShellLayout.button)
+            .background { if isHovering { Rounded(Theme.buttonRadius).fill(Theme.hover) } }
             .padding(ShellLayout.buttonReach)
             .contentShape(Rectangle())
         }
@@ -60,9 +60,20 @@ struct SpaceBadge: View {
         return windows.profiles.all.contains { $0.id != shell.space.profile.id && windows.needsAnswer($0.id) }
     }
 
+    private var width: CGFloat {
+        let places = CGFloat(shell.space.isPrivate ? Self.privatePlaces : 1)
+        return ShellLayout.button * places + Corner.gap * (places - 1)
+    }
+
+    /// A private window says so in a word, so nobody has to know the sign.
     @ViewBuilder private var mark: some View {
         if shell.space.isPrivate {
-            Sign("eyeglasses").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accent)
+            HStack(spacing: 6) {
+                Sign("eyeglasses").font(.system(size: 13, weight: .medium))
+                Text("Private").words(12.5, .medium).lineLimit(1)
+            }
+            .foregroundStyle(Theme.accent).padding(.horizontal, 9).frame(height: 24)
+            .background(Capsule().fill(Theme.accent.opacity(0.16)))
         } else {
             ProfileMark(profile: shell.space.profile)
         }

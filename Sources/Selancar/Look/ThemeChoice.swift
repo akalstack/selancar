@@ -9,13 +9,17 @@ struct SmallWindow: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        HStack(spacing: 5) {
+        GeometryReader { window in content(isNarrow: window.size.width < 110) }
+    }
+
+    private func content(isNarrow: Bool) -> some View {
+        HStack(spacing: isNarrow ? 4 : 5) {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(0..<3) { row in
                     if row == 1 {
                         Rounded(2.5).fill(Theme.highlight).frame(height: 9)
                             .overlay(alignment: .leading) {
-                                Capsule().fill(Theme.accent).frame(width: 16, height: 4).padding(.leading, 3)
+                                Capsule().fill(Theme.accent).frame(width: isNarrow ? 9 : 16, height: 4).padding(.leading, 3)
                             }
                     } else {
                         Capsule().fill(Theme.quiet.opacity(0.35)).frame(height: 5)
@@ -23,7 +27,7 @@ struct SmallWindow: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(5).frame(width: 40)
+            .padding(isNarrow ? 4 : 5).frame(width: isNarrow ? 24 : 40)
             .background {
                 Rounded(5).fill(Theme.panelLayer).overlay { SmallPicture(image: pictures.sidebar[scheme == .dark]) }.clipShape(
                     Rounded(5))
@@ -36,11 +40,11 @@ struct SmallWindow: View {
                             .overlay(alignment: .trailing) { Circle().fill(Theme.accent).frame(width: 7, height: 7).padding(3) }
                             .background { Ellipse().fill(Theme.glow).frame(height: 24).blur(radius: 8).offset(y: 6) }
                     }
-                    .padding(.horizontal, 9)
+                    .padding(.horizontal, isNarrow ? 5 : 9)
                 }
                 .clipShape(Rounded(5))
         }
-        .padding(6).background { FrameGround() }
+        .padding(isNarrow ? 4 : 6).background { FrameGround() }
     }
 }
 
@@ -96,17 +100,17 @@ struct PictureChoice<Picture: View>: View {
     @ViewBuilder let picture: Picture
 
     var body: some View {
-        let shape = Rounded(10)
+        let shape = Rounded(Theme.buttonRadius)
         Button(action: choose) {
             VStack(alignment: .leading, spacing: 5) {
                 picture.frame(maxWidth: .infinity).frame(height: height).clipShape(shape)
                     .overlay(shape.strokeBorder(Theme.hairline)).padding(3)
                     .overlay {
                         if isChosen {
-                            Rounded(13).strokeBorder(Theme.accent, lineWidth: 2)
+                            Rounded(Theme.buttonRadius + 3).strokeBorder(Theme.accent, lineWidth: 2)
                         }
                     }
-                Text(name).words(13, isChosen ? .semibold : .regular).lineLimit(1)
+                Text(name).words(12, isChosen ? .medium : .regular).lineLimit(1).minimumScaleFactor(0.9)
                     .foregroundStyle(isChosen ? Theme.ink : Theme.quiet).padding(.leading, 4)
             }
             .contentShape(Rectangle())
@@ -138,9 +142,7 @@ struct ThemeGrid: View {
     var height: CGFloat = 78
 
     var body: some View {
-        LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: width, maximum: width * 1.5), spacing: 12)], alignment: .leading, spacing: 12
-        ) {
+        Columns(width: width) {
             ForEach(ReadyTheme.allCases) { theme in
                 PictureChoice(name: theme.name, isChosen: look.look.colors == .ready(theme), height: height) {
                     look.change { $0.colors = .ready(theme) }
@@ -150,6 +152,19 @@ struct ThemeGrid: View {
             }
         }
         .accessibilityElement(children: .contain).accessibilityLabel("Theme")
+    }
+
+    /// As many beside each other as there is room for.
+    struct Columns<Pictures: View>: View {
+        let width: CGFloat
+        @ViewBuilder let pictures: Pictures
+
+        var body: some View {
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: width, maximum: width * 1.5), spacing: 12)], alignment: .leading,
+                spacing: 12
+            ) { pictures }
+        }
     }
 }
 

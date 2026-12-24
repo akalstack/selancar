@@ -51,24 +51,23 @@ extension ShellModel {
     }
 }
 
-/// The editor at the right edge of a new tab.
+/// The editor beside a new tab: a sheet of its own, and in a narrow window a panel over it.
 final class CustomizePanel: SurfaceView {
     private let shell: ShellModel
     private let content: HostView<AnyView>
-    private let shade = PanelShadow(fill: Theme.surface, radius: 16)
-    static let width: CGFloat = 320, edge: CGFloat = 10
+    private let shade = PanelShadow(fill: Theme.surface, radius: Theme.sheetRadius)
 
     init(shell: ShellModel) {
         self.shell = shell
         content = HostView.of(CustomizeView(shell: shell), shell.motion, shell.space.look)
-        super.init(fill: Theme.surface, border: Theme.floatingEdge, radius: 16, clips: true)
+        super.init(fill: Theme.surface, border: Theme.sheetEdge, radius: Theme.sheetRadius, clips: true)
         addSubview(content)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
         setAccessibilityLabel("Customize")
         shell.customizer.moved = { [weak self] in
             guard let self, let stage = superview as? StageView else { return }
-            arrange(stage.layout, with: shell.motion.layerSpring(.slide))
+            stage.arrange(shell.motion.layerSpring(.slide))
             if shell.customizer.isOpen { window?.makeFirstResponder(content) }
         }
         isHidden = true
@@ -84,17 +83,11 @@ final class CustomizePanel: SurfaceView {
 
     override func cancelOperation(_ sender: Any?) { shell.endCustomizing() }
 
-    static func frame(in layout: ShellLayout) -> CGRect {
-        let card = layout.card
-        let width = min(width, card.width - edge * 2)
-        return CGRect(x: card.maxX - width - edge, y: card.minY + edge, width: width, height: max(0, card.height - edge * 2))
-    }
-
     /// It belongs to a new tab. Going anywhere else closes it.
     func arrange(_ layout: ShellLayout, with spring: LayerSpring?) {
         if layout.view != .start { shell.customizer.isOpen = false }
-        let isOpen = shell.customizer.isOpen, place = Self.frame(in: layout)
-        let away = place.offsetBy(dx: Self.width + Self.edge, dy: 0)
+        let isOpen = shell.customizer.isOpen, place = layout.editor
+        let away = place.offsetBy(dx: place.width + ShellLayout.margin * 2, dy: 0)
         if isOpen, isHidden {
             for view in [self, shade] as [NSView] {
                 view.move(to: away, with: nil)
@@ -103,6 +96,7 @@ final class CustomizePanel: SurfaceView {
             }
         }
         guard !isHidden else { return }
+        shade.isLow = layout.isEditorBeside
         content.frame = CGRect(origin: .zero, size: place.size)
         for view in [self, shade] as [NSView] {
             view.move(to: isOpen ? place : away, with: spring)
@@ -120,6 +114,9 @@ final class CustomizePanel: SurfaceView {
 private struct CustomizeView: View {
     let shell: ShellModel
     private var look: ProfileLook { shell.space.look }
+    static let edge: CGFloat = 18
+    /// Three beside each other.
+    static let picture = CGSize(width: 86, height: 60)
 
     var body: some View {
         VStack(spacing: 0) {
@@ -129,30 +126,30 @@ private struct CustomizeView: View {
                 Spacer()
                 IconButton(symbol: "xmark", label: "Close", iconSize: 12) { shell.endCustomizing() }
             }
-            .padding(.leading, 18).padding(.trailing, 8).frame(height: 50)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 26) {
-                    CustomizePart("Make your own") { ThemeMakerView(shell: shell) }
-                    CustomizePart("Theme") {
-                        ThemeGrid(look: look, width: 126, height: 70)
+            .padding(.leading, Self.edge).padding(.trailing, 6).frame(height: 40).padding(.bottom, 4)
+            FadingScroll {
+                VStack(alignment: .leading, spacing: 28) {
+                    AppearancePicker(look: shell.look)
+                    CustomizePart("Colors") {
+                        ThemeGrid(look: look, width: Self.picture.width, height: Self.picture.height)
                         ColorRow(look: look)
                     }
-                    CustomizePart("App icon") { AppIconChoice(look: look) }
-                    CustomizePart("Whole themes") { WholeThemeRow(shell: shell) }
-                    CustomizePart("Light or dark") { AppearancePicker(look: shell.look) }
+                    CustomizePart("Whole themes") { WholeThemeGrid(shell: shell) }
+                    CustomizePart("Make your own") { ThemeMakerView(shell: shell) }
+                    CustomizePart("New tab") {
+                        BackgroundChoice(look: look)
+                        PartSwitches(look: look)
+                        if look.look.newTab.showsSites { SiteChoice(shell: shell, look: look) }
+                    }
                     CustomizePart("Letters, icons and corners") { StyleChoice(look: look) }
-                    CustomizePart("New tab") { BackgroundChoice(look: look) }
                     CustomizePart("Pictures") { PicturesChoice(look: look, customizer: shell.customizer) }
                     CustomizePart("Figure") { FigureChoice(look: look, customizer: shell.customizer) }
-                    CustomizePart("Show") { PartSwitches(look: look) }
-                    if look.look.newTab.showsSites { CustomizePart("Sites") { SiteChoice(shell: shell, look: look) } }
+                    CustomizePart("App icon") { AppIconChoice(look: look) }
                     Button("Back to the Original") { look.goBackToOriginal() }.disabled(look.isOriginal)
-                        .buttonStyle(WordButtonStyle())
                 }
-                .padding(.horizontal, 18).padding(.top, 4).padding(.bottom, 22)
+                .padding(.horizontal, Self.edge).padding(.top, 4).padding(.bottom, 20)
             }
-            Rectangle().fill(Theme.hairline).frame(height: 1)
-            HStack {
+            HStack(spacing: 6) {
                 Button("Undo") { look.undo() }.disabled(!look.canUndo)
                 if let before = shell.customizer.before {
                     Button("Discard") { look.goBack(to: before) }.disabled(before == look.look)
@@ -167,8 +164,9 @@ private struct CustomizeView: View {
                 }
                 .disabled(look.isKept).help("Saves it under Themes in this profile")
             }
-            .buttonStyle(WordButtonStyle()).padding(.horizontal, 14).frame(height: 52)
+            .padding(.horizontal, Self.edge - 4).padding(.vertical, 12)
         }
+        .buttonStyle(.quiet).tint(Theme.accent)
         .onExitCommand { shell.endCustomizing() }
     }
 }
@@ -181,44 +179,41 @@ private struct CustomizePart<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title).words(12, .semibold).foregroundStyle(Theme.quiet).accessibilityAddTraits(.isHeader)
+            Text(title).words(13, .semibold).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-/// All whole themes, in one line that scrolls.
-private struct WholeThemeRow: View {
+/// All whole themes, in the same grid as the colors.
+private struct WholeThemeGrid: View {
     let shell: ShellModel
     @State private var busy: String?
 
     var body: some View {
         let look = shell.space.look
-        ScrollView(.horizontal) {
-            HStack(spacing: 10) {
-                PictureChoice(name: "Standard", isChosen: look.isOriginal, height: 66) {
-                    look.goBackToOriginal()
-                } picture: {
-                    SlantedWindow().environment(\.palette, .selancar).environment(\.style, .standard)
-                }
-                .frame(width: 118)
-                ForEach(look.themes) { theme in
-                    PictureChoice(name: busy == theme.id ? "Drawing…" : theme.name, isChosen: look.isWearing(theme), height: 66) {
-                        busy = theme.id
-                        Task {
-                            await shell.wear(theme)
-                            busy = nil
-                        }
-                    } picture: {
-                        ThemePreview(look: look, theme: theme)
+        ThemeGrid.Columns(width: CustomizeView.picture.width) {
+            PictureChoice(name: "Standard", isChosen: look.isOriginal, height: CustomizeView.picture.height) {
+                look.goBackToOriginal()
+            } picture: {
+                SlantedWindow().environment(\.palette, .selancar).environment(\.style, .standard)
+            }
+            ForEach(look.themes) { theme in
+                PictureChoice(
+                    name: busy == theme.id ? "Drawing…" : theme.name, isChosen: look.isWearing(theme),
+                    height: CustomizeView.picture.height
+                ) {
+                    busy = theme.id
+                    Task {
+                        await shell.wear(theme)
+                        busy = nil
                     }
-                    .frame(width: 118)
+                } picture: {
+                    ThemePreview(look: look, theme: theme)
                 }
             }
-            .padding(.bottom, 8)
         }
-        .scrollIndicators(.hidden)
         .accessibilityElement(children: .contain).accessibilityLabel("Whole themes")
     }
 }
@@ -234,7 +229,7 @@ struct AppearancePicker: View {
     }
 }
 
-/// A few words of which one is chosen.
+/// A few words of which one is chosen, as wide as the panel. It looks like a `ChoiceBar`.
 struct ChoiceRow<Value: Hashable>: View {
     let name: String
     let all: [Value]
@@ -242,6 +237,7 @@ struct ChoiceRow<Value: Hashable>: View {
     let title: (Value) -> String
     let choose: (Value) -> Void
     @Environment(MotionSettings.self) private var motion
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         HStack(spacing: 2) {
@@ -250,18 +246,18 @@ struct ChoiceRow<Value: Hashable>: View {
                 Button {
                     withAnimation(motion.fade) { choose(value) }
                 } label: {
-                    Text(title(value)).words(12, .medium).lineLimit(1)
-                        .foregroundStyle(isChosen ? Theme.onAccent : Theme.quiet)
-                        .padding(.horizontal, 10).frame(height: 24)
-                        .background(Rounded(6).fill(isChosen ? Theme.accent : .clear))
+                    Text(title(value)).words(12.5, isChosen ? .medium : .regular).lineLimit(1).fixedSize().padding(.horizontal, 4)
+                        .foregroundStyle(isChosen ? Theme.ink : Theme.quiet)
+                        .frame(maxWidth: .infinity).frame(height: 26)
+                        .background { if isChosen { Rounded(6).fill(Theme.highlight) } }
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(PressStyle(scale: 0.96))
+                .buttonStyle(PressStyle(scale: 0.98, radius: 6))
                 .accessibilityAddTraits(isChosen ? .isSelected : [])
             }
         }
         .padding(2)
-        .background(Rounded(8).fill(Theme.field))
+        .background(Rounded(Theme.buttonRadius).fill(scheme == .dark ? Theme.chrome : Theme.hover))
         .accessibilityElement(children: .contain).accessibilityLabel(name)
     }
 }
@@ -275,7 +271,7 @@ private struct BackgroundChoice: View {
     private var tab: NewTabLook { look.look.newTab }
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), alignment: .leading, spacing: 10) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), alignment: .leading, spacing: 8) {
             choice("Glow", .glow) {
                 Ellipse().fill(Theme.glow).frame(width: 60, height: 22).blur(radius: 8)
             }
@@ -297,7 +293,7 @@ private struct BackgroundChoice: View {
 
     private func choice(_ name: String, _ background: NewTabLook.Background, @ViewBuilder picture: () -> some View) -> some View {
         let picture = picture()
-        return PictureChoice(name: name, isChosen: tab.background == background, height: 52) {
+        return PictureChoice(name: name, isChosen: tab.background == background, height: 54) {
             look.change { $0.newTab.background = background }
         } picture: {
             ZStack {
@@ -390,10 +386,9 @@ private struct SiteChoice: View {
                     PromptField("Address", text: $address, prompt: "Add an address").textFieldStyle(.plain).labelsHidden()
                         .words(13).foregroundStyle(Theme.ink).autocorrectionDisabled()
                         .accessibilityLabel("Add an address").onSubmit(add)
-                    Button("Add", action: add).buttonStyle(WordButtonStyle()).disabled(address.isEmpty)
+                    Button("Add", action: add).disabled(address.isEmpty)
                 }
-                .padding(.leading, 10).padding(.trailing, 4).frame(height: 34)
-                .background(Rounded(9).fill(Theme.field))
+                .padding(.leading, 10).padding(.trailing, 3).frame(height: 34).background { QuietField() }
                 if isRefused { hint("This is no address of a website, or it is there already.") }
             }
         }
@@ -437,7 +432,7 @@ private struct ChosenSite: View {
             }
         }
         .padding(.leading, 6).frame(height: 32)
-        .background(Rounded(8).fill(Theme.surface))
+
         .contentShape(Rectangle())
         .draggable(site.id.uuidString)
         .dropDestination(for: String.self) { ids, _ in

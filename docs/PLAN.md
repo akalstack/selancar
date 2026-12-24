@@ -119,12 +119,12 @@ Asked for by the owner on 2026-12-24. After opening `example.atlassian.net/brows
 - Clickable sketch: version C in `design/home/preview.html`. The other two were not chosen.
 
 **Make it your own**, decided on 2026-12-23
-- A quiet **Customize** button in the corner opens the editor for themes as a panel on the right, see "Themes that change the whole browser". Every change shows at once on the real new tab behind it, with **Undo** and **Back to the Original**.
+- A quiet **Customize** button in the corner opens the editor for themes as a sheet of its own on the right, see "Themes that change the whole browser". The new tab makes room for it, so every change shows at once on the real one. Only a narrow window has it over the page. It has **Undo**, **Discard** and **Back to the Original**.
 - **Background:** the quiet glow (default), plain, one of a small set of calm backgrounds made for Selancar, or the person's own picture.
 - **An own picture** is copied into the profile and stays on this Mac. It can be moved and made larger to fit. Selancar darkens or lightens it just enough, so text always keeps its contrast, and offers a theme in its colors.
 - **Parts:** the logo and the row of sites can each be shown or hidden. The input always stays.
 - **Sites:** the pinned Apps, sites chosen by hand, or the ones visited most. Add, rename, sort by dragging and remove.
-- Each profile has its own. A private window always has its own plain look.
+- Each profile has its own. A private window always has its own plain look, and says **Private** in a word at the left of its toolbar.
 - Still no news and no ads, and nothing is loaded from the internet for it. Ready within 100 ms with every background.
 
 ### Selecting several tabs

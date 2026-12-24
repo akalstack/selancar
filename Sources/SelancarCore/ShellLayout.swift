@@ -88,6 +88,8 @@ public struct ShellLayout: Equatable, Sendable {
     public var hasSidePanel: Bool
     /// Several pages, or an extension's page beside the tab: smaller cards in the sheet instead of one page that fills it.
     public var hasCards = false
+    /// The editor of the looks is open. It belongs to a new tab.
+    public var isCustomizing = false
     /// The letters of the profiles stand at the bottom of the sidebar.
     public var hasProfileRow: Bool
     public static let profileRowHeight: CGFloat = 40
@@ -141,7 +143,26 @@ public struct ShellLayout: Equatable, Sendable {
     private var isPanelBeside: Bool { hasPanel && !isPanelFloating }
     /// What is left for the page.
     private var besidePanel: CGFloat { assistantPanel.minX - Self.margin - left }
-    private var right: CGFloat { window.width - (isSidebarOpen && side == .right ? sidebarWidth : Self.margin) }
+    private var right: CGFloat { isEditorBeside ? end - Self.editorWidth - Self.margin : end }
+    /// Before anything makes room for the editor.
+    private var end: CGFloat { window.width - (isSidebarOpen && side == .right ? sidebarWidth : Self.margin) }
+
+    // MARK: Editor
+
+    private static let editorWidth: CGFloat = 320
+    /// The new tab shows every change, so it makes room. In a narrow window the editor lies over it.
+    public var isEditorBeside: Bool {
+        isCustomizing && view == .start && end - left - Self.editorWidth - Self.margin >= Self.smallestPage
+    }
+
+    /// Where the editor of the looks is while it is open.
+    public var editor: CGRect {
+        let gap = isEditorBeside ? 0 : Self.margin
+        let top = isEditorBeside ? Self.margin : card.minY + gap
+        return CGRect(
+            x: end - Self.editorWidth - gap, y: top, width: Self.editorWidth,
+            height: max(0, window.height - Self.margin - gap - top))
+    }
 
     // MARK: Tabs
 

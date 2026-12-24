@@ -12,7 +12,7 @@ struct StyleChoice: View {
     var body: some View {
         let style = look.look.style
         VStack(alignment: .leading, spacing: 14) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                 ForEach(ThemeFont.ofSystem + Self.open, id: \.self) { font in
                     LetterTile(font: font, name: font.name, isChosen: style.font == font) { choose(font) }
                 }
@@ -66,7 +66,8 @@ private struct LetterLabel: View {
         }
         .foregroundStyle(Theme.ink).padding(.horizontal, 4)
         .frame(maxWidth: .infinity).frame(height: 54)
-        .background(Rounded(9).fill(Theme.field).strokeBorder(isChosen ? Theme.accent : .clear, lineWidth: 2))
+        .background { QuietField() }
+        .overlay { if isChosen { Rounded(Theme.buttonRadius).strokeBorder(Theme.accent, lineWidth: 2) } }
         .contentShape(Rectangle())
     }
 }

@@ -11,19 +11,16 @@ struct ThemeMakerView: View {
 
     var body: some View {
         if shell.ai.isOn(.chat), let center = shell.center {
-            PromptField("Describe a theme", text: $words, prompt: "A rainy night in a harbor…", axis: .vertical)
-                .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink).lineLimit(1...5)
-                .focused($isWriting).onSubmit { make(with: center) }
-                .padding(.horizontal, 12).padding(.vertical, 9)
-                .background(Rounded(10).fill(Theme.field))
-                .accessibilityLabel("Describe a theme")
-            HStack {
+            HStack(alignment: .bottom, spacing: 6) {
+                PromptField("Describe a theme", text: $words, prompt: "A rainy night in a harbor…", axis: .vertical)
+                    .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink).lineLimit(1...5)
+                    .focused($isWriting).onSubmit { make(with: center) }
+                    .padding(.vertical, 9).accessibilityLabel("Describe a theme")
                 Button(maker.isThinking ? "Thinking…" : "Make") { make(with: center) }
-                    .disabled(maker.isThinking || words.allSatisfy(\.isWhitespace))
-                Spacer()
-                if maker.isWorking { Button("Stop") { maker.stop() } }
+                    .disabled(maker.isThinking || words.allSatisfy(\.isWhitespace)).padding(.vertical, 3)
             }
-            .buttonStyle(WordButtonStyle())
+            .padding(.leading, 10).padding(.trailing, 3).background { QuietField() }
+            if maker.isWorking { Button("Stop") { maker.stop() } }
             if let problem = maker.problem { line(problem, Theme.warning) }
             if maker.isAsking { question(center) }
             ForEach(maker.parts) { part in row(part) }
@@ -54,12 +51,12 @@ struct ThemeMakerView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(Rounded(10).fill(Theme.field))
+                    .background { QuietField() }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressStyle(scale: 0.99))
             }
-            Button("No pictures") { maker.choose(nil) }.buttonStyle(WordButtonStyle())
+            Button("No pictures") { maker.choose(nil) }
         }
     }
 
@@ -85,22 +82,21 @@ struct ThemeMakerView: View {
     }
 
     private func button(_ title: String, _ part: ThemeMaker.Part) -> some View {
-        Button(title) { maker.another(part.spot) }.buttonStyle(WordButtonStyle())
+        Button(title) { maker.another(part.spot) }
             .accessibilityLabel("\(title): \(part.spot.name)")
     }
 
     /// Needs no AI.
     private var another: some View {
         let look = shell.space.look
-        return VStack(alignment: .leading, spacing: 4) {
-            line("Another one of", Theme.quiet)
-            HStack(spacing: 4) {
+        return VStack(alignment: .leading, spacing: 6) {
+            line("Or try another", Theme.quiet)
+            HStack(spacing: 6) {
                 Button("Color") { look.anotherColor() }.accessibilityLabel("Another color")
                 Button("Letters") { look.anotherFont() }.accessibilityLabel("Other letters")
                 Button("Icons") { look.anotherIcons() }.accessibilityLabel("Other icons")
                 Button("Corners") { look.anotherCorners() }.accessibilityLabel("Other corners")
             }
-            .buttonStyle(WordButtonStyle())
         }
     }
 

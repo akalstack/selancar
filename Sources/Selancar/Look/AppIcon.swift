@@ -128,7 +128,9 @@ struct AppIconChoice: View {
     var body: some View {
         let icon = AppIcon.shared
         VStack(alignment: .leading, spacing: 6) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: width), spacing: 8)], alignment: .leading, spacing: 10) {
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: width), spacing: 8, alignment: .top)], alignment: .leading, spacing: 10
+            ) {
                 ForEach(IconChoice.allCases) { choice in
                     let isChosen = icon.choice == choice
                     Button {

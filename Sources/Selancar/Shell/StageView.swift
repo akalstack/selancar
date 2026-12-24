@@ -854,12 +854,15 @@ private struct Themed: ViewModifier {
 
 /// Only for a panel that lies over the page. The panel itself cuts off what is outside of it, also a shadow.
 final class PanelShadow: SurfaceView {
+    /// As quiet as the shadow of the sheets, for a panel that stands beside them.
+    var isLow = false { didSet { if isLow != oldValue { needsDisplay = true } } }
+
     override func updateLayer() {
         super.updateLayer()
         layer?.shadowColor = Theme.shadow.cg(in: self)
-        layer?.shadowOpacity = 0.22
-        layer?.shadowRadius = 22
-        layer?.shadowOffset = CGSize(width: -4, height: 6)
+        layer?.shadowOpacity = !isLow ? 0.22 : effectiveAppearance.side.isDark ? 0 : 0.10
+        layer?.shadowRadius = isLow ? 5 : 22
+        layer?.shadowOffset = isLow ? CGSize(width: 0, height: 1) : CGSize(width: -4, height: 6)
     }
 }
 

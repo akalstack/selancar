@@ -62,7 +62,7 @@ struct PicturesChoice: View {
                 Spacer()
                 Button("Remove") { look.change { $0.setPicture(nil, at: place) } }
             }
-            .buttonStyle(WordButtonStyle()).disabled(customizer.isReading)
+            .disabled(customizer.isReading)
         }
         if let problem = customizer.problem {
             Text(problem).words(12).foregroundStyle(Theme.warning).fixedSize(horizontal: false, vertical: true)
@@ -103,7 +103,7 @@ struct FigureChoice: View {
         if let figure = look.look.figure {
             if let image = look.figureImage {
                 Image(decorative: image, scale: 1).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 90)
-                    .background(Rounded(9).fill(Theme.field))
+                    .background { QuietField() }
             }
             SliderLine(name: "Size", value: figure.size, range: ThemeFigure.sizes) { value in
                 look.change("figure") { $0.figure?.setSize(value) }
@@ -118,7 +118,7 @@ struct FigureChoice: View {
             customizer.useFigure($0, in: look)
         }
         if look.look.figure != nil {
-            Button("Remove") { look.change { $0.figure = nil } }.buttonStyle(WordButtonStyle())
+            Button("Remove") { look.change { $0.figure = nil } }
         }
     }
 
@@ -148,11 +148,11 @@ private struct PictureButton: View {
                 Spacer(minLength: 4)
                 Text("or drop one").words(12).foregroundStyle(Theme.quiet)
             }
-            .padding(.horizontal, 12).frame(height: 38)
-            .background(Rounded(9).fill(isAimedAt ? Theme.selected : Theme.field))
+            .padding(.horizontal, 10).frame(height: 34)
+            .background { if isAimedAt { Rounded(Theme.buttonRadius).fill(Theme.selected) } else { QuietField() } }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).disabled(isBusy)
+        .buttonStyle(PressStyle(scale: 0.99)).disabled(isBusy)
         .dropDestination(for: URL.self) { files, _ in
             guard let file = files.first, file.isFileURL else { return false }
             use(file)

@@ -37,11 +37,15 @@ struct StartView: View {
 
                 VStack(spacing: 28) {
                     if shell.space.isPrivate {
-                        Text(
-                            "Private window. History, cookies and searches are forgotten when it closes. Downloads and bookmarks stay."
-                        )
-                        .words(13).foregroundStyle(Theme.quiet).multilineTextAlignment(.center)
-                        .frame(width: min(input.width, 440))
+                        VStack(spacing: 6) {
+                            Text("Private window").words(15, .semibold).foregroundStyle(Theme.ink)
+                            Text(
+                                "History, cookies and searches are forgotten when it closes.\nDownloads and bookmarks stay."
+                            )
+                            .words(13).foregroundStyle(Theme.quiet).lineSpacing(3).multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(width: min(input.width, 460)).padding(.top, 8)
                     }
                     if shell.hasStartSites, card.size.height > 480 { StartSites(shell: shell, isOnPicture: isOnPicture) }
                 }

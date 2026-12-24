@@ -132,7 +132,8 @@ enum Rehearsal {
             }
         case "fullscreen": window.toggleFullScreen(nil)
         case "scroll":
-            MotionBench.scroll(Int32(value) ?? 0, at: CGPoint(x: numbers.count > 2 ? numbers[1] : 700, y: 400), in: window)
+            MotionBench.scroll(
+                Int32(numbers.first ?? 0), at: CGPoint(x: numbers.count > 2 ? numbers[1] : 700, y: 400), in: window)
         case "size" where numbers.count == 2:
             window.setContentSize(CGSize(width: numbers[0], height: numbers[1]))
             window.center()

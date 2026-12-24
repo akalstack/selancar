@@ -62,4 +62,27 @@ import Testing
         #expect(!window.intersects(closed.sidePanel) && !window.intersects(layout(true, .start).sidePanel))
         #expect(open.addressBar == closed.addressBar, "opening it moves nothing in the toolbar")
     }
+
+    @Test(arguments: [760.0, 1100, 1360, 2600], [(true, SidebarSide.left), (true, .right), (false, .left)])
+    func `the editor of the looks stands beside a new tab, and only in a narrow window over it`(
+        width: Double, sidebar: (Bool, SidebarSide)
+    ) {
+        func layout(_ isOpen: Bool, _ view: TabPlace.View = .start) -> ShellLayout {
+            var layout = ShellLayout(
+                window: CGSize(width: width, height: 700), isSidebarOpen: sidebar.0, side: sidebar.1, isAssistantOpen: false,
+                view: view)
+            layout.isCustomizing = isOpen
+            return layout
+        }
+        let open = layout(true), closed = layout(false)
+        #expect(CGRect(x: 0, y: 0, width: width, height: 700).contains(open.editor))
+        #expect(!sidebar.0 || !open.editor.intersects(open.sidebar))
+        if open.isEditorBeside {
+            #expect(!open.editor.intersects(open.sheet) && open.sheet.contains(open.input()) && open.input().width >= 320)
+            #expect(open.sheet.contains(open.assistantButton))
+        } else {
+            #expect(width < 1000 && open.card == closed.card && open.card.contains(open.editor))
+        }
+        #expect(layout(true, .page).page == layout(false, .page).page, "it makes room on a new tab only")
+    }
 }

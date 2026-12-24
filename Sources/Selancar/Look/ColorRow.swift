@@ -30,13 +30,16 @@ struct ColorRow: View {
             }
             if let blend {
                 if blend.colors.count > 1 {
-                    Picker("Direction", selection: Binding(get: { blend.direction }, set: { turn(to: $0) })) {
-                        ForEach(directions(blend), id: \.self) { Text(Self.name($0)).tag($0) }
+                    HStack {
+                        Text("Direction").words(13).foregroundStyle(Theme.ink).accessibilityHidden(true)
+                        Spacer(minLength: 8)
+                        ChoiceMenu("Direction", selection: Binding(get: { blend.direction }, set: { turn(to: $0) })) {
+                            ForEach(directions(blend), id: \.self) { Text(Self.name($0)).tag($0) }
+                        }
                     }
-                    .words(12)
                 }
                 HStack(spacing: 10) {
-                    Text("Color").words(12).foregroundStyle(Theme.quiet).accessibilityHidden(true)
+                    Text("Color").words(13).foregroundStyle(Theme.ink).accessibilityHidden(true)
                     Slider(
                         value: Binding(get: { look.look.amount }, set: { value in look.change("amount") { $0.amount = value } })
                     ) {

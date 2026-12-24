@@ -326,6 +326,7 @@ final class ShellModel {
             signWidth: sign.width, hasAssistant: ai.isOn(.chat), view: view, hasPage: tab?.page != nil,
             isFullScreen: isFullScreen,
             extensionCount: extensions.places, hasSidePanel: extensions.panel != nil, hasProfileRow: hasProfileRow)
+        layout.isCustomizing = customizer.isOpen && view == .start
         layout.hasCards = layout.isSidePanelOpen || splitInView(in: layout.page.size) != nil
         return layout
     }
@@ -338,8 +339,8 @@ final class ShellModel {
         letters + [space.downloads.isUsed, windows?.updates.readyVersion != nil].count { $0 }
     }
 
-    /// How many places the profiles take there, or the sign of a private window.
-    var letters: Int { space.isPrivate ? 1 : toolbarProfiles.count }
+    /// How many places the profiles take there, or the sign of a private window, which has a word too.
+    var letters: Int { space.isPrivate ? SpaceBadge.privatePlaces : toolbarProfiles.count }
 
     /// A download or an update shows its button at any time, also when nothing else moves.
     func makeRoomForButtons() { stage?.arrange(motion.layerSpring(.makeRoom)) }
