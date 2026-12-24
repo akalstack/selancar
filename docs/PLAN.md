@@ -1275,6 +1275,19 @@ Selancar gives the AI a small set of browser actions through a private local con
 - **Limits of this protection:** a hostile page may still mislead the AI, and Selancar may not recognise every important button. When it is unsure, it asks.
 - **Model quality:** Claude Code and Codex should handle browsing best. Small local models may only be reliable for reading and simple navigation, so we test and label them.
 
+### Actions that sites offer to AI
+Approved by the owner on 2026-12-24. Some sites offer ready actions, such as "search flights", through a proposed web standard called [WebMCP](https://developer.chrome.com/docs/ai/webmcp). It is part of the Chromium that Selancar builds (160), still marked as experimental there, and not a finished standard. Sites with a tab in the system's engine do not have it.
+
+- **First choice where it exists:** AI uses a site's own action when it fits, and clicks and types as usual when there is none, or when it fails. Nobody has to set anything up.
+- **The same gate as for a click:** using an action counts as pressing a button with its name. Buying, sending, posting, deleting and giving access ask as always, in every mode, with what would be sent on the card. An action that Selancar does not understand asks too.
+- **What a site says about its action can only make Selancar more careful.** "Only reads" or "harmless" never skips a question.
+- **Untrusted, like page text:** names, descriptions and answers of these actions. They are short, cut when too long, and marked for AI as coming from the site. They cannot change a permission, reach another site or call Selancar's own tools.
+- **What goes in:** only what the task needs. Passwords, cards and codes never do. After AI read something private, giving it to an action of another site asks first.
+- **Only from the page itself,** not from ads or other sites inside it, and only in tabs that AI may use.
+- **Buying** still ends on the shop's own page with the buy card, which reads the total from the page. If that is not possible, AI goes the usual way.
+- **What the person sees:** the step says "Used Search flights on example.com", and what was given and came back opens below it. The page shows the result as after a click.
+- **No disguise:** a site can tell that AI used its action. That is meant so. It does not protect from CAPTCHAs, and the rules below stay the same.
+
 ### Sites that check for bots
 Approved by the owner on 2026-12-23. AI uses the person's own browser, and Selancar neither hides that nor fights a site's checks. No promise is made that sites never notice.
 
@@ -1546,6 +1559,14 @@ Needs the Chromium version from Stage 4L and **Your turn** from Stage 4D.
 - CAPTCHAs handed to the person and back, and sites that turn AI away
 
 **Pass when:** on test pages that ignore a script's clicks, AI clicks, types, chooses and scrolls, also in a hidden tab and in frames from other sites, no important step slips past the gate, the usual CAPTCHAs are recognised on their makers' test pages, AI cannot press or type in one in any mode, solving it lets the task go on without another click, **Solve** shows the CAPTCHA over the person's own page and leaves that page as it was, also with three waiting, a narrow window, the keyboard only and VoiceOver, and two tasks on one site stay within its pace.
+
+### Stage 4Z: Actions that sites offer
+Right after real clicks, because both use the same gate and the same bridge to Chromium.
+
+- AI finds and uses the actions of a page, with the usual clicks as the other way
+- The gate, the cards, the steps in the chat and Replay know them, also in routines and for other AI apps
+
+**Pass when:** on local test pages AI uses an action with a form and one with a script, and goes on by clicking when there is none, when it fails, takes too long or disappears; every hostile action is stopped, such as one that says it only reads but buys, one whose description gives orders to AI, one with a very long answer, one that asks for a password, and one from a frame of another site; a buy, a send and a delete ask in all modes; and a page without actions costs no measurable time.
 
 ### Stage 4I: Peek, small windows, translation, video and draft preview
 - The five features as in section 2, each with its motion from section 4
