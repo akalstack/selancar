@@ -1271,6 +1271,7 @@ There are two ways to connect an AI. The chat looks and works the same with both
 | Setup | Found automatically | Local ones found automatically, others by address, key and model |
 
 - **AI apps:** Selancar uses the app's own login and never reads or stores it. The app's own file and shell tools are turned off. An app where that cannot be done reliably is not offered.
+- **An app stays connected:** it starts once for a chat and stays open for the next messages, until five minutes after the last answer. It is never started again for each message. The next ones, Grok Build, Antigravity and Muse, work the same way, over the Agent Client Protocol (ACP) or their own server.
 - **Plan, API key or off, for each AI** (the owner, 2026-12-24). Settings > AI has one calm row for each: its name, one line such as "Your Claude plan" or "API key", and a switch.
   - A click opens the row in place, with **Use my sign-in on this Mac** and **Use an API key**. Only what that AI supports is offered. The key is pasted once, tested right there, and kept in the Keychain. Afterwards only its last four characters are shown.
   - With a key, the AI's own app still does the work when it is installed and takes one. Otherwise OpenCode does it. The key is given to that app for that chat only, and never written into its settings. The person's own sign-in there stays as it is.
@@ -1279,7 +1280,7 @@ There are two ways to connect an AI. The chat looks and works the same with both
   - What works already is on, so nobody has to open this page. Setup shows the same rows, short, with what was found on this Mac.
 - **OpenCode:** used in the same way, with the models and logins the person set up there.
 - **Grok Build, Antigravity and Muse,** asked for by the owner on 2026-12-24. Each comes on its own, once Selancar's check has seen that its AI gets our browser actions and nothing else. What their makers say, read on 2026-12-24 and not tried yet:
-  - **Grok Build** is what Cursor is called now. Selancar only says "Grok Build" (the owner, 2026-12-24). Its own tools can be left out when it starts.
+  - **Grok Build** is what Cursor is called now. Selancar only says "Grok Build", and uses only its program `grok`. There is no fallback to the older Cursor program (the owner, 2026-12-24). It has options to leave its own tools out. The check has to show that they count here too.
   - **Antigravity:** Google's terms allow other apps to show its unmodified program. They forbid taking its login out of it. Its tools can be refused by rules, but no single switch removes them all.
   - **Muse** from Meta works in two ways. With an API key it is a ready entry under **Add a model**, because its API speaks the common formats. With a Muse plan it needs Meta's program, Muse Code, where no way to remove its own tools was found, and Meta's terms do not clearly cover other apps.
   - One that fails the check is listed as "Not available yet", with the reason in one line. A safe choice is offered beside it where there is one, such as Muse with a key.
