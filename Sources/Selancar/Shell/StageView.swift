@@ -325,6 +325,18 @@ final class StageView: NSView, ShellStage {
 
     func arrange(_ spring: LayerSpring?) { arrange(spring, isLive: false) }
 
+    /// The diagram that lies over the window.
+    private(set) var large: LargeDiagramView?
+
+    func showLarge(_ diagram: LargeDiagramModel, from place: NSView) {
+        large?.close()
+        let view = LargeDiagramView(diagram, shell: shell)
+        view.closed = { [weak self, weak view] in if self?.large === view { self?.large = nil } }
+        large = view
+        // What Selancar says and the command window stay above it.
+        view.open(in: self, below: notice, from: place.convert(place.visibleRect, to: self))
+    }
+
     private var tabBefore: TabID?
     private lazy var tabsBefore = shell.look.tabs
 
@@ -348,6 +360,9 @@ final class StageView: NSView, ShellStage {
         sitePanel.fill(bounds)
         labelArea.fill(bounds)
         notice.fill(bounds)
+        large?.fill(bounds)
+        // It belongs to its chat, and goes when that does.
+        if let large, shell.shownChat?.id != large.chat { large.close() }
         tools.fill(bounds)
         pages.fill(bounds)
         makeOrRemoveChat(spring)

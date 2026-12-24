@@ -218,6 +218,8 @@ private struct EntryView: View, Equatable {
     var body: some View {
         let _ = WorkCount.built("EntryView")
         switch entry.content {
+        case .question where entry.asksToDrawAgain:
+            Text("The diagram could not be drawn, so AI tries once more").font(.system(size: 12)).foregroundStyle(Theme.quiet)
         case .question(let text):
             QuestionRow(shell: shell, chats: chats, chat: chat, entry: entry, text: text, isLast: isLastQuestion)
         case .work(let steps):
@@ -226,6 +228,7 @@ private struct EntryView: View, Equatable {
             AnswerView(
                 text: text, isGrowing: isGrowing, background: shell.view == .page ? Theme.panel : Theme.surface,
                 register: { reading.texts[entry.id] = Reading.Weak(view: $0) }, folds: (chat.folds, "\(entry.id)"),
+                openLarge: { shell.openLarge($0, in: chat.id) },
                 open: { shell.openFromChat($0) })
         case .request(let request):
             RequestCard(

@@ -8,6 +8,8 @@ class AnswerBox: NSView {
     var words: String { "" }
     /// It has another height.
     var resized: () -> Void = {}
+    /// What it lies on.
+    var paper = Theme.surface
     override var isFlipped: Bool { true }
 
     /// Whether it can show this. Otherwise another box takes its place.

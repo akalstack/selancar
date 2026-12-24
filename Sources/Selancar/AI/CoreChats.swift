@@ -581,7 +581,7 @@ final class CoreChats {
 
     private func heard(_ core: String, _ events: [ChatEvent]) {
         guard let id = appIDs[core] ?? adopt(core), transcripts[id] != nil else { return }
-        var needsReading = false, isOver = false
+        var needsReading = false, isOver = false, isDone = false
         for event in events {
             if transcripts[id]?.apply(event) == false { needsReading = true }
             switch event {
@@ -591,6 +591,7 @@ final class CoreChats {
             case .read: Self.say("AI read your message")
             case .ended(_, let ending):
                 isOver = true
+                isDone = ending == .done && !controller.isOfRoutine(id)
                 hands.didEnd(core)
                 controller.didEnd(id, ending, tellsAlways: hands.telling.remove(core) != nil)
                 if controller.isOfRoutine(id) { hands.closeTabs(ofRun: core) }
@@ -605,6 +606,9 @@ final class CoreChats {
         }
         show(id)
         controller.showPlace(of: core)
+        if isDone, let entries = controller.models[id]?.entries, let again = DrawAgain.question(after: entries) {
+            ask(Question(text: again), in: nil, of: id)
+        }
         if needsReading || isOver {
             Task { [host, controller] in
                 defer { keep(host, controller) }

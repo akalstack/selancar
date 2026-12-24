@@ -13,6 +13,8 @@ protocol ShellStage: AnyObject {
     func releaseFocus()
     /// The address bar is under the pointer or not, whatever covered it until now.
     func lookForPointer()
+    /// A diagram over the whole window. It grows out of its place in the chat.
+    func showLarge(_ diagram: LargeDiagramModel, from place: NSView)
     /// The list beside the input just opened.
     func showPicker()
     /// Takes "@" and what follows it out of the input: the tab it found is a card now.

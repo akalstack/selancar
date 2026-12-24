@@ -126,7 +126,8 @@ final class ChatModel: Identifiable {
         // A chat that comes from the disk is there as a whole.
         let newest = next.last(where: \.isFromPerson)?.id
         if newest != entries.last(where: \.isFromPerson)?.id {
-            lead = isRunning && (!entries.isEmpty || next.count <= 2) ? newest : nil
+            let isOwn = next.last(where: \.isFromPerson)?.asksToDrawAgain == true
+            lead = isRunning && !isOwn && (!entries.isEmpty || next.count <= 2) ? newest : nil
         }
         entries = next
         let new = ChatTurn.turns(of: next)

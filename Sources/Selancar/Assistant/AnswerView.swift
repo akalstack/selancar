@@ -12,6 +12,7 @@ struct AnswerView: NSViewRepresentable {
     var register: (AnswerTextView) -> Void = { _ in }
     /// What is open in this answer, and what the answer is called there.
     var folds: (Folds, String)?
+    var openLarge: (DiagramBox) -> Void = { _ in }
     let open: (URL) -> Void
     @Environment(MotionSettings.self) private var motion
 
@@ -23,6 +24,7 @@ struct AnswerView: NSViewRepresentable {
 
     func updateNSView(_ view: AnswerTextView, context: Context) {
         view.open = open
+        view.openLarge = openLarge
         if let folds { (view.folds, view.name) = folds }
         view.motion = motion
         view.paper = background
@@ -41,7 +43,9 @@ struct AnswerView: NSViewRepresentable {
 /// paper lies over them and fades away. Core Animation does that alone, and no line can move.
 final class AnswerTextView: NSTextView, NSTextViewDelegate {
     var open: (URL) -> Void = { _ in }
-    var paper = Theme.surface
+    var paper = Theme.surface { didSet { for box in boxes.values where box.paper != paper { box.paper = paper } } }
+    /// Shows a diagram over the whole window.
+    var openLarge: (DiagramBox) -> Void = { _ in }
     /// Which boxes are open or wrap their lines. The chat keeps it, because only what is in view is built.
     var folds = Folds()
     var name = ""
@@ -200,10 +204,8 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
 
     private func box(for code: AnswerDocument.Code) -> AnswerBox {
         if let box = boxes[code.id] { return box }
-        let name = "\(name).\(code.id)"
-        let box = CodeBox(
-            motion: motion ?? MotionSettings(), isOpen: folds.isOpen("code \(name)"), wraps: folds.isOpen("wrap \(name)"))
-        box.keep = { [weak self] kind in self?.folds.toggle("\(kind) \(name)") }
+        let box = DiagramBox.isDiagram(code) ? diagramBox() : codeBox(code.id)
+        box.paper = paper
         box.show(code)
         box.resized = { [weak self, weak box] in
             guard let self, let box, let place = place(of: box) else { return }
@@ -211,6 +213,20 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         }
         boxes[code.id] = box
         addSubview(box)
+        return box
+    }
+
+    private func codeBox(_ id: Int) -> CodeBox {
+        let name = "\(name).\(id)"
+        let box = CodeBox(
+            motion: motion ?? MotionSettings(), isOpen: folds.isOpen("code \(name)"), wraps: folds.isOpen("wrap \(name)"))
+        box.keep = { [weak self] kind in self?.folds.toggle("\(kind) \(name)") }
+        return box
+    }
+
+    private func diagramBox() -> DiagramBox {
+        let box = DiagramBox(motion: motion ?? MotionSettings())
+        box.open = { [weak self] in self?.openLarge($0) }
         return box
     }
 
