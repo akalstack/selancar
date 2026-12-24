@@ -65,7 +65,8 @@ pub fn judge(kind: AiKind, offered: &[String]) -> Result<(), Problem> {
     Ok(())
 }
 
-fn fingerprint(kind: AiKind, launch: &Launch) -> Option<String> {
+/// How a checked program is remembered. A new version of it, or of Selancar, is checked again.
+pub fn fingerprint(kind: AiKind, launch: &Launch) -> Option<String> {
     let real = std::fs::canonicalize(&launch.program).ok()?;
     let meta = std::fs::metadata(&real).ok()?;
     let changed = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_secs();

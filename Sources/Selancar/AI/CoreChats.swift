@@ -598,6 +598,7 @@ final class CoreChats {
             Task { [host, controller] in
                 defer { keep(host, controller) }
                 await refresh(id)
+                if isOver, let chat = infos[id] { await center.compare(chat) }
             }
         }
     }

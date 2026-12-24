@@ -6,8 +6,10 @@ import SelancarCore
 nonisolated enum AIList {
     struct Row: Identifiable, Equatable, Sendable {
         enum Kind: Equatable, Sendable {
-            /// Nil is what the AI takes by itself.
+            /// Nil when the AI names none.
             case model(AISource.Model?)
+            /// Shows the older ones.
+            case more
             /// Not ready. The row says why.
             case problem(String)
             case looking
@@ -29,8 +31,18 @@ nonisolated enum AIList {
     /// What a model is called among the favorites.
     static func key(_ source: AISource, _ model: AISource.Model?) -> String { source.id + (model.map { " " + $0.id } ?? "") }
 
+    /// An older Selancar had a row for the default itself, without a model.
+    static func keys(_ source: AISource, _ model: AISource.Model?) -> [String] {
+        [key(source, model)] + (model?.isDefault == true ? [source.id] : [])
+    }
+
+    /// - Parameter older: The AIs whose older models are shown.
     /// - Parameter favorites: By their keys, in the order they were chosen. They stand on top while nothing is searched.
-    static func rows(_ sources: [AISource], isLooking: Set<String>, favorites: [String] = [], query: String) -> [Row] {
+    static func rows(
+        _ sources: [AISource], isLooking: Set<String>, favorites: [String] = [], older: Set<String> = [], query: String
+    )
+        -> [Row]
+    {
         let words = query.lowercased().split(separator: " ")
         if !words.isEmpty { SearchCount.began("models") }
         func fits(_ source: AISource, _ model: AISource.Model) -> Bool {
@@ -43,8 +55,7 @@ nonisolated enum AIList {
             let ready = sources.filter(\.isReady)
             rows = favorites.compactMap { key in
                 for source in ready {
-                    if key == source.id { return Row(id: "* " + key, source: source, kind: .model(nil), isFavorite: true) }
-                    if let model = source.models.first(where: { Self.key(source, $0) == key }) {
+                    if let model = source.models.first(where: { Self.keys(source, $0).contains(key) }) {
                         return Row(id: "* " + key, source: source, kind: .model(model), isFavorite: true)
                     }
                 }
@@ -60,12 +71,14 @@ nonisolated enum AIList {
                     own = [Row(id: source.id, source: source, kind: isNew ? .looking : .problem(source.problem ?? ""))]
                 }
             } else {
-                if words.isEmpty, source.provider != .other {
-                    own.append(Row(id: source.id, source: source, kind: .model(nil)))
-                }
-                // Claude also lists its own default under that name.
-                own += source.models.filter { $0.id != "default" && fits(source, $0) }.map {
+                let hidesOlder = words.isEmpty && !older.contains(source.id)
+                // A list from an older Selancar still has the default as a model.
+                own = source.models.filter { $0.id != "default" && fits(source, $0) && !($0.isOlder && hidesOlder) }.map {
                     Row(id: source.id + " " + $0.id, source: source, kind: .model($0))
+                }
+                if own.isEmpty, words.isEmpty { own = [Row(id: source.id, source: source, kind: .model(nil))] }
+                if hidesOlder, source.models.contains(where: \.isOlder) {
+                    own.append(Row(id: source.id + " more", source: source, kind: .more))
                 }
             }
             if !own.isEmpty { own[0].isFirst = true }

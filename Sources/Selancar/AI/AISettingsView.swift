@@ -145,15 +145,19 @@ private struct NewChats: View {
                 selection: Binding(
                     get: {
                         center.defaultChoice.map {
-                            AIChoice(kind: $0.kind, connection: $0.connection, model: $0.model, effort: nil, fast: false)
+                            AIChoice(
+                                kind: $0.kind, connection: $0.connection, model: center.model(of: $0)?.id, effort: nil,
+                                fast: false)
                         }
                     },
                     set: { choice in center.changeSettings { $0.defaultAi = choice } })
             ) {
                 if center.defaultChoice == nil { Text("Nobody is ready").tag(nil as AIChoice?) }
                 ForEach(center.sources.filter(\.isReady)) { source in
-                    if source.provider != .other { Text(source.name).tag(center.choice(for: source) as AIChoice?) }
-                    ForEach(source.models) { model in
+                    if source.models.isEmpty { Text(source.name).tag(center.choice(for: source) as AIChoice?) }
+                    let chosen = center.defaultChoice.flatMap(center.model)?.id
+                    // The older ones are in the list beside the input.
+                    ForEach(source.models.filter { !$0.isOlder || $0.id == chosen }) { model in
                         Text("\(source.name) · \(source.title(of: model))").tag(
                             center.choice(for: source, model: model) as AIChoice?)
                     }

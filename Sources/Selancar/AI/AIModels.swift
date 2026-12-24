@@ -8,9 +8,15 @@ nonisolated struct AISource: Codable, Identifiable, Equatable, Sendable {
         var id: String
         var name: String
         var efforts: [String] = []
+        /// How long it thinks when nobody chose. Nil when its AI does not say.
+        var defaultEffort: String?
         var fast = false
         var readsPictures = false
         var canAct = true
+        /// What its AI uses for this login until the person picks one.
+        var isDefault = false
+        /// Behind More models.
+        var isOlder = false
     }
 
     struct Usage: Codable, Equatable, Sendable {
@@ -35,6 +41,8 @@ nonisolated struct AISource: Codable, Identifiable, Equatable, Sendable {
 
     var id: String { provider.rawValue + (connection.map { ":\($0)" } ?? "") }
     var kind: AiKind { AIModels.kind(of: provider) }
+
+    var defaultModel: Model? { models.first(where: \.isDefault) }
 
     /// The names the core uses are short already, but they repeat the name of the AI.
     func title(of model: Model) -> String {
@@ -61,12 +69,29 @@ nonisolated enum AIModels {
         }
     }
 
+    /// The model a person picked. An older Selancar also saved "default", which nobody picked.
+    static func picked(in choice: AiChoice) -> String? {
+        choice.kind != .api && choice.model == "default" ? nil : choice.model
+    }
+
     /// "Claude · Haiku", without asking anyone.
     static func name(of choice: AiChoice) -> String {
         let name = provider(of: choice.kind).title
-        guard let model = choice.model else { return name }
-        let short = model.split(separator: "/").last.map(String.init) ?? model
+        guard let model = picked(in: choice) else { return name }
+        let short = readable(model)
         return choice.kind == .api ? short : "\(name) · \(short)"
+    }
+
+    /// "opus" is "Opus" and "claude-opus-5-6" is "Opus 5.6", for a model that is in no list.
+    static func readable(_ id: String) -> String {
+        let id = id.split(separator: "/").last.map(String.init) ?? id
+        if !id.isEmpty, id.allSatisfy({ $0.isASCII && $0.isLowercase }) { return id.capitalized }
+        guard id.hasPrefix("claude-") else { return id }
+        let parts = id.dropFirst(7).split(separator: "-").filter { $0.count != 8 || Int($0) == nil }
+        return parts.indices.reduce(into: "") { name, index in
+            let joins = index > 0 && Int(parts[index]) != nil && Int(parts[index - 1]) != nil
+            name += (name.isEmpty ? "" : joins ? "." : " ") + parts[index].prefix(1).uppercased() + parts[index].dropFirst()
+        }
     }
 
     static func effortTitle(_ effort: String) -> String {
@@ -75,5 +100,21 @@ nonisolated enum AIModels {
         case "none": "None"
         default: effort.prefix(1).uppercased() + effort.dropFirst()
         }
+    }
+}
+
+// What was remembered by an older Selancar does not have everything yet.
+nonisolated extension AISource.Model {
+    init(from decoder: any Decoder) throws {
+        let saved = try decoder.container(keyedBy: CodingKeys.self)
+        id = try saved.decode(String.self, forKey: .id)
+        name = try saved.decode(String.self, forKey: .name)
+        efforts = try saved.decodeIfPresent([String].self, forKey: .efforts) ?? []
+        defaultEffort = try saved.decodeIfPresent(String.self, forKey: .defaultEffort)
+        fast = try saved.decodeIfPresent(Bool.self, forKey: .fast) ?? false
+        readsPictures = try saved.decodeIfPresent(Bool.self, forKey: .readsPictures) ?? false
+        canAct = try saved.decodeIfPresent(Bool.self, forKey: .canAct) ?? true
+        isDefault = try saved.decodeIfPresent(Bool.self, forKey: .isDefault) ?? false
+        isOlder = try saved.decodeIfPresent(Bool.self, forKey: .isOlder) ?? false
     }
 }

@@ -27,22 +27,22 @@ extension ShellModel {
 
     func isChosen(_ row: AIList.Row) -> Bool {
         guard case .model(let model) = row.kind, let source = row.source, let current = currentAI else { return false }
-        return source.kind == current.kind && source.connection == current.connection && model?.id == current.model
+        return source.kind == current.kind && source.connection == current.connection
+            && model?.id == (center?.model(of: current)?.id ?? AIModels.picked(in: current))
     }
 
     func isFavorite(_ row: AIList.Row) -> Bool {
-        guard case .model(let model) = row.kind, let source = row.source else { return false }
-        return center?.favorites.contains(AIList.key(source, model)) == true
+        guard case .model(let model) = row.kind, let source = row.source, let center else { return false }
+        return center.favorites.contains { AIList.keys(source, model).contains($0) }
     }
 
     /// The rows keep their places while the list is open. The next time it stands on top.
     func toggleFavorite(_ row: AIList.Row) {
         guard case .model(let model) = row.kind, let source = row.source, let center else { return }
-        let key = AIList.key(source, model)
-        if let index = center.favorites.firstIndex(of: key) {
-            center.favorites.remove(at: index)
+        if isFavorite(row) {
+            center.favorites.removeAll { AIList.keys(source, model).contains($0) }
         } else {
-            center.favorites.append(key)
+            center.favorites.append(AIList.key(source, model))
         }
     }
 
@@ -53,8 +53,17 @@ extension ShellModel {
             closePicker(returnsKeyboard: false)
             openSettings(.ai)
         case .looking: break
+        case .more:
+            guard let source = row.source else { return }
+            picker.showsOlder.insert(source.id)
+            withAnimation(motion.fade) { listModels(keepsPlace: true) }
         case .model(let model):
             guard let source = row.source else { return }
+            // It answers already. Nobody picked it, so it goes on following the default.
+            if isChosen(row), let currentAI {
+                if picker.triesAgain { choose(currentAI, triesAgain: true) }
+                return closePicker()
+            }
             var choice = center.choice(for: source, model: model)
             // What was chosen for one model stays, where the next one has it too.
             if let old = currentAI, let model {
@@ -112,8 +121,7 @@ extension ShellModel {
 
     /// The model in use, for its effort and fast mode.
     var currentModel: AISource.Model? {
-        guard let center, let choice = currentAI, let source = center.source(of: choice) else { return nil }
-        return source.models.first { $0.id == choice.model } ?? (choice.model == nil ? source.models.first : nil)
+        currentAI.flatMap { center?.model(of: $0) }
     }
 
     func setEffort(_ effort: String?) {

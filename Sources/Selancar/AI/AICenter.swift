@@ -187,6 +187,15 @@ final class AICenter {
     func look() async {
         _ = try? await open()
         await shared.look()
+        if let lost = shared.takeLostPick() { host.notify(Notice(text: lost, kind: "model")) }
+    }
+
+    /// Another model answered than the list names as the default: the plan has changed, so the list is old.
+    func compare(_ chat: CoreChat) async {
+        guard chat.ai.kind != .api, AIModels.picked(in: chat.ai) == nil,
+            let answered = chat.messages.last(where: { $0.author == .ai })?.ai?.model, answered != model(of: chat.ai)?.id
+        else { return }
+        await look()
     }
 
     func localApps() async -> [LocalApp] {

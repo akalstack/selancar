@@ -316,7 +316,7 @@ pub async fn about(program: &Path, login: Option<&str>, folder: &Path) -> Result
                 let account = &body["account"];
                 about.signed_in =
                     ["subscriptionType", "tokenSource", "apiKeySource"].iter().any(|k| account[*k].as_str().is_some_and(|v| !v.is_empty() && v != "none"));
-                about.models = body["models"].as_array().into_iter().flatten().filter_map(model).collect();
+                about.models = models(&body["models"]);
             } else if let Some(limits) = body["rate_limits"].as_object() {
                 let windows: Vec<_> = limits.iter().filter_map(|(k, v)| window(k, v, 1.0)).collect();
                 about.usage = (!windows.is_empty()).then(|| PlanUsage { limit_reached: windows.iter().any(|w| w.used_percent >= 100.0), windows });
@@ -333,20 +333,101 @@ pub async fn about(program: &Path, login: Option<&str>, folder: &Path) -> Result
     }
 }
 
+/// Claude Code lists its default as a model called "default" and says which one that is. The person sees the real one.
+fn models(list: &Value) -> Vec<ModelInfo> {
+    let list: Vec<&Value> = list.as_array().into_iter().flatten().collect();
+    let default = list.iter().copied().find(|m| m["value"] == DEFAULT);
+    let real = default.and_then(|m| m["resolvedModel"].as_str());
+    let named = |m: &&&Value| m["value"] != DEFAULT && real.is_some() && m["resolvedModel"].as_str() == real;
+    let chosen = list.iter().filter(named).min_by_key(|m| m["overflow"] == true).map(|m| m["value"].clone());
+    let mut all: Vec<ModelInfo> = vec![];
+    // Nothing else in the list is this model, so it stands there by its own name.
+    if let (None, Some(value), Some(real)) = (&chosen, default, real) {
+        all.extend(model(value).map(|m| ModelInfo { id: real.into(), name: readable(real), is_default: true, ..m }));
+    }
+    all.extend(list.iter().filter(|m| m["value"] != DEFAULT).filter_map(|m| {
+        let is_default = chosen.as_ref() == Some(&m["value"]);
+        model(m).map(|model| ModelInfo { is_default, ..model })
+    }));
+    super::in_order(all)
+}
+
+/// What Claude Code calls the entry for its default.
+pub const DEFAULT: &str = "default";
+
+/// "claude-opus-5-6-20260901" is "Opus 5.6".
+fn readable(id: &str) -> String {
+    let (id, long) = id.strip_suffix("[1m]").map_or((id, ""), |id| (id, " (1M)"));
+    let mut name = String::new();
+    let mut was_number = false;
+    for part in id.trim_start_matches("claude-").split('-').filter(|p| !(p.len() == 8 && p.parse::<u32>().is_ok())) {
+        let is_number = part.parse::<u32>().is_ok();
+        if !name.is_empty() {
+            name.push(if is_number && was_number { '.' } else { ' ' });
+        }
+        name += &super::capital(part);
+        was_number = is_number;
+    }
+    name + long
+}
+
 fn model(value: &Value) -> Option<ModelInfo> {
     Some(ModelInfo {
         id: value["value"].as_str()?.into(),
         name: value["displayName"].as_str()?.into(),
         efforts: value["supportedEffortLevels"].as_array().into_iter().flatten().filter_map(|v| v.as_str().map(str::to_owned)).collect(),
+        default_effort: value["defaultEffortLevel"].as_str().map(str::to_owned),
         fast: value["supportsFastMode"] == true,
         reads_pictures: true,
         can_act: true,
+        is_default: false,
+        is_older: value["overflow"] == true,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn entry(value: &str, resolved: &str, name: &str, overflow: bool) -> Value {
+        json!({"value": value, "resolvedModel": resolved, "displayName": name, "overflow": overflow})
+    }
+
+    fn shown(list: Value) -> Vec<(String, String, bool)> {
+        models(&list).into_iter().map(|m| (m.id, m.name, m.is_default)).collect()
+    }
+
+    fn row(id: &str, name: &str, is_default: bool) -> (String, String, bool) {
+        (id.into(), name.into(), is_default)
+    }
+
+    #[test]
+    fn the_default_is_the_real_model_of_this_plan() {
+        let opus = entry("opus", "claude-opus-5-6", "Opus 5.6", false);
+        let sonnet = entry("sonnet", "claude-sonnet-5-6", "Sonnet 5.6", false);
+        let default = |of: &str| entry("default", of, "Default (recommended)", false);
+        assert_eq!(shown(json!([default("claude-opus-5-6"), opus, sonnet])), [row("opus", "Opus 5.6", true), row("sonnet", "Sonnet 5.6", false)]);
+        assert_eq!(shown(json!([default("claude-sonnet-5-6"), opus, sonnet])), [row("sonnet", "Sonnet 5.6", true), row("opus", "Opus 5.6", false)]);
+        // An older entry of the same model does not win.
+        let old = entry("claude-opus-5-6", "claude-opus-5-6", "Opus 5.6 old", true);
+        assert_eq!(shown(json!([default("claude-opus-5-6"), old, opus]))[0], row("opus", "Opus 5.6", true));
+    }
+
+    #[test]
+    fn a_default_that_no_other_entry_has_is_named_by_itself() {
+        let list =
+            json!([entry("default", "claude-opus-6-1-20270101", "Default (recommended)", false), entry("haiku", "claude-haiku-5-5", "Haiku 5.5", false)]);
+        assert_eq!(shown(list), [row("claude-opus-6-1-20270101", "Opus 6.1", true), row("haiku", "Haiku 5.5", false)]);
+        assert_eq!(readable("claude-sonnet-5-6[1m]"), "Sonnet 5.6 (1M)");
+    }
+
+    #[test]
+    fn a_list_without_a_default_begins_with_it() {
+        let list =
+            json!([{"value": "default", "displayName": "Default"}, {"value": "opus", "displayName": "Opus"}, {"value": "haiku", "displayName": "Haiku"}]);
+        assert_eq!(shown(list), [row("opus", "Opus", true), row("haiku", "Haiku", false)]);
+        assert!(models(&Value::Null).is_empty());
+    }
 
     #[test]
     fn usage_is_read_in_both_forms() {

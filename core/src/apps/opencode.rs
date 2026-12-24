@@ -388,8 +388,15 @@ async fn talk(run: &mut Run, input: &Input, text: &str, work: &mut Work) -> Resu
 pub async fn about(program: &Path, login: Option<&str>, folder: &Path) -> Result<Vec<ModelInfo>, Problem> {
     let connection = Connection::open(program, &configuration(None, ""), login, folder, |_| {}).await?;
     let models = connection.models().await;
+    let default = connection.call(reqwest::Method::GET, &connection.located("/api/model/default"), None).await.unwrap_or_default();
     connection.end().await;
-    Ok(models?.as_array().into_iter().flatten().filter_map(model).collect())
+    Ok(in_order(&models?, &default))
+}
+
+fn in_order(models: &Value, default: &Value) -> Vec<ModelInfo> {
+    let id = |m: &Value| Some(format!("{}/{}", m["providerID"].as_str()?, m["id"].as_str().or(m["modelID"].as_str())?));
+    let default = id(default);
+    super::in_order(models.as_array().into_iter().flatten().filter_map(model).map(|m| ModelInfo { is_default: Some(&m.id) == default.as_ref(), ..m }).collect())
 }
 
 fn model(value: &Value) -> Option<ModelInfo> {
@@ -403,6 +410,9 @@ fn model(value: &Value) -> Option<ModelInfo> {
         id: format!("{provider}/{}", value["id"].as_str()?),
         name: value["name"].as_str().or(value["id"].as_str())?.into(),
         efforts: value["variants"].as_array().into_iter().flatten().filter_map(|v| v["id"].as_str().map(str::to_owned)).collect(),
+        default_effort: None,
+        is_default: false,
+        is_older: false,
         fast: false,
         reads_pictures: inputs.and_then(Value::as_array).is_some_and(|i| i.iter().any(|i| i == "image")),
         can_act: value.pointer("/capabilities/tools") != Some(&Value::Bool(false)),
@@ -412,4 +422,17 @@ fn model(value: &Value) -> Option<ModelInfo> {
 /// Leftovers of a login, for tests and the settings page.
 pub fn leftovers(shared: &crate::broker::Shared) -> usize {
     shared.common.settings().leftovers.len()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_default_of_the_person_comes_first() {
+        let models = json!([{"providerID": "laut", "id": "ombak", "name": "Ombak"}, {"providerID": "laut", "id": "pasir", "name": "Pasir"}]);
+        let shown = |default: Value| in_order(&models, &default).into_iter().map(|m| (m.id, m.is_default)).collect::<Vec<_>>();
+        assert_eq!(shown(json!({"providerID": "laut", "id": "pasir"})), [("laut/pasir".to_owned(), true), ("laut/ombak".to_owned(), false)]);
+        assert_eq!(shown(Value::Null)[0], ("laut/ombak".to_owned(), true), "without an answer the first one");
+    }
 }

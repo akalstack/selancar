@@ -391,6 +391,8 @@ nonisolated struct Transcript: Sendable {
         switch notice {
         case .shortened: "Earlier messages were shortened so the chat can go on"
         case .aiChanged(_, let to): "\(AIModels.name(of: to)) answers from here"
+        case .modelGone(let ai, let now):
+            "\(AIModels.name(of: ai)) is no longer offered. \(AIModels.name(of: now)) answers from here"
         case .fullAccess(let sites, _): "Full access on \(sites.formatted(.list(type: .and))) for this task"
         case .fullAccessEnded: "Full access ended"
         case .notReadable(let name): "\(name) could not be read by this AI"

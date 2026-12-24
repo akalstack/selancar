@@ -28,6 +28,7 @@ final class AICore {
     /// The program of each is looked at right now.
     private(set) var looking: Set<String> = []
     private(set) var hasLooked = false
+    @ObservationIgnored private var lostPick: String?
     @ObservationIgnored private var lookWork: Task<Void, Never>?
     private(set) var apis: [ApiConnection] = []
     private(set) var logins: [Login] = []
@@ -181,13 +182,15 @@ final class AICore {
     }
 
     func model(of choice: AiChoice) -> AISource.Model? {
-        source(of: choice)?.models.first { $0.id == choice.model }
+        guard let source = source(of: choice) else { return nil }
+        guard let picked = AIModels.picked(in: choice) else { return source.defaultModel }
+        return source.models.first { $0.id == picked }
     }
 
-    /// "Claude · Haiku"
+    /// "Claude · Haiku". Only the name of the AI while its list is not known.
     func name(of choice: AiChoice) -> String {
         guard let source = source(of: choice) else { return AIModels.name(of: choice) }
-        let model = choice.model.map { id in source.models.first { $0.id == id }.map(source.title(of:)) ?? id }
+        let model = model(of: choice).map(source.title(of:)) ?? AIModels.picked(in: choice).map(AIModels.readable)
         if source.provider == .other { return model ?? source.name }
         return [source.name, model].compactMap { $0 }.joined(separator: " · ")
     }
@@ -229,14 +232,34 @@ final class AICore {
             source.problem = info.ready ? nil : info.problem?.text ?? "Not ready"
             source.models = info.models.map {
                 AISource.Model(
-                    id: $0.id, name: $0.name, efforts: $0.efforts, fast: $0.fast, readsPictures: $0.readsPictures,
-                    canAct: $0.canAct)
+                    id: $0.id, name: $0.name, efforts: $0.efforts, defaultEffort: $0.defaultEffort, fast: $0.fast,
+                    readsPictures: $0.readsPictures, canAct: $0.canAct, isDefault: $0.isDefault, isOlder: $0.isOlder)
             }
+            if source.isReady { dropPick(from: source) }
             source.take(info.usage)
         } else {
             source.problem = "Could not be checked"
         }
         put(source)
+    }
+
+    /// What the person picked for new chats is not offered any more, so the default answers there again.
+    private func dropPick(from source: AISource) {
+        guard let choice = settings?.defaultAi, choice.kind == source.kind, choice.connection == source.connection,
+            let picked = AIModels.picked(in: choice), let model = source.defaultModel,
+            !source.models.contains(where: { $0.id == picked })
+        else { return }
+        let gone = self.source(of: choice)?.models.first { $0.id == picked }?.name ?? AIModels.readable(picked)
+        lostPick = "\(gone) is no longer offered. New chats use \(source.name) · \(source.title(of: model))."
+        changeSettings { settings in
+            if settings.defaultAi?.model == picked { settings.defaultAi?.model = nil }
+        }
+    }
+
+    /// Said once, by whoever asked for the list.
+    func takeLostPick() -> String? {
+        defer { lostPick = nil }
+        return lostPick
     }
 
     /// How much of a plan is used, as the last answer said.

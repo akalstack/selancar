@@ -111,6 +111,43 @@ extension AppTests {
 
         // MARK: Models
 
+        @Test func `the real default stands first, and older models wait behind More models`() throws {
+            var claude = AISource(provider: .claude, name: "Claude", isReady: true)
+            claude.models = [
+                AISource.Model(id: "opus", name: "Opus 5.6", isDefault: true), AISource.Model(id: "haiku", name: "Haiku 5.5"),
+                AISource.Model(id: "claude-opus-5-5", name: "Opus 5.5", isOlder: true),
+            ]
+            func shown(_ older: Set<String> = [], _ query: String = "", _ favorites: [String] = []) -> [String] {
+                AIList.rows([claude], isLooking: [], favorites: favorites, older: older, query: query).compactMap {
+                    switch $0.kind {
+                    case .model(let model): model?.name ?? "without a name"
+                    case .more: "more"
+                    default: nil
+                    }
+                }
+            }
+            #expect(shown() == ["Opus 5.6", "Haiku 5.5", "more"])
+            #expect(shown([claude.id]) == ["Opus 5.6", "Haiku 5.5", "Opus 5.5"])
+            #expect(shown([], "5.5") == ["Haiku 5.5", "Opus 5.5"], "searching finds the older ones too")
+            #expect(
+                shown([], "", [claude.id]).prefix(2) == ["Opus 5.6", "Opus 5.6"], "the old favorite Default is the real model")
+            claude.models = []
+            #expect(shown() == ["without a name"], "it can still be chosen before its list is known")
+        }
+
+        @Test func `a model is named by itself, and never Default`() throws {
+            func choice(_ model: String?) -> AiChoice {
+                AiChoice(kind: .claudeCode, connection: nil, model: model, effort: nil, fast: false)
+            }
+            #expect(AIModels.name(of: choice(nil)) == "Claude" && AIModels.name(of: choice("default")) == "Claude")
+            #expect(AIModels.name(of: choice("opus")) == "Claude · Opus")
+            #expect(AIModels.name(of: choice("claude-haiku-4-5-20251001")) == "Claude · Haiku 4.5")
+            // What an older Selancar remembered is still read.
+            let old = Data(
+                #"{"id": "opus", "name": "Opus", "efforts": [], "fast": false, "readsPictures": true, "canAct": true}"#.utf8)
+            #expect(try !JSONDecoder().decode(AISource.Model.self, from: old).isDefault)
+        }
+
         @Test func `favorite models stand first, and searching finds each model once`() {
             func model(_ id: String) -> AISource.Model {
                 AISource.Model(id: id, name: id.capitalized, efforts: [], readsPictures: true)

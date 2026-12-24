@@ -397,6 +397,7 @@ The input stays simple: **+**, the AI button, the permission button, and Send. W
   - Until the person picks one, Selancar takes the model that the AI itself names as the default for this login. So it can be Sonnet on one Claude plan and Opus on another. The same goes for Codex and OpenCode. Selancar has no list of plans of its own.
   - It is chosen already and stands first. When the plan or the AI changes its default, a person who never picked a model follows it. A picked model stays.
   - The model that is shown is the one that is sent. A chat keeps the name of the model that answered.
+  - A picked model that is no longer offered is said once, and the default answers again.
   - Older models are behind **More models**. When an AI does not say what its default is, the first model of its list is used, by its name.
 - **One model or several**, decided on 2026-12-23. **Models** is the first section of the AI settings.
   - **Use one model for everything** is on by default. Choosing a model in a new chat changes it there too.
