@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Protected videos are offered sooner:** on about 70 addresses known to protect their videos, such as Disney+, Netflix and Prime Video, the offer comes at the first visit, before anybody signs in. It comes once for each site. Settings can suggest a site of your own for everybody
 - **Formulas in answers** are set as in a book, between the words and on lines of their own. A copy has the text they were written with, and VoiceOver says them in words
 - **Charts in answers** for numbers AI read or worked out: lines, bars, parts of a whole and points. Pointing at one shows its value, Show as table has all of them, and the page they are from is linked
 - **Diagrams in answers.** AI draws one when it explains better than text, or when you ask: steps, who talks to whom, states, a structure, data, a timeline or a mind map. Selancar draws it by itself, in its own look, without loading anything. A click opens it large: zoom, copy, save as a picture, SVG or PDF, see its text, or say what should be different, with Undo

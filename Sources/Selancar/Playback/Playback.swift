@@ -61,6 +61,9 @@ final class Playback {
             && PlaybackPlan(url, list: lists.list, choices: choices) == .protectedUnlessSignedIn
     }
 
+    /// There is something to offer before a video asks.
+    func hasWord(about url: URL) -> Bool { keepsSignIns(url) || earlyOffer(for: url) != nil }
+
     // MARK: What the person says
 
     private func change(_ body: (inout PlaybackChoices) -> Void) {
@@ -68,10 +71,11 @@ final class Playback {
         file.save(choices)
     }
 
-    /// The person is there for the first time.
+    /// The person is at a known site for the first time.
     /// - Returns: True when a word about it is due.
-    func isFirstVisit(_ host: String) -> Bool {
-        guard choices.own[host] == nil, !choices.used.contains(host) else { return false }
+    func isFirstVisit(_ url: URL) -> Bool {
+        let host = url.playbackHost
+        guard lists.list.hosts.contains(host), choices.own(for: url) == nil, !choices.used.contains(host) else { return false }
         change { $0.use(host) }
         return true
     }
@@ -79,8 +83,24 @@ final class Playback {
     func choose(_ isProtected: Bool, _ host: String) { change { $0.choose(isProtected, host) } }
     func forget(_ host: String) { change { $0.forget(host) } }
 
-    func decline(_ host: String) { declined.insert(host) }
-    func mayOffer(_ host: String) -> Bool { choices.own[host] == nil && !declined.contains(host) }
+    /// What a choice at an address counts for: the site, or the part of it that was chosen before or is on the list.
+    func place(of url: URL) -> String {
+        choices.own(for: url)?.place ?? lists.list.offer(for: url)?.place ?? url.playbackHost
+    }
+
+    func decline(_ place: String) { declined.insert(place) }
+    func mayOffer(_ url: URL) -> Bool { isReady && choices.own(for: url) == nil && !declined.contains(place(of: url)) }
+
+    /// Others know this site to protect its videos, and the person was not asked here yet.
+    func earlyOffer(for url: URL) -> PlaybackList.Offer? {
+        guard let offer = lists.list.offer(for: url), mayOffer(url), !choices.offered.contains(offer.place),
+            PlaybackPlan(url, list: lists.list, choices: choices) == .normal
+        else { return nil }
+        return offer
+    }
+
+    /// It was asked, whatever the answer is.
+    func didOffer(_ place: String) { change { $0.offer(place) } }
 
     /// Everything Settings shows, by host.
     var sites: [(host: String, isOn: Bool, isOwn: Bool)] {

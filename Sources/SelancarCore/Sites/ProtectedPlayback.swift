@@ -12,6 +12,33 @@ public struct PlaybackList: Equatable, Sendable {
     public private(set) var number = 0
     /// Exact addresses of players that were seen playing on this system.
     public private(set) var hosts: Set<String> = []
+    /// Sites others know to protect their videos. They never choose the engine, a person is only asked sooner.
+    public private(set) var offers: [Offer] = []
+
+    /// A site, or the part of it with the videos.
+    public struct Offer: Equatable, Sendable {
+        public var host: String
+        /// Begins with a slash and ends without one. Nil for the whole site.
+        public var path: String?
+        /// Its videos were seen failing with the engine of this system too.
+        public var fails = false
+        /// What a choice for it is remembered under.
+        public var place: String { host + (path ?? "") }
+    }
+
+    /// The offer an address belongs to.
+    public func offer(for url: URL) -> Offer? {
+        guard PlaybackPlan.isPossible(url) else { return nil }
+        return offers.first { Self.covers($0.place, url) }
+    }
+
+    /// Whether an address is within a site, or a part of one.
+    public static func covers(_ place: String, _ url: URL) -> Bool {
+        guard let host = url.host()?.lowercased(), place.hasPrefix(host) else { return false }
+        let path = place.dropFirst(host.count)
+        guard !path.isEmpty else { return true }
+        return path.first == "/" && (url.path() == path || url.path().hasPrefix(path + "/"))
+    }
 
     public init() {}
 
@@ -21,7 +48,11 @@ public struct PlaybackList: Equatable, Sendable {
         struct Site: Decodable {
             var host: String, systems: [String], played: String
         }
-        var format: Int, number: Int, sites: [Site]
+        /// Comes from somebody else, so it says from where.
+        struct Offered: Decodable {
+            var host: String, path: String?, source: String, note: String?, fails: [String]?
+        }
+        var format: Int, number: Int, sites: [Site], offers: [Offered]?
     }
 
     /// All of it, or nothing: a file with one wrong line was not made with care.
@@ -37,11 +68,28 @@ public struct PlaybackList: Equatable, Sendable {
                 site.systems.allSatisfy(["mac", "windows"].contains)
             else { throw .site(site.host) }
         }
+        var places: Set<String> = []
+        for site in file.offers ?? [] {
+            let place = site.host + (site.path ?? "")
+            // A site is in one of the two. Only a part of one may be told apart from the rest.
+            guard Self.isExact(site.host), site.path.map(Self.isPath) ?? !seen.contains(site.host), places.insert(place).inserted,
+                URL(string: site.source)?.scheme == "https", (site.fails ?? []).allSatisfy(["mac", "windows"].contains)
+            else { throw .site(place) }
+        }
+        offers = (file.offers ?? []).map {
+            Offer(host: $0.host, path: $0.path, fails: $0.fails?.contains(system) == true)
+        }
+        // The smaller part counts before the whole.
+        .sorted { $0.place.count > $1.place.count }
         number = file.number
         hosts = Set(file.sites.filter { $0.systems.contains(system) }.map(\.host))
     }
 
     /// The whole name of one computer: "open.spotify.com". No pattern, address, port or number.
+    private static func isPath(_ path: String) -> Bool {
+        path.wholeMatch(of: /(\/[A-Za-z0-9_-]+)+/) != nil
+    }
+
     static func isExact(_ host: String) -> Bool {
         guard host.count <= 253, host == host.lowercased(), let url = URL(string: "https://\(host)/"), url.host() == host else {
             return false
@@ -57,13 +105,29 @@ public struct PlaybackList: Equatable, Sendable {
 
 /// What a person chose for sites with protected playback, and what they have already seen of it. Kept with the profile.
 public struct PlaybackChoices: Codable, Equatable, Sendable {
-    /// By host. True opens it with protected playback, false normally. This wins over every list.
+    /// By host, or by a part of a site from the list. True opens it with protected playback, false normally. This wins over every list.
     public private(set) var own: [String: Bool] = [:]
     /// Hosts of the list that were opened like that. They stay so when they leave the list, because the person has signed
     /// in there.
     public private(set) var used: Set<String> = []
+    /// Where the offer came already before a video asked for anything.
+    public private(set) var offered: Set<String> = []
 
     public init() {}
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        own = try values.decode([String: Bool].self, forKey: .own)
+        used = try values.decode(Set<String>.self, forKey: .used)
+        // Files from before have none.
+        offered = try values.decodeIfPresent(Set<String>.self, forKey: .offered) ?? []
+    }
+
+    /// What was chosen for an address, and under which name. A part of a site counts before the whole.
+    public func own(for url: URL) -> (place: String, isProtected: Bool)? {
+        let place = own.keys.filter { PlaybackList.covers($0, url) }.max { $0.count < $1.count }
+        return place.flatMap { place in own[place].map { (place, $0) } }
+    }
 
     /// What was typed: an address, or only its host. Nil for anything that is not one site.
     public static func host(from text: String) -> String? {
@@ -82,6 +146,7 @@ public struct PlaybackChoices: Codable, Equatable, Sendable {
         used.remove(host)
     }
     public mutating func use(_ host: String) { used.insert(host) }
+    public mutating func offer(_ place: String) { offered.insert(place) }
 }
 
 /// Which engine opens an address.
@@ -91,20 +156,21 @@ public enum PlaybackPlan: Equatable, Sendable {
     case protectedUnlessSignedIn
 
     public init(_ url: URL, list: PlaybackList, choices: PlaybackChoices) {
-        // Protected playback itself needs a secure connection.
-        guard url.scheme?.lowercased() == "https", url.port == nil || url.port == 443, let host = url.host()?.lowercased()
-        else {
+        guard Self.isPossible(url), let host = url.host()?.lowercased() else {
             self = .normal
             return
         }
-        if let own = choices.own[host] {
-            self = own ? .protected : .normal
+        if let own = choices.own(for: url) {
+            self = own.isProtected ? .protected : .normal
         } else if choices.used.contains(host) {
             self = .protected
         } else {
             self = list.hosts.contains(host) ? .protectedUnlessSignedIn : .normal
         }
     }
+
+    /// Protected playback itself needs a secure connection.
+    static func isPossible(_ url: URL) -> Bool { url.scheme?.lowercased() == "https" && (url.port == nil || url.port == 443) }
 
     /// Whether a link the person clicked in a page with protected playback leaves it. The way to sign in often leads over
     /// other sites and back, so only a link on the player itself does.

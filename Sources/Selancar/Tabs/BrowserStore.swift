@@ -408,7 +408,7 @@ final class BrowserStore {
         if isProtected, space.playback != nil {
             page.player = url.playbackHost
             // What AI opens is nothing the person has seen.
-            if !needsPage(model.id), tabs[model.id]?.task == nil, space.playback?.isFirstVisit(url.playbackHost) == true {
+            if !needsPage(model.id), tabs[model.id]?.task == nil, space.playback?.isFirstVisit(url) == true {
                 model.playbackNote = url.playbackHost
                 playbackChanged()
             }
@@ -950,7 +950,7 @@ final class BrowserStore {
             let hadFailed = page.failure != nil, wasHanging = page.isHanging
             page.refresh()
             if wasHanging != page.isHanging { didHang() }
-            if page.wantsProtection || page.url.map({ space.playback?.keepsSignIns($0) == true }) == true { playbackChanged() }
+            if page.wantsProtection || page.url.map({ space.playback?.hasWord(about: $0) == true }) == true { playbackChanged() }
             if let icon = page.favicon, let site = page.url?.siteName { space.icons.keep(icon, for: site) }
             if tabs[id]?.url != page.url || tabs[id]?.title != page.title {
                 if let site = page.url?.siteName, site != tabs[id]?.url?.siteName, page.url?.host() != nil {

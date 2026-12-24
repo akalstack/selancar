@@ -120,13 +120,13 @@ extension ShellModel {
 
     /// Whether this site opens with protected playback next time.
     var alwaysProtectsSite: Bool {
-        guard let host = sitePanel.site?.url.playbackHost, let choices = space.playback?.choices else { return false }
-        return choices.own[host] ?? (choices.used.contains(host) || space.playback?.lists.list.hosts.contains(host) == true)
+        guard let url = sitePanel.site?.url, let playback = space.playback else { return false }
+        return PlaybackPlan(url, list: playback.lists.list, choices: playback.choices) != .normal
     }
 
     func setAlwaysProtected(_ isOn: Bool) {
-        guard let host = sitePanel.site?.url.playbackHost else { return }
-        space.playback?.choose(isOn, host)
+        guard let url = sitePanel.site?.url, let playback = space.playback else { return }
+        playback.choose(isOn, playback.place(of: url))
     }
 
     /// The tab goes on in the other engine, and the site is remembered like that.
@@ -134,7 +134,7 @@ extension ShellModel {
         guard let site = sitePanel.site, let state = sitePanel.playback, let tab = store.activeID else { return }
         closeSitePanel()
         endOffer(for: tab)
-        setPlayback(state == .normal, site.url.playbackHost, in: tab)
+        setPlayback(state == .normal, space.playback?.place(of: site.url) ?? site.url.playbackHost, in: tab)
     }
 
     func reloadSite() {

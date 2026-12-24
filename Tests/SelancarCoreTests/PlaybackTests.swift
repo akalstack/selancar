@@ -17,6 +17,15 @@ struct PlaybackTests {
         let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let list = try PlaybackList(Data(contentsOf: root.appending(path: "lists/protected-playback.json")))
         #expect(list.number > 0 && list.hosts.contains("open.spotify.com"))
+        #expect(list.offer(for: try address("https://www.netflix.com/title/1"))?.place == "www.netflix.com")
+        #expect(list.offer(for: try address("https://www.bilibili.com/bangumi/play/ep1"))?.place == "www.bilibili.com/bangumi")
+        #expect(list.offer(for: try address("https://www.amazon.com/gp/video/detail/1")) != nil)
+        for other in [
+            "https://www.bilibili.com/video/1", "https://www.amazon.com/dp/1", "https://www.amazon.com/gp/videos",
+            "http://www.netflix.com/",
+        ] {
+            #expect(list.offer(for: try address(other)) == nil, "\(other)")
+        }
     }
 
     @Test(arguments: [
@@ -36,6 +45,55 @@ struct PlaybackTests {
         }
         #expect(throws: PlaybackList.Problem.site("a.example")) { try PlaybackList(file(site("a.example", played: "soon"))) }
         #expect(throws: PlaybackList.Problem.site("a.example")) { try PlaybackList(file(site("a.example", #""amiga""#))) }
+    }
+
+    private func offers(_ offers: String, sites: String = "") -> Data {
+        Data(#"{"format": 1, "number": 5, "sites": [\#(sites)], "offers": [\#(offers)]}"#.utf8)
+    }
+    private func offer(_ host: String, path: String? = nil, source: String = "https://source.example/", more: String = "")
+        -> String
+    {
+        #"{"host": "\#(host)", \#(path.map { #""path": "\#($0)","# } ?? "") "source": "\#(source)"\#(more)}"#
+    }
+
+    @Test func `sites others know about are checked as strictly`() throws {
+        let list = try PlaybackList(offers([offer("a.example"), offer("b.example", path: "/x/y")].joined(separator: ",")))
+        #expect(list.hosts.isEmpty && Set(list.offers.map(\.place)) == ["a.example", "b.example/x/y"])
+        let wrong = [
+            offer("*.example"), offer("a.example", path: "x"), offer("a.example", path: "/x/"), offer("a.example", path: "/../x"),
+            offer("a.example", source: "a friend"), offer("a.example", source: "http://source.example/"),
+            offer("a.example", more: #", "fails": ["amiga"]"#), offer("a.example") + "," + offer("a.example"),
+        ]
+        for one in wrong { #expect(throws: PlaybackList.Problem.self, "\(one)") { try PlaybackList(offers(one)) } }
+        #expect(throws: PlaybackList.Problem.site("a.example")) {
+            try PlaybackList(offers(offer("a.example"), sites: site("a.example")))
+        }
+        #expect(throws: Never.self) { try PlaybackList(offers(offer("a.example", path: "/films"), sites: site("a.example"))) }
+    }
+
+    @Test func `where it was seen failing is told apart by system`() throws {
+        let data = offers(offer("a.example", more: #", "fails": ["windows"]"#))
+        #expect(try PlaybackList(data).offers.first?.fails == false)
+        #expect(try PlaybackList(data, system: "windows").offers.first?.fails == true)
+    }
+
+    @Test func `such a site never switches by itself, and a choice counts for its part only`() throws {
+        let list = try PlaybackList(offers(offer("shop.example", path: "/video")))
+        let video = try address("https://shop.example/video/1"), shop = try address("https://shop.example/basket")
+        var choices = PlaybackChoices()
+        #expect(PlaybackPlan(video, list: list, choices: choices) == .normal)
+        choices.choose(true, "shop.example/video")
+        #expect(PlaybackPlan(video, list: list, choices: choices) == .protected)
+        #expect(PlaybackPlan(shop, list: list, choices: choices) == .normal)
+        choices.choose(false, "shop.example")
+        #expect(PlaybackPlan(video, list: list, choices: choices) == .protected, "the part counts before the whole")
+    }
+
+    @Test func `choices from before the second list are read`() throws {
+        let old = Data(#"{"own": {"a.example": true}, "used": ["b.example"]}"#.utf8)
+        let choices = try JSONDecoder().decode(PlaybackChoices.self, from: old)
+        #expect(choices.own == ["a.example": true] && choices.used == ["b.example"] && choices.offered.isEmpty)
+        #expect(try JSONDecoder().decode(PlaybackChoices.self, from: JSONEncoder().encode(choices)) == choices)
     }
 
     @Test func `a site counts only on the systems it played on`() throws {

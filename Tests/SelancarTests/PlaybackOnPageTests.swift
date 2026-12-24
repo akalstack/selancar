@@ -137,7 +137,7 @@ extension AppTests {
         @Test func `a video that needs protection is offered, and Not Now is not asked again`() async throws {
             _ = try await open(other)
             try #require(main.pages.last).wants(pressed: true)
-            try await until("the offer") { shell.playbackOfferInView?.host == "films.example" }
+            try await until("the offer") { shell.playbackOfferInView?.place == "films.example" }
             shell.answer(try #require(shell.playbackOfferInView), false)
             #expect(shell.playbackOffer == nil && system.pages.isEmpty)
             #expect(try playback.choices.own.isEmpty, "only for now")
@@ -145,6 +145,39 @@ extension AppTests {
             try #require(main.pages.last).wants(pressed: true)
             await window.rest()
             #expect(shell.playbackOffer == nil)
+        }
+
+        @Test func `a site known to protect its videos is asked about once, before anybody signs in`() async throws {
+            let films = try #require(URL(string: "https://www.netflix.com/browse"))
+            let id = try await open(films)
+            #expect(try page.engine.playsProtected == false && shell.notice == nil, "it never switches by itself")
+            try await until("the offer") { shell.playbackOfferInView?.kind == .usual }
+            shell.answer(try #require(shell.playbackOfferInView), false)
+            shell.store.close(id, from: .keyboard)
+            _ = try await open(films)
+            await window.rest()
+            #expect(shell.playbackOffer == nil, "Not Now is remembered")
+        }
+
+        @Test func `only the part with the videos is meant, and Play Here counts for it alone`() async throws {
+            let shop = try #require(URL(string: "https://www.amazon.com/dp/1"))
+            let video = try #require(URL(string: "https://www.amazon.com/gp/video/detail/1"))
+            let id = try await open(shop)
+            await window.rest()
+            #expect(shell.playbackOffer == nil)
+            shell.store.load(video, in: id)
+            try await until("the offer") { shell.playbackOfferInView != nil }
+            shell.answer(try #require(shell.playbackOfferInView), true)
+            try await until("the other engine") { shell.store.activePage?.engine.playsProtected == true }
+            #expect(try playback.isProtected(video) == true)
+            #expect(try playback.isProtected(shop) == false)
+        }
+
+        @Test func `a suggestion for everybody has the name of the site and the system, and nothing else`() throws {
+            let form = try #require(PlaybackLists.form(for: "play.example.com"))
+            let values = try #require(URLComponents(url: form, resolvingAgainstBaseURL: false)?.queryItems)
+            #expect(form.host() == "github.com" && values.map(\.name) == ["template", "title", "site", "system"])
+            #expect(values.last?.value == "macOS" && values[2].value == "play.example.com")
         }
 
         @Test func `a page that only looks what the browser can do is left alone`() async throws {
@@ -159,7 +192,7 @@ extension AppTests {
             let waiting = try #require(main.pages.last)
             waiting.hasWaitingPlayer = true
             waiting.wants(pressed: false)
-            try await until("the offer") { shell.playbackOfferInView?.host == "series.example" }
+            try await until("the offer") { shell.playbackOfferInView?.place == "series.example" }
         }
 
         @Test func `the offer goes with its site and its tab`() async throws {

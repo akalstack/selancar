@@ -1,0 +1,22 @@
+name: A site with protected videos
+description: Its videos play in Selancar with Protected playback, and others should get that too
+labels: [protected playback]
+body:
+  - type: input
+    id: site
+    attributes:
+      label: Site
+      description: Only its address, such as play.example.com. No link to something you watched.
+    validations: { required: true }
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options: [macOS, Windows]
+    validations: { required: true }
+  - type: dropdown
+    id: played
+    attributes:
+      label: Did a protected video really play there?
+      options: ["Yes", "No, it does not play with Protected playback either", "I did not try"]
+    validations: { required: true }

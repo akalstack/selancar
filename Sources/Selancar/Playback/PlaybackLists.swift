@@ -11,6 +11,17 @@ final class PlaybackLists {
     /// The only place it ever comes from.
     static let address = URL(string: "https://raw.githubusercontent.com/akalstack/selancar/main/lists/protected-playback.json")!
 
+    /// Where a person can suggest a site. The form holds its name and the system, and they send it themselves.
+    static func form(for place: String) -> URL? {
+        var parts = URLComponents(string: "https://github.com/akalstack/selancar/issues/new")
+        parts?.queryItems = [
+            URLQueryItem(name: "template", value: "protected_site.yml"),
+            URLQueryItem(name: "title", value: "Protected playback: \(place)"),
+            URLQueryItem(name: "site", value: place), URLQueryItem(name: "system", value: "macOS"),
+        ]
+        return parts?.url
+    }
+
     private(set) var list: PlaybackList
     @ObservationIgnored private let address: URL?
     @ObservationIgnored private let file: URL?

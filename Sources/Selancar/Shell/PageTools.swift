@@ -39,7 +39,7 @@ struct PageTools: View {
                         .transition(enters)
                 }
                 if let offer = shell.playbackOfferInView {
-                    PlaybackCard(shell: shell, offer: offer).frame(height: PlaybackCard.height).id(offer.host)
+                    PlaybackCard(shell: shell, offer: offer).frame(height: PlaybackCard.height).id(offer.place)
                         .transition(enters)
                 }
                 if let (page, question) = shell.passwordQuestion {
