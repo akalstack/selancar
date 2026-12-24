@@ -49,7 +49,7 @@ nonisolated final class FormulaRoom: NSTextAttachment {
         room.words = words
         let font = NSFont.systemFont(ofSize: size)
         // A little higher than a line still fits between two of them, so no line has to move.
-        room.isTall = picture.ascent > font.ascender + 3 || picture.descent > -font.descender + 3.5
+        room.isTall = picture.ascent > font.ascender + 3 || picture.descent > -font.descender + 4
         room.attachmentCell = Cell(picture, color: NSColor(color), font: room.isTall ? nil : font)
         room.attachmentCell.map { ($0 as? NSCell)?.setAccessibilityLabel(FormulaShelf.shared.formula(formula)?.words) }
         return room
