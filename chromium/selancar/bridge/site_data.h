@@ -17,6 +17,14 @@ void ClearData(Profile* profile, double since, const char* site, SelancarTextDon
 // Which cookies a host would get, as JSON: [{"name": "...", "httpOnly": true}]. Never their values.
 void ListCookies(Profile* profile, const char* host, SelancarTextDone done, void* context);
 
+// Takes addresses, one in each line, out of Chromium's list of visited pages.
+void DeleteFromHistory(Profile* profile, const char* urls);
+// Every visit since then, in seconds since 1970. 0 for all.
+void DeleteHistorySince(Profile* profile, double since);
+
+// Sites that Memory Saver leaves alone, separated by commas. In place of all from before.
+void SetAwakeSites(Profile* profile, const char* sites);
+
 }  // namespace selancar
 
 #endif  // SELANCAR_BRIDGE_SITE_DATA_H_

@@ -245,7 +245,7 @@ final class BrowserStore {
     /// Zoom is per site, and has to be right before the first drawing.
     private func didLoad(_ url: URL?, in id: TabID) {
         guard let page = models[id]?.page else { return }
-        page.engine.zoom = space.sites.rules.zoom(of: url)
+        if !engine.keepsZoom { page.engine.zoom = space.sites.rules.zoom(of: url) }
         page.refresh()
     }
 
@@ -764,7 +764,7 @@ final class BrowserStore {
             if tabs[id]?.url != page.url || tabs[id]?.title != page.title {
                 if let site = page.url?.siteName, site != tabs[id]?.url?.siteName, page.url?.host() != nil {
                     space.library.arrive(at: site)
-                    page.engine.zoom = space.sites.rules.zoom(of: page.url)
+                    if !engine.keepsZoom { page.engine.zoom = space.sites.rules.zoom(of: page.url) }
                 }
                 remember(page, isNew: tabs[id]?.url != page.url)
                 tabs.update(id, url: page.url, title: page.title)

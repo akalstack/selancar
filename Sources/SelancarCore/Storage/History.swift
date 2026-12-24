@@ -103,9 +103,13 @@ public actor History {
         tidy()
     }
 
-    public func deleteSite(_ site: String) {
+    /// - Returns: The pages that were in the list.
+    @discardableResult
+    public func deleteSite(_ site: String) -> [URL] {
+        let pages = entries("WHERE site = ?", [.text(site)]).map(\.url)
         try? database?.run("DELETE FROM pages WHERE site = ?", [.text(site)])
         tidy()
+        return pages
     }
 
     /// - Parameter time: Nil deletes everything.

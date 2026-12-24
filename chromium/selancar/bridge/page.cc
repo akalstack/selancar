@@ -4,6 +4,7 @@
 #include "selancar/bridge/page.h"
 
 #include <map>
+#include <optional>
 #include <utility>
 
 #include "base/functional/bind.h"
@@ -42,6 +43,7 @@
 #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkCanvas.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "third_party/skia/include/core/SkPaint.h"
 #include "third_party/skia/include/core/SkRect.h"
 #include "ui/base/page_transition_types.h"
@@ -73,9 +75,12 @@ Questions& OpenQuestions() {
 }  // namespace
 
 Page::Page(SelancarPageID id, content::WebContents* contents)
-    : content::WebContentsObserver(contents), id_(id) {
+    : content::WebContentsObserver(contents), id_(id), finder_(contents) {
   if (auto* driver = favicon::ContentFaviconDriver::FromWebContents(contents)) {
     icons_.Observe(driver);
+  }
+  if (auto* zoom = zoom::ZoomController::FromWebContents(contents)) {
+    zoom_.Observe(zoom);
   }
   Changed();
 }
@@ -314,6 +319,7 @@ void Page::SendIfChanged() {
   const bool is_asleep = IsAsleep(contents());
   const auto* before = performance_manager::user_tuning::UserPerformanceTuningManager::
       PreDiscardResourceUsage::FromWebContents(contents());
+  const std::optional<SkColor> ground = contents()->GetBackgroundColor();
   const SelancarPageState state = {
       .url = url.c_str(),
       .document_url = document.c_str(),
@@ -328,6 +334,9 @@ void Page::SendIfChanged() {
       .is_asleep = is_asleep,
       .memory_saved =
           is_asleep && before ? before->memory_footprint_estimate().InBytes() : 0,
+      .zoom = ZoomOf(contents()),
+      .has_ground = ground.has_value(),
+      .ground = ground.value_or(SK_ColorTRANSPARENT),
   };
   const SelancarClient& client = Engine::Get().client();
   client.page_changed(client.context, id_, &state);
@@ -373,6 +382,18 @@ void Page::NavigationEntriesDeleted() {
 void Page::PrimaryMainFrameRenderProcessGone(base::TerminationStatus status) {
   failure_ = SELANCAR_FAILURE_CRASH;
   failure_reason_.clear();
+  Changed();
+}
+
+void Page::OnBackgroundColorChanged() {
+  Changed();
+}
+
+void Page::OnZoomControllerDestroyed(zoom::ZoomController* controller) {
+  zoom_.Reset();
+}
+
+void Page::OnZoomChanged(const zoom::ZoomController::ZoomChangedEventData& data) {
   Changed();
 }
 

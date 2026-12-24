@@ -92,6 +92,8 @@ class Engine : public TabStripModelObserver {
   SelancarWindowID OpenWindow(SelancarProfileID profile, void* native_window);
   void CloseWindow(SelancarWindowID id);
   void SetActive(SelancarWindowID id, bool active);
+  // Opens a tab with the history from Page's state. 0 when it cannot be read.
+  SelancarPageID Restore(SelancarWindowID window, const uint8_t* data, size_t length, bool active);
   SelancarPageID Open(SelancarWindowID window, const char* url, bool active);
   void Close(SelancarPageID id);
   void Activate(SelancarPageID id);

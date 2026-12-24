@@ -212,6 +212,14 @@ public protocol BrowserEngine: AnyObject {
     /// decides, and ends the page.
     var hasMemorySaver: Bool { get }
     func setMemorySaver(_ level: MemorySaver)
+    /// The engine remembers the zoom of each site and gives it to every page by itself. Otherwise the shell does.
+    var keepsZoom: Bool { get }
+    /// For what was chosen before this engine kept it.
+    func setZoom(_ zoom: Double, ofHost host: String)
+    /// Sites that its memory saver leaves alone, such as "example.com". In place of all from before.
+    func setAwakeSites(_ sites: [String])
+    /// The person took these out of the history. The engine may have a list of its own.
+    func deleteVisits(_ visits: DeletedVisits)
     /// Measures how long the engine keeps the main thread, for the motion bench.
     func recordWork(_ isOn: Bool)
     func recordedWork() -> [EngineWork]
@@ -235,9 +243,20 @@ extension BrowserEngine {
     public func reach(ofSite site: String) async -> String? { nil }
     public var hasMemorySaver: Bool { false }
     public func setMemorySaver(_ level: MemorySaver) {}
+    public var keepsZoom: Bool { false }
+    public func setZoom(_ zoom: Double, ofHost host: String) {}
+    public func setAwakeSites(_ sites: [String]) {}
+    public func deleteVisits(_ visits: DeletedVisits) {}
     public func recordWork(_ isOn: Bool) {}
     public func recordedWork() -> [EngineWork] { [] }
     public func quit() { NSApp.terminate(nil) }
+}
+
+/// What the person took out of the history.
+public enum DeletedVisits: Equatable, Sendable {
+    case pages([URL])
+    /// Nil for all of it.
+    case since(Date?)
 }
 
 public enum MemorySaver: Int { case off, light, balanced, maximum }

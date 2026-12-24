@@ -38,6 +38,11 @@ final class Space {
         self.passwords = passwords ?? Passwords(engine: engine.passwords, file: folder?.appending(path: "passwords.json"))
         self.extensions = extensions ?? Extensions(engine: engine.extensions, file: folder?.appending(path: "extensions.json"))
         archive = PageArchive(folder: folder?.appending(path: "Pages", directoryHint: .isDirectory))
+        // Not for private windows: their engine can share these lists with the one of the profile.
+        if !isPrivate {
+            sites.tell(engine)
+            library.didDelete = { [weak engine] in engine?.deleteVisits($0) }
+        }
     }
 
     /// - Parameter engine: Nil for WebKit.
@@ -102,14 +107,34 @@ final class SiteSettings {
 
     init(file: URL?) {
         self.file = SavedFile(file)
-        Task { if let saved = await self.file.load(), !isChanged { rules = saved } }
+        reading = Task {
+            if let saved = await self.file.load(), !isChanged { rules = saved }
+        }
+    }
+    @ObservationIgnored private var reading: Task<Void, Never>?
+    @ObservationIgnored private weak var engine: (any BrowserEngine)?
+
+    /// Gives an engine what it decides itself, and from now on every change of it.
+    func tell(_ engine: any BrowserEngine) {
+        self.engine = engine
+        Task {
+            await reading?.value
+            if engine.keepsZoom {
+                let zooms = rules.takeZooms()
+                for (host, zoom) in zooms { engine.setZoom(zoom, ofHost: host) }
+                if !zooms.isEmpty { file.save(rules) }
+            }
+            engine.setAwakeSites(rules.awake)
+        }
     }
 
     @discardableResult
     func change<Result>(_ body: (inout SiteRules) -> Result) -> Result {
         isChanged = true
+        let awake = rules.awake
         let result = body(&rules)
         file.save(rules)
+        if awake != rules.awake { engine?.setAwakeSites(rules.awake) }
         return result
     }
 }

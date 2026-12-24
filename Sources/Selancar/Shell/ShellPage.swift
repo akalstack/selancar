@@ -87,9 +87,18 @@ extension ShellModel {
     // MARK: Zoom
 
     func zoom(_ direction: Int) {
-        guard let url = page?.url, let zoom = space.sites.change({ $0.changeZoom(of: url, direction) }) else { return }
-        // Every tab of that site, also the one beside it.
-        for model in store.models.values where model.page?.url?.host() == url.host() { model.page?.engine.zoom = zoom }
+        guard let page, let url = page.url else { return }
+        let zoom: Double
+        if space.engine.keepsZoom {
+            // It tells the other tabs of that site by itself.
+            zoom = SiteRules.zoom(after: page.engine.zoom, direction)
+            page.engine.zoom = zoom
+        } else {
+            guard let next = space.sites.change({ $0.changeZoom(of: url, direction) }) else { return }
+            zoom = next
+            // Every tab of that site, also the one beside it.
+            for model in store.models.values where model.page?.url?.host() == url.host() { model.page?.engine.zoom = zoom }
+        }
         let percent = "\(Int((zoom * 100).rounded())) %"
         notify(
             Notice(

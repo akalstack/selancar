@@ -32,6 +32,9 @@ public struct SiteRules: Equatable, Sendable, Codable {
     /// By host. A site with the usual size is not listed.
     public private(set) var zooms: [String: Double] = [:]
     public private(set) var awake: [String] = []
+    /// An engine that remembers the zoom itself has taken over what is listed here. The list stays as it was, for the
+    /// engine that does not. Nil is no: older files do not have it.
+    private var isZoomTaken: Bool?
 
     public init() {}
 
@@ -69,12 +72,23 @@ public struct SiteRules: Equatable, Sendable, Codable {
     @discardableResult
     public mutating func changeZoom(of url: URL?, _ direction: Int) -> Double? {
         guard let host = url?.host()?.lowercased(), !host.isEmpty else { return nil }
-        let now = zooms[host] ?? 1
-        let next =
-            direction == 0
-            ? 1 : direction > 0 ? Self.steps.first { $0 > now + 0.001 } ?? now : Self.steps.last { $0 < now - 0.001 } ?? now
+        let next = Self.zoom(after: zooms[host] ?? 1, direction)
         zooms[host] = next == 1 ? nil : next
         return next
+    }
+
+    /// - Parameter direction: 1 is larger, -1 smaller, 0 the usual size.
+    public static func zoom(after now: Double, _ direction: Int) -> Double {
+        if direction == 0 { return 1 }
+        return direction > 0 ? steps.first { $0 > now + 0.001 } ?? now : steps.last { $0 < now - 0.001 } ?? now
+    }
+
+    /// For an engine that remembers the zoom itself.
+    /// - Returns: What was chosen before. Only the first time, because from then on the engine knows better.
+    public mutating func takeZooms() -> [String: Double] {
+        guard isZoomTaken != true else { return [:] }
+        isZoomTaken = true
+        return zooms
     }
 
     // MARK: Sleeping

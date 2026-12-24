@@ -73,6 +73,24 @@ public final class ChromiumEngine: BrowserEngine {
     }
 
     public var hasMemorySaver: Bool { true }
+    public var keepsZoom: Bool { true }
+
+    public func setZoom(_ zoom: Double, ofHost host: String) {
+        whenReady { [bridge, id] in bridge.site_zoom(id, host, zoom) }
+    }
+
+    public func setAwakeSites(_ sites: [String]) {
+        whenReady { [bridge, id] in bridge.set_awake_sites(id, sites.joined(separator: ",")) }
+    }
+
+    public func deleteVisits(_ visits: DeletedVisits) {
+        whenReady { [bridge, id] in
+            switch visits {
+            case .pages(let urls): bridge.history_delete(id, urls.map(\.absoluteString).joined(separator: "\n"))
+            case .since(let time): bridge.history_delete_since(id, time?.timeIntervalSince1970 ?? 0)
+            }
+        }
+    }
 
     public func clearData(since time: Date?) async {
         await ready()
@@ -196,10 +214,20 @@ public final class ChromiumEngine: BrowserEngine {
         guard hasLoaded != nil else { return whenReady { [weak self, weak page] in page.map { self?.open($0) } } }
         afterListening { [weak self, weak page] in
             guard let self, let page, page.id == 0, let url = page.firstURL else { return }
-            page.firstURL = nil
+            let state = page.firstState
+            (page.firstURL, page.firstState) = (nil, nil)
             let row = rows.first { row in row.order.contains { $0 === page } } ?? rows.last ?? backstage
             var id: SelancarPageID = 0
-            listen { id = self.bridge.page_open(row.id, url, page === row.active) }
+            listen {
+                let isActive = page === row.active
+                if let state {
+                    id = state.withUnsafeBytes {
+                        self.bridge.page_restore(
+                            row.id, $0.baseAddress?.assumingMemoryBound(to: UInt8.self), state.count, isActive)
+                    }
+                }
+                if id == 0 { id = self.bridge.page_open(row.id, url, isActive) }
+            }
             guard id != 0 else { return page.couldNotOpen() }
             pages[id] = page
             page.attach(id, in: row.id)

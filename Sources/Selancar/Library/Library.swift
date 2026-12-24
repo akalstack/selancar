@@ -1,4 +1,5 @@
 import SelancarCore
+import SelancarEngine
 import SwiftUI
 
 /// The bookmarks of a profile. A private window uses the ones of the profile it came from.
@@ -39,6 +40,8 @@ final class Library {
     private(set) var version = 0
     @ObservationIgnored let history: History
     @ObservationIgnored private let keeps: Bool
+    /// For an engine that keeps a list of its own.
+    @ObservationIgnored var didDelete: (DeletedVisits) -> Void = { _ in }
     /// In this run and only in memory, for private windows and tests.
     @ObservationIgnored private var visits: [String: Int] = [:]
 
@@ -92,17 +95,19 @@ final class Library {
 
     func delete(_ urls: [URL]) async {
         await history.delete(urls)
+        didDelete(.pages(urls))
         await reload()
     }
 
     func deleteHistory(since start: Date?) async {
         await history.delete(since: start)
+        didDelete(.since(start))
         if start == nil { visits = [:] }
         await reload()
     }
 
     func deleteHistory(of site: String) async {
-        await history.deleteSite(site)
+        didDelete(.pages(await history.deleteSite(site)))
         visits[site] = nil
         await reload()
     }
