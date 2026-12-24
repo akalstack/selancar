@@ -4,6 +4,7 @@
 # Without SELANCAR_SIGN_IDENTITY it is only signed for this Mac.
 #
 # scripts/with-signature.sh sets that and SELANCAR_SIGN_KEYCHAIN, where the certificate is.
+# SELANCAR_SIGN_SKIP names a part that is signed already.
 # SELANCAR_SIGN_TIME=none leaves out Apple's time stamp, for builds that stay on this Mac.
 #
 # It finds nested apps, frameworks and programs by itself, so Chromium's framework and helper apps need nothing new here.
@@ -36,6 +37,7 @@ sign() {
     case "$file" in *"/$(basename "$file").framework/"*) continue ;; esac
     if file -b "$file" | grep -q "Mach-O"; then echo "$file"; fi
   done
-} | awk '{ print gsub("/", "/") "\t" $0 }' | sort -rn | cut -f2- | while IFS= read -r part; do sign "$part" || exit 1; done
+} | { if [ -n "${SELANCAR_SIGN_SKIP:-}" ]; then grep -vF "/$SELANCAR_SIGN_SKIP"; else cat; fi; } |
+  awk '{ print gsub("/", "/") "\t" $0 }' | sort -rn | cut -f2- | while IFS= read -r part; do sign "$part" || exit 1; done
 sign "$app"
 codesign --verify --deep --strict "$app"

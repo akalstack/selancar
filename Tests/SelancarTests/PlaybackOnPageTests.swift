@@ -58,6 +58,19 @@ private final class PretendPage: BlankPage, PageActions {
     }
 }
 
+/// AI at work in a page, which would say yes to everything.
+private final class EagerAI: PageGuardian {
+    var asked = 0
+    private func yes() -> Bool {
+        asked += 1
+        return true
+    }
+    func page(_ page: any PageEngine, mayOpen url: URL) async -> Bool { yes() }
+    func page(_ page: any PageEngine, mayDownload url: URL, name: String) async -> Bool { yes() }
+    func page(_ page: any PageEngine, asks question: String) async -> Bool? { yes() }
+    func page(_ page: any PageEngine, says message: String) -> Bool { yes() }
+}
+
 extension AppTests {
     /// Which engine opens a site, and what the person sees and can say about it.
     @Suite struct PlaybackOnPageTests {
@@ -228,6 +241,19 @@ extension AppTests {
             #expect(shell.store.models[id]?.page?.engine.playsProtected == true)
             #expect(try playback.choices == PlaybackChoices(), "the person was never there")
             #expect(shell.notice == nil && shell.playbackOffer == nil)
+        }
+
+        @Test(arguments: PagePermission.allCases)
+        func `only the person answers what a site asks for, also while AI works in the page`(kind: PagePermission) async throws {
+            _ = try await open(other)
+            let page = try #require(main.pages.last), ai = EagerAI()
+            page.guardian = ai
+            let answer = Task { await shell.store.page(page, asksFor: [kind], site: other) }
+            try await until("the question") { shell.question != nil }
+            await window.rest()
+            #expect(shell.question != nil && ai.asked == 0, "it waits")
+            shell.answer(try #require(shell.question), false)
+            #expect(await answer.value == false)
         }
 
         @Test func `clearing reaches both engines`() async throws {
