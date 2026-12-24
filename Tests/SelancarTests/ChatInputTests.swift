@@ -202,7 +202,7 @@ extension AppTests {
 
         // MARK: Tidy
 
-        @Test func `with tabs on top the tidy button comes after the plus`() {
+        @Test func `with tabs on top the tidy button comes after the last tab`() {
             _ = open(8)
             shell.look.set(TabLayout.horizontal)
             defer { shell.look.set(TabLayout.vertical) }

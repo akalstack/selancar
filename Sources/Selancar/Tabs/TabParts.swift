@@ -4,6 +4,7 @@ import SwiftUI
 
 /// The name of a group. A click folds it, a double click changes its name, and dragging it moves the group.
 struct GroupHeading: View {
+    @Environment(\.tabCorner) private var corner
     let shell: ShellModel
     let id: TabGroup.ID
     let name: String
@@ -47,7 +48,7 @@ struct GroupHeading: View {
         .padding(.leading, isRow ? 9 : 10).padding(.trailing, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous).fill(isHovering ? color.opacity(0.1) : .clear)
+            RoundedRectangle(cornerRadius: corner, style: .continuous).fill(isHovering ? color.opacity(0.1) : .clear)
         )
         .contentShape(Reaching(reach))
         .onHover { isHovering = $0 }
@@ -94,6 +95,7 @@ private struct NameField: View {
 
 /// Tabs that were not used for a while. Nothing is closed: they wait here.
 struct EarlierHeading: View {
+    @Environment(\.tabCorner) private var corner
     let count: Int
     let isOpen: Bool
     let isRow: Bool
@@ -120,7 +122,7 @@ struct EarlierHeading: View {
             .padding(.leading, isRow ? 9 : 8).padding(.trailing, 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous).fill(
+                RoundedRectangle(cornerRadius: corner, style: .continuous).fill(
                     isHovering ? Theme.hover(of: profileColor) : .clear)
             )
             .contentShape(Reaching(reach))
@@ -134,10 +136,11 @@ struct EarlierHeading: View {
 
 /// Where the arrow keys are.
 struct CursorRing: View {
+    @Environment(\.tabCorner) private var corner
     let frame: CGRect
 
     var body: some View {
-        RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous).strokeBorder(Theme.accent, lineWidth: 2)
+        RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(Theme.accent, lineWidth: 2)
             .frame(width: frame.width, height: frame.height)
             .offset(x: frame.minX, y: frame.minY)
             .transaction { $0.animation = nil }
@@ -287,4 +290,11 @@ struct GroupMenu: View {
             Button("Close Group") { shell.closeGroup(id, from: .pointer) }
         }
     }
+}
+
+extension EnvironmentValues {
+    /// Of a tab and of what lies behind it. On top both are fully round.
+    @Entry var tabCorner: CGFloat = Theme.tabRadius
+    /// The tabs lie in the bar on top.
+    @Entry var hasTabBar = false
 }

@@ -140,5 +140,27 @@ extension AppTests {
             }
             #expect(store.tabs.tabs.map(\.id) == [ids[0], ids[4], ids[5]] && store.tabs.activeID == ids[0])
         }
+
+        @Test func `on top the next cross comes under the pointer, and the tabs grow when it leaves`() async throws {
+            shell.look.set(TabLayout.horizontal)
+            defer { shell.look.set(TabLayout.vertical) }
+            let ids = await open(8)
+            func frame(_ id: TabID) throws -> CGRect {
+                try #require(TabArea.arrangement(for: shell).frames(store.outline).tabs[id])
+            }
+            let row = try frame(ids[2])
+            let cross = CGPoint(x: stage.tabs.frame.minX + row.minX + 8, y: stage.tabs.frame.minY + row.midY)
+            defer { window.pretendPointer = nil }
+            MotionBench.hover(cross, in: window)
+            for left in [7, 6] {
+                await window.rest()
+                try mouse(.leftMouseDown, cross)
+                try mouse(.leftMouseUp, cross)
+                try await until("one tab less") { store.tabs.tabs.count == left }
+            }
+            #expect(try frame(ids[4]) == row)
+            shell.releaseTabWidths()
+            #expect(try frame(ids[4]).width > row.width)
+        }
     }
 }

@@ -26,6 +26,7 @@ struct NavigationButtons: View {
                 UpdateButton(updates: updates).transition(.opacity)
             }
         }
+        .environment(\.hasRoundButtons, shell.look.tabs == .horizontal)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         // Not the letters before them: those would push all others aside. See `StageView.arrange`.
         .animation(motion.fade, value: shell.extraButtons - shell.letters)
@@ -60,11 +61,13 @@ struct NavigationButtons: View {
 /// The tab list, in front of the sidebar or in the row on top.
 struct TabArea: View {
     let shell: ShellModel
+    @Environment(MotionSettings.self) private var motion
     /// The part of a long list that is in view, in steps, so scrolling does not redraw it all the time.
     @State private var scrolled: CGFloat = 0
     private nonisolated static let step: CGFloat = 200
 
     @State private var place = ListPlace()
+    @State private var ends = SoftEnds.Ends(isAtStart: true, isAtEnd: true)
     private var scroller: ListScroller { shell.list }
 
     static func arrangement(for shell: ShellModel) -> any TabArrangement {
@@ -73,7 +76,8 @@ struct TabArea: View {
         case .vertical: VerticalTabArrangement(width: layout.sidebar.width - ShellLayout.tabInset * 2, size: layout.tabSize)
         case .horizontal:
             HorizontalTabArrangement(
-                width: layout.tabRowWidth, size: layout.tabSize, extra: shell.ai.isOn(.tidy) ? TidyButton.width : 0)
+                width: max(0, layout.tabBar.width), size: layout.tabSize, extra: shell.canTidy ? TidyButton.width : 0,
+                active: shell.store.activeID, kept: shell.keptTabWidth)
         }
     }
 
@@ -104,6 +108,12 @@ struct TabArea: View {
                 } action: {
                     scrolled = $0
                 }
+                .onGeometryChange(for: SoftEnds.Ends.self) { [width = area.size.width] content in
+                    let frame = content.frame(in: .named("tabArea"))
+                    return SoftEnds.Ends(isAtStart: frame.minX > -1, isAtEnd: frame.maxX < width + 1)
+                } action: {
+                    if !isVertical { ends = $0 }
+                }
                 // Exact, but nothing is drawn because of it.
                 .onGeometryChange(for: CGPoint.self) {
                     $0.frame(in: .named("tabArea")).origin
@@ -115,6 +125,7 @@ struct TabArea: View {
             .scrollIndicators(.never)
             // Tabs dragged up to be pinned pass over the window buttons, long lists do not.
             .scrollClipDisabled(fits(in: area.size))
+            .modifier(SoftEnded(isInBar: !isVertical, isOn: !fits(in: area.size), ends: ends))
             .scrollDisabled(!isVertical && shell.windowWidth == 0)
             .onChange(of: shell.store.activeID) { reveal { $0.activeID.flatMap($0.outline.row(of:)) } }
             .onChange(of: shell.store.selection.cursor) { reveal { $0.selection.cursor } }
@@ -127,7 +138,14 @@ struct TabArea: View {
         }
         .environment(\.profileColor, shell.profileColor)
         .onAppear { place.area = { [shell] in (shell.stage as? StageView)?.tabs.frame.origin ?? .zero } }
-        .onChange(of: isVertical ? nil : shell.store.outline) { (shell.stage as? StageView)?.fitTabs() }
+        .environment(\.tabCorner, isVertical ? Theme.tabRadius : shell.look.tabSize == .compact ? 11 : 14)
+        .environment(\.hasTabBar, !isVertical)
+        // The panel takes room from the page, and the bar goes with the page.
+        .animation(isVertical ? nil : motion.move(.slide), value: shell.hasPanel)
+        .animation(isVertical ? nil : motion.move(.neighbors), value: shell.canTidy)
+        .onChange(of: isVertical ? nil : Self.arrangement(for: shell).frames(shell.store.outline).size.width) {
+            (shell.stage as? StageView)?.fitTabs()
+        }
     }
 
     /// A row on top that is longer than its room would run under the window buttons, and a list over the edge of the
@@ -236,5 +254,96 @@ private struct ListGround: NSViewRepresentable {
     private final class Ground: NSView {
         override var isFlipped: Bool { true }
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+}
+
+/// More tabs than fit fade out at the ends of the bar, where there are more.
+private struct SoftEnds: View {
+    nonisolated struct Ends: Equatable {
+        var isAtStart: Bool
+        var isAtEnd: Bool
+    }
+    let isOn: Bool
+    let ends: Ends
+
+    var body: some View {
+        if isOn {
+            HStack(spacing: 0) {
+                LinearGradient(colors: [ends.isAtStart ? .black : .clear, .black], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 20)
+                Rectangle()
+                LinearGradient(colors: [.black, ends.isAtEnd ? .black : .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 20)
+            }
+        } else {
+            // Nothing is cut off: a tab on its way to the pinned ones passes over the edge.
+            Rectangle().padding(-300)
+        }
+    }
+}
+
+private struct SoftEnded: ViewModifier {
+    let isInBar: Bool
+    let isOn: Bool
+    let ends: SoftEnds.Ends
+
+    func body(content: Content) -> some View {
+        if isInBar { content.mask { SoftEnds(isOn: isOn, ends: ends) } } else { content }
+    }
+}
+
+/// The bar behind the tabs on top. The tabs lie in a view of their own, so what is empty moves the window.
+final class TabBarView: NSView {
+    private let shell: ShellModel
+    private let ground: HostView<AnyView>
+
+    init(shell: ShellModel) {
+        self.shell = shell
+        ground = .of(BarGround(), shell.motion)
+        super.init(frame: .zero)
+        wantsLayer = true
+        addSubview(ground)
+        addTrackingArea(
+            NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+        setAccessibilityHidden(true)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        ground.frame = bounds
+    }
+
+    override func mouseExited(with event: NSEvent) { shell.releaseTabWidths() }
+}
+
+/// Behind the tabs on top, and behind the buttons of the toolbar that belong together.
+struct BarGround: View {
+    var body: some View {
+        Capsule().fill(Theme.field)
+            .strokeBorder(DisplayNeeds.shared.increasesContrast ? Theme.hairline : .clear)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The plus in the toolbar, with tabs on top.
+struct ToolbarNewTab: View {
+    let shell: ShellModel
+
+    var body: some View {
+        let store = shell.store
+        IconButton(symbol: "plus", label: "New Tab", keys: shell.keys(.newTab)) { shell.perform(.newTab, from: .pointer) }
+            .environment(\.hasRoundButtons, true)
+            .background(Circle().fill(store.isLinkOverList ? Theme.selected : .clear).padding(ShellLayout.buttonReach))
+            .overlay {
+                if store.showsCursor, store.selection.cursor == .newTab {
+                    Circle().strokeBorder(Theme.accent, lineWidth: 2).padding(ShellLayout.buttonReach)
+                }
+            }
     }
 }

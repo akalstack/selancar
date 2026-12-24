@@ -26,6 +26,18 @@ struct Notice: Identifiable {
 extension ShellModel {
     // MARK: Closing
 
+    /// Closing one after the other with the pointer: the next cross comes under it, because no tab on top gets another
+    /// width until the pointer leaves the bar. After the last one there is none, so they grow.
+    func keepTabWidths(closing id: TabID) {
+        guard let arrangement = TabArea.arrangement(for: self) as? HorizontalTabArrangement else { return }
+        let outline = store.outline
+        keptTabWidth = outline.units.last?.tabs.last == id ? nil : arrangement.share(outline)
+    }
+
+    func releaseTabWidths() {
+        if keptTabWidth != nil { withAnimation(motion.morph(.neighbors)) { keptTabWidth = nil } }
+    }
+
     func closeTabs(_ ids: [TabID], from origin: ActionOrigin) {
         let before = store.tabs.tabs.count
         store.close(ids, from: origin)

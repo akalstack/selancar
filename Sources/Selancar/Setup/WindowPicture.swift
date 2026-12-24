@@ -50,18 +50,21 @@ struct WindowPicture: View {
 
     private func tabs(_ layout: ShellLayout) -> some View {
         let isVertical = layout.tabs == .vertical
-        let area = layout.tabArea(contentWidth: 700)
+        let area = layout.tabArea(contentWidth: .infinity)
         let pins = model.arrived.count
-        let pinWidth: CGFloat = isVertical ? 50 : 40
+        let pinWidth: CGFloat = isVertical ? 50 : 36
         let pinRoom = pins == 0 ? 0 : isVertical ? 0 : CGFloat(pins) * (pinWidth + 4) + 6
+        let tabWidth = isVertical ? area.width : max(0, (area.width - 6 - pinRoom) / 4)
+        let corner: CGFloat = isVertical ? Theme.tabRadius : 14, inset: CGFloat = isVertical ? 0 : 3
         let below: CGFloat = pins > 0 && isVertical ? 52 : 0
         return ZStack(alignment: .topLeading) {
+            if !isVertical { Capsule().fill(Theme.field).frame(width: area.width, height: area.height) }
             ForEach(0..<4, id: \.self) { index in
                 // They come from the side of the choices, one after the other.
                 SiteTile(name: model.arrived.indices.contains(index) ? model.arrived[index] : "", size: 22)
-                    .frame(width: pinWidth, height: isVertical ? 40 : 34)
-                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.field))
-                    .offset(x: CGFloat(index) * (pinWidth + 4))
+                    .frame(width: pinWidth, height: isVertical ? 40 : 28)
+                    .background(RoundedRectangle(cornerRadius: isVertical ? 9 : 14, style: .continuous).fill(Theme.field))
+                    .offset(x: inset + CGFloat(index) * (pinWidth + 4), y: inset)
                     .offset(x: index >= pins ? -260 : 0, y: index >= pins ? 120 : 0)
                     .opacity(index >= pins ? 0 : 1)
                     .animation(model.shell.motion.move(.setupStep)?.delay(Double(index) * 0.05), value: pins)
@@ -74,13 +77,15 @@ struct WindowPicture: View {
                         .frame(width: [84, 104, 70, 92][index], height: 8)
                 }
                 .padding(.leading, 10)
-                .frame(width: isVertical ? area.width : 150, height: isVertical ? 36 : 34, alignment: .leading)
+                .frame(width: tabWidth, height: isVertical ? 36 : 28, alignment: isVertical ? .leading : .center)
+                .clipped()
                 .background(
-                    RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous).fill(
+                    RoundedRectangle(cornerRadius: corner, style: .continuous).fill(
                         index == 0 ? Theme.highlight : .clear)
                 )
                 .offset(
-                    x: isVertical ? 0 : pinRoom + CGFloat(index) * 154, y: isVertical ? below + CGFloat(index) * 40 : 0)
+                    x: isVertical ? 0 : inset + pinRoom + CGFloat(index) * tabWidth,
+                    y: isVertical ? below + CGFloat(index) * 40 : inset)
             }
             if model.shell.ai.isOn(.tidy), isVertical {
                 Label("Tidy", systemImage: "square.3.layers.3d").font(.system(size: 15, weight: .medium))

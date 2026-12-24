@@ -15,6 +15,8 @@ struct TabStrip: View {
 
     private var store: BrowserStore { shell.store }
     @Environment(MotionSettings.self) private var motion
+    @Environment(\.tabCorner) private var corner
+    private var isVertical: Bool { shell.look.tabs == .vertical }
     @State private var held: Held?
     /// Where each item is on screen right now, so it can be caught while it moves.
     @State private var positions = LivePositions()
@@ -92,17 +94,20 @@ struct TabStrip: View {
                     heading(id, name: name, isFolded: isFolded, count: count, frame: frame, frames: frames)
                 }
             }
-            NewTabButton(isTarget: store.isLinkOverList, reach: frames.reach(of: .newTab)) {
-                shell.perform(.newTab, from: .pointer)
+            if isVertical {
+                NewTabButton(isTarget: store.isLinkOverList, reach: frames.reach(of: .newTab)) {
+                    shell.perform(.newTab, from: .pointer)
+                }
+                .frame(width: frames.newTabButton.width, height: frames.newTabButton.height)
+                .offset(x: frames.newTabButton.minX, y: frames.newTabButton.minY)
+            } else {
+                TabLines(shell: shell, outline: outline, frames: frames, isDragging: held?.isDragging == true)
             }
-            .frame(width: frames.newTabButton.width, height: frames.newTabButton.height)
-            .offset(x: frames.newTabButton.minX, y: frames.newTabButton.minY)
             TidyButton(shell: shell)
                 .frame(width: 28, height: frames.newTabButton.height)
+                // In a row of its own beside the words, or at the end of the bar.
                 .offset(
-                    // In a row of its own beside the words, or after the plus.
-                    x: frames.newTabButton.maxX + (shell.look.tabs == .vertical ? -TidyButton.width : 4),
-                    y: frames.newTabButton.minY)
+                    x: frames.newTabButton.maxX - (isVertical ? TidyButton.width : 0), y: frames.newTabButton.minY)
             if case .earlier(let count, let isOpen)? = outline.rows.first(where: { $0.id == .earlier }),
                 let frame = frames.rows[.earlier]
             {
@@ -115,7 +120,10 @@ struct TabStrip: View {
                 .offset(x: frame.minX, y: frame.minY)
                 .transition(.opacity)
             }
-            if store.showsCursor, held?.isDragging != true, let row = store.selection.cursor, let frame = frames.rows[row] {
+            if store.showsCursor, held?.isDragging != true, let row = store.selection.cursor, let frame = frames.rows[row],
+                // On top the button for a new tab is in the toolbar, and has its own ring.
+                frame.width > 0
+            {
                 CursorRing(frame: frame)
             }
         }
@@ -182,12 +190,14 @@ struct TabStrip: View {
 
     /// Pinned tabs, pages side by side, selected tabs and whatever is lifted lie on a field of their own.
     private func needsField(_ unit: TabOutline.Unit) -> Bool {
-        unit.tabs.count > 1 || store.tabs[unit.id]?.isPinned == true || unit.tabs.contains(where: store.selection.ids.contains)
+        unit.tabs.count > 1 || isTile(unit.tabs) || unit.tabs.contains(where: store.selection.ids.contains)
             || cardOwner.map(unit.tabs.contains) == true || isLifted(unit.id)
     }
 
     /// It always has a background, so being chosen only changes the color of that one.
-    private func hasGround(_ unit: [TabID]) -> Bool { unit.count > 1 || unit.contains { store.tabs[$0]?.isPinned == true } }
+    private func hasGround(_ unit: [TabID]) -> Bool { unit.count > 1 || isTile(unit) }
+    /// On top the bar itself is their background.
+    private func isTile(_ unit: [TabID]) -> Bool { isVertical && unit.contains { store.tabs[$0]?.isPinned == true } }
 
     private func field(_ unit: TabOutline.Unit, _ frames: TabFrames) -> some View {
         let frame = frames.rows[.unit(unit.id)] ?? .zero
@@ -200,10 +210,10 @@ struct TabStrip: View {
             }
             TabCard(isLifted: isLifted(unit.id)).opacity(hasCard ? 1 : 0)
             // On the glow of a profile it would be too dark for its text, so it has the plain ground below it.
-            RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous).fill(isSelected ? Theme.selected : .clear)
+            RoundedRectangle(cornerRadius: corner, style: .continuous).fill(isSelected ? Theme.selected : .clear)
                 .background {
                     if isSelected, shell.profileColor != nil {
-                        RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous).fill(Theme.panel)
+                        RoundedRectangle(cornerRadius: corner, style: .continuous).fill(Theme.panel)
                     }
                 }
         }
@@ -223,10 +233,17 @@ struct TabStrip: View {
         ForEach(store.tabs.groups) { group in
             if let frame = frames.groups[group.id], frame.intersects(visible) || held?.group == group.id {
                 let isHeld = held?.group == group.id && held?.isInList == true
-                RoundedRectangle(cornerRadius: Theme.tabRadius + 2, style: .continuous)
-                    .fill(Theme.group(group.color).opacity(0.1))
+                RoundedRectangle(cornerRadius: corner + 2, style: .continuous)
+                    .fill(isVertical ? Theme.group(group.color).opacity(0.1) : .clear)
                     .background {
                         if isHeld { TabCard(isLifted: true) }
+                    }
+                    .overlay(alignment: .bottom) {
+                        // On top a line in its color runs below its tabs.
+                        if !isVertical {
+                            Capsule().fill(Theme.group(group.color)).frame(height: 2).padding(.horizontal, corner * 0.7)
+                                .offset(y: 2)
+                        }
                     }
                     .frame(width: frame.width, height: frame.height)
                     .modifier(LiveOffset(offset: isHeld ? held!.offset(in: frame.size) : .zero, live: nil, name: "group.grip"))
@@ -678,6 +695,7 @@ private final class AimKeeper {
 
 /// The target of a tab that is held over it: lit softly, with the icons of what will come.
 private struct JoiningIcons: View {
+    @Environment(\.tabCorner) private var corner
     let shell: ShellModel
     let tabs: [TabID]
     let places: [CGRect]
@@ -686,7 +704,7 @@ private struct JoiningIcons: View {
     var body: some View {
         let _ = WorkCount.built("JoiningIcons")
         ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous).fill(Theme.selected)
+            RoundedRectangle(cornerRadius: corner, style: .continuous).fill(Theme.selected)
                 .strokeBorder(Theme.accent.opacity(Theme.presence(0.45)), lineWidth: 1)
                 .frame(width: row.width, height: row.height)
                 .offset(x: row.minX, y: row.minY)
@@ -763,10 +781,11 @@ private struct TabGround: View {
     /// Not by keyboard, where the switch is there at once.
     let isSoft: Bool
     @Environment(\.profileColor) private var profileColor
+    @Environment(\.tabCorner) private var corner
 
     var body: some View {
         let isMarked = isChosen && DisplayNeeds.shared.increasesContrast
-        RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous)
+        RoundedRectangle(cornerRadius: corner, style: .continuous)
             .fill(isChosen ? Theme.highlight(of: profileColor) : Theme.field)
             .strokeBorder(isMarked ? Theme.accent : .clear, lineWidth: 1.5)
             .animation(isSoft ? .easeOut(duration: 0.12) : nil, value: isChosen)
@@ -775,14 +794,19 @@ private struct TabGround: View {
 
 private struct TabCard: View {
     let isLifted: Bool
+    @Environment(\.tabCorner) private var corner
+    @Environment(\.hasTabBar) private var isInBar
     @Environment(MotionSettings.self) private var motion
     @Environment(\.profileColor) private var profileColor
 
     var body: some View {
-        RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous)
+        RoundedRectangle(cornerRadius: corner, style: .continuous)
             .fill(Theme.highlight(of: profileColor))
             // Which tab is open must not depend on a slightly lighter color.
-            .strokeBorder(DisplayNeeds.shared.increasesContrast ? Theme.accent : .clear, lineWidth: 1.5)
+            .strokeBorder(
+                DisplayNeeds.shared.increasesContrast ? Theme.accent : isInBar ? Theme.hairline : .clear,
+                lineWidth: DisplayNeeds.shared.increasesContrast ? 1.5 : 0.5
+            )
             .shadow(
                 color: .black.opacity(motion.effects == .full ? (isLifted ? 0.24 : 0.10) : 0),
                 radius: isLifted ? 9 : 2, y: isLifted ? 5 : 1)
@@ -820,6 +844,7 @@ private struct AnimatedValue<Content: View>: View {
 
 /// Tabs that belong to one chat lie on one field, so it shows which pages AI opened for it.
 private struct SharedChatGroups: View {
+    @Environment(\.tabCorner) private var corner
     let shell: ShellModel
     let frames: TabFrames
 
@@ -827,7 +852,7 @@ private struct SharedChatGroups: View {
         let _ = WorkCount.built("SharedChatGroups")
         ForEach(groups, id: \.first) { group in
             let area = group.compactMap { frames.tabs[$0] }.reduce(CGRect.null) { $0.union($1) }
-            RoundedRectangle(cornerRadius: Theme.tabRadius + 2, style: .continuous)
+            RoundedRectangle(cornerRadius: corner + 2, style: .continuous)
                 .fill(Theme.field)
                 .frame(width: area.width, height: area.height + 4)
                 .offset(x: area.minX, y: area.minY - 2)
@@ -868,6 +893,7 @@ private struct TabCell: View {
     let place: () -> CGRect
     @State private var isHovering = false
     @Environment(MotionSettings.self) private var motion
+    @Environment(\.tabCorner) private var corner
 
     private var isPinned: Bool { tab.isPinned }
 
@@ -879,7 +905,9 @@ private struct TabCell: View {
             let showsTitle = !isPinned && size.width > 72
             HStack(spacing: isPart ? 6 : 8) {
                 // Of the pages side by side, the active one stands out.
-                icon.opacity(isPart && !isActive ? Theme.presence(0.6) : 1).overlay(alignment: .bottomTrailing) {
+                icon.opacity(hidesIcon(size) ? 0 : isPart && !isActive ? Theme.presence(0.6) : 1).overlay(
+                    alignment: .bottomTrailing
+                ) {
                     if let mark, showsPage || mark != .working {
                         AgentMarkView(mark: mark)
                             .padding(1.5).background(Circle().fill(isActive ? Theme.surface : Theme.panel))
@@ -900,24 +928,35 @@ private struct TabCell: View {
                         isActive ? Theme.ink : Theme.ink.opacity(Theme.presence(isFaded && !isHovering ? 0.66 : 0.78))
                     )
                     .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: isInSidebar || !showsTitle ? .infinity : nil, alignment: .leading)
                     // The cross takes no room from it. The words fade out below it.
-                    .mask { TitleFade(isOn: showsClose, room: Self.edge(isPart: isPart) + closeSize - 8) }
+                    .mask { TitleFade(isOn: showsClose && isInSidebar, room: Self.edge(isPart: isPart) + closeSize - 8) }
                     .opacity(showsTitle ? 1 : 0)
             }
-            .padding(.leading, showsTitle ? Self.edge(isPart: isPart) : max(0, (size.width - 20) / 2))
-            .padding(.trailing, showsTitle ? 8 : 0)
-            .frame(width: size.width, height: size.height, alignment: .leading)
+            .padding(.leading, showsTitle ? Self.start(size, isPart, isInSidebar) : max(0, (size.width - 20) / 2))
+            .padding(.trailing, showsTitle ? (isInSidebar ? 8 : Self.start(size, isPart, isInSidebar)) : 0)
+            // On top the icon and the name stand together in the middle.
+            .frame(width: size.width, height: size.height, alignment: isInSidebar || !showsTitle ? .leading : .center)
             .clipped()
         }
         .background {
-            RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous)
+            RoundedRectangle(cornerRadius: corner, style: .continuous)
                 .fill(isHovering && !isActive && !isDragging ? Theme.hover(of: shell.profileColor) : .clear)
         }
         .overlay {
             GeometryReader { tab in
-                ZStack(alignment: .trailing) {
-                    if showsClose, tab.size.width > 60 {
+                ZStack(alignment: isInSidebar ? .trailing : .leading) {
+                    if showsClose, !isInSidebar, tab.size.width > 72 {
+                        let size = tab.size.height < 26 ? RowButton.compact : RowButton.size
+                        let above = (tab.size.height - size) / 2
+                        // At the start, where the next tab has it too after this one is closed.
+                        RowButton(
+                            symbol: "xmark", label: "Close tab", size: size,
+                            reach: EdgeReach(top: above, left: 5, bottom: above, right: 3), action: close
+                        )
+                        .transition(.opacity)
+                    }
+                    if showsClose, isInSidebar, tab.size.width > 60 {
                         // As far from this edge as the icon is from the other. In a narrow tab it stays clear of the icon.
                         let edge = tab.size.width > 72 ? Self.edge(isPart: isPart) : 3
                         let size = tab.size.height < 32 ? RowButton.compact : RowButton.size
@@ -929,7 +968,7 @@ private struct TabCell: View {
                         .transition(.opacity)
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isInSidebar ? .trailing : .leading)
                 .animation(.easeOut(duration: 0.1), value: showsClose)
             }
         }
@@ -971,8 +1010,19 @@ private struct TabCell: View {
     }
 
     private func close() {
+        if !isInSidebar { shell.keepTabWidths(closing: model.id) }
         shell.closeTabs([model.id], from: .pointer)
         (shell.stage as? StageView)?.pointAgain()
+    }
+
+    /// On top a wide tab keeps room for its cross at the start. In a narrow one the cross takes the place of the icon,
+    /// and the name stays where it is.
+    private static func start(_ size: CGSize, _ isPart: Bool, _ isInSidebar: Bool) -> CGFloat {
+        isInSidebar || !isRoomy(size, isPart) ? edge(isPart: isPart) : 28
+    }
+    private static func isRoomy(_ size: CGSize, _ isPart: Bool) -> Bool { size.width >= 150 && !isPart }
+    private func hidesIcon(_ size: CGSize) -> Bool {
+        showsClose && !isInSidebar && size.width > 72 && !Self.isRoomy(size, isPart)
     }
 
     /// From the edge of the tab to its icon, and from the cross to the other edge.
@@ -1011,7 +1061,8 @@ private struct TabCell: View {
     /// Only where the row does not say it all.
     private var label: HoverLabels.Label? {
         guard !isDragging else { return nil }
-        let size = place().size, room = size.width - (isPart ? 7 + 20 + 6 : 9 + 20 + 8) - (size.height - 2)
+        let size = place().size, around = Self.start(size, isPart, isInSidebar)
+        let room = size.width - around - 20 - (isPart ? 6 : 8) - (isInSidebar ? 8 : around)
         let isCut = isPinned || size.width <= 72 || TabTitle.width(title, isActive: isActive) > room
         guard isCut || isFaded else { return nil }
         let site = showsPage ? page?.url?.siteName : nil
@@ -1069,6 +1120,34 @@ private struct TabCell: View {
     }
 }
 
+/// Thin lines between tabs on top. None beside the one in view, or beside the one under the pointer.
+private struct TabLines: View {
+    let shell: ShellModel
+    let outline: TabOutline
+    let frames: TabFrames
+    let isDragging: Bool
+
+    var body: some View {
+        let store = shell.store
+        let clear = Set([store.activeID, store.hoveredID].compactMap(\.self)).union(store.selection.ids)
+        let units = outline.pinned + outline.units
+        ZStack(alignment: .topLeading) {
+            ForEach(Array(zip(units, units.dropFirst())), id: \.1.id) { before, unit in
+                if let left = frames.rows[.unit(before.id)], let right = frames.rows[.unit(unit.id)] {
+                    // Where the name of a group or the end of the pinned tabs is between them, there is no line.
+                    let isNext = right.minX - left.maxX < 4
+                    Rectangle().fill(Theme.hairline).frame(width: 1, height: 12)
+                        .opacity(isNext && !isDragging && clear.isDisjoint(with: before.tabs + unit.tabs) ? 1 : 0)
+                        .offset(x: (left.maxX + right.minX - 1) / 2, y: right.midY - 6)
+                }
+            }
+        }
+        .animation(.easeOut(duration: 0.1), value: clear)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 /// Lets the end of a title fade out below the cross. The title itself keeps its place and its length.
 private struct TitleFade: View {
     let isOn: Bool
@@ -1097,6 +1176,7 @@ private struct NewTabButton: View {
     let reach: EdgeReach
     let action: () -> Void
     @Environment(\.profileColor) private var profileColor
+    @Environment(\.tabCorner) private var corner
     @State private var isHovering = false
 
     var body: some View {
@@ -1113,7 +1193,7 @@ private struct NewTabButton: View {
             .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .clipped()
             .background(
-                RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous)
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
                     .fill(isTarget ? Theme.selected : isHovering ? Theme.hover(of: profileColor) : .clear)
             )
             .contentShape(Reaching(reach))

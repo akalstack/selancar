@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Tabs on top** look new: the toolbar stays where it is, and one round bar with all tabs lies right above the page. Tabs share its whole width, with icon and name in the middle and the cross at the left. New Tab is beside the AI button. While you close tabs one after the other, the next cross comes under the pointer
 - **A quieter close button** in tabs: a small cross that belongs to the row, with a background only when the pointer is on it. The title no longer jumps. Small buttons in other rows look the same
 - **Drop a tab on another tab** to see both side by side. Hold it still over the middle of a tab until that one lights up, then let go. Undo puts both back. Press a page of a shared item for a moment to drag only that page out
 - A question asked right after you choose a connector, another AI or what AI may do now always goes with that choice. Before, the question could be faster

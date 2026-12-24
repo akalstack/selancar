@@ -22,6 +22,11 @@ final class StageView: NSView, ShellStage {
     let tabs: TabListView
     private let sidebarButton: NSView
     private let navigation: HostView<AnyView>
+    /// Only with tabs on top.
+    private let tabBar: TabBarView
+    private let navigationGround: NSView
+    private let actionGround: NSView
+    private let newTab: NSView
     private let address: AddressBarView
     let addressHead: AddressHead
     private let extensions: NSView
@@ -81,6 +86,10 @@ final class StageView: NSView, ShellStage {
                 shell.toggleSidebar(from: .pointer)
             })
         navigation = host(NavigationButtons(shell: shell), isCalm: true)
+        tabBar = TabBarView(shell: shell)
+        navigationGround = host(BarGround())
+        actionGround = host(BarGround())
+        newTab = host(ToolbarNewTab(shell: shell))
         address = AddressBarView(shell: shell)
         addressHead = AddressHead(shell: shell)
         extensions = host(ExtensionButtons(shell: shell), isCalm: true)
@@ -101,7 +110,8 @@ final class StageView: NSView, ShellStage {
         // The sidebar and its tabs lie above the pages, because a hidden sidebar slides out over them.
         backstage.setAccessibilityHidden(true)
         for view in [
-            backstage, background, barGlow, dragArea, navigation, address, addressHead, extensions, paper, pages, sidePanel,
+            backstage, background, barGlow, dragArea, tabBar, navigationGround, actionGround, navigation, newTab, address,
+            addressHead, extensions, paper, pages, sidePanel,
             panelShadow,
             glow, start,
             input,
@@ -351,9 +361,18 @@ final class StageView: NSView, ShellStage {
         profileGlow.move(to: layout.sidebar, with: spring)
         let trades = tabsBefore != shell.look.tabs
         tabsBefore = shell.look.tabs
-        tabs.move(to: layout.tabArea(contentWidth: tabContentWidth), with: trades ? nil : spring)
+        // On top they get narrower one by one, inside a view that is as large as it will be.
+        tabs.move(to: layout.tabArea(contentWidth: tabContentWidth), with: trades || layout.tabs == .horizontal ? nil : spring)
         profiles.move(to: layout.profileRow, with: trades ? nil : spring)
-        // From the side to the top, or back. The address is still where the tabs go.
+        for (view, frame) in [
+            (tabBar, layout.tabBar), (navigationGround, layout.navigationGroup), (actionGround, layout.actionGroup),
+            (newTab, Self.reach(layout.newTabButton)),
+        ] as [(NSView, CGRect)] {
+            view.isHidden = layout.tabs == .vertical || frame.isEmpty
+            view.move(to: frame, with: trades ? nil : spring)
+            if trades, spring != nil, !view.isHidden { view.fadeIn(over: MotionToken.fade, after: 0.16) }
+        }
+        // From the side to the top, or back. The page still makes room for them.
         if trades, spring != nil { tabs.fadeIn(over: MotionToken.fade, after: 0.16) }
         sidebarButton.move(to: Self.reach(layout.sidebarButton), with: spring)
         // Beside the window buttons it stays in view, also in front of a sidebar that slid out.
@@ -529,9 +548,7 @@ final class StageView: NSView, ShellStage {
 
     private var tabContentWidth: CGFloat {
         guard layout.tabs == .horizontal else { return 0 }
-        return HorizontalTabArrangement(
-            width: layout.tabRowWidth, size: layout.tabSize, extra: shell.ai.isOn(.tidy) ? TidyButton.width : 0
-        ).frames(shell.store.outline).size.width
+        return TabArea.arrangement(for: shell).frames(shell.store.outline).size.width
     }
 
     /// The row on top is only as wide as its tabs, so the space beside them still moves the window.

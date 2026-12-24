@@ -72,11 +72,12 @@ struct IconButton: View {
     let action: () -> Void
 
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.hasRoundButtons) private var isRound
     @State private var isHovering = false
 
     var body: some View {
         let _ = WorkCount.built("IconButton")
-        let radius = radius ?? min(Theme.buttonRadius, size * 0.36)
+        let radius = radius ?? (isRound ? size / 2 : min(Theme.buttonRadius, size * 0.36))
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: iconSize, weight: .medium))
@@ -94,6 +95,11 @@ struct IconButton: View {
         .hoverLabel(label, keys: keys)
         .accessibilityLabel(label)
     }
+}
+
+extension EnvironmentValues {
+    /// In the round groups of the toolbar.
+    @Entry var hasRoundButtons = false
 }
 
 /// The small button in a row: closing a tab, taking a file out of a message, stopping a download. It belongs to the row,

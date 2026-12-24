@@ -373,6 +373,26 @@ struct SidebarLayoutTests {
         }
     }
 
+    @Test(
+        arguments: [CGSize(width: 760, height: 480), CGSize(width: 1200, height: 800), CGSize(width: 2500, height: 1300)],
+        [true, false])
+    func `with tabs on top the toolbar stays, and the bar lies right above the page`(size: CGSize, panel: Bool) {
+        for hasAssistant in [true, false] {
+            func layout(_ tabs: TabLayout) -> ShellLayout {
+                ShellLayout(window: size, tabs: tabs, isSidebarOpen: false, isAssistantOpen: panel, hasAssistant: hasAssistant)
+            }
+            let side = layout(.vertical), top = layout(.horizontal)
+            #expect(top.navigation.minY == side.navigation.minY && top.addressBar.minY == side.addressBar.minY)
+            #expect(top.assistantPanel == side.assistantPanel && top.assistantButton == side.assistantButton)
+            #expect(top.tabBar.minX == top.page.minX && top.tabBar.maxX == top.page.maxX)
+            #expect(top.tabBar.minY > top.addressBar.maxY && top.tabBar.maxY < top.page.minY)
+            let parts = [top.navigationGroup, top.addressBar, top.actionGroup]
+            for (left, right) in zip(parts, parts.dropFirst()) { #expect(left.maxX < right.minX, "\(size)") }
+            #expect(top.navigationGroup.minX >= 88 && top.actionGroup.contains(top.newTabButton))
+            #expect(top.actionGroup.maxX <= (panel && hasAssistant && !top.isPanelFloating ? top.page.maxX : size.width - 8))
+        }
+    }
+
     @Test(arguments: SidebarSide.allCases) func `sliding out over the page moves nothing else`(side: SidebarSide) {
         let hidden = ShellLayout(window: window, isSidebarOpen: false, side: side, isAssistantOpen: true)
         var out = hidden

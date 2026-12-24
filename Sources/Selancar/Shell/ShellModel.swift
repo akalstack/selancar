@@ -110,6 +110,8 @@ final class ShellModel {
     }
     /// The hidden sidebar lies over the page right now.
     private(set) var isPeeking = false
+    /// Tabs on top keep it while they are closed one after the other.
+    var keptTabWidth: CGFloat?
     var notice: Notice?
     @ObservationIgnored var notices = 0
     /// A tab or a page is held. Escape puts it back.

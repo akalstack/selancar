@@ -115,9 +115,12 @@ public struct ShellLayout: Equatable, Sendable {
         self.hasProfileRow = hasProfileRow && tabs == .vertical
     }
 
-    /// How far the toolbar moves down to make room for tabs on top.
-    private var top: CGFloat { tabs == .vertical ? 0 : tabSize == .compact ? 34 : 38 }
-    private var buttonTop: CGFloat { top + (Self.toolbarHeight - Self.button) / 2 }
+    /// What tabs on top take between the toolbar, which stays where it is, and the page.
+    private var tabBarStep: CGFloat { tabs == .vertical ? 0 : HorizontalTabArrangement.height(tabSize) + 4 }
+    private var buttonTop: CGFloat { (Self.toolbarHeight - Self.button) / 2 }
+    /// With tabs on top the buttons lie in round groups, which are a little larger than they are.
+    private static let groupEdge = CGSize(width: 3, height: 2)
+    private var beside: CGFloat { tabs == .vertical ? 8 : 8 + Self.groupEdge.width }
     private var afterWindowButtons: CGFloat { isFullScreen ? Self.margin + Corner.gap : Self.windowButtons }
     private var left: CGFloat { isSidebarOpen && side == .left ? sidebarWidth : Self.margin }
     /// Something is in the panel: a chat or the list.
@@ -176,7 +179,7 @@ public struct ShellLayout: Equatable, Sendable {
         return min(max(width, Self.sidebarWidths.lowerBound), Self.sidebarWidths.upperBound)
     }
 
-    /// Where the tab list is, in front of the sidebar or in the row beside the window buttons.
+    /// Where the tab list is, in front of the sidebar or in the bar above the page.
     /// - Parameter contentWidth: How wide all tabs are. Empty space after them still moves the window.
     public func tabArea(contentWidth: CGFloat) -> CGRect {
         switch tabs {
@@ -186,10 +189,9 @@ public struct ShellLayout: Equatable, Sendable {
                 x: sidebar.minX + Self.tabInset, y: top, width: sidebar.width - Self.tabInset * 2,
                 height: max(0, sidebar.maxY - top - (hasProfileRow ? Self.profileRowHeight : 0)))
         case .horizontal:
-            let height = HorizontalTabArrangement.height(tabSize)
-            return CGRect(
-                x: afterWindowButtons, y: (Self.toolbarHeight - height) / 2, width: min(contentWidth, tabRowWidth), height: height
-            )
+            var bar = tabBar
+            bar.size.width = min(contentWidth, bar.width)
+            return bar
         }
     }
 
@@ -199,8 +201,12 @@ public struct ShellLayout: Equatable, Sendable {
             x: sidebar.minX, y: sidebar.maxY - Self.profileRowHeight, width: sidebar.width, height: Self.profileRowHeight)
     }
 
-    /// All the room tabs on top may use.
-    public var tabRowWidth: CGFloat { max(0, window.width - afterWindowButtons - 48) }
+    /// The bar of the tabs on top: as wide as the page, right above it.
+    public var tabBar: CGRect {
+        let row = isPanelBeside && view == .page ? pageArea : card
+        return CGRect(
+            x: row.minX, y: Self.toolbarHeight - 2, width: row.width, height: HorizontalTabArrangement.height(tabSize))
+    }
 
     // MARK: Page
 
@@ -208,9 +214,9 @@ public struct ShellLayout: Equatable, Sendable {
     public var card: CGRect {
         CGRect(
             x: left,
-            y: top + Self.toolbarHeight,
+            y: Self.toolbarHeight + tabBarStep,
             width: max(0, isPanelBeside && view != .page ? besidePanel : right - left),
-            height: max(0, window.height - top - Self.toolbarHeight - Self.margin)
+            height: max(0, window.height - Self.toolbarHeight - tabBarStep - Self.margin)
         )
     }
 
@@ -258,7 +264,7 @@ public struct ShellLayout: Equatable, Sendable {
     /// The buttons the person chose, such as back, forward and reload.
     public var navigation: CGRect {
         let x: CGFloat =
-            if isSidebarOpen, side == .left { left } else if tabs == .horizontal { Self.margin + Corner.gap } else {
+            if isSidebarOpen, side == .left { left } else if tabs == .horizontal { afterWindowButtons } else {
                 hasSidebarButton ? sidebarButton.maxX + Corner.gap : sidebarButton.minX
             }
         let count = CGFloat(toolbarButtons)
@@ -274,10 +280,31 @@ public struct ShellLayout: Equatable, Sendable {
         return button
     }
 
-    /// Where the parts between the page and the AI button stop.
+    /// With tabs on top it is in the toolbar, beside the AI button.
+    public var newTabButton: CGRect {
+        let isAlone = isPanelBeside || !hasAssistant
+        let end = isAlone ? edge - Self.groupEdge.width : assistantButton.minX - Corner.gap
+        return CGRect(x: end - Self.button, y: buttonTop, width: Self.button, height: Self.button)
+    }
+
+    /// The round field behind back, forward and the others.
+    public var navigationGroup: CGRect { Self.group(navigation) }
+    /// The one behind the buttons at the other end.
+    public var actionGroup: CGRect {
+        Self.group(hasPanel || !hasAssistant ? newTabButton : newTabButton.union(assistantButton))
+    }
+    private static func group(_ buttons: CGRect) -> CGRect {
+        buttons.width > 0 ? buttons.insetBy(dx: -groupEdge.width, dy: -groupEdge.height) : .zero
+    }
+
+    /// Of the row above the page.
+    private var edge: CGFloat { isPanelBeside ? right - assistantPanel.width - Self.margin : right }
+
+    /// Where the parts between the page and the buttons at the end stop.
     private var toolbarEnd: CGFloat {
+        if tabs == .horizontal { return newTabButton.minX - beside }
         // Under a panel that floats nothing moves.
-        isPanelBeside ? right - assistantPanel.width - Self.margin : hasAssistant ? assistantButton.minX - 8 : right
+        return isPanelBeside || !hasAssistant ? edge : assistantButton.minX - 8
     }
 
     /// The address comes first. Extensions that do not fit beside it are left out.
@@ -299,7 +326,7 @@ public struct ShellLayout: Equatable, Sendable {
 
     /// The closed address bar, centered over the page and an extension's panel when there is room.
     public var addressBar: CGRect {
-        let left = navigation.maxX + 8
+        let left = navigation.maxX + beside
         let right = visibleExtensions > 0 ? extensionButtons.minX - 8 : toolbarEnd
         let row = isPanelBeside && view == .page ? pageArea : card, center = row.midX
         // About half of the row, and easy to read in a small window. It gives up some of that to stay in the middle.
@@ -307,7 +334,7 @@ public struct ShellLayout: Equatable, Sendable {
         let inTheMiddle = 2 * min(center - left, right - center)
         let width = max(Self.smallestAddressBar, min(wanted, right - left, max(Self.easyAddressBar, inTheMiddle)))
         let x = min(max(center - width / 2, left), max(left, right - width))
-        return CGRect(x: x, y: top + (Self.toolbarHeight - 34) / 2, width: width, height: 34)
+        return CGRect(x: x, y: (Self.toolbarHeight - 34) / 2, width: width, height: 34)
     }
 
     /// The bar while an address is typed: in the same place, so nothing moves. Only where it is too narrow
@@ -336,14 +363,14 @@ public struct ShellLayout: Equatable, Sendable {
     public func commandBar(height: CGFloat) -> CGRect {
         let width = min(640, window.width - Self.margin * 4)
         let x = min(max(addressBar.midX - width / 2, Self.margin * 2), window.width - Self.margin * 2 - width)
-        return CGRect(x: x, y: top + Self.margin, width: width, height: height)
+        return CGRect(x: x, y: Self.margin, width: width, height: height)
     }
 
     /// A list that belongs to the input: below it when there is room, else above it. It is never cut off by the window,
     /// and never covers what is typed.
     public func picker(at input: CGRect, size: CGSize) -> CGRect {
         let below = window.height - Self.margin - (input.maxY + Self.margin)
-        let above = input.minY - Self.margin - (top + Self.margin)
+        let above = input.minY - Self.margin * 2
         let goesDown = below >= size.height || below >= above
         let height = min(size.height, max(0, goesDown ? below : above))
         let width = min(size.width, window.width - Self.margin * 2)
@@ -358,9 +385,9 @@ public struct ShellLayout: Equatable, Sendable {
         let width = min(assistantWidth, max(260, window.width * (assistantWidth > Self.assistantWidth ? 0.6 : 0.42)))
         return CGRect(
             x: right - width,
-            y: top + Self.margin,
+            y: Self.margin,
             width: width,
-            height: max(0, window.height - top - Self.margin * 2)
+            height: max(0, window.height - Self.margin * 2)
         )
     }
 

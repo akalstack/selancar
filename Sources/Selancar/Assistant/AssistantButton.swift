@@ -10,7 +10,8 @@ struct AssistantButton: View {
     var body: some View {
         AIItem(.chat, "button", shell.ai) {
             let isOpen = shell.hasPanel, sign = isOpen ? .rest : shell.sign
-            let shape = RoundedRectangle(cornerRadius: Theme.buttonRadius, style: .continuous)
+            let shape = RoundedRectangle(
+                cornerRadius: shell.look.tabs == .horizontal ? ShellLayout.button / 2 : Theme.buttonRadius, style: .continuous)
             Button {
                 shell.pressAssistantButton()
             } label: {

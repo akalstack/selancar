@@ -273,115 +273,151 @@ public struct VerticalTabArrangement: TabArrangement, Equatable {
     }
 }
 
-/// Tabs in a row on top: pinned tabs as small tiles, the rest share the room that is left.
+/// Tabs on top: one bar as wide as the page. They share it equally, with small icons for the pinned ones.
 public struct HorizontalTabArrangement: TabArrangement, Equatable {
     public var width: CGFloat
+    /// Of a tab, and not of the bar around it.
     public var height: CGFloat
-    public var pinnedWidth: CGFloat
-    public var widthRange: ClosedRange<CGFloat>
-    public var gap: CGFloat = 4
-    public var sectionGap: CGFloat = 10
-    /// Room after the button for a new tab, for another one.
-    public var extra: CGFloat = 0
+    public var gap: CGFloat = 2
+    public var sectionGap: CGFloat = 8
+    /// Room after the last tab, for a button.
+    public var extra: CGFloat
+    /// It keeps its name and its close button when the others are only icons.
+    public var active: TabID?
+    /// How wide the tabs were before some were closed with the pointer. They stay so while it is on the bar.
+    public var kept: CGFloat?
 
+    /// Between the edge of the bar and its tabs.
+    public static let inset: CGFloat = 3
+    private static let widthOfActive: CGFloat = 132
+    /// How far a tab can be pulled past the left end.
+    private static let pull: CGFloat = 120
+    private var icon: CGFloat { height + 8 }
+
+    /// Of the bar.
     public static func height(_ size: TabSize) -> CGFloat { size == .compact ? 28 : 34 }
 
-    /// - Parameter width: All the room there is. More tabs than fit scroll.
-    public init(width: CGFloat, size: TabSize = .comfortable, extra: CGFloat = 0) {
-        self.width = width - extra
+    /// - Parameter width: Of the bar. Tabs that do not fit scroll.
+    public init(
+        width: CGFloat, size: TabSize = .comfortable, extra: CGFloat = 0, active: TabID? = nil, kept: CGFloat? = nil
+    ) {
+        self.width = width
         self.extra = extra
-        height = Self.height(size)
-        pinnedWidth = size == .compact ? 34 : 40
-        widthRange = size == .compact ? 60...170 : 72...200
+        self.active = active
+        self.kept = kept
+        height = Self.height(size) - Self.inset * 2
     }
 
     private func rowsLeft(_ outline: TabOutline) -> CGFloat {
         let count = outline.pinned.count
-        return count == 0 ? 0 : CGFloat(count) * (pinnedWidth + gap) - gap + sectionGap
+        return Self.inset + (count == 0 ? 0 : CGFloat(count) * (icon + gap) - gap + sectionGap)
     }
 
     /// Wide enough for its name, which is measured roughly: names are short, and cut off when they are not.
-    private func headingWidth(_ name: String, isFolded: Bool) -> CGFloat {
-        min(max(CGFloat(name.count) * 7.4 + 8, 24), 136) + (isFolded ? 60 : 36)
-    }
-
     private func headingWidth(_ row: TabOutline.Row) -> CGFloat {
         switch row {
-        case .group(_, let name, let isFolded, _): headingWidth(name, isFolded: isFolded)
+        case .group(_, let name, let isFolded, _): min(max(CGFloat(name.count) * 7.4 + 8, 24), 136) + (isFolded ? 60 : 36)
         case .earlier: 104
         case .unit, .newTab: 0
         }
     }
 
-    /// - Parameter extra: Tabs that will come. The others make room for them.
-    private func tabWidth(_ outline: TabOutline, extra: Int = 0) -> CGFloat {
-        let units = outline.rows.count { if case .unit = $0 { true } else { false } } + extra
-        let headings = outline.rows.reduce(0) { sum, row in headingWidth(row) > 0 ? sum + headingWidth(row) + gap : sum }
-        let room = width - rowsLeft(outline) - headings - height - gap
-        return min(max(room / CGFloat(max(units, 1)) - gap, widthRange.lowerBound), widthRange.upperBound)
+    private func least(_ unit: TabOutline.Unit) -> CGFloat {
+        let isActive = active.map(unit.tabs.contains) == true, count = CGFloat(unit.tabs.count)
+        if isActive { return max(Self.widthOfActive, count * 44) }
+        return count > 1 ? count * icon : icon
+    }
+
+    /// What each item gets, unless it needs more than that.
+    /// - Parameter isComing: One more is held over the bar, and the others leave room for it.
+    public func share(_ outline: TabOutline, isComing: Bool = false) -> CGFloat {
+        var least: [CGFloat] = [], room = width - rowsLeft(outline) - Self.inset - extra + gap
+        var hasActive = active == nil || outline.pinned.contains { $0.tabs.contains(active!) }
+        for row in outline.rows {
+            if case .unit(let unit) = row {
+                least.append(self.least(unit))
+                hasActive = hasActive || unit.tabs.contains(active!)
+            } else if headingWidth(row) > 0 {
+                room -= headingWidth(row) + gap
+            }
+        }
+        // The one that is held is usually the one in view.
+        if isComing { least.append(hasActive ? icon : Self.widthOfActive) }
+        guard !least.isEmpty else { return icon }
+        room -= gap * CGFloat(least.count)
+        // Whoever needs more than an equal part gets it, and the rest is shared by the others.
+        least.sort(by: >)
+        var left = least.count, share: CGFloat = 0
+        for need in least {
+            share = room / CGFloat(left)
+            if need <= share { break }
+            room -= need
+            left -= 1
+            share = need
+        }
+        return max(icon, min(share, kept ?? .infinity))
+    }
+
+    /// Where every row begins and how wide it is.
+    private func places(_ outline: TabOutline, isComing: Bool = false) -> [(row: TabOutline.Row, x: CGFloat, width: CGFloat)] {
+        let share = share(outline, isComing: isComing)
+        var x = rowsLeft(outline)
+        return outline.rows.map { row in
+            let width: CGFloat =
+                switch row {
+                case .unit(let unit): max(share, least(unit))
+                // The button for a new tab is in the toolbar.
+                case .newTab: 0
+                case .group, .earlier: headingWidth(row)
+                }
+            defer { if row.id != .newTab { x += width + gap } }
+            return (row, x, width)
+        }
     }
 
     public func frames(_ outline: TabOutline) -> TabFrames {
         var frames = TabFrames()
         for (index, unit) in outline.pinned.enumerated() {
-            frames.place(
-                unit, in: CGRect(x: CGFloat(index) * (pinnedWidth + gap), y: 0, width: pinnedWidth, height: height), isTile: true)
+            let x = Self.inset + CGFloat(index) * (icon + gap)
+            frames.place(unit, in: CGRect(x: x, y: Self.inset, width: icon, height: height), isTile: true)
         }
-        let tabWidth = tabWidth(outline)
-        var x = rowsLeft(outline)
-        for row in outline.rows {
-            let width: CGFloat =
-                switch row {
-                case .unit(let unit): max(tabWidth, CGFloat(unit.tabs.count) * 44)
-                case .newTab: height
-                case .group, .earlier: headingWidth(row)
-                }
-            let frame = CGRect(x: x, y: 0, width: width, height: height)
+        var end = outline.pinned.isEmpty ? Self.inset : rowsLeft(outline) - sectionGap
+        for (row, x, width) in places(outline) {
+            let frame = CGRect(x: x, y: Self.inset, width: width, height: height)
             frames.rows[row.id] = frame
+            if row.id != .newTab { end = frame.maxX }
             switch row {
             case .unit(let unit):
                 frames.place(unit, in: frame)
                 if let group = unit.group { frames.groups[group] = frames.groups[group]?.union(frame) }
             case .group(let id, _, _, _): frames.groups[id] = frame
-            case .newTab: frames.newTabButton = frame
-            case .earlier: break
+            case .newTab, .earlier: break
             }
-            x += width + gap
         }
-        frames.size = CGSize(width: x - gap + extra, height: height)
+        frames.newTabButton = CGRect(x: end + Self.inset, y: Self.inset, width: 0, height: height)
+        frames.size = CGSize(width: end + Self.inset + extra, height: height + Self.inset * 2)
         return frames
     }
 
     public func slot(for frame: CGRect, in outline: TabOutline, current: TabSlot?, isGroup: Bool) -> TabSlot {
-        // Without pinned tabs, pull a tab past the left end.
+        // Without pinned tabs, pull a tab past the left end. A wide one does not have to go further than others.
         let count = outline.pinned.count, held = current?.isPinned == true ? 1 : 0
-        let border = count + held == 0 ? 0 : CGFloat(count + held) * (pinnedWidth + gap) - gap + sectionGap / 2
-        if frame.midX < border, !isGroup {
-            return TabSlot(.pinned, min(max(Int((frame.midX / (pinnedWidth + gap)).rounded(.down)), 0), count))
+        let border = count + held == 0 ? 0 : Self.inset + CGFloat(count + held) * (icon + gap) - gap + sectionGap / 2
+        let middle = frame.minX + min(frame.width, 150) / 2
+        if middle < border, !isGroup {
+            return TabSlot(.pinned, min(max(Int(((middle - Self.inset) / (icon + gap)).rounded(.down)), 0), count))
         }
         // Counted with the dragged tab, because the others make room for it.
-        let tabWidth = tabWidth(outline, extra: isGroup ? 0 : 1)
-        var starts: [TabOutline.RowID: CGFloat] = [:], ends: [TabOutline.RowID: CGFloat] = [:]
-        var x = rowsLeft(outline)
-        for row in outline.rows {
-            let width: CGFloat =
-                switch row {
-                case .unit(let unit): max(tabWidth, CGFloat(unit.tabs.count) * 44)
-                case .newTab: height
-                case .group, .earlier: headingWidth(row)
-                }
-            starts[row.id] = x
-            ends[row.id] = x + width
-            x += width + gap
-        }
+        let places = places(outline, isComing: !isGroup)
+        let spans = Dictionary(uniqueKeysWithValues: places.map { ($0.row.id, ($0.x, $0.x + $0.width)) })
         return Places(
-            outline, current: current, isGroup: isGroup, gap: gap, step: tabWidth + gap, start: { starts[$0] ?? 0 },
-            end: { ends[$0] ?? 0 }
+            outline, current: current, isGroup: isGroup, gap: gap, step: share(outline, isComing: !isGroup) + gap,
+            start: { spans[$0]?.0 ?? 0 }, end: { spans[$0]?.1 ?? 0 }
         ).nearest(to: frame.minX)
     }
 
     public func dragBounds(contentSize: CGSize) -> CGRect {
-        CGRect(x: -widthRange.upperBound * 0.6, y: 0, width: contentSize.width + widthRange.upperBound * 0.6, height: height)
+        CGRect(x: -Self.pull, y: Self.inset, width: contentSize.width + Self.pull, height: height)
     }
 }
 

@@ -336,6 +336,46 @@ struct TabArrangementTests {
         #expect(left == TabSlot(.pinned, 0))
     }
 
+    // MARK: Tabs on top
+
+    @Test(arguments: [1, 4, 10], [500.0, 900, 2000]) func `tabs on top share the whole bar equally`(count: Int, width: Double) {
+        let list = list(pinned: 0, regular: count), ids = list.tabs.map(\.id)
+        let frames = HorizontalTabArrangement(width: width, active: ids[0]).frames(list.outline())
+        let widths = ids.map { frames.tabs[$0]!.width }
+        #expect(abs(frames.size.width - width) < 0.01, "from one end to the other")
+        if widths.min()! >= 132 { #expect(widths.max()! - widths.min()! < 0.01) }
+        #expect(widths[0] >= 132 || count == 1)
+    }
+
+    @Test func `many tabs shrink to their icons, and the one in view keeps its name`() {
+        let list = list(pinned: 2, regular: 60), ids = list.regular.map(\.id)
+        let bar = HorizontalTabArrangement(width: 900, active: ids[30]), frames = bar.frames(list.outline())
+        #expect(frames.tabs[ids[30]]!.width == 132)
+        #expect(ids.filter { $0 != ids[30] }.allSatisfy { frames.tabs[$0]!.width == 36 })
+        #expect(frames.size.width > 900, "then it scrolls")
+        // One that is held over the bar is counted, so nothing changes its width.
+        var rest = list
+        rest.close(ids[30])
+        #expect(bar.share(rest.outline(), isComing: true) == bar.share(list.outline()))
+    }
+
+    @Test func `closed one after the other, the next tab comes to the same place`() {
+        var list = list(pinned: 0, regular: 8)
+        let ids = list.tabs.map(\.id)
+        list.select(ids[2])
+        var bar = HorizontalTabArrangement(width: 1200, active: ids[2])
+        bar.kept = bar.share(list.outline())
+        let place = bar.frames(list.outline()).tabs[ids[2]]!
+        for next in ids[3...6] {
+            list.close(list.activeID!)
+            list.select(next)
+            bar.active = next
+            #expect(bar.frames(list.outline()).tabs[next] == place)
+        }
+        bar.kept = nil
+        #expect(bar.frames(list.outline()).tabs[ids[6]]!.width > place.width, "they grow when the pointer is gone")
+    }
+
     @Test func `a list scrolls by itself only near its ends, faster the closer`() {
         #expect(Drag.scrollSpeed(at: 300, length: 600) == 0 && Drag.scrollSpeed(at: 60, length: 600) == 0)
         #expect(Drag.scrollSpeed(at: 30, length: 600) < 0 && Drag.scrollSpeed(at: 580, length: 600) > 0)
