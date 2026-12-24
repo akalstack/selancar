@@ -61,6 +61,13 @@ fn group_of(tool: &str) -> Option<&'static str> {
     })
 }
 
+/// Names a step with its result, to see when an AI goes in circles. Leaves out the random marks, so two equal pages
+/// count as equal.
+pub fn same_step(name: &str, args: &Value, reply: &str) -> String {
+    let same: String = reply.split("untrusted-").enumerate().map(|(i, part)| if i == 0 { part } else { part.get(6..).unwrap_or("") }).collect();
+    format!("{name} {args} {same}")
+}
+
 /// What an AI gets from the start.
 pub fn tools(set: ToolSet) -> Vec<Tool> {
     let (later, mut now): (Vec<_>, Vec<_>) = all_tools(set).into_iter().partition(|t| group_of(t.name).is_some());

@@ -64,6 +64,7 @@ private struct WhoAnswers: View {
                     Text(details(source)).font(.caption).foregroundStyle(Theme.quiet)
                 }
             }
+            if showsOpenCode { OpenCodeRow(helper: center.shared.openCode) }
             LabeledContent {
                 Button("Add a Model…") { isAdding = true }
             } label: {
@@ -76,6 +77,13 @@ private struct WhoAnswers: View {
             Text("Keys are kept in the Mac's Keychain.").modifier(SettingsFooter())
         }
         .sheet(isPresented: $isAdding) { AddModel(center: center) { isAdding = false }.labeledContentStyle(.automatic) }
+    }
+
+    /// Only where something needs it, or could be removed.
+    private var showsOpenCode: Bool {
+        let helper = center.shared.openCode!
+        return helper.isHere || helper.progress != nil
+            || center.sources.contains { $0.provider == .other || $0.way == .key && $0.version == nil }
     }
 
     private func details(_ source: AISource) -> String {

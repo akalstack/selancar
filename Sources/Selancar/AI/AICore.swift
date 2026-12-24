@@ -36,6 +36,7 @@ final class AICore {
     private(set) var uses: [AppUse] = []
     private(set) var settings: AiSettings?
     @ObservationIgnored private(set) var skills: Skills!
+    @ObservationIgnored private(set) var openCode: OpenCodeHelper!
     @ObservationIgnored private var settingsWork: Task<Void, Never>?
 
     init(home: AICenter.Home, ai: AISettings, first: String, hasRoutines: Bool = true) {
@@ -45,6 +46,7 @@ final class AICore {
         self.hasRoutines = hasRoutines
         sources = home.isTemporary ? [] : Preferences.load("aiSources", [AISource]())
         skills = Skills(shared: self)
+        openCode = OpenCodeHelper(shared: self)
     }
 
     // MARK: On and off
@@ -116,6 +118,8 @@ final class AICore {
         take(ai.features, &settings)
         settings.searchSite = AddressInput.searchURL(for: "").host()
         try await core.changeSettings(new: settings)
+        // The pretend model needs no program beside it.
+        if home.api != nil { core.useLoop() }
         if let api = home.api, try await core.apis().isEmpty {
             let report = try await core.testApi(style: nil, address: api, key: nil, model: nil)
             let models =
@@ -130,6 +134,7 @@ final class AICore {
         uses = try await core.appUses()
         await refreshAPIs(core)
         await skills.begin(core)
+        await openCode.look()
     }
 
     func featuresChanged() { changeSettings { [self] in take(ai.features, &$0) } }

@@ -1,8 +1,11 @@
 //! The one core of the app: what all profiles share, and the way to the engine of each of them.
 
 use super::*;
+use crate::api::Endpoint;
 use crate::apps::ModelInfo;
-use crate::apps::key::Key;
+use crate::apps::get::{self, Source};
+use crate::apps::key::{self, Key};
+use crate::apps::own::{self, OwnModel};
 use crate::common::Common;
 use crate::say::say;
 use crate::store::CommonSettings;
@@ -116,6 +119,32 @@ pub(super) struct Offer {
     pub models: Vec<ModelInfo>,
 }
 
+/// The free program that does the work for added models, and for a key whose own app is not here.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct OpenCodeState {
+    /// The person installed one. It is used first and never changed.
+    pub is_installed: bool,
+    /// Selancar fetched one.
+    pub is_ours: bool,
+    /// How much a download is.
+    pub megabytes: u32,
+    pub version: String,
+    /// It is being fetched right now.
+    pub is_coming: bool,
+}
+
+/// A download of OpenCode, while there is one.
+#[derive(Default)]
+struct Getting {
+    done: AtomicU64,
+    stop: Mutex<Option<Stop>>,
+    /// Something else than the real one, for tests.
+    from: Mutex<Option<Arc<Source>>>,
+}
+
+/// The models of these services hold at least this many tokens. They do not say how many.
+const KEY_CONTEXT: u32 = 200_000;
+
 /// A plan can change while Selancar runs, and its default model with it.
 const OFFER_LASTS: Duration = Duration::from_secs(3600);
 
@@ -135,6 +164,9 @@ pub(super) struct House {
     /// Held by whoever looks for routines that are due.
     pub turn: Mutex<()>,
     profiles: Mutex<HashMap<String, Weak<Inner>>>,
+    /// Tests of our own loop leave OpenCode out.
+    pub only_loop: AtomicBool,
+    getting: Getting,
 }
 
 impl House {
@@ -143,6 +175,9 @@ impl House {
         self.must_be_on()?;
         let key = (kind, login.clone());
         let changes = self.changes(kind);
+        if login.is_none() && self.is_without_app(kind) {
+            return Ok(self.with_key_alone(kind, key, changes).await);
+        }
         let launch = match self.launch(kind, login.as_deref()).await {
             Err(problem) if problem.kind == ProblemKind::NotInstalled => None,
             // One that is off is not even looked for.
@@ -202,11 +237,91 @@ impl House {
         if !with_key {
             return Ok(launch);
         }
+        launch.with_key(self.saved_key(kind).await?, self.common.key_home(kind))
+    }
+
+    async fn saved_key(&self, kind: AiKind) -> std::result::Result<Key, Problem> {
         let keys = self.keys.clone();
         let text = tokio::task::spawn_blocking(move || keys.read(key_name(kind))).await.ok().flatten();
-        let text =
-            text.ok_or_else(|| Problem::new(ProblemKind::KeyRefused, say!("The key for {name} is not in the Keychain. Enter it again in Settings.", name)))?;
-        launch.with_key(self.key(kind, text)?, self.common.key_home(kind))
+        let text = text.ok_or_else(|| {
+            Problem::new(
+                ProblemKind::KeyRefused,
+                say!("The key for {name} is not in the Keychain. Enter it again in Settings.", name = apps::display_name(kind)),
+            )
+        })?;
+        self.key(kind, text)
+    }
+
+    /// The person gave a key for an AI whose app is not on this Mac.
+    fn is_without_app(&self, kind: AiKind) -> bool {
+        key::service(kind).is_some() && self.common.settings().app(kind).way == AppWay::Key && self.program(kind).is_none()
+    }
+
+    /// What such a key offers. The service itself says it.
+    async fn with_key_alone(&self, kind: AiKind, offer: (AiKind, Option<String>), changes: u64) -> AppInfo {
+        let mut info = AppInfo::empty(kind, None);
+        let offered = match self.saved_key(kind).await {
+            Ok(key) => key.offers(kind).await.map_err(|p| key.problem(p)),
+            Err(problem) => Err(problem),
+        };
+        match offered {
+            Err(problem) => info.problem = Some(problem),
+            Ok(models) if self.open_code().is_empty() => {
+                (info.signed_in, info.models) = (true, models);
+                info.problem = Some(needs_open_code());
+            }
+            Ok(models) => {
+                if changes == self.changes(kind) {
+                    lock(&self.offers).insert(offer, Offer { seen: Instant::now(), models: models.clone() });
+                }
+                (info.signed_in, info.ready, info.models) = (true, true, models);
+            }
+        }
+        info
+    }
+
+    /// The address and the model for a key whose app is not here. None when an app does the work.
+    pub async fn without_its_app(&self, ai: &AiChoice) -> std::result::Result<Option<(Endpoint, ApiModel)>, Problem> {
+        if ai.connection.is_some() || !self.is_without_app(ai.kind) {
+            return Ok(None);
+        }
+        let key = self.saved_key(ai.kind).await?;
+        let picked = ai.model.clone().filter(|m| m != apps::claude::DEFAULT);
+        let id = match picked {
+            Some(id) => id,
+            None => key
+                .offers(ai.kind)
+                .await
+                .map_err(|p| key.problem(p))?
+                .first()
+                .map(|m| m.id.clone())
+                .ok_or_else(|| Problem::new(ProblemKind::ModelMissing, say!("This key may use no model for chats.")))?,
+        };
+        let model = ApiModel { id, can_act: Some(true), reads_pictures: Some(true), context: Some(KEY_CONTEXT) };
+        Ok(Some((key.endpoint(ai.kind)?, model)))
+    }
+
+    /// The OpenCode of the person first, unless they turned it off, then ours.
+    fn open_code(&self) -> Vec<PathBuf> {
+        let is_off = self.common.settings().app(AiKind::OpenCode).way == AppWay::Off;
+        let theirs = if is_off { None } else { self.program(AiKind::OpenCode) };
+        theirs.into_iter().chain(get::program(self.common.root())).collect()
+    }
+
+    /// OpenCode with this model. The first one that offers only our tools does the work, because the person's own can be
+    /// too old for that.
+    pub async fn own(&self, endpoint: &Endpoint, model: ApiModel, context: u32) -> std::result::Result<Box<dyn Backend>, Problem> {
+        let mut failed = None;
+        for program in self.open_code() {
+            let is_ours = get::program(self.common.root()).as_ref() == Some(&program);
+            let own = OwnModel::new(program, endpoint, model.clone(), context);
+            match probe::prove_own(&own, &self.common.cache_file()).await {
+                Ok(()) => return Ok(Box::new(OpenCode::of_own(own))),
+                Err(problem) if is_ours => failed = Some(own.clean(problem)),
+                Err(_) => {}
+            }
+        }
+        Err(failed.unwrap_or_else(needs_open_code))
     }
 
     fn key(&self, kind: AiKind, text: String) -> std::result::Result<Key, Problem> {
@@ -260,6 +375,10 @@ impl House {
     }
 }
 
+fn needs_open_code() -> Problem {
+    Problem::new(ProblemKind::NeedsOpenCode, say!("This AI works through OpenCode, a free program that is not here yet."))
+}
+
 #[derive(uniffi::Object)]
 pub struct Core {
     pub(super) house: Arc<House>,
@@ -287,7 +406,10 @@ impl Core {
         let opened = handle
             .spawn_blocking({
                 let keys = keys.clone();
-                move || Common::open(folder.into(), &first, &*keys)
+                move || {
+                    own::sweep();
+                    Common::open(folder.into(), &first, &*keys)
+                }
             })
             .await;
         let common = opened.map_err(|_| EngineError::CouldNotSave { reason: say!("The folder could not be opened.") })??;
@@ -302,6 +424,8 @@ impl Core {
             stale,
             turn: Mutex::default(),
             profiles: Mutex::default(),
+            only_loop: AtomicBool::new(false),
+            getting: Getting::default(),
         };
         Ok(Arc::new(Self { house: Arc::new(house), clock, pace, handle, _runtime: runtime }))
     }
@@ -319,6 +443,11 @@ impl Core {
     /// Asks this address about keys, instead of the service of the AI.
     pub fn use_service(&self, kind: AiKind, address: String) {
         lock(&self.house.services).insert(kind, address);
+    }
+
+    /// Gets this instead of the real OpenCode.
+    pub fn use_source(&self, source: Source) {
+        *lock(&self.house.getting.from) = Some(Arc::new(source));
     }
 }
 
@@ -485,6 +614,83 @@ impl Core {
         let house = self.house.clone();
         self.on_core(async move {
             house.end_waiting(AiKind::Api).await;
+            Ok(())
+        })
+        .await
+    }
+
+    // OpenCode
+
+    /// Every added model uses our own loop, as only the small ones do otherwise. For tests, which must not need a program.
+    pub fn use_loop(&self) {
+        self.house.only_loop.store(true, Ordering::Relaxed);
+    }
+
+    pub async fn open_code(&self) -> Result<OpenCodeState> {
+        self.on_disk(|house| {
+            let size = lock(&house.getting.from).as_ref().map_or(Source::opencode().size, |s| s.size);
+            Ok(OpenCodeState {
+                is_installed: house.program(AiKind::OpenCode).is_some(),
+                is_ours: get::program(house.common.root()).is_some(),
+                megabytes: size.div_ceil(1_000_000) as u32,
+                version: get::VERSION.into(),
+                is_coming: lock(&house.getting.stop).is_some(),
+            })
+        })
+        .await
+    }
+
+    /// Fetches OpenCode after the person asked for it. Everything about it is checked before it is ever started.
+    pub async fn get_open_code(&self) -> Result<()> {
+        let house = self.house.clone();
+        self.on_core(async move {
+            house.must_be_on()?;
+            let stop = Stop::default();
+            {
+                let mut running = lock(&house.getting.stop);
+                if running.is_some() {
+                    return Err(other(say!("OpenCode is on its way already.")));
+                }
+                *running = Some(stop.clone());
+            }
+            house.getting.done.store(0, Ordering::Relaxed);
+            let source = lock(&house.getting.from).clone().unwrap_or_else(|| Arc::new(Source::opencode()));
+            let result = tokio::select! {
+                _ = stop.stopped() => Err(Problem::new(ProblemKind::Other, say!("The download was stopped."))),
+                got = get::get(house.common.root(), &source, &house.getting.done) => got.map(|_| ()),
+            };
+            lock(&house.getting.stop).take();
+            result?;
+            // What waited for it is ready now.
+            lock(&house.offers).retain(|(kind, _), _| key::service(*kind).is_none());
+            house.wake_all();
+            Ok(())
+        })
+        .await
+    }
+
+    /// From 0 to 1.
+    pub fn open_code_progress(&self) -> f64 {
+        let size = lock(&self.house.getting.from).as_ref().map_or(Source::opencode().size, |s| s.size);
+        (self.house.getting.done.load(Ordering::Relaxed) as f64 / size.max(1) as f64).min(1.0)
+    }
+
+    pub fn stop_getting_open_code(&self) {
+        if let Some(stop) = &*lock(&self.house.getting.stop) {
+            stop.stop();
+        }
+    }
+
+    /// Removes the one Selancar fetched. One the person installed stays.
+    pub async fn remove_open_code(&self) -> Result<()> {
+        let house = self.house.clone();
+        self.on_core(async move {
+            for kind in [AiKind::Api, AiKind::ClaudeCode, AiKind::Codex] {
+                house.end_waiting(kind).await;
+            }
+            let root = house.common.root().to_owned();
+            let _ = tokio::task::spawn_blocking(move || get::remove(&root)).await;
+            lock(&house.offers).retain(|(kind, _), _| key::service(*kind).is_none());
             Ok(())
         })
         .await

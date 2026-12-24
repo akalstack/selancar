@@ -182,6 +182,24 @@ pub fn with_history(work: &Work, text: &str, max_chars: usize) -> String {
     if history.is_empty() { text.to_owned() } else { format!("The chat so far, for context:\n\n{history}\n\nThe person now says:\n\n{text}") }
 }
 
+/// Added to the instructions of a model without tools.
+pub const ONLY_READS: &str = "\n\nThis model cannot use tools, so the text of the shared pages is in the message. You cannot open or click anything. Say so when the person asks for it.";
+
+/// For models without tools: the shared pages are read by Selancar and put into the message.
+pub async fn shared_pages(work: &Work, room: usize) -> String {
+    let tabs: Vec<_> = crate::broker::lock(&work.chat.gate).memory.shared_tabs.iter().cloned().collect();
+    if tabs.is_empty() {
+        return "(No page is shared.)".into();
+    }
+    work.chat.part_chars.store((room / tabs.len()).clamp(500, 24_000) as u64, std::sync::atomic::Ordering::Relaxed);
+    let mut text = vec![];
+    for tab in tabs {
+        let number = crate::broker::lock(&work.chat.numbers).tab_number(&tab);
+        text.push(work.chat.call("read_page", &serde_json::json!({"tab": number}), &work.stop).await.text);
+    }
+    text.join("\n\n")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,7 +1,7 @@
 //! Our own agent loop, for models that only answer one message at a time. Built for browsing and small
 //! memories: it keeps the goal, a short list of what was done, and the newest pages.
 
-use crate::api::{Ask, Call, Content, Endpoint, Role, Turn, discover};
+use crate::api::{Ask, Content, Endpoint, Role, Turn, discover};
 use crate::backend::*;
 use crate::broker::lock;
 use crate::chat::*;
@@ -37,10 +37,21 @@ struct Done {
     notes: Vec<String>,
 }
 
+/// With no more room than this a model gets few tools and short pages.
+pub const LITTLE: u32 = 24_000;
+
 /// About three characters for each token is on the safe side for most languages and for page text.
 const CHARS_PER_TOKEN: usize = 3;
 
 impl ApiAgent {
+    /// Whether this model needs our own loop. OpenCode does the work for all others.
+    ///
+    /// It cannot tell Ollama how much text to keep, and Ollama's usual 4,000 tokens on most Macs are too few for our tools
+    /// and one page. With little room it also gives up when a small model does not fill in its summary word for word.
+    pub fn is_needed(&self) -> bool {
+        self.endpoint.style == ApiStyle::Ollama || self.context() <= LITTLE
+    }
+
     /// How much text the model can hold, in tokens.
     pub fn context(&self) -> u32 {
         let local = crate::site::place_of(&self.endpoint.base) != Place::Internet;
@@ -166,12 +177,6 @@ fn shorten(done: &mut VecDeque<Done>, dropped: &mut Vec<String>, budget: usize) 
     dropped.drain(..extra);
 }
 
-/// Leaves out the random marks, so two equal pages count as equal.
-fn fingerprint(call: &Call, reply: &str) -> String {
-    let same: String = reply.split("untrusted-").enumerate().map(|(i, part)| if i == 0 { part } else { part.get(6..).unwrap_or("") }).collect();
-    format!("{} {} {}", call.name, call.args.as_ref().map(|a| a.to_string()).unwrap_or_default(), same)
-}
-
 /// Small models sometimes write the call as text instead of making it.
 fn looks_like_call(text: &str, names: &[&str]) -> bool {
     let text = text.trim().trim_start_matches("```json").trim_matches('`').trim();
@@ -193,7 +198,7 @@ impl Backend for ApiAgent {
         let set = |work: &Work| {
             let gate = lock(&work.chat.gate).clone();
             let acting = gate.mode != crate::gate::Mode::ReadOnly || gate.full_access(crate::now()).is_some();
-            ToolSet { acting, small: context < 24_000, pictures: self.model.reads_pictures == Some(true), ..work.chat.tool_set() }
+            ToolSet { acting, small: context < LITTLE, pictures: self.model.reads_pictures == Some(true), ..work.chat.tool_set() }
         };
         let can_act = self.model.can_act != Some(false);
         let tool_chars: usize = if can_act { tools::tools(set(work)).iter().map(|t| t.schema.to_string().len() + t.description.len() + 40).sum() } else { 0 };
@@ -202,12 +207,12 @@ impl Backend for ApiAgent {
 
         let mut system = input.system.clone();
         if !can_act {
-            system += "\n\nThis model cannot use tools, so the text of the shared pages is in the message. You cannot open or click anything. Say so when the person asks for it.";
+            system += ONLY_READS;
         }
         let history = self.history(work, room / 3).await;
         let mut goal = self.goal(input, work, room / 3);
         if !can_act {
-            goal.insert(0, Content::Text(self.shared_pages(work, room / 2).await));
+            goal.insert(0, Content::Text(shared_pages(work, room / 2).await));
         }
 
         let mut done: VecDeque<Done> = VecDeque::new();
@@ -330,7 +335,7 @@ impl Backend for ApiAgent {
                     return Ok(Ending::Stopped);
                 }
                 wrong |= reply.is_mistake;
-                let count = seen.entry(fingerprint(call, &reply.text)).or_default();
+                let count = seen.entry(tools::same_step(&call.name, call.args.as_ref().unwrap_or(&serde_json::Value::Null), &reply.text)).or_default();
                 *count += 1;
                 if *count >= self.limits.repeats {
                     return Ok(Ending::Stuck { reason: say!("The AI did the same step again and again without getting further.") });
@@ -371,23 +376,6 @@ fn pending(work: &mut Work) -> Vec<Content> {
         found.push(Content::Text(format!("The person adds: {text}")));
     }
     found
-}
-
-impl ApiAgent {
-    /// For models without tools: the shared pages are read by Selancar and put into the message.
-    async fn shared_pages(&self, work: &Work, room: usize) -> String {
-        let tabs: Vec<_> = lock(&work.chat.gate).memory.shared_tabs.iter().cloned().collect();
-        if tabs.is_empty() {
-            return "(No page is shared.)".into();
-        }
-        work.chat.part_chars.store((room / tabs.len()).clamp(500, 24_000) as u64, Ordering::Relaxed);
-        let mut text = vec![];
-        for tab in tabs {
-            let number = lock(&work.chat.numbers).tab_number(&tab);
-            text.push(work.chat.call("read_page", &serde_json::json!({"tab": number}), &work.stop).await.text);
-        }
-        text.join("\n\n")
-    }
 }
 
 /// Fills in what is not known about a model yet, without costing anything.

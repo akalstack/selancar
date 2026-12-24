@@ -6,12 +6,14 @@
 //! It runs once for each version of an app, and again after an update.
 
 use super::key::Key;
+use super::own::{Home, OwnModel};
 use super::process::{self};
 use super::{Launch, claude, codex, display_name, opencode};
 use crate::broker::lock;
 use crate::chat::*;
 use crate::httpd::{self, Outgoing, Received, Server};
 use crate::say::say;
+use crate::store::ApiModel;
 use crate::tools::{self, ToolSet};
 use serde_json::{Value, json};
 use std::path::Path;
@@ -40,6 +42,47 @@ pub async fn prove(kind: AiKind, launch: &Launch, cache: &Path) -> Result<(), Pr
     known.drain(..extra);
     let _ = crate::store::write_json(cache, &known);
     Ok(())
+}
+
+/// The same for OpenCode with a model of ours. Nothing of the person takes part there, so once for each version is enough.
+pub async fn prove_own(own: &OwnModel, cache: &Path) -> Result<(), Problem> {
+    let launch = Launch { program: own.program.clone(), login: None, key: None, folder: Default::default() };
+    let not_there = || Problem::new(ProblemKind::NeedsOpenCode, say!("This AI needs the free program OpenCode."));
+    let mark = format!("{} own {}", fingerprint(AiKind::OpenCode, &launch).ok_or_else(not_there)?, own.way);
+    let mut known: Vec<String> = crate::store::read_json(cache).unwrap_or_default();
+    if known.contains(&mark) {
+        return Ok(());
+    }
+    judge(AiKind::OpenCode, &offered_tools_own(own).await?)?;
+    known.push(mark);
+    let extra = known.len().saturating_sub(20);
+    known.drain(..extra);
+    let _ = crate::store::write_json(cache, &known);
+    Ok(())
+}
+
+/// Starts OpenCode as for a model of ours, against the pretend service.
+pub async fn offered_tools_own(own: &OwnModel) -> Result<Vec<String>, Problem> {
+    let failed = || Problem::new(ProblemKind::Other, say!("The check of the app could not be started."));
+    let pretend = pretend().await.map_err(|_| failed())?;
+    let model = ApiModel { can_act: Some(true), ..own.model.clone() };
+    let own = OwnModel { address: format!("http://127.0.0.1:{}/v1", pretend.server.port), key: Some("pretend".into()), model, ..own.clone() };
+    let chat = nobody()?;
+    let run = async {
+        let server = super::mcp::ToolServer::start(chat).await.map_err(|_| failed())?;
+        let home = Home::make()?;
+        let allow = |pid| server.app.store(pid, std::sync::atomic::Ordering::SeqCst);
+        let connection = opencode::Connection::open_own(&own, &home, &own.configuration(Some((&server.url(), &server.secret)), "Check."), allow).await?;
+        let result = say_ok_to_opencode(&connection, (super::own::PROVIDER, &own.model.id)).await;
+        connection.end().await;
+        result
+    };
+    let result = tokio::time::timeout(Duration::from_secs(60), run).await;
+    let seen = lock(&pretend.seen).clone();
+    match result {
+        Ok(Err(problem)) if seen.is_empty() => Err(problem),
+        _ => Ok(seen),
+    }
 }
 
 /// Decides by the tools the model was offered.
@@ -331,24 +374,24 @@ async fn check_opencode(launch: &Launch, base: &str, chat: Arc<crate::broker::Ch
     configuration["providers"] = json!({"selancar-check": {"name": "check", "package": "@opencode/ai/providers/openai-compatible", "settings": {"baseURL": format!("{base}/v1"), "apiKey": "pretend"}, "models": {"check": {"name": "check"}}}});
     let allow = |pid| server.app.store(pid, std::sync::atomic::Ordering::SeqCst);
     let connection = opencode::Connection::open(&launch.program, &configuration, launch.login.as_deref(), &launch.folder, allow).await?;
-    let result = async {
-        connection.tools_ready().await?;
-        let mut events = connection.events().await?;
-        let session = connection.session(Some(("selancar-check", "check")), None).await?;
-        connection.say(&session, "ok", &json!([]), false).await?;
-        while let Some(event) = events.next().await {
-            if event["data"]["sessionID"] == session.as_str()
-                && matches!(event["type"].as_str(), Some("session.execution.succeeded" | "session.execution.failed"))
-            {
-                break;
-            }
-        }
-        connection.delete(&session).await;
-        Ok(())
-    }
-    .await;
+    let result = say_ok_to_opencode(&connection, ("selancar-check", "check")).await;
     connection.end().await;
     result
+}
+
+async fn say_ok_to_opencode(connection: &opencode::Connection, model: (&str, &str)) -> Result<(), Problem> {
+    connection.tools_ready().await?;
+    let mut events = connection.events().await?;
+    let session = connection.session(Some(model), None).await?;
+    connection.say(&session, "ok", &json!([]), false).await?;
+    while let Some(event) = events.next().await {
+        if event["data"]["sessionID"] == session.as_str() && matches!(event["type"].as_str(), Some("session.execution.succeeded" | "session.execution.failed"))
+        {
+            break;
+        }
+    }
+    connection.delete(&session).await;
+    Ok(())
 }
 
 #[cfg(test)]

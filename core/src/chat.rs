@@ -182,6 +182,8 @@ pub struct Problem {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
 pub enum ProblemKind {
     NotInstalled,
+    /// OpenCode does the work for this model and is not here yet. The person can download it.
+    NeedsOpenCode,
     /// The person turned this AI off in Settings.
     TurnedOff,
     NotSignedIn,

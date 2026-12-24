@@ -4,11 +4,12 @@
 //! of a program. It also gets an empty folder of its own for its settings, so the normal login takes no part and is
 //! never changed.
 
-use super::Launch;
+use super::{Launch, ModelInfo};
 use crate::api::Endpoint;
 use crate::chat::*;
 use crate::say::say;
 use crate::store::{ApiStyle, private_dir};
+use serde_json::Value;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -37,13 +38,52 @@ pub fn service(kind: AiKind) -> Option<&'static str> {
 }
 
 impl Key {
+    pub fn endpoint(&self, kind: AiKind) -> Result<Endpoint, Problem> {
+        let style = if kind == AiKind::ClaudeCode { ApiStyle::Anthropic } else { ApiStyle::OpenAi };
+        Endpoint::new(style, &self.service, Some(self.text.clone()))
+    }
+
+    async fn list(&self, kind: AiKind) -> Result<Vec<Value>, Problem> {
+        // Anthropic's list comes in pages of 20.
+        let path = if kind == AiKind::ClaudeCode { "/models?limit=1000" } else { "/models" };
+        let mut list = self.endpoint(kind)?.get(path, Duration::from_secs(15)).await?;
+        match list["data"].take() {
+            Value::Array(models) => Ok(models),
+            _ => Err(Problem::new(ProblemKind::BadAnswer, say!("The address answered, but gave no list of models."))),
+        }
+    }
+
     /// The models this key may use. Asking for them is free, and shows whether the key is right.
     pub async fn models(&self, kind: AiKind) -> Result<Vec<String>, Problem> {
-        // Anthropic's list comes in pages of 20.
-        let (style, path) = if kind == AiKind::ClaudeCode { (ApiStyle::Anthropic, "/models?limit=1000") } else { (ApiStyle::OpenAi, "/models") };
-        let list = Endpoint::new(style, &self.service, Some(self.text.clone()))?.get(path, Duration::from_secs(15)).await?;
-        let list = list["data"].as_array().ok_or_else(|| Problem::new(ProblemKind::BadAnswer, say!("The address answered, but gave no list of models.")))?;
-        Ok(list.iter().filter_map(|m| m["id"].as_str().map(str::to_owned)).collect())
+        Ok(self.list(kind).await?.iter().filter_map(|m| m["id"].as_str().map(str::to_owned)).collect())
+    }
+
+    /// The same for a person to choose from, when no app does it: only what can chat, the newest first.
+    pub async fn offers(&self, kind: AiKind) -> Result<Vec<ModelInfo>, Problem> {
+        let mut list = self.list(kind).await?;
+        // OpenAI's list has no order. Anthropic's has the newest first and gives no number.
+        list.sort_by_key(|m| std::cmp::Reverse(m["created"].as_u64().unwrap_or(0)));
+        let mut models: Vec<_> = list
+            .iter()
+            .filter_map(|m| {
+                let id = m["id"].as_str().filter(|id| kind != AiKind::Codex || is_for_chats(id))?;
+                Some(ModelInfo {
+                    id: id.into(),
+                    name: m["display_name"].as_str().unwrap_or(id).into(),
+                    efforts: vec![],
+                    default_effort: None,
+                    fast: false,
+                    reads_pictures: true,
+                    can_act: true,
+                    is_default: false,
+                    is_older: false,
+                })
+            })
+            .collect();
+        if let Some(first) = models.first_mut() {
+            first.is_default = true;
+        }
+        Ok(models)
     }
 
     /// What an app says about a key, in words that fit a key. The key itself never gets into them.
@@ -71,6 +111,13 @@ impl Launch {
     }
 }
 
+/// OpenAI lists everything it has: also voices, pictures and models for searching.
+fn is_for_chats(id: &str) -> bool {
+    const OTHER: [&str; 12] = ["audio", "realtime", "transcribe", "tts", "image", "search", "embedding", "moderation", "instruct", "whisper", "dall-e", "sora"];
+    let thinks = id.strip_prefix('o').is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()));
+    (id.starts_with("gpt-") || thinks) && !OTHER.iter().any(|word| id.contains(word))
+}
+
 /// Whether a model an app names is one of those the key may use. One of the two names can end in a date.
 pub fn is_allowed(model: &str, allowed: &[String]) -> bool {
     let model = model.strip_suffix("[1m]").unwrap_or(model);
@@ -92,6 +139,16 @@ mod tests {
         }
         for model in ["claude-ombak-5", "claude-pasir-5-6", "claude-pasir"] {
             assert!(!is_allowed(model, &allowed), "{model}");
+        }
+    }
+
+    #[test]
+    fn only_models_that_chat_are_offered() {
+        for id in ["gpt-6", "gpt-6-mini", "o5", "gpt-5.5-2026-04-01"] {
+            assert!(is_for_chats(id), "{id}");
+        }
+        for id in ["gpt-realtime-2", "gpt-image-2", "omni-moderation-latest", "text-embedding-3-large", "whisper-1", "gpt-4o-search-preview"] {
+            assert!(!is_for_chats(id), "{id}");
         }
     }
 

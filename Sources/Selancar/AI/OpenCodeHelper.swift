@@ -1,0 +1,103 @@
+import SelancarAI
+import SelancarCore
+import SwiftUI
+
+/// The free program that does the work for added models, and for a key whose own app is not on this Mac. It is only
+/// fetched after a click.
+@Observable
+final class OpenCodeHelper {
+    @ObservationIgnored private unowned let shared: AICore
+    private(set) var state: OpenCodeState?
+    /// From 0 to 1, while it is on its way.
+    private(set) var progress: Double?
+    private(set) var problem: String?
+    @ObservationIgnored private var work: Task<Bool, Never>?
+
+    init(shared: AICore) { self.shared = shared }
+
+    var isHere: Bool { state?.isOurs == true }
+    var size: String { "\(state?.megabytes ?? 114) MB" }
+
+    /// What a button says that fetches it.
+    var action: String { progress.map { "Getting OpenCode… \(Int($0 * 100))%" } ?? "Get OpenCode (\(size))" }
+
+    func look() async { if let now = try? await shared.core?.openCode() { state = now } }
+
+    /// Whoever asks while it is on its way waits for the same one.
+    @discardableResult
+    func get() async -> Bool {
+        if let work { return await work.value }
+        guard let core = shared.core else { return false }
+        (progress, problem) = (0, nil)
+        let task = Task {
+            let watch = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(200))
+                    guard !Task.isCancelled, let self, progress != nil else { return }
+                    progress = core.openCodeProgress()
+                }
+            }
+            defer { watch.cancel() }
+            do {
+                try await core.getOpenCode()
+                return true
+            } catch {
+                if !isStopping { problem = AICenter.words(error) }
+                return false
+            }
+        }
+        work = task
+        let isThere = await task.value
+        (work, progress, isStopping) = (nil, nil, false)
+        await look()
+        if isThere { await shared.look() }
+        return isThere
+    }
+
+    @ObservationIgnored private var isStopping = false
+
+    func stop() {
+        guard work != nil else { return }
+        isStopping = true
+        shared.core?.stopGettingOpenCode()
+    }
+
+    func remove() async {
+        try? await shared.core?.removeOpenCode()
+        await look()
+        await shared.look()
+    }
+}
+
+/// OpenCode in Settings, beside the models that need it.
+struct OpenCodeRow: View {
+    let helper: OpenCodeHelper
+
+    var body: some View {
+        LabeledContent {
+            if helper.progress != nil {
+                Button("Stop", action: helper.stop).accessibilityLabel("Stop getting OpenCode")
+            } else if helper.isHere {
+                Button("Remove") { Task { await helper.remove() } }.accessibilityLabel("Remove OpenCode")
+            } else if helper.state?.isInstalled == false {
+                Button("Download (\(helper.size))") { Task { await helper.get() } }.accessibilityLabel("Download OpenCode")
+            }
+        } label: {
+            Text("OpenCode")
+            Text(line).font(.caption).foregroundStyle(helper.problem == nil ? Theme.quiet : Theme.warning).monospacedDigit()
+            if let progress = helper.progress {
+                ProgressView(value: progress).progressViewStyle(.linear).frame(maxWidth: 260)
+                    .accessibilityLabel("Getting OpenCode")
+            }
+        }
+        .setting("OpenCode download added models API local agent program")
+    }
+
+    private var line: String {
+        if let progress = helper.progress { return "On its way, \(Int(progress * 100))% of \(helper.size)" }
+        if let problem = helper.problem { return problem }
+        if helper.isHere { return "Version \(helper.state?.version ?? ""), only used by Selancar" }
+        if helper.state?.isInstalled == true { return "The one on this Mac does the work for these models" }
+        return "Large added models need this free program (MIT license)"
+    }
+}

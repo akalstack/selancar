@@ -5,6 +5,7 @@
 //! the person's real configuration.
 
 use super::mcp::ToolServer;
+use super::own::{self, Home, OwnModel};
 use super::process::{self, Running};
 use super::{Launch, ModelInfo, SERVER};
 use crate::backend::*;
@@ -17,7 +18,7 @@ use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-const AGENT: &str = "selancar";
+pub const AGENT: &str = "selancar";
 
 /// Deny everything, then allow our tools. The last rule that fits decides.
 pub fn rules() -> Value {
@@ -60,14 +61,23 @@ pub struct Connection {
 
 impl Connection {
     pub async fn open(program: &Path, configuration: &Value, login: Option<&str>, folder: &Path, started: impl FnOnce(u32)) -> Result<Self, Problem> {
-        let secret = crate::random_id(32);
         let mut env = process::environment();
-        env.push(("OPENCODE_SERVER_PASSWORD".into(), secret.clone()));
-        env.push(("OPENCODE_CONFIG_CONTENT".into(), configuration.to_string()));
         if let Some(login) = login {
             env.retain(|(k, _)| k != "XDG_DATA_HOME");
             env.push(("XDG_DATA_HOME".into(), login.into()));
         }
+        Self::open_in(env, program, configuration, folder, started).await
+    }
+
+    /// The same in an empty home, for a model of ours.
+    pub async fn open_own(own: &OwnModel, home: &Home, configuration: &Value, started: impl FnOnce(u32)) -> Result<Self, Problem> {
+        Self::open_in(own.environment(home.path()), &own.program, configuration, &home.work(), started).await
+    }
+
+    async fn open_in(mut env: Vec<(String, String)>, program: &Path, configuration: &Value, folder: &Path, started: impl FnOnce(u32)) -> Result<Self, Problem> {
+        let secret = crate::random_id(32);
+        env.push(("OPENCODE_SERVER_PASSWORD".into(), secret.clone()));
+        env.push(("OPENCODE_CONFIG_CONTENT".into(), configuration.to_string()));
         let args = ["serve", "--hostname", "127.0.0.1", "--port", "0"].map(str::to_owned);
         let mut app = process::start(program, &args, &env, folder)?;
         started(app.pid);
@@ -207,7 +217,10 @@ impl Events {
 
 struct Run {
     connection: Connection,
-    server: ToolServer,
+    /// None for a model without tools.
+    server: Option<ToolServer>,
+    /// Removed when the run ends, after the connection.
+    _home: Option<Home>,
     session: String,
     events: Events,
 }
@@ -216,11 +229,43 @@ pub struct OpenCode {
     launch: Launch,
     run: Option<Run>,
     chat: Option<std::sync::Arc<crate::broker::ChatState>>,
+    /// A model of ours, instead of what the person set up in OpenCode.
+    own: Option<OwnModel>,
 }
 
 impl OpenCode {
     pub fn new(launch: Launch) -> Self {
-        Self { launch, run: None, chat: None }
+        Self { launch, run: None, chat: None, own: None }
+    }
+
+    pub fn of_own(own: OwnModel) -> Self {
+        let launch = Launch { program: own.program.clone(), login: None, key: None, folder: Default::default() };
+        Self { launch, run: None, chat: None, own: Some(own) }
+    }
+
+    async fn start_own(own: &OwnModel, input: &Input, work: &Work) -> Result<Run, Problem> {
+        let home = Home::make()?;
+        work.chat.no_pictures.store(own.model.reads_pictures == Some(false), Ordering::Relaxed);
+        if !own.can_act() {
+            let connection = Connection::open_own(own, &home, &own.configuration(None, &(input.system.clone() + ONLY_READS)), |_| {}).await?;
+            let (events, session) = (connection.events().await?, connection.session(Some((own::PROVIDER, &own.model.id)), None).await?);
+            return Ok(Run { connection, server: None, _home: Some(home), session, events });
+        }
+        let server =
+            ToolServer::start(work.chat.clone()).await.map_err(|_| Problem::new(ProblemKind::Other, say!("The browser tools could not be started.")))?;
+        let configuration = own.configuration(Some((&server.url(), &server.secret)), &input.system);
+        let allow = |pid| server.app.store(pid, Ordering::SeqCst);
+        let connection = Connection::open_own(own, &home, &configuration, allow).await?;
+        connection.models().await?;
+        connection.tools_ready().await?;
+        let events = connection.events().await?;
+        let session = connection.session(Some((own::PROVIDER, &own.model.id)), input.ai.effort.as_deref()).await?;
+        Ok(Run { connection, server: Some(server), _home: Some(home), session, events })
+    }
+
+    /// About three characters for each token, less what the instructions and tools take.
+    fn room(own: &OwnModel, input: &Input) -> usize {
+        ((own.context.saturating_sub(own.longest())) as usize * 3).saturating_sub(input.system.len() + 20_000).max(8_000)
     }
 
     /// OpenCode keeps chats in its own storage, so ours is removed there when the connection ends.
@@ -272,6 +317,17 @@ impl Backend for OpenCode {
     async fn answer(&mut self, input: &Input, work: &mut Work) -> Result<Ending, Problem> {
         let mut text = input.text.clone();
         self.chat = Some(work.chat.clone());
+        let room = self.own.as_ref().map(|own| Self::room(own, input));
+        if let (Some(room), Some(own)) = (room, &self.own) {
+            work.chat.part_chars.store((room / 3).clamp(1_500, 24_000) as u64, Ordering::Relaxed);
+            if self.run.is_none() {
+                self.run = Some(Self::start_own(own, input, work).await.map_err(|p| own.clean(p))?);
+                text = with_history(work, &text, (room / 3).min(60_000));
+            }
+            if !own.can_act() {
+                text = format!("{}\n\n{text}", shared_pages(work, room / 2).await);
+            }
+        }
         if self.run.is_none() {
             let model = input.ai.model.as_deref().and_then(|m| m.split_once('/'));
             if model.is_some_and(|(provider, _)| is_nested(provider)) {
@@ -296,12 +352,16 @@ impl Backend for OpenCode {
             let session = connection.session(model, input.ai.effort.as_deref()).await?;
             work.chat.shared.common.change(|s| s.leftovers.push(Leftover { login: self.launch.login.clone(), session: session.clone() }));
             text = with_history(work, &text, 60_000);
-            self.run = Some(Run { connection, server, session, events });
+            self.run = Some(Run { connection, server: Some(server), _home: None, session, events });
         }
         let run = self.run.as_mut().unwrap();
-        run.server.open(work.stop.clone());
-        let result = talk(run, input, &text, work).await;
-        run.server.close();
+        if let Some(server) = &run.server {
+            server.open(work.stop.clone());
+        }
+        let result = talk(run, input, &text, work, self.own.as_ref()).await;
+        if let Some(server) = &run.server {
+            server.close();
+        }
         if work.stop.is_stopped() {
             self.end().await;
             return Ok(Ending::Stopped);
@@ -309,11 +369,19 @@ impl Backend for OpenCode {
         if result.is_err() {
             self.end().await;
         }
-        result
+        match &self.own {
+            Some(own) => result.map_err(|p| own.clean(p)),
+            None => result,
+        }
     }
 }
 
-async fn talk(run: &mut Run, input: &Input, text: &str, work: &mut Work) -> Result<Ending, Problem> {
+/// More steps than this and the person is asked. The apps' own models get more, they know better when to stop.
+const OWN_STEPS: u32 = 60;
+/// The same step with the same result, this often, means that it goes in circles.
+const OWN_REPEATS: u32 = 3;
+
+async fn talk(run: &mut Run, input: &Input, text: &str, work: &mut Work, own: Option<&OwnModel>) -> Result<Ending, Problem> {
     let mut files = vec![];
     let mut all = String::new();
     for file in &input.files {
@@ -330,7 +398,11 @@ async fn talk(run: &mut Run, input: &Input, text: &str, work: &mut Work) -> Resu
     run.connection.say(&run.session, &all, &files.into(), false).await?;
     let stop = work.stop.clone();
     let mut open = 1;
+    let mut steps = 0;
     loop {
+        if own.is_some() && work.chat.repeats() >= OWN_REPEATS {
+            return Ok(Ending::Stuck { reason: say!("The AI did the same step again and again without getting further.") });
+        }
         let event = tokio::select! {
             _ = stop.stopped() => return Ok(Ending::Stopped),
             Some(more) = work.steer.recv() => {
@@ -346,6 +418,14 @@ async fn talk(run: &mut Run, input: &Input, text: &str, work: &mut Work) -> Resu
         }
         match event["type"].as_str().unwrap_or_default() {
             "session.inbox.delivered" => open -= 1,
+            "session.step.started" if own.is_some() => {
+                steps += 1;
+                if steps > OWN_STEPS {
+                    return Ok(Ending::StepLimit);
+                }
+            }
+            // OpenCode would try for minutes, and the person would only see that nothing happens.
+            "session.retry.scheduled" if own.is_some() && data["attempt"].as_u64().is_some_and(|n| n > 2) => return Err(failed(&data["error"], own)),
             "session.text.started" => {
                 work.chat.new_paragraph();
                 work.chat.status(Status::Writing);
@@ -366,21 +446,34 @@ async fn talk(run: &mut Run, input: &Input, text: &str, work: &mut Work) -> Resu
                 return Err(Problem::new(ProblemKind::NotSafe, say!("OpenCode wanted to use something other than the browser tools, so Selancar stopped it.")));
             }
             "session.compaction.ended" => work.chat.add_part(MessagePart::Notice { notice: Notice::Shortened }),
-            "session.execution.failed" => {
-                let error = &data["error"];
-                let said = tools::clip(&tools::visible(error["message"].as_str().unwrap_or(&say!("OpenCode could not answer."))), 300);
-                return Err(match error["status"].as_u64() {
-                    Some(401 | 403) => {
-                        Problem::new(ProblemKind::NotSignedIn, say!("OpenCode is not signed in for this model. Open Terminal and run opencode auth login."))
-                    }
-                    Some(402 | 429) => Problem::new(ProblemKind::LimitReached, said),
-                    _ => Problem::new(ProblemKind::Other, said),
-                });
-            }
+            "session.execution.failed" => return Err(failed(&data["error"], own)),
             "session.execution.interrupted" => return Ok(Ending::Stopped),
             "session.execution.succeeded" if open <= 0 && work.steer.is_empty() => return Ok(Ending::Done),
             _ => {}
         }
+    }
+}
+
+fn failed(error: &Value, own: Option<&OwnModel>) -> Problem {
+    let said = tools::clip(&tools::visible(error["message"].as_str().unwrap_or(&say!("OpenCode could not answer."))), 300);
+    let status = error["status"].as_u64();
+    if own.is_some() {
+        return match (status, error["type"].as_str().unwrap_or_default()) {
+            (Some(401 | 403), _) => Problem::new(ProblemKind::KeyRefused, say!("The key was not accepted. It said: {said}", said)),
+            (Some(402 | 429), _) => Problem::new(ProblemKind::LimitReached, said),
+            (Some(404), _) => Problem::new(ProblemKind::ModelMissing, say!("The model or address was not found. It said: {said}", said)),
+            (Some(500..), _) => Problem::new(ProblemKind::NotReachable, said),
+            (_, "provider.transport") => Problem::new(ProblemKind::NotReachable, say!("The address cannot be reached. Is it running?")),
+            (_, "compaction.failed") => {
+                Problem::new(ProblemKind::BadAnswer, say!("The task became too long for this model. Start a new chat, or choose a larger model."))
+            }
+            _ => Problem::new(ProblemKind::Other, said),
+        };
+    }
+    match status {
+        Some(401 | 403) => Problem::new(ProblemKind::NotSignedIn, say!("OpenCode is not signed in for this model. Open Terminal and run opencode auth login.")),
+        Some(402 | 429) => Problem::new(ProblemKind::LimitReached, said),
+        _ => Problem::new(ProblemKind::Other, said),
     }
 }
 

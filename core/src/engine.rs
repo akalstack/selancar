@@ -21,7 +21,7 @@ use crate::store::*;
 use crate::{now, random_id};
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 use tokio::sync::{Notify, mpsc};
@@ -938,7 +938,7 @@ impl Inner {
             }
             *running = Some(Running { stop: stop.clone(), message: answer.id.clone(), steer });
         }
-        state.calls.store(0, Ordering::Relaxed);
+        state.count_anew();
         state.paused.send_replace(false);
         state.emit(ChatEvent::MessageAdded { message: question });
         state.emit(ChatEvent::MessageAdded { message: answer });
@@ -1033,7 +1033,15 @@ impl Inner {
             };
             let endpoint = Endpoint::new(api.style, &api.address, key)?;
             let model = agent::known_model(&endpoint, &api.models, ai.model.as_deref()).await?;
-            return Ok(Box::new(ApiAgent { endpoint, model, limits: Limits::default() }));
+            let agent = ApiAgent { endpoint, model, limits: Limits::default() };
+            if agent.is_needed() || self.house.only_loop.load(Ordering::Relaxed) {
+                return Ok(Box::new(agent));
+            }
+            let context = agent.context();
+            return self.house.own(&agent.endpoint, agent.model, context).await;
+        }
+        if let Some((endpoint, model)) = self.house.without_its_app(ai).await? {
+            return self.house.own(&endpoint, model, 200_000).await;
         }
         let launch = self.house.launch(ai.kind, ai.connection.as_deref()).await?;
         probe::prove(ai.kind, &launch, &self.shared.common.cache_file()).await?;

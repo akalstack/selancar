@@ -34,7 +34,7 @@ public struct ChatEntry: Equatable, Sendable, Identifiable {
     }
 
     /// A way on, below something that ended early.
-    public enum Offer: Equatable, Sendable { case goOn, tryAgain, otherAI, settings, turnOn, useKey }
+    public enum Offer: Equatable, Sendable { case goOn, tryAgain, otherAI, settings, turnOn, useKey, getOpenCode }
 
     public let id: Int
     public var content: Content

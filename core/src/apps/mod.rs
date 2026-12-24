@@ -3,9 +3,11 @@
 use crate::say::say;
 pub mod claude;
 pub mod codex;
+pub mod get;
 pub mod key;
 pub mod mcp;
 pub mod opencode;
+pub mod own;
 pub mod probe;
 pub mod process;
 

@@ -7,6 +7,7 @@
 
 Stage 4D: skills, the Gallery, and more tools for AI and people.
 
+- Large added models, and Claude or Codex keys without their app, work through **OpenCode**, a free program. Selancar uses the one on this Mac or fetches it after you click. Ollama and small models work as before
 - **/ shows every skill that is on**, whatever page is open: those for this page, those you used last, then all of them. A skill for another site works in your open tab of it, or opens the site when you send. The + beside the input has the same list
 - **Skills** tell AI how to do a kind of task. Type / or name one, start it from a pinned App, or let AI find the right one. A line in the chat says which skill was used
 - Make a skill by hand, out of a finished chat, or let AI suggest one. Change it by hand or by asking, see old and new side by side, and go back to earlier versions

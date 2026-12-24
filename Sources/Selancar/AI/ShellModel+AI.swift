@@ -111,9 +111,16 @@ extension ShellModel {
             case .turnOn: center.source(of: ai)?.isOff == true ? .turnOn : .tryAgain
             // Never by itself, and only while the plan is what is used up.
             case .useKey: use?.keyEnd != nil && use?.way == .signIn && ai.connection == nil ? .useKey : nil
+            // Fetched meanwhile, in Settings or for another chat.
+            case .getOpenCode: center.shared.openCode.isHere ? .tryAgain : .getOpenCode
             default: offer
             }
         }
+    }
+
+    func title(of offer: ChatEntry.Offer) -> String {
+        guard offer == .getOpenCode, let center else { return offer.title }
+        return center.shared.openCode.action
     }
 
     private func turnOn(_ ai: AIChoice) async {
@@ -134,6 +141,9 @@ extension ShellModel {
             togglePicker(.providers)
             picker.triesAgain = true
         case .settings: openSettings(.ai)
+        case .getOpenCode:
+            guard let openCode = center?.shared.openCode, openCode.progress == nil else { return }
+            Task { if await openCode.get() { chats?.core?.tryAgain(chat) } }
         case .turnOn, .useKey:
             guard let ai = chats?.models[chat]?.ai ?? currentAI, let center else { return }
             Task {

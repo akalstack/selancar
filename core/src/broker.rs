@@ -133,6 +133,10 @@ pub struct ChatState {
     pub deleted: AtomicBool,
     pub part_chars: AtomicU64,
     pub calls: AtomicU64,
+    /// Whether the model of this answer reads pictures. False only when that is known.
+    pub no_pictures: AtomicBool,
+    /// How often each step gave the same result in this answer.
+    same: Mutex<HashMap<String, u32>>,
 }
 
 #[derive(Debug, Clone)]
@@ -205,6 +209,8 @@ impl ChatState {
             deleted: AtomicBool::new(false),
             part_chars: AtomicU64::new(24_000),
             calls: AtomicU64::new(0),
+            no_pictures: AtomicBool::new(false),
+            same: Mutex::default(),
         })
     }
 
@@ -217,6 +223,7 @@ impl ChatState {
             skills: self.has_skills(),
             memory: self.shared.common.settings().memory_on,
             notes: self.has_notes(),
+            pictures: !self.no_pictures.load(Ordering::Relaxed),
             ..tools::ToolSet::ALL
         }
     }
@@ -362,6 +369,17 @@ impl ChatState {
         self.emit(ChatEvent::StepChanged { message: id, step: step.clone() });
     }
 
+    /// A new answer begins to count its steps.
+    pub fn count_anew(&self) {
+        self.calls.store(0, Ordering::Relaxed);
+        lock(&self.same).clear();
+    }
+
+    /// The most often one step gave the same result in this answer.
+    pub fn repeats(&self) -> u32 {
+        lock(&self.same).values().copied().max().unwrap_or(0)
+    }
+
     /// Does what an AI asked for. `stop` belongs to the answer the call came from.
     pub async fn call(self: &Arc<Self>, name: &str, args: &Value, stop: &Stop) -> Reply {
         let work = async {
@@ -390,6 +408,7 @@ impl ChatState {
         if !stop.is_stopped() {
             self.status(Status::Thinking);
         }
+        *lock(&self.same).entry(tools::same_step(name, args, &reply.text)).or_default() += 1;
         reply
     }
 

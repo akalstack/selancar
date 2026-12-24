@@ -61,8 +61,8 @@ On the Mac where this was built, Rust sits in `/Volumes/Drive/DeveloperData/sela
 | `actions.rs` | The `Browser` interface that the app implements |
 | `tools.rs` | What an AI sees: tools with short descriptions, pages as text with numbers |
 | `backend.rs` | The one interface behind which every AI sits |
-| `agent.rs`, `api/` | Our own loop, and the client for APIs |
-| `apps/` | Claude Code, Codex, OpenCode, the private tool server, and the check of their tools |
+| `agent.rs`, `api/` | Our own loop for models with little room, and the client for APIs |
+| `apps/` | Claude Code, Codex, OpenCode, the private tool server, and the check of their tools. `own.rs` runs OpenCode with a model of ours, `get.rs` fetches it |
 | `connectors/`, `broker/connect.rs` | Servers that speak MCP: the connection, the sign-in, what their tools may do, and the way a call takes through the gate |
 | `routines/`, `engine/routines.rs`, `broker/routine.rs` | Routines: plans, times, page changes, runs and their limits, and the card for one that AI suggests |
 | `skills/`, `gallery.rs`, `broker/skill.rs` | Skills on disk, adding one from a folder, and the signed list of the Gallery |
@@ -215,6 +215,8 @@ The core starts the installed program as it is and never reads or stores its log
 | Codex | An own provider with `env_key`, given with `-c`, with an empty `CODEX_HOME` in Selancar's folder. Plugins, apps and memories are off, because Codex would first download 112 MB for them |
 | OpenCode | Not from us. Its sign-ins and keys are in OpenCode |
 
+Without the app itself, OpenCode works with the key, see [Added models and keys without an app](#added-models-and-keys-without-an-app).
+
 With their own folders the person's normal login takes no part and is not changed. Both programs were tried with a made-up key, and it was in none of the files they wrote. The proof below runs once for each way, because an app could offer other tools with a key.
 
 ### How their own tools are turned off
@@ -256,6 +258,25 @@ Read on 2026-12-23. This is not legal advice, and the owner has to confirm it be
 **OpenCode: allowed.** It is MIT licensed. Each provider that the person connected to it has terms of its own. Its [Claude Agent](https://opencode.ai/docs/claude-agent.md) provider has the same open question as Claude Code.
 
 **Until it is confirmed:** the app names these programs only to say what is installed, uses no logos of theirs, and never suggests that a plan is part of Selancar. APIs and local models have no such question.
+
+## Added models and keys without an app
+
+OpenCode does the work for a model behind an address, and for a Claude or Codex key whose own app is not on this Mac (`apps/own.rs`). `answer_once` goes the same way.
+
+- **Which OpenCode:** the person's own first, unless they turned it off or it fails the proof, for example because it is too old. Then the one Selancar fetched.
+- **Fetching it** (`apps/get.rs`) only happens after a click. One fixed version comes from its own releases on GitHub, about 114 MB. Size, SHA-256 and the signature of its makers are checked before it is ever started. It does not update itself: a new version comes with a new Selancar.
+- **An empty home for each chat.** `HOME` and `TMPDIR` are a new folder among the temporary files, and it goes with the chat. The person's settings, plugins, tool servers and sign-ins take no part. The folder is not in Selancar's own, because OpenCode tells the model its path, and that would hold the person's name.
+- **The key** is in the environment of that process. The configuration only says `{env:SELANCAR_MODEL_KEY}`. With a made-up key, it was in none of the files OpenCode wrote.
+- **The proof** is the same as for the apps, once for each version and style, because nothing of the person can change it.
+- **A tool that is not ours** ends the task at once, also when a small model only made up its name.
+- **Limits we add:** 60 steps, three equal steps with an equal result, and no more than two new tries when a service does not answer.
+
+Measured on 2026-12-24 with version 2.6.7: it starts in 0.2 seconds, and the first request leaves after 0.8 seconds. It adds about 130 tokens to our instructions.
+
+**Our own loop stays for two cases** in which OpenCode failed:
+
+- **Ollama.** Its OpenAI-style address cannot set how much text it keeps, and 4,000 tokens on most Macs hold neither our tools nor a page. OpenCode only knows that address.
+- **At most 24,000 tokens.** With 8,000, OpenCode shortens only when the server counts tokens. Otherwise it sent 78,000 characters. A small model that does not fill in its summary form also ends the whole task.
 
 ## APIs and the own agent loop
 

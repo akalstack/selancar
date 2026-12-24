@@ -10,10 +10,10 @@ use selancar_ai::store::{ApiStyle, AppWay};
 use serde_json::json;
 use std::path::PathBuf;
 
-const KEY: &str = "pretend-key-of-nobody-4711";
+pub const KEY: &str = "pretend-key-of-nobody-4711";
 
 /// Knows one key and says which models it may use.
-async fn service(models: &'static [&'static str]) -> Server {
+pub async fn service(models: &'static [&'static str]) -> Server {
     httpd::serve(
         |peer| peer.ip().is_loopback(),
         move |request: Received| async move {

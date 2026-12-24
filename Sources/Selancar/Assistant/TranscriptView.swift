@@ -202,11 +202,14 @@ private struct EntryView: View, Equatable {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     ForEach(offers, id: \.self) { offer in
-                        ChoiceButton(title: offer.title, isMain: false) { shell.take(offer, in: chat.id) }
+                        ChoiceButton(title: shell.title(of: offer), isMain: false) { shell.take(offer, in: chat.id) }
                     }
                 }
                 if offers.contains(.useKey) {
                     Text("A key is billed by use, outside your plan.").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+                }
+                if offers.contains(.getOpenCode), let problem = shell.center?.shared.openCode.problem {
+                    ProblemRow(text: problem)
                 }
             }
         }
@@ -262,7 +265,7 @@ private struct EntryView: View, Equatable {
 }
 
 extension ChatEntry.Offer {
-    fileprivate var title: String {
+    var title: String {
         switch self {
         case .goOn: "Go on"
         case .tryAgain: "Try again"
@@ -270,6 +273,7 @@ extension ChatEntry.Offer {
         case .settings: "Open Settings"
         case .turnOn: "Turn on"
         case .useKey: "Use my API key"
+        case .getOpenCode: "Get OpenCode"
         }
     }
 }

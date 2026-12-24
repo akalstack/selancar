@@ -18,10 +18,10 @@ use std::sync::{Arc, Mutex};
 
 static ID: AtomicU32 = AtomicU32::new(0);
 
-type Script = Arc<Mutex<VecDeque<Value>>>;
+pub type Script = Arc<Mutex<VecDeque<Value>>>;
 
 /// Speaks the three languages the apps use, chosen by the path.
-async fn model(script: Script) -> (httpd::Server, Arc<Mutex<Vec<Value>>>) {
+pub async fn model(script: Script) -> (httpd::Server, Arc<Mutex<Vec<Value>>>) {
     let seen: Arc<Mutex<Vec<Value>>> = Arc::default();
     let keep = seen.clone();
     let server = httpd::serve(

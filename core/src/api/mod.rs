@@ -130,8 +130,12 @@ impl Endpoint {
         Ok(Self { style, base: api_address(address)?, key: key.map(|k| k.trim().to_owned()).filter(|k| !k.is_empty()), http })
     }
 
+    pub fn key(&self) -> Option<&str> {
+        self.key.as_deref()
+    }
+
     /// Joins a path, and accepts bases with and without `/v1`.
-    fn url(&self, path: &str) -> String {
+    pub fn url(&self, path: &str) -> String {
         let base = self.base.as_str().trim_end_matches('/');
         match self.style {
             ApiStyle::Ollama => format!("{}{path}", base.trim_end_matches("/v1").trim_end_matches("/api")),

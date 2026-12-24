@@ -80,7 +80,14 @@ pub async fn open_engine(folder: &std::path::Path, browser: Arc<Pretend>, person
 }
 
 impl World {
+    /// With our own loop for every added model. The tests of OpenCode take `with_open_code`.
     pub async fn new(style: ApiStyle) -> Self {
+        let world = Self::with_open_code(style).await;
+        world.engine.core().use_loop();
+        world
+    }
+
+    pub async fn with_open_code(style: ApiStyle) -> Self {
         let folder = tempfile::tempdir().unwrap();
         let (browser, person, keys) = (Arc::new(Pretend::default()), Arc::new(Person::default()), Arc::new(Keys::default()));
         let engine = open_engine(folder.path(), browser.clone(), person.clone(), keys.clone()).await;
@@ -95,6 +102,7 @@ impl World {
         self.engine.core().let_go();
         let folder = self.folder.path().join("ai").to_str().unwrap().into();
         self.engine = Engine::open_at(folder, self.browser.clone(), self.person.clone(), self.keys.clone(), clock, pace).await.unwrap();
+        self.engine.core().use_loop();
         let _ = self.browser.engine.set(Arc::downgrade(&self.engine));
         let _ = self.person.engine.set(Arc::downgrade(&self.engine));
     }

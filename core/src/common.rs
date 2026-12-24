@@ -95,6 +95,10 @@ impl Common {
         lock(&self.settings).browsing_on
     }
 
+    pub fn root(&self) -> &std::path::Path {
+        &self.root
+    }
+
     /// An empty folder the AI apps start in, so there is nothing around them.
     pub fn empty_dir(&self) -> PathBuf {
         self.root.join("empty")

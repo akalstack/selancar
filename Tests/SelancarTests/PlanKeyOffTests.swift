@@ -39,6 +39,12 @@ extension AppTests {
             #expect(AIList.usage(of: claude(.key, hasKey: true)) == "API key")
         }
 
+        @Test func `a chat that needs OpenCode offers it with its size, and nothing is fetched by itself`() async throws {
+            #expect(shell.title(of: .getOpenCode) == "Get OpenCode (114 MB)")
+            let helper = center.shared.openCode!
+            #expect(helper.progress == nil && !helper.isHere && helper.state?.isComing == false)
+        }
+
         @Test func `an AI that is off is in no list of models`() {
             let rows = AIList.rows([claude(.off)], isLooking: [], favorites: ["claude opus"], query: "")
             #expect(rows.map(\.kind) == [.addModel])
