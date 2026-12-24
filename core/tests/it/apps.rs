@@ -153,6 +153,29 @@ async fn real(kind: AiKind, model: Option<&str>) {
     assert!(world.read(&chat).await.messages.last().unwrap().text().contains("45"));
 }
 
+/// Costs nothing, but starts the installed apps with the person's logins. Prints only the models.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "asks the apps of this Mac for their lists"]
+async fn real_lists() {
+    let world = World::new(ApiStyle::OpenAi).await;
+    for kind in [AiKind::ClaudeCode, AiKind::Codex, AiKind::OpenCode] {
+        let info = world.engine.core().app(kind, None).await.unwrap();
+        println!("{kind:?}, ready: {}", info.ready);
+        for m in &info.models {
+            println!(
+                "  {} = {}{}{}, {:?}",
+                m.id,
+                m.name,
+                if m.is_default { ", default" } else { "" },
+                if m.is_older { ", older" } else { "" },
+                m.default_effort
+            );
+        }
+        assert!(info.models.is_empty() || info.models.iter().filter(|m| m.is_default).count() == 1);
+        assert!(info.models.iter().all(|m| !m.name.contains("Default")));
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "uses the person's Claude plan"]
 async fn real_claude_code() {
@@ -169,4 +192,89 @@ async fn real_codex() {
 #[ignore = "uses OpenCode's provider"]
 async fn real_opencode() {
     real(AiKind::OpenCode, std::env::var("SELANCAR_OPENCODE_MODEL").ok().as_deref()).await;
+}
+
+/// A Claude Code that writes down how it was started, and offers these models.
+fn offering(folder: &Path, default: &str, models: &[&str]) {
+    let entries: Vec<_> = models.iter().map(|m| serde_json::json!({"value": m, "resolvedModel": format!("claude-{m}-9"), "displayName": m})).collect();
+    let mut list = vec![serde_json::json!({"value": "default", "resolvedModel": format!("claude-{default}-9"), "displayName": "Default (recommended)"})];
+    list.extend(entries);
+    let answer = serde_json::json!({"type": "control_response", "response": {"request_id": "about", "response": {"account": {"subscriptionType": "pro"}, "models": list}}});
+    std::fs::write(folder.join("offer.json"), format!("{answer}\n")).unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_default_of_the_login_is_what_is_sent() {
+    let world = World::new(ApiStyle::OpenAi).await;
+    let folder = world.folder.path().to_owned();
+    // It answers questions about itself, and then every message with one word.
+    let program = script(
+        &folder,
+        &format!(
+            r#"[ "$1" = --version ] && {{ echo 9.9.9; exit; }}
+last=; for word in "$@"; do [ "$last" = --model ] && echo "$word" >> '{0}/sent'; last=$word; done
+while read -r line; do case "$line" in
+*'"initialize"'*) cat "$CLAUDE_CONFIG_DIR/offer.json" 2>/dev/null || cat '{0}/offer.json' ;;
+*get_usage*) echo '{{"type":"control_response","response":{{"request_id":"usage","response":{{}}}}}}' ;;
+*'"type":"user"'*) printf "%s\n" "$line"; echo '{{"type":"result","subtype":"success","is_error":false,"result":"ok"}}' ;;
+esac; done"#,
+            folder.display()
+        ),
+    );
+    let sent = || std::fs::read_to_string(folder.join("sent")).unwrap_or_default().lines().last().unwrap_or_default().to_owned();
+    let core = world.engine.core();
+    core.use_program(AiKind::ClaudeCode, program.clone());
+    // The proof itself has its own tests above.
+    let checked = probe::fingerprint(AiKind::ClaudeCode, &Launch { program, login: None, folder: folder.clone() }).unwrap();
+    std::fs::write(folder.join("ai/checked-apps.json"), serde_json::json!([checked]).to_string()).unwrap();
+
+    offering(&folder, "sonnet", &["opus", "sonnet"]);
+    let chat = world.engine.new_chat(Some(AiChoice::app(AiKind::ClaudeCode)), None).await.unwrap();
+    world.send(&chat, "Hi").await;
+    world.ended(&chat).await;
+    assert_eq!(sent(), "sonnet");
+    let read = world.read(&chat).await;
+    assert_eq!(read.messages[1].ai.as_ref().unwrap().model.as_deref(), Some("sonnet"), "the answer keeps its name");
+    assert_eq!(read.ai.model, None, "nobody picked it");
+
+    // Another plan, another default: who never picked follows.
+    offering(&folder, "opus", &["opus", "sonnet"]);
+    let info = core.app(AiKind::ClaudeCode, None).await.unwrap();
+    assert_eq!(info.models.iter().map(|m| (m.id.as_str(), m.is_default)).collect::<Vec<_>>(), [("opus", true), ("sonnet", false)]);
+    world.send(&chat, "And now?").await;
+    world.ended(&chat).await;
+    assert_eq!(sent(), "opus");
+
+    // An old "default" is not a pick, and a picked one stays.
+    for (saved, answers) in [("default", "opus"), ("sonnet", "sonnet")] {
+        let ai = AiChoice { model: Some(saved.into()), ..AiChoice::app(AiKind::ClaudeCode) };
+        let chat = world.engine.new_chat(Some(ai), None).await.unwrap();
+        world.send(&chat, "Hi").await;
+        world.ended(&chat).await;
+        assert_eq!(sent(), answers, "saved as {saved}");
+    }
+
+    // Another login has a plan of its own.
+    let other = folder.join("other");
+    std::fs::create_dir(&other).unwrap();
+    offering(&other, "sonnet", &["opus", "sonnet"]);
+    let login = core.add_login(AiKind::ClaudeCode, "Work".into(), other.to_str().unwrap().into()).await.unwrap();
+    for (connection, answers) in [(Some(login.id), "sonnet"), (None, "opus")] {
+        let chat = world.engine.new_chat(Some(AiChoice { connection, ..AiChoice::app(AiKind::ClaudeCode) }), None).await.unwrap();
+        world.send(&chat, "Hi").await;
+        world.ended(&chat).await;
+        assert_eq!(sent(), answers);
+    }
+
+    // One that is gone is said once, and then the default answers.
+    let gone = AiChoice { model: Some("haiku".into()), ..AiChoice::app(AiKind::ClaudeCode) };
+    let chat = world.engine.new_chat(Some(gone), None).await.unwrap();
+    for _ in 0..2 {
+        world.send(&chat, "Hi").await;
+        world.ended(&chat).await;
+        assert_eq!(sent(), "opus");
+    }
+    let read = world.read(&chat).await;
+    let said = read.messages.iter().flat_map(|m| &m.parts).filter(|p| matches!(p, MessagePart::Notice { notice: Notice::ModelGone { .. } })).count();
+    assert_eq!((said, read.ai.model), (1, None));
 }

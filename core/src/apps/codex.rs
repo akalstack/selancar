@@ -343,10 +343,14 @@ pub async fn about(program: &Path, login: Option<&str>, folder: &Path) -> Result
     // Only whether there is a login. Name and address are not looked at.
     let signed_in = !account["account"].is_null() || account["requiresOpenaiAuth"] == false;
     let list = codex.request("model/list", json!({})).await.unwrap_or_default();
-    let models = list["data"].as_array().into_iter().flatten().filter(|m| m["hidden"] != true).filter_map(model).collect();
+    let models = models(&list["data"]);
     let limits = if signed_in { codex.request("account/rateLimits/read", Value::Null).await.unwrap_or_default() } else { Value::Null };
     codex.end().await;
     Ok(About { signed_in, models, usage: usage(&limits["rateLimits"]) })
+}
+
+fn models(list: &Value) -> Vec<ModelInfo> {
+    super::in_order(list.as_array().into_iter().flatten().filter(|m| m["hidden"] != true).filter_map(model).collect())
 }
 
 fn model(value: &Value) -> Option<ModelInfo> {
@@ -358,12 +362,26 @@ fn model(value: &Value) -> Option<ModelInfo> {
         // Older versions do not say it, and then the models read pictures.
         reads_pictures: value["inputModalities"].as_array().is_none_or(|m| m.iter().any(|m| m == "image")),
         can_act: true,
+        default_effort: value["defaultReasoningEffort"].as_str().map(str::to_owned),
+        is_default: value["isDefault"] == true,
+        is_older: false,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_default_of_the_login_comes_first() {
+        let list = |default: Option<&str>| {
+            let entry =
+                |id: &str| json!({"model": id, "displayName": id.to_uppercase(), "isDefault": default.map(|d| d == id), "defaultReasoningEffort": "medium"});
+            models(&json!([entry("ombak"), entry("pasir")])).into_iter().map(|m| (m.id, m.is_default)).collect::<Vec<_>>()
+        };
+        assert_eq!(list(Some("pasir")), [("pasir".to_owned(), true), ("ombak".to_owned(), false)]);
+        assert_eq!(list(None), [("ombak".to_owned(), true), ("pasir".to_owned(), false)], "an older version does not say it");
+    }
 
     #[test]
     fn plan_windows_get_plain_names() {

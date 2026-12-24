@@ -105,6 +105,11 @@ pub enum Notice {
         from: AiChoice,
         to: AiChoice,
     },
+    /// The model that was picked is no longer offered, so the default of the same AI answers.
+    ModelGone {
+        ai: AiChoice,
+        now: AiChoice,
+    },
     FullAccess {
         sites: Vec<String>,
         until: u64,

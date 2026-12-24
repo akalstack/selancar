@@ -67,7 +67,7 @@ struct AIRows: View {
             let isFavorite = shell.isFavorite(row)
             PickerRow(shell: shell, index: index, height: Self.row) {
                 if row.isFavorite, let source = row.source { ProviderIcon(provider: source.provider, size: 14).frame(width: 16) }
-                Text(model.flatMap { model in row.source.map { $0.title(of: model) } } ?? "Default")
+                Text(model.flatMap { model in row.source.map { $0.title(of: model) } } ?? row.source?.name ?? "")
                     .font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
                     .padding(.leading, row.isFavorite ? 0 : 26)
                 if row.isFavorite, let name = row.source?.name { note(name) }
@@ -78,7 +78,7 @@ struct AIRows: View {
                     Color.clear.frame(width: 24)
                 }
             }
-            .accessibilityLabel("\(row.source?.name ?? ""), \(model?.name ?? "default model")\(isFavorite ? ", favorite" : "")")
+            .accessibilityLabel("\(row.source?.name ?? ""), \(model?.name ?? "")\(isFavorite ? ", favorite" : "")")
             .accessibilityAddTraits(isChosen ? .isSelected : [])
             .accessibilityAction(named: isFavorite ? "Remove from Favorites" : "Add to Favorites") { shell.toggleFavorite(row) }
             // Beside the row and not in it: a button inside a button gets no clicks.
@@ -96,6 +96,13 @@ struct AIRows: View {
                 .help(isFavorite ? "Remove from Favorites" : "Add to Favorites")
                 .accessibilityHidden(true)
             }
+        case .more:
+            PickerRow(shell: shell, index: index, height: Self.row) {
+                Text("More models").font(.system(size: 13)).foregroundStyle(Theme.quiet).padding(.leading, 26)
+            } trailing: {
+                Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.quiet)
+            }
+            .accessibilityLabel("More models of \(row.source?.name ?? "")")
         case .problem(let text):
             PickerRow(shell: shell, index: index, height: Self.row) {
                 Text(text).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.tail)
@@ -128,9 +135,13 @@ struct AIRows: View {
                     Text("Effort").font(.system(size: 12)).foregroundStyle(Theme.quiet).fixedSize()
                     Spacer(minLength: 0)
                     SmallChoice(
-                        values: [nil] + model.efforts.map { $0 }, chosen: shell.currentAI?.effort,
-                        title: { $0.map(AIModels.effortTitle) ?? "Auto" }
-                    ) { effort in withAnimation(motion.fade) { shell.setEffort(effort) } }
+                        values: model.efforts.map(Optional.some), chosen: shell.currentAI?.effort ?? model.defaultEffort,
+                        title: { $0.map(AIModels.effortTitle) ?? "" }
+                    ) { effort in
+                        // The usual one, or the chosen one once more, leaves it to the AI again.
+                        let isUsual = effort == model.defaultEffort || effort == shell.currentAI?.effort
+                        withAnimation(motion.fade) { shell.setEffort(isUsual ? nil : effort) }
+                    }
                 }
                 .padding(.horizontal, 16).frame(height: Self.choices - 1)
                 .accessibilityElement(children: .contain).accessibilityLabel("Effort, how long AI thinks")

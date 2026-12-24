@@ -828,11 +828,30 @@ impl Inner {
     fn change_ai(&self, session: &Session, ai: AiChoice) {
         let from = std::mem::replace(&mut lock(&session.state.record).ai, ai.clone());
         if from != ai {
-            if (from.kind, &from.connection, &from.model) != (ai.kind, &ai.connection, &ai.model) {
-                session.state.add_part(MessagePart::Notice { notice: Notice::AiChanged { from, to: ai } });
+            // Picking the model that answered already changes nothing.
+            let (from, to) = (self.house.known(&from).0, self.house.known(&ai).0);
+            if (from.kind, &from.connection, &from.model) != (to.kind, &to.connection, &to.model) {
+                session.state.add_part(MessagePart::Notice { notice: Notice::AiChanged { from, to } });
             }
             session.state.emit(ChatEvent::Changed);
         }
+    }
+
+    /// The answer keeps the name of the model that gives it. A choice nobody made stays one, so it follows the default.
+    fn answers_with(&self, session: &Session, chosen: &AiChoice, real: &AiChoice, is_gone: bool) {
+        let mut record = lock(&session.state.record);
+        if let Some(answer) = record.messages.iter_mut().rev().find(|m| m.author == Author::Ai) {
+            answer.ai = Some(real.clone());
+        }
+        if !is_gone {
+            return;
+        }
+        if record.ai == *chosen {
+            record.ai = AiChoice { model: None, effort: real.effort.clone(), ..chosen.clone() };
+        }
+        drop(record);
+        session.state.add_part(MessagePart::Notice { notice: Notice::ModelGone { ai: chosen.clone(), now: real.clone() } });
+        session.state.emit(ChatEvent::Changed);
     }
 
     fn send(&self, chat: &str, new: Outgoing, delivery: Delivery) -> Result<()> {
@@ -958,7 +977,13 @@ impl Inner {
     }
 
     async fn try_answer(&self, session: &Session, text: String, attachments: Vec<Attachment>, work: &mut Work) -> std::result::Result<Ending, Problem> {
-        let ai = lock(&session.state.record).ai.clone();
+        let chosen = lock(&session.state.record).ai.clone();
+        let stop = work.stop.clone();
+        let (ai, is_gone) = tokio::select! {
+            _ = stop.stopped() => return Ok(Ending::Stopped),
+            real = self.house.real(&chosen) => real,
+        };
+        self.answers_with(session, &chosen, &ai, is_gone);
         let connectors: Vec<String> = session.state.connectors().into_iter().map(|c| c.name).collect();
         let (memory, has_notes) = (session.state.memory_for_ai(), session.state.has_notes());
         let system = {

@@ -1,8 +1,10 @@
 //! The one core of the app: what all profiles share, and the way to the engine of each of them.
 
 use super::*;
+use crate::apps::ModelInfo;
 use crate::common::Common;
 use crate::say::say;
+use std::time::Instant;
 
 /// The choices in Settings that hold for every profile.
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -43,12 +45,22 @@ impl Drop for Runtime {
     }
 }
 
+pub(super) struct Offer {
+    pub seen: Instant,
+    pub models: Vec<ModelInfo>,
+}
+
+/// A plan can change while Selancar runs, and its default model with it.
+const OFFER_LASTS: Duration = Duration::from_secs(3600);
+
 /// What the profiles have in common while they run.
 pub(super) struct House {
     pub common: Arc<Common>,
     pub keys: Arc<dyn KeyStorage>,
     /// Programs the person or a test chose instead of the found ones.
     pub programs: Mutex<HashMap<AiKind, PathBuf>>,
+    /// What each login of an app offered when it was last looked at.
+    pub offers: Mutex<HashMap<(AiKind, Option<String>), Offer>>,
     /// Sessions in OpenCode from before this start.
     pub stale: tokio::sync::Mutex<Vec<Leftover>>,
     /// Held by whoever looks for routines that are due.
@@ -57,6 +69,59 @@ pub(super) struct House {
 }
 
 impl House {
+    /// Looks at an app and remembers what it offers.
+    async fn app(&self, kind: AiKind, login: Option<String>) -> Result<AppInfo> {
+        self.must_be_on()?;
+        let key = (kind, login.clone());
+        let login = match login {
+            Some(id) => Some(
+                self.common
+                    .settings()
+                    .logins
+                    .into_iter()
+                    .find(|l| l.id == id)
+                    .ok_or_else(|| Problem::new(ProblemKind::NotSignedIn, say!("This login was removed.")))?,
+            )
+            .map(|l| (l.id, l.folder)),
+            None => None,
+        };
+        let program = lock(&self.programs).get(&kind).cloned();
+        let info = apps::look_at(kind, program, login, &self.common.empty_dir(), &self.common.cache_file()).await;
+        if info.ready {
+            lock(&self.offers).insert(key, Offer { seen: Instant::now(), models: info.models.clone() });
+        }
+        Ok(info)
+    }
+
+    /// The models of an app and login, from the last hour.
+    fn offered(&self, ai: &AiChoice) -> Option<Vec<ModelInfo>> {
+        lock(&self.offers).get(&(ai.kind, ai.connection.clone())).filter(|o| o.seen.elapsed() < OFFER_LASTS && !o.models.is_empty()).map(|o| o.models.clone())
+    }
+
+    /// The choice with the model that really answers, and whether the one the person picked is gone. Only when nobody
+    /// picked one and the default is not known does the app have to be asked first.
+    pub async fn real(&self, ai: &AiChoice) -> (AiChoice, bool) {
+        if ai.kind == AiKind::Api {
+            return (ai.clone(), false);
+        }
+        let is_picked = ai.model.as_deref().is_some_and(|m| m != apps::claude::DEFAULT);
+        if !is_picked && self.offered(ai).is_none() {
+            // What is wrong with an app that cannot be asked is said when it is started.
+            _ = self.app(ai.kind, ai.connection.clone()).await;
+        }
+        self.known(ai)
+    }
+
+    /// The same, from what is known already.
+    pub fn known(&self, ai: &AiChoice) -> (AiChoice, bool) {
+        let picked = ai.model.as_deref().filter(|m| ai.kind == AiKind::Api || *m != apps::claude::DEFAULT);
+        let Some(models) = self.offered(ai) else { return (AiChoice { model: picked.map(str::to_owned), ..ai.clone() }, false) };
+        let found = picked.and_then(|id| models.iter().find(|m| m.id == id));
+        let model = found.or(models.iter().find(|m| m.is_default)).unwrap_or(&models[0]);
+        let effort = ai.effort.clone().filter(|e| model.efforts.contains(e));
+        (AiChoice { model: Some(model.id.clone()), effort, ..ai.clone() }, picked.is_some() && found.is_none())
+    }
+
     pub fn profiles(&self) -> Vec<Arc<Inner>> {
         lock(&self.profiles).values().filter_map(Weak::upgrade).collect()
     }
@@ -105,7 +170,15 @@ impl Core {
             .await;
         let common = opened.map_err(|_| EngineError::CouldNotSave { reason: say!("The folder could not be opened.") })??;
         let stale = tokio::sync::Mutex::new(common.settings().leftovers);
-        let house = House { common: Arc::new(common), keys, programs: Mutex::default(), stale, turn: Mutex::default(), profiles: Mutex::default() };
+        let house = House {
+            common: Arc::new(common),
+            keys,
+            programs: Mutex::default(),
+            offers: Mutex::default(),
+            stale,
+            turn: Mutex::default(),
+            profiles: Mutex::default(),
+        };
         Ok(Arc::new(Self { house: Arc::new(house), clock, pace, handle, _runtime: runtime }))
     }
 
@@ -223,25 +296,7 @@ impl Core {
     /// few seconds the first time and costs nothing of the plan.
     pub async fn app(&self, kind: AiKind, login: Option<String>) -> Result<AppInfo> {
         let house = self.house.clone();
-        self.on_core(async move {
-            house.must_be_on()?;
-            let login = match login {
-                Some(id) => Some(
-                    house
-                        .common
-                        .settings()
-                        .logins
-                        .into_iter()
-                        .find(|l| l.id == id)
-                        .ok_or_else(|| Problem::new(ProblemKind::NotSignedIn, say!("This login was removed.")))?,
-                )
-                .map(|l| (l.id, l.folder)),
-                None => None,
-            };
-            let program = lock(&house.programs).get(&kind).cloned();
-            Ok(apps::look_at(kind, program, login, &house.common.empty_dir(), &house.common.cache_file()).await)
-        })
-        .await
+        self.on_core(async move { house.app(kind, login).await }).await
     }
 
     /// Apps such as Ollama and LM Studio that run right now.

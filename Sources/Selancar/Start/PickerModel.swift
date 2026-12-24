@@ -69,6 +69,8 @@ final class PickerModel {
     fileprivate(set) var modelChoices = 0
     /// The next AI that is chosen gets the last question once more.
     @ObservationIgnored var triesAgain = false
+    /// The AIs whose older models are shown, while the list is open.
+    @ObservationIgnored var showsOlder: Set<String> = []
     /// Many models are easier to find by name.
     fileprivate(set) var searchesModels = false
 
@@ -129,6 +131,9 @@ extension ShellModel {
         case .mention, .skills: break
         case .providers:
             picker.searchesModels = needsModelSearch
+            // The chosen one is never behind it.
+            let isOlder = currentAI.flatMap { center?.model(of: $0) }?.isOlder == true
+            picker.showsOlder = isOlder ? Set(currentAI.flatMap { center?.source(of: $0)?.id }.map { [$0] } ?? []) : []
             listModels()
             // The list is there at once, from the last time. What changed since follows.
             Task {
@@ -152,9 +157,12 @@ extension ShellModel {
         switch picker.kind {
         case .tabs, .mention: findTabs(picker.kind!, picker.query)
         case .providers:
-            picker.search.ask(.init(kind: .providers, query: picker.query)) { [center, query = picker.query] in
+            picker.search.ask(.init(kind: .providers, query: picker.query)) {
+                [center, older = picker.showsOlder, query = picker.query] in
                 let (sources, looking) = (center?.sources ?? [], center?.looking ?? []), favorites = center?.favorites ?? []
-                return { .init(models: AIList.rows(sources, isLooking: looking, favorites: favorites, query: query)) }
+                return {
+                    .init(models: AIList.rows(sources, isLooking: looking, favorites: favorites, older: older, query: query))
+                }
             }
         default: break
         }
@@ -197,7 +205,8 @@ extension ShellModel {
 
     func listModels(keepsPlace: Bool = false) {
         picker.models = AIList.rows(
-            center?.sources ?? [], isLooking: center?.looking ?? [], favorites: center?.favorites ?? [], query: picker.query)
+            center?.sources ?? [], isLooking: center?.looking ?? [], favorites: center?.favorites ?? [],
+            older: picker.showsOlder, query: picker.query)
         // They may arrive while the list is open.
         if picker.kind == .providers, !picker.searchesModels, needsModelSearch {
             withAnimation(motion.fade) { picker.searchesModels = true }

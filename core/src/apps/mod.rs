@@ -30,9 +30,25 @@ pub struct ModelInfo {
     pub name: String,
     /// How long it can be told to think. Empty when it cannot.
     pub efforts: Vec<String>,
+    /// How long it thinks when nobody chose. Nil when the app does not say.
+    pub default_effort: Option<String>,
     pub fast: bool,
     pub reads_pictures: bool,
     pub can_act: bool,
+    /// What this login uses while the person has not picked one. Exactly one of a list that is not empty.
+    pub is_default: bool,
+    /// The app itself keeps it behind the newer ones.
+    pub is_older: bool,
+}
+
+/// The default first and the older ones last. An app that names no default uses the first of its list.
+fn in_order(mut models: Vec<ModelInfo>) -> Vec<ModelInfo> {
+    let default = models.iter().position(|m| m.is_default).or(models.iter().position(|m| !m.is_older)).unwrap_or(0);
+    for (i, model) in models.iter_mut().enumerate() {
+        model.is_default = i == default;
+    }
+    models.sort_by_key(|m| (!m.is_default, m.is_older));
+    models
 }
 
 /// One line in the list of AIs.
