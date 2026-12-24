@@ -2,26 +2,30 @@ import SelancarAI
 import SelancarCore
 import SwiftUI
 
-/// The free program that does the work for added models, and for a key whose own app is not on this Mac. It is only
-/// fetched after a click.
+/// A program Selancar can get from its maker, only after a click: OpenCode, which also does the work for added models and
+/// for a key whose own app is not on this Mac, and Grok Build.
 @Observable
-final class OpenCodeHelper {
+final class ProgramHelper {
     @ObservationIgnored private unowned let shared: AICore
-    private(set) var state: OpenCodeState?
+    let provider: AIProvider
+    private(set) var state: ProgramState?
     /// From 0 to 1, while it is on its way.
     private(set) var progress: Double?
     private(set) var problem: String?
     @ObservationIgnored private var work: Task<Bool, Never>?
 
-    init(shared: AICore) { self.shared = shared }
+    init(_ provider: AIProvider, shared: AICore) { (self.provider, self.shared) = (provider, shared) }
+
+    private var kind: AiKind { AIModels.kind(of: provider) }
+    var name: String { provider.title }
 
     var isHere: Bool { state?.isOurs == true }
-    var size: String { "\(state?.megabytes ?? 114) MB" }
+    var size: String { "\(state?.megabytes ?? downloadSize(kind: kind) ?? 0) MB" }
 
     /// What a button says that fetches it.
-    var action: String { progress.map { "Getting OpenCode… \(Int($0 * 100))%" } ?? "Get OpenCode (\(size))" }
+    var action: String { progress.map { "Getting \(name)… \(Int($0 * 100))%" } ?? "Get \(name) (\(size))" }
 
-    func look() async { if let now = try? await shared.core?.openCode() { state = now } }
+    func look() async { if let now = try? await shared.core?.programState(kind: kind) { state = now } }
 
     /// Whoever asks while it is on its way waits for the same one.
     @discardableResult
@@ -34,12 +38,12 @@ final class OpenCodeHelper {
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .milliseconds(200))
                     guard !Task.isCancelled, let self, progress != nil else { return }
-                    progress = core.openCodeProgress()
+                    progress = core.programProgress(kind: kind)
                 }
             }
             defer { watch.cancel() }
             do {
-                try await core.getOpenCode()
+                try await core.getProgram(kind: kind)
                 return true
             } catch {
                 if !isStopping { problem = AICenter.words(error) }
@@ -59,11 +63,11 @@ final class OpenCodeHelper {
     func stop() {
         guard work != nil else { return }
         isStopping = true
-        shared.core?.stopGettingOpenCode()
+        shared.core?.stopGetting(kind: kind)
     }
 
     func remove() async {
-        try? await shared.core?.removeOpenCode()
+        try? await shared.core?.removeProgram(kind: kind)
         await look()
         await shared.look()
     }
@@ -71,7 +75,7 @@ final class OpenCodeHelper {
 
 /// OpenCode in Settings, beside the models that need it.
 struct OpenCodeRow: View {
-    let helper: OpenCodeHelper
+    let helper: ProgramHelper
 
     var body: some View {
         LabeledContent {

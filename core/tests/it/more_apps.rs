@@ -6,10 +6,13 @@ use crate::keys::{KEY, service};
 use crate::world::World;
 use selancar_ai::apps::{Launch, probe, program_name};
 use selancar_ai::chat::*;
+use selancar_ai::engine::SignInPage;
 use selancar_ai::store::ApiStyle;
 use serde_json::Value;
 use std::path::Path;
+use std::sync::Arc;
 
+const SIGN_IN: &str = "pretend-sign-in-of-nobody";
 const ALL: [AiKind; 3] = [AiKind::GrokBuild, AiKind::Antigravity, AiKind::Muse];
 
 /// A world in which only this program is there, and behaves like that.
@@ -20,6 +23,10 @@ async fn with(kind: AiKind, mode: &str) -> World {
     std::fs::set_permissions(&program, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
     behave(&world, mode);
     world.engine.core().use_program(kind, program);
+    if kind == AiKind::GrokBuild {
+        // Its key stands for the sign-in. A bad program refuses it, which is what some tests want to see.
+        let _ = world.engine.core().set_app_key(kind, SIGN_IN.into()).await;
+    }
     world.browser.add("https://shop.test/red", page("Red shoes", vec![text("Red shoes cost 45 euros.")]));
     world
 }
@@ -58,7 +65,11 @@ async fn one_that_offers_only_our_tools_answers_and_stays_open() {
         assert!(model.is_default && model.efforts == ["low", "high"], "{model:?}");
         let ai = AiChoice { model: Some(model.id.clone()), effort: Some("low".into()), ..AiChoice::app(kind) };
         let chat = chat(&world, ai).await;
-        let prompts = if kind == AiKind::Muse { "turn/start" } else { "session/prompt" };
+        let prompts = match kind {
+            AiKind::GrokBuild => "say",
+            AiKind::Muse => "turn/start",
+            _ => "session/prompt",
+        };
         world.send(&chat, "What do they cost?").await;
         assert_eq!(world.ended(&chat).await, Ending::Done, "{kind:?}");
         let said = world.read(&chat).await.messages.last().unwrap().text();
@@ -70,10 +81,10 @@ async fn one_that_offers_only_our_tools_answers_and_stays_open() {
         assert_eq!(world.ended(&chat).await, Ending::Done);
         assert_eq!(asked(folder, "started").len(), starts, "{kind:?} is not started again for each message");
         assert_eq!(asked(folder, prompts).len(), before + 1);
-        if kind == AiKind::Muse {
-            assert_eq!(asked(folder, prompts).last().unwrap()["reasoningEffort"], "low");
-        } else {
-            assert_eq!(asked(folder, "session/set_model").last().unwrap()["modelId"], "ombak-low");
+        match kind {
+            AiKind::GrokBuild => assert_eq!(asked(folder, prompts).last().unwrap()["effort"], "low"),
+            AiKind::Muse => assert_eq!(asked(folder, prompts).last().unwrap()["reasoningEffort"], "low"),
+            _ => assert_eq!(asked(folder, "session/set_model").last().unwrap()["modelId"], "ombak-low"),
         }
     }
 }
@@ -116,7 +127,10 @@ async fn a_wrong_name_of_our_tool_does_not_end_the_task() {
         assert_eq!(world.ended(&slipped).await, Ending::Done, "{kind:?}");
         assert!(world.read(&slipped).await.messages.last().unwrap().text().contains("45"), "{kind:?}");
 
-        // It is not allowed anything for it either.
+        // It is not allowed anything for it either. The helper of Grok Build asks for nothing.
+        if kind == AiKind::GrokBuild {
+            continue;
+        }
         let world = with(kind, "slips-and-asks").await;
         let asking = chat(&world, AiChoice::app(kind)).await;
         world.send(&asking, "What do they cost?").await;
@@ -128,7 +142,7 @@ async fn a_wrong_name_of_our_tool_does_not_end_the_task() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn who_is_not_signed_in_reads_how_to() {
-    for (kind, command) in [(AiKind::GrokBuild, "grok login"), (AiKind::Antigravity, "agy acp --login"), (AiKind::Muse, "muse")] {
+    for (kind, command) in [(AiKind::GrokBuild, "Settings"), (AiKind::Antigravity, "agy acp --login"), (AiKind::Muse, "muse")] {
         let world = with(kind, "signed-out").await;
         let info = world.engine.core().app(kind, None).await.unwrap();
         let problem = info.problem.unwrap();
@@ -142,9 +156,12 @@ async fn who_is_not_signed_in_reads_how_to() {
 async fn one_that_is_too_old_or_not_there_says_so() {
     for kind in ALL {
         let world = with(kind, "too-old").await;
-        let problem = world.engine.core().app(kind, None).await.unwrap().problem.unwrap();
-        assert_eq!(problem.kind, ProblemKind::NotSafe);
-        assert!(problem.text.contains("too old"), "{problem}");
+        // Of Grok Build only the one version Selancar got is used.
+        if kind != AiKind::GrokBuild {
+            let problem = world.engine.core().app(kind, None).await.unwrap().problem.unwrap();
+            assert_eq!(problem.kind, ProblemKind::NotSafe);
+            assert!(problem.text.contains("too old"), "{problem}");
+        }
 
         let nowhere = Launch { program: "/nowhere/app".into(), login: None, key: None, folder: world.folder.path().into() };
         assert_eq!(probe::prove(kind, &nowhere, &world.folder.path().join("cache")).await.unwrap_err().kind, ProblemKind::NotInstalled);
@@ -168,7 +185,8 @@ async fn one_that_ends_in_the_middle_of_an_answer_can_be_asked_again() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_key_is_in_no_argument_and_no_file() {
-    for (kind, name) in [(AiKind::GrokBuild, "XAI_API_KEY"), (AiKind::Muse, "META_API_KEY")] {
+    {
+        let (kind, name) = (AiKind::Muse, "META_API_KEY");
         let world = with(kind, "").await;
         let core = world.engine.core();
         let service = service(&["ombak", "muse-ombak"]).await;
@@ -202,6 +220,72 @@ async fn nothing_of_a_chat_with_antigravity_stays() {
     let home = place("--gemini-dir");
     let agent = std::fs::read_to_string(Path::new(&home).join("config/agents/selancar.md")).unwrap();
     assert!(agent.contains("excludeDefaultComponents: true"));
+    world.engine.core().shut_down().await;
+    crate::world::eventually("the end of its folder", async || !Path::new(&home).exists()).await;
+}
+
+/// Remembers the pages a sign-in wants to show.
+#[derive(Default)]
+struct Pages(std::sync::Mutex<Vec<String>>);
+
+impl SignInPage for Pages {
+    fn show(&self, address: String) {
+        self.0.lock().unwrap().push(address);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn grok_build_is_not_used_when_the_maker_could_reach_more_than_our_tools() {
+    for (mode, said) in [("foreign-tool", "shell"), ("reads-files", "read"), ("never-calls", "could not check")] {
+        let world = with(AiKind::GrokBuild, mode).await;
+        let problem = world.engine.core().app(AiKind::GrokBuild, None).await.unwrap().problem.unwrap();
+        assert_eq!(problem.kind, ProblemKind::NotSafe, "{mode}");
+        assert!(problem.text.contains(said), "{mode}: {problem}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_sign_in_to_grok_build_is_kept_only_in_the_key_storage() {
+    let kind = AiKind::GrokBuild;
+    let world = with(kind, "").await;
+    let core = world.engine.core();
+    core.sign_out(kind).await.unwrap();
+    assert_eq!(core.app(kind, None).await.unwrap().problem.unwrap().kind, ProblemKind::NotSignedIn);
+
+    let pages = Arc::new(Pages::default());
+    core.sign_in(kind, pages.clone()).await.unwrap();
+    assert_eq!(*pages.0.lock().unwrap(), ["https://cursor.com/pretend"]);
+    assert!(core.app(kind, None).await.unwrap().ready);
+    let found = std::process::Command::new("/usr/bin/grep").args(["-rl", "sign-in-4711"]).arg(world.folder.path()).output().unwrap();
+    // The pretend program itself has it.
+    assert_eq!(String::from_utf8_lossy(&found.stdout).lines().count(), 1);
+
+    behave(&world, "wrong-page");
+    assert!(core.sign_in(kind, pages.clone()).await.is_err());
+    assert_eq!(pages.0.lock().unwrap().len(), 1, "a page of somebody else is not opened");
+
+    behave(&world, "ended");
+    core.sign_in(kind, pages).await.unwrap();
+    assert_eq!(core.app(kind, None).await.unwrap().problem.unwrap().kind, ProblemKind::NotSignedIn, "it is over");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_plan_with_only_auto_works() {
+    let world = with(AiKind::GrokBuild, "only-auto").await;
+    let info = world.engine.core().app(AiKind::GrokBuild, None).await.unwrap();
+    assert!(info.ready, "{:?}", info.problem);
+    assert_eq!(info.models.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["default"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn nothing_grok_build_wrote_stays() {
+    let world = with(AiKind::GrokBuild, "").await;
+    let chat = chat(&world, AiChoice::app(AiKind::GrokBuild)).await;
+    world.send(&chat, "Hi").await;
+    assert_eq!(world.ended(&chat).await, Ending::Done);
+    let last = asked(world.folder.path(), "started").pop().unwrap();
+    let home = last["arguments"].as_array().unwrap().iter().find_map(|a| a.as_str()?.strip_prefix("--allow-fs-write=").map(str::to_owned)).unwrap();
+    assert!(Path::new(&home).exists());
     world.engine.core().shut_down().await;
     crate::world::eventually("the end of its folder", async || !Path::new(&home).exists()).await;
 }

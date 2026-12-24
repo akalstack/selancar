@@ -176,7 +176,7 @@ extension ChatController {
     /// What stands below a message that AI has not read yet. Some AI apps take nothing in the middle of an answer.
     func whenRead(_ id: ChatID) -> String {
         switch models[id]?.ai?.kind {
-        case .grokBuild, .antigravity: "AI reads this after its answer"
+        case .antigravity: "AI reads this after its answer"
         default: "AI reads this at its next step"
         }
     }

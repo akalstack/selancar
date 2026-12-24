@@ -5,6 +5,8 @@ pub mod acp;
 pub mod claude;
 pub mod codex;
 pub mod get;
+pub mod grok;
+pub mod grok_proof;
 pub mod key;
 pub mod mcp;
 pub mod muse;
@@ -87,7 +89,7 @@ pub fn program_name(kind: AiKind) -> Option<&'static str> {
         AiKind::ClaudeCode => Some("claude"),
         AiKind::Codex => Some("codex"),
         AiKind::OpenCode => Some("opencode"),
-        // Never `agent`: an older program of the same maker has that name too, and is not used.
+        // Names its files here. Selancar always uses the one it got itself.
         AiKind::GrokBuild => Some("grok"),
         AiKind::Antigravity => Some("agy"),
         AiKind::Muse => Some("muse"),
@@ -110,8 +112,8 @@ pub fn display_name(kind: AiKind) -> &'static str {
 
 /// Starts the app's own sign-in. Only for makers who describe this for other products: Anthropic does not allow others to
 /// offer its login, and Meta has to be asked first, so for those the person does it in Terminal.
-pub fn sign_in_arguments(kind: AiKind) -> Option<Vec<String>> {
-    (kind == AiKind::Codex).then(|| vec!["login".to_owned()])
+pub fn starts_sign_in(kind: AiKind) -> bool {
+    matches!(kind, AiKind::Codex | AiKind::GrokBuild)
 }
 
 pub fn sign_in_command(kind: AiKind) -> Option<&'static str> {
@@ -119,22 +121,20 @@ pub fn sign_in_command(kind: AiKind) -> Option<&'static str> {
         AiKind::ClaudeCode => Some("claude"),
         AiKind::Codex => Some("codex login"),
         AiKind::OpenCode => Some("opencode auth login"),
-        AiKind::GrokBuild => Some("grok login"),
         // Its login belongs to the program. Selancar neither reads nor copies it.
         AiKind::Antigravity => Some("agy acp --login"),
         AiKind::Muse => Some("muse"),
-        AiKind::Api => None,
+        AiKind::GrokBuild | AiKind::Api => None,
     }
 }
 
 /// Nobody needs longer, and a forgotten one must not wait forever.
 const SIGN_IN_LASTS: std::time::Duration = std::time::Duration::from_secs(600);
 
-/// Waits until the sign-in in the browser is over. Ends the app when it is given up.
-pub async fn sign_in(kind: AiKind, launch: &Launch, arguments: &[String]) -> Result<(), Problem> {
-    let name = display_name(kind);
-    let env = if kind == AiKind::Codex { codex::environment(launch) } else { process::environment() };
-    let mut app = process::start(&launch.program, arguments, &env, &launch.folder)?;
+/// Codex opens the browser itself and keeps its login. Waits until that is over, and ends the app when it is given up.
+pub async fn sign_in_to_codex(launch: &Launch) -> Result<(), Problem> {
+    let name = display_name(AiKind::Codex);
+    let mut app = process::start(&launch.program, &["login".into()], &codex::environment(launch), &launch.folder)?;
     match tokio::time::timeout(SIGN_IN_LASTS, app.finished()).await {
         Ok(true) => Ok(()),
         Ok(false) => Err(Problem::new(ProblemKind::NotSignedIn, say!("The sign-in to {name} did not work. Try again.", name))),
@@ -147,7 +147,7 @@ fn forms(kind: AiKind) -> &'static [&'static str] {
     match kind {
         AiKind::ClaudeCode => &["mcp__selancar__"],
         AiKind::OpenCode => &["selancar_"],
-        AiKind::GrokBuild => &["selancar__"],
+        AiKind::GrokBuild => &["custom-user-tools-"],
         AiKind::Antigravity => &["mcp_selancar_"],
         AiKind::Muse => &["mcp__selancar__", "selancar__"],
         AiKind::Codex | AiKind::Api => &[""],
@@ -182,7 +182,11 @@ pub async fn look_at(kind: AiKind, login: Option<String>, launch: Option<Launch>
         return info;
     };
     info.installed = true;
-    info.version = process::version(&launch.program).await;
+    info.version = match kind {
+        // The program is Node, whose version says nothing here.
+        AiKind::GrokBuild => get::package(kind).map(|p| p.version.to_owned()),
+        _ => process::version(&launch.program).await,
+    };
     if let Err(problem) = probe::prove(kind, &launch, cache).await {
         info.problem = Some(problem);
         return info;
@@ -192,7 +196,8 @@ pub async fn look_at(kind: AiKind, login: Option<String>, launch: Option<Launch>
         AiKind::Codex => codex::about(&launch).await.map(|a| (a.signed_in, a.models, a.usage)),
         // Free models work in OpenCode without a login, so having a model is what counts.
         AiKind::OpenCode => opencode::about(&launch.program, launch.login.as_deref(), &launch.folder).await.map(|m| (!m.is_empty(), m, None)),
-        AiKind::GrokBuild | AiKind::Antigravity => acp::about(kind, &launch).await.map(|a| (a.signed_in, a.models, None)),
+        AiKind::GrokBuild => grok::about(&launch).await.map(|a| (a.signed_in, a.models, None)),
+        AiKind::Antigravity => acp::about(&launch).await.map(|a| (a.signed_in, a.models, None)),
         AiKind::Muse => muse::about(&launch).await.map(|a| (a.signed_in, a.models, a.usage)),
         AiKind::Api => return info,
     };
@@ -284,7 +289,7 @@ mod tests {
         for (kind, form) in [
             (AiKind::ClaudeCode, "mcp__selancar__"),
             (AiKind::OpenCode, "selancar_"),
-            (AiKind::GrokBuild, "selancar__"),
+            (AiKind::GrokBuild, "custom-user-tools-"),
             (AiKind::Antigravity, "mcp_selancar_"),
             (AiKind::Muse, "mcp__selancar__"),
         ] {
@@ -301,7 +306,7 @@ mod tests {
             (AiKind::ClaudeCode, "mcp__selancar__read_page"),
             (AiKind::Codex, "read_page"),
             (AiKind::OpenCode, "selancar_read_page"),
-            (AiKind::GrokBuild, "selancar__read_page"),
+            (AiKind::GrokBuild, "custom-user-tools-read_page"),
             (AiKind::Antigravity, "mcp_selancar_read_page"),
             (AiKind::Muse, "mcp__selancar__read_page"),
         ] {

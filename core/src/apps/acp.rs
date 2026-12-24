@@ -1,4 +1,4 @@
-//! Grok Build and Antigravity, over the Agent Client Protocol: `grok agent stdio` and `agy acp`.
+//! Antigravity, over the Agent Client Protocol: `agy acp`.
 //!
 //! One program is started for a chat and stays open for the next messages. We say that we offer it neither files nor a
 //! terminal, and our actions come from the private tool server. Whether its own tools are really gone is shown only by
@@ -8,7 +8,7 @@ use super::mcp::ToolServer;
 use super::own::Home;
 use super::pipe::{self, Pipe, answer, not_signed_in, too_old, unsafe_tool};
 use super::process;
-use super::{Launch, ModelInfo, SERVER, allowed, is_ours, is_slip, key::is_allowed};
+use super::{Launch, ModelInfo, SERVER, is_ours, is_slip};
 use crate::backend::*;
 use crate::chat::*;
 use crate::say::say;
@@ -18,7 +18,9 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::sync::atomic::Ordering;
 
-/// The agent we define for Antigravity. Without its standard parts it has no tools for files, commands and the web.
+const KIND: AiKind = AiKind::Antigravity;
+
+/// The agent we define. Without its standard parts it has no tools for files, commands and the web.
 const AGENT: &str = "\
 ---
 name: selancar
@@ -36,71 +38,29 @@ Use only the browser tools you are given.
 struct Start {
     arguments: Vec<String>,
     environment: Vec<(String, String)>,
-    /// Antigravity gets an empty folder for its settings and chats. It goes with the chat.
-    home: Option<Home>,
+    /// An empty folder for its settings and chats. It goes with the chat.
+    home: Home,
 }
 
 /// - `service`: the pretend service of the check, with a made-up key.
-fn start(kind: AiKind, launch: &Launch, system: &str, service: Option<&str>) -> Result<Start, Problem> {
-    let mut env = process::environment();
-    let mut add = |name: &str, value: &str| {
-        env.retain(|(k, _)| k != name);
-        env.push((name.into(), value.into()));
-    };
-    if kind == AiKind::Antigravity {
-        let home = Home::make()?;
-        let place = home.path().join("config/agents");
-        private_dir(&place)
-            .and_then(|()| std::fs::write(place.join("selancar.md"), AGENT))
-            .map_err(|_| Problem::new(ProblemKind::Other, say!("The folder for this AI could not be made.")))?;
-        if let Some(service) = service {
-            add("GEMINI_API_KEY", "pretend");
-            add("GOOGLE_GEMINI_BASE_URL", service);
-        }
-        let folder = home.path().to_string_lossy().into_owned();
-        let mut arguments: Vec<String> =
-            ["acp", "--gemini-dir", &folder, "--agent", SERVER, "--include-default-customizations=false", "--disable-telemetry"].map(str::to_owned).into();
-        if let Some(service) = service {
-            arguments.extend(["--cloud_code_endpoint".into(), service.into()]);
-        }
-        return Ok(Start { arguments, environment: env, home: Some(home) });
-    }
-    add("GROK_DISABLE_AUTOUPDATER", "1");
-    // What Grok Build would take over from Claude Code.
-    for part in ["SKILLS", "RULES", "AGENTS", "MCPS", "HOOKS"] {
-        add(&format!("GROK_CLAUDE_{part}_ENABLED"), "0");
-    }
-    if let Some(folder) = &launch.login {
-        add("GROK_HOME", folder);
-    }
-    if let Some(key) = &launch.key {
-        add("XAI_API_KEY", &key.text);
-        add("GROK_XAI_API_BASE_URL", &key.service);
-    }
+fn start(service: Option<&str>) -> Result<Start, Problem> {
+    let mut environment = process::environment();
+    let home = Home::make()?;
+    let place = home.path().join("config/agents");
+    private_dir(&place)
+        .and_then(|()| std::fs::write(place.join("selancar.md"), AGENT))
+        .map_err(|_| Problem::new(ProblemKind::Other, say!("The folder for this AI could not be made.")))?;
+    let folder = home.path().to_string_lossy().into_owned();
+    let mut arguments: Vec<String> =
+        ["acp", "--gemini-dir", &folder, "--agent", SERVER, "--include-default-customizations=false", "--disable-telemetry"].map(str::to_owned).into();
     if let Some(service) = service {
-        let base = format!("{service}/v1");
-        add("XAI_API_KEY", "pretend");
-        add("GROK_XAI_API_BASE_URL", &base);
-        add("GROK_MODELS_BASE_URL", &base);
+        environment.extend([("GEMINI_API_KEY".into(), "pretend".into()), ("GOOGLE_GEMINI_BASE_URL".into(), service.into())]);
+        arguments.extend(["--cloud_code_endpoint".into(), service.into()]);
     }
-    let arguments = [
-        "--no-auto-update",
-        "--tools",
-        "",
-        "--no-subagents",
-        "--no-memory",
-        "--no-plan",
-        "--disable-web-search",
-        "--system-prompt-override",
-        system,
-        "agent",
-        "stdio",
-    ];
-    Ok(Start { arguments: arguments.map(str::to_owned).into(), environment: env, home: None })
+    Ok(Start { arguments, environment, home })
 }
 
 pub struct Connection {
-    kind: AiKind,
     pipe: Pipe,
     server: Option<ToolServer>,
     session: String,
@@ -109,19 +69,19 @@ pub struct Connection {
     current: String,
     sees_pictures: bool,
     // Dropped last, when the program is gone.
-    _home: Option<Home>,
+    _home: Home,
 }
 
 impl Connection {
     /// Starts the program and one session in it. Without a tool server it is only asked about itself.
-    pub async fn open(kind: AiKind, launch: &Launch, system: &str, server: Option<ToolServer>, service: Option<&str>) -> Result<Self, Problem> {
-        let Start { arguments, environment, home } = start(kind, launch, system, service)?;
-        let folder = home.as_ref().map_or_else(|| launch.folder.clone(), Home::work);
+    pub async fn open(launch: &Launch, system: &str, server: Option<ToolServer>, service: Option<&str>) -> Result<Self, Problem> {
+        let Start { arguments, environment, home } = start(service)?;
+        let folder = home.work();
         let app = process::start(&launch.program, &arguments, &environment, &folder)?;
         if let Some(server) = &server {
             server.app.store(app.pid, Ordering::SeqCst);
         }
-        let mut pipe = Pipe::new(app, kind);
+        let mut pipe = Pipe::new(app, KIND);
         let hello = json!({
             "protocolVersion": 1,
             "clientCapabilities": {"fs": {"readTextFile": false, "writeTextFile": false}, "terminal": false},
@@ -129,13 +89,14 @@ impl Connection {
         });
         let about = pipe.request("initialize", hello).await?;
         if about["protocolVersion"] != 1 {
-            return Err(too_old(kind));
+            return Err(too_old(KIND));
         }
-        sign_in(kind, &mut pipe, &about, launch.key.is_some() || service.is_some()).await?;
-        let created = pipe.request("session/new", new_session(kind, &folder, system, server.as_ref())).await?;
-        let session = created["sessionId"].as_str().ok_or_else(|| too_old(kind))?.to_owned();
+        if service.is_some() {
+            use_pretend_key(&mut pipe, &about).await?;
+        }
+        let created = pipe.request("session/new", new_session(&folder, system, server.as_ref())).await?;
+        let session = created["sessionId"].as_str().ok_or_else(|| too_old(KIND))?.to_owned();
         Ok(Self {
-            kind,
             pipe,
             server,
             session,
@@ -166,28 +127,22 @@ impl Connection {
         loop {
             let message = self.pipe.read().await?;
             if message.get("method").is_none() && message["id"] == id {
-                return answer(self.kind, &message).map(|_| ());
+                return answer(KIND, &message).map(|_| ());
             }
         }
     }
 }
 
-/// Uses a login the program already has. One that would open a browser window is never asked for.
-async fn sign_in(kind: AiKind, pipe: &mut Pipe, about: &Value, with_key: bool) -> Result<(), Problem> {
-    let method = match (kind, with_key) {
-        // It finds its own login by itself, and says so in the next step when there is none.
-        (AiKind::Antigravity, false) => return Ok(()),
-        (AiKind::Antigravity, true) => "gemini-api-key",
-        (_, false) => "cached_token",
-        (_, true) => "xai.api_key",
-    };
+/// In a chat it finds its own login by itself, and says so when there is none. The check has a made-up key.
+async fn use_pretend_key(pipe: &mut Pipe, about: &Value) -> Result<(), Problem> {
+    let method = "gemini-api-key";
     if !about["authMethods"].as_array().is_some_and(|all| all.iter().any(|m| m["id"] == method)) {
-        return Err(not_signed_in(kind));
+        return Err(not_signed_in(KIND));
     }
     pipe.request("authenticate", json!({"methodId": method, "_meta": {"headless": true}})).await.map(|_| ())
 }
 
-fn new_session(kind: AiKind, folder: &Path, system: &str, server: Option<&ToolServer>) -> Value {
+fn new_session(folder: &Path, system: &str, server: Option<&ToolServer>) -> Value {
     let servers: Vec<_> = server
         .iter()
         .map(|s| {
@@ -195,12 +150,9 @@ fn new_session(kind: AiKind, folder: &Path, system: &str, server: Option<&ToolSe
             json!({"type": "http", "name": SERVER, "url": s.url(), "headers": [{"name": "Authorization", "value": secret}]})
         })
         .collect();
-    let mut session = json!({"cwd": folder, "mcpServers": servers});
-    if kind == AiKind::Antigravity {
-        // Otherwise the model gets our tools only through one of the program's own.
-        session["_meta"] = json!({"antigravity": {"eagerMcpServers": [SERVER], "systemPrompt": {"append": system}}});
-    }
-    session
+    // Without `eagerMcpServers` the model gets our tools only through one of the program's own.
+    let more = json!({"antigravity": {"eagerMcpServers": [SERVER], "systemPrompt": {"append": system}}});
+    json!({"cwd": folder, "mcpServers": servers, "_meta": more})
 }
 
 /// A model as the program lists it. "Name (High)" with "name-high" is the model "name", told how long to think.
@@ -246,12 +198,9 @@ fn wire_id(models: &[WireModel], current: &str, ai: &AiChoice) -> Option<String>
 
 const EFFORTS: [&str; 7] = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
 
-fn offered(models: &[WireModel], current: &str, reads_pictures: bool, allowed: Option<&[String]>) -> Vec<ModelInfo> {
+fn offered(models: &[WireModel], current: &str, reads_pictures: bool) -> Vec<ModelInfo> {
     let mut infos: Vec<ModelInfo> = vec![];
     for one in models {
-        if !allowed.is_none_or(|all| is_allowed(&one.model, all)) {
-            continue;
-        }
         let at = infos.iter().position(|i| i.id == one.model).unwrap_or_else(|| {
             infos.push(ModelInfo {
                 id: one.model.clone(),
@@ -281,29 +230,27 @@ pub struct About {
 }
 
 /// Asks the program about its models and whether it is signed in. Sends no message to a model.
-pub async fn about(kind: AiKind, launch: &Launch) -> Result<About, Problem> {
-    let allowed = allowed(kind, launch).await?;
-    match Connection::open(kind, launch, "", None, None).await {
+pub async fn about(launch: &Launch) -> Result<About, Problem> {
+    match Connection::open(launch, "", None, None).await {
         Err(problem) if problem.kind == ProblemKind::NotSignedIn => Ok(About { signed_in: false, models: vec![] }),
         Err(problem) => Err(problem),
         Ok(connection) => {
-            let models = offered(&connection.models, &connection.current, connection.sees_pictures, allowed.as_deref());
+            let models = offered(&connection.models, &connection.current, connection.sees_pictures);
             connection.end().await;
             Ok(About { signed_in: true, models })
         }
     }
 }
 
-/// Grok Build or Antigravity in one chat.
+/// Antigravity in one chat.
 pub struct Acp {
-    kind: AiKind,
     launch: Launch,
     run: Option<Connection>,
 }
 
 impl Acp {
-    pub fn new(kind: AiKind, launch: Launch) -> Self {
-        Self { kind, launch, run: None }
+    pub fn new(launch: Launch) -> Self {
+        Self { launch, run: None }
     }
 
     async fn end(&mut self) {
@@ -343,7 +290,7 @@ impl Backend for Acp {
         if self.run.is_none() {
             let server =
                 ToolServer::start(work.chat.clone()).await.map_err(|_| Problem::new(ProblemKind::Other, say!("The browser tools could not be started.")))?;
-            let opened = Connection::open(self.kind, &self.launch, &input.system, Some(server), None);
+            let opened = Connection::open(&self.launch, &input.system, Some(server), None);
             let stop = work.stop.clone();
             let mut connection = tokio::select! {
                 _ = stop.stopped() => return Ok(Ending::Stopped),
@@ -380,8 +327,7 @@ fn tool_of(call: &Value) -> &str {
 }
 
 async fn talk(connection: &mut Connection, input: &Input, text: &str, work: &mut Work) -> Result<Ending, Problem> {
-    let Connection { kind, pipe, session, sees_pictures, .. } = connection;
-    let kind = *kind;
+    let Connection { pipe, session, sees_pictures, .. } = connection;
     let prompt = |content: Value| json!({"sessionId": session.as_str(), "prompt": content});
     let mut asked = pipe.post("session/prompt", prompt(person(text, &input.files, *sees_pictures, work))).await?;
     // Calls that were seen to be ours. Later news about them only have their number.
@@ -399,7 +345,7 @@ async fn talk(connection: &mut Connection, input: &Input, text: &str, work: &mut
             if message["id"] != asked {
                 continue;
             }
-            match answer(kind, &message)?["stopReason"].as_str().unwrap_or_default() {
+            match answer(KIND, &message)?["stopReason"].as_str().unwrap_or_default() {
                 "cancelled" => return Ok(Ending::Stopped),
                 "max_tokens" | "max_turn_requests" => {
                     return Err(Problem::new(ProblemKind::BadAnswer, say!("The answer became too long and was cut off.")));
@@ -418,10 +364,10 @@ async fn talk(connection: &mut Connection, input: &Input, text: &str, work: &mut
             let call = &params["toolCall"];
             let is_known = call["toolCallId"].as_str().is_some_and(|id| calls.contains(id));
             if method != "session/request_permission" {
-                return Err(unsafe_tool(kind, method));
+                return Err(unsafe_tool(KIND, method));
             }
-            if !is_known && !is_ours(kind, tool_of(call)) {
-                return Err(unsafe_tool(kind, tool_of(call)));
+            if !is_known && !is_ours(KIND, tool_of(call)) {
+                return Err(unsafe_tool(KIND, tool_of(call)));
             }
             // Our own tools ask the person themselves.
             let once = params["options"].as_array().and_then(|o| o.iter().find(|o| o["kind"] == "allow_once")).map(|o| o["optionId"].clone());
@@ -447,12 +393,12 @@ async fn talk(connection: &mut Connection, input: &Input, text: &str, work: &mut
             "tool_call" | "tool_call_update" => {
                 let id = update["toolCallId"].as_str().unwrap_or_default();
                 if !calls.contains(id) {
-                    if is_ours(kind, tool_of(update)) {
+                    if is_ours(KIND, tool_of(update)) {
                         calls.insert(id.into());
-                    } else if is_slip(kind, tool_of(update)) {
+                    } else if is_slip(KIND, tool_of(update)) {
                         slips.insert(id.into());
                     } else if !slips.contains(id) {
-                        return Err(unsafe_tool(kind, tool_of(update)));
+                        return Err(unsafe_tool(KIND, tool_of(update)));
                     }
                 }
                 paragraph = None;
@@ -463,11 +409,11 @@ async fn talk(connection: &mut Connection, input: &Input, text: &str, work: &mut
 }
 
 /// The start as the check does it, against the pretend service.
-pub async fn check(kind: AiKind, launch: &Launch, service: &str, server: ToolServer) -> Result<(), Problem> {
-    let mut connection = Connection::open(kind, launch, "Check.", Some(server), Some(service)).await?;
+pub async fn check(launch: &Launch, service: &str, server: ToolServer) -> Result<(), Problem> {
+    let mut connection = Connection::open(launch, "Check.", Some(server), Some(service)).await?;
     let result = connection.say_ok().await;
     connection.end().await;
-    result.map_err(|p| pipe::problem(kind, &p.text))
+    result.map_err(|p| pipe::problem(KIND, &p.text))
 }
 
 #[cfg(test)]
@@ -484,7 +430,7 @@ mod tests {
 
     #[test]
     fn one_model_with_its_efforts_is_one_row() {
-        let models = offered(&list(), "ombak-4-high", true, None);
+        let models = offered(&list(), "ombak-4-high", true);
         assert_eq!(
             models.iter().map(|m| (m.id.as_str(), m.name.as_str(), m.is_default)).collect::<Vec<_>>(),
             [("ombak-4", "Ombak 4", true), ("pasir", "Pasir (Preview)", false)]
@@ -504,19 +450,5 @@ mod tests {
         assert_eq!(id(Some("ombak-4"), Some("low")).as_deref(), Some("ombak-4-low"));
         assert_eq!(id(Some("ombak-4"), None).as_deref(), Some("ombak-4-medium"));
         assert_eq!(id(Some("pasir"), Some("low")).as_deref(), Some("pasir"));
-    }
-
-    #[test]
-    fn a_key_is_never_an_argument() {
-        let launch = Launch {
-            program: "/nowhere/grok".into(),
-            login: Some("/tmp/home".into()),
-            key: Some(super::super::key::Key { text: "pretend-4711".into(), service: "https://ai.test/v1".into() }),
-            folder: "/tmp".into(),
-        };
-        let start = start(AiKind::GrokBuild, &launch, "Rules.", None).unwrap();
-        assert!(!start.arguments.concat().contains("4711"));
-        assert!(start.environment.contains(&("XAI_API_KEY".into(), "pretend-4711".into())));
-        assert!(start.environment.contains(&("GROK_HOME".into(), "/tmp/home".into())));
     }
 }

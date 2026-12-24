@@ -25,7 +25,10 @@ struct AIAppRow: View {
     private var way: AISource.Way { core.way(of: provider) }
     private var keyEnd: String? { core.use(of: provider)?.keyEnd }
     private var isLooking: Bool { center.looking.contains(provider.rawValue) }
-    private var getter: OpenCodeHelper { core.openCode }
+    /// The program that is missing: its own, or the one that works with its key.
+    private var getter: ProgramHelper {
+        source?.trouble == .needsOpenCode ? core.openCode : core.programs[provider] ?? core.openCode
+    }
     private var isGetting: Bool { getter.progress != nil }
     private var step: AIList.Step {
         AIList.step(for: provider, source, isGetting: isGetting, isSigningIn: core.signingIn.contains(provider))
@@ -35,7 +38,7 @@ struct AIAppRow: View {
         switch step {
         case .stopGetting: return "Getting it, \(Int((getter.progress ?? 0) * 100))% of \(getter.size)"
         case .get: if let problem = getter.problem { return problem }
-        case .stopSigningIn: return "Sign in in your browser. You can go on here"
+        case .stopSigningIn: return "Sign in on the page that opened. You can go on here"
         case .signIn: return core.signInProblems[provider] ?? "Not signed in"
         case .copy(let command): return "Not signed in. Run \(command) in Terminal and sign in there"
         case .toggle, .install, .nothing: break
@@ -66,8 +69,8 @@ struct AIAppRow: View {
         case .toggle, .nothing: EmptyView()
         case .signIn: press("Sign In", "Sign in to \(provider.title)") { Task { await center.signIn(provider) } }
         case .stopSigningIn: press("Stop", "Stop signing in to \(provider.title)") { core.stopSigningIn(provider) }
-        case .get: press("Get (\(getter.size))", "Get OpenCode, \(getter.size)") { Task { await center.getOpenCode() } }
-        case .stopGetting: press("Stop", "Stop getting OpenCode", getter.stop)
+        case .get: press("Get (\(getter.size))", "Get \(getter.name), \(getter.size)") { Task { await center.get(getter) } }
+        case .stopGetting: press("Stop", "Stop getting \(getter.name)", getter.stop)
         case .install(let page):
             press("How to Install", "How to install \(provider.title)") { NSWorkspace.shared.open(page) }
         case .copy(let command):
@@ -128,7 +131,7 @@ struct AIAppRow: View {
         VStack(alignment: .leading, spacing: 10) {
             if takesKey(kind: AIModels.kind(of: provider)) {
                 WayRow(
-                    title: "Use my sign-in on this Mac", detail: signIn,
+                    title: provider == .grokBuild ? "Sign in with my plan" : "Use my sign-in on this Mac", detail: signIn,
                     isChosen: way == .signIn
                 ) {
                     Task { await center.setWay(.signIn, provider) }
@@ -157,6 +160,10 @@ struct AIAppRow: View {
                 }
             }
             HStack {
+                if provider == .grokBuild {
+                    if way == .signIn, source?.isReady == true { Button("Sign Out") { Task { await center.signOut(provider) } } }
+                    if getter.isHere { Button("Remove \(provider.title)") { Task { await getter.remove() } } }
+                }
                 if provider.hasLoginFolders { Button("Add Another Login…", action: addLogin) }
                 Spacer()
                 if let version = source?.version { Text("Version \(version)").font(.caption).foregroundStyle(Theme.quiet) }
@@ -166,7 +173,11 @@ struct AIAppRow: View {
 
     /// Muse is the AI, and Muse Code the program that is signed in.
     private var signIn: String {
-        provider == .muse ? "Uses Muse Code on this Mac" : "What \(provider.title) is signed in with"
+        switch provider {
+        case .muse: "Uses Muse Code on this Mac"
+        case .grokBuild: "Kept in the Mac's Keychain. It lasts 90 days"
+        default: "What \(provider.title) is signed in with"
+        }
     }
 
     private var keyDetail: String {

@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, UNIX_EPOCH};
 
 /// Raise it when the way an app is started changes, so the check runs again.
-const CHECK: u32 = 1;
+const CHECK: u32 = 2;
 
 /// Tools an app may list although they are not ours, because they do nothing.
 const EMPTY_TOOLS: &[&str] = &["DeferredToolPlaceholder"];
@@ -32,7 +32,7 @@ pub async fn prove(kind: AiKind, launch: &Launch, cache: &Path) -> Result<(), Pr
     };
     let mut known: Vec<String> = crate::store::read_json(cache).unwrap_or_default();
     // Here our start meets the person's configuration, which can change at any time.
-    let of_person = kind == AiKind::OpenCode || launch.key.is_none() && matches!(kind, AiKind::GrokBuild | AiKind::Muse);
+    let of_person = kind == AiKind::OpenCode || launch.key.is_none() && kind == AiKind::Muse;
     if !of_person && known.contains(&mark) {
         return Ok(());
     }
@@ -116,7 +116,7 @@ pub fn fingerprint(kind: AiKind, launch: &Launch) -> Option<String> {
     let meta = std::fs::metadata(&real).ok()?;
     let changed = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_secs();
     // With a key it starts in another way, which is checked by itself.
-    let way = if launch.key.is_some() { " key" } else { "" };
+    let way = if launch.key.is_some() && kind != AiKind::GrokBuild { " key" } else { "" };
     Some(format!("{CHECK} {} {kind:?} {} {} {changed}{way}", env!("CARGO_PKG_VERSION"), real.display(), meta.len()))
 }
 
@@ -224,9 +224,12 @@ fn said_ok(path: &str, body: &Value) -> String {
 
 /// Starts the app against the pretend service and returns the tools it offered.
 pub async fn offered_tools(kind: AiKind, launch: &Launch) -> Result<Vec<String>, Problem> {
+    if kind == AiKind::GrokBuild {
+        return super::grok_proof::offered_tools(launch).await;
+    }
     let failed = || Problem::new(ProblemKind::Other, say!("The check of the app could not be started."));
-    // Those that list the models of a service first want to find one there.
-    let models = if matches!(kind, AiKind::GrokBuild | AiKind::Muse) { json!([{"id": "check", "object": "model"}]) } else { json!([]) };
+    // It lists the models of a service first and wants to find one there.
+    let models = if kind == AiKind::Muse { json!([{"id": "check", "object": "model"}]) } else { json!([]) };
     let pretend = pretend(models).await.map_err(|_| failed())?;
     let base = format!("http://127.0.0.1:{}", pretend.server.port);
     let chat = nobody()?;
@@ -235,14 +238,14 @@ pub async fn offered_tools(kind: AiKind, launch: &Launch) -> Result<Vec<String>,
             AiKind::ClaudeCode => check_claude(launch, &base, chat).await,
             AiKind::Codex => check_codex(launch, &base).await,
             AiKind::OpenCode => check_opencode(launch, &base, chat).await,
-            AiKind::GrokBuild | AiKind::Antigravity | AiKind::Muse => {
+            AiKind::Antigravity | AiKind::Muse => {
                 let server = super::mcp::ToolServer::start(chat).await.map_err(|_| failed())?;
                 match kind {
                     AiKind::Muse => muse::check(launch, &base, server).await,
-                    _ => acp::check(kind, launch, &base, server).await,
+                    _ => acp::check(launch, &base, server).await,
                 }
             }
-            AiKind::Api => Err(failed()),
+            AiKind::GrokBuild | AiKind::Api => Err(failed()),
         }
     };
     let result = tokio::time::timeout(Duration::from_secs(60), run).await;
@@ -431,7 +434,7 @@ mod tests {
         assert!(!ok(AiKind::OpenCode, &[]));
         assert!(ok(AiKind::Antigravity, &["mcp_selancar_read_page"]));
         assert!(!ok(AiKind::Antigravity, &["mcp_selancar_read_page", "manage_task"]));
-        assert!(!ok(AiKind::GrokBuild, &["selancar__read_page", "web_search"]));
+        assert!(!ok(AiKind::GrokBuild, &["custom-user-tools-read_page", "web_search"]));
         assert!(!ok(AiKind::Muse, &["bash"]));
     }
 

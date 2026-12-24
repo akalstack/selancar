@@ -7,7 +7,7 @@ use crate::actions::*;
 use crate::agent::{self, ApiAgent, Limits};
 use crate::api::discover::{self, LocalApp, TestReport};
 use crate::api::{Endpoint, api_address};
-use crate::apps::{self, AppInfo, Launch, acp::Acp, claude::Claude, codex::Codex, muse::Muse, opencode::OpenCode, probe, process};
+use crate::apps::{self, AppInfo, Launch, acp::Acp, claude::Claude, codex::Codex, grok::Grok, muse::Muse, opencode::OpenCode, probe, process};
 use crate::backend::{Added, Backend, File, Input, Work, system};
 use crate::broker::*;
 use crate::chat::*;
@@ -33,7 +33,7 @@ mod skills;
 mod waiting;
 
 use core::House;
-pub use core::{AiSettings, AiWork, Core, ProfileRules, ai_for, sign_in_command, starts_sign_in, takes_key};
+pub use core::{AiSettings, AiWork, Core, ProfileRules, ProgramState, SignInPage, ai_for, download_size, sign_in_command, starts_sign_in, takes_key};
 
 /// Where API keys live. On the Mac the app answers from the Keychain.
 #[uniffi::export(with_foreign)]
@@ -1052,7 +1052,8 @@ impl Inner {
         Ok(match ai.kind {
             AiKind::ClaudeCode => Box::new(Claude::new(launch)),
             AiKind::Codex => Box::new(Codex::new(launch)),
-            AiKind::GrokBuild | AiKind::Antigravity => Box::new(Acp::new(ai.kind, launch)),
+            AiKind::GrokBuild => Box::new(Grok::new(launch)),
+            AiKind::Antigravity => Box::new(Acp::new(launch)),
             AiKind::Muse => Box::new(Muse::new(launch)),
             _ => {
                 self.remove_leftovers(&launch).await;

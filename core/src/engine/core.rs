@@ -3,7 +3,8 @@
 use super::*;
 use crate::api::Endpoint;
 use crate::apps::ModelInfo;
-use crate::apps::get::{self, Source};
+use crate::apps::get::{self, Package, Source};
+use crate::apps::grok::{self, SignedIn};
 use crate::apps::key::{self, Key};
 use crate::apps::own::{self, OwnModel};
 use crate::common::Common;
@@ -106,13 +107,22 @@ pub fn takes_key(kind: AiKind) -> bool {
 /// Whether Selancar can start the sign-in of this app.
 #[uniffi::export]
 pub fn starts_sign_in(kind: AiKind) -> bool {
-    apps::sign_in_arguments(kind).is_some()
+    apps::starts_sign_in(kind)
 }
 
 /// What the person types in Terminal to sign in, where Selancar does not start it.
 #[uniffi::export]
 pub fn sign_in_command(kind: AiKind) -> Option<String> {
     apps::sign_in_command(kind).map(str::to_owned)
+}
+
+/// Where Selancar keeps the sign-in of an app that has no place of its own for it.
+const GROK_LOGIN: &str = "app-grok-login";
+
+/// Shows the page on which the person signs in.
+#[uniffi::export(with_foreign)]
+pub trait SignInPage: Send + Sync {
+    fn show(&self, address: String);
 }
 
 /// The core's threads. Dropping them never waits, because the app may do that on any thread.
@@ -131,9 +141,9 @@ pub(super) struct Offer {
     pub models: Vec<ModelInfo>,
 }
 
-/// The free program that does the work for added models, and for a key whose own app is not here.
+/// A program Selancar can get after a click, such as OpenCode, which does the work for added models.
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
-pub struct OpenCodeState {
+pub struct ProgramState {
     /// The person installed one. It is used first and never changed.
     pub is_installed: bool,
     /// Selancar fetched one.
@@ -145,13 +155,28 @@ pub struct OpenCodeState {
     pub is_coming: bool,
 }
 
-/// A download of OpenCode, while there is one.
+/// A download, while there is one.
 #[derive(Default)]
 struct Getting {
     done: AtomicU64,
     stop: Mutex<Option<Stop>>,
     /// Something else than the real one, for tests.
-    from: Mutex<Option<Arc<Source>>>,
+    from: Mutex<Option<Source>>,
+}
+
+/// How many megabytes the program of this AI is when Selancar gets it. None when it cannot.
+#[uniffi::export]
+pub fn download_size(kind: AiKind) -> Option<u32> {
+    get::package(kind).map(|p| megabytes(p.source().size))
+}
+
+fn megabytes(bytes: u64) -> u32 {
+    bytes.div_ceil(1_000_000) as u32
+}
+
+fn package(kind: AiKind) -> std::result::Result<&'static Package, Problem> {
+    get::package(kind)
+        .ok_or_else(|| Problem::new(ProblemKind::NotInstalled, say!("Selancar cannot get {name}. Install it from its maker.", name = apps::display_name(kind))))
 }
 
 /// The models of these services hold at least this many tokens. They do not say how many.
@@ -178,7 +203,7 @@ pub(super) struct House {
     profiles: Mutex<HashMap<String, Weak<Inner>>>,
     /// Tests of our own loop leave OpenCode out.
     pub only_loop: AtomicBool,
-    getting: Getting,
+    getting: Mutex<HashMap<AiKind, Arc<Getting>>>,
     /// Sign-ins that wait for the person in their browser.
     signing_in: Mutex<HashMap<AiKind, Stop>>,
 }
@@ -227,12 +252,48 @@ impl House {
 
     /// The one the person installed, or else the one Selancar got.
     pub fn program(&self, kind: AiKind) -> Option<PathBuf> {
-        self.theirs(kind).or_else(|| if kind == AiKind::OpenCode { get::program(self.common.root()) } else { None })
+        self.theirs(kind).or_else(|| self.ours(kind))
     }
 
     fn theirs(&self, kind: AiKind) -> Option<PathBuf> {
         let chosen = lock(&self.programs).get(&kind).cloned();
-        chosen.or_else(|| process::find_program(apps::program_name(kind)?))
+        // The program of Grok Build is a Node with the maker's SDK, and only the one Selancar got is used.
+        chosen.or_else(|| if kind == AiKind::GrokBuild { None } else { process::find_program(apps::program_name(kind)?) })
+    }
+
+    /// The one Selancar got.
+    fn ours(&self, kind: AiKind) -> Option<PathBuf> {
+        get::package(kind)?.found(self.common.root())
+    }
+
+    fn getting(&self, kind: AiKind) -> Arc<Getting> {
+        lock(&self.getting).entry(kind).or_default().clone()
+    }
+
+    fn source(&self, kind: AiKind) -> Option<Source> {
+        lock(&self.getting(kind).from).clone().or_else(|| Some(get::package(kind)?.source()))
+    }
+
+    /// Forgets what was offered by everything this program does the work for.
+    fn program_changed(&self, program: AiKind) {
+        lock(&self.offers).retain(|(kind, _), _| *kind != program && (program != AiKind::OpenCode || key::service(*kind).is_none()));
+    }
+
+    /// The sign-in of Grok Build, unless it is over.
+    async fn grok_login(&self) -> Option<Key> {
+        let keys = self.keys.clone();
+        let text = tokio::task::spawn_blocking(move || keys.read(GROK_LOGIN.into())).await.ok().flatten()?;
+        let signed: SignedIn = serde_json::from_str(&text).ok()?;
+        (!signed.is_over(now())).then(|| Key { text: signed.key, service: key::OF_SIGN_IN.into() })
+    }
+
+    async fn keep_grok_login(&self, signed: SignedIn) -> Result<()> {
+        let keys = self.keys.clone();
+        let text = serde_json::to_string(&signed).unwrap_or_default();
+        if !tokio::task::spawn_blocking(move || keys.write(GROK_LOGIN.into(), text)).await.unwrap_or(false) {
+            return Err(EngineError::CouldNotSave { reason: say!("The sign-in could not be kept safely.") });
+        }
+        Ok(())
     }
 
     /// How to start an app, the way the person chose. An extra login always is a login.
@@ -253,6 +314,9 @@ impl House {
         let program = self.program(kind).ok_or_else(|| Problem::new(ProblemKind::NotInstalled, say!("{name} is not installed.", name)))?;
         let with_key = login.is_none() && chosen.way == AppWay::Key;
         let launch = Launch { program, login, key: None, folder: self.common.empty_dir() };
+        if kind == AiKind::GrokBuild {
+            return Ok(Launch { key: self.grok_login().await, ..launch });
+        }
         if !with_key {
             return Ok(launch);
         }
@@ -271,9 +335,9 @@ impl House {
         self.key(kind, text)
     }
 
-    /// The person gave a key for an AI whose app is not on this Mac.
+    /// The person gave a key for an AI whose app is not on this Mac. The program of Grok Build never takes one of xAI.
     fn is_without_app(&self, kind: AiKind) -> bool {
-        key::service(kind).is_some() && self.common.settings().app(kind).way == AppWay::Key && self.program(kind).is_none()
+        key::service(kind).is_some() && self.common.settings().app(kind).way == AppWay::Key && (kind == AiKind::GrokBuild || self.program(kind).is_none())
     }
 
     /// What such a key offers. The service itself says it.
@@ -324,7 +388,7 @@ impl House {
     fn open_code(&self) -> Vec<PathBuf> {
         let is_off = self.common.settings().app(AiKind::OpenCode).way == AppWay::Off;
         let theirs = if is_off { None } else { self.theirs(AiKind::OpenCode) };
-        theirs.into_iter().chain(get::program(self.common.root())).collect()
+        theirs.into_iter().chain(self.ours(AiKind::OpenCode)).collect()
     }
 
     /// OpenCode with this model. The first one that offers only our tools does the work, because the person's own can be
@@ -332,7 +396,7 @@ impl House {
     pub async fn own(&self, endpoint: &Endpoint, model: ApiModel, context: u32) -> std::result::Result<Box<dyn Backend>, Problem> {
         let mut failed = None;
         for program in self.open_code() {
-            let is_ours = get::program(self.common.root()).as_ref() == Some(&program);
+            let is_ours = self.ours(AiKind::OpenCode).as_ref() == Some(&program);
             let own = OwnModel::new(program, endpoint, model.clone(), context);
             match probe::prove_own(&own, &self.common.cache_file()).await {
                 Ok(()) => return Ok(Box::new(OpenCode::of_own(own))),
@@ -444,7 +508,7 @@ impl Core {
             turn: Mutex::default(),
             profiles: Mutex::default(),
             only_loop: AtomicBool::new(false),
-            getting: Getting::default(),
+            getting: Mutex::default(),
             signing_in: Mutex::default(),
         };
         Ok(Arc::new(Self { house: Arc::new(house), clock, pace, handle, _runtime: runtime }))
@@ -465,9 +529,9 @@ impl Core {
         lock(&self.house.services).insert(kind, address);
     }
 
-    /// Gets this instead of the real OpenCode.
-    pub fn use_source(&self, source: Source) {
-        *lock(&self.house.getting.from) = Some(Arc::new(source));
+    /// Gets this instead of the real program.
+    pub fn use_source(&self, kind: AiKind, source: Source) {
+        *lock(&self.house.getting(kind).from) = Some(source);
     }
 }
 
@@ -639,50 +703,51 @@ impl Core {
         .await
     }
 
-    // OpenCode
+    // Programs Selancar gets
 
     /// Every added model uses our own loop, as only the small ones do otherwise. For tests, which must not need a program.
     pub fn use_loop(&self) {
         self.house.only_loop.store(true, Ordering::Relaxed);
     }
 
-    pub async fn open_code(&self) -> Result<OpenCodeState> {
-        self.on_disk(|house| {
-            let size = lock(&house.getting.from).as_ref().map_or(Source::opencode().size, |s| s.size);
-            Ok(OpenCodeState {
-                is_installed: house.theirs(AiKind::OpenCode).is_some(),
-                is_ours: get::program(house.common.root()).is_some(),
-                megabytes: size.div_ceil(1_000_000) as u32,
-                version: get::VERSION.into(),
-                is_coming: lock(&house.getting.stop).is_some(),
+    pub async fn program_state(&self, kind: AiKind) -> Result<ProgramState> {
+        self.on_disk(move |house| {
+            Ok(ProgramState {
+                is_installed: house.theirs(kind).is_some(),
+                is_ours: house.ours(kind).is_some(),
+                megabytes: house.source(kind).map_or(0, |s| megabytes(s.size)),
+                version: package(kind)?.version.into(),
+                is_coming: lock(&house.getting(kind).stop).is_some(),
             })
         })
         .await
     }
 
-    /// Fetches OpenCode after the person asked for it. Everything about it is checked before it is ever started.
-    pub async fn get_open_code(&self) -> Result<()> {
+    /// Fetches it after the person asked for it. Everything about it is checked before it is ever started.
+    pub async fn get_program(&self, kind: AiKind) -> Result<()> {
         let house = self.house.clone();
         self.on_core(async move {
             house.must_be_on()?;
+            let package = package(kind)?;
+            let source = house.source(kind).unwrap_or_else(|| package.source());
+            let getting = house.getting(kind);
             let stop = Stop::default();
             {
-                let mut running = lock(&house.getting.stop);
+                let mut running = lock(&getting.stop);
                 if running.is_some() {
-                    return Err(other(say!("OpenCode is on its way already.")));
+                    return Err(other(say!("{name} is on its way already.", name = apps::display_name(kind))));
                 }
                 *running = Some(stop.clone());
             }
-            house.getting.done.store(0, Ordering::Relaxed);
-            let source = lock(&house.getting.from).clone().unwrap_or_else(|| Arc::new(Source::opencode()));
+            getting.done.store(0, Ordering::Relaxed);
             let result = tokio::select! {
                 _ = stop.stopped() => Err(Problem::new(ProblemKind::Other, say!("The download was stopped."))),
-                got = get::get(house.common.root(), &source, &house.getting.done) => got.map(|_| ()),
+                got = get::get(package, house.common.root(), &source, &getting.done) => got.map(|_| ()),
             };
-            lock(&house.getting.stop).take();
+            lock(&getting.stop).take();
             result?;
             // What waited for it is ready now.
-            lock(&house.offers).retain(|(kind, _), _| *kind != AiKind::OpenCode && key::service(*kind).is_none());
+            house.program_changed(kind);
             house.wake_all();
             Ok(())
         })
@@ -690,27 +755,32 @@ impl Core {
     }
 
     /// From 0 to 1.
-    pub fn open_code_progress(&self) -> f64 {
-        let size = lock(&self.house.getting.from).as_ref().map_or(Source::opencode().size, |s| s.size);
-        (self.house.getting.done.load(Ordering::Relaxed) as f64 / size.max(1) as f64).min(1.0)
+    pub fn program_progress(&self, kind: AiKind) -> f64 {
+        let size = self.house.source(kind).map_or(1, |s| s.size);
+        (self.house.getting(kind).done.load(Ordering::Relaxed) as f64 / size.max(1) as f64).min(1.0)
     }
 
-    pub fn stop_getting_open_code(&self) {
-        if let Some(stop) = &*lock(&self.house.getting.stop) {
+    pub fn stop_getting(&self, kind: AiKind) {
+        if let Some(stop) = &*lock(&self.house.getting(kind).stop) {
             stop.stop();
         }
     }
 
     /// Removes the one Selancar fetched. One the person installed stays.
-    pub async fn remove_open_code(&self) -> Result<()> {
+    pub async fn remove_program(&self, kind: AiKind) -> Result<()> {
         let house = self.house.clone();
         self.on_core(async move {
-            for kind in [AiKind::Api, AiKind::OpenCode, AiKind::ClaudeCode, AiKind::Codex, AiKind::GrokBuild, AiKind::Muse] {
-                house.end_waiting(kind).await;
+            let package = package(kind)?;
+            let works_for: &[AiKind] = match kind {
+                AiKind::OpenCode => &[AiKind::Api, AiKind::OpenCode, AiKind::ClaudeCode, AiKind::Codex, AiKind::GrokBuild, AiKind::Muse],
+                _ => &[kind],
+            };
+            for one in works_for {
+                house.end_waiting(*one).await;
             }
             let root = house.common.root().to_owned();
-            let _ = tokio::task::spawn_blocking(move || get::remove(&root)).await;
-            lock(&house.offers).retain(|(kind, _), _| *kind != AiKind::OpenCode && key::service(*kind).is_none());
+            let _ = tokio::task::spawn_blocking(move || package.remove(&root)).await;
+            house.program_changed(kind);
             Ok(())
         })
         .await
@@ -718,16 +788,16 @@ impl Core {
 
     // Signing in
 
-    /// Starts the sign-in of the app itself, which opens the browser, and returns when it is over. The app keeps its login.
-    /// Selancar never sees it.
-    pub async fn sign_in(&self, kind: AiKind) -> Result<()> {
+    /// Starts the sign-in of an app and returns when it is over. Codex opens the browser itself and keeps its login, which
+    /// Selancar never sees. For Grok Build the page is given to `page`, and the sign-in goes to the key storage.
+    pub async fn sign_in(&self, kind: AiKind, page: Arc<dyn SignInPage>) -> Result<()> {
         let house = self.house.clone();
         self.on_core(async move {
             house.must_be_on()?;
             let name = apps::display_name(kind);
-            let Some(arguments) = apps::sign_in_arguments(kind) else {
+            if !apps::starts_sign_in(kind) {
                 return Err(other(say!("Sign in to {name} in the app itself.", name)));
-            };
+            }
             let mut launch = house.launch(kind, None).await?;
             (launch.login, launch.key) = (None, None);
             let stop = Stop::default();
@@ -738,13 +808,38 @@ impl Core {
                 }
                 running.insert(kind, stop.clone());
             }
+            let sign_in = async {
+                if kind == AiKind::GrokBuild {
+                    grok::sign_in(&launch, |address| page.show(address)).await.map(Some)
+                } else {
+                    apps::sign_in_to_codex(&launch).await.map(|()| None)
+                }
+            };
             let result = tokio::select! {
                 _ = stop.stopped() => Err(Problem::new(ProblemKind::Other, say!("The sign-in was stopped."))),
-                ended = apps::sign_in(kind, &launch, &arguments) => ended,
+                ended = sign_in => ended,
             };
             lock(&house.signing_in).remove(&kind);
-            result?;
+            if let Some(signed) = result? {
+                house.keep_grok_login(signed).await?;
+            }
             house.changed(kind);
+            house.end_waiting(kind).await;
+            Ok(())
+        })
+        .await
+    }
+
+    pub async fn sign_out(&self, kind: AiKind) -> Result<()> {
+        let house = self.house.clone();
+        self.on_core(async move {
+            if kind != AiKind::GrokBuild {
+                return Err(other(say!("Sign out of {name} in the app itself.", name = apps::display_name(kind))));
+            }
+            let keys = house.keys.clone();
+            let _ = tokio::task::spawn_blocking(move || keys.remove(GROK_LOGIN.into())).await;
+            house.changed(kind);
+            house.end_waiting(kind).await;
             Ok(())
         })
         .await
@@ -789,6 +884,19 @@ impl Core {
             let text = key.trim().to_owned();
             if text.is_empty() || text.contains(|c: char| c.is_whitespace() || c.is_control()) {
                 return Err(Problem::new(ProblemKind::KeyRefused, say!("This does not look like a key.")).into());
+            }
+            // One the person made on the page of the maker is a sign-in that does not end by itself.
+            if kind == AiKind::GrokBuild && !text.starts_with("xai-") {
+                let launch = Launch { key: Some(Key { text: text.clone(), service: key::OF_SIGN_IN.into() }), ..house.launch(kind, None).await? };
+                probe::prove(kind, &launch, &house.common.cache_file()).await?;
+                if !grok::about(&launch).await?.signed_in {
+                    return Err(Problem::new(ProblemKind::KeyRefused, say!("The key was not accepted. Look whether it is complete.")).into());
+                }
+                house.keep_grok_login(SignedIn { key: text, expires_at: None }).await?;
+                house.common.change(|s| s.change_app(kind, |a| a.set(AppWay::SignIn)));
+                house.changed(kind);
+                house.end_waiting(kind).await;
+                return Ok(());
             }
             house.key(kind, text.clone())?.models(kind).await?;
             // Of a short one four characters would say too much.

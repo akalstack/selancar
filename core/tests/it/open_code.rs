@@ -6,7 +6,7 @@ use crate::installed::model;
 use crate::keys::{KEY, service};
 use crate::server::Say;
 use crate::world::World;
-use selancar_ai::apps::get::Source;
+use selancar_ai::apps::get::{Source, package};
 use selancar_ai::apps::process;
 use selancar_ai::chat::*;
 use selancar_ai::engine::EngineError;
@@ -41,7 +41,7 @@ async fn source(expected: &[u8], sent: Vec<u8>) -> (Server, Source) {
         |peer| peer.ip().is_loopback(),
         move |_| {
             let sent = sent.clone();
-            async move { Outgoing { status: 200, kind: "application/zip", body: sent } }
+            async move { Outgoing { status: 200, kind: "application/zip", body: sent, rest: None } }
         },
     )
     .await
@@ -67,17 +67,17 @@ async fn it_is_fetched_once_it_is_asked_for_and_can_be_removed() {
     let core = world.engine.core();
     let zip = packed(world.folder.path());
     let (_server, from) = source(&zip, zip.clone()).await;
-    core.use_source(from);
-    let before = core.open_code().await.unwrap();
+    core.use_source(AiKind::OpenCode, from);
+    let before = core.program_state(AiKind::OpenCode).await.unwrap();
     assert!(!before.is_ours && !before.is_coming && before.megabytes == 1);
-    core.get_open_code().await.unwrap();
-    assert!(core.open_code().await.unwrap().is_ours);
-    assert_eq!(core.open_code_progress(), 1.0);
+    core.get_program(AiKind::OpenCode).await.unwrap();
+    assert!(core.program_state(AiKind::OpenCode).await.unwrap().is_ours);
+    assert_eq!(core.program_progress(AiKind::OpenCode), 1.0);
     let [place] = &programs(&world)[..] else { panic!("nothing half stays") };
     let mode = std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(place.join("opencode")).unwrap().permissions());
     assert_eq!(mode & 0o777, 0o700);
-    core.remove_open_code().await.unwrap();
-    assert!(!core.open_code().await.unwrap().is_ours && programs(&world).is_empty());
+    core.remove_program(AiKind::OpenCode).await.unwrap();
+    assert!(!core.program_state(AiKind::OpenCode).await.unwrap().is_ours && programs(&world).is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -90,9 +90,9 @@ async fn another_file_or_half_of_it_is_thrown_away() {
     let longer = [zip.clone(), vec![0]].concat();
     for (sent, expected) in [(changed, ProblemKind::NotSafe), (longer, ProblemKind::NotSafe), (zip[..zip.len() / 2].to_vec(), ProblemKind::NotReachable)] {
         let (_server, from) = source(&zip, sent).await;
-        core.use_source(from);
-        assert_eq!(kind(core.get_open_code().await), expected);
-        assert!(!core.open_code().await.unwrap().is_ours && programs(&world).is_empty());
+        core.use_source(AiKind::OpenCode, from);
+        assert_eq!(kind(core.get_program(AiKind::OpenCode).await), expected);
+        assert!(!core.program_state(AiKind::OpenCode).await.unwrap().is_ours && programs(&world).is_empty());
     }
 }
 
@@ -101,8 +101,8 @@ async fn a_program_that_others_signed_is_not_taken() {
     let world = without(ApiStyle::OpenAi).await;
     let zip = packed(world.folder.path());
     let (_server, from) = source(&zip, zip.clone()).await;
-    world.engine.core().use_source(Source { team: Source::opencode().team, ..from });
-    assert_eq!(kind(world.engine.core().get_open_code().await), ProblemKind::NotSafe);
+    world.engine.core().use_source(AiKind::OpenCode, Source { team: package(AiKind::OpenCode).unwrap().source().team, ..from });
+    assert_eq!(kind(world.engine.core().get_program(AiKind::OpenCode).await), ProblemKind::NotSafe);
     assert!(programs(&world).is_empty());
 }
 

@@ -124,7 +124,7 @@ nonisolated enum AIList {
         if source?.isOff == true { return .toggle }
         if isSigningIn { return .stopSigningIn }
         guard let source, !source.isReady else { return .toggle }
-        if source.trouble == .needsOpenCode || provider == .openCode && source.isMissing {
+        if source.trouble == .needsOpenCode || source.isMissing && downloadSize(kind: AIModels.kind(of: provider)) != nil {
             return isGetting ? .stopGetting : .get
         }
         if source.isMissing { return provider.installPage.map(Step.install) ?? .toggle }

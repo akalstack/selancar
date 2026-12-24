@@ -246,9 +246,15 @@ final class AICenter {
         tell()
     }
 
-    func getOpenCode() async {
+    func signOut(_ provider: AIProvider) async {
         _ = try? await open()
-        await shared.openCode.get()
+        await shared.signOut(provider)
+        tell()
+    }
+
+    func get(_ program: ProgramHelper) async {
+        _ = try? await open()
+        await program.get()
         tell()
     }
 

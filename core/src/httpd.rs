@@ -1,15 +1,18 @@
 //! A small web server on this computer only. It carries the private browser tools, and it plays the pretend
 //! AI service that shows which tools an AI app really offers to its model.
 
-use http_body_util::{BodyExt, Full, Limited};
-use hyper::body::{Bytes, Incoming};
+use http_body_util::{BodyExt, Limited};
+use hyper::body::{Body, Bytes, Frame, Incoming, SizeHint};
 use hyper::service::service_fn;
 use hyper::{Request, Response};
 use hyper_util::rt::TokioIo;
 use std::convert::Infallible;
 use std::net::{Ipv4Addr, SocketAddr};
+use std::pin::Pin;
 use std::sync::Arc;
+use std::task::{Context, Poll};
 use tokio::net::TcpListener;
+use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::task::{JoinHandle, JoinSet};
 
 pub struct Received {
@@ -25,20 +28,58 @@ pub struct Outgoing {
     pub status: u16,
     pub kind: &'static str,
     pub body: Vec<u8>,
+    /// What comes after it, piece by piece, until its sender is gone.
+    pub rest: Option<UnboundedReceiver<Vec<u8>>>,
 }
 
 impl Outgoing {
     pub fn json(value: &serde_json::Value) -> Self {
-        Self { status: 200, kind: "application/json", body: value.to_string().into_bytes() }
+        Self { status: 200, kind: "application/json", body: value.to_string().into_bytes(), rest: None }
     }
     pub fn status(status: u16) -> Self {
-        Self { status, kind: "text/plain", body: vec![] }
+        Self { status, kind: "text/plain", body: vec![], rest: None }
     }
     pub fn page(text: String) -> Self {
-        Self { status: 200, kind: "text/html; charset=utf-8", body: text.into_bytes() }
+        Self { status: 200, kind: "text/html; charset=utf-8", body: text.into_bytes(), rest: None }
     }
     pub fn stream(text: String) -> Self {
-        Self { status: 200, kind: "text/event-stream", body: text.into_bytes() }
+        Self { status: 200, kind: "text/event-stream", body: text.into_bytes(), rest: None }
+    }
+    pub fn slowly(kind: &'static str, rest: UnboundedReceiver<Vec<u8>>) -> Self {
+        Self { status: 200, kind, body: vec![], rest: Some(rest) }
+    }
+}
+
+/// The body of an answer: a part that is there, and then what still comes.
+#[derive(Default)]
+struct Pieces {
+    first: Option<Bytes>,
+    rest: Option<UnboundedReceiver<Vec<u8>>>,
+}
+
+impl Body for Pieces {
+    type Data = Bytes;
+    type Error = Infallible;
+
+    fn poll_frame(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Option<Result<Frame<Bytes>, Infallible>>> {
+        if let Some(first) = self.first.take() {
+            return Poll::Ready(Some(Ok(Frame::data(first))));
+        }
+        match &mut self.rest {
+            Some(rest) => rest.poll_recv(context).map(|piece| piece.map(|p| Ok(Frame::data(p.into())))),
+            None => Poll::Ready(None),
+        }
+    }
+
+    fn is_end_stream(&self) -> bool {
+        self.first.is_none() && self.rest.is_none()
+    }
+
+    fn size_hint(&self) -> SizeHint {
+        match &self.rest {
+            Some(_) => SizeHint::default(),
+            None => SizeHint::with_exact(self.first.as_ref().map_or(0, |f| f.len() as u64)),
+        }
     }
 }
 
@@ -105,7 +146,7 @@ where
     Ok(Server { port, task })
 }
 
-async fn answer<H, F>(request: Request<Incoming>, handle: &H) -> Response<Full<Bytes>>
+async fn answer<H, F>(request: Request<Incoming>, handle: &H) -> Response<Pieces>
 where
     H: Fn(Received) -> F,
     F: Future<Output = Outgoing>,
@@ -124,5 +165,9 @@ where
         }
         Err(_) => Outgoing::status(413),
     };
-    Response::builder().status(out.status).header("content-type", out.kind).body(Full::new(Bytes::from(out.body))).unwrap_or_default()
+    Response::builder()
+        .status(out.status)
+        .header("content-type", out.kind)
+        .body(Pieces { first: (!out.body.is_empty()).then(|| out.body.into()), rest: out.rest })
+        .unwrap_or_default()
 }

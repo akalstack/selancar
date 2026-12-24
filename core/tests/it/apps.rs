@@ -5,11 +5,13 @@
 use crate::browser::*;
 use crate::tool_server::chat;
 use crate::world::*;
+use selancar_ai::apps::get::{self, Source};
 use selancar_ai::apps::{Launch, claude::Claude, probe, process};
 use selancar_ai::backend::{Backend, Input, Work};
 use selancar_ai::broker::Stop;
 use selancar_ai::chat::*;
 use selancar_ai::gate::{Choice, Mode};
+use selancar_ai::httpd::{self, Outgoing};
 use selancar_ai::store::ApiStyle;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -72,9 +74,28 @@ async fn antigravity_offers_only_our_tools_or_is_not_used() {
     assert_eq!(used.is_ok(), is_proven, "{used:?}");
 }
 
+/// Selancar gets it itself, so a test needs the maker's package: `SELANCAR_GROK_PACKAGE` says where the file lies.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn grok_build_offers_only_our_tools() {
-    proof(AiKind::GrokBuild, "grok").await;
+    let Some(file) = std::env::var_os("SELANCAR_GROK_PACKAGE") else { return eprintln!("skipped: SELANCAR_GROK_PACKAGE is not set") };
+    let sent = std::fs::read(file).unwrap();
+    let send = move |_| {
+        let sent = sent.clone();
+        async move { Outgoing { status: 200, kind: "application/zip", body: sent, rest: None } }
+    };
+    let server = httpd::serve(|peer| peer.ip().is_loopback(), send).await.unwrap();
+    let folder = tempfile::tempdir().unwrap();
+    let package = get::package(AiKind::GrokBuild).unwrap();
+    let source = Source { address: format!("http://127.0.0.1:{}/", server.port), ..package.source() };
+    let program = get::get(package, folder.path(), &source, &Default::default()).await.unwrap();
+    let mut left: Vec<_> = std::fs::read_dir(program.ancestors().nth(2).unwrap()).unwrap().map(|e| e.unwrap().file_name()).collect();
+    left.sort();
+    assert_eq!(left, ["bin", "node_modules"]);
+    let launch = Launch { program, login: None, key: None, folder: folder.path().into() };
+    let start = Instant::now();
+    let offered = probe::offered_tools(AiKind::GrokBuild, &launch).await.unwrap();
+    println!("Grok Build offers its model: {offered:?}, after {:?}", start.elapsed());
+    probe::judge(AiKind::GrokBuild, &offered).unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

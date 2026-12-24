@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import SelancarAI
 import SelancarCore
 
@@ -36,7 +37,7 @@ final class AICore {
     private(set) var uses: [AppUse] = []
     private(set) var settings: AiSettings?
     @ObservationIgnored private(set) var skills: Skills!
-    @ObservationIgnored private(set) var openCode: OpenCodeHelper!
+    @ObservationIgnored private(set) var programs: [AIProvider: ProgramHelper] = [:]
     @ObservationIgnored private var settingsWork: Task<Void, Never>?
 
     init(home: AICenter.Home, ai: AISettings, first: String, hasRoutines: Bool = true) {
@@ -46,8 +47,13 @@ final class AICore {
         self.hasRoutines = hasRoutines
         sources = home.isTemporary ? [] : Preferences.load("aiSources", [AISource]())
         skills = Skills(shared: self)
-        openCode = OpenCodeHelper(shared: self)
+        for provider in Self.apps where downloadSize(kind: AIModels.kind(of: provider)) != nil {
+            programs[provider] = ProgramHelper(provider, shared: self)
+        }
     }
+
+    /// It does the work for added models too.
+    var openCode: ProgramHelper { programs[.openCode]! }
 
     // MARK: On and off
 
@@ -134,7 +140,7 @@ final class AICore {
         uses = try await core.appUses()
         await refreshAPIs(core)
         await skills.begin(core)
-        await openCode.look()
+        for program in programs.values { await program.look() }
     }
 
     func featuresChanged() { changeSettings { [self] in take(ai.features, &$0) } }
@@ -369,15 +375,21 @@ final class AICore {
     /// Why the last sign-in did not work.
     private(set) var signInProblems: [AIProvider: String] = [:]
 
-    /// The app itself does it and keeps the login.
+    /// Codex does it itself and keeps the login. For Grok Build the page opens in Selancar, and the Keychain keeps it.
     func signIn(_ provider: AIProvider) async {
         guard let core, signingIn.insert(provider).inserted else { return }
         signInProblems[provider] = nil
-        do { try await core.signIn(kind: AIModels.kind(of: provider)) } catch {
+        do { try await core.signIn(kind: AIModels.kind(of: provider), page: SignInTab()) } catch {
             if !stopped.contains(provider) { signInProblems[provider] = AICenter.words(error) }
         }
         stopped.remove(provider)
         signingIn.remove(provider)
+        await lookWork?.value
+        await lookNow([provider])
+    }
+
+    func signOut(_ provider: AIProvider) async {
+        try? await core?.signOut(kind: AIModels.kind(of: provider))
         await lookWork?.value
         await lookNow([provider])
     }
@@ -494,5 +506,13 @@ extension AISource.Trouble {
         case .needsOpenCode: self = .needsOpenCode
         default: return nil
         }
+    }
+}
+
+/// Opens the page of a sign-in in a tab, like a link from another app.
+private final class SignInTab: SignInPage {
+    func show(address: String) {
+        guard let url = URL(string: address), url.scheme == "https" else { return }
+        Task { @MainActor in NSApp.delegate?.application?(NSApp, open: [url]) }
     }
 }

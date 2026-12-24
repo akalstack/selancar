@@ -121,7 +121,7 @@ private struct WhoAnswers: View {
 
     /// Only where something needs it, or could be removed.
     private var showsOpenCode: Bool {
-        let helper = center.shared.openCode!
+        let helper = center.shared.openCode
         return helper.isHere || helper.progress != nil
             || center.sources.contains { $0.provider == .other || $0.way == .key && $0.version == nil }
     }

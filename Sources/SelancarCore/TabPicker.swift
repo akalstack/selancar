@@ -104,10 +104,9 @@ public enum AIProvider: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .claude: URL(string: "https://code.claude.com/docs/en/setup")
         case .codex: URL(string: "https://learn.chatgpt.com/docs/codex/cli")
-        case .grokBuild: URL(string: "https://docs.x.ai/build/overview")
         case .antigravity: URL(string: "https://antigravity.google/download")
         case .muse: URL(string: "https://dev.meta.ai/docs/muse-code")
-        case .demo, .openCode, .other: nil
+        case .demo, .openCode, .grokBuild, .other: nil
         }
     }
 
@@ -121,5 +120,5 @@ public enum AIProvider: String, CaseIterable, Identifiable, Codable, Sendable {
     }
 
     /// Whether a second account of it can live in a settings folder of its own.
-    public var hasLoginFolders: Bool { self != .antigravity && self != .muse }
+    public var hasLoginFolders: Bool { ![.grokBuild, .antigravity, .muse].contains(self) }
 }

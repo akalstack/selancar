@@ -227,7 +227,7 @@ With their own folders the person's normal login takes no part and is not change
 | Claude Code | `claude -p` with `--tools ""`, `--strict-mcp-config`, no settings, hooks, commands or plugins, and `dontAsk` for everything else | Private tool server (MCP) |
 | OpenCode | `opencode serve` on this computer with a random password. "Deny everything, then allow ours" is set on the session, because rules in the configuration lose against the person's own | Private tool server (MCP) |
 | Codex | `codex app-server` with a thread of isolated dynamic tools and no environment | Codex's own pipe |
-| Grok Build | `grok … agent stdio` with `--tools ""`, no subagents, memory, plan mode or web search, and nothing taken over from Claude Code. **Not tried**, it is not installed here | Private tool server (MCP) |
+| Grok Build | The maker's SDK in a Node that may start no program and see no file outside an empty folder. Only calls of added tools are allowed in the request | Our helper's own pipe |
 | Antigravity | `agy acp` with an agent of ours that leaves the standard parts out, and an empty folder for settings and chats that goes with the chat | Private tool server (MCP) |
 | Muse | `muse serve --preset empty` without shell, writing and session log. **Not tried**, it is not installed here | Private tool server (MCP) |
 
@@ -253,15 +253,22 @@ While a chat runs there is a second guard: if an app names a tool that is not ou
 
 So in 1.6.2 they reach nothing. That is one version, tried and not proven, and the rule is "ours and nothing else". So it says "Not available yet" and names the tool. A version that passes is used by itself.
 
-**Grok Build and Muse** (`apps/acp.rs`, `apps/muse.rs`) are written from their documents:
+**Grok Build** (`apps/grok.rs`, `apps/grok.mjs`, `apps/grok_proof.rs`) runs through `@cursor/sdk` 1.7.0, tried on 2026-12-24 with a pretend service and no sign-in:
 
-- Only the program `grok` is looked for. `agent` and `cursor-agent` belong to an older one and are never started.
-- Grok Build and Antigravity share one client for the [Agent Client Protocol](https://agentclientprotocol.com). We offer them no files and no terminal. A request for one ends the task.
+- **Getting it.** The SDK is closed software, so it is neither in the repository nor in the app. After a click Selancar fetches the maker's package for Python from PyPI, 54 MB, because it holds the SDK and a Node signed by its foundation in one file. The Python in it is thrown away. Size, SHA-256 and signature are checked, as with OpenCode.
+- **The list of tools is only a wish** to the maker's service. With the list set but nothing else, a shell command from the service ran on this Mac. So there are two walls that do not depend on it. The SDK gets an empty file system, without a shell. And Node itself runs with `--permission`: no other program, no native parts, no file outside the SDK and an empty home. Connections go only to `cursor.com` and `cursor.sh`.
+- **The proof** plays the maker's service. It calls one of our tools, and then asks for four kinds of shell, for reading, searching, listing, writing and deleting files, and for another address. Files made for this and a second server show whether any of it worked.
+- **What cannot be seen from here:** a tool that runs on the maker's own servers, such as its web search. The request leaves it out, and it reaches nothing on this Mac.
+- **Our rules** go in with the first message. Only accounts the maker chose can have a system prompt. Nothing that has to be safe relies on them.
+- **The sign-in** makes a key for the person's plan, which ends after 90 days. It is in the Keychain (`app-grok-login`) and in no file. A key made on the maker's own page works the same way. One that begins with `xai-` is a key for xAI, and OpenCode does the work.
+
+**Antigravity and Muse** (`apps/acp.rs`, `apps/muse.rs`) are written from their documents:
+
+- Antigravity speaks the [Agent Client Protocol](https://agentclientprotocol.com). We offer it no files and no terminal. A request for one ends the task.
 - Muse Code speaks its [session protocol](https://github.com/meta-models/muse-code-sdk). Its approvals are answered with yes only for our tools.
 - Not the documents but the check decides. If one does not know an option we start it with, it ends, and the row says "Not available yet".
-- **Signing in** (`sign_in`) starts the app's own sign-in after a click, and only for Codex, whose maker describes this for other products. Claude Code and Muse Code are not started for it, because of the terms below. There Selancar names the command: `claude` or `muse`. The login stays in the app, and Selancar never reads it.
+- **Signing in** (`sign_in`) starts the app's own sign-in after a click, and only for Codex and Grok Build, whose makers describe this for other products. Claude Code and Muse Code are not started for it, because of the terms below. There Selancar names the command: `claude` or `muse`. The login stays in the app, and Selancar never reads it.
 - `XAI_API_KEY`, `GEMINI_API_KEY` and `META_API_KEY` of the environment stay out. With a key from Settings and no program, OpenCode does the work. Antigravity takes no key.
-- What a real Grok Build keeps of a chat in `~/.grok` has to be looked at when it is installed.
 
 Models that run another AI app inside OpenCode (Claude Agent) are left out, since their tools were not checked.
 
@@ -285,7 +292,7 @@ Read on 2026-12-23. This is not legal advice, and the owner has to confirm it be
 
 **Meta, Muse Code: ask first.** The [login of a plan](https://dev.meta.ai/docs/muse-code/subscriptions) is "for use with Muse Code only". Selancar starts the unmodified Muse Code and never reads its login. Plans begin in Contributor mode, in which Meta may train on the content. Settings says so.
 
-**Grok Build: open.** Its documents describe `grok agent stdio` for use from other programs. No terms were found that say more.
+**Grok Build: ask before a release.** The [SDK](https://cursor.com/docs/api/sdk/typescript) is made for other products and has a sign-in for them. Its licence says "All rights reserved. Use is subject to Cursor's Terms of Service". So Selancar passes nothing of it on: the person gets it from the maker. Whether that is fine has to be confirmed.
 
 **Until it is confirmed:** the app names these programs only to say what is installed, uses no logos of theirs, and never suggests that a plan is part of Selancar. APIs and local models have no such question.
 
@@ -320,7 +327,8 @@ Measured on 2026-12-24 with version 2.6.7: it starts in 0.2 seconds, and the fir
 | Codex | `turn/steer` | `item/started` with the same words |
 | OpenCode | `delivery: steer` | `session.inbox.delivered`, in order |
 | Muse Code | `ifBusy: steer` | It never says. The mark goes when the answer ends |
-| Grok Build, Antigravity | Not during an answer. It becomes the next prompt | When we send it |
+| Grok Build | `run.steer`, words only. With files it becomes the next message | The SDK says so |
+| Antigravity | Not during an answer. It becomes the next prompt | When we send it |
 | Our own loop | With its next request, words only | When we send it |
 
 - **What no AI got** when the work ends leaves the chat again and is the first of those that wait. So nothing is lost or sent twice.

@@ -27,6 +27,9 @@ impl std::fmt::Debug for Key {
     }
 }
 
+/// Stands for the service of a key that a sign-in made.
+pub const OF_SIGN_IN: &str = "the sign-in";
+
 /// Which service the keys of an app are for. None when it takes no key from us.
 pub fn service(kind: AiKind) -> Option<&'static str> {
     match kind {
@@ -91,7 +94,9 @@ impl Key {
     /// What an app says about a key, in words that fit a key. The key itself never gets into them.
     pub fn problem(&self, problem: Problem) -> Problem {
         match problem.kind {
-            ProblemKind::NotSignedIn => Problem::new(ProblemKind::KeyRefused, say!("The key was not accepted. Enter it again in Settings.")),
+            ProblemKind::NotSignedIn if self.service != OF_SIGN_IN => {
+                Problem::new(ProblemKind::KeyRefused, say!("The key was not accepted. Enter it again in Settings."))
+            }
             _ => Problem { text: problem.text.replace(&self.text, "(key)"), ..problem },
         }
     }

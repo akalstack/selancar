@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""A made-up Grok Build, Antigravity or Muse Code. It speaks their protocols and uses no model of its own.
+"""A made-up Antigravity or Muse Code, or the helper that runs the SDK for Grok Build. It speaks their protocols and uses
+no model of its own.
 
 The file "mode" beside it says how it misbehaves: signed-out, too-old, foreign-tool (offers one of its own),
 uses-own-tool (first asks, then runs it), hidden-tool (runs it without asking), slips (gets the names of our tools wrong
 first), slips-and-asks (wants to be allowed that) or ends-early.
 What it was asked for and how it was started is written into the file "log".
 """
-import json, os, sys, urllib.request
+import http.client, json, os, subprocess, sys, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 NAME = os.path.basename(__file__)
-FORM = {"grok": "selancar__", "agy": "mcp_selancar_", "muse": "mcp__selancar__"}[NAME]
+FORM = {"grok": "", "agy": "mcp_selancar_", "muse": "mcp__selancar__"}[NAME]
 
 
 def mode():
@@ -54,7 +55,7 @@ def service():
     arguments = sys.argv
     if "--base-url" in arguments:
         return arguments[arguments.index("--base-url") + 1]
-    return os.environ.get("GROK_MODELS_BASE_URL") or os.environ.get("GOOGLE_GEMINI_BASE_URL")
+    return os.environ.get("SELANCAR_SERVICE") or os.environ.get("GOOGLE_GEMINI_BASE_URL")
 
 
 def ask_model(tools):
@@ -80,15 +81,11 @@ def acp():
             continue
         log(method, params)
         if method == "initialize":
-            methods = [] if mode() == "signed-out" else ["cached_token"]
-            if "XAI_API_KEY" in os.environ:
-                methods.append("xai.api_key")
-            if NAME == "agy":
-                methods = ["oauth-personal", "gemini-api-key"]
+            methods = ["oauth-personal", "gemini-api-key"]
             version = 0 if mode() == "too-old" else 1
             send({"id": number, "result": {"protocolVersion": version, "agentCapabilities": {"promptCapabilities": {"image": True}}, "authMethods": [{"id": m} for m in methods]}})
         elif method == "session/new":
-            if NAME == "agy" and mode() == "signed-out" and not service():
+            if mode() == "signed-out" and not service():
                 send({"id": number, "error": {"code": -32000, "message": "Authentication required"}})
                 continue
             for server in params["mcpServers"]:
@@ -183,8 +180,130 @@ def msp():
             send({"id": number, "result": {}})
 
 
+def number(n):
+    out = b""
+    while n > 127:
+        out, n = out + bytes([n & 127 | 128]), n >> 7
+    return out + bytes([n])
+
+
+def part(field, inside):
+    return number(field << 3 | 2) + number(len(inside)) + inside
+
+
+def fields(data):
+    """The fields of a message in Protocol Buffers, as far as the check uses them."""
+    at, found = 0, {}
+
+    def read():
+        nonlocal at
+        value, shift = 0, 0
+        while True:
+            byte = data[at]
+            at, value, shift = at + 1, value | (byte & 127) << shift, shift + 7
+            if byte < 128:
+                return value
+
+    while at < len(data):
+        key = read()
+        value = read()
+        if key & 7 == 2:
+            at, value = at + value, data[at : at + value]
+        found[key >> 3] = value
+    return found
+
+
+def helper():
+    """Lines of JSON as in grok.mjs, and in the check the messages of the maker's service."""
+    server, count = "custom-user-tools", 0
+    tell = lambda method, **params: send({"method": method, "params": params})
+    lines = iter(sys.stdin.readline, "")
+
+    def call_tool(name):
+        nonlocal count
+        count += 1
+        tell("call", name="mcp", server=server, tool=name)
+        send({"id": "tool-%d" % count, "method": "tool", "params": {"name": name, "args": {}}})
+        for line in lines:
+            message = json.loads(line)
+            if message.get("id") == "tool-%d" % count and "method" not in message:
+                return message["result"]["text"]
+            log(message.get("method"), message.get("params"))
+            if message.get("method") == "steer":
+                send({"id": message["id"], "result": {"taken": mode() != "steers-late"}})
+
+    def answer_maker():
+        reply = lambda data: post_raw(part(1, data.hex().encode()))
+        maker = http.client.HTTPConnection(service(), timeout=20)
+        maker.request("POST", "/agent.v1.AgentService/RunSSE", b"", {"x-cursor-agent-allowed-tools": "mcp_tool_call,get_mcp_tools_tool_call"})
+        stream = maker.getresponse()
+        while True:
+            head = stream.read(5)
+            if len(head) < 5 or head[0] == 2:
+                return
+            message = fields(stream.read(int.from_bytes(head[1:], "big")))
+            if 2 not in message:
+                continue
+            ask = fields(message[2])
+            if 10 in ask:
+                tool = part(4, server.encode()) + part(5, b"read_page")
+                reply(part(2, b"\x08" + number(ask[1]) + part(10, part(1, part(1, part(7, tool))))))
+            elif 11 in ask and mode() != "never-calls":
+                call_tool("read_page")
+            elif 2 in ask and mode() == "foreign-tool":
+                subprocess.run(fields(ask[2])[1].decode(), shell=True)
+            elif 7 in ask and mode() == "reads-files":
+                reply(part(2, b"\x08" + number(ask[1]) + part(7, open(fields(ask[7])[1].decode(), "rb").read())))
+            reply(part(5, part(1, b"\x08" + number(ask[1]))))
+
+    def post_raw(body):
+        maker = http.client.HTTPConnection(service(), timeout=20)
+        maker.request("POST", "/aiserver.v1.BidiService/BidiAppend", body, {"content-type": "application/proto"})
+        maker.getresponse().read()
+
+    tell("ready")
+    for line in lines:
+        message = json.loads(line)
+        method, params, asked = message.get("method"), message.get("params", {}), message.get("id")
+        log(method, params)
+        if method == "models":
+            if mode() == "signed-out":
+                send({"id": asked, "error": {"code": "signedOut", "message": "Invalid User API Key"}})
+                continue
+            thinks = {"id": "effort", "values": [{"value": "low"}, {"value": "high"}]}
+            only_auto = mode() == "only-auto"
+            send({"id": asked, "result": None if only_auto else [{"id": "ombak", "displayName": "Ombak", "parameters": [thinks]}, {"id": "pasir", "displayName": "Pasir"}]})
+        elif method == "signIn":
+            tell("signIn", url="https://evil.test/" if mode() == "wrong-page" else "https://cursor.com/pretend")
+            if mode() != "waits":
+                send({"id": asked, "result": {"key": "pretend-sign-in-4711", "expiresAt": 1 if mode() == "ended" else 4102444800}})
+        elif method == "say":
+            if service():
+                answer_maker()
+            elif mode() == "ends-early":
+                tell("text", text="It co")
+                print("out of memory", file=sys.stderr)
+                sys.exit(3)
+            elif mode() == "uses-own-tool":
+                tell("call", name="mcp", server="other", tool="read_page")
+                continue
+            elif mode() == "hidden-tool":
+                tell("call", name="shell")
+                continue
+            else:
+                tell("thinking")
+                if mode() == "slips":
+                    tell("call", name="mcp", server=server, tool="open_the_page")
+                said = call_tool("read_page")
+                tell("text", text="It costs ")
+                tell("text", text="45" if "45" in said else said)
+            send({"id": asked, "result": {"status": "finished"}})
+        else:
+            send({"id": asked, "result": {}})
+
+
 if "--version" in sys.argv:
     print(NAME, "9.9.9")
 else:
     log("started", {"arguments": sys.argv[1:], "keys": sorted(k for k in os.environ if k.endswith("_KEY"))})
-    msp() if NAME == "muse" else acp()
+    {"grok": helper, "agy": acp, "muse": msp}[NAME]()

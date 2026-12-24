@@ -1,4 +1,5 @@
-//! JSON-RPC, one message in each line, with a program that stays open. Grok Build, Antigravity and Muse Code speak it.
+//! JSON-RPC, one message in each line, with a program that stays open. Antigravity, Muse Code and our helper for Grok
+//! Build speak it.
 
 use super::process::Running;
 use crate::chat::*;
@@ -70,15 +71,24 @@ pub fn answer(kind: AiKind, message: &Value) -> Result<Value, Problem> {
     if error["code"] == NEEDS_SIGN_IN {
         return Err(not_signed_in(kind));
     }
-    Err(problem(kind, said))
+    match error["code"].as_str() {
+        Some("signedOut") => Err(not_signed_in(kind)),
+        Some("limit") => Err(Problem { kind: ProblemKind::LimitReached, ..problem(kind, said) }),
+        Some("network") => {
+            Err(Problem::new(ProblemKind::NotReachable, say!("{name} could not be reached. Check the connection.", name = super::display_name(kind))))
+        }
+        Some("plan") => Err(Problem::new(ProblemKind::ModelMissing, say!("Your plan has no access to this model. Choose Auto."))),
+        _ => Err(problem(kind, said)),
+    }
 }
 
 pub fn not_signed_in(kind: AiKind) -> Problem {
-    let command = super::sign_in_command(kind).unwrap_or_default();
-    Problem::new(
-        ProblemKind::NotSignedIn,
-        say!("{name} is not signed in. Open Terminal, run {command} and sign in there.", name = super::display_name(kind), command),
-    )
+    let name = super::display_name(kind);
+    let text = match super::sign_in_command(kind) {
+        Some(command) => say!("{name} is not signed in. Open Terminal, run {command} and sign in there.", name, command),
+        None => say!("{name} is not signed in, or its sign-in has ended. Sign in in Settings.", name),
+    };
+    Problem::new(ProblemKind::NotSignedIn, text)
 }
 
 /// An error these programs only tell in words.
@@ -120,7 +130,9 @@ mod tests {
     fn errors_get_the_right_kind() {
         let of = |code: i64, text: &str| answer(AiKind::GrokBuild, &json!({"id": 1, "error": {"code": code, "message": text}})).unwrap_err();
         assert_eq!(of(-32000, "x").kind, ProblemKind::NotSignedIn);
-        assert!(of(-32000, "x").text.contains("grok login"));
+        assert!(of(-32000, "x").text.contains("Settings"));
+        let ours = |code: &str| answer(AiKind::GrokBuild, &json!({"id": 1, "error": {"code": code, "message": "x"}})).unwrap_err().kind;
+        assert_eq!([ours("signedOut"), ours("limit"), ours("network")], [ProblemKind::NotSignedIn, ProblemKind::LimitReached, ProblemKind::NotReachable]);
         assert_eq!(of(-32603, "You reached your usage limit.").kind, ProblemKind::LimitReached);
         assert_eq!(of(-32603, "Broken").text, "Broken");
         assert_eq!(answer(AiKind::Muse, &json!({"id": 1, "result": 3})), Ok(json!(3)));

@@ -41,7 +41,7 @@ extension AppTests {
 
         @Test func `a chat that needs OpenCode offers it with its size, and nothing is fetched by itself`() async throws {
             #expect(shell.title(of: .getOpenCode) == "Get OpenCode (114 MB)")
-            let helper = center.shared.openCode!
+            let helper = center.shared.openCode
             #expect(helper.progress == nil && !helper.isHere && helper.state?.isComing == false)
         }
 
@@ -66,7 +66,7 @@ extension AppTests {
         @Test func `the three newer apps say what they need and where it is`() {
             for provider in [AIProvider.grokBuild, .antigravity, .muse] {
                 #expect(AIModels.provider(of: AIModels.kind(of: provider)) == provider)
-                #expect(provider.installPage?.scheme == "https")
+                #expect(provider.installPage?.scheme == "https" || center.shared.programs[provider] != nil)
             }
             #expect(
                 AIProvider.antigravity.planNote?.contains("Google") == true && AIProvider.muse.planNote?.contains("Meta") == true)

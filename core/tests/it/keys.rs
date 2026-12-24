@@ -4,13 +4,23 @@ use crate::apps::{proven, script};
 use crate::world::World;
 use selancar_ai::apps::probe;
 use selancar_ai::chat::*;
-use selancar_ai::engine::{EngineError, sign_in_command, starts_sign_in, takes_key};
+use selancar_ai::engine::{EngineError, SignInPage, sign_in_command, starts_sign_in, takes_key};
 use selancar_ai::httpd::{self, Outgoing, Received, Server};
 use selancar_ai::store::{ApiStyle, AppWay};
 use serde_json::json;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 pub const KEY: &str = "pretend-key-of-nobody-4711";
+
+/// Codex opens the browser itself.
+struct NoPage;
+
+impl SignInPage for NoPage {
+    fn show(&self, _: String) {
+        panic!("no page is ours to open");
+    }
+}
 
 /// Knows one key and says which models it may use.
 pub async fn service(models: &'static [&'static str]) -> Server {
@@ -220,22 +230,22 @@ async fn a_sign_in_runs_in_the_app_itself_and_can_be_stopped() {
     let folder = world.folder.path().to_owned();
     let run = |text: &str| core.use_program(AiKind::Codex, script(&folder, text));
     run(&format!("echo \"$@\" > '{}/asked'; echo Opening the browser", folder.display()));
-    core.sign_in(AiKind::Codex).await.unwrap();
+    core.sign_in(AiKind::Codex, Arc::new(NoPage)).await.unwrap();
     assert_eq!(std::fs::read_to_string(folder.join("asked")).unwrap().trim(), "login");
 
     run("exit 1");
-    assert!(core.sign_in(AiKind::Codex).await.is_err(), "it was refused");
+    assert!(core.sign_in(AiKind::Codex, Arc::new(NoPage)).await.is_err(), "it was refused");
 
     run(&format!("touch '{}/waits'; sleep 300", folder.display()));
     let waiting = {
         let core = core.clone();
-        tokio::spawn(async move { core.sign_in(AiKind::Codex).await })
+        tokio::spawn(async move { core.sign_in(AiKind::Codex, Arc::new(NoPage)).await })
     };
     while !folder.join("waits").exists() {
         tokio::time::sleep(std::time::Duration::from_millis(10)).await;
     }
-    assert!(core.sign_in(AiKind::Codex).await.is_err(), "one at a time");
+    assert!(core.sign_in(AiKind::Codex, Arc::new(NoPage)).await.is_err(), "one at a time");
     core.stop_signing_in(AiKind::Codex);
     assert!(waiting.await.unwrap().is_err());
-    assert!(core.sign_in(AiKind::ClaudeCode).await.is_err(), "its maker does not allow that");
+    assert!(core.sign_in(AiKind::ClaudeCode, Arc::new(NoPage)).await.is_err(), "its maker does not allow that");
 }
