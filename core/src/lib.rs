@@ -18,6 +18,7 @@ pub mod gate;
 pub mod httpd;
 pub mod notebook;
 pub mod notes;
+pub mod offers;
 pub mod pictures;
 pub mod routines;
 mod say;

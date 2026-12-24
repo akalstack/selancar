@@ -841,6 +841,19 @@ pub fn important_tool(name: &str, title: &str, says_reading: bool) -> Option<Imp
     Some(kind_in(&both).unwrap_or(Important::Unsure))
 }
 
+/// What a longer description says that something does. Nil when it only looks things up.
+pub fn important_words(text: &str) -> Option<Important> {
+    // "Places the order" and "place order" are the same. "Books" are mostly things to read.
+    let root = |w: &str| w.strip_suffix('s').filter(|r| r.len() > 2 && !r.ends_with('s') && *r != "book").unwrap_or(w).to_owned();
+    let plain = normalize(text);
+    let short =
+        plain.split(' ').filter(|w| !matches!(*w, "the" | "a" | "an" | "your" | "this" | "that" | "their" | "my")).map(root).collect::<Vec<_>>().join(" ");
+    if ends_account(&plain) || ends_account(&short) {
+        return Some(Important::DeleteAccount);
+    }
+    kind_in(&plain).or_else(|| kind_in(&short)).or_else(|| (!is_understood(text)).then_some(Important::Unsure))
+}
+
 fn is_web(href: &str) -> bool {
     href.starts_with("http://") || href.starts_with("https://")
 }

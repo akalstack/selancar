@@ -8,6 +8,7 @@ use crate::actions::*;
 use crate::connectors::ConnectorTool;
 use crate::say::say;
 use crate::site::{self, Place};
+use crate::tools;
 use crate::words;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -77,6 +78,12 @@ pub enum Need {
     Review,
     /// Remove or install.
     Remove,
+    /// Use an action that the page offers. The question counts for this one as it is now, by its id.
+    Offer {
+        site: String,
+        id: String,
+        kind: Important,
+    },
     /// Read with a connector.
     Connector(String),
     /// Let a connector do something. Never covered by a mode or by Full access.
@@ -150,6 +157,7 @@ pub struct Grants {
     tools: BTreeSet<(String, String)>,
     files: BTreeSet<String>,
     notes: BTreeSet<String>,
+    offers: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -340,7 +348,8 @@ impl Gate {
 
     /// Remembers what an action that worked let the AI see.
     pub fn learned(&mut self, action: &BrowserAction, outcome: &Outcome) {
-        let shows_page = !outcome.page.is_empty() || outcome.picture.is_some() || matches!(action, BrowserAction::FindInPage { .. });
+        let shows_page =
+            !outcome.page.is_empty() || !outcome.offers.is_empty() || outcome.picture.is_some() || matches!(action, BrowserAction::FindInPage { .. });
         if shows_page {
             self.memory.read_a_page = true;
             if let Some(tab) = outcome.tab.as_ref().filter(|t| t.signed_in || t.private) {
@@ -411,8 +420,9 @@ impl Gate {
                 }
             }
             Need::OwnNetwork(s) => self.memory.person_sites.contains(s) || self.grants.network.contains(s),
-            Need::Important(..) | Need::Tool(_) if self.is_routine() => false,
+            Need::Important(..) | Need::Tool(_) | Need::Offer { .. } if self.is_routine() => false,
             Need::Important(kind, s) => self.grants.steps.contains(&(*kind, s.clone())) || full(s) && !kind.always_asks() && *kind != Important::Unsure,
+            Need::Offer { site, id, kind } => !kind.always_asks() && (self.grants.offers.contains(id) || full(site) && *kind != Important::Unsure),
             Need::AfterPage => !self.memory.read_a_page,
             Need::History => rules.history_allowed,
             Need::Save => auto,
@@ -442,6 +452,7 @@ impl Gate {
                 (Need::Leave(s), Choice::AllowForThisTask) => drop(self.grants.leave.insert(s.clone())),
                 (Need::OwnNetwork(s), Choice::AllowForThisTask) => drop(self.grants.network.insert(s.clone())),
                 (Need::Important(kind, s), Choice::AllowForThisTask) => drop(self.grants.steps.insert((*kind, s.clone()))),
+                (Need::Offer { id, .. }, Choice::AllowForThisTask) => drop(self.grants.offers.insert(id.clone())),
                 (Need::Connector(c), _) => drop(self.grants.connectors.insert(c.clone())),
                 (Need::Tool(t), Choice::AllowForThisTask) => drop(self.grants.tools.insert((t.connector.clone(), t.tool.clone()))),
                 (Need::File(name), _) => drop(self.grants.files.insert(name.clone())),
@@ -458,8 +469,8 @@ fn options(needs: &[Need], is_routine: bool) -> Vec<Choice> {
     let mut choices = vec![Choice::AllowOnce];
     let only_everyday = needs.iter().all(|n| matches!(n, Need::Act(_) | Need::SignedIn(_)));
     let for_task = needs.iter().all(|n| match n {
-        Need::Important(..) | Need::Tool(_) if is_routine => false,
-        Need::Important(kind, _) => !kind.always_asks(),
+        Need::Important(..) | Need::Tool(_) | Need::Offer { .. } if is_routine => false,
+        Need::Important(kind, _) | Need::Offer { kind, .. } => !kind.always_asks(),
         Need::Tool(tool) => !tool.always_asks(),
         Need::Act(_) | Need::SignedIn(_) | Need::Leave(_) | Need::OwnNetwork(_) | Need::Connector(_) | Need::Notes(_) => true,
         _ => false,
@@ -506,7 +517,7 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
     use BrowserAction as A;
     let mut needs = Vec::new();
     let level = match action {
-        A::ReadPage { .. } | A::TakePicture { .. } | A::FindInPage { .. } | A::Scroll { .. } | A::PageProblems { .. } => Level::Read,
+        A::ReadPage { .. } | A::TakePicture { .. } | A::FindInPage { .. } | A::Scroll { .. } | A::PageProblems { .. } | A::FindOffers { .. } => Level::Read,
         A::HandOver { .. } | A::TakeBack { .. } => Level::Read,
         A::FindTabs { .. }
         | A::FindHistory { .. }
@@ -516,7 +527,7 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
         | A::FindQuickLinks { .. }
         | A::ReadDownload { .. } => Level::Find,
         A::OpenAddress { .. } | A::Search { .. } | A::GoBack { .. } => Level::Navigate,
-        A::Click { .. } | A::TypeText { .. } | A::Choose { .. } | A::FillIn { .. } | A::Upload { .. } => Level::Act,
+        A::Click { .. } | A::TypeText { .. } | A::Choose { .. } | A::FillIn { .. } | A::Upload { .. } | A::UseOffer { .. } => Level::Act,
         _ => Level::Selancar,
     };
 
@@ -543,7 +554,7 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
     };
 
     match action {
-        A::ReadPage { .. } | A::TakePicture { .. } | A::FindInPage { .. } | A::Scroll { .. } | A::PageProblems { .. } => {}
+        A::ReadPage { .. } | A::TakePicture { .. } | A::FindInPage { .. } | A::Scroll { .. } | A::PageProblems { .. } | A::FindOffers { .. } => {}
         // The person works in the page then, and no AI.
         A::HandOver { .. } | A::TakeBack { .. } | A::TellWhenDone => {}
 
@@ -610,6 +621,11 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
             needs.push(Need::Important(Important::Upload, place));
         }),
 
+        A::UseOffer { input, .. } => match &facts.offer {
+            Some(offer) => use_offer(offer, input, &page_site, &mut needs),
+            None => needs.push(Need::Never("The page no longer offers this. List its actions again.".into())),
+        },
+
         A::FindHistory { .. } => needs.push(Need::History),
         A::FindTabs { .. } | A::FindBookmarks { .. } | A::FindDownloads { .. } | A::FindSettings { .. } | A::FindQuickLinks { .. } => {}
 
@@ -673,7 +689,7 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
                 && !(matches!(action, A::ShowTab { .. }) || matches!(action, A::SaveFile { .. }) && !fence.only_looks)
         {
             needs.push(Need::Never(fence.words()));
-        } else if fence.only_looks && needs.iter().any(|n| matches!(n, Need::Act(_) | Need::Important(..))) {
+        } else if fence.only_looks && needs.iter().any(|n| matches!(n, Need::Act(_) | Need::Important(..) | Need::Offer { .. })) {
             needs.push(Need::Never("This routine only opens and reads pages. The person can let it do more on the Routines page.".into()));
         }
     }
@@ -691,7 +707,7 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
 fn after_notes(action: &BrowserAction, gate: &Gate, needs: &mut Vec<Need>) {
     use BrowserAction as A;
     let carries_text = match action {
-        A::TypeText { .. } | A::FillIn { .. } | A::Search { .. } | A::Upload { .. } => true,
+        A::TypeText { .. } | A::FillIn { .. } | A::Search { .. } | A::Upload { .. } | A::UseOffer { .. } => true,
         A::OpenAddress { url, .. } => site::web_address(url).is_ok_and(|u| u.path().len() > 1 || u.query().is_some() || u.fragment().is_some()),
         _ => false,
     };
@@ -716,6 +732,24 @@ fn with_element(facts: &Facts, needs: &mut Vec<Need>, then: impl FnOnce(&Element
     match facts.elements.first() {
         Some(element) => then(element, needs),
         None => needs.push(Need::Never("That element is gone. Read the page again.".into())),
+    }
+}
+
+/// An action runs code of the page. The page could run it at any time, but here an AI gives it words and a reason.
+fn use_offer(offer: &Offer, input: &str, site: &str, needs: &mut Vec<Need>) {
+    if offer.secret_field(input).is_some() {
+        needs.push(Need::Never("Passwords, card numbers and codes are only filled in by the person.".into()));
+    }
+    needs.push(Need::Act(site.to_owned()));
+    needs.push(Need::Leave(site.to_owned()));
+    let of_form = offer.is_form && !offer.sends;
+    let personal = (!of_form && offer.has_personal_field(input)).then_some(Important::SubmitPersonalData);
+    let kind = match offer.kind() {
+        None | Some(Important::Unsure) => personal.or(offer.kind()),
+        kind => kind,
+    };
+    if let Some(kind) = kind {
+        needs.push(Need::Offer { site: site.to_owned(), id: offer.id.clone(), kind });
     }
 }
 
@@ -888,7 +922,7 @@ pub fn question(action: Option<&BrowserAction>, facts: &Facts, needs: &[Need]) -
     let main = main_need(needs);
     let title = main
         .map(|need| match need {
-            Need::Important(kind, s) => match kind {
+            Need::Important(kind, s) | Need::Offer { site: s, kind, .. } => match kind {
                 Important::Buy => say!("Buy or pay on {site}?", site = s),
                 Important::Send => say!("Send something on {site}?", site = s),
                 Important::Post => say!("Post something on {site}?", site = s),
@@ -956,6 +990,12 @@ pub fn question(action: Option<&BrowserAction>, facts: &Facts, needs: &[Need]) -
         }
         Some(BrowserAction::ReadDownload { .. }) => details.push(say!("From your Downloads. Its words go to the AI of this chat.")),
         Some(BrowserAction::Search { query, .. } | BrowserAction::FindHistory { query }) => details.push(say!("Search for {query}", query = quote(query))),
+        Some(BrowserAction::UseOffer { input, .. }) => {
+            if let Some(offer) = &facts.offer {
+                details.push(say!("The page offers the action {name}: {about}", name = quote(&offer.name), about = quote(&offer.description)));
+            }
+            details.extend(tools::shown_arguments(&serde_json::from_str(input).unwrap_or_default()));
+        }
         _ => {}
     }
     if let Some(form) = facts.elements.first().and_then(|e| e.form.as_ref()).filter(|_| needs.iter().any(|n| matches!(n, Need::Important(..)))) {
@@ -987,6 +1027,9 @@ fn weight(need: &Need) -> u8 {
         Need::Important(Important::DeleteAccount, _) => 90,
         Need::Important(Important::Buy, _) => 89,
         Need::Important(Important::SignIn, _) => 88,
+        Need::Offer { kind, .. } if kind.always_asks() => 86,
+        Need::Offer { kind: Important::Unsure, .. } => 60,
+        Need::Offer { .. } => 70,
         Need::Tool(t) => match t.kind {
             Some(kind) if kind.always_asks() => 87,
             _ => 65,
@@ -1005,7 +1048,7 @@ fn weight(need: &Need) -> u8 {
 
 /// The most serious kind among the needs, for marking a step as important.
 pub fn is_important(needs: &[Need]) -> bool {
-    needs.iter().any(|n| matches!(n, Need::Important(..) | Need::Remove | Need::Tool(_)))
+    needs.iter().any(|n| matches!(n, Need::Important(..) | Need::Remove | Need::Tool(_) | Need::Offer { .. }))
 }
 
 #[cfg(test)]

@@ -51,7 +51,7 @@ final class BrowserHands {
     private unowned let center: AICenter
     private weak var openHost: ProfileAI?
     private weak var openCenter: AICenter?
-    private var chats: ChatController? { host.chats }
+    var chats: ChatController? { host.chats }
     let signIns = SignIns()
     /// Tabs the person works in while AI waits, and what they typed there. It is only in memory, and only to hide it.
     var turns: [TabID: PersonsTurn] = [:]
@@ -428,7 +428,12 @@ final class BrowserHands {
                 key: item.key, title: item.title, value: item.get(), newValue: new, protected: item.isProtected)
             return facts
         case .handOver(let tab), .takeBack(let tab): return Facts(tab: try await tabFacts(id(tab)), targetSignedIn: false)
-        case .pageProblems(let tab): return try await self.facts(tab)
+        case .pageProblems(let tab), .findOffers(let tab): return try await self.facts(tab)
+        case .useOffer(let tab, let offer, _, _):
+            facts = try await self.facts(tab)
+            facts.offer = try await self.offer(offer, in: id(tab))
+            facts.targetSignedIn = facts.tab?.signedIn ?? true
+            return facts
         case .readDownload(let name):
             guard let file = download(named: name) else { throw BrowserError.NotFound(what: "that file in the downloads") }
             return Facts(tab: nil, targetSignedIn: false, ownFile: isOwn(file, of: chat))
@@ -485,7 +490,8 @@ final class BrowserHands {
         defer { chats?.showPlace(of: chat) }
         switch action {
         case .scroll(let tab, _), .goBack(let tab), .click(let tab, _), .typeText(let tab, _, _, _), .fillIn(let tab, _),
-            .choose(let tab, _, _), .upload(let tab, _, _, _), .openAddress(.some(let tab), _), .search(.some(let tab), _):
+            .choose(let tab, _, _), .upload(let tab, _, _, _), .openAddress(.some(let tab), _), .search(.some(let tab), _),
+            .useOffer(let tab, _, _, _):
             if let tab = TabID(text: tab) { change(chat) { $0.touched.insert(tab) } }
         default: break
         }
@@ -500,6 +506,8 @@ final class BrowserHands {
             Task { await News.ask() }
             return Outcome()
         case .readPage(let tab): return try await read(id(tab), expected, chat)
+        case .findOffers(let tab): return try await findOffers(id(tab), expected, chat)
+        case .useOffer(let tab, let offer, _, let input): return try await use(offer, input, in: id(tab), expected, chat)
         case .takePicture(let tab): return try await takePicture(id(tab), expected, chat)
         case .findInPage(let tab, let text): return try await find(text, id(tab), expected, chat)
         case .scroll(let tab, let to): return try await scroll(id(tab), to, expected, chat)
@@ -548,7 +556,7 @@ final class BrowserHands {
     }
 
     /// The person can stop or take over at any moment, also between two halves of a step.
-    private func check(_ chat: String) throws {
+    func check(_ chat: String) throws {
         try Task.checkCancellation()
         guard let chats, chats.isWorking(chat), host.ai.isOn(.browsing) else { throw CancellationError() }
         if chats.isPaused(chat) { throw BrowserError.PageChanged }
@@ -603,7 +611,7 @@ final class BrowserHands {
     }
 
     /// AI may read in the reader view. What it does, it does on the page itself.
-    private func leaveReader(_ tab: TabID) { host.shell(of: tab)?.store.closeReader(tab) }
+    func leaveReader(_ tab: TabID) { host.shell(of: tab)?.store.closeReader(tab) }
 
     /// The site the person allowed is not the one that is there now.
     func compare(_ expected: Facts, _ url: String) throws {
@@ -632,7 +640,7 @@ final class BrowserHands {
             for address in said.otherSites where !facts.signedIn {
                 facts.signedIn = await isSignedIn(URL(string: address), near: tab.text)
             }
-            return Outcome(tab: facts, page: said.parts, note: watch.takeMessages())
+            return Outcome(tab: facts, page: said.parts, offers: await offers(of: page), note: watch.takeMessages())
         }
         let parts = await PaperReader.parts(paper)
         return Outcome(tab: try await tabFacts(tab, said), page: parts, note: PaperReader.note(paper))
@@ -744,7 +752,7 @@ final class BrowserHands {
     }
 
     /// What came of a step: a test whether a person is there, or a server that does not want this visit.
-    private func lookAround(_ page: any PageActions & PageEngine, _ outcome: Outcome, isNew: Bool) async -> Outcome {
+    func lookAround(_ page: any PageActions & PageEngine, _ outcome: Outcome, isNew: Bool) async -> Outcome {
         var outcome = outcome
         outcome.personCheck = await openCheck(page)?.maker
         if outcome.personCheck == nil, let word = hear(page, isNew: isNew) {

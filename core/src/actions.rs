@@ -172,6 +172,17 @@ pub enum BrowserAction {
     PageProblems {
         tab: String,
     },
+    /// The actions that a page itself offers to AI.
+    FindOffers {
+        tab: String,
+    },
+    /// Uses one of them. `offer` is the id it had when it was listed, `input` is JSON.
+    UseOffer {
+        tab: String,
+        offer: String,
+        name: String,
+        input: String,
+    },
     /// Until `TakeBack`, the person works in this tab. Nothing may read it or take a picture of it.
     HandOver {
         tab: String,
@@ -338,6 +349,9 @@ pub struct Facts {
     /// For a download: this chat made it, or the person chose it for this chat.
     #[uniffi(default)]
     pub own_file: bool,
+    /// The action of the page, as it is offered now.
+    #[uniffi(default)]
+    pub offer: Option<Offer>,
 }
 
 /// One piece of a page, in reading order.
@@ -356,6 +370,27 @@ pub enum PagePart {
         facts: ElementFacts,
         value: String,
     },
+}
+
+/// An action of a page (WebMCP). The words are the page's own, the rest is what the browser knows.
+#[derive(Debug, Clone, PartialEq, Default, uniffi::Record)]
+pub struct Offer {
+    /// The browser's own. Another one after every change, and after the page was loaded again.
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    /// The JSON schema of what it takes. Empty when it takes nothing.
+    pub schema: String,
+    /// The page says that it changes nothing.
+    pub says_reading: bool,
+    /// The page says that it does something that counts.
+    pub is_consequential: bool,
+    /// Only meant for the people who build the page.
+    pub is_debugging: bool,
+    /// Fills in a form of the page.
+    pub is_form: bool,
+    /// Sends that form as well.
+    pub sends: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -380,6 +415,9 @@ pub struct Outcome {
     pub opened: Option<TabFacts>,
     #[uniffi(default)]
     pub found: Vec<Found>,
+    /// After reading a page as well, so that an AI hears that there are some.
+    #[uniffi(default)]
+    pub offers: Vec<Offer>,
     /// PNG or JPEG. The app covers password and card fields before taking it.
     #[uniffi(default)]
     pub picture: Option<Vec<u8>>,

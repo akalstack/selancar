@@ -8,6 +8,7 @@ use crate::chat::*;
 use crate::common::Common;
 use crate::connectors::Hub;
 use crate::gate::{self, Check, Choice, Gate, Level, Mode, Need, PageEvent, Rules, Verdict};
+use crate::offers;
 use crate::routines::{RoutineNews, Routines};
 use crate::say::{count, say, step};
 use crate::store::{Record, Settings, Store};
@@ -146,6 +147,8 @@ pub struct ChatState {
     pub no_pictures: AtomicBool,
     /// How often each site tested in this chat whether a person is there.
     person_checks: Mutex<HashMap<String, u32>>,
+    /// What each tab offered when the AI last looked.
+    offers: Mutex<HashMap<String, Vec<Offer>>>,
     /// How often each step gave the same result in this answer.
     same: Mutex<HashMap<String, u32>>,
 }
@@ -230,6 +233,7 @@ impl ChatState {
             calls: AtomicU64::new(0),
             no_pictures: AtomicBool::new(false),
             person_checks: Mutex::default(),
+            offers: Mutex::default(),
             same: Mutex::default(),
         })
     }
@@ -477,6 +481,13 @@ impl ChatState {
                 Err(why) => return Reply::mistake(why),
             },
             Ok(Request::Do { action, part }) => (action, part),
+            Ok(Request::UsePageAction { tab, name, input }) => {
+                let known = lock(&self.offers).get(&tab).and_then(|all| all.iter().find(|o| o.name == name)).map(|o| o.id.clone());
+                match known {
+                    Some(offer) => (BrowserAction::UseOffer { tab, offer, name, input }, 1),
+                    None => return Reply::mistake("The page has no action with that name. List its actions with page_actions first."),
+                }
+            }
             Ok(Request::Upload { tab, element, attachment }) => match self.attachment(&attachment) {
                 Some((path, name)) => (BrowserAction::Upload { tab, element, path, name }, 1),
                 None => return Reply::mistake("The person attached no file with that name to this chat."),
@@ -741,6 +752,26 @@ impl ChatState {
             }
             _ => {}
         }
+        if let BrowserAction::FindOffers { tab } = action {
+            let offers = offers::usable(outcome.offers.clone());
+            let list = offers::list(&offers);
+            lock(&self.offers).insert(tab.clone(), offers);
+            let text = if list.is_empty() { "This page offers no actions.".into() } else { tools::untrusted("the page", &list) };
+            return Reply { text, ..Default::default() };
+        }
+        if let (BrowserAction::UseOffer { name, .. }, Some(tab)) = (action, &outcome.tab) {
+            let said: Vec<&str> = outcome.page.iter().filter_map(|p| if let PagePart::Text { text } = p { Some(text.as_str()) } else { None }).collect();
+            let room = (self.part_chars.load(Ordering::Relaxed) as usize).clamp(500, 8_000);
+            let said = tools::clip(&tools::visible_lines(&said.join("\n")), room);
+            let mut text = format!("The page ran {name}. The tab shows {}. Read it to see what changed.", tools::clip(&tab.url, 300));
+            if let Some(note) = &outcome.note {
+                text.push_str(&format!(" {note}"));
+            }
+            if !said.is_empty() {
+                text.push_str(&format!("\n{}", tools::untrusted("the page", &said)));
+            }
+            return Reply { text, ..Default::default() };
+        }
         let mut text = Vec::new();
         if let Some(note) = &outcome.note {
             text.push(tools::untrusted("the browser", &tools::clip(&tools::visible(note), 400)));
@@ -751,6 +782,10 @@ impl ChatState {
                 let size = self.part_chars.load(Ordering::Relaxed) as usize;
                 text.push(tools::render_page(tab, &outcome.page, part, size, &mut lock(&self.numbers)));
                 text.extend(self.skills_for(&tab.url));
+                let offers = offers::usable(outcome.offers.clone()).len();
+                if offers > 0 && self.tool_set().browsing && lock(&self.gate).mode_now() != Mode::ReadOnly {
+                    text.push(format!("This page offers {offers} actions of its own to AI. The tool page_actions of the group page lists them."));
+                }
             }
             Some(tab) => {
                 let mut numbers = lock(&self.numbers);
@@ -843,7 +878,7 @@ impl ChatState {
 /// Whether two looks at a page show the same target. Its scroll position or title may differ.
 fn same_thing(a: &Facts, b: &Facts) -> bool {
     let tab = |f: &Facts| f.tab.as_ref().map(|t| (t.id.clone(), t.url.clone()));
-    tab(a) == tab(b) && a.elements == b.elements && a.target_url == b.target_url && a.changes == b.changes && a.setting == b.setting
+    tab(a) == tab(b) && a.elements == b.elements && a.target_url == b.target_url && a.changes == b.changes && a.setting == b.setting && a.offer == b.offer
 }
 
 fn new_step(action: &BrowserAction, facts: &Facts) -> Step {
@@ -898,6 +933,15 @@ fn new_step(action: &BrowserAction, facts: &Facts) -> Step {
             let with =
                 |site: &str| step!("Typing into {field} on {site}", "Typed into {field} on {site}", "Could not type into {field} on {site}", field, site);
             (StepKind::Type, on_site(&with, without))
+        }
+        A::FindOffers { .. } => {
+            let page = page();
+            (StepKind::Read, step!("Looking at what {page} offers", "Looked at what {page} offers", "Could not look at what {page} offers", page))
+        }
+        A::UseOffer { name: offer, .. } => {
+            let offer = name(offer, 60);
+            let with = |site: &str| step!("Using “{offer}” of {site}", "Used “{offer}” of {site}", "Could not use “{offer}” of {site}", offer, site);
+            (StepKind::Click, on_site(&with, step!("Using “{offer}”", "Used “{offer}”", "Could not use “{offer}”", offer)))
         }
         A::FillIn { fields, .. } => {
             let n = fields.len();

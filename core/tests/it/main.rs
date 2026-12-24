@@ -9,6 +9,7 @@ mod installed;
 mod keys;
 mod more_apps;
 mod open_code;
+mod page_offers;
 mod people;
 mod person_checks;
 mod profiles;

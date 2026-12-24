@@ -18,6 +18,8 @@ pub struct Page {
     pub moved_to: Option<String>,
     /// The page tests whether a person is there, until somebody had it in their hands.
     pub person_check: Option<String>,
+    /// Actions that it offers to AI.
+    pub offers: Vec<Offer>,
 }
 
 pub fn page(title: &str, parts: Vec<PagePart>) -> Page {
@@ -130,9 +132,14 @@ impl Browser for Pretend {
         let state = self.state();
         let mut facts = Facts::default();
         let (tab, elements) = match &action {
-            A::ReadPage { tab } | A::TakePicture { tab } | A::FindInPage { tab, .. } | A::Scroll { tab, .. } | A::GoBack { tab } | A::PageProblems { tab } => {
-                (Some(tab), vec![])
-            }
+            A::ReadPage { tab }
+            | A::TakePicture { tab }
+            | A::FindInPage { tab, .. }
+            | A::Scroll { tab, .. }
+            | A::GoBack { tab }
+            | A::PageProblems { tab }
+            | A::FindOffers { tab }
+            | A::UseOffer { tab, .. } => (Some(tab), vec![]),
             A::OpenAddress { tab, .. } | A::Search { tab, .. } => (tab.as_ref(), vec![]),
             A::Click { tab, element } | A::TypeText { tab, element, .. } | A::Choose { tab, element, .. } | A::Upload { tab, element, .. } => {
                 (Some(tab), vec![*element])
@@ -142,6 +149,10 @@ impl Browser for Pretend {
         };
         if let Some(tab) = tab {
             let tab = state.find(tab)?;
+            if let A::UseOffer { offer, .. } = &action {
+                let found = state.page(&tab.url).offers.into_iter().find(|o| o.id == *offer);
+                facts.offer = Some(found.ok_or(BrowserError::NotFound { what: "this action".into() })?);
+            }
             facts.elements = elements.into_iter().map(|e| state.element(&tab, e)).collect::<Result<_, _>>()?;
             facts.tab = Some(tab);
         }
@@ -177,7 +188,7 @@ impl Browser for Pretend {
         }
         if let Some(tab) = &expected.tab {
             let now = self.facts(chat.clone(), action.clone()).await?;
-            if now.tab.map(|t| t.url).as_ref() != Some(&tab.url) || now.elements != expected.elements {
+            if now.tab.map(|t| t.url).as_ref() != Some(&tab.url) || now.elements != expected.elements || now.offer != expected.offer {
                 return Err(BrowserError::PageChanged);
             }
         }
@@ -189,7 +200,18 @@ impl Browser for Pretend {
             A::ReadPage { tab } => {
                 let tab = state.find(&tab)?;
                 (out.page, out.person_check) = (state.page(&tab.url).parts, state.page(&tab.url).person_check);
+                out.offers = state.page(&tab.url).offers;
                 out.tab = Some(tab);
+            }
+            A::FindOffers { tab } => {
+                let tab = state.find(&tab)?;
+                out.offers = state.page(&tab.url).offers;
+                out.tab = Some(tab);
+            }
+            A::UseOffer { tab, name, input, .. } => {
+                state.log.push(format!("use {name} {input} on {site}"));
+                out.page = vec![text("The page says: done")];
+                out.tab = Some(state.find(&tab)?);
             }
             A::OpenAddress { tab, url } => out = state.go(tab, &url),
             A::Search { tab, query } => out = state.go(tab, &format!("{SEARCH}?q={query}")),

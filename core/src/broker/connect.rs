@@ -4,7 +4,7 @@
 use super::*;
 use crate::connectors::{self, Connector, ConnectorTool};
 use crate::gate::ToolNeed;
-use crate::say::{count, say};
+use crate::say::say;
 
 impl ChatState {
     /// The connectors the person chose for this chat, as they are now. While a skill of the person runs, only its own.
@@ -121,7 +121,7 @@ impl ChatState {
                 if !is_known {
                     details.push(say!("You have not seen this tool like this before."));
                 }
-                details.extend(show(&arguments));
+                details.extend(tools::shown_arguments(&arguments));
                 if needs.iter().any(|n| matches!(n, Need::Leave(_))) && !matches!(gate::main_need(&needs), Some(Need::Leave(_))) {
                     // The person sees both ends, such as from a chat into a ticket.
                     let from = lock(&self.gate).private_places(&place).join(", ");
@@ -172,26 +172,6 @@ impl ChatState {
 /// Keeps the lines, and takes out what a person could not see.
 fn readable(text: &str) -> String {
     text.lines().map(|l| if l.starts_with(' ') { format!(" {}", tools::visible(l)) } else { tools::visible(l) }).collect::<Vec<_>>().join("\n")
-}
-
-/// What would be sent, for the card. Anything left out is said.
-fn show(arguments: &Value) -> Vec<String> {
-    const MOST: usize = 12;
-    let Some(object) = arguments.as_object() else { return vec![] };
-    let mut lines: Vec<String> = object
-        .iter()
-        .take(MOST)
-        .map(|(name, value)| {
-            let text = tools::visible(&value.as_str().map(str::to_owned).unwrap_or_else(|| value.to_string()));
-            let size = text.chars().count();
-            let (name, text) = (tools::clip(&tools::visible(name), 40), tools::clip(&text, 400));
-            if size > 400 { say!("{name}: “{text}” ({size} letters in all)", name, text, size) } else { say!("{name}: “{text}”", name, text) }
-        })
-        .collect();
-    if object.len() > MOST {
-        lines.push(count!(object.len() - MOST, "And 1 more thing", "And {n} more things"));
-    }
-    lines
 }
 
 fn connector_step(connector: &Connector, tool: &ConnectorTool) -> Step {

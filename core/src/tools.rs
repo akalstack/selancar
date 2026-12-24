@@ -4,6 +4,7 @@ use crate::actions::*;
 use crate::broker::{Remind, SkillChange};
 use crate::routines::RoutinePlan;
 use crate::routines::time::When;
+use crate::say::{count, say};
 use crate::skills::SkillText;
 use crate::words;
 use serde_json::{Value, json};
@@ -50,7 +51,7 @@ pub const GROUPS: [(&str, &str); 5] = [
     ("make", "reminders, routines, skills, set up a connector"),
     ("results", "tables with sources, save a file, read a download, tell the person when it is done"),
     ("memory", "remember things about the person, past chats, the person's notes"),
-    ("page", "a field that only the person fills in, such as a password, and what is wrong with a page"),
+    ("page", "actions that a page itself offers, a field that only the person fills in, such as a password, and what is wrong with a page"),
 ];
 
 fn group_of(tool: &str) -> Option<&'static str> {
@@ -59,7 +60,7 @@ fn group_of(tool: &str) -> Option<&'static str> {
         "make_routine" | "remind" | "save_skill" | "change_skill" | "set_up_connector" => "make",
         "collect" | "save_result" | "read_download" | "tell_when_done" => "results",
         "remember" | "find_chats" | "find_notes" | "read_note" | "save_note" => "memory",
-        "private_entry" | "page_problems" => "page",
+        "private_entry" | "page_problems" | "page_actions" | "use_page_action" => "page",
         _ => return None,
     })
 }
@@ -389,6 +390,21 @@ fn all_tools(set: ToolSet) -> Vec<Tool> {
             object(json!({"note": text("Its path, such as Trips/Rome.md."), "text": text("All of the note as it should be.")}), &["note", "text"]),
         ),
         (
+            (true, true, false),
+            "page_actions",
+            "Lists the actions that a page itself offers, with what they take. They are quicker and surer than pressing buttons.",
+            object(json!({"tab": tab}), &[]),
+        ),
+        (
+            (true, true, false),
+            "use_page_action",
+            "Uses one of the actions that page_actions listed.",
+            object(
+                json!({"action": text("Its exact name."), "arguments": {"type": "object", "description": "What it takes.", "additionalProperties": true}, "tab": tab}),
+                &["action"],
+            ),
+        ),
+        (
             (false, true, false),
             "make_routine",
             "Suggests a task that runs again by itself. The person reads it first. Only when they ask for one.",
@@ -573,6 +589,12 @@ pub enum Request {
         note: String,
         text: String,
     },
+    /// The page's action still has to be looked up.
+    UsePageAction {
+        tab: String,
+        name: String,
+        input: String,
+    },
     /// The attachment still has to be looked up.
     Upload {
         tab: String,
@@ -705,6 +727,11 @@ pub fn parse(name: &str, args: &Value, numbers: &Numbers) -> Result<Request, Str
             BrowserAction::ReadDownload { name: string(args, "name")? }
         }
         "page_problems" => BrowserAction::PageProblems { tab: numbers.tab(args)? },
+        "page_actions" => BrowserAction::FindOffers { tab: numbers.tab(args)? },
+        "use_page_action" => {
+            let input = crate::offers::checked_input(&inner_arguments(args)?)?;
+            return Ok(Request::UsePageAction { tab: numbers.tab(args)?, name: string(args, "action")?, input });
+        }
         "tell_when_done" => return Ok(Request::TellWhenDone),
         "remind" => {
             let when = match (number(args, "minutes")?, optional("at")) {
@@ -884,6 +911,26 @@ pub fn visible(text: &str) -> String {
 /// The same, with its lines.
 pub fn visible_lines(text: &str) -> String {
     text.lines().map(visible).collect::<Vec<_>>().join("\n")
+}
+
+/// What would be sent, for the card. Anything left out is said.
+pub fn shown_arguments(arguments: &Value) -> Vec<String> {
+    const MOST: usize = 12;
+    let Some(object) = arguments.as_object() else { return vec![] };
+    let mut lines: Vec<String> = object
+        .iter()
+        .take(MOST)
+        .map(|(name, value)| {
+            let text = visible(&value.as_str().map(str::to_owned).unwrap_or_else(|| value.to_string()));
+            let size = text.chars().count();
+            let (name, text) = (clip(&visible(name), 40), clip(&text, 400));
+            if size > 400 { say!("{name}: “{text}” ({size} letters in all)", name, text, size) } else { say!("{name}: “{text}”", name, text) }
+        })
+        .collect();
+    if object.len() > MOST {
+        lines.push(count!(object.len() - MOST, "And 1 more thing", "And {n} more things"));
+    }
+    lines
 }
 
 /// One part of a long text, with a word about the others.

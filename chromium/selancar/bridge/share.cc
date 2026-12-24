@@ -61,10 +61,6 @@ uint64_t NextID() {
   return ++last;
 }
 
-DesktopMediaList::Type TypeOf(SelancarShareKind kind) {
-  return kind == SELANCAR_SHARE_SCREEN ? DesktopMediaList::Type::kScreen : DesktopMediaList::Type::kWindow;
-}
-
 // The windows, or the screens.
 class Sources : public DesktopMediaListObserver {
  public:
