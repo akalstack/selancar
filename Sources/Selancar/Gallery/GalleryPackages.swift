@@ -76,7 +76,7 @@ struct PackageIcon: View {
     let size: CGFloat
 
     var body: some View {
-        if package.isWork {
+        if package.isWork || package.source != nil {
             Sign(symbol).font(.system(size: size * 0.42, weight: .medium)).foregroundStyle(Theme.accent)
                 .frame(width: size, height: size).background(Rounded(size * 0.24).fill(Theme.accent.opacity(0.14)))
                 .accessibilityHidden(true)
@@ -115,6 +115,12 @@ struct PackageList: View {
             GallerySection(title: "For the apps you use") {
                 PackageTiles(shell: shell, model: model, packages: packages.filter { !$0.isWork }, columns: columns)
             }
+            let own = shell.space.packages.shelf.own
+            if !own.isEmpty {
+                GallerySection(title: "From elsewhere", note: "Nobody at Selancar has read these") {
+                    PackageTiles(shell: shell, model: model, packages: own, columns: columns)
+                }
+            }
         }
     }
 }
@@ -143,7 +149,21 @@ struct PackagePage: View {
                 title: "What you can do",
                 note: "Skills are only words that tell AI how to do something. AI asks you before it sends, changes or deletes."
             ) {
-                VStack(spacing: 0) { ForEach(shelf.items(package.skills)) { skill($0, state) } }.padding(4).card()
+                VStack(spacing: 0) { ForEach(skills) { skill($0, state) } }.padding(4).card()
+            }
+            let connectors = package.connectors.compactMap { shelf[.connector($0)] }
+            if !connectors.isEmpty {
+                GallerySection(title: "Connectors", note: "Each asks you to sign in when it needs that.") {
+                    VStack(spacing: 0) {
+                        ForEach(connectors) { entry in
+                            let words = entry.connector.flatMap { shell.center?.connectors.words(for: $0) }
+                            GalleryRow(
+                                shell: shell, model: model, entry: entry, line: words, place: "package " + entry.id, iconSize: 32
+                            ) { GalleryButton(shell: shell, model: model, entry: entry) }
+                        }
+                    }
+                    .padding(4).card()
+                }
             }
             if !package.services.isEmpty || !package.roles.isEmpty {
                 GallerySection(
@@ -178,6 +198,13 @@ struct PackagePage: View {
                 PackageIcon(package: package, size: 64)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(package.title).words(20, .semibold).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+                    if let source = package.source {
+                        HStack(spacing: 8) {
+                            NotReviewed()
+                            Text(package.maker.isEmpty ? "From \(source)" : "By \(package.maker), from \(source)").words(12)
+                                .foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.middle)
+                        }
+                    }
                     Text(package.line).words(13).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -231,8 +258,10 @@ struct PackagePage: View {
 
     // MARK: Trying it
 
+    private var skills: [GalleryEntry] { package.skills.compactMap { shelf[.item($0)] ?? shelf[.skill($0)] } }
+
     private var usable: [GalleryEntry] {
-        shelf.items(package.skills).filter { entry in entry.skill.map { !$0.offIn.contains(shell.profile.id) } == true }
+        skills.filter { entry in entry.skill.map { !$0.offIn.contains(shell.profile.id) } == true }
     }
 
     @ViewBuilder private var tries: some View {
@@ -273,7 +302,7 @@ struct PackagePage: View {
     }
 
     private func skill(_ entry: GalleryEntry, _ state: PackageShelf.State) -> some View {
-        let part = PackagePart.skill(entry.item?.id ?? "")
+        let part = PackagePart.skill(entry.item?.id ?? entry.skill?.id ?? "")
         return GalleryRow(shell: shell, model: model, entry: entry, place: "package " + entry.id, iconSize: 32) {
             if isNew(part, state) {
                 mark(part, entry.title, state)
@@ -388,7 +417,10 @@ private struct PackageTool<Mark: View>: View {
             role.title,
             selection: Binding(
                 get: { service?.id ?? (isNone ? "" : Self.open) },
-                set: { id in guard id != Self.open else { return }; shell.choose(id.isEmpty ? nil : shell.skills?.book[service: id], for: role.id, in: package) })
+                set: { id in
+                    guard id != Self.open else { return };
+                    shell.choose(id.isEmpty ? nil : shell.skills?.book[service: id], for: role.id, in: package)
+                })
         ) {
             ForEach(role.services.compactMap { shell.skills?.book[service: $0] }) { Text($0.name).tag($0.id) }
             Text("None").tag("")
@@ -428,5 +460,105 @@ private struct PackageTool<Mark: View>: View {
             let url = URL(string: about), url.scheme == "https"
         else { return nil }
         return url
+    }
+}
+
+/// Everything in a package from elsewhere, to be read before any of it is added.
+struct PackageReview: View {
+    let shell: ShellModel
+    let skills: Skills
+    let package: FoundPackage
+    let source: String
+    let close: () -> Void
+    /// Skills first, then connectors.
+    @State private var left: Set<Int> = []
+    @State private var open: Int?
+    @State private var isAdding = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(package.title).words(17, .semibold).foregroundStyle(Theme.ink).lineLimit(2)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
+                NotReviewed()
+            }
+            if !package.description.isEmpty {
+                Text(package.description).words(13).foregroundStyle(Theme.quiet).lineLimit(3)
+            }
+            Text(facts).words(12).foregroundStyle(Theme.quiet).textSelection(.enabled)
+            FadingScroll {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(package.skills.enumerated()), id: \.offset) { index, draft in skill(index, draft) }
+                    ForEach(Array(package.connectors.enumerated()), id: \.offset) { index, connector in
+                        tick(package.skills.count + index, connector.name, address(connector))
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(height: 300)
+            if !package.leftOut.isEmpty {
+                note("Left out: \(package.leftOut.joined(separator: ". "))")
+            }
+            ForEach(package.warnings, id: \.self) { note($0) }
+            SkillPowers()
+            HStack {
+                if let problem = skills.problem { Text(problem).words(12).foregroundStyle(Theme.warning) }
+                Spacer()
+                Button("Cancel", action: close).keyboardShortcut(.cancelAction)
+                Button("Add") {
+                    isAdding = true
+                    Task {
+                        if await shell.add(package, from: source, without: left) { close() }
+                        isAdding = false
+                    }
+                }
+                .buttonStyle(.main).keyboardShortcut(.defaultAction)
+                .disabled(isAdding || left.count == package.skills.count + package.connectors.count)
+            }
+        }
+    }
+
+    private var facts: String {
+        [
+            "From \(source)", package.maker.isEmpty ? "" : "It says it is by \(package.maker)",
+            package.license.isEmpty ? "" : "License \(package.license)",
+        ].filter { !$0.isEmpty }.joined(separator: ". ")
+    }
+
+    private func address(_ connector: NewConnector) -> String {
+        guard case .web(let address, _) = connector.place else { return "" }
+        return "Connector. What AI asks it goes to \(address)"
+    }
+
+    private func skill(_ index: Int, _ draft: SkillDraft) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                tick(index, draft.skill.title, draft.skill.description)
+                WordLink(title: open == index ? "Close" : "Read", label: "Read \(draft.skill.title)") {
+                    open = open == index ? nil : index
+                }
+            }
+            if open == index {
+                SkillCompare(old: nil, new: draft.skill.words, maxHeight: 220)
+                let out = draft.leftOut.isEmpty ? [] : ["Left out: \(draft.leftOut.joined(separator: ", "))"]
+                ForEach(draft.warnings + out, id: \.self) { note($0) }
+            }
+        }
+    }
+
+    private func tick(_ index: Int, _ title: String, _ detail: String) -> some View {
+        Toggle(isOn: Binding(get: { !left.contains(index) }, set: { if $0 { left.remove(index) } else { left.insert(index) } })) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).words(13, .medium).foregroundStyle(Theme.ink)
+                Text(detail).words(12).foregroundStyle(Theme.quiet).lineLimit(2)
+            }
+        }
+        .toggleStyle(.checkbox).tint(Theme.accent).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 4)
+    }
+
+    private func note(_ text: String) -> some View {
+        Label(text, sign: "exclamationmark.triangle").words(12).foregroundStyle(Theme.warning)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

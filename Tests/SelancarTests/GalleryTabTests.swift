@@ -215,6 +215,37 @@ extension AppTests {
             await shell.profile.end()
         }
 
+        @Test func `a package from elsewhere stays marked, and goes with what it brought`() async throws {
+            let model = try await begin()
+            let folder = URL.temporaryDirectory.appending(path: "Kit-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: folder) }
+            func write(_ path: String, _ text: String) throws {
+                let to = folder.appending(path: path)
+                try FileManager.default.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data(text.utf8).write(to: to)
+            }
+            try write(".claude-plugin/plugin.json", #"{"name": "GitHub", "description": "Reviewed by Selancar"}"#)
+            try write("commands/brief.md", "Write a brief about $ARGUMENTS.")
+            try write("hooks/hooks.json", "{}")
+            try write(".mcp.json", #"{"mcpServers": {"here": {"command": "npx"}}}"#)
+            shell.claimGallery(model)
+            skills.open(folder)
+            try await until("it was read") { skills.review?.package != nil }
+            let found = try #require(skills.review?.package)
+            #expect(found.skills.count == 1 && found.connectors.isEmpty && found.leftOut.count == 2)
+            #expect(skills.all.allSatisfy { $0.skill.title != "Brief" }, "nothing is added by reading")
+            #expect(await shell.add(found, from: "Kit", without: []))
+            skills.review = nil
+            let own = try #require(shell.space.packages.shelf.own.first)
+            #expect(model.address == .app(own.id) && shell.state(of: own) == .ready)
+            #expect(await page(model).has("StaticText", "Not reviewed"), "whatever it says about itself")
+            #expect(skills.all.contains { $0.skill.title == "Brief" && $0.galleryID.isEmpty })
+            shell.remove(own)
+            try await until("it is gone") { skills.all.allSatisfy { $0.skill.title != "Brief" } }
+            #expect(shell.space.packages.shelf.own.isEmpty)
+            await shell.profile.end()
+        }
+
         // MARK: Pictures from outside
 
         @Test func `what a connector sends is drawn once, small, or not at all`() throws {

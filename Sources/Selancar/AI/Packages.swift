@@ -34,7 +34,12 @@ final class Packages {
 }
 
 extension ShellModel {
-    func package(_ id: String) -> Package? { skills?.package(id) }
+    func package(_ id: String) -> Package? {
+        space.packages.shelf.own.first { $0.id == id } ?? skills?.package(id)
+    }
+
+    /// Those of the Gallery, and those the person brought.
+    var allPackages: [Package] { (skills?.packages ?? []) + space.packages.shelf.own }
 
     /// The service the package uses for each of its parts: its own, and those chosen for its roles.
     func services(of package: Package) -> [SkillService] {
@@ -49,6 +54,7 @@ extension ShellModel {
     func parts(of package: Package) -> [PackagePart] {
         package.skills.map(PackagePart.skill)
             + (ai.isOn(.connectors) ? services(of: package).compactMap(\.connector).map(PackagePart.connector) : [])
+            + (ai.isOn(.connectors) ? package.connectors.map(PackagePart.connector) : [])
     }
 
     /// Parts that can be used in this profile now.
@@ -58,12 +64,13 @@ extension ShellModel {
             parts.filter { part in
                 switch part {
                 case .skill(let id): skill(ofGallery: id).map { !$0.offIn.contains(profile.id) } == true
-                case .connector(let id): connectors[id] != nil
+                case .connector(let id): connectors[id] != nil || center?.connectors.isReady(id) == true
                 }
             })
     }
 
-    func skill(ofGallery id: String) -> Skill? { skills?.all.first { $0.galleryID == id } }
+    /// Or one from elsewhere, by its own id.
+    func skill(ofGallery id: String) -> Skill? { skills?.all.first { $0.galleryID == id } ?? skills?[id] }
 
     /// Also a connector that still waits for its sign-in.
     private func isHere(_ part: PackagePart) -> Bool {
@@ -74,7 +81,9 @@ extension ShellModel {
     }
 
     func connector(ofGallery id: String) -> Connector? {
-        guard case .connector(let address, _, _)? = skills?.gallery.first(where: { $0.id == id })?.what else { return nil }
+        guard case .connector(let address, _, _)? = skills?.gallery.first(where: { $0.id == id })?.what else {
+            return center?.connectors[id]
+        }
         return center?.connectors.at(address)
     }
 
@@ -223,6 +232,35 @@ extension ShellModel {
         return gone == 0
             ? "Its skills and connectors stay, because you had them before or use them elsewhere."
             : "\(gone == 1 ? "1 part goes" : "\(gone) parts go") with it. What you had before stays, and so does what another package uses."
+    }
+}
+
+extension ShellModel {
+    /// What the person read and ticked. It is marked as not reviewed for good.
+    func add(_ found: FoundPackage, from source: String, without left: Set<Int>) async -> Bool {
+        guard let skills else { return false }
+        var package = Package(id: UUID().uuidString, title: found.title, line: found.description, skills: [])
+        (package.source, package.maker) = (source, found.maker)
+        var new: Set<PackagePart> = []
+        for (index, draft) in found.skills.enumerated() where !left.contains(index) {
+            guard let added = await skills.addRead(draft) else { return false }
+            package.skills.append(added.id)
+            new.insert(.skill(added.id))
+        }
+        if ai.isOn(.connectors), let connectors = center?.connectors {
+            for (index, one) in found.connectors.enumerated() where !left.contains(found.skills.count + index) {
+                guard case .web(let address, _) = one.place else { continue }
+                if let known = connectors.at(address) {
+                    package.connectors.append(known.id)
+                } else if let id = try? await connectors.add(one) {
+                    package.connectors.append(id)
+                    new.insert(.connector(id))
+                }
+            }
+        }
+        space.packages.change { $0.add(package, new: new) }
+        openGallery(.app(package.id))
+        return true
     }
 }
 

@@ -1,6 +1,7 @@
 import Foundation
 
-/// Something a package brings: a skill of the Gallery or a connector, by its id there.
+/// Something a package brings: a skill or a connector, by its id in the Gallery. Those of a package from elsewhere have the
+/// id they got when they were added.
 public enum PackagePart: Hashable, Codable, Sendable {
     case skill(String)
     case connector(String)
@@ -8,7 +9,7 @@ public enum PackagePart: Hashable, Codable, Sendable {
 
 /// Skills and tools that are set up in one go, for one app or for a kind of work. It gives no permission by itself, and
 /// holds nothing that its parts do not have.
-public struct Package: Identifiable, Hashable, Sendable {
+public struct Package: Identifiable, Hashable, Codable, Sendable {
     public let id: String
     public var title: String
     public var line: String
@@ -17,6 +18,12 @@ public struct Package: Identifiable, Hashable, Sendable {
     public var services: [String]
     public var roles: [String]
     public var skills: [String]
+    /// Only of a package from elsewhere. Those in the Gallery name services instead.
+    public var connectors: [String] = []
+    /// A file or an address. Nil for one in the Gallery, and only that was read by Selancar.
+    public var source: String?
+    /// As it calls itself.
+    public var maker = ""
 
     public init(
         id: String, title: String, line: String, isWork: Bool = false, services: [String] = [], roles: [String] = [],
@@ -50,6 +57,8 @@ public struct PackageShelf: Codable, Equatable, Sendable {
     }
 
     private var packages: [String: Kept] = [:]
+    /// Those the person brought from elsewhere.
+    public private(set) var own: [Package] = []
     /// The service for each role, for every package and skill. An empty one means none.
     public private(set) var roles: [String: String] = [:]
     /// Skills with several services that were started once. The first time, the person sees what they will use.
@@ -74,6 +83,15 @@ public struct PackageShelf: Codable, Equatable, Sendable {
         kept.skipped.formIntersection(wanted)
         kept.added.formUnion(wanted.subtracting(here))
         packages[id] = kept
+    }
+
+    /// One from elsewhere. Its connectors wait in their own rows, and nothing here asks for them.
+    public mutating func add(_ package: Package, new: Set<PackagePart>) {
+        let all = Set(package.skills.map(PackagePart.skill) + package.connectors.map(PackagePart.connector))
+        own.removeAll { $0.id == package.id }
+        own.append(package)
+        setUp(package.id, wanted: all, all: all, here: all.subtracting(new))
+        for id in package.connectors { skip(.connector(id), in: package.id) }
     }
 
     /// One that could not be added is not taken away later.
@@ -128,6 +146,7 @@ public struct PackageShelf: Codable, Equatable, Sendable {
     /// What another package uses goes with that one from now on.
     public mutating func remove(_ id: String) -> Set<PackagePart> {
         let gone = goes(with: id)
+        own.removeAll { $0.id == id }
         for part in packages.removeValue(forKey: id)?.added.subtracting(gone) ?? [] {
             if let other = packages.keys.sorted().first(where: { packages[$0]?.wanted.contains(part) == true }) {
                 packages[other]?.added.insert(part)

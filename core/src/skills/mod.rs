@@ -8,6 +8,7 @@
 use crate::say::say;
 pub mod format;
 pub mod import;
+pub mod package;
 pub mod words;
 
 use crate::broker::lock;

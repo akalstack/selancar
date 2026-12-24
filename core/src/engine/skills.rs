@@ -4,6 +4,7 @@ use super::*;
 use crate::gallery::{Gallery, GalleryPlace, GalleryThing};
 use crate::say::say;
 use crate::skills::import::{self, FoundSkill, Hosts};
+use crate::skills::package::{self, FoundPackage};
 use crate::skills::{self, OldPrompt, Skill, SkillDraft, SkillSource, SkillText, SkillVersion, words};
 
 #[uniffi::export]
@@ -80,6 +81,15 @@ impl Core {
 
     pub async fn read_skill_online(&self, address: String) -> Result<SkillDraft> {
         self.on_core(async move { import::read_online(&Hosts::default(), &address).await.map_err(other) }).await
+    }
+
+    /// A package made for Claude, as a folder or a zip file.
+    pub async fn read_package(&self, path: String) -> Result<FoundPackage> {
+        self.on_disk(move |_| package::read(&PathBuf::from(path)).map_err(other)).await
+    }
+
+    pub async fn read_package_online(&self, address: String) -> Result<FoundPackage> {
+        self.on_core(async move { package::read_online(&Hosts::default(), &address).await.map_err(other) }).await
     }
 
     /// Writes a skill as other AI apps read it: one file, or a folder when it has more than one.

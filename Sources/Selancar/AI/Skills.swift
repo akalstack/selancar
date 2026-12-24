@@ -49,6 +49,9 @@ final class Skills {
         /// From the Gallery: what is added, and the one it would take the place of.
         var item: GalleryItem?
         var old: Skill?
+        /// Several skills and connectors that belong together, and where they come from.
+        var package: FoundPackage?
+        var source = ""
     }
 
     func review(in model: GalleryModel) -> Binding<Review?> {
@@ -226,42 +229,47 @@ final class Skills {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.prompt = "Read"
-        panel.message = "Choose a skill, or a folder with skills. You can read each one before it is added."
+        panel.message =
+            "Choose a skill, a folder with skills, or a package for Claude. You can read all of it before it is added."
         panel.begin { [self] in if $0 == .OK, let place = panel.url { open(place) } }
     }
 
     func open(_ place: URL) {
         if place.pathExtension.lowercased() == SavedPrompt.fileType { return readAction(place) }
         let path = place.path(percentEncoded: false)
-        find {
-            try await $0.findSkills(path: path)
-        } read: {
-            try await $0.readSkill(path: $1)
+        Task {
+            await search(isOnline: false, source: place.lastPathComponent) {
+                try await $0.findSkills(path: path)
+            } read: {
+                try await $0.readSkill(path: $1)
+            } package: {
+                try await $0.readPackage(path: $1)
+            }
         }
     }
 
     func open(address: String) async {
-        await search(isOnline: true) {
+        await search(isOnline: true, source: address) {
             try await $0.findSkillsOnline(address: address)
         } read: {
             try await $0.readSkillOnline(address: $1)
+        } package: {
+            try await $0.readPackageOnline(address: $1)
         }
     }
 
-    private func find(
-        _ find: @escaping (Core) async throws -> [FoundSkill], read: @escaping (Core, String) async throws -> SkillDraft
-    ) {
-        Task { await search(isOnline: false, find, read: read) }
-    }
-
     private func search(
-        isOnline: Bool, _ find: (Core) async throws -> [FoundSkill], read: (Core, String) async throws -> SkillDraft
+        isOnline: Bool, source: String, _ find: (Core) async throws -> [FoundSkill],
+        read: (Core, String) async throws -> SkillDraft, package: (Core, String) async throws -> FoundPackage
     ) async {
         isBusy = true
         defer { isBusy = false }
         let next = await change { core in
             let found = try await find(core)
             guard found.count == 1 else { return Review(found: found, isOnline: isOnline) }
+            if found[0].isPackage {
+                return Review(isOnline: isOnline, package: try await package(core, found[0].place), source: source)
+            }
             return Review(draft: try await read(core, found[0].place), isOnline: isOnline)
         }
         if let next { review = next }
@@ -271,6 +279,15 @@ final class Skills {
     func read(_ found: FoundSkill, isOnline: Bool) async {
         isBusy = true
         defer { isBusy = false }
+        if found.isPackage {
+            let package = await change {
+                isOnline ? try await $0.readPackageOnline(address: found.place) : try await $0.readPackage(path: found.place)
+            }
+            guard let package else { return }
+            review?.package = package
+            review?.source = found.place
+            return
+        }
         let draft = await change {
             isOnline ? try await $0.readSkillOnline(address: found.place) : try await $0.readSkill(path: found.place)
         }
@@ -315,6 +332,9 @@ final class Skills {
         guard let item = gallery.first(where: { $0.id == id }) else { return false }
         return await change { try await $0.addFromGallery(item: item.id, version: item.version) } != nil
     }
+
+    /// One of a package the person read.
+    func addRead(_ draft: SkillDraft) async -> Skill? { await change { try await $0.addSkill(draft: draft) } }
 
     /// The person read it.
     func add(_ review: Review) async -> Bool {

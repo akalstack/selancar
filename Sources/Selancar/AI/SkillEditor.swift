@@ -176,6 +176,7 @@ struct SkillEditor: View {
 
 /// Something from elsewhere, or from the Gallery: all of it, before it is added.
 struct SkillReview: View {
+    let shell: ShellModel
     let skills: Skills
     let close: () -> Void
     @State private var isAdding = false
@@ -185,7 +186,13 @@ struct SkillReview: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let review = skills.review {
-                if let draft = review.draft { one(draft, review) } else { several(review) }
+                if let package = review.package {
+                    PackageReview(shell: shell, skills: skills, package: package, source: review.source, close: close)
+                } else if let draft = review.draft {
+                    one(draft, review)
+                } else {
+                    several(review)
+                }
             }
         }
         .padding(20).frame(width: 600).background(Theme.surface).buttonStyle(.quiet)
@@ -278,13 +285,21 @@ struct SkillReview: View {
 
     private func several(_ review: Skills.Review) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(review.found.isEmpty ? "No skill was found there" : "\(review.found.count) skills were found")
-                .words(17, .semibold).foregroundStyle(Theme.ink)
+            Text(
+                review.found.isEmpty
+                    ? "No skill was found there"
+                    : review.found.contains(where: \.isPackage)
+                        ? "\(review.found.count) packages and skills were found" : "\(review.found.count) skills were found"
+            )
+            .words(17, .semibold).foregroundStyle(Theme.ink)
             Text("Choose one to read it. Nothing is added yet.").words(13).foregroundStyle(Theme.quiet)
             FadingScroll {
                 LazyVStack(spacing: 2) {
                     ForEach(review.found, id: \.place) { found in
-                        ListRow(symbol: "text.book.closed", title: found.name, detail: found.place, isChosen: false) {
+                        ListRow(
+                            symbol: found.isPackage ? "shippingbox" : "text.book.closed", title: found.name, detail: found.place,
+                            isChosen: false
+                        ) {
                             Task { await skills.read(found, isOnline: review.isOnline) }
                         }
                     }
@@ -309,9 +324,11 @@ struct SkillAddress: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Add a skill from GitHub").words(15, .semibold).foregroundStyle(Theme.ink)
-            Text("Paste the address of a repository, a folder or a SKILL.md. You can read it before it is added.")
-                .words(13).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+            Text("Add a skill or a package from GitHub").words(15, .semibold).foregroundStyle(Theme.ink)
+            Text(
+                "Paste the address of a repository, a folder or a SKILL.md. A package made for Claude works too. You can read all of it before it is added."
+            )
+            .words(13).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
             PromptField("Address", text: $address, prompt: "https://github.com/…", inset: 6).textFieldStyle(.roundedBorder)
                 .labelsHidden().focused($isFocused).autocorrectionDisabled()
             HStack {

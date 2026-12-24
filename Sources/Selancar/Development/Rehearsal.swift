@@ -166,6 +166,16 @@ enum Rehearsal {
             guard let package = shell.package(value) else { return print("no such package") }
             await shell.setUp(package, wanted: Set(package.skills.map(PackagePart.skill)))
             print("  package", shell.state(of: package), shell.services(of: package).map(\.name))
+        case "readAddress": await shell.skills?.open(address: value)
+        // What waits to be read, and "review:add" adds a package.
+        case "review":
+            guard let review = shell.skills?.review else { return print("  no review", shell.skills?.problem ?? "") }
+            for found in review.found { print("  found", found.isPackage ? "package" : "skill", found.name) }
+            guard let package = review.package else { return }
+            print("  package", package.title, package.maker, package.license, package.skills.map(\.skill.title))
+            print("  roles", Set(package.skills.flatMap(\.skill.roles)).sorted(), "connectors", package.connectors.map(\.name))
+            print("  left out", package.leftOut, package.warnings)
+            if value == "add" { print("  added", await shell.add(package, from: review.source, without: [])) }
         // Answers what a skill asks about its services: "place:gmail", or "none"
         case "place":
             guard let question = shell.input?.placeQuestion else { return print("  nothing is asked") }

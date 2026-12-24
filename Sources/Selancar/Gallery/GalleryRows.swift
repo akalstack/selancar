@@ -384,7 +384,7 @@ struct GalleryAdded: View {
     /// Those the person set up.
     private var packages: [Package] {
         let ids = shell.space.packages.shelf.ids
-        return shell.skills?.packages.filter { ids.contains($0.id) } ?? []
+        return shell.allPackages.filter { ids.contains($0.id) }
     }
 
     @ViewBuilder private func part(

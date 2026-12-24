@@ -76,7 +76,7 @@ private struct GalleryPages: View {
             SkillEditor(shell: shell, skills: skills, draft: draft) { skills.draft = nil }.environment(motion).id(draft.id)
         }
         .sheet(item: skills.review(in: model)) { review in
-            SkillReview(skills: skills) { skills.review = nil }.environment(motion).id(review.id)
+            SkillReview(shell: shell, skills: skills) { skills.review = nil }.environment(motion).id(review.id)
         }
         .sheet(isPresented: $model.asksAddress) {
             SkillAddress(skills: skills) { model.asksAddress = false }.environment(motion)

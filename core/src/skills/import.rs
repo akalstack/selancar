@@ -15,8 +15,10 @@ const LONGEST_ANSWER: usize = 3_000_000;
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct FoundSkill {
     pub name: String,
-    /// For `read_skill`.
+    /// For `read_skill`, or for `read_package`.
     pub place: String,
+    /// Skills and connectors that belong together.
+    pub is_package: bool,
 }
 
 fn ending(path: &str) -> String {
@@ -62,7 +64,7 @@ pub(super) fn files_in(folder: &Path) -> (Vec<SkillFile>, Vec<String>) {
     (files, left_out)
 }
 
-fn takes(path: &str, size: u64) -> bool {
+pub(super) fn takes(path: &str, size: u64) -> bool {
     size <= LONGEST_FILE as u64 && TEXTS.contains(&ending(path).as_str()) && !path.starts_with("scripts/") && is_inside(path)
 }
 
@@ -91,9 +93,17 @@ pub fn draft(file: &str, files: Vec<SkillFile>, left_out: Vec<String>, source: S
 
 /// The skill in a folder or file, or the several ones below a folder.
 pub fn look(path: &Path) -> Result<Vec<FoundSkill>> {
-    let found = |p: &Path| FoundSkill { name: p.file_name().and_then(|n| n.to_str()).unwrap_or("Skill").to_owned(), place: p.to_string_lossy().into_owned() };
+    let found = |p: &Path| FoundSkill {
+        name: p.file_name().and_then(|n| n.to_str()).unwrap_or("Skill").to_owned(),
+        place: p.to_string_lossy().into_owned(),
+        is_package: false,
+    };
+    let package = |p: &Path| FoundSkill { is_package: true, ..found(p) };
     if path.is_file() {
-        return Ok(vec![found(path)]);
+        return Ok(vec![if ending(&path.to_string_lossy()) == "zip" { package(path) } else { found(path) }]);
+    }
+    if package::is_one(path) {
+        return Ok(vec![package(path)]);
     }
     if path.join("SKILL.md").is_file() {
         return Ok(vec![found(path)]);
@@ -104,13 +114,15 @@ pub fn look(path: &Path) -> Result<Vec<FoundSkill>> {
         entries.filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).map(|e| e.path()).take(500).collect()
     };
     for one in folders(path) {
-        if one.join("SKILL.md").is_file() {
+        if package::is_one(&one) {
+            all.push(package(&one));
+        } else if one.join("SKILL.md").is_file() {
             all.push(found(&one));
         } else {
             all.extend(folders(&one).iter().filter(|p| p.join("SKILL.md").is_file()).map(|p| found(p)));
         }
     }
-    all.sort_by(|a, b| a.name.cmp(&b.name));
+    all.sort_by(|a, b| (!a.is_package, &a.name).cmp(&(!b.is_package, &b.name)));
     if all.is_empty() { Err(say!("There is no skill in this folder. A skill is a folder with a file called SKILL.md.")) } else { Ok(all) }
 }
 
@@ -134,16 +146,16 @@ pub fn read(path: &Path) -> Result<SkillDraft> {
 // GitHub
 
 #[derive(Debug, Clone, PartialEq)]
-struct Place {
-    owner: String,
-    repo: String,
+pub(super) struct Place {
+    pub(super) owner: String,
+    pub(super) repo: String,
     /// A branch, a tag or a commit.
-    at: String,
-    path: String,
+    pub(super) at: String,
+    pub(super) path: String,
 }
 
 /// github.com/owner/repo, with "tree/main/folder" or "blob/main/folder/SKILL.md" behind it.
-fn place(address: &str) -> Result<Place> {
+pub(super) fn place(address: &str) -> Result<Place> {
     let wrong = || say!("Paste the address of a skill on GitHub, such as {example}.", example = "https://github.com/owner/skills/tree/main/my-skill");
     let address = address.trim();
     let whole = if address.contains("://") { address.to_owned() } else { format!("https://{address}") };
@@ -210,17 +222,17 @@ struct Tree {
 }
 
 #[derive(Deserialize)]
-struct Leaf {
-    path: String,
+pub(super) struct Leaf {
+    pub(super) path: String,
     #[serde(rename = "type")]
     kind: String,
     #[serde(default)]
     mode: String,
     #[serde(default)]
-    size: u64,
+    pub(super) size: u64,
 }
 
-async fn tree(hosts: &Hosts, place: &Place) -> Result<Vec<Leaf>> {
+pub(super) async fn tree(hosts: &Hosts, place: &Place) -> Result<Vec<Leaf>> {
     let url = format!("{}/repos/{}/{}/git/trees/{}?recursive=1", hosts.lists, place.owner, place.repo, place.at);
     let tree: Tree = serde_json::from_slice(&fetch(&url, LONGEST_ANSWER).await?).map_err(|_| say!("GitHub answered with something unknown."))?;
     let below = if place.path.is_empty() { String::new() } else { format!("{}/", place.path) };
@@ -232,23 +244,36 @@ async fn tree(hosts: &Hosts, place: &Place) -> Result<Vec<Leaf>> {
 pub async fn look_online(hosts: &Hosts, address: &str) -> Result<Vec<FoundSkill>> {
     let place = place(address)?;
     let mut all = vec![];
-    for leaf in tree(hosts, &place).await? {
+    let leaves = tree(hosts, &place).await?;
+    let packages = package::folders(leaves.iter().map(|l| l.path.as_str()));
+    let whole = |folder: &str| [place.path.as_str(), folder].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join("/");
+    let address = |path: &str| format!("https://github.com/{}/{}/tree/{}/{path}", place.owner, place.repo, place.at);
+    let named = |path: &str| path.rsplit('/').next().filter(|n| !n.is_empty()).unwrap_or(&place.repo).to_owned();
+    for folder in &packages {
+        let path = whole(folder);
+        all.push(FoundSkill { name: named(&path), place: address(&path), is_package: true });
+    }
+    for leaf in leaves {
         let Some(folder) = leaf.path.strip_suffix("SKILL.md").filter(|f| f.is_empty() || f.ends_with('/')) else { continue };
-        let path = [place.path.as_str(), folder.trim_end_matches('/')].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join("/");
-        let name = path.rsplit('/').next().filter(|n| !n.is_empty()).unwrap_or(&place.repo).to_owned();
-        let address = format!("https://github.com/{}/{}/tree/{}/{path}", place.owner, place.repo, place.at);
-        all.push(FoundSkill { name, place: address });
+        // One of a package is read with it.
+        if packages.iter().any(|p| p.is_empty() || folder.starts_with(&format!("{p}/"))) {
+            continue;
+        }
+        let path = whole(folder.trim_end_matches('/'));
+        all.push(FoundSkill { name: named(&path), place: address(&path), is_package: false });
     }
     all.truncate(200);
     if all.is_empty() { Err(say!("There is no skill at this address.")) } else { Ok(all) }
 }
 
+pub(super) fn raw(hosts: &Hosts, place: &Place, path: &str) -> String {
+    let whole = [place.path.as_str(), path].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join("/");
+    format!("{}/{}/{}/{}/{whole}", hosts.files, place.owner, place.repo, place.at)
+}
+
 pub async fn read_online(hosts: &Hosts, address: &str) -> Result<SkillDraft> {
     let place = place(address)?;
-    let raw = |path: &str| {
-        let whole = [place.path.as_str(), path].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join("/");
-        format!("{}/{}/{}/{}/{whole}", hosts.files, place.owner, place.repo, place.at)
-    };
+    let raw = |path: &str| raw(hosts, &place, path);
     let text = |data: Vec<u8>| String::from_utf8(data).map_err(|_| say!("This file is not text."));
     let main = text(fetch(&raw("SKILL.md"), LONGEST + 4_000).await?)?;
     let (mut files, mut left_out) = (vec![], vec![]);
