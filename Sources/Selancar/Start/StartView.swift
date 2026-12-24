@@ -85,16 +85,16 @@ extension ShellModel {
     }
 }
 
-/// A row of sites, large enough to hit without looking: pinned tabs, chosen by hand, or visited most.
+/// A row of sites, large enough to hit without looking: pinned tabs, chosen by hand, or visited most. The icon says which
+/// one it is, and its name comes below the pointer.
 private struct StartSites: View {
     let shell: ShellModel
-    /// Quiet words could not be read there.
     let isOnPicture: Bool
 
     var body: some View {
         let _ = WorkCount.built("Apps")
         let tab = shell.space.look.look.newTab
-        HStack(spacing: 8) {
+        HStack(spacing: 12) {
             switch tab.sites {
             case .pinned:
                 ForEach(shell.store.tabs.pinned.prefix(NewTabLook.mostSites)) { tab in
@@ -103,7 +103,7 @@ private struct StartSites: View {
                         shell.run(.switchTo(tab.id), from: .pointer)
                     } icon: {
                         if let icon = shell.store.icon(of: tab.id) {
-                            SitePicture(icon: icon, size: 24)
+                            SitePicture(icon: icon, size: 26)
                         } else {
                             SiteTile(name: name, size: 26)
                         }
@@ -119,7 +119,7 @@ private struct StartSites: View {
         StartSite(name: name, isOnPicture: isOnPicture) {
             shell.openSite(url)
         } icon: {
-            StartSiteIcon(shell: shell, url: url, name: name, size: 24)
+            StartSiteIcon(shell: shell, url: url, name: name, size: 26)
         }
     }
 }
@@ -130,20 +130,21 @@ private struct StartSite<Icon: View>: View {
     var unread: Unread?
     let open: () -> Void
     @ViewBuilder let icon: Icon
+    @State private var isHovering = false
 
     var body: some View {
-        let shape = Rounded(12)
+        let shape = Rounded(13)
         Button(action: open) {
-            VStack(spacing: 7) {
-                icon.frame(width: 44, height: 44)
-                    .background(shape.fill(Theme.field)).background { if isOnPicture { shape.fill(Theme.surface.opacity(0.75)) } }
-                    .overlay(alignment: .topTrailing) { if let unread { UnreadBadge(unread: unread).offset(x: 4, y: -4) } }
-                Text(name).words(11).foregroundStyle(isOnPicture ? Theme.ink : Theme.quiet).lineLimit(1)
-            }
-            .frame(width: 66)
-            .contentShape(Rectangle())
+            icon.frame(width: 48, height: 48)
+                .background(shape.fill(isHovering ? Theme.hover : Theme.field)).background {
+                    if isOnPicture { shape.fill(Theme.surface.opacity(0.75)) }
+                }
+                .overlay(alignment: .topTrailing) { if let unread { UnreadBadge(unread: unread).offset(x: 4, y: -4) } }
+                .contentShape(Rectangle())
         }
-        .buttonStyle(PressStyle(scale: 0.94))
+        .buttonStyle(PressStyle(scale: 0.94, radius: 13))
+        .onHover { isHovering = $0 }
+        .hoverLabel(name)
         .accessibilityLabel(name)
     }
 }

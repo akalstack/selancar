@@ -24,7 +24,7 @@ struct PickerView: View {
             let list = CGFloat(min(8, max(1, picker.rows.count))) * row + CGFloat(headings) * heading
             // Searching makes the list shorter, but a list that jumps with every letter is hard to read. So the one with
             // a search field keeps the height it opens with.
-            return CGSize(width: 400, height: (picker.kind == .tabs ? search + 1 : 0) + list + padding * 2)
+            return CGSize(width: 400, height: (picker.kind == .tabs ? search : 0) + list + padding * 2)
         }
     }
 
@@ -94,7 +94,6 @@ struct PickerView: View {
             VStack(spacing: 0) {
                 if shell.picker.kind == .tabs {
                     PickerSearch(shell: shell, prompt: "Search tabs").frame(height: Self.search)
-                    Rectangle().fill(Theme.hairline).frame(height: 1)
                 }
                 TabRows(shell: shell, padding: Self.padding)
             }
@@ -136,17 +135,17 @@ struct PickerSearch: View {
 /// What AI can follow, and below it, always in view, the way to all of them.
 private struct SkillRows: View {
     let shell: ShellModel
-    static let row: CGFloat = 46
+    static let row: CGFloat = 44
     private static let last: CGFloat = 38, nothing: CGFloat = 32
 
     static func size(_ picker: PickerModel) -> CGSize {
         let shown = picker.skills.prefix(7), headings = CGFloat(shown.count { $0.heading != nil }) * PickerView.heading
         let list = shown.isEmpty ? 0 : CGFloat(shown.count) * row + headings + PickerView.padding * 2
-        let above = picker.searchesSkills ? PickerView.search + 1 : 0
+        let above = picker.searchesSkills ? PickerView.search : 0
         // With a search field the list keeps its height, or it would jump with every letter.
         let kept = picker.searchesSkills ? 7 * row + PickerView.padding * 2 : 0
         let note = picker.hasNoSkill ? nothing : 0
-        return CGSize(width: 420, height: above + max(list + note, kept) + last + 1 + PickerView.padding * 2)
+        return CGSize(width: 420, height: above + max(list + note, kept) + last + PickerView.padding * 2)
     }
 
     var body: some View {
@@ -154,7 +153,6 @@ private struct SkillRows: View {
         VStack(spacing: 0) {
             if picker.searchesSkills {
                 PickerSearch(shell: shell, prompt: "Search skills").frame(height: PickerView.search)
-                Rectangle().fill(Theme.hairline).frame(height: 1)
             }
             if picker.hasNoSkill {
                 Text("No skill matches “\(picker.lookedFor)”").words(12).foregroundStyle(Theme.quiet).lineLimit(1)
@@ -164,7 +162,6 @@ private struct SkillRows: View {
             } else {
                 list
             }
-            Rectangle().fill(Theme.hairline).frame(height: 1)
             PickerRow(shell: shell, index: picker.skills.count, height: Self.last) {
                 Sign(picker.hasNoSkill ? "magnifyingglass" : "ellipsis").font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.quiet).frame(width: 18)
@@ -213,11 +210,9 @@ private struct SkillRow: View {
                 Text(skill.about).words(11).foregroundStyle(Theme.quiet).lineLimit(1)
             }
         } trailing: {
-            if let site = skill.sites.first {
-                Text(skill.sites.count > 1 ? "\(site) +\(skill.sites.count - 1)" : site).words(11)
-                    .foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.middle).frame(maxWidth: 130, alignment: .trailing)
-            }
+            // The icon already says for which site it is.
         }
+        .help(skill.sites.isEmpty ? "" : "For \(skill.sites.formatted(.list(type: .and)))")
         .accessibilityLabel(([skill.title, skill.about] + skill.sites.map { "for \($0)" }).joined(separator: ", "))
     }
 }

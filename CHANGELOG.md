@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **A new look for the window.** The toolbar and the page are one sheet now, and the sidebar is glass on the ground of the window, without boxes and lines around everything. Tabs stand closer together, the chosen one is a small white card, in the dark a lighter grey instead of blue, and long titles fade out. With tabs on top the bars behind them are gone, and a group lies on a soft field in its color
+- **The input is calmer:** its small buttons are quiet words until the pointer is on them, and the sites of a new tab are icons with their name below the pointer. Lists have no lines in them, and their rows reach the edge also where macOS always shows scroll bars. The mark of GitHub can be seen in the dark again
 - **Ask begins with all your chats:** on a page without a chat, the AI button opens the list, with the input below it. What you send starts a new chat about the page. Right above the input stand up to three skills that fit the page. Search is behind a small button or Command-F
 - **A new tab is only the logo, the input and your sites.** The suggestions are gone
 - **Themes:** eight ready ones, each with a light and a dark side, or a whole theme made from any color, with a slider for how much of it is seen. A color that would be hard to read is moved to the nearest one that works. Each profile has its own, and a change is a short fade of the window

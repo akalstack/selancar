@@ -18,7 +18,7 @@ struct AIRows: View {
         let height = picker.searchesModels ? maxList : min(maxList, list)
         return CGSize(
             width: width,
-            height: height + (picker.searchesModels ? PickerView.search + 1 : 0) + CGFloat(picker.modelChoices) * choices)
+            height: height + (picker.searchesModels ? PickerView.search : 0) + CGFloat(picker.modelChoices) * choices)
     }
 
     var body: some View {
@@ -26,7 +26,6 @@ struct AIRows: View {
         VStack(spacing: 0) {
             if picker.searchesModels {
                 PickerSearch(shell: shell, prompt: "Search models").frame(height: PickerView.search)
-                Rectangle().fill(Theme.hairline).frame(height: 1)
             }
             ScrollViewReader { scroll in
                 FadingScroll {

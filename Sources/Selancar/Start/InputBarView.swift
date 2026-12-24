@@ -41,7 +41,7 @@ final class InputBarView: SurfaceView, ShapesPointer {
         rows = host(InputRows(shell: shell))
         cards = host(SharedTabs(shell: shell))
         drop = host(DropHint(model: dropModel))
-        super.init(fill: Theme.input, border: Theme.hairline, radius: Theme.inputRadius)
+        super.init(fill: Theme.input, border: Theme.floatingEdge, radius: Theme.inputRadius)
         for view in [rows, cards, leading, trailing] { addSubview(view) }
         addSubview(box)
         addSubview(drop)
@@ -73,9 +73,9 @@ final class InputBarView: SurfaceView, ShapesPointer {
     override func updateLayer() {
         super.updateLayer()
         layer?.shadowColor = Theme.shadow.cg(in: self)
-        layer?.shadowOpacity = shell.motion.effects == .full ? 0.14 : 0
-        layer?.shadowRadius = 18
-        layer?.shadowOffset = CGSize(width: 0, height: 8)
+        layer?.shadowOpacity = shell.motion.effects == .full ? 0.13 : 0
+        layer?.shadowRadius = 16
+        layer?.shadowOffset = CGSize(width: 0, height: 5)
     }
 
     private func tellEnergy() {
@@ -341,7 +341,7 @@ final class InputBarView: SurfaceView, ShapesPointer {
         let button = Self.button(hasAI: hasAI)
         let row = CGRect(x: 0, y: inputHeight - button.height - button.gap, width: target.width, height: button.height)
         let boxFrame = CGRect(
-            x: Self.textLeft - InputTextView.side, y: hasAI ? 16 + cardsHeight : (inputHeight - textHeight) / 2,
+            x: Self.textLeft - InputTextView.side, y: hasAI ? 18 + cardsHeight : (inputHeight - textHeight) / 2,
             width: boxWidth, height: textHeight)
         if box.frame != boxFrame {
             let isOther = box.frame.size != boxFrame.size
@@ -442,13 +442,13 @@ private struct InputPills: View {
 
     /// The name of the AI goes last: it says where the words are sent.
     private func pills(names: Int) -> some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 2) {
             AIItem(.chat, "add", shell.ai) {
                 Button {
                     shell.togglePicker(.add)
                 } label: {
                     Pill(title: nil, isOpen: isAdding) {
-                        Sign("plus").font(.system(size: 11, weight: .semibold))
+                        Sign("plus").font(.system(size: 14))
                     }
                 }
                 .hoverLabel("Add", detail: "Files, tabs, skills or connectors")
@@ -461,7 +461,7 @@ private struct InputPills: View {
                     } label: {
                         Pill(title: names > 2 ? "This page" : nil, isOpen: false, isOn: input.includesPage) {
                             Sign(input.includesPage ? "doc.text.fill" : "doc.text").font(
-                                .system(size: 11, weight: .medium))
+                                .system(size: 12.5))
                         }
                     }
                     .hoverLabel(
@@ -515,7 +515,7 @@ private struct InputPills: View {
                             title: names > 1 ? permission.short : nil, isOpen: shell.picker.kind == .permission,
                             isOn: permission == .fullAccess
                         ) {
-                            Sign(permission.symbol).font(.system(size: 11, weight: .medium))
+                            Sign(permission.symbol).font(.system(size: 12))
                         }
                     }
                     .hoverLabel(permission.title, detail: permission.summary)
@@ -527,6 +527,7 @@ private struct InputPills: View {
     }
 }
 
+/// Quiet words in the input. What they stand on shows only for the pointer and while their list is open.
 private struct Pill<Icon: View>: View {
     let title: String?
     let isOpen: Bool
@@ -541,12 +542,12 @@ private struct Pill<Icon: View>: View {
             icon
             if let title { Text(title).words(12.5).lineLimit(1).frame(maxWidth: 170).fixedSize() }
         }
-        .foregroundStyle(isOn ? Theme.accent : Theme.quiet)
-        .padding(.horizontal, title == nil ? 0 : 10)
+        .foregroundStyle(isOn ? Theme.accent : isHovering || isOpen ? Theme.ink : Theme.quiet)
+        .padding(.horizontal, title == nil ? 0 : 8)
         .frame(minWidth: button.height).frame(height: button.height)
         .background(
             Rounded(button.radius)
-                .fill(isHovering || isOpen ? Theme.hover : Theme.field)
+                .fill(isHovering || isOpen ? Theme.hover : .clear)
         )
         .contentShape(Rectangle())
         .onHover { isHovering = $0 }
@@ -747,9 +748,8 @@ private struct InputActions: View {
                     DestinationPill(kind: kind, height: button.height, radius: button.radius) { shell.submitInput() }
                 } else {
                     // Nothing to send yet, so it stays quiet.
-                    Text((shell.ai.isOn(.chat) ? Destination.Kind.ask : .search).title)
-                        .words(13, .semibold).foregroundStyle(Theme.quiet)
-                        .padding(.horizontal, 12).frame(height: button.height)
+                    Sign(shell.ai.isOn(.chat) ? "arrow.up" : "magnifyingglass").font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(Theme.quiet).frame(width: button.height, height: button.height)
                         .background(Rounded(button.radius).fill(Theme.field))
                         .accessibilityHidden(true)
                         .accessibilityIdentifier(shell.ai.isOn(.chat) ? AIMark.prefix + "destination" : "destination")
@@ -772,8 +772,8 @@ struct DestinationPill: View {
     var body: some View {
         HStack(spacing: 8) {
             Text("Tab").words(11, .medium).foregroundStyle(Theme.quiet)
-                .padding(.horizontal, 5).frame(height: 18)
-                .overlay(Rounded(5).strokeBorder(Theme.hairline))
+                .padding(.horizontal, 6).frame(height: 18)
+                .background(Rounded(5).fill(Theme.field))
                 .help("Tab changes where Return goes")
                 .accessibilityHidden(true)
             Button(action: action) {

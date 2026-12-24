@@ -7,7 +7,7 @@ import SwiftUI
 final class GlowView: NSView {
     private let light = NSView()
     private let gradient = CAGradientLayer()
-    private static let size = CGSize(width: 860, height: 300)
+    private static let size = CGSize(width: 980, height: 340)
 
     var isReduced = false { didSet { if isReduced != oldValue { breathe() } } }
     /// Another background was chosen for the new tab.
@@ -48,7 +48,7 @@ final class GlowView: NSView {
         let color = Theme.glow
         gradient.colors = (0...8).map { step in
             let distance = Double(step) / 8
-            return color.opacity(exp(-distance * distance * 5) * (1 - distance)).cg(in: self)
+            return color.opacity(0.72 * exp(-distance * distance * 4) * (1 - distance)).cg(in: self)
         }
         CATransaction.commit()
     }

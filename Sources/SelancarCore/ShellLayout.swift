@@ -38,7 +38,7 @@ public struct ShellLayout: Equatable, Sendable {
     public static let tabInset: CGFloat = 6
     /// The one input with a single line in it: the text, and a row with its buttons. The same in the center, below a chat
     /// and in the panel.
-    public static let inputHeight: CGFloat = 92
+    public static let inputHeight: CGFloat = 96
     /// The logo of a new tab, and how close it is above the input.
     public static let startLogo: CGFloat = 64
     public static let startGap: CGFloat = 24
