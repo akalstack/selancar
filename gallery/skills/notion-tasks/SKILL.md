@@ -9,6 +9,7 @@ metadata:
   selancar-category: Work
   selancar-version: "2"
   selancar-starter: "yes"
+  selancar-example: "List every open to-do here"
 ---
 
 List every open task on this page, with its owner and date when they are there. Change nothing.

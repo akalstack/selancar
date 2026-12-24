@@ -271,7 +271,8 @@ private struct StepList: View {
             ForEach(shown) { line in
                 let name = "line \(group) \(line.id)"
                 let isOpen = chat.folds.isOpen(name)
-                StepRow(store: shell.store, line: line, isOpen: isOpen) { open(name) }.equatable()
+                StepRow(store: shell.store, connectors: shell.center?.connectors, line: line, isOpen: isOpen) { open(name) }
+                    .equatable()
                 if isOpen { details(line, name: name) }
             }
         }
@@ -308,6 +309,7 @@ private struct StepList: View {
 
 private struct StepRow: View, Equatable {
     let store: BrowserStore
+    let connectors: Connectors?
     let line: StepGroup.Line
     let isOpen: Bool
     let toggle: () -> Void
@@ -321,6 +323,8 @@ private struct StepRow: View, Equatable {
                 Group {
                     if line.isSite {
                         SiteIcon(site: line.title, size: 16, store: store)
+                    } else if let connector = line.connector, line.state != .failed {
+                        ConnectorIcon(connectors: connectors, id: connector, size: 16)
                     } else {
                         Image(systemName: symbol).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.quiet)
                     }

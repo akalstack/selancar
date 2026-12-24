@@ -1,0 +1,211 @@
+import SelancarAI
+import SelancarCore
+import SwiftUI
+
+/// One thing in the Gallery, whether it can be added, was added from there, or is the person's own.
+struct GalleryEntry: Identifiable {
+    /// Of the reviewed list. Nil for what came from elsewhere.
+    var item: GalleryItem?
+    var skill: Skill?
+    var connector: Connector?
+
+    var address: GalleryAddress {
+        if let item { return .item(item.id) }
+        if let connector { return .connector(connector.id) }
+        return .skill(skill?.id ?? "")
+    }
+    var id: String { address.url.absoluteString }
+
+    var isConnector: Bool { if case .connector? = item?.what { true } else { connector != nil } }
+    var isMacro: Bool { if case .macro? = item?.what { true } else { false } }
+    var isAdded: Bool { skill != nil || connector != nil }
+
+    /// What the person called it counts.
+    var title: String { skill?.skill.title ?? connector?.name ?? item?.title ?? "" }
+    var about: String { skill?.skill.description ?? item?.description ?? "" }
+    /// What it does. When AI should use it is for the AI, and stands on its page.
+    var line: String {
+        let line = about.components(separatedBy: " Use ").first ?? about
+        return line.isEmpty && isConnector ? "Added by you" : line
+    }
+    var sites: [String] { skill?.skill.sites ?? item?.sites ?? [] }
+    var category: String { item?.category ?? "Yours" }
+    var maker: String { [item?.maker, skill?.skill.maker].compactMap { $0 }.first { !$0.isEmpty } ?? "You" }
+    /// The name of the service it belongs to.
+    var service: String? {
+        isConnector ? item.flatMap { ServiceMark.service(ofItem: $0.id) } : ServiceMark.service(ofSites: sites)
+    }
+    /// A key or an app of the person comes first, so its page opens instead.
+    var signIn: ConnectorSignIn? { if case .connector(_, let signIn, _)? = item?.what { signIn } else { nil } }
+    var asksForMore: Bool { signIn == .key || signIn == .app }
+
+    enum State: Equatable {
+        case new, connecting, signingIn, needsSignIn, needsApp, failed(String), update, off, ready
+
+        /// It cannot be used before the person did something.
+        var needsPerson: Bool {
+            switch self {
+            case .needsSignIn, .needsApp, .failed, .update: true
+            default: false
+            }
+        }
+    }
+}
+
+/// Everything there is for this window's profile, in one list.
+struct GalleryShelf {
+    let entries: [GalleryEntry]
+    let discover: Discover
+
+    init(items: [GalleryItem], discover: Discover, skills: [Skill], connectors: [Connector]) {
+        var skillOf: [String: Skill] = [:], connectorAt: [String: Connector] = [:]
+        for skill in skills where !skill.galleryID.isEmpty { skillOf[skill.galleryID] = skillOf[skill.galleryID] ?? skill }
+        for connector in connectors {
+            if case .web(let address, _) = connector.place { connectorAt[address] = connectorAt[address] ?? connector }
+        }
+        var used: Set<String> = []
+        var entries = items.map { item in
+            var entry = GalleryEntry(item: item)
+            switch item.what {
+            case .skill: entry.skill = skillOf[item.id]
+            case .connector(let address, _, _): entry.connector = connectorAt[address]
+            case .macro: break
+            }
+            used.formUnion([entry.skill?.id, entry.connector?.id].compactMap { $0 })
+            return entry
+        }
+        entries += connectors.filter { !used.contains($0.id) }.map { GalleryEntry(connector: $0) }
+        entries += skills.filter { !used.contains($0.id) }.map { GalleryEntry(skill: $0) }
+        (self.entries, self.discover) = (entries, discover)
+    }
+
+    subscript(_ address: GalleryAddress) -> GalleryEntry? {
+        switch address {
+        case .item(let id): entries.first { $0.item?.id == id }
+        case .skill(let id): entries.first { $0.skill?.id == id }
+        case .connector(let id): entries.first { $0.connector?.id == id }
+        case .part, .app: nil
+        }
+    }
+
+    func items(_ ids: [String]) -> [GalleryEntry] { ids.compactMap { self[.item($0)] } }
+
+    func of(_ part: GalleryAddress.Part) -> [GalleryEntry] {
+        switch part {
+        case .discover: entries
+        case .skills: entries.filter { !$0.isConnector && $0.item != nil }
+        case .connectors: entries.filter { $0.isConnector && $0.item != nil }
+        case .added: entries.filter(\.isAdded).sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        }
+    }
+
+    func app(_ id: String) -> GalleryApp? { discover.apps.first { $0.id == id } }
+
+    /// Its connector and its skills.
+    func entries(of app: GalleryApp) -> [GalleryEntry] {
+        entries.filter { entry in
+            guard entry.item != nil else { return false }
+            return entry.isConnector
+                ? entry.item?.id == app.connector
+                : !app.site.isEmpty && entry.sites.contains { $0 == app.site || $0.hasSuffix("." + app.site) }
+        }
+    }
+
+    /// For the same service. Without one, of the same kind.
+    func like(_ entry: GalleryEntry) -> [GalleryEntry] {
+        let others = entries.filter { $0.item != nil && $0.id != entry.id }
+        if let service = entry.service {
+            let same = others.filter { $0.service == service }
+            if !same.isEmpty { return Array(same.prefix(4)) }
+        }
+        return Array(others.filter { $0.isConnector == entry.isConnector && $0.category == entry.category }.prefix(4))
+    }
+
+    /// The best match first. Words of the description count as well, after those of the title.
+    func search(_ query: String) -> [GalleryEntry] {
+        let byID = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let all = entries.map {
+            SkillItem(id: $0.id, name: $0.skill?.name ?? $0.item?.id ?? $0.category, title: $0.title, sites: $0.sites)
+        }
+        let named = SkillItem.search(all, query: query).compactMap { byID[$0.id] }, ids = Set(named.map(\.id))
+        return named
+            + entries.filter {
+                !ids.contains($0.id) && "\($0.about) \($0.maker) \($0.category)".localizedCaseInsensitiveContains(query)
+            }
+    }
+}
+
+extension ShellModel {
+    /// Without AI only what works without it is there, and without connectors none of them.
+    var galleryShelf: GalleryShelf? {
+        guard let skills = gallerySkills else { return nil }
+        let hasAI = ai.isOn(.chat), hasConnectors = hasAI && ai.isOn(.connectors)
+        let items = skills.gallery.filter { item in
+            if case .connector = item.what { return hasConnectors }
+            return hasAI || item.worksWithoutAI
+        }
+        return GalleryShelf(
+            items: items, discover: skills.discover, skills: hasAI ? skills.all : [],
+            connectors: hasConnectors ? center?.connectors.all ?? [] : [])
+    }
+
+    func state(of entry: GalleryEntry) -> GalleryEntry.State {
+        if let skill = entry.skill {
+            if let item = entry.item, skills?.hasUpdate(item) == true { return .update }
+            return skill.offIn.contains(profile.id) ? .off : .ready
+        }
+        guard let id = entry.connector?.id, let connectors = center?.connectors else { return .new }
+        switch connectors.work[id] {
+        case .looking: return .connecting
+        case .signingIn: return .signingIn
+        case nil: break
+        }
+        if connectors.needApp.contains(id) { return .needsApp }
+        if connectors.needSignIn.contains(id) { return .needsSignIn }
+        if let problem = connectors.problems[id] { return .failed(problem) }
+        return .ready
+    }
+
+    /// The one button of a row, and the large one of its page.
+    func press(_ entry: GalleryEntry, _ state: GalleryEntry.State, in model: GalleryModel, from row: String? = nil) {
+        claimGallery(model)
+        let page = { model.open(entry.address, from: row) }
+        switch state {
+        case .new:
+            guard let item = entry.item else { return }
+            if case .connector(let address, _, _) = item.what {
+                // Its key or its app is entered on its page.
+                if entry.asksForMore, model.address != entry.address { return page() }
+                connect(item, at: address)
+            } else {
+                Task { await skills?.addFromGallery(item, in: self) }
+            }
+        case .needsApp: page()
+        case .needsSignIn: if let id = entry.connector?.id { center?.connectors.signIn(id) }
+        case .failed: if let id = entry.connector?.id { center?.connectors.look(at: id) }
+        case .update: if let item = entry.item { skills?.look(at: item) }
+        case .off: if let id = entry.skill?.id { skills?.set(id, isOn: true, in: profile.id) }
+        case .ready:
+            if let skill = entry.skill { return useInNewTab(skill.item, from: .pointer) }
+            guard let id = entry.connector?.id else { return }
+            perform(.newTab, from: .pointer)
+            input?.connectors = Array(Set(usualConnectors + [id])).sorted()
+            stage?.focusInput(selectingAll: false)
+        case .connecting, .signingIn: break
+        }
+    }
+
+    /// Says what AI will be able to do, before anything opens.
+    func connect(_ item: GalleryItem, at address: String, key: String = "") {
+        guard let connectors = center?.connectors, ai.isOn(.connectors) else { return }
+        notify(Notice(text: "AI will look things up in \(item.title), and ask before it changes anything", kind: "connect"))
+        Task {
+            if let problem = await connectors.connect(name: item.title, address: address, key: key) {
+                notify(Notice(text: problem))
+            }
+        }
+    }
+
+    /// The skills are the same in all windows. Their sheets open only where the person was last.
+    func claimGallery(_ model: GalleryModel?) { if let model { gallerySkills?.shownIn = model } }
+}

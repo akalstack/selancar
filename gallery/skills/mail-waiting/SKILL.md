@@ -9,6 +9,7 @@ metadata:
   selancar-category: Mail
   selancar-version: "1"
   selancar-starter: "yes"
+  selancar-example: "Who is still waiting for me?"
 ---
 
 Look through my inbox and list the mails that wait for an answer or a decision from me, the oldest first. Change nothing.

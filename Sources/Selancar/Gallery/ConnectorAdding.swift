@@ -2,68 +2,6 @@ import SelancarAI
 import SelancarCore
 import SwiftUI
 
-/// In Settings: the connectors the person added.
-struct ConnectorSettings: View {
-    let connectors: Connectors
-    @State private var isAdding = false
-    @State private var looksAt: Looked?
-
-    private struct Looked: Identifiable { var id: String }
-
-    var body: some View {
-        Section {
-            ForEach(connectors.all, id: \.id) { connector in
-                LabeledContent {
-                    Button("Show") { looksAt = Looked(id: connector.id) }.accessibilityLabel("Show \(connector.name)")
-                } label: {
-                    HStack(spacing: 10) {
-                        ConnectorIcon(connector: connector)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(connector.name).lineLimit(1)
-                            Text(connectors.words(for: connector)).font(.caption).foregroundStyle(Theme.quiet)
-                                .foregroundStyle(connectors.problems[connector.id] == nil ? Theme.quiet : Theme.warning)
-                                .lineLimit(2).contentTransition(.opacity)
-                        }
-                    }
-                }
-            }
-            LabeledContent {
-                Button("Add…") { isAdding = true }
-            } label: {
-                Text(connectors.all.isEmpty ? "No connector yet" : "Another connector")
-                Text("A program on this Mac or a web address that speaks MCP").font(.caption).foregroundStyle(Theme.quiet)
-            }
-        } header: {
-            Text("Connectors")
-        } footer: {
-            Text(
-                "A chat only uses the connectors you choose for it with the + button. AI may look things up by itself. Everything else asks you first."
-            )
-            .modifier(SettingsFooter())
-        }
-        .sheet(isPresented: $isAdding) {
-            AddConnector(connectors: connectors) { added in
-                isAdding = false
-                if let added { looksAt = Looked(id: added) }
-            }
-            .labeledContentStyle(.automatic)
-        }
-        .sheet(item: $looksAt) { looked in
-            ConnectorPage(connectors: connectors, id: looked.id) { looksAt = nil }.labeledContentStyle(.automatic)
-        }
-    }
-}
-
-private struct ConnectorIcon: View {
-    let connector: Connector
-
-    var body: some View {
-        let isProgram = if case .program = connector.place { true } else { false }
-        Image(systemName: isProgram ? "terminal" : "globe").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.quiet)
-            .frame(width: 20).accessibilityLabel(isProgram ? "On this Mac" : "On the web")
-    }
-}
-
 // MARK: - Adding
 
 /// One field for everything people have at hand: an address, a command, or the text of a guide. Then what Selancar
@@ -209,117 +147,6 @@ struct AddConnector: View {
     }
 }
 
-// MARK: - One connector
-
-/// What it can do, what of that asks first, and the sign-in.
-struct ConnectorPage: View {
-    let connectors: Connectors
-    let id: String
-    let close: () -> Void
-    @State private var isRemoving = false
-    @State private var clientID = ""
-    @State private var secret = ""
-
-    var body: some View {
-        VStack(spacing: 0) {
-            if let connector = connectors[id] {
-                Form {
-                    status(connector)
-                    if connectors.needApp.contains(id) { app }
-                    tools(connector.tools.filter { $0.asks == .reads }, "May run by itself")
-                    tools(connector.tools.filter { $0.asks != .reads }, "Asks you first")
-                }
-                .formStyle(.grouped).scrollContentBackground(.hidden).slimScrollBar()
-                HStack {
-                    Button("Remove…", role: .destructive) { isRemoving = true }
-                    Spacer()
-                    Button("Done", action: close).buttonStyle(.main).keyboardShortcut(.defaultAction)
-                }
-                .padding(.horizontal, Theme.formEdge).padding(.vertical, 16)
-                .confirmationDialog("Remove \(connector.name)?", isPresented: $isRemoving) {
-                    Button("Remove", role: .destructive) {
-                        close()
-                        connectors.remove(id)
-                    }
-                } message: {
-                    Text("Its key and sign-in are removed from this Mac. Chats go on without it.")
-                }
-            }
-        }
-        .frame(width: 480, height: 540)
-        .background(Theme.surface)
-        .buttonStyle(.quiet)
-    }
-
-    private func status(_ connector: Connector) -> some View {
-        Section {
-            LabeledContent {
-                if connectors.work[id] == .signingIn {
-                    Button("Cancel") { connectors.cancelSignIn(id) }
-                } else if connectors.needSignIn.contains(id) {
-                    Button("Sign In…") { connectors.signIn(id) }.keyboardShortcut("s")
-                } else {
-                    Button("Test") { connectors.look(at: id) }.disabled(connectors.work[id] != nil)
-                }
-            } label: {
-                HStack(spacing: 10) {
-                    ConnectorIcon(connector: connector)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(connector.name).lineLimit(2)
-                        // One line for everything it does, that changes in place.
-                        Text(connectors.words(for: connector)).font(.caption)
-                            .foregroundStyle(connectors.problems[id] == nil ? Theme.quiet : Theme.warning)
-                            .fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
-                            .accessibilityIdentifier("connector.status")
-                    }
-                }
-            }
-            Text(Connectors.place(of: connector)).font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.quiet)
-                .textSelection(.enabled).lineLimit(4)
-        }
-    }
-
-    private var app: some View {
-        Section {
-            SettingRow("Address to come back to") { Text(connectors.returnAddress).textSelection(.enabled) }
-            TextField("Client ID", text: $clientID)
-            PromptField("Client secret", text: $secret, prompt: "Only if it gave you one", isSecret: true, at: .trailing)
-            SettingRow("") {
-                Button("Sign In…") { connectors.setApp(id, clientID: clientID, secret: secret) }.disabled(clientID.isEmpty)
-            }
-        } footer: {
-            Text("This service only lets apps in that it knows. Make an app in its settings, and enter what it gives you.")
-                .modifier(SettingsFooter())
-        }
-    }
-
-    @ViewBuilder private func tools(_ tools: [ConnectorTool], _ title: String) -> some View {
-        if !tools.isEmpty {
-            Section {
-                ForEach(tools, id: \.name) { tool in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(Connectors.title(of: tool)).lineLimit(2)
-                        if !tool.description.isEmpty {
-                            Text(tool.description).font(.caption).foregroundStyle(Theme.quiet).lineLimit(3)
-                        }
-                    }
-                    .help(tool.name)
-                    .accessibilityElement(children: .combine)
-                }
-            } header: {
-                Text(title)
-            } footer: {
-                if title.hasPrefix("May") {
-                    Text(
-                        "Its name and the connector itself both say that it only reads. The words below each tool are the connector's own."
-                    )
-                    .modifier(SettingsFooter())
-                }
-            }
-        }
-    }
-}
-
 // MARK: - Beside the input
 
 /// Which connectors this chat may use. None is chosen by itself.
@@ -340,6 +167,7 @@ struct ConnectorRows: View {
                     ForEach(Array(picker.connectors.enumerated()), id: \.element.id) { index, connector in
                         let isChosen = chosen.contains(connector.id)
                         PickerRow(shell: shell, index: index, height: Self.row) {
+                            ConnectorIcon(connectors: shell.center?.connectors, id: connector.id, size: 18)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(connector.name).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
                                 Text(connector.detail).font(.system(size: 11)).foregroundStyle(Theme.quiet).lineLimit(1)
@@ -352,7 +180,7 @@ struct ConnectorRows: View {
                     }
                     PickerRow(shell: shell, index: picker.connectors.count, height: Self.row) {
                         Image(systemName: "plus").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.quiet)
-                        Text(picker.connectors.isEmpty ? "Add a connector in Settings…" : "Add or change in Settings…")
+                        Text(picker.connectors.isEmpty ? "Add a connector in the Gallery…" : "Add or change in the Gallery…")
                             .font(.system(size: 13)).foregroundStyle(Theme.ink)
                     } trailing: {
                     }

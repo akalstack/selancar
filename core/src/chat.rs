@@ -305,6 +305,8 @@ pub struct Question {
     pub choices: Vec<Choice>,
     pub important: bool,
     pub kind: QuestionKind,
+    /// The id of the connector it is about, for its icon.
+    pub connector: Option<String>,
 }
 
 #[allow(clippy::large_enum_variant)] // Boxes cannot cross to Swift.

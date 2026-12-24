@@ -206,12 +206,13 @@ final class BrowserStore {
     @ObservationIgnored var didClose: (TabID) -> Void = { _ in }
     /// It went to another window, and is not closed.
     @ObservationIgnored var didGiveAway: (TabID) -> Void = { _ in }
-    /// The page of Settings, which is no website and needs the window it is in.
-    @ObservationIgnored var makeSettings: () -> (any PageEngine)? = { nil }
-    /// Settings came along from another window.
-    @ObservationIgnored var tookSettings: (any PageEngine) -> Void = { _ in }
+    /// Settings or the Gallery, which are no websites and need the window they are in.
+    @ObservationIgnored var makeOwnPage: (URL) -> (any PageEngine)? = { _ in nil }
+    /// One of them came along from another window.
+    @ObservationIgnored var tookOwnPage: (OwnTab) -> Void = { _ in }
     /// The tab of the person that shows Settings.
     var settingsTab: TabID? { tabs.tabs.first { $0.url?.isSettings == true }?.id }
+    var galleryTab: TabID? { tabs.tabs.first { $0.url?.isGallery == true }?.id }
     /// Anything that the next start should know.
     @ObservationIgnored var didChange: () -> Void = {}
     /// A site wants something. The window asks the person.
@@ -368,7 +369,7 @@ final class BrowserStore {
     // MARK: Two engines
 
     private func makePage(for url: URL, isProtected: Bool) -> any PageEngine {
-        if url.isSettings, let page = makeSettings() { return page }
+        if url.isOwnPage, let page = makeOwnPage(url) { return page }
         return isProtected ? space.playback?.engines.makeProtectedPage() ?? engine.makePage() : engine.makePage()
     }
 
@@ -381,7 +382,7 @@ final class BrowserStore {
     /// Sends the tab to an address, in the engine this address opens in. Nothing is asked for before that is known.
     private func go(_ url: URL, in id: TabID) {
         guard let model = models[id], let page = model.page else { return }
-        if url.isSettings { return arrive(at: url, in: model, isProtected: false) }
+        if url.isOwnPage { return arrive(at: url, in: model, isProtected: false) }
         guard let playback = space.playback else {
             return arrive(at: url, in: model, isProtected: page.engine.playsProtected)
         }
@@ -396,10 +397,16 @@ final class BrowserStore {
         }
     }
 
+    /// A page of Selancar and a website never take each other's place in one engine.
+    private func isElsewhere(_ engine: any PageEngine, _ url: URL) -> Bool {
+        guard let own = engine as? OwnTab else { return url.isOwnPage }
+        return !own.shows(url)
+    }
+
     private func arrive(at url: URL, in model: TabModel, isProtected: Bool, keepsHistory: Bool = true) {
         model.goingTo = nil
         if let old = model.page,
-            space.playback != nil && old.engine.playsProtected != isProtected || old.engine is SettingsTab != url.isSettings
+            space.playback != nil && old.engine.playsProtected != isProtected || isElsewhere(old.engine, url)
         {
             changeEngine(of: model, for: url, isProtected: isProtected, keepsHistory: keepsHistory)
         }
@@ -609,7 +616,7 @@ final class BrowserStore {
                 old.page = nil
                 model.page?.engine.delegate = self
                 model.page?.engine.linkCatcher = linkCatcher
-                if let page = model.page?.engine, page is SettingsTab { tookSettings(page) }
+                if let page = model.page?.engine as? OwnTab { tookOwnPage(page) }
                 model.page?.refresh()
                 models[id] = model
             }
@@ -798,13 +805,13 @@ final class BrowserStore {
     private func tellEngine() {
         for tab in tabs.all { mute(tab) }
         guard let window else { return }
-        // Settings is no page of the engine, so nobody there hears of it.
+        // Settings and the Gallery are no pages of the engine, so nobody there hears of them.
         func pages(_ tabs: [BrowserTab]) -> [any PageEngine] {
-            tabs.compactMap { models[$0.id]?.page?.engine }.filter { !($0 is SettingsTab) }
+            tabs.compactMap { models[$0.id]?.page?.engine }.filter { !($0 is OwnTab) }
         }
         let active = activePage?.engine
         engine.arrange(
-            pages(tabs.all), pinnedCount: pages(tabs.pinned).count, active: active is SettingsTab ? nil : active, in: window)
+            pages(tabs.all), pinnedCount: pages(tabs.pinned).count, active: active is OwnTab ? nil : active, in: window)
     }
 
     // MARK: Sound
@@ -866,7 +873,7 @@ final class BrowserStore {
 
     /// Never the page in view, one AI works on, or one whose file is still coming.
     func mayRest(_ id: TabID) -> Bool {
-        guard let page = models[id]?.page, page.url?.isSettings == false, page.failure == nil, models[id]?.place.view == .page
+        guard let page = models[id]?.page, page.url?.isOwnPage == false, page.failure == nil, models[id]?.place.view == .page
         else {
             return false
         }
@@ -875,9 +882,9 @@ final class BrowserStore {
         return !inView.contains(id) && !needsPage(id) && !isLoading
     }
 
-    /// Settings needs little and never sleeps.
+    /// Settings and the Gallery need little and never sleep.
     var loaded: Set<TabID> {
-        Set(models.filter { $0.value.page.map { !$0.isAsleep && $0.url?.isSettings != true } == true }.keys)
+        Set(models.filter { $0.value.page.map { !$0.isAsleep && $0.url?.isOwnPage != true } == true }.keys)
     }
 
     func sleepUnused(_ saving: MemorySaving, _ pressure: MemoryPressure = .normal, now: Date = .now) async {

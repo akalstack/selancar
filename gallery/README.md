@@ -13,6 +13,7 @@ A folder in `skills/` with a `SKILL.md`, in the open [Agent Skills](https://agen
 | `selancar-category` | Reading, Writing, Shopping, Daily life, Learning, Work or Mail |
 | `selancar-version` | A number that goes up with every change |
 | `selancar-sites` | Only when it is for certain sites, with commas |
+| `selancar-example` | What a person could write to try it, with at most 60 characters |
 | `selancar-starter` | `"yes"` when it comes with Selancar |
 
 Further texts may lie beside it. Scripts may not.
@@ -39,6 +40,10 @@ A file `macros/<id>.json`. Macros come with a later version. Until then there ar
 ```
 
 `needs_ai` says whether one of its steps asks an AI. With AI off, the Gallery shows only macros without such a step. What is inside `macro` belongs to the part of Selancar that runs macros, and the Gallery hands it over as it is.
+
+## The first page
+
+`discover.json` has what Discover shows, chosen by hand and the same for everybody: `start` with three skills, `apps` with their site and connector, and `lists`. The icon of an app has its `id` as its name in `Resources/Services`. There are no numbers of downloads and no ratings, because Selancar does not count its users.
 
 ## What is looked at
 

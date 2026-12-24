@@ -24,6 +24,9 @@ final class Connectors {
     private(set) var needSignIn: Set<String> = []
     /// Services that only let in apps they know. The person can enter what the service gave them.
     private(set) var needApp: Set<String> = []
+    /// What they sent as their icon, after it was looked at.
+    private(set) var pictures: [String: NSImage] = [:]
+    private var folder: URL { center.shared.home.folder }
 
     init(center: AICenter, host: ProfileAI) {
         self.center = center
@@ -37,7 +40,41 @@ final class Connectors {
         return words.prefix(1).uppercased() + words.dropFirst()
     }
 
-    func read(_ engine: Engine) async { all = (try? await engine.connectors()) ?? [] }
+    func read(_ engine: Engine) async {
+        all = (try? await engine.connectors()) ?? []
+        for connector in all where pictures[connector.id] == nil {
+            if let picture = ConnectorPicture.read(connector.id, in: folder) { pictures[connector.id] = picture }
+        }
+    }
+
+    // MARK: Its icon
+
+    /// The addresses in the reviewed list, and the entry of each.
+    private var known: [String: String] {
+        Dictionary(
+            center.shared.skills.gallery.compactMap { item in
+                if case .connector(let address, _, _) = item.what { (address, item.id) } else { nil }
+            }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Of one that is not here yet.
+    func mark(name: String, address: String) -> ServiceMark {
+        ServiceMark.connector(id: "", name: name, address: address, known: known, hasPicture: false)
+    }
+
+    func mark(of connector: Connector) -> ServiceMark {
+        let address: String? = if case .web(let address, _) = connector.place { address } else { nil }
+        return ServiceMark.connector(
+            id: connector.id, name: connector.name, address: address, known: known, hasPicture: pictures[connector.id] != nil)
+    }
+
+    /// Only while the person adds or tests it. One whose icon ships with the app is not asked for any.
+    private func fetchPicture(_ id: String, _ engine: Engine) async {
+        guard let connector = self[id] else { return }
+        if case .service = mark(of: connector) { return }
+        guard let data = try? await engine.connectorIcon(id: id), self[id] != nil else { return }
+        pictures[id] = ConnectorPicture.keep(data, for: id, in: folder)
+    }
 
     subscript(id: String) -> Connector? { all.first { $0.id == id } }
 
@@ -52,35 +89,81 @@ final class Connectors {
         return added.id
     }
 
-    func has(address: String) -> Bool {
-        all.contains { if case .web(let known, _) = $0.place { known == address } else { false } }
+    func at(_ address: String) -> Connector? {
+        all.first { if case .web(let known, _) = $0.place { known == address } else { false } }
     }
 
-    /// Signing in, or what is still missing, is said beside it in Settings.
+    /// From the Gallery: adds it, and the person signs in right away when it needs that. What is still missing is said
+    /// beside it, and it stays, so nobody begins again.
     /// - Returns: Why it could not be added.
-    func addFromGallery(name: String, address: String, key: String) async -> String? {
+    func connect(name: String, address: String, key: String = "") async -> String? {
         do {
+            let engine = try await center.open()
             let headers = key.isEmpty ? [:] : ["Authorization": "Bearer \(key)"]
-            _ = try await add(NewConnector(name: name, place: .web(address: address, headers: headers)))
+            let id = try await engine.addConnector(
+                new: NewConnector(name: name, place: .web(address: address, headers: headers))
+            ).id
+            await read(engine)
+            await lookNow(id)
+            if needSignIn.contains(id) {
+                guard await signInNow(id, returnsToGallery: true) else { return nil }
+                await lookNow(id)
+            }
+            if isReady(id) { host.notify(Notice(text: "\(self[id]?.name ?? name) is connected")) }
             return nil
         } catch { return AICenter.words(error) }
+    }
+
+    /// It answered, and nothing is missing.
+    func isReady(_ id: String) -> Bool {
+        work[id] == nil && problems[id] == nil && !needSignIn.contains(id) && !needApp.contains(id) && self[id]?.lookedAt != nil
+    }
+
+    func setInNewChats(_ id: String, _ isOn: Bool) {
+        Task { [host, center] in
+            defer { keep(host, center) }
+            guard let engine = try? await center.open() else { return }
+            try? await engine.setConnectorInNewChats(id: id, on: isOn)
+            await read(engine)
+        }
+    }
+
+    /// The connector stays, and the person can sign in again.
+    func signOut(_ id: String) {
+        Task { [host, center] in
+            defer { keep(host, center) }
+            guard let engine = try? await center.open() else { return }
+            try? await engine.signOutOfConnector(id: id)
+            problems[id] = nil
+            needSignIn.insert(id)
+            await read(engine)
+        }
     }
 
     /// Connects anew and reads what it can do.
     func look(at id: String) {
         guard work[id] == nil else { return }
+        // Before the task begins, so nobody starts it twice.
         work[id] = .looking
         Task { [host, center] in
             defer { keep(host, center) }
-            defer { work[id] = nil }
-            do {
-                let engine = try await center.open()
-                let report = try await engine.lookAtConnector(id: id)
-                problems[id] = report.needsSignIn ? nil : report.problem
-                if report.needsSignIn { needSignIn.insert(id) } else { needSignIn.remove(id) }
-                await read(engine)
-            } catch { problems[id] = AICenter.words(error) }
+            work[id] = nil
+            await lookNow(id)
         }
+    }
+
+    private func lookNow(_ id: String) async {
+        guard work[id] == nil else { return }
+        work[id] = .looking
+        defer { work[id] = nil }
+        do {
+            let engine = try await center.open()
+            let report = try await engine.lookAtConnector(id: id)
+            problems[id] = report.needsSignIn ? nil : report.problem
+            if report.needsSignIn { needSignIn.insert(id) } else { needSignIn.remove(id) }
+            await read(engine)
+            if !report.needsSignIn, report.problem == nil { await fetchPicture(id, engine) }
+        } catch { problems[id] = AICenter.words(error) }
     }
 
     func remove(_ id: String) {
@@ -91,6 +174,8 @@ final class Connectors {
             (problems[id], work[id]) = (nil, nil)
             needSignIn.remove(id)
             needApp.remove(id)
+            pictures[id] = nil
+            ConnectorPicture.remove(id, in: folder)
             await read(engine)
         }
     }
@@ -100,13 +185,14 @@ final class Connectors {
         guard work[id] == nil else { return }
         Task { [host, center] in
             defer { keep(host, center) }
-            guard await signInNow(id) else { return }
+            guard await signInNow(id, returnsToGallery: true) else { return }
             look(at: id)
             host.notify(Notice(text: "Signed in to \(self[id]?.name ?? "the connector")"))
         }
     }
 
-    private func signInNow(_ id: String) async -> Bool {
+    /// - Parameter returnsToGallery: Goes back there when the person is still at the sign-in. A card in a chat has its own place.
+    private func signInNow(_ id: String, returnsToGallery: Bool = false) async -> Bool {
         work[id] = .signingIn
         problems[id] = nil
         defer { work[id] = nil }
@@ -120,6 +206,11 @@ final class Connectors {
             try await engine.finishConnectorSignIn(id: id)
             needSignIn.remove(id)
             needApp.remove(id)
+            if returnsToGallery, let tab, let shell = host.shell(of: tab), shell.store.activeID == tab,
+                shell.store.galleryTab != nil
+            {
+                shell.openGallery()
+            }
         } catch {
             problems[id] = AICenter.words(error)
             if case EngineError.Problem(let problem) = error, problem.kind == .needsClientId { needApp.insert(id) }
@@ -207,7 +298,13 @@ final class Connectors {
 
 extension ShellModel {
     /// Of the chat in view, or for the one that begins with the next question.
-    var connectorIDs: [String] { (view != .start ? chat?.connectors : nil) ?? self.input?.connectors ?? [] }
+    var connectorIDs: [String] { (view != .start ? chat?.connectors : nil) ?? self.input?.connectors ?? usualConnectors }
+
+    /// What a new chat begins with. Nothing, until the person says so for a connector.
+    var usualConnectors: [String] {
+        guard ai.isOn(.connectors) else { return [] }
+        return center?.connectors.all.filter(\.inNewChats).map(\.id) ?? []
+    }
 
     /// Without those that were removed.
     var chosenConnectors: [ConnectorChoice] {

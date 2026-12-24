@@ -7,6 +7,7 @@ metadata:
   selancar-title: Read the small print
   selancar-category: Reading
   selancar-version: "1"
+  selancar-example: "What should I know before I accept this?"
 ---
 
 Read all of it, then answer these in plain words, each with the words from the text it is based on:

@@ -233,6 +233,7 @@ private struct EntryView: View, Equatable {
         case .request(let request):
             RequestCard(
                 request: request, actions: chats.actions(of: request, in: chat.id, entry: entry.id, shell),
+                connectors: shell.center?.connectors,
                 landing: CardLanding(flights: shell.flights, key: FlightKey(chat: chat.id, entry: entry.id)))
         case .table(let table):
             ResultTableView(
@@ -261,8 +262,13 @@ private struct EntryView: View, Equatable {
             }
             .buttonStyle(PressStyle(scale: 0.985)).help("Open the note")
         case .usedSkill(let text):
-            Label(text, systemImage: BrowserCommand.showSkills.symbol).font(.system(size: 13)).foregroundStyle(Theme.quiet)
-                .lineLimit(2).accessibilityElement(children: .combine)
+            Label {
+                Text(text)
+            } icon: {
+                NamedSkillIcon(skills: shell.skills, name: text, size: 14)
+            }
+            .font(.system(size: 13)).foregroundStyle(Theme.quiet)
+            .lineLimit(2).accessibilityElement(children: .combine)
         }
     }
 }
@@ -311,11 +317,16 @@ private struct QuestionRow: View {
                 }
             }
             if let skill = entry.skill {
-                Label(skill, systemImage: BrowserCommand.showSkills.symbol).font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.accent).lineLimit(2)
-                    .padding(.horizontal, 12).padding(.vertical, 7)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.bubble))
-                    .accessibilityElement(children: .ignore).accessibilityLabel("With the skill \(skill)")
+                Label {
+                    Text(skill)
+                } icon: {
+                    NamedSkillIcon(skills: shell.skills, name: skill, size: 15, color: Theme.accent)
+                }
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Theme.accent).lineLimit(2)
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.bubble))
+                .accessibilityElement(children: .ignore).accessibilityLabel("With the skill \(skill)")
             }
             if entry.isUnread {
                 Text(chats.whenRead(chat.id)).font(.system(size: 12)).foregroundStyle(Theme.quiet).transition(.opacity)
@@ -596,7 +607,10 @@ struct ChatSuggestions: View {
                 if !skills.isEmpty {
                     section("Skills", isDemo: false) {
                         ForEach(skills) { skill in
-                            SuggestionRow(symbol: BrowserCommand.showSkills.symbol, title: skill.title) {
+                            SuggestionRow(
+                                symbol: ServiceMark.symbol(ofSkill: shell.skills?[skill.id]?.galleryID ?? ""),
+                                service: ServiceMark.service(ofSites: skill.sites), title: skill.title
+                            ) {
                                 shell.use(skill, from: .pointer)
                             }
                             .help(skill.about)
@@ -641,6 +655,8 @@ struct ChatSuggestions: View {
 
 struct SuggestionRow: View {
     let symbol: String
+    /// Its icon takes the place of the symbol.
+    var service: String?
     let title: String
     let action: () -> Void
     @State private var isHovering = false
@@ -648,7 +664,12 @@ struct SuggestionRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet).frame(width: 18)
+                if let service {
+                    ServiceIcon(mark: .service(service), size: 16).frame(width: 18)
+                } else {
+                    Image(systemName: symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet).frame(
+                        width: 18)
+                }
                 Text(title).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
                 Spacer(minLength: 0)
             }

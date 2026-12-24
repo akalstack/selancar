@@ -47,6 +47,8 @@ cp design/logo/final/Assets.car design/logo/final/Selancar.icns "$app/Contents/R
 cp -R Resources/Fonts "$app/Contents/Resources/"
 # The marks of the AI services, with their note.
 cp -R Resources/Providers "$app/Contents/Resources/"
+# The icons of the services in the Gallery, with their note.
+cp -R Resources/Services "$app/Contents/Resources/"
 # What the Gallery begins with.
 cp gallery/gallery.json "$app/Contents/Resources/"
 # Players that need the protected playback of the system. A newer one comes from the repository.

@@ -40,7 +40,7 @@ struct NavigationButtons: View {
             }
             if shell.isAvailable(.showGallery) {
                 Divider()
-                Button("Gallery…") { shell.showGallery() }
+                Button("Gallery…") { shell.openGallery() }
             }
         }
     }

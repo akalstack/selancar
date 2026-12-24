@@ -8,6 +8,7 @@ metadata:
   selancar-category: Writing
   selancar-version: "2"
   selancar-starter: "yes"
+  selancar-example: "Translate this into Indonesian"
 ---
 
 1. Translate into the language the person names, otherwise into the language they write in.

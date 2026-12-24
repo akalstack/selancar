@@ -9,6 +9,7 @@ metadata:
   selancar-category: Work
   selancar-version: "1"
   selancar-starter: "yes"
+  selancar-example: "What needs me today?"
 ---
 
 Look through my notifications and review requests on GitHub. List what waits for me, the most important first, with links. Change nothing.

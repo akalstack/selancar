@@ -94,14 +94,12 @@ extension AppTests {
 
         @Test func `the last row leads to all skills`() async throws {
             try await begin()
-            var shown = 0
-            shell.showSkills = { shown += 1 }
             shell.store.openNewTab(from: .keyboard)
             shell.mention(Mention(in: "/", cursor: 1))
             try await until("the skills") { shell.picker.kind == .skills }
             #expect(shell.picker.skills.count > 5 && shell.picker.skills.first?.heading == "All skills")
             shell.pick(shell.picker.skills.count)
-            #expect(shown == 1 && shell.tab?.input.skill == nil)
+            #expect(shell.galleryTab?.model.address == .part(.added))
             await finish()
         }
 
@@ -130,8 +128,6 @@ extension AppTests {
 
         @Test func `without a match the list says so, and Return sends what was typed`() async throws {
             try await begin()
-            var shown = 0
-            shell.showGallery = { shown += 1 }
             shell.store.openNewTab(from: .keyboard)
             await window.rest()
             window.makeFirstResponder(window.stage.input.text)
@@ -142,7 +138,10 @@ extension AppTests {
             // The arrow keys lead to the Gallery.
             text.doCommand(by: #selector(NSResponder.moveDown(_:)))
             text.doCommand(by: #selector(NSResponder.insertNewline(_:)))
-            #expect(shown == 1 && !shell.picker.isOpen)
+            #expect(shell.galleryTab?.model.address == .part(.discover) && !shell.picker.isOpen)
+            shell.store.openNewTab(from: .keyboard)
+            await window.rest()
+            window.makeFirstResponder(text)
             text.insertText("/zzqq", replacementRange: NSRange(location: NSNotFound, length: 0))
             try await until("nothing again") { shell.picker.hasNoSkill }
             text.insertText("/bin is full", replacementRange: NSRange(location: NSNotFound, length: 0))
@@ -151,7 +150,7 @@ extension AppTests {
             try await ai.will(.say("Then make room."))
             text.doCommand(by: #selector(NSResponder.insertNewline(_:)))
             _ = try await done()
-            #expect(chat.entries.first?.content == .question("/zzqq/bin is full") && shown == 1)
+            #expect(chat.entries.first?.content == .question("/zzqq/bin is full"))
             await finish()
         }
 
@@ -391,11 +390,12 @@ extension AppTests {
         @Test func `the Gallery is searched, and without AI it only has what needs none`() async throws {
             try await begin()
             let all = skills.gallery
-            #expect(GalleryFilter.items(all, .connectors, query: "", hasAI: true).count >= 5)
-            #expect(GalleryFilter.items(all, .all, query: "notion", hasAI: true).contains { $0.title.contains("Notion") })
-            #expect(GalleryFilter.items(all, .all, query: "", hasAI: false).isEmpty)
+            let shelf = try #require(shell.galleryShelf)
+            #expect(shelf.of(.connectors).count >= 5 && shelf.entries.count >= all.count)
+            #expect(shelf.search("notion").first?.title.contains("Notion") == true)
             #expect(shell.isAvailable(.showGallery))
             shell.ai.set(.none)
+            #expect(shell.galleryShelf == nil)
             #expect(!shell.isAvailable(.showGallery) && !shell.isAvailable(.showSkills))
             await finish()
         }

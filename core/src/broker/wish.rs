@@ -20,6 +20,7 @@ pub(super) fn own_step(kind: StepKind, words: StepWords) -> Step {
         can_undo: false,
         started_at: now(),
         ended_at: None,
+        connector: None,
     }
 }
 

@@ -9,6 +9,7 @@ metadata:
   selancar-category: Work
   selancar-version: "1"
   selancar-starter: "yes"
+  selancar-example: "What does my day look like?"
 ---
 
 Read today in my calendar. List what is coming in order, where I have to be, and the free time in between. Change nothing.

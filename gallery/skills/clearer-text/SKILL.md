@@ -7,6 +7,7 @@ metadata:
   selancar-title: Make my text clearer
   selancar-category: Writing
   selancar-version: "1"
+  selancar-example: "Make my mail clearer, keep my tone"
 ---
 
 1. Keep the meaning, the language and the person's own way of writing.

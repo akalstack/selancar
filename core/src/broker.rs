@@ -196,6 +196,7 @@ struct Card {
     /// Asked for a page and not for a step.
     by_page: bool,
     kind: QuestionKind,
+    connector: Option<String>,
 }
 
 impl ChatState {
@@ -599,7 +600,7 @@ impl ChatState {
         let (title, details) = gate::question(action, facts, needs);
         let site = facts.tab.as_ref().and_then(|t| site::site_of_text(&t.url));
         let tab = facts.tab.as_ref().map(|t| t.id.clone());
-        self.ask_card(Card { title, details, site, tab, by_page: action.is_none(), kind: QuestionKind::Approval }, needs, choices).await
+        self.ask_card(Card { title, details, site, tab, by_page: action.is_none(), kind: QuestionKind::Approval, connector: None }, needs, choices).await
     }
 
     async fn ask_card(self: &Arc<Self>, card: Card, needs: &[Need], choices: Vec<Choice>) -> bool {
@@ -611,8 +612,8 @@ impl ChatState {
     }
 
     async fn open_card(self: &Arc<Self>, card: Card, needs: &[Need], choices: Vec<Choice>) -> Reaction {
-        let Card { title, details, site, tab, by_page, kind } = card;
-        let question = Question { id: random_id(12), title, details, site, tab, choices, important: gate::is_important(needs), kind };
+        let Card { title, details, site, tab, by_page, kind, connector } = card;
+        let question = Question { id: random_id(12), title, details, site, tab, choices, important: gate::is_important(needs), kind, connector };
         let (answer, answered) = oneshot::channel();
         *lock(&self.question) = Some(OpenQuestion { question: question.clone(), answer, by_page });
         self.status(Status::WaitingForPerson);

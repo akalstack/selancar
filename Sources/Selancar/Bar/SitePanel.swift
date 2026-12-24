@@ -92,7 +92,7 @@ extension ShellModel {
 
     /// Of the page in view now.
     var currentSite: SitePanelModel.Site? {
-        guard let page = sitePage, let url = page.url, !url.isSettings else { return nil }
+        guard let page = sitePage, let url = page.url, !url.isOwnPage else { return nil }
         let isWeb = ["http", "https"].contains(url.scheme?.lowercased())
         return .init(
             url: url, origin: isWeb ? SiteRules.origin(url) : nil, name: AddressSite.name(of: page, in: self),

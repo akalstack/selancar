@@ -110,6 +110,8 @@ public struct ChatRequest: Equatable, Sendable {
     public var answer: String?
     /// The tab it is about, when that is not the one in view.
     public var tab: String?
+    /// The id of the connector it is about.
+    public var connector: String?
 
     public init(
         _ kind: Kind, _ text: String, detail: String = "", options: [String], answer: String? = nil, tab: String? = nil

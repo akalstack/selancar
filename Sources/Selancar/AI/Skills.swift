@@ -9,6 +9,9 @@ final class Skills {
     @ObservationIgnored private unowned let shared: AICore
     private(set) var all: [Skill] = []
     private(set) var gallery: [GalleryItem] = []
+    private(set) var discover = Discover(start: [], apps: [], lists: [])
+    /// The Gallery the person used last. What waits to be read or written opens there, and not in every window.
+    weak var shownIn: GalleryModel?
     private(set) var hasRead = false
     var chosenID: String?
     /// One that is open to be changed.
@@ -48,11 +51,12 @@ final class Skills {
         var old: Skill?
     }
 
-    /// Each window shows its own, also when both are open.
-    func review(inGallery: Bool) -> Binding<Review?> {
-        Binding(
-            get: { [self] in review.flatMap { ($0.item != nil) == inGallery ? $0 : nil } },
-            set: { [self] in review = $0 })
+    func review(in model: GalleryModel) -> Binding<Review?> {
+        Binding(get: { [self] in shownIn === model ? review : nil }, set: { [self] in review = $0 })
+    }
+
+    func draft(in model: GalleryModel) -> Binding<Draft?> {
+        Binding(get: { [self] in shownIn === model ? draft : nil }, set: { [self] in draft = $0 })
     }
 
     // MARK: Beginning
@@ -89,8 +93,13 @@ final class Skills {
 
     private func openGallery(_ core: Core) async {
         let list = Self.brought.path(percentEncoded: false)
-        if let opened = try? await core.openGallery(brought: list, place: Self.place) { gallery = opened.items }
+        if let opened = try? await core.openGallery(brought: list, place: Self.place) { show(opened) }
         Preferences.save(gallery.contains(where: \.worksWithoutAI), "galleryWithoutAI")
+    }
+
+    private func show(_ list: Gallery) {
+        if gallery != list.items { gallery = list.items }
+        if discover != list.discover { discover = list.discover }
     }
 
     private static let startedKey = "startedSkills", beforeKey = "promptsBefore"
@@ -271,6 +280,21 @@ final class Skills {
         } catch { problem = (error as? SavedPrompt.FileProblem)?.words ?? "This file could not be opened." }
     }
 
+    /// Read and checked by Selancar, so it is there with one click. Its page has the whole text.
+    @discardableResult
+    func addFromGallery(_ item: GalleryItem, in shell: ShellModel) async -> Skill? {
+        let added = await change { try await $0.addFromGallery(item: item.id, version: item.version) }
+        guard let added else {
+            shell.notify(Notice(text: problem ?? "It could not be added"))
+            return nil
+        }
+        shell.notify(
+            Notice(
+                text: "\(added.skill.title) added",
+                action: ("Undo", { [self] in remove(added.id) })))
+        return added
+    }
+
     /// The person read it.
     func add(_ review: Review) async -> Bool {
         let added = await change { core in
@@ -302,7 +326,7 @@ final class Skills {
         await openGallery(core)
         if let place = Self.place {
             do {
-                gallery = try await core.refreshGallery(place: place).items
+                show(try await core.refreshGallery(place: place))
                 galleryProblem = nil
             } catch { galleryProblem = AICenter.words(error) }
         }
@@ -432,13 +456,13 @@ extension ShellModel {
     /// A file from the Finder. It is only shown.
     func read(action file: URL) {
         guard let skills else { return notify(Notice(text: "Skills need AI, which is off")) }
-        showSkills()
+        openGallery(.part(.added))
         skills.open(file)
     }
 
-    func makeSkill() {
-        skills?.draft = Skills.Draft(text: SkillText())
-        showSkills()
+    func makeSkill(_ name: String = "") {
+        openGallery()
+        skills?.draft = Skills.Draft(text: SkillText(name))
     }
 
     var canMakeSkillOfChat: Bool {
@@ -449,8 +473,8 @@ extension ShellModel {
         guard let skills, let chat, let core = chats?.core?.core(chat.id) else { return }
         Task {
             guard let engine = try? await center?.open(), let made = try? await engine.skillFromChat(chat: core) else { return }
+            openGallery()
             skills.draft = Skills.Draft(text: made.skill, chat: core)
-            showSkills()
         }
     }
 }

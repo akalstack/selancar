@@ -1,0 +1,66 @@
+import Foundation
+
+/// Which picture stands for a service. The one place that knows, for every list, label, card and step.
+public enum ServiceMark: Hashable, Sendable {
+    /// The service's own icon, which ships with the app: "github".
+    case service(String)
+    /// The picture a connector sent. The id is that of the connector.
+    case own(String)
+    case letter(String)
+
+    /// Files in Resources/Services. A test checks that each is there.
+    public static let services: Set<String> = [
+        "atlassian", "cloudflare", "context7", "github", "gmail", "google-calendar", "linear", "notion", "outlook", "sentry",
+        "slack", "stripe", "todoist",
+    ]
+
+    private static let sites = [
+        "github.com": "github", "mail.google.com": "gmail", "calendar.google.com": "google-calendar", "notion.so": "notion",
+        "app.slack.com": "slack", "slack.com": "slack", "outlook.live.com": "outlook", "outlook.office.com": "outlook",
+        "linear.app": "linear", "stripe.com": "stripe", "sentry.io": "sentry", "todoist.com": "todoist",
+        "atlassian.net": "atlassian", "cloudflare.com": "cloudflare",
+    ]
+
+    /// Of a skill that is made for this site. Every site it works on has to belong to that service.
+    public static func service(ofSites all: [String]) -> String? {
+        let found = Set(all.map { site in sites.first { site == $0.key || site.hasSuffix("." + $0.key) }?.value })
+        return found.count == 1 ? found.first ?? nil : nil
+    }
+
+    /// Of an entry in the Gallery.
+    public static func service(ofItem id: String) -> String? {
+        let name = id == "cloudflare-docs" ? "cloudflare" : id
+        return services.contains(name) ? name : nil
+    }
+
+    /// Of a connector the person has. A name says nothing: whoever is called GitHub gets the icon of GitHub only when the
+    /// address is letter for letter the one in the reviewed list.
+    /// - Parameter known: The address of each connector in the Gallery, and its id.
+    public static func connector(
+        id: String, name: String, address: String?, known: [String: String], hasPicture: Bool
+    ) -> ServiceMark {
+        if let service = address.flatMap({ known[$0] }).flatMap(service(ofItem:)) { return .service(service) }
+        return hasPicture ? .own(id) : .letter(name)
+    }
+
+    /// For a skill that belongs to no service, or to several: a symbol for what it does.
+    public static func symbol(ofSkill id: String, hasSites: Bool = false) -> String {
+        switch id {
+        case "mail-reply", "mail-unread", "mail-waiting": "envelope"
+        case "calendar-day", "calendar-free": "calendar"
+        case "check-claim": "checkmark.seal"
+        case "check-offer": "checkmark.shield"
+        case "clearer-text": "pencil.line"
+        case "compare-options": "rectangle.split.2x1"
+        case "explain-simply": "lightbulb"
+        case "page-to-table": "tablecells"
+        case "quiz-me": "graduationcap"
+        case "recipe-list": "fork.knife"
+        case "small-print": "doc.text.magnifyingglass"
+        case "summarize-page": "text.alignleft"
+        case "translate": "character.bubble"
+        case "trip-plan": "map"
+        default: hasSites ? "globe" : "text.book.closed"
+        }
+    }
+}

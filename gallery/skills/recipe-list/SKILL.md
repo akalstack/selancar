@@ -7,6 +7,7 @@ metadata:
   selancar-title: Recipe and shopping list
   selancar-category: Daily life
   selancar-version: "2"
+  selancar-example: "Make a shopping list for 6 people"
 ---
 
 1. Take only the recipe: how many it feeds, the time, what goes in, and the steps. Leave the story out.

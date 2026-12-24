@@ -158,8 +158,6 @@ final class ShellModel {
     @ObservationIgnored var toggleFullScreen: () -> Void = {}
     @ObservationIgnored var showLibrary: (LibraryPage) -> Void = { _ in }
     @ObservationIgnored var showRoutines: () -> Void = {}
-    @ObservationIgnored var showSkills: () -> Void = {}
-    @ObservationIgnored var showGallery: () -> Void = {}
     /// The menu bar and the window title follow these.
     @ObservationIgnored var didChangeAI: () -> Void = {}
 
@@ -192,8 +190,8 @@ final class ShellModel {
             pageMayHang()
             playbackMayTell()
         }
-        store.makeSettings = { [unowned self] in SettingsTab(in: self) }
-        store.tookSettings = { [unowned self] in ($0 as? SettingsTab)?.move(to: self) }
+        store.makeOwnPage = { [unowned self] in $0.isGallery ? GalleryTab(in: self) : SettingsTab(in: self) }
+        store.tookOwnPage = { [unowned self] in $0.move(to: self) }
         store.playbackChanged = { [unowned self] in playbackMayTell() }
         store.didHang = { [unowned self] in pageMayHang() }
         store.didClose = { [unowned self] in
@@ -674,7 +672,7 @@ final class ShellModel {
         question.ai = input.ai
         question.mode = input.mode
         question.fullAccess = input.fullAccessSites
-        question.connectors = input.connectors
+        question.connectors = input.connectors ?? usualConnectors
         question.skill = skill
         // What was typed goes into the chat as one thing. What a button asks only appears there.
         stage?.willSend()
@@ -932,7 +930,7 @@ final class ShellModel {
         if let feature = command.feature, !ai.isOn(feature) { return false }
         let page = view == .page ? store.activePage : nil
         // It has a search of its own, and is no page that can be copied, printed or kept.
-        if page?.url?.isSettings == true {
+        if page?.url?.isOwnPage == true {
             switch command {
             case .find: return true
             case .reload, .copyAddress, .toggleApp, .findNext, .findPrevious, .printPage, .showSite: return false
@@ -1055,7 +1053,7 @@ final class ShellModel {
         case .widenPanel: stepPanel(by: 40)
         case .narrowPanel: stepPanel(by: -40)
         case .toggleFullChat: view == .chat ? showPageOfFullChat(from: origin) : showFullChat(from: origin)
-        case .find: if let settingsTab { settingsTab.search() } else { openFind() }
+        case .find: if let ownTab { ownTab.search() } else { openFind() }
         case .findNext: findNext(forward: true)
         case .findPrevious: findNext(forward: false)
         case .zoomIn: zoom(1)
@@ -1092,10 +1090,10 @@ final class ShellModel {
         case .showRoutines: showRoutines()
         case .newRoutine: makeRoutine(from: "")
         case .routineFromChat: makeRoutineOfChat()
-        case .showSkills: showSkills()
+        case .showSkills: openGallery(.part(.added))
         case .newSkill: makeSkill()
         case .skillFromChat: makeSkillOfChat()
-        case .showGallery: showGallery()
+        case .showGallery: openGallery()
         }
     }
 

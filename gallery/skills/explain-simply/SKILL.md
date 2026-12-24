@@ -8,6 +8,7 @@ metadata:
   selancar-category: Reading
   selancar-version: "1"
   selancar-starter: "yes"
+  selancar-example: "Explain this page in plain words"
 ---
 
 1. Find out what is difficult: special words, long sentences, or something that has to be known first.

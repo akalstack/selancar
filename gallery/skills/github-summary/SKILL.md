@@ -9,6 +9,7 @@ metadata:
   selancar-category: Work
   selancar-version: "1"
   selancar-starter: "yes"
+  selancar-example: "What was decided in this issue?"
 ---
 
 Summarize the issue, pull request or repository on this page: what it is about, what was decided and what is still open.

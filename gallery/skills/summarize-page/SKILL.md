@@ -8,6 +8,7 @@ metadata:
   selancar-category: Reading
   selancar-version: "1"
   selancar-starter: "yes"
+  selancar-example: "Summarize this in five points"
 ---
 
 1. Read the whole page, also what comes below. For a long one, read on until the end.

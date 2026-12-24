@@ -588,6 +588,37 @@ impl Engine {
         .await
     }
 
+    /// The picture a connector that was just looked at names for itself, as it came. Nil when it has none.
+    pub async fn connector_icon(&self, id: String) -> Result<Option<Vec<u8>>> {
+        let inner = self.inner.clone();
+        self.on_core(async move {
+            inner.connectors_must_be_on()?;
+            Ok(inner.shared.connectors.icon(&inner.connector(&id)?.id).await)
+        })
+        .await
+    }
+
+    /// Forgets the sign-in on this Mac. The connector stays, and the person can sign in again.
+    pub async fn sign_out_of_connector(&self, id: String) -> Result<()> {
+        let inner = self.inner.clone();
+        self.on_core(async move {
+            let connector = inner.connector(&id)?;
+            inner.shared.connectors.sign_out(&connector.id).await;
+            inner.shared.change_settings(|s| s.connectors.iter_mut().filter(|c| c.id == id).for_each(|c| (c.signed_in, c.looked_at) = (false, None)));
+            Ok(())
+        })
+        .await
+    }
+
+    /// Whether a new chat may use it from the beginning.
+    pub async fn set_connector_in_new_chats(&self, id: String, on: bool) -> Result<()> {
+        self.on_disk(move |inner| {
+            inner.shared.change_settings(|s| s.connectors.iter_mut().filter(|c| c.id == id).for_each(|c| c.in_new_chats = on));
+            Ok(())
+        })
+        .await
+    }
+
     /// Also ends its connection and removes its keys. Chats that used it go on without it.
     pub async fn remove_connector(&self, id: String) -> Result<()> {
         let inner = self.inner.clone();

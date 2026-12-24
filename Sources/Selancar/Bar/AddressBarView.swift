@@ -237,7 +237,7 @@ struct AddressSite: View {
             HStack(spacing: 8) {
                 LoadingGlyph(
                     icon: page?.favicon,
-                    fallback: page == nil ? "magnifyingglass" : page?.url?.isSettings == true ? "gearshape" : "globe",
+                    fallback: page == nil ? "magnifyingglass" : page?.url?.ownSymbol ?? "globe",
                     isLoading: page?.isLoading == true, progress: page?.progress ?? 0, hasFailed: page?.failure != nil
                 )
                 // The ring of one tab does not close over the icon of the next.
@@ -257,7 +257,7 @@ struct AddressSite: View {
 
     /// The site. The address of an extension is only a long row of letters, so its name stands there.
     static func name(of page: PageModel, in shell: ShellModel) -> String {
-        if page.url?.isSettings == true { return page.displayTitle }
+        if page.url?.isOwnPage == true { return page.displayTitle }
         guard let url = page.url, url.scheme == "chrome-extension" else { return page.url?.siteName ?? "Untitled" }
         return shell.extensions.buttons.first { $0.id == url.host() }?.name ?? "Extension"
     }

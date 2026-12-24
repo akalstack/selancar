@@ -151,6 +151,7 @@ private struct SettingsList: View {
                     .accessibilityHidden(true)
                 PromptField("Search settings", text: $model.query, prompt: "Search")
                     .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Theme.ink).autocorrectionDisabled()
+                    .labelsHidden().accessibilityLabel("Search settings")
                     .focused($isSearching)
                     .onExitCommand { model.query = "" }
             }

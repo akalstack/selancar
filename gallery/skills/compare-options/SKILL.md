@@ -8,6 +8,7 @@ metadata:
   selancar-category: Shopping
   selancar-version: "1"
   selancar-starter: "yes"
+  selancar-example: "Compare the three laptops in my tabs"
 ---
 
 1. Take the options from the tabs and pages the person means. If it is not clear which ones, ask.

@@ -1,0 +1,16 @@
+{
+  "start": ["compare-options", "check-offer", "explain-simply"],
+  "apps": [
+    {"id": "github", "title": "GitHub", "site": "github.com", "connector": "github"},
+    {"id": "gmail", "title": "Gmail", "site": "mail.google.com"},
+    {"id": "google-calendar", "title": "Google Calendar", "site": "calendar.google.com"},
+    {"id": "notion", "title": "Notion", "site": "notion.so", "connector": "notion"},
+    {"id": "slack", "title": "Slack", "site": "app.slack.com"},
+    {"id": "outlook", "title": "Outlook", "site": "outlook.live.com"}
+  ],
+  "lists": [
+    {"title": "Connect your services", "note": "AI can look things up there without opening the page. It asks before it changes anything.", "items": ["atlassian", "notion", "linear", "github", "todoist", "stripe"]},
+    {"title": "Read and write", "items": ["summarize-page", "translate", "clearer-text", "small-print", "check-claim", "quiz-me"]},
+    {"title": "Shop, cook and travel", "items": ["trip-plan", "recipe-list", "check-offer", "compare-options"]}
+  ]
+}

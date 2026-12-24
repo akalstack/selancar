@@ -9,6 +9,7 @@ metadata:
   selancar-category: Mail
   selancar-version: "1"
   selancar-starter: "yes"
+  selancar-example: "What needs an answer?"
 ---
 
 Summarize my unread mail from the last days. Start with what needs an answer from me, then the rest in one line each. Do not reply, delete or archive anything.

@@ -208,9 +208,10 @@ nonisolated struct Transcript: Sendable {
                     ConnectorWords(
                         name: name, address: address, about: about, needsKey: signIn == .key, isReviewed: reviewed))
             }
-        let request = ChatRequest(
+        var request = ChatRequest(
             kind, question.title, detail: question.details.joined(separator: "\n"),
             options: Self.options(of: question), tab: question.tab)
+        request.connector = question.connector
         entries.append(ChatEntry(id: id("question " + question.id), content: .request(request)))
     }
 
@@ -380,6 +381,7 @@ nonisolated struct Transcript: Sendable {
             startedAt: Date(timeIntervalSince1970: TimeInterval(step.startedAt)),
             names: step.words.map(Self.names) ?? .init(only: step.title), here: step.here.map(Self.names),
             isLook: [.look, .find, .show].contains(step.kind))
+        result.connector = step.connector
         result.endedAt = step.endedAt.map { Date(timeIntervalSince1970: TimeInterval($0)) }
         result.state =
             switch step.state {

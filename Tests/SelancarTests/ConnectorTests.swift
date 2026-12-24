@@ -6,7 +6,7 @@ import Testing
 
 @testable import Selancar
 
-/// Connectors as a person meets them: added in Settings, chosen for one chat, asked about before anything changes.
+/// Connectors as a person meets them: added in the Gallery, chosen for one chat, asked about before anything changes.
 extension AppTests {
     @Suite struct ConnectorTests {
         private let shell: ShellModel
@@ -67,18 +67,46 @@ extension AppTests {
             }
         }
 
-        @Test func `connectors in Settings say what they are`() async throws {
+        @Test func `connectors in the Gallery say what they are, and Settings leads there`() async throws {
             let connector = try await add(), connectors = try #require(shell.center?.connectors)
             let settings = await AccessibilityTree.checkWindow(
                 "Settings with a connector",
                 SettingsView(shell: shell, center: WindowCenter(), model: SettingsModel(.ai)).frame(width: 900, height: 2000)
                     .environment(shell.motion))
-            #expect(settings.has("Button", "Show \(connector.name)"), "\(settings.description)")
+            #expect(settings.has("Button", "Open…"), "\(settings.description)")
+            shell.openGallery(.connector(connector.id))
+            let model = try #require(shell.galleryTab?.model)
             let page = await AccessibilityTree.checkWindow(
-                "connector", ConnectorPage(connectors: connectors, id: connector.id) {}.environment(shell.motion))
-            #expect(page.has("Button", "Remove…") && page.has("Button", "Done"), "\(page.description)")
+                "connector", GalleryView(shell: shell, model: model).frame(width: 900, height: 2000).environment(shell.motion))
+            #expect(page.has("Button", "Use \(connector.name)") && page.has("Button", "Back"), "\(page.description)")
             await AccessibilityTree.checkWindow(
                 "new connector", AddConnector(connectors: connectors) { _ in }.environment(shell.motion))
+        }
+
+        @Test func `one that is on for new chats is there when a chat begins, and can be left out`() async throws {
+            let connector = try await add(), connectors = try #require(shell.center?.connectors)
+            #expect(!connector.inNewChats && shell.connectorIDs.isEmpty)
+            connectors.setInNewChats(connector.id, true)
+            try await until("it is on") { connectors[connector.id]?.inNewChats == true }
+            shell.store.openNewTab(from: .keyboard)
+            #expect(shell.connectorIDs == [connector.id])
+            shell.toggle(shell.connectorChoices[0])
+            #expect(shell.connectorIDs.isEmpty, "left out of this one")
+            shell.store.openNewTab(from: .keyboard)
+            #expect(shell.connectorIDs == [connector.id])
+        }
+
+        @Test func `another connector called GitHub gets a letter, and signing out keeps it`() async throws {
+            let connector = try await add(), connectors = try #require(shell.center?.connectors)
+            var named = connector
+            named.name = "GitHub"
+            #expect(connectors.mark(of: named) == .letter("GitHub"))
+            named.place = .web(address: "https://github.evil.example/mcp", hasKey: false)
+            #expect(connectors.mark(of: named) == .letter("GitHub"))
+            connectors.signOut(connector.id)
+            try await until("signed out") {
+                connectors.needSignIn.contains(connector.id) && connectors[connector.id]?.lookedAt == nil
+            }
         }
 
         @Test func `what changes something waits for the person`() async throws {

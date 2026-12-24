@@ -180,10 +180,12 @@ private struct RoutineDetails: View {
             VStack(alignment: .leading, spacing: 0) {
                 head
                 if plan.skill != nil {
-                    Label(
-                        routines.skill(of: plan)?.skill.title ?? "A skill that was removed",
-                        systemImage: BrowserCommand.showSkills.symbol
-                    )
+                    let skill = routines.skill(of: plan)
+                    Label {
+                        Text(skill?.skill.title ?? "A skill that was removed")
+                    } icon: {
+                        SkillIcon(sites: skill?.skill.sites ?? [], id: skill?.galleryID ?? "", size: 15, color: Theme.accent)
+                    }
                     .font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accent).padding(.top, 14)
                 }
                 if !plan.task.isEmpty {

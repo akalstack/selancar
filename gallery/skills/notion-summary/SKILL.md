@@ -9,6 +9,7 @@ metadata:
   selancar-category: Work
   selancar-version: "2"
   selancar-starter: "yes"
+  selancar-example: "Sum this up with its open tasks"
 ---
 
 Summarize this Notion page in a few points, with open tasks and who they belong to. Change nothing.

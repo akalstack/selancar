@@ -417,6 +417,10 @@ pub struct Step {
     pub can_undo: bool,
     pub started_at: u64,
     pub ended_at: Option<u64>,
+    /// The id of the connector it used, for its icon.
+    #[serde(default)]
+    #[uniffi(default = None)]
+    pub connector: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]

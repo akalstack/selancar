@@ -25,12 +25,15 @@ struct CardLanding {
 struct RequestCard: View {
     let request: ChatRequest
     let actions: CardActions
+    /// For the icon of the one it is about.
+    var connectors: Connectors?
     /// Where an answer lands. Nil without a chat around the card.
     var landing: CardLanding?
 
-    init(request: ChatRequest, actions: CardActions, landing: CardLanding? = nil) {
+    init(request: ChatRequest, actions: CardActions, connectors: Connectors? = nil, landing: CardLanding? = nil) {
         self.request = request
         self.actions = actions
+        self.connectors = connectors
         self.landing = landing
     }
 
@@ -46,7 +49,14 @@ struct RequestCard: View {
                 Label("Selancar asks", systemImage: "checkmark.shield.fill").font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.accent).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(request.text).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink)
+                    HStack(alignment: .firstTextBaseline, spacing: 7) {
+                        if let id = request.connector {
+                            ConnectorIcon(connectors: connectors, id: id, size: 16).alignmentGuide(.firstTextBaseline) {
+                                $0.height - 3
+                            }
+                        }
+                        Text(request.text).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink)
+                    }
                     if !request.detail.isEmpty {
                         Text(isTask ? "AI says: “\(request.detail)”" : request.detail).font(.system(size: 13))
                             .foregroundStyle(Theme.quiet)
@@ -90,7 +100,10 @@ struct RequestCard: View {
             choices
         case .yourTurn: YourTurnContent(actions: actions)
         case .privateEntry(let field): PrivateContent(field: field, actions: actions)
-        case .connector(let words): ConnectorContent(words: words, actions: actions)
+        case .connector(let words):
+            ConnectorContent(
+                words: words, mark: connectors?.mark(name: words.name, address: words.address) ?? .letter(words.name),
+                actions: actions)
         case .approval, .question, .questions: choices
         }
     }
@@ -342,6 +355,7 @@ private struct PrivateContent: View {
 
 private struct ConnectorContent: View {
     let words: ConnectorWords
+    let mark: ServiceMark
     let actions: CardActions
     @State private var key = ""
     @State private var problem: String?
@@ -350,6 +364,7 @@ private struct ConnectorContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 8) {
+                ServiceIcon(mark: mark, size: 18)
                 Text(words.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
                 if !words.isReviewed { NotReviewed() }
             }

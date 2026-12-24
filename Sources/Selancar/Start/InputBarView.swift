@@ -478,7 +478,11 @@ private struct InputPills: View {
                         shell.togglePicker(.connectors)
                     } label: {
                         Pill(title: names > 2 ? title : nil, isOpen: shell.picker.kind == .connectors) {
-                            Image(systemName: "powerplug.fill").font(.system(size: 11, weight: .medium))
+                            HStack(spacing: 3) {
+                                ForEach(connectors.prefix(3)) {
+                                    ConnectorIcon(connectors: shell.center?.connectors, id: $0.id, size: 14)
+                                }
+                            }
                         }
                     }
                     .help("This chat may use \(connectors.map(\.name).formatted(.list(type: .and)))")
@@ -566,7 +570,8 @@ private struct SharedTabs: View {
                     card(title: skill.title, remove: "Remove the skill \(skill.title)") {
                         withAnimation(motion.morph(.entry)) { shell.input?.follow(nil) }
                     } icon: {
-                        Image(systemName: BrowserCommand.showSkills.symbol).font(.system(size: 11)).foregroundStyle(Theme.accent)
+                        SkillIcon(
+                            sites: skill.sites, id: shell.skills?[skill.id]?.galleryID ?? "", size: 14, color: Theme.accent)
                     } more: {
                         SkillPlaceMenu(shell: shell, skill: skill)
                     }

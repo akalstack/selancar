@@ -22,6 +22,8 @@ enum Theme {
     static let panel = dynamic(light: 0xF3F6FA, dark: 0x080B12)
     /// Behind the icon of a site that would vanish: light for a dark mark, dark for a light one.
     static let iconTile = dynamic(light: 0x5B6679, dark: 0xD9DFEA)
+    /// Behind the icon of a service. The makers draw their icons for white or for near black.
+    static let serviceTile = dynamic(light: 0xFFFFFF, dark: 0x111827)
     /// The input lies on the page color and has to stand out from it.
     static let input = dynamic(light: 0xFFFFFF, dark: 0x111723)
     /// Behind the active tab.
@@ -88,6 +90,21 @@ enum Theme {
         case 3: dynamic(light: 0x7553C4, dark: 0x9478E6)
         case 4: dynamic(light: 0x9A7000, dark: 0xB08A20)
         default: dynamic(light: 0xC04680, dark: 0xDB5C96)
+        }
+    }
+
+    /// Something works, or may happen by itself.
+    static let fine = dynamic(light: 0x1C7A4B, dark: 0x7FD6A6, strong: (0x105A35, 0xA9E8C6))
+
+    /// Each category of the Gallery has a calm color of its own.
+    static func category(_ name: String) -> Color {
+        switch name {
+        case "Writing": group(.purple)
+        case "Shopping": group(.green)
+        case "Learning": group(.yellow)
+        case "Daily life": group(.orange)
+        case "Work": group(.teal)
+        default: group(.blue)
         }
     }
 

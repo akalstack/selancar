@@ -8,6 +8,7 @@ use crate::broker::lock;
 use crate::say::say;
 use crate::skills::{self, SkillText};
 use crate::store::{private_dir, write_file};
+use crate::tools::{clip, visible};
 use ed25519_dalek::{Signature, VerifyingKey};
 use serde::Deserialize;
 use std::fs;
@@ -22,6 +23,38 @@ pub struct Gallery {
     /// It only ever goes up. An older list, signed or not, never replaces a newer one.
     pub number: u32,
     pub items: Vec<GalleryItem>,
+    pub discover: Discover,
+}
+
+/// What the first page shows, chosen by hand and the same for everybody.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize, uniffi::Record)]
+#[serde(default)]
+pub struct Discover {
+    /// Good to start with.
+    pub start: Vec<String>,
+    pub apps: Vec<GalleryApp>,
+    pub lists: Vec<GalleryList>,
+}
+
+/// A service with everything there is for it.
+#[derive(Debug, Clone, PartialEq, Deserialize, uniffi::Record)]
+pub struct GalleryApp {
+    /// Also the name of its icon.
+    pub id: String,
+    pub title: String,
+    #[serde(default)]
+    pub site: String,
+    /// The id of its connector, or nothing.
+    #[serde(default)]
+    pub connector: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize, uniffi::Record)]
+pub struct GalleryList {
+    pub title: String,
+    #[serde(default)]
+    pub note: String,
+    pub items: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -36,6 +69,8 @@ pub struct GalleryItem {
     pub sites: Vec<String>,
     /// It is added by itself the first time.
     pub starter: bool,
+    /// What a person could write to try it.
+    pub example: String,
     pub what: GalleryThing,
 }
 
@@ -72,6 +107,8 @@ pub enum ConnectorSignIn {
 struct List {
     number: u32,
     items: Vec<serde_json::Value>,
+    #[serde(default)]
+    discover: serde_json::Value,
 }
 
 #[derive(Deserialize)]
@@ -87,6 +124,8 @@ struct Entry {
     sites: Vec<String>,
     #[serde(default)]
     starter: bool,
+    #[serde(default)]
+    example: String,
     #[serde(default)]
     text: String,
     #[serde(default)]
@@ -115,7 +154,29 @@ fn read(data: &[u8]) -> Result<Gallery, String> {
             items.push(item);
         }
     }
-    Ok(Gallery { number: list.number, items })
+    // One that is not understood leaves the first page empty, and everything can still be found.
+    let discover = serde_json::from_value(list.discover).map(|d| known(d, &items)).unwrap_or_default();
+    Ok(Gallery { number: list.number, items, discover })
+}
+
+/// Only what is really there. An older app may not know every entry.
+fn known(mut discover: Discover, items: &[GalleryItem]) -> Discover {
+    let is_there = |id: &String| items.iter().any(|i| i.id == *id);
+    discover.start.retain(is_there);
+    for app in &mut discover.apps {
+        if !is_there(&app.connector) {
+            app.connector.clear();
+        }
+    }
+    discover.apps.retain(|app| {
+        let has_skill = !app.site.is_empty() && items.iter().any(|i| i.sites.contains(&app.site));
+        visible(&app.title) == app.title && (has_skill || !app.connector.is_empty())
+    });
+    for list in &mut discover.lists {
+        list.items.retain(is_there);
+    }
+    discover.lists.retain(|l| !l.items.is_empty() && visible(&l.title) == l.title && visible(&l.note) == l.note);
+    discover
 }
 
 fn item(entry: Entry) -> Option<GalleryItem> {
@@ -142,7 +203,18 @@ fn item(entry: Entry) -> Option<GalleryItem> {
         "macro" => GalleryThing::Macro { json: entry.steps?.to_string(), needs_ai: entry.needs_ai },
         _ => return None,
     };
-    Some(GalleryItem { id: entry.id, version: entry.version, title, description, maker, category: entry.category, sites, starter: entry.starter, what })
+    Some(GalleryItem {
+        id: entry.id,
+        version: entry.version,
+        title,
+        description,
+        maker,
+        category: entry.category,
+        sites,
+        starter: entry.starter,
+        example: clip(&visible(&entry.example), 90),
+        what,
+    })
 }
 
 /// - `key` and `signature` are base64, as for updates.
@@ -266,6 +338,22 @@ pub mod tests {
             assert_eq!(entry(bad.clone()), 1, "{bad}");
         }
         assert!(read(b"{").is_err());
+    }
+
+    #[test]
+    fn the_first_page_names_only_what_is_there() {
+        let mut value: serde_json::Value = serde_json::from_slice(&list(1, json!({}))).unwrap();
+        value["discover"] = json!({
+            "start": ["s", "gone"],
+            "apps": [{"id": "a", "title": "A", "site": "a.example", "connector": "gone"}],
+            "lists": [{"title": "One", "items": ["gone"]}, {"title": "Two", "note": "n", "items": ["gone", "s"]}],
+        });
+        let discover = read(&serde_json::to_vec(&value).unwrap()).unwrap().discover;
+        assert_eq!((discover.start, discover.apps.len()), (vec!["s".to_owned()], 0));
+        assert_eq!(discover.lists, vec![GalleryList { title: "Two".into(), note: "n".into(), items: vec!["s".into()] }]);
+        value["discover"] = json!("later");
+        let gallery = read(&serde_json::to_vec(&value).unwrap()).unwrap();
+        assert_eq!((gallery.items.len(), gallery.discover), (1, Discover::default()));
     }
 
     #[test]

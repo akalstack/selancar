@@ -28,6 +28,8 @@ public struct WorkStep: Equatable, Sendable, Identifiable {
     public var here: Names?
     /// It only showed or looked through something, and changed nothing in the browser.
     public var isLook: Bool
+    /// The id of the connector it used.
+    public var connector: String?
 
     /// Whole sentences, because a language may say each in its own way.
     public struct Names: Equatable, Sendable {
@@ -214,6 +216,11 @@ public struct StepGroup: Equatable, Sendable {
         /// More than one: the line opens into a list.
         public var steps: [WorkStep]
         public var isSite = false
+        /// The one all of its steps used.
+        public var connector: String? {
+            guard let first = steps.first?.connector, steps.allSatisfy({ $0.connector == first }) else { return nil }
+            return first
+        }
     }
 
     /// The lines of the opened group, oldest first.

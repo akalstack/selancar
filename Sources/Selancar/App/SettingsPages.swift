@@ -345,7 +345,7 @@ private struct ProfileName: View {
 
     var body: some View {
         TextField("Name", text: $text)
-            .labelsHidden().multilineTextAlignment(.leading)
+            .labelsHidden().multilineTextAlignment(.leading).accessibilityLabel("Name of the profile")
             .onChange(of: name, initial: true) { _, name in if text != name { text = name } }
             .task(id: text) {
                 try? await Task.sleep(for: .milliseconds(300))

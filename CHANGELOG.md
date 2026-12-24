@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The Gallery is one page in a tab** for everything you can add and everything you added: Discover, Skills, Connectors and Added, with search over all of it. Each thing has one button and a page of its own, with an example to try, what AI may do by itself and what it asks first. It takes the place of the windows for skills and for the Gallery, and of the connectors in Settings
+- **Services show their own icon** in the Gallery, the lists of + and /, the input, approval cards, the steps of a chat and routines. A connector gets the icon of a known service only at that service's address. Others show the picture they send, after a check, or their first letter
+- **Use in new chats** for each connector, off by default. Sign Out keeps a connector and removes its sign-in
 - **Protected videos are offered sooner:** on about 70 addresses known to protect their videos, such as Disney+, Netflix and Prime Video, the offer comes at the first visit, before anybody signs in. It comes once for each site. Settings can suggest a site of your own for everybody
 - **Formulas in answers** are set as in a book, between the words and on lines of their own. A copy has the text they were written with, and VoiceOver says them in words
 - **Charts in answers** for numbers AI read or worked out: lines, bars, parts of a whole and points. Pointing at one shows its value, Show as table has all of them, and the page they are from is linked

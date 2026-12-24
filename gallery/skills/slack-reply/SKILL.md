@@ -9,6 +9,7 @@ metadata:
   selancar-category: Work
   selancar-version: "1"
   selancar-starter: "yes"
+  selancar-example: "Thank them and suggest Monday"
 ---
 
 Draft a reply to the last messages in the open Slack conversation, in my tone and the language they use. Write it into the message field, but do not send it.

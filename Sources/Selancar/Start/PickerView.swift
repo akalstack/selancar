@@ -207,8 +207,7 @@ private struct SkillRow: View {
 
     var body: some View {
         PickerRow(shell: shell, index: index, height: SkillRows.row) {
-            Image(systemName: skill.sites.isEmpty ? BrowserCommand.showSkills.symbol : "globe")
-                .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet).frame(width: 18)
+            SkillIcon(sites: skill.sites, id: shell.skills?[skill.id]?.galleryID ?? "", size: 16).frame(width: 18)
             VStack(alignment: .leading, spacing: 1) {
                 Text(skill.title).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
                 Text(skill.about).font(.system(size: 11)).foregroundStyle(Theme.quiet).lineLimit(1)
@@ -340,8 +339,8 @@ struct TabIcon: View {
     let size: CGFloat
 
     var body: some View {
-        if shell.store.tabs[id]?.url?.isSettings == true {
-            Image(systemName: SettingsPage.general.symbol).font(.system(size: size * 0.85)).foregroundStyle(Theme.quiet)
+        if let symbol = shell.store.tabs[id]?.url?.ownSymbol {
+            Image(systemName: symbol).font(.system(size: size * 0.85)).foregroundStyle(Theme.quiet)
                 .frame(width: size, height: size).accessibilityHidden(true)
         } else if let icon = shell.store.icon(of: id) {
             SitePicture(icon: icon, size: size)

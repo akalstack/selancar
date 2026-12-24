@@ -8,6 +8,7 @@ metadata:
   selancar-category: Work
   selancar-version: "1"
   selancar-starter: "yes"
+  selancar-example: "Put all prices on this page into a table"
 ---
 
 1. Find what repeats on the page, such as products, people, dates or results. If there are several kinds, take the one the person means, or ask.

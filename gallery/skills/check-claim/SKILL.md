@@ -7,6 +7,7 @@ metadata:
   selancar-title: Is this true?
   selancar-category: Reading
   selancar-version: "2"
+  selancar-example: "Is it true that this was banned?"
 ---
 
 1. Say in one sentence what exactly is claimed, so that it can be checked.

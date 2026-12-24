@@ -118,7 +118,7 @@ impl ChatState {
                 if needs.iter().any(|n| matches!(n, Need::Leave(_))) && !matches!(gate::main_need(&needs), Some(Need::Leave(_))) {
                     details.push(say!("This task has read private things from elsewhere, and this goes to {connector}.", connector = connector.name));
                 }
-                if !self.ask_card(Card { title, details, ..Default::default() }, &needs, choices).await {
+                if !self.ask_card(Card { title, details, connector: Some(connector.id.clone()), ..Default::default() }, &needs, choices).await {
                     refused(&mut step);
                     return Reply::error(SAID_NO);
                 }
@@ -189,5 +189,6 @@ fn connector_step(connector: &Connector, tool: &ConnectorTool) -> Step {
     let what = if tool.title.is_empty() { tool.name.replace('_', " ") } else { tool.title.clone() };
     // The words of a tool are somebody else's, so nothing is made of them.
     let title = format!("{}: {}", connector.name, tools::clip(&what, 60));
-    super::wish::own_step(StepKind::Connector, StepWords { doing: title.clone(), done: title.clone(), could_not: title })
+    let words = StepWords { doing: title.clone(), done: title.clone(), could_not: title };
+    Step { connector: Some(connector.id.clone()), ..super::wish::own_step(StepKind::Connector, words) }
 }

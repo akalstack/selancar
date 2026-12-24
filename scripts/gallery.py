@@ -80,7 +80,7 @@ def skill(folder):
         "id": folder.name, "kind": "skill", "version": int(more.get("selancar-version", "0")), "title": more.get("selancar-title", ""),
         "description": head.get("description", ""), "maker": more.get("author", ""), "category": more.get("selancar-category", ""),
         "sites": sites, "starter": more.get("selancar-starter") == "yes", "license": head.get("license", ""),
-        "text": clean(body, "The text"), "files": files,
+        "example": more.get("selancar-example", ""), "text": clean(body, "The text"), "files": files,
     }
 
 
@@ -99,6 +99,8 @@ def check(entry):
     if entry["kind"] == "skill":
         need(entry["text"] and len(entry["text"].encode()) <= 12_000, "the text is empty or too long to read through")
         need(entry["license"], "it needs a license")
+        need(entry["example"] and "\n" not in entry["example"] and len(entry["example"]) <= 60, "it needs an example on one line, with at most 60 characters")
+        clean(entry["example"], "The example")
     elif entry["kind"] == "connector":
         need(entry["sign_in"] in SIGN_IN, f"sign_in is one of: {', '.join(SIGN_IN)}")
         for key in ("address", "about"):
@@ -132,6 +134,31 @@ def collect(root):
     return entries, wrong
 
 
+def discover(root, entries):
+    """The first page. Everything it names has to be there, and no numbers or ratings."""
+    kinds, sites = {e["id"]: e["kind"] for e in entries}, {s for e in entries for s in e.get("sites", [])}
+    page = json.loads((root / "discover.json").read_text()) if (root / "discover.json").exists() else {}
+    need(set(page) <= {"start", "apps", "lists"}, "it has only start, apps and lists")
+    need(len(page.get("start", [])) in (0, 3) and all(kinds.get(i) == "skill" for i in page.get("start", [])), "start has three skills")
+    for app in page.get("apps", []):
+        need(set(app) <= {"id", "title", "site", "connector"} and ID.fullmatch(app["id"]) and 0 < len(app["title"]) <= 40, "an app has id, title, site and connector")
+        clean(app["title"], "The title")
+        need("site" not in app or app["site"] in sites, f"no skill is for {app.get('site')}")
+        need("connector" not in app or kinds.get(app["connector"]) == "connector", f"{app.get('connector')} is no connector")
+        need("site" in app or "connector" in app, f"there is nothing for {app['title']}")
+    for part in page.get("lists", []):
+        need(set(part) <= {"title", "note", "items"} and 0 < len(part["title"]) <= 40 and len(part.get("note", "")) <= 140, "a list has title, note and items")
+        clean(part["title"] + part.get("note", ""), "A list")
+        need(2 <= len(part["items"]) <= 8 and len(set(part["items"])) == len(part["items"]), f"{part['title']} has two to eight entries")
+        need(len({kinds.get(i) for i in part["items"]} - {None}) == 1 and all(i in kinds for i in part["items"]), f"{part['title']} names something that is not there, or mixes kinds")
+    return page
+
+
+def words(entry):
+    """What an update would bring. An example is only shown before."""
+    return {k: v for k, v in entry.items() if k != "example"}
+
+
 def main():
     arguments = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     arguments.add_argument("--check", action="store_true")
@@ -141,18 +168,23 @@ def main():
     root, out = chosen.folder, chosen.folder / "gallery.json"
     entries, wrong = collect(root)
     before = json.loads(out.read_text()) if out.exists() else {"number": 0, "items": []}
-    changed = before["items"] != entries
+    page = {}
+    try:
+        page = discover(root, entries)
+    except (Wrong, KeyError, TypeError, ValueError) as e:
+        wrong.append(f"gallery/discover.json: {'it has no ' + str(e) if isinstance(e, KeyError) else e}")
+    changed = before["items"] != entries or before.get("discover", {}) != page
     old = {e["id"]: e for e in before["items"]}
     for entry in entries:
         was = old.get(entry["id"])
-        if was and was != entry and entry["version"] <= was["version"]:
+        if was and words(was) != words(entry) and entry["version"] <= was["version"]:
             wrong.append(f"gallery: {entry['id']} changed, so its version has to be {was['version'] + 1}")
     if wrong:
         sys.exit("\n".join(wrong))
     if changed and chosen.check:
         sys.exit("The Gallery's list is older than its folder. Run scripts/gallery.py")
     if changed:
-        text = json.dumps({"number": before["number"] + 1, "items": entries}, ensure_ascii=False, indent=1)
+        text = json.dumps({"number": before["number"] + 1, "items": entries, "discover": page}, ensure_ascii=False, indent=1)
         out.write_text(text + "\n", encoding="utf-8")
     if chosen.sign:
         sign = Path(__file__).resolve().parent / "gallery-sign.swift"

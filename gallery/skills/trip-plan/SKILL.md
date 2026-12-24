@@ -7,6 +7,7 @@ metadata:
   selancar-title: Plan a trip
   selancar-category: Daily life
   selancar-version: "2"
+  selancar-example: "Plan three days in Yogyakarta"
 ---
 
 1. Make sure of the place, the dates, who comes along, the budget and what they like. Ask for what is missing, all in one question.

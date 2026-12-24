@@ -6,6 +6,7 @@
 
 use crate::say::say;
 pub mod client;
+mod icons;
 pub mod oauth;
 
 use crate::broker::lock;
@@ -74,6 +75,9 @@ pub struct Connector {
     pub tools: Vec<ConnectorTool>,
     pub looked_at: Option<u64>,
     pub signed_in: bool,
+    /// A new chat may use it without being asked to. The person turns this on.
+    #[serde(default)]
+    pub in_new_chats: bool,
 }
 
 /// A connector the person is about to add, with its secrets still in it.
@@ -161,7 +165,7 @@ pub fn split(new: NewConnector, id: String, taken: &[String]) -> Result<(Connect
             ConnectorPlace::Web { address: url.into(), has_key: secrets.query.is_some() || !secrets.headers.is_empty() }
         }
     };
-    Ok((Connector { id, name, place, tools: vec![], looked_at: None, signed_in: false }, secrets))
+    Ok((Connector { id, name, place, tools: vec![], looked_at: None, signed_in: false, in_new_chats: false }, secrets))
 }
 
 fn at_home(path: &str) -> String {
@@ -488,6 +492,19 @@ impl Hub {
         Ok(tools)
     }
 
+    /// The picture the server names for itself. Only asked for while the person adds or tests it, and only what it said then.
+    /// Nothing is known about it: whoever shows it has to look at it first.
+    pub async fn icon(&self, id: &str) -> Option<Vec<u8>> {
+        let shared = self.slot(id);
+        let places = shared.lock().await.live.as_ref().map(|c| icons::places(&c.info))?;
+        for place in places.into_iter().take(3) {
+            if let Some(picture) = icons::fetch(&place).await {
+                return Some(picture);
+            }
+        }
+        None
+    }
+
     /// Uses a tool. Never twice, unless it is certain that the first time did not reach it.
     pub async fn call(&self, connector: &Connector, tool: &ConnectorTool, arguments: &Value) -> Result<Said, Trouble> {
         let shared = self.slot(&connector.id);
@@ -543,6 +560,13 @@ impl Hub {
                 client.end().await;
             }
         });
+    }
+
+    pub async fn sign_out(&self, id: &str) {
+        let mut secrets = self.secrets(id).await;
+        secrets.token = None;
+        self.keep(id, &secrets).await;
+        self.close(Some(id)).await;
     }
 
     /// Prepares a sign-in. The app opens its address in a tab.

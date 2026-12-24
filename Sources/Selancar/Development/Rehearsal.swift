@@ -119,12 +119,13 @@ enum Rehearsal {
             let text = SkillText(title, about: "Use it for \(title).", text: title, sites: Array(parts.dropFirst()))
             _ = await shell.skills?.save(Skills.Draft(text: text))
         case "use": if let skill = shell.usableSkills.first(where: { $0.name == value }) { shell.use(skill, from: .pointer) }
-        case "skills": shell.showSkills()
-        case "chooseSkill": shell.skills?.chosenID = shell.skills?.all.first { $0.name == value }?.id
+        case "skills": shell.openGallery(.part(.added))
+        case "chooseSkill": if let id = shell.skills?.all.first(where: { $0.name == value })?.id { shell.openGallery(.skill(id)) }
         case "editSkill":
             if let skill = shell.skills?.chosen { shell.skills?.draft = Skills.Draft(skill: skill, text: skill.skill) }
         case "readSkill": shell.skills?.open(URL(filePath: value))
-        case "gallery": shell.showGallery()
+        // "gallery:connectors", "gallery:item/github"
+        case "gallery": shell.openGallery(GalleryAddress(URL(string: "selancar:gallery/\(value)")) ?? .part(.discover))
         case "action": shell.read(action: URL(filePath: value))
         case "list":
             let kinds: [String: PickerModel.Kind] = [

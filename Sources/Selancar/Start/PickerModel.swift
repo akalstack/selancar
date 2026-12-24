@@ -304,7 +304,7 @@ extension ShellModel {
             let (hadSearch, foundNothing) = (picker.searchesSkills, picker.hasNoSkill)
             picker.close()
             if hadSearch { stage?.focusInput(selectingAll: false) } else { stage?.removeMention() }
-            guard let skill else { return foundNothing ? showGallery() : showSkills() }
+            guard let skill else { return openGallery(.part(foundNothing ? .discover : .added)) }
             withAnimation(motion.morph(.entry)) { self.input?.follow(skill) }
         case .providers where picker.models.indices.contains(index): pick(picker.models[index])
         case .permission: pick(Permission.allCases[index])
@@ -312,7 +312,7 @@ extension ShellModel {
         case .connectors where picker.connectors.indices.contains(index): toggle(picker.connectors[index])
         case .connectors:
             closePicker(returnsKeyboard: false)
-            openSettings(.ai)
+            openGallery(.part(.connectors))
         default: break
         }
     }

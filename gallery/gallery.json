@@ -1,5 +1,5 @@
 {
- "number": 3,
+ "number": 4,
  "items": [
   {
    "id": "calendar-day",
@@ -14,6 +14,7 @@
    ],
    "starter": true,
    "license": "GPL-3.0",
+   "example": "What does my day look like?",
    "text": "Read today in my calendar. List what is coming in order, where I have to be, and the free time in between. Change nothing.",
    "files": []
   },
@@ -30,6 +31,7 @@
    ],
    "starter": true,
    "license": "GPL-3.0",
+   "example": "When am I free this week?",
    "text": "Look through this week and next week in my calendar and list the free stretches of an hour or more on workdays. Change nothing.",
    "files": []
   },
@@ -44,6 +46,7 @@
    "sites": [],
    "starter": false,
    "license": "GPL-3.0",
+   "example": "Is it true that this was banned?",
    "text": "1. Say in one sentence what exactly is claimed, so that it can be checked.\n2. Look for the first source of it: a study, an office, the person who said it. Pages that only repeat each other count once.\n3. Find at least two good sources that do not depend on each other. Look at their date. If there is only one good source, say so and answer with care.\n4. Answer with one of: \"True\", \"Mostly true\", \"Misleading\", \"False\", \"Not known\". Then give the reason in two or three sentences.\n5. Link each source next to what it shows.\n\nLook as hard for what speaks against your answer as for what speaks for it. When sources disagree, say so.",
    "files": []
   },
@@ -58,6 +61,7 @@
    "sites": [],
    "starter": true,
    "license": "GPL-3.0",
+   "example": "Is this shop safe to buy from?",
    "text": "Go through the page and tell the person in short points:\n\n1. The full price: delivery, fees, taxes, and what it costs after a trial ends.\n2. How long it binds them and how to end it.\n3. Returns: how many days, who pays, what is excluded.\n4. Who sells it: name, address and a way to reach them.\n5. What looks odd: pressure with a countdown, a price far below others, payment only by transfer or gift card, an address that looks like that of another company, reviews that all sound the same.\n\nBegin with one of these: \"Looks fine\", \"Read this first\", or \"Better not\", and the most important reason. Say what you could not find. Do not buy, order or enter anything.",
    "files": []
   },
@@ -72,6 +76,7 @@
    "sites": [],
    "starter": false,
    "license": "GPL-3.0",
+   "example": "Make my mail clearer, keep my tone",
    "text": "1. Keep the meaning, the language and the person's own way of writing.\n2. Put the most important thing first. Make long sentences short. Take out what is said twice, and words that say nothing.\n3. Correct spelling and grammar.\n4. Add no facts, praise or promises that were not there. If something needed is missing, such as a date, put a question in brackets where it belongs.\n5. Show the new text first. Below, name the two or three changes that matter most.\n\nIf the text is in a field on a page, write it there only when the person asks, and never send it.",
    "files": []
   },
@@ -86,6 +91,7 @@
    "sites": [],
    "starter": true,
    "license": "GPL-3.0",
+   "example": "Compare the three laptops in my tabs",
    "text": "1. Take the options from the tabs and pages the person means. If it is not clear which ones, ask.\n2. Choose four to seven points that really make a difference, such as price with everything included, size, how long it lasts, and what others say.\n3. Make one table: a row for each point, a column for each option. Take every value from a page. Write \"not given\" where a page does not say it.\n4. Bring values into the same unit and currency before comparing, and say when you converted something.\n5. End with one sentence for each option: \"Take this one if …\". Name the one you would choose, and why.\n\nBuy, order and reserve nothing.",
    "files": []
   },
@@ -100,6 +106,7 @@
    "sites": [],
    "starter": true,
    "license": "GPL-3.0",
+   "example": "Explain this page in plain words",
    "text": "1. Find out what is difficult: special words, long sentences, or something that has to be known first.\n2. Explain the idea in two or three short sentences, as for a clever friend who knows nothing about the subject.\n3. Give one example from daily life.\n4. List the special words that appear, each with a short meaning.\n5. Say what it means for the person, if the text is about them, such as a letter from an office.\n\nDo not make it simpler than it is true. When something is not clear in the text itself, say so. For health, law and money, say who could be asked before deciding.",
    "files": []
   },
@@ -116,6 +123,7 @@
    ],
    "starter": true,
    "license": "GPL-3.0",
+   "example": "Draft a reply that asks for the steps",
    "text": "Draft a short, friendly comment for this issue or pull request. Write it into the comment field, but do not send it.",
    "files": []
   },
@@ -132,6 +140,7 @@
    ],
    "starter": true,
    "license": "GPL-3.0",
+   "example": "What was decided in this issue?",
    "text": "Summarize the issue, pull request or repository on this page: what it is about, what was decided and what is still open.",
    "files": []
   },
@@ -148,6 +157,7 @@
    ],
    "starter": true,
    "license": "GPL-3.0",
+   "example": "What needs me today?",
    "text": "Look through my notifications and review requests on GitHub. List what waits for me, the most important first, with links. Change nothing.",
    "files": []
   },
@@ -167,6 +177,7 @@
    ],
    "starter": true,
    "license": "GPL-3.0",
+   "example": "Say yes, but ask for Friday",
    "text": "Draft a reply to the open mail, in my tone and in the language of the mail. Write it into the reply field, but do not send it.",
    "files": []
   },
@@ -186,6 +197,7 @@
    ],
    "starter": true,
    "license": "GPL-3.0",
+   "example": "What needs an answer?",
    "text": "Summarize my unread mail from the last days. Start with what needs an answer from me, then the rest in one line each. Do not reply, delete or archive anything.",
    "files": []
   },
@@ -205,6 +217,7 @@
    ],
    "starter": true,
    "license": "GPL-3.0",
+   "example": "Who is still waiting for me?",
    "text": "Look through my inbox and list the mails that wait for an answer or a decision from me, the oldest first. Change nothing.",
    "files": []
   },
@@ -222,6 +235,7 @@
    ],
    "starter": true,
    "license": "GPL-3.0",
+   "example": "Sum this up with its open tasks",
    "text": "Summarize this Notion page in a few points, with open tasks and who they belong to. Change nothing.",
    "files": []
   },
@@ -239,6 +253,7 @@
    ],
    "starter": true,
    "license": "GPL-3.0",
+   "example": "List every open to-do here",
    "text": "List every open task on this page, with its owner and date when they are there. Change nothing.",
    "files": []
   },
@@ -253,6 +268,7 @@
    "sites": [],
    "starter": true,
    "license": "GPL-3.0",
+   "example": "Put all prices on this page into a table",
    "text": "1. Find what repeats on the page, such as products, people, dates or results. If there are several kinds, take the one the person means, or ask.\n2. Choose clear columns. When the person named some, use exactly those.\n3. Put one item in each row. Copy values as they are, and leave a cell empty when the page does not say it. Never guess.\n4. Include further pages of the list only when the person asks for all of them. Say how many rows you took and how many there are.\n5. Where each row comes from should be easy to check: keep its link.",
    "files": []
   },
@@ -267,6 +283,7 @@
    "sites": [],
    "starter": false,
    "license": "GPL-3.0",
+   "example": "Ask me questions about this chapter",
    "text": "1. Read the page and choose the five to eight things most worth knowing. A short page may hold fewer.\n2. Ask one question at a time, and wait for the answer. Begin easy. Mix knowing, understanding and using it.\n3. After each answer, say whether it was right, and why, in one or two sentences. Give a hint before giving a solution.\n4. Ask again later about what was wrong, in other words.\n5. At the end, say what sits well and what to read again, with the place on the page.\n\nTake questions only from the text. Be friendly and brief.",
    "files": []
   },
@@ -281,6 +298,7 @@
    "sites": [],
    "starter": false,
    "license": "GPL-3.0",
+   "example": "Make a shopping list for 6 people",
    "text": "1. Take only the recipe: how many it feeds, the time, what goes in, and the steps. Leave the story out.\n2. Fit the amounts to the number of people. If the person did not say it, keep the number of the page and name it.\n3. Give amounts in the units the person uses, and keep the first ones in brackets.\n4. Write the steps short, one action each, with heat and time. When the page leaves one out, give a usual value and say that it is yours.\n5. Then the shopping list, in groups as in a shop. Mark what most people have at home.\n6. Name common allergens, and a replacement for anything hard to find.",
    "files": []
   },
@@ -297,6 +315,7 @@
    ],
    "starter": true,
    "license": "GPL-3.0",
+   "example": "What did I miss in this channel?",
    "text": "Read the unread messages in the open Slack channel. Tell me what was decided, what was asked of me and what I can skip. Send nothing.",
    "files": []
   },
@@ -313,6 +332,7 @@
    ],
    "starter": true,
    "license": "GPL-3.0",
+   "example": "Thank them and suggest Monday",
    "text": "Draft a reply to the last messages in the open Slack conversation, in my tone and the language they use. Write it into the message field, but do not send it.",
    "files": []
   },
@@ -327,6 +347,7 @@
    "sites": [],
    "starter": false,
    "license": "GPL-3.0",
+   "example": "What should I know before I accept this?",
    "text": "Read all of it, then answer these in plain words, each with the words from the text it is based on:\n\n1. What does the person agree to do or pay?\n2. How long does it last, does it renew by itself, and how does it end?\n3. What may the other side change alone?\n4. What is done with the person's data, and who else gets it?\n5. What happens when something goes wrong? Who pays?\n6. What is unusual, compared with other texts of this kind?\n\nBegin with the two or three points that could hurt. Say what is missing. You are no lawyer: for something large, say so. Do not accept or sign anything.",
    "files": []
   },
@@ -341,6 +362,7 @@
    "sites": [],
    "starter": true,
    "license": "GPL-3.0",
+   "example": "Summarize this in five points",
    "text": "1. Read the whole page, also what comes below. For a long one, read on until the end.\n2. Begin with one sentence that says what it is and the most important thing in it.\n3. Then give three to six points in the order that matters to a reader, not in the order of the page. Keep numbers, dates and names exactly.\n4. When the page asks for something, such as a deadline or an answer, end with a line \"To do\".\n5. Leave out advertising, menus and comments. If a part could not be read, say which.\n\nWrite in the language of the person. Do not add what the page does not say.",
    "files": []
   },
@@ -355,6 +377,7 @@
    "sites": [],
    "starter": true,
    "license": "GPL-3.0",
+   "example": "Translate this into Indonesian",
    "text": "1. Translate into the language the person names, otherwise into the language they write in.\n2. Keep the tone, lists, headings, names, numbers and links. Do not shorten and do not explain in the middle of the text.\n3. Translate what is meant, not word by word. For a saying, use one that people say in the other language.\n4. After the text, list only the places where a choice was needed, such as polite or familiar, or a word with two meanings. Leave the list out if there are none. Write it in the language the person writes in.\n\nFor official papers, say that a certified translation may be needed.",
    "files": []
   },
@@ -369,6 +392,7 @@
    "sites": [],
    "starter": false,
    "license": "GPL-3.0",
+   "example": "Plan three days in Yogyakarta",
    "text": "1. Make sure of the place, the dates, who comes along, the budget and what they like. Ask for what is missing, all in one question.\n2. Look up what changes: opening days, holidays, weather at that time of year, papers needed to enter, and how to get around.\n3. Plan each day with no more than three fixed things, close to each other, and time to eat and rest. Name a way for each step and how long it takes.\n4. Give another idea for rain or a closed door.\n5. End with a rough sum of costs in the person's currency, and a short list of what has to be reserved, the most urgent first.\n\nIf something important is missing, make a draft with a sensible guess, say what you guessed, and ask at the end.\n\nLink the page behind each opening time and price. Book and pay nothing.",
    "files": []
   },
@@ -492,5 +516,80 @@
    "sign_in": "none",
    "about": "https://developers.cloudflare.com/agents/model-context-protocol/mcp-servers-for-cloudflare/"
   }
- ]
+ ],
+ "discover": {
+  "start": [
+   "compare-options",
+   "check-offer",
+   "explain-simply"
+  ],
+  "apps": [
+   {
+    "id": "github",
+    "title": "GitHub",
+    "site": "github.com",
+    "connector": "github"
+   },
+   {
+    "id": "gmail",
+    "title": "Gmail",
+    "site": "mail.google.com"
+   },
+   {
+    "id": "google-calendar",
+    "title": "Google Calendar",
+    "site": "calendar.google.com"
+   },
+   {
+    "id": "notion",
+    "title": "Notion",
+    "site": "notion.so",
+    "connector": "notion"
+   },
+   {
+    "id": "slack",
+    "title": "Slack",
+    "site": "app.slack.com"
+   },
+   {
+    "id": "outlook",
+    "title": "Outlook",
+    "site": "outlook.live.com"
+   }
+  ],
+  "lists": [
+   {
+    "title": "Connect your services",
+    "note": "AI can look things up there without opening the page. It asks before it changes anything.",
+    "items": [
+     "atlassian",
+     "notion",
+     "linear",
+     "github",
+     "todoist",
+     "stripe"
+    ]
+   },
+   {
+    "title": "Read and write",
+    "items": [
+     "summarize-page",
+     "translate",
+     "clearer-text",
+     "small-print",
+     "check-claim",
+     "quiz-me"
+    ]
+   },
+   {
+    "title": "Shop, cook and travel",
+    "items": [
+     "trip-plan",
+     "recipe-list",
+     "check-offer",
+     "compare-options"
+    ]
+   }
+  ]
+ }
 }

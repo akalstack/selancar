@@ -67,6 +67,8 @@ pub struct Client {
     /// The version both sides speak.
     version: String,
     next: u64,
+    /// What the server says about itself: its name, and pictures of it.
+    pub info: Value,
 }
 
 /// A result of a tool, before it is marked as text from outside.
@@ -100,7 +102,7 @@ impl Client {
         env.retain(|(name, _)| !matches!(name.as_str(), "CLAUDE_CONFIG_DIR" | "CODEX_HOME"));
         env.extend(secrets.env.iter().map(|(k, v)| (k.clone(), v.clone())));
         let running = process::start(&program, args, &env, folder).map_err(|p| said(p.text))?;
-        let mut client = Self { link: Link::Program(Box::new(running)), version: NEW.into(), next: 1 };
+        let mut client = Self { link: Link::Program(Box::new(running)), version: NEW.into(), next: 1, info: Value::Null };
         timeout(START_TIME, client.greet_program()).await.unwrap_or_else(|_| Err(said(say!("The program did not answer."))))?;
         Ok(client)
     }
@@ -109,7 +111,7 @@ impl Client {
         let url = Url::parse(address).map_err(|_| said(say!("This is not a web address.")))?;
         let headers = secrets.headers.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
         let web = Web { http: http(address)?, url, headers, token, session: None };
-        let mut client = Self { link: Link::Web(web), version: NEW.into(), next: 1 };
+        let mut client = Self { link: Link::Web(web), version: NEW.into(), next: 1, info: Value::Null };
         timeout(Duration::from_secs(40), client.greet_web()).await.unwrap_or_else(|_| Err(said(say!("The server did not answer."))))?;
         Ok(client)
     }
@@ -164,6 +166,7 @@ impl Client {
             return Err(said(say!("The server speaks a version that Selancar does not know.")));
         }
         self.version = version.into();
+        self.info = hello["serverInfo"].clone();
         Ok(())
     }
 
@@ -173,7 +176,10 @@ impl Client {
         let first = timeout(SILENCE, self.program_answer(&[asked])).await;
         if let Ok(answer) = first {
             match answer?.1 {
-                Ok(found) if speaks_new(&found["supportedVersions"]) => return Ok(()),
+                Ok(found) if speaks_new(&found["supportedVersions"]) => {
+                    self.info = found["serverInfo"].clone();
+                    return Ok(());
+                }
                 Err(error) if speaks_new(&error["data"]["supported"]) => return Ok(()),
                 _ => {}
             }
@@ -185,6 +191,7 @@ impl Client {
             match self.program_answer(&[asked, greeted]).await? {
                 (id, Ok(found)) if id == asked && speaks_new(&found["supportedVersions"]) => {
                     self.version = NEW.into();
+                    self.info = found["serverInfo"].clone();
                     return Ok(());
                 }
                 (id, _) if id == asked => {}
@@ -203,6 +210,9 @@ impl Client {
         let version = self.version.clone();
         let web = self.web_link();
         let answer = web.post(&question, Some(id), &version, &[]).await;
+        if let Ok((_, Some(m))) = &answer {
+            self.info = m["result"]["serverInfo"].clone();
+        }
         match &answer {
             Ok((_, Some(m))) if speaks_new(&m["result"]["supportedVersions"]) || speaks_new(&m["error"]["data"]["supported"]) => return Ok(()),
             Err(Fault::SignIn(_)) | Err(Fault::Said(_)) => return answer.map(drop),

@@ -7,6 +7,7 @@ metadata:
   selancar-title: Quiz me on this
   selancar-category: Learning
   selancar-version: "2"
+  selancar-example: "Ask me questions about this chapter"
 ---
 
 1. Read the page and choose the five to eight things most worth knowing. A short page may hold fewer.

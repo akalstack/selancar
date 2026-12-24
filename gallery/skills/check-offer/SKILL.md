@@ -8,6 +8,7 @@ metadata:
   selancar-category: Shopping
   selancar-version: "1"
   selancar-starter: "yes"
+  selancar-example: "Is this shop safe to buy from?"
 ---
 
 Go through the page and tell the person in short points:

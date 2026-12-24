@@ -35,7 +35,9 @@ extension AppTests {
             store.select(page, from: .keyboard)
             shell.openSettings(.sleep)
             #expect(store.activeID == tab && store.tabs.tabs.count == count, "the same tab")
-            #expect(shell.settingsTab?.model.page == .tabs && store.tabs[tab]?.url == SettingsPage.tabs.address)
+            #expect(shell.settingsTab?.model.page == .tabs)
+            // Tabs take over what changed in a page a moment later, all at once.
+            try await until("its address") { store.tabs[tab]?.url == SettingsPage.tabs.address }
         }
 
         @Test func `back and forward go through its pages, and what is typed stays while another tab is seen`() async throws {

@@ -17,11 +17,10 @@ struct AISettingsView: View {
         if shell.ai.isOn(.chat) { WritingSettings(look: shell.look) }
         if let center = shell.center {
             WhoAnswers(center: center)
-            if shell.ai.isOn(.connectors) { ConnectorSettings(connectors: center.connectors) }
             if shell.hasRoutines { RoutineSettings(shell: shell, routines: center.routines) }
             MemorySettings(shell: shell, memory: center.memory)
             Permissions(center: center, shell: shell)
-            SkillSettings(shell: shell, skills: center.shared.skills)
+            GallerySettings(shell: shell)
         }
     }
 }

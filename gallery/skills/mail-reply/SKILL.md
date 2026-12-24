@@ -9,6 +9,7 @@ metadata:
   selancar-category: Mail
   selancar-version: "1"
   selancar-starter: "yes"
+  selancar-example: "Say yes, but ask for Friday"
 ---
 
 Draft a reply to the open mail, in my tone and in the language of the mail. Write it into the reply field, but do not send it.
