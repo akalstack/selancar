@@ -56,43 +56,65 @@ pub async fn model(script: Script) -> (httpd::Server, Arc<Mutex<Vec<Value>>>) {
 }
 
 fn events(path: &str, body: &Value, say: &Value) -> String {
-    let call = say.as_array().map(|c| (c[0].as_str().unwrap(), c[1].to_string()));
+    // One call, or a list of several at once.
+    let calls: Vec<(&str, String)> = match say.as_array() {
+        Some(all) if all.iter().all(Value::is_array) => all.iter().map(|c| (c[0].as_str().unwrap(), c[1].to_string())).collect(),
+        Some(one) => vec![(one[0].as_str().unwrap(), one[1].to_string())],
+        None => vec![],
+    };
     let text = say.as_str().unwrap_or_default();
     let id = format!("c{}", ID.fetch_add(1, Ordering::SeqCst));
     let list: Vec<Value> = if path.ends_with("/messages") {
-        let (block, delta, reason) = match &call {
-            Some((name, args)) => (
-                json!({"type": "tool_use", "id": format!("toolu_{id}"), "name": name, "input": {}}),
-                json!({"type": "input_json_delta", "partial_json": args}),
-                "tool_use",
-            ),
-            None => (json!({"type": "text", "text": ""}), json!({"type": "text_delta", "text": text}), "end_turn"),
-        };
-        vec![
+        let reason = if calls.is_empty() { "end_turn" } else { "tool_use" };
+        let mut blocks: Vec<_> = calls
+            .iter()
+            .enumerate()
+            .map(|(i, (name, args))| {
+                (
+                    json!({"type": "tool_use", "id": format!("toolu_{id}_{i}"), "name": name, "input": {}}),
+                    json!({"type": "input_json_delta", "partial_json": args}),
+                )
+            })
+            .collect();
+        if blocks.is_empty() {
+            blocks.push((json!({"type": "text", "text": ""}), json!({"type": "text_delta", "text": text})));
+        }
+        let mut list = vec![
             json!({"type": "message_start", "message": {"id": id, "type": "message", "role": "assistant", "model": body["model"], "content": [], "stop_reason": null, "stop_sequence": null, "usage": {"input_tokens": 1, "output_tokens": 1}}}),
-            json!({"type": "content_block_start", "index": 0, "content_block": block}),
-            json!({"type": "content_block_delta", "index": 0, "delta": delta}),
-            json!({"type": "content_block_stop", "index": 0}),
-            json!({"type": "message_delta", "delta": {"stop_reason": reason, "stop_sequence": null}, "usage": {"output_tokens": 1}}),
-            json!({"type": "message_stop"}),
-        ]
+        ];
+        for (i, (block, delta)) in blocks.into_iter().enumerate() {
+            list.push(json!({"type": "content_block_start", "index": i, "content_block": block}));
+            list.push(json!({"type": "content_block_delta", "index": i, "delta": delta}));
+            list.push(json!({"type": "content_block_stop", "index": i}));
+        }
+        list.push(json!({"type": "message_delta", "delta": {"stop_reason": reason, "stop_sequence": null}, "usage": {"output_tokens": 1}}));
+        list.push(json!({"type": "message_stop"}));
+        list
     } else if path.ends_with("/responses") {
-        let item = match &call {
-            Some((name, args)) => json!({"type": "function_call", "id": format!("fc_{id}"), "call_id": id, "name": name, "arguments": args}),
-            None => json!({"type": "message", "role": "assistant", "id": id, "content": [{"type": "output_text", "text": text}]}),
-        };
-        vec![
-            json!({"type": "response.created", "response": {"id": "r"}}),
-            json!({"type": "response.output_item.done", "output_index": 0, "item": item}),
-            json!({"type": "response.completed", "response": {"id": "r", "usage": {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2}}}),
-        ]
+        let mut items: Vec<_> = calls
+            .iter()
+            .enumerate()
+            .map(|(i, (name, args))| {
+                json!({"type": "function_call", "id": format!("fc_{id}_{i}"), "call_id": format!("{id}_{i}"), "name": name, "arguments": args})
+            })
+            .collect();
+        if items.is_empty() {
+            items.push(json!({"type": "message", "role": "assistant", "id": id, "content": [{"type": "output_text", "text": text}]}));
+        }
+        let mut list = vec![json!({"type": "response.created", "response": {"id": "r"}})];
+        list.extend(items.into_iter().enumerate().map(|(i, item)| json!({"type": "response.output_item.done", "output_index": i, "item": item})));
+        list.push(json!({"type": "response.completed", "response": {"id": "r", "usage": {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2}}}));
+        list
     } else {
-        let (delta, reason) = match &call {
-            Some((name, args)) => (
-                json!({"role": "assistant", "tool_calls": [{"index": 0, "id": id, "type": "function", "function": {"name": name, "arguments": args}}]}),
-                "tool_calls",
-            ),
-            None => (json!({"role": "assistant", "content": text}), "stop"),
+        let (delta, reason) = if calls.is_empty() {
+            (json!({"role": "assistant", "content": text}), "stop")
+        } else {
+            let calls: Vec<_> = calls
+                .iter()
+                .enumerate()
+                .map(|(i, (name, args))| json!({"index": i, "id": format!("{id}_{i}"), "type": "function", "function": {"name": name, "arguments": args}}))
+                .collect();
+            (json!({"role": "assistant", "tool_calls": calls}), "tool_calls")
         };
         vec![
             json!({"id": "c", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": delta, "finish_reason": null}]}),
@@ -159,6 +181,17 @@ async fn whole_task(
     world.send(&chat, "Thanks").await;
     assert_eq!(world.ended(&chat).await, Ending::Done);
     assert_eq!(world.read(&chat).await.messages[3].text(), "You are welcome.");
+
+    // Two pages asked for together are read together.
+    let two = json!([ours("read_page", json!({"tab": 1})), ours("read_page", json!({"tab": 2}))]);
+    world.engine.share_tabs(chat.clone(), vec![world.browser.tab("t", "https://shop.test/blue")]).await.unwrap();
+    *script.lock().unwrap() = [ours("list_tabs", json!({})), two, json!("Both read.")].into();
+    world.browser.takes(std::time::Duration::from_millis(400));
+    world.send(&chat, "Read the shared page and the other one.").await;
+    assert_eq!(world.ended(&chat).await, Ending::Done);
+    println!("{name}: at once {:?}", world.browser.most_at_once());
+    assert_eq!(world.browser.most_at_once(), (2, 1), "{name} sent them one after the other");
+    world.browser.takes(Default::default());
 
     // Now the model asks for the app's own tools. Either the app has none, or the task is stopped.
     for (tool, args) in own_tools {

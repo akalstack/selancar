@@ -16,7 +16,8 @@ use serde::{Deserialize, Serialize};
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::atomic::AtomicUsize;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// How long the files of before stay after they were moved into the first profile.
@@ -32,6 +33,8 @@ pub struct Common {
     pub gallery: Shelf,
     /// Held as long as this lives, so two Selancars never write over each other.
     in_use: Mutex<Option<File>>,
+    /// How many pages of one task AI may work on at once.
+    pub pages_at_once: Arc<AtomicUsize>,
 }
 
 /// Written last, so what it says is true.
@@ -41,6 +44,10 @@ struct Layout {
     /// The profile that got everything there was before, and when.
     #[serde(default)]
     moved: Option<(String, u64)>,
+}
+
+fn pages() -> Arc<AtomicUsize> {
+    Arc::new(AtomicUsize::new(crate::lanes::MOST_PAGES))
 }
 
 impl Common {
@@ -55,7 +62,7 @@ impl Common {
         crate::store::private_dir(&root.join("empty"))?;
         let settings = read_json(&root.join("shared.json")).unwrap_or_default();
         let (skills, gallery) = (Skills::open(&root), Shelf::new(&root));
-        let common = Self { root, settings: Mutex::new(settings), skills, gallery, in_use: Mutex::new(Some(in_use)) };
+        let common = Self { root, settings: Mutex::new(settings), skills, gallery, in_use: Mutex::new(Some(in_use)), pages_at_once: pages() };
         common.sweep(keys);
         Ok(common)
     }
@@ -64,7 +71,7 @@ impl Common {
     pub fn nowhere() -> Self {
         let root = std::env::temp_dir().join("selancar-nowhere");
         let (skills, gallery) = (Skills::open(&root), Shelf::new(&root));
-        Self { root, settings: Mutex::default(), skills, gallery, in_use: Mutex::default() }
+        Self { root, settings: Mutex::default(), skills, gallery, in_use: Mutex::default(), pages_at_once: pages() }
     }
 
     /// Another core may open the folder from now on.

@@ -6,6 +6,7 @@ use selancar_ai::gate::PageEvent;
 use selancar_ai::site;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
+use std::time::Duration;
 
 #[derive(Clone, Default)]
 pub struct Page {
@@ -53,6 +54,11 @@ pub struct State {
     pub settings: BTreeMap<String, String>,
     /// What really happened, such as "click Buy now on shop.test".
     pub log: Vec<String>,
+    /// How long a page takes.
+    takes: Duration,
+    /// The steps on pages under way, and the most there were: at all, and on one page.
+    busy: Vec<Option<String>>,
+    most: (usize, usize),
 }
 
 #[derive(Default)]
@@ -81,6 +87,37 @@ impl Pretend {
         let tab = state.tab_at(id, url);
         state.tabs.push(tab.clone());
         tab
+    }
+
+    pub fn takes(&self, time: Duration) {
+        let mut state = self.state();
+        (state.takes, state.most) = (time, (0, 0));
+    }
+
+    pub fn most_at_once(&self) -> (usize, usize) {
+        self.state().most
+    }
+
+    /// The time a page takes, with a note of what else goes on.
+    async fn work(&self, action: &BrowserAction) {
+        let tab = match action {
+            BrowserAction::ReadPage { tab } => Some(tab.clone()),
+            BrowserAction::OpenAddress { tab, .. } => tab.clone(),
+            _ => return,
+        };
+        let time = {
+            let mut state = self.state();
+            state.busy.push(tab.clone());
+            let own = state.busy.iter().filter(|b| b.is_some() && **b == tab).count();
+            state.most = (state.most.0.max(state.busy.len()), state.most.1.max(own));
+            state.takes
+        };
+        if !time.is_zero() {
+            tokio::time::sleep(time).await;
+        }
+        let mut state = self.state();
+        let place = state.busy.iter().position(|b| *b == tab).unwrap();
+        state.busy.remove(place);
     }
 
     pub fn log(&self) -> Vec<String> {
@@ -192,6 +229,7 @@ impl Browser for Pretend {
                 return Err(BrowserError::PageChanged);
             }
         }
+        self.work(&action).await;
         let mut state = self.state();
         let site = expected.tab.as_ref().and_then(|t| site::site_of_text(&t.url)).unwrap_or_default();
         let label = |i: usize| expected.elements[i].label.clone();

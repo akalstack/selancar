@@ -597,6 +597,7 @@ async fn a_skill_stays_on_its_sites_also_after_a_restart() {
     world.engine.core().shut_down().await;
     let browser = world.browser.clone();
     let again = open_engine(world.folder.path(), browser.clone(), Default::default(), world.keys.clone()).await;
+    again.core().use_loop();
     tries();
     again.try_again(chat.clone(), None).await.unwrap();
     let start = Instant::now();

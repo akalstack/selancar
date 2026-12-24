@@ -8,6 +8,7 @@ use crate::chat::*;
 use crate::common::Common;
 use crate::connectors::Hub;
 use crate::gate::{self, Check, Choice, Gate, Level, Mode, Need, PageEvent, Rules, Verdict};
+use crate::lanes::{Lane, Lanes, Rest};
 use crate::offers;
 use crate::routines::{RoutineNews, Routines};
 use crate::say::{count, say, step};
@@ -113,6 +114,14 @@ struct OpenQuestion {
     by_page: bool,
 }
 
+/// It belongs to one page. What one page may do says nothing about another.
+struct JustAllowed {
+    /// Nil for a tab that was still to be made.
+    tab: Option<String>,
+    at: Instant,
+    needs: Vec<Need>,
+}
+
 /// One chat in memory.
 pub struct ChatState {
     pub id: String,
@@ -130,14 +139,18 @@ pub struct ChatState {
     pub takes_files: AtomicBool,
     pub paused: watch::Sender<bool>,
     question: Mutex<Option<OpenQuestion>>,
-    /// What the step under way was allowed, for things the page does because of it.
-    just_allowed: Mutex<Option<(Instant, Vec<Need>)>>,
+    /// Cards come one at a time, in the order they were asked for.
+    asking: tokio::sync::Mutex<()>,
+    /// The pages, or none, of those that wait behind the open card.
+    asking_next: Mutex<Vec<Option<String>>>,
+    /// What the steps under way were allowed, for things their pages do because of it.
+    just_allowed: Mutex<Vec<JustAllowed>>,
     /// Skills for a site that the AI heard about already.
     told_skills: Mutex<std::collections::HashSet<String>>,
     /// The memories the AI of this chat was given.
     told_memory: Mutex<Option<String>>,
-    /// Calls of one chat go one after the other, so there is one question at a time.
-    turn: tokio::sync::Mutex<()>,
+    /// Which steps may run beside each other.
+    lanes: Lanes,
     saving: Mutex<()>,
     save_waits: AtomicBool,
     pub deleted: AtomicBool,
@@ -202,10 +215,29 @@ struct Card {
     by_page: bool,
     kind: QuestionKind,
     connector: Option<String>,
+    /// Whoever asks has waited for the other cards already.
+    has_turn: bool,
+}
+
+/// One that waits behind the open card, until it goes.
+struct WaitsToAsk<'a> {
+    chat: &'a ChatState,
+    tab: Option<String>,
+}
+
+impl Drop for WaitsToAsk<'_> {
+    fn drop(&mut self) {
+        let mut next = lock(&self.chat.asking_next);
+        if let Some(i) = next.iter().position(|t| *t == self.tab) {
+            next.remove(i);
+        }
+        self.chat.emit(ChatEvent::QuestionsWait { count: next.len() as u32 });
+    }
 }
 
 impl ChatState {
     pub fn new(shared: Arc<Shared>, record: Record) -> Arc<Self> {
+        let lanes = Lanes::new(shared.common.pages_at_once.clone());
         Arc::new(Self {
             id: record.id.clone(),
             gate: Mutex::new(match &record.routine {
@@ -222,10 +254,12 @@ impl ChatState {
             running: Mutex::default(),
             paused: watch::channel(false).0,
             question: Mutex::default(),
+            asking: tokio::sync::Mutex::default(),
+            asking_next: Mutex::default(),
             just_allowed: Mutex::default(),
             told_skills: Mutex::default(),
             told_memory: Mutex::default(),
-            turn: tokio::sync::Mutex::default(),
+            lanes,
             saving: Mutex::default(),
             save_waits: AtomicBool::new(false),
             deleted: AtomicBool::new(false),
@@ -390,6 +424,10 @@ impl ChatState {
         if status != Status::Paused && *self.paused.borrow() {
             return;
         }
+        // Another page may go on, and still the task needs the person.
+        if !matches!(status, Status::Paused | Status::WaitingForPerson) && self.question().is_some() {
+            return;
+        }
         self.emit(ChatEvent::Status { status });
     }
 
@@ -422,18 +460,29 @@ impl ChatState {
 
     /// Does what an AI asked for. `stop` belongs to the answer the call came from.
     pub async fn call(self: &Arc<Self>, name: &str, args: &Value, stop: &Stop) -> Reply {
+        if stop.is_stopped() {
+            return Reply::error("The person stopped this task.");
+        }
+        let lane = tools::lane(name, args, &lock(&self.numbers));
+        let pass = self.lanes.join(lane.clone());
+        if self.lanes.rest() == Rest::Held {
+            self.status(Status::PagesPaused);
+        }
         let work = async {
-            let _turn = self.turn.lock().await;
+            pass.begin().await;
             // The person is using the page. AI waits until it gets it back.
             if *self.paused.borrow() {
                 self.status(Status::Paused);
                 let _ = self.paused.subscribe().wait_for(|p| !*p).await;
             }
-            self.call_one(name, args).await
+            let reply = self.call_one(name, args, lane == Lane::NewPage).await;
+            if pass.met_another() {
+                lock(&self.numbers).is_unclear = true;
+            } else if lane != Lane::Alone && !reply.is_error {
+                lock(&self.numbers).is_unclear = false;
+            }
+            reply
         };
-        if stop.is_stopped() {
-            return Reply::error("The person stopped this task.");
-        }
         if self.calls.fetch_add(1, Ordering::Relaxed) >= MAX_CALLS {
             return Reply::error("This task has used all its steps. Say what was done and what is left, and stop.");
         }
@@ -445,14 +494,20 @@ impl ChatState {
             }
             reply = work => reply,
         };
+        drop(pass);
         if !stop.is_stopped() {
-            self.status(Status::Thinking);
+            match self.lanes.rest() {
+                Rest::Idle => self.status(Status::Thinking),
+                Rest::Held => self.status(Status::PagesPaused),
+                Rest::Working => {}
+            }
         }
         *lock(&self.same).entry(tools::same_step(name, args, &reply.text)).or_default() += 1;
         reply
     }
 
-    async fn call_one(self: &Arc<Self>, name: &str, args: &Value) -> Reply {
+    /// - `is_opening`: Another one that opens a tab may run beside it.
+    async fn call_one(self: &Arc<Self>, name: &str, args: &Value, is_opening: bool) -> Reply {
         let request = tools::parse(name, args, &lock(&self.numbers));
         let (action, part) = match request {
             Err(why) => return Reply::mistake(why),
@@ -499,6 +554,8 @@ impl ChatState {
         let mut allowed_for: Option<Facts> = None;
         let mut asked = 0;
         let mut checked = 0;
+        // Held from before the last look at the page until the answer is used.
+        let mut asking = None;
         let rules = || self.shared.rules();
         loop {
             let facts = match self.browser_call(self.shared.browser.facts(self.id.clone(), action.clone())).await {
@@ -522,13 +579,21 @@ impl ChatState {
                     return Reply::error(why);
                 }
                 Verdict::Ask { needs, choices } => {
+                    if asking.is_none() {
+                        let (turn, had_to_wait) = self.turn_to_ask(facts.tab.as_ref().map(|t| t.id.clone()), shown).await;
+                        asking = Some(turn);
+                        // Meanwhile the page may be another one, or the yes for it was given already.
+                        if had_to_wait {
+                            continue;
+                        }
+                    }
                     asked += 1;
                     if asked > 3 {
                         return self.finish(step, Err("The page keeps changing while the person is asked. Nothing was done.".into()));
                     }
                     shown.state = StepState::WaitingForPerson;
                     self.put_step(shown);
-                    if !self.ask(Some(&action), &facts, &needs, choices).await {
+                    if !self.ask(Some(&action), &facts, &needs, choices, true).await {
                         shown.state = StepState::NotAllowed;
                         shown.ended_at = Some(now());
                         self.put_step(shown);
@@ -542,17 +607,18 @@ impl ChatState {
                 }
                 Verdict::Allow => {}
             }
+            asking = None;
             shown.state = StepState::Running;
             self.put_step(shown);
             self.status(match check.level {
                 Level::Read | Level::Find => Status::Reading { site: shown.site.clone() },
                 _ => Status::Acting { site: shown.site.clone() },
             });
-            *lock(&self.just_allowed) = Some((Instant::now(), check.needs.clone()));
             let tab = facts.tab.clone();
+            self.allow_for_a_moment(tab.as_ref().map(|t| t.id.clone()), check.needs.clone(), is_opening);
             let result = self.browser_call(self.shared.browser.perform(self.id.clone(), action.clone(), facts)).await;
-            if let Some((at, _)) = lock(&self.just_allowed).as_mut() {
-                *at = Instant::now();
+            if let Some(it) = lock(&self.just_allowed).iter_mut().find(|a| a.tab == tab.as_ref().map(|t| t.id.clone())) {
+                it.at = Instant::now();
             }
             return match (result, tab) {
                 // The site wants a person first. The step is still to be done, with the same permission.
@@ -586,6 +652,69 @@ impl ChatState {
                 }
             };
         }
+    }
+
+    /// Waits behind the cards that were there first. Says whether there were any.
+    async fn turn_to_ask(self: &Arc<Self>, tab: Option<String>, step: &mut Step) -> (tokio::sync::MutexGuard<'_, ()>, bool) {
+        if let Ok(turn) = self.asking.try_lock() {
+            return (turn, false);
+        }
+        step.state = StepState::WaitingForPerson;
+        self.put_step(step);
+        (self.wait_to_ask(tab).await, true)
+    }
+
+    async fn wait_to_ask(&self, tab: Option<String>) -> tokio::sync::MutexGuard<'_, ()> {
+        let count = {
+            let mut next = lock(&self.asking_next);
+            next.push(tab.clone());
+            next.len() as u32
+        };
+        let _waits = WaitsToAsk { chat: self, tab };
+        self.emit(ChatEvent::QuestionsWait { count });
+        self.asking.lock().await
+    }
+
+    pub fn questions_waiting(&self) -> u32 {
+        lock(&self.asking_next).len() as u32
+    }
+
+    fn allow_for_a_moment(&self, tab: Option<String>, needs: Vec<Need>, is_opening: bool) {
+        // Of two tabs that are made at once, nobody can say which one a wish comes from. Then neither has a yes yet.
+        let needs = if is_opening && self.lanes.openings() > 1 { vec![] } else { needs };
+        let mut all = lock(&self.just_allowed);
+        all.retain(|a| a.tab != tab && a.at.elapsed() < ACTION_TIME);
+        all.push(JustAllowed { tab, at: Instant::now(), needs });
+    }
+
+    /// What this page may do because of the last step on it. A tab that AI does not know yet was just opened by a step,
+    /// and has what that step had when it can only be that one.
+    fn just_allowed(&self, tab: &str) -> Vec<Need> {
+        let is_known = lock(&self.numbers).tabs.iter().any(|t| t == tab);
+        let all = lock(&self.just_allowed);
+        let mut fresh = all.iter().filter(|a| a.at.elapsed() < REACTION_TIME);
+        if let Some(own) = all.iter().find(|a| a.tab.as_deref() == Some(tab)) {
+            return if own.at.elapsed() < REACTION_TIME { own.needs.clone() } else { vec![] };
+        }
+        match (fresh.next(), fresh.next()) {
+            (Some(only), None) if !is_known => only.needs.clone(),
+            _ => vec![],
+        }
+    }
+
+    /// The person took one of several pages, or gives it back.
+    pub fn hold_page(&self, tab: &str, is_held: bool) {
+        self.lanes.hold(tab, is_held);
+        match self.lanes.rest() {
+            Rest::Held => self.status(Status::PagesPaused),
+            Rest::Idle if !is_held => self.status(Status::Thinking),
+            _ => {}
+        }
+    }
+
+    pub fn unpause(&self) {
+        self.lanes.let_all_go();
+        self.paused.send_replace(false);
     }
 
     fn needs(&self, action: &BrowserAction, facts: &Facts) -> Check {
@@ -635,11 +764,12 @@ impl ChatState {
     }
 
     /// Shows a card and waits. True when the person said yes in one of the offered ways.
-    async fn ask(self: &Arc<Self>, action: Option<&BrowserAction>, facts: &Facts, needs: &[Need], choices: Vec<Choice>) -> bool {
+    async fn ask(self: &Arc<Self>, action: Option<&BrowserAction>, facts: &Facts, needs: &[Need], choices: Vec<Choice>, has_turn: bool) -> bool {
         let (title, details) = gate::question(action, facts, needs);
         let site = facts.tab.as_ref().and_then(|t| site::site_of_text(&t.url));
         let tab = facts.tab.as_ref().map(|t| t.id.clone());
-        self.ask_card(Card { title, details, site, tab, by_page: action.is_none(), kind: QuestionKind::Approval, connector: None }, needs, choices).await
+        self.ask_card(Card { title, details, site, tab, by_page: action.is_none(), kind: QuestionKind::Approval, connector: None, has_turn }, needs, choices)
+            .await
     }
 
     async fn ask_card(self: &Arc<Self>, card: Card, needs: &[Need], choices: Vec<Choice>) -> bool {
@@ -651,7 +781,12 @@ impl ChatState {
     }
 
     async fn open_card(self: &Arc<Self>, card: Card, needs: &[Need], choices: Vec<Choice>) -> Reaction {
-        let Card { title, details, site, tab, by_page, kind, connector } = card;
+        let Card { title, details, site, tab, by_page, kind, connector, has_turn } = card;
+        let _turn = match (has_turn, self.asking.try_lock()) {
+            (true, _) => None,
+            (false, Ok(turn)) => Some(turn),
+            (false, Err(_)) => Some(self.wait_to_ask(tab.clone()).await),
+        };
         let question = Question { id: random_id(12), title, details, site, tab, choices, important: gate::is_important(needs), kind, connector };
         let (answer, answered) = oneshot::channel();
         *lock(&self.question) = Some(OpenQuestion { question: question.clone(), answer, by_page });
@@ -680,14 +815,14 @@ impl ChatState {
         // The task may have ended right after the click that made the page do this.
         let stop = lock(&self.running).as_ref().map(|r| r.stop.clone()).unwrap_or_default();
         let check = gate::needs_of_event(&event, &tab, &lock(&self.gate));
-        let once = lock(&self.just_allowed).as_ref().filter(|(at, _)| at.elapsed() < REACTION_TIME).map(|(_, n)| n.clone()).unwrap_or_default();
+        let once = self.just_allowed(&tab.id);
         let rules = self.shared.rules();
         let verdict = lock(&self.gate).check(&check, &rules, &once, now());
         let (needs, choices) = match verdict {
             Verdict::Allow => return true,
             Verdict::Deny(_) => return false,
-            // A card is already open, so the page cannot stack a second one behind it.
-            Verdict::Ask { .. } if self.question().is_some() => return false,
+            // A card for it is open or waits already, so the page cannot stack a second one behind it.
+            Verdict::Ask { .. } if self.asks_about(&tab.id) => return false,
             Verdict::Ask { needs, choices } => (needs, choices),
         };
         let mut facts = Facts { tab: Some(tab), ..Default::default() };
@@ -699,8 +834,14 @@ impl ChatState {
         };
         tokio::select! {
             _ = stop.stopped() => false,
-            yes = self.ask(None, &facts, &needs, choices) => yes,
+            yes = self.ask(None, &facts, &needs, choices, false) => yes,
         }
+    }
+
+    fn asks_about(&self, tab: &str) -> bool {
+        // One without a page is about the whole task.
+        let is_it = |of: &Option<String>| of.as_deref().is_none_or(|t| t == tab);
+        self.question().is_some_and(|q| is_it(&q.tab)) || lock(&self.asking_next).iter().any(is_it)
     }
 
     async fn list_tabs(&self) -> Reply {

@@ -655,6 +655,12 @@ impl Core {
         .await
     }
 
+    /// How many pages of one task AI may work on at once, fewer when the Mac is short of memory. What runs goes on.
+    pub fn set_pages_at_once(&self, count: u32) {
+        let count = (count as usize).clamp(1, crate::lanes::MOST_PAGES);
+        self.house.common.pages_at_once.store(count, std::sync::atomic::Ordering::Relaxed);
+    }
+
     /// Before Selancar quits: stops every task, ends every AI app, saves and gives the folder back.
     pub async fn shut_down(&self) {
         let house = self.house.clone();

@@ -88,7 +88,7 @@ async fn respond(request: Received, secret: &str, link: &Link) -> Outgoing {
         }),
         Some("ping") => json!({}),
         Some("tools/list") => {
-            json!({"tools": tools::tools(link.chat.tool_set()).iter().map(|t| json!({"name": t.name, "description": t.description, "inputSchema": t.schema})).collect::<Vec<_>>()})
+            json!({"tools": tools::tools(link.chat.tool_set()).iter().map(|t| json!({"name": t.name, "description": t.description, "inputSchema": t.schema, "annotations": {"readOnlyHint": tools::may_run_together(t.name)}})).collect::<Vec<_>>()})
         }
         Some("tools/call") => {
             let stop = lock(&link.stop).clone();

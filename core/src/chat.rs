@@ -281,6 +281,9 @@ pub struct Chat {
     pub ai_tabs: Vec<String>,
     pub messages: Vec<Message>,
     pub question: Option<Question>,
+    /// So many more wait behind it.
+    #[uniffi(default = 0)]
+    pub questions_waiting: u32,
     pub working: bool,
     pub paused: bool,
     /// Messages that go out when the AI is done, in this order.
@@ -346,11 +349,17 @@ pub enum QuestionKind {
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
 pub enum Status {
     Thinking,
-    Reading { site: Option<String> },
-    Acting { site: Option<String> },
+    Reading {
+        site: Option<String>,
+    },
+    Acting {
+        site: Option<String>,
+    },
     Writing,
     WaitingForPerson,
     Paused,
+    /// All that is left to do is on pages the person took over.
+    PagesPaused,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
@@ -380,6 +389,10 @@ pub enum ChatEvent {
     },
     QuestionClosed {
         id: String,
+    },
+    /// So many more wait behind the open one.
+    QuestionsWait {
+        count: u32,
     },
     Usage {
         usage: PlanUsage,

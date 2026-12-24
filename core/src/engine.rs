@@ -448,8 +448,21 @@ impl Engine {
     /// "Let AI continue"
     pub fn unpause(&self, chat: String) {
         if let Some(session) = self.opened(&chat) {
-            session.state.paused.send_replace(false);
+            session.state.unpause();
             session.state.status(Status::Thinking);
+        }
+    }
+
+    /// The person clicked or typed in one of several pages. AI goes on with the others.
+    pub fn pause_page(&self, chat: String, tab: String) {
+        if let Some(session) = self.opened(&chat) {
+            session.state.hold_page(&tab, true);
+        }
+    }
+
+    pub fn unpause_page(&self, chat: String, tab: String) {
+        if let Some(session) = self.opened(&chat) {
+            session.state.hold_page(&tab, false);
         }
     }
 
@@ -826,6 +839,7 @@ fn describe(session: &Session) -> Chat {
         ai_tabs: gate.memory.own_tabs.iter().cloned().collect(),
         messages: record.messages,
         question,
+        questions_waiting: state.questions_waiting(),
         working,
         paused: *state.paused.borrow(),
         waiting: record.waiting,
@@ -1013,7 +1027,7 @@ impl Inner {
             *running = Some(Running { stop: stop.clone(), message: answer.id.clone(), steer, open: vec![] });
         }
         state.count_anew();
-        state.paused.send_replace(false);
+        state.unpause();
         state.emit(ChatEvent::MessageAdded { message: question });
         state.emit(ChatEvent::MessageAdded { message: answer });
         state.status(Status::Thinking);
@@ -1155,7 +1169,7 @@ impl Inner {
             // Sent in the last moment, when the AI had already ended, or never taken because of a stop or an error.
             let unsent = running.as_mut().map(|r| std::mem::take(&mut r.open)).unwrap_or_default();
             state.close_question_of_step();
-            state.paused.send_replace(false);
+            state.unpause();
             let had_full_access = {
                 let mut gate = lock(&state.gate);
                 let had = gate.full_access(now()).is_some();
@@ -1222,7 +1236,7 @@ impl Inner {
         }
         // Whatever waited for the person or for the page goes on, and sees the stop.
         session.state.close_question();
-        session.state.paused.send_replace(false);
+        session.state.unpause();
         if lock(&session.state.running).is_none() {
             self.pause_waiting(session);
         }

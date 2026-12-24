@@ -2,6 +2,7 @@
 
 use crate::actions::*;
 use crate::broker::{Remind, SkillChange};
+use crate::lanes::Lane;
 use crate::routines::RoutinePlan;
 use crate::routines::time::When;
 use crate::say::{count, say};
@@ -478,6 +479,8 @@ fn time_of_day(text: &str) -> Option<u16> {
 pub struct Numbers {
     pub tabs: Vec<String>,
     pub current: Option<String>,
+    /// The last steps ran on several pages at once, so nobody can say which one is meant without its number.
+    pub is_unclear: bool,
     elements: std::collections::HashMap<String, Vec<u64>>,
 }
 
@@ -494,6 +497,7 @@ impl Numbers {
 
     fn tab(&self, args: &Value) -> Result<String, String> {
         match number(args, "tab")? {
+            None if self.is_unclear => Err("You worked on several pages at once, so say which one: give the number in \"tab\".".into()),
             None => self.current.clone().ok_or_else(|| "There is no current tab. Use list_tabs, or open a page.".into()),
             Some(n) => (n as usize).checked_sub(1).and_then(|i| self.tabs.get(i)).cloned().ok_or_else(|| format!("There is no tab {n}. Use list_tabs.")),
         }
@@ -506,6 +510,33 @@ impl Numbers {
         };
         (n as usize).checked_sub(1).and_then(|i| known.get(i)).copied().ok_or_else(|| format!("There is no element {n} on this page. Read it again."))
     }
+}
+
+/// Which steps may run beside this one. Only a step that names its tab, or opens a new one, says enough for that.
+pub fn lane(name: &str, args: &Value, numbers: &Numbers) -> Lane {
+    if name == "use_tool" {
+        let inner = args.get("tool").and_then(Value::as_str).filter(|t| *t != "use_tool");
+        return match (inner, inner_arguments(args)) {
+            (Some(tool), Ok(inner)) => lane(tool, &inner, numbers),
+            _ => Lane::Alone,
+        };
+    }
+    let (on_page, may_open) = match name {
+        "read_page" | "take_picture" | "find_in_page" | "scroll" | "go_back" | "click" | "type_text" | "fill_in" | "choose_option" | "upload_file"
+        | "page_problems" | "page_actions" | "use_page_action" => (true, false),
+        "open_page" | "web_search" => (true, true),
+        _ => (false, false),
+    };
+    match number(args, "tab") {
+        Ok(Some(_)) if on_page => numbers.tab(args).map(Lane::Page).unwrap_or(Lane::Alone),
+        Ok(None) if may_open => Lane::NewPage,
+        _ => Lane::Alone,
+    }
+}
+
+/// For AI apps that send such calls together. It says nothing about permission: the gate looks at each of them.
+pub fn may_run_together(name: &str) -> bool {
+    matches!(name, "read_page" | "take_picture" | "open_page" | "web_search")
 }
 
 #[derive(Debug, PartialEq)]
