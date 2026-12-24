@@ -62,7 +62,8 @@ public struct ThemeWish: Equatable, Sendable {
 
     private static func words(_ text: String) -> String? {
         let plain = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        let clean = String(plain.unicodeScalars.filter { !$0.properties.isDefaultIgnorableCodePoint && $0.value >= 32 }.map(Character.init))
+        let clean = String(
+            plain.unicodeScalars.filter { !$0.properties.isDefaultIgnorableCodePoint && $0.value >= 32 }.map(Character.init))
         return clean.isEmpty ? nil : String(clean.prefix(mostWords))
     }
 
@@ -144,7 +145,8 @@ extension ThemeWish {
         let (width, height) = size(of: spot)
         let ground =
             spot == .figure
-            ? "One small thing in the middle, with nothing behind it." : "Fill all of it. Large calm areas, because text stands on it."
+            ? "One small thing in the middle, with nothing behind it."
+            : "Fill all of it. Large calm areas, because text stands on it."
         return """
             Draw this as an SVG picture: \(words(shows) ?? "")
 
@@ -182,8 +184,13 @@ extension Look {
             case .ready(let theme): "the theme \(theme.name)"
             case .own(let shade): "color \(shade.webName)"
             }
-        var parts = [color, "font \(style.font.name)", "\(style.icons.rawValue) icons", "corners \(style.corners.formatted(.number.locale(Locale(identifier: "en")).precision(.fractionLength(0...1))))"]
-        let with = PicturePlace.allCases.filter { picture(at: $0) != nil }.map { ThemeWish.Spot.place($0).id } + (figure == nil ? [] : ["figure"])
+        var parts = [
+            color, "font \(style.font.name)", "\(style.icons.rawValue) icons",
+            "corners \(style.corners.formatted(.number.locale(Locale(identifier: "en")).precision(.fractionLength(0...1))))",
+        ]
+        let with =
+            PicturePlace.allCases.filter { picture(at: $0) != nil }.map { ThemeWish.Spot.place($0).id }
+            + (figure == nil ? [] : ["figure"])
         parts.append(with.isEmpty ? "no pictures" : "pictures at \(with.joined(separator: ", "))")
         return parts.joined(separator: ", ") + "."
     }

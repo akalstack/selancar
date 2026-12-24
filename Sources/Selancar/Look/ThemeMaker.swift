@@ -81,9 +81,15 @@ final class ThemeMaker {
         for source in center.sources where source.isReady && !source.isOff {
             switch source.provider {
             case .codex where !source.isByKey:
-                offers.append(.init(painter: .ai(.codex, connection: source.connection, model: nil), name: source.name, note: "With your ChatGPT plan"))
+                offers.append(
+                    .init(
+                        painter: .ai(.codex, connection: source.connection, model: nil), name: source.name,
+                        note: "With your ChatGPT plan"))
             case .antigravity where !source.isByKey:
-                offers.append(.init(painter: .ai(.antigravity, connection: source.connection, model: nil), name: source.name, note: "With your Google plan"))
+                offers.append(
+                    .init(
+                        painter: .ai(.antigravity, connection: source.connection, model: nil), name: source.name,
+                        note: "With your Google plan"))
             case .other:
                 for model in source.models where makesPictures(model: model.id) {
                     offers.append(
@@ -159,7 +165,9 @@ final class ThemeMaker {
                 let answer = try await center.answerOnce(question, by: speaker, within: .seconds(120))
                 guard let self, !Task.isCancelled else { return }
                 isThinking = false
-                guard let wish = ThemeWish(answer: answer) else { return problem = "The answer was no theme. Say it in other words." }
+                guard let wish = ThemeWish(answer: answer) else {
+                    return problem = "The answer was no theme. Say it in other words."
+                }
                 take(wish, by: speaker, with: center)
             } catch {
                 guard let self, !Task.isCancelled else { return }
@@ -218,7 +226,8 @@ final class ThemeMaker {
     ) {
         guard let pictures = look.pictures else { throw OwnPictures.Problem.notSaved }
         let isFigure = part.spot == .figure
-        let shows = part.shows + (part.turn == 0 ? "" : " Another version, number \(part.turn + 1), with a different composition.")
+        let shows =
+            part.shows + (part.turn == 0 ? "" : " Another version, number \(part.turn + 1), with a different composition.")
         switch painter {
         case .ai(let provider, let connection, let model):
             let ai = AiChoice(kind: AIModels.kind(of: provider), connection: connection, model: model, effort: nil, fast: false)
@@ -230,7 +239,9 @@ final class ThemeMaker {
             let answer = try await center.answerOnce(question, by: speaker ?? center.defaultChoice, within: .seconds(240))
             return (try await pictures.add(ThemeWish.drawing(in: answer), for: part.spot), nil)
         case .web:
-            if found[part.shows] == nil { found[part.shows] = try await FreePictures.search(part.shows, isWide: Self.isWide(part.spot)) }
+            if found[part.shows] == nil {
+                found[part.shows] = try await FreePictures.search(part.shows, isWide: Self.isWide(part.spot))
+            }
             guard let all = found[part.shows], !all.isEmpty else { throw FreePictures.Problem.nothing }
             let one = all[part.turn % all.count]
             return (try await pictures.add(FreePictures.load(one), isFigure: isFigure).picture, one.credit)

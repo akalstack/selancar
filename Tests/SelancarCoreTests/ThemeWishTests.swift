@@ -20,7 +20,9 @@ import Testing
         #expect(look.pictures.isEmpty && look.newTab.picture == nil, "nothing is taken away before the new one is there")
     }
 
-    @Test(arguments: ["", "No.", "{}", "[1]", "{\"color\": \"url(https://a.example)\"}", "{\"pictures\": {\"passwords\": \"A lock\"}}"])
+    @Test(arguments: [
+        "", "No.", "{}", "[1]", "{\"color\": \"url(https://a.example)\"}", "{\"pictures\": {\"passwords\": \"A lock\"}}",
+    ])
     func `an answer without a theme is none`(_ answer: String) { #expect(ThemeWish(answer: answer) == nil) }
 
     @Test func `what makes no sense is left out and the rest still works`() throws {
@@ -105,7 +107,8 @@ import Testing
     @Test func `a search holds only words and goes to one place`() throws {
         let address = try #require(FreePicture.search("a harbor: \"night\" & rain | insource:/x/"))
         #expect(address.host() == "commons.wikimedia.org" && address.scheme == "https")
-        let words = URLComponents(url: address, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "gsrsearch" }?.value
+        let words = URLComponents(url: address, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "gsrsearch" }?
+            .value
         #expect(words == "a harbor night rain insource x filetype:bitmap")
         #expect(FreePicture.search("…!") == nil)
     }

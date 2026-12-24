@@ -78,9 +78,17 @@ public struct FreePicture: Equatable, Sendable {
     static func plain(_ text: String) -> String {
         var clean = "", isInside = false
         for letter in text.prefix(4000) {
-            if letter == "<" { isInside = true } else if letter == ">" { isInside = false; clean += " " } else if !isInside { clean.append(letter) }
+            if letter == "<" {
+                isInside = true
+            } else if letter == ">" {
+                isInside = false; clean += " "
+            } else if !isInside {
+                clean.append(letter)
+            }
         }
-        for (code, letter) in ["&amp;": "&", "&quot;": "\"", "&#039;": "'", "&nbsp;": " "] { clean = clean.replacing(code, with: letter) }
+        for (code, letter) in ["&amp;": "&", "&quot;": "\"", "&#039;": "'", "&nbsp;": " "] {
+            clean = clean.replacing(code, with: letter)
+        }
         return String(clean.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(80))
     }
 
@@ -102,6 +110,8 @@ public struct FreePicture: Equatable, Sendable {
     private struct Value: Decodable {
         let text: String?
         private enum Key: String, CodingKey { case value }
-        init(from decoder: any Decoder) throws { text = try? decoder.container(keyedBy: Key.self).decode(String.self, forKey: .value) }
+        init(from decoder: any Decoder) throws {
+            text = try? decoder.container(keyedBy: Key.self).decode(String.self, forKey: .value)
+        }
     }
 }

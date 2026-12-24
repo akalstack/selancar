@@ -45,7 +45,9 @@ struct ThemeMakerView: View {
         VStack(alignment: .leading, spacing: 8) {
             line(maker.question, Theme.ink)
             ForEach(ThemeMaker.offers(center)) { offer in
-                Button { maker.choose(offer.painter) } label: {
+                Button {
+                    maker.choose(offer.painter)
+                } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(offer.name).words(13, .medium).foregroundStyle(Theme.ink)
                         line(offer.note, Theme.quiet)
@@ -73,7 +75,11 @@ struct ThemeMakerView: View {
                 case .failed: button("Try Again", part)
                 }
             }
-            if case .failed(let problem) = part.state { line(problem, Theme.warning) } else { line(part.shows, Theme.quiet).lineLimit(2) }
+            if case .failed(let problem) = part.state {
+                line(problem, Theme.warning)
+            } else {
+                line(part.shows, Theme.quiet).lineLimit(2)
+            }
         }
         .accessibilityElement(children: .contain)
     }
@@ -114,7 +120,9 @@ struct ThemePicturesSetting: View {
             Text("Ask me").tag(ThemeMaker.Painter?.none)
             ForEach(offers) { Text($0.name).tag(ThemeMaker.Painter?.some($0.painter)) }
             // It stays chosen while its AI is off or signed out.
-            if let chosen, !offers.contains(where: { $0.painter == chosen }) { Text("Not ready now").tag(ThemeMaker.Painter?.some(chosen)) }
+            if let chosen, !offers.contains(where: { $0.painter == chosen }) {
+                Text("Not ready now").tag(ThemeMaker.Painter?.some(chosen))
+            }
         }
         .onChange(of: chosen) { _, chosen in ThemeMaker.chosen = chosen }
         if let note = offers.first(where: { $0.painter == chosen })?.note {

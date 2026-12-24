@@ -159,7 +159,8 @@ private struct CustomizeView: View {
                 }
                 Spacer()
                 Button("Keep…") {
-                    if let name = shell.askThemeName("Keep this as a theme", shell.space.maker.name ?? "My theme", button: "Keep") {
+                    if let name = shell.askThemeName("Keep this as a theme", shell.space.maker.name ?? "My theme", button: "Keep")
+                    {
                         look.keep(as: name)
                     }
                 }

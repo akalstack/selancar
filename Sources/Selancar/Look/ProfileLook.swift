@@ -72,7 +72,9 @@ final class ProfileLook {
             saved = (try? JSONDecoder().decode([Lenient<BrowserTheme>].self, from: data))?.compactMap(\.value) ?? []
         }
         if let credits, let data = try? Data(contentsOf: credits) {
-            makers = (try? JSONDecoder().decode([String: Lenient<BrowserTheme.Credit>].self, from: data))?.compactMapValues(\.value) ?? [:]
+            makers =
+                (try? JSONDecoder().decode([String: Lenient<BrowserTheme.Credit>].self, from: data))?.compactMapValues(\.value)
+                ?? [:]
         }
         let kept = saved.reduce(look.files) { $0.union($1.look.files) }
         Task.detached(priority: .background) { [pictures] in pictures?.removeAll(but: kept) }
