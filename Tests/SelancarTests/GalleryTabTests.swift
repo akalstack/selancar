@@ -16,7 +16,9 @@ extension AppTests {
 
         init() {
             Preferences.useScratch()
-            (shell, window) = testWindow(ai: .temporary(api: PretendAI.shared.api))
+            // The pictures of a theme are files.
+            let folder = FileManager.default.temporaryDirectory.appending(path: "selancar-gallery-\(UUID().uuidString)")
+            (shell, window) = testWindow(ai: .temporary(api: PretendAI.shared.api), folder: folder)
             shell.ai.set(.all)
         }
 

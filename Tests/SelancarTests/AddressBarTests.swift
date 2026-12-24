@@ -107,9 +107,10 @@ extension AppTests {
             let weakest = looks.map(\.text).min() ?? 0
             #expect(
                 weakest > min(first.text, last.text) * 0.85, "\(name): the text fades to \(weakest)", sourceLocation: place)
-            let starts = looks.map(\.start)
+            // Both edges it is measured between lie on whole pixels, so each can be one off on its way.
+            let starts = looks.map(\.start), pixel = 1 / window.backingScaleFactor
             #expect(
-                (starts.max() ?? 0) - (starts.min() ?? 0) <= 1, "\(name): icon and name part: \(Set(starts))",
+                (starts.max() ?? 0) - (starts.min() ?? 0) <= 2 * pixel, "\(name): icon and name part: \(Set(starts))",
                 sourceLocation: place)
             let icons = looks.map(\.icon)
             #expect(
