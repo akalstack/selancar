@@ -901,10 +901,12 @@ private struct TabCell: View {
                     )
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    // The cross takes no room from it. The words fade out below it.
+                    .mask { TitleFade(isOn: showsClose, room: Self.edge(isPart: isPart) + closeSize - 8) }
                     .opacity(showsTitle ? 1 : 0)
             }
-            .padding(.leading, showsTitle ? (isPart ? 7 : 9) : max(0, (size.width - 20) / 2))
-            .padding(.trailing, showsTitle ? (showsClose ? size.height - 2 : 8) : 0)
+            .padding(.leading, showsTitle ? Self.edge(isPart: isPart) : max(0, (size.width - 20) / 2))
+            .padding(.trailing, showsTitle ? 8 : 0)
             .frame(width: size.width, height: size.height, alignment: .leading)
             .clipped()
         }
@@ -912,17 +914,23 @@ private struct TabCell: View {
             RoundedRectangle(cornerRadius: Theme.tabRadius, style: .continuous)
                 .fill(isHovering && !isActive && !isDragging ? Theme.hover(of: shell.profileColor) : .clear)
         }
-        .overlay(alignment: .trailing) {
-            if showsClose {
-                GeometryReader { tab in
-                    if tab.size.width > 60 {
-                        IconButton(
-                            symbol: "xmark", label: "Close tab", size: max(0, tab.size.height - Corner.gap * 2), iconSize: 9.5,
-                            radius: Corner.radius(in: Theme.tabRadius), reach: Corner.gap, action: close
+        .overlay {
+            GeometryReader { tab in
+                ZStack(alignment: .trailing) {
+                    if showsClose, tab.size.width > 60 {
+                        // As far from this edge as the icon is from the other. In a narrow tab it stays clear of the icon.
+                        let edge = tab.size.width > 72 ? Self.edge(isPart: isPart) : 3
+                        let size = tab.size.height < 32 ? RowButton.compact : RowButton.size
+                        let above = (tab.size.height - size) / 2
+                        RowButton(
+                            symbol: "xmark", label: "Close tab", size: size,
+                            reach: EdgeReach(top: above, left: edge == 3 ? 0 : 5, bottom: above, right: edge), action: close
                         )
-                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .transition(.opacity)
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                .animation(.easeOut(duration: 0.1), value: showsClose)
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -962,7 +970,14 @@ private struct TabCell: View {
         }
     }
 
-    private func close() { shell.closeTabs([model.id], from: .pointer) }
+    private func close() {
+        shell.closeTabs([model.id], from: .pointer)
+        (shell.stage as? StageView)?.pointAgain()
+    }
+
+    /// From the edge of the tab to its icon, and from the cross to the other edge.
+    private static func edge(isPart: Bool) -> CGFloat { isPart ? 7 : 9 }
+    private var closeSize: CGFloat { shell.look.tabSize == .compact ? RowButton.compact : RowButton.size }
 
     private var isSelected: Bool { shell.store.selection.ids.contains(model.id) }
 
@@ -1051,6 +1066,28 @@ private struct TabCell: View {
             Image(systemName: "magnifyingglass").font(.system(size: 13)).foregroundStyle(Theme.quiet)
                 .frame(width: 20, height: 20)
         }
+    }
+}
+
+/// Lets the end of a title fade out below the cross. The title itself keeps its place and its length.
+private struct TitleFade: View {
+    let isOn: Bool
+    /// For the cross.
+    let room: CGFloat
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Rectangle()
+            ZStack {
+                Rectangle().opacity(isOn ? 0 : 1)
+                HStack(spacing: 0) {
+                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 18)
+                    Color.clear.frame(width: room)
+                }
+            }
+            .frame(width: room + 18)
+        }
+        .animation(.easeOut(duration: 0.1), value: isOn)
     }
 }
 

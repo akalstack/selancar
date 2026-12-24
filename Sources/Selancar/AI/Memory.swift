@@ -231,10 +231,10 @@ struct MemoryPage: View {
                         .help("Stays as it is").accessibilityLabel("Stays as it is")
                 }
                 Spacer(minLength: 8)
-                IconButton(symbol: "pencil", label: "Change", size: 24, iconSize: 11, reach: 0) {
+                RowButton(symbol: "pencil", label: "Change", reach: .around(2)) {
                     (edited, words, isEditing) = (text, text, true)
                 }
-                IconButton(symbol: "trash", label: "Forget", size: 24, iconSize: 11, reach: 0) {
+                RowButton(symbol: "trash", label: "Forget", reach: .around(2)) {
                     Task { await memory.forget(text) }
                 }
             }

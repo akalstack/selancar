@@ -121,5 +121,24 @@ extension AppTests {
             await window.rest()
             #expect(store.tabs.split(of: ids[1])?.panes == [ids[0], ids[1]])
         }
+
+        // MARK: The cross
+
+        /// The place to click is as high as the tab and reaches to its edge.
+        @Test func `clicks at one place close one tab after the other`() async throws {
+            let ids = await open(6)
+            let row = try #require(TabArea.arrangement(for: shell).frames(store.outline).tabs[ids[1]])
+            let corner = CGPoint(
+                x: stage.tabs.frame.minX + row.maxX - 2, y: stage.tabs.frame.minY + row.minY + 3)
+            defer { window.pretendPointer = nil }
+            MotionBench.hover(corner, in: window)
+            for left in [5, 4, 3] {
+                await window.rest()
+                try mouse(.leftMouseDown, corner)
+                try mouse(.leftMouseUp, corner)
+                try await until("one tab less") { store.tabs.tabs.count == left }
+            }
+            #expect(store.tabs.tabs.map(\.id) == [ids[0], ids[4], ids[5]] && store.tabs.activeID == ids[0])
+        }
     }
 }

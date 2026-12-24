@@ -482,14 +482,14 @@ private struct DownloadList: View {
             .accessibilityElement(children: .combine)
             Spacer(minLength: 8)
             if download.isPaused || download.canResume {
-                IconButton(symbol: "arrow.clockwise", label: "Go On", iconSize: 12) { center.resume(download.id) }
+                RowButton(symbol: "arrow.clockwise", label: "Go On", reach: .around(5)) { center.resume(download.id) }
             } else if download.isRunning, center.canPause(download.id) {
-                IconButton(symbol: "pause.fill", label: "Pause Download", iconSize: 11) { center.pause(download.id) }
+                RowButton(symbol: "pause.fill", label: "Pause Download", reach: .around(5)) { center.pause(download.id) }
             }
             if download.isRunning {
-                IconButton(symbol: "xmark", label: "Stop Download", iconSize: 11) { center.cancel(download.id) }
+                RowButton(symbol: "xmark", label: "Stop Download", reach: .around(5)) { center.cancel(download.id) }
             } else if download.state == .done {
-                IconButton(symbol: "magnifyingglass", label: "Show in Finder", iconSize: 12) { center.show(download) }
+                RowButton(symbol: "magnifyingglass", label: "Show in Finder", reach: .around(5)) { center.show(download) }
             }
         }
         .padding(.vertical, 5)

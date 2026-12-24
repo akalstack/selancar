@@ -96,6 +96,59 @@ struct IconButton: View {
     }
 }
 
+/// The small button in a row: closing a tab, taking a file out of a message, stopping a download. It belongs to the row,
+/// so it is quiet and has no background until the pointer is on it.
+struct RowButton: View {
+    let symbol: String
+    let label: String
+    var size: CGFloat = RowButton.size
+    /// How far around the drawn button a click still counts.
+    var reach = EdgeReach()
+    let action: () -> Void
+
+    /// As large as the icon at the other end of the row.
+    static let size: CGFloat = 20
+    static let compact: CGFloat = 18
+    @State private var isHovering = false
+
+    var body: some View {
+        let _ = WorkCount.built("RowButton")
+        Button(action: action) {
+            // A cross looks larger than other symbols.
+            Image(systemName: symbol).font(.system(size: symbol == "xmark" ? size * 0.44 : size * 0.52, weight: .medium))
+        }
+        .buttonStyle(Style(size: size, reach: reach, isHovering: isHovering))
+        .onHover { isHovering = $0 }
+        .hoverLabel(label)
+        .accessibilityLabel(label)
+    }
+
+    private struct Style: ButtonStyle {
+        let size: CGFloat
+        let reach: EdgeReach
+        let isHovering: Bool
+        @Environment(\.isEnabled) private var isEnabled
+
+        func makeBody(configuration: Configuration) -> some View {
+            let shape = RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
+            let isLit = isHovering && isEnabled
+            configuration.label
+                .foregroundStyle(isLit ? Theme.ink : Theme.quiet)
+                .opacity(isEnabled ? 1 : 0.4)
+                .frame(width: size, height: size)
+                .background {
+                    shape.fill(isLit ? Theme.hover : .clear)
+                    // Pressed it is a little stronger.
+                    shape.fill(configuration.isPressed ? Theme.hover : .clear)
+                }
+                .animation(.easeOut(duration: 0.1), value: isLit)
+                .contentShape(.focusEffect, shape)
+                .padding(EdgeInsets(top: reach.top, leading: reach.left, bottom: reach.bottom, trailing: reach.right))
+                .contentShape(Rectangle())
+        }
+    }
+}
+
 /// Content that is built again only when `value` changes, or something it reads. For what lies on a surface that changes
 /// on every frame. Use it with `.equatable()`.
 struct Steady<Value: Equatable, Content: View>: View, Equatable {

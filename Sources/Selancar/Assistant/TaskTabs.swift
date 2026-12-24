@@ -133,16 +133,16 @@ private struct TaskTabRow: View {
                 .accessibilityHint("Shows the page")
                 .accessibilityActions { menu }
                 if isMuted {
-                    IconButton(
-                        symbol: "speaker.slash.fill", label: "Muted. Turn on the sound", size: 24, iconSize: 11, reach: 0
+                    RowButton(
+                        symbol: "speaker.slash.fill", label: "Muted. Turn on the sound", reach: .around(2)
                     ) { setMuted(false) }
                 }
                 // Their room is always there, so the marks beside them stay where they are.
                 HStack(spacing: 0) {
-                    IconButton(symbol: "plus.square.on.square", label: "Keep as tab", size: 24, iconSize: 12, reach: 0) {
+                    RowButton(symbol: "plus.square.on.square", label: "Keep as tab", reach: .around(2)) {
                         keepTab()
                     }
-                    IconButton(symbol: "xmark", label: "Close tab", size: 24, iconSize: 10, reach: 0) { close() }
+                    RowButton(symbol: "xmark", label: "Close tab", reach: .around(2)) { close() }
                 }
                 .opacity(isHovering ? 1 : 0).allowsHitTesting(isHovering).accessibilityHidden(!isHovering)
             }

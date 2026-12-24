@@ -625,7 +625,7 @@ private struct SharedTabs: View {
             .accessibilityAddTraits(open == nil ? [] : .isButton)
             .accessibilityAction { open?() }
             more()
-            IconButton(symbol: "xmark", label: remove, size: 18, iconSize: 8, radius: 5, reach: 0, action: action)
+            RowButton(symbol: "xmark", label: remove, size: RowButton.compact, action: action)
         }
         .padding(.leading, 8).padding(.trailing, 5).frame(height: Self.height)
         .background(

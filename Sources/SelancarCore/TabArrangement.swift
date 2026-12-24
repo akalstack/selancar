@@ -29,6 +29,8 @@ public struct EdgeReach: Equatable, Sendable {
     public init(top: CGFloat = 0, left: CGFloat = 0, bottom: CGFloat = 0, right: CGFloat = 0) {
         (self.top, self.left, self.bottom, self.right) = (top, left, bottom, right)
     }
+
+    public static func around(_ all: CGFloat) -> EdgeReach { EdgeReach(top: all, left: all, bottom: all, right: all) }
 }
 
 public struct TabFrames: Equatable, Sendable {

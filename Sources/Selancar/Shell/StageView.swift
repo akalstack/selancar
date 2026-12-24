@@ -287,6 +287,27 @@ final class StageView: NSView, ShellStage {
 
     func lookForPointer() { address.lookForPointer() }
 
+    /// The rows moved below a pointer that did not. It is told anew what it is on, so the next cross is there for the
+    /// next click: now, and once the rows are at rest.
+    func pointAgain() {
+        Task { [weak self] in
+            for pause in [40, 300] {
+                try? await Task.sleep(for: .milliseconds(pause))
+                guard let self, let window, window.isVisible else { return }
+                guard NSApp.isActive || (window as? BrowserWindow)?.pretendPointer != nil else { return }
+                let place = window.mouseLocationOutsideOfEventStream
+                guard tabs.bounds.contains(tabs.convert(place, from: nil)),
+                    var listener = hitTest(superview?.convert(place, from: nil) ?? .zero),
+                    let event = NSEvent.mouseEvent(
+                        with: .mouseMoved, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0)
+                else { return }
+                while listener.trackingAreas.isEmpty, listener !== self, let next = listener.superview { listener = next }
+                for case let owner as NSResponder in listener.trackingAreas.map(\.owner) { owner.mouseMoved(with: event) }
+            }
+        }
+    }
+
     // MARK: Arranging
 
     func arrange(_ spring: LayerSpring?) { arrange(spring, isLive: false) }
