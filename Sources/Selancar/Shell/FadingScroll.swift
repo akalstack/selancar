@@ -46,7 +46,7 @@ struct FadingScroll<Content: View>: View {
 }
 
 private struct FadingEdge: View {
-    static let height: CGFloat = 18
+    nonisolated static let height: CGFloat = 18
     let hidden: CGFloat
     let isTop: Bool
 

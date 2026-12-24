@@ -134,6 +134,7 @@ extension AppTests {
 
         /// Pressed again halfway, everything goes back from where it is.
         @Test func `every movement can be turned around on its way`() async throws {
+            shell.look.set(.right)
             let others = [await page("bay"), await page("cove")]
             await pageAndChat()
             /// Where each surface is on the screen now.

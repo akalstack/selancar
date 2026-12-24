@@ -1062,6 +1062,8 @@ A shared Rust core sits beside the bridge for AI connections and Selancar's own 
 
 ## 4. Motion
 
+Every movement there is, how it was checked and which faults it had, is in [motion-check.md](motion-check.md).
+
 This is the main thing that should make Selancar feel special.
 
 | Action | What moves |

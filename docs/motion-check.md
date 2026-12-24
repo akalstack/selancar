@@ -1,0 +1,124 @@
+# Every movement, and whether it is right
+
+Checked on 2026-12-24, with WebKit and with painted pages. What touches a page is looked at once more with Chromium.
+
+- **measured:** a test judges positions or pictures of the window, and fails when it breaks. The tests are in `MotionFilmTests`, `MotionCheckTests`, `MovementTests`, `CalmAnswerTests`, `AddressBarTests`, `SmallWindowTests` and `ProfileSwitchTests`.
+- **filmed:** pictures of the window were compared once, and there is no test of its own.
+- **read only:** the code was read, and nobody saw it move.
+
+The commit is where a fault was fixed. "None" means no fault was found.
+
+## All of them
+
+| Movement | Where | How | Fault | Fixed in |
+|---|---|---|---|---|
+| Everything Core Animation moves | `LayerMotion` | measured | About one in twenty showed its end for one picture, before it began | 18fa15d |
+| Everything that can be pressed again halfway | `Move` in the tests, 13 movements | measured | None. Each goes back from where it is, and nothing runs on | |
+| Everything with Reduce Motion | `MotionSettings` | measured | Nothing travels. The turning ring went on when Reduce Motion was turned on meanwhile | 71a67d5 |
+
+## The window
+
+| Movement | Where | How | Fault | Fixed in |
+|---|---|---|---|---|
+| The AI panel opens and closes, by click and by keyboard | `StageView`, `ChatSurface` | measured | The page was laid out before or after the panel, and flashed | 18fa15d |
+| The sidebar opens and closes, left and right | `StageView` | measured | The same | 18fa15d |
+| The sidebar looks in from the edge | `StageView.peek` | measured | None | |
+| The tabs move to the top and back | `StageView.fitTabs` | measured | They lay over the address on their way | 18fa15d |
+| A page changes its size | `PageBlend`, `PageHost` | measured | A dark strip beside it, and new words cut at once at the right | 18fa15d |
+| A real page with a bar at its top, or wider than the window, grows | `PageBlend` | measured | The new strip was white for 40 to 80 ms | 9c68f19 |
+| Pages come beside each other | `PagesView` | measured | The new one faded in over dark ground | 18fa15d |
+| A page beside another one closes | `PagesView` | measured | It left a hole | 18fa15d |
+| The line between pages, the edge of the sidebar and of the panel follow the hand | `SurfaceEdge`, `PageDivider` | measured | None. Nothing glides behind the hand and no picture covers the page | |
+| These lines light up below the pointer | `SidebarViews`, `PagesView` | measured | One lit through what covered it, and one that was lit when it went away came back lit | 71a67d5 |
+| The mark of the active page, and its handle | `PaneMark`, `PagesView` | measured | None | |
+| A tab is dragged beside a page | `HeldPage`, `GhostView` | measured | None | |
+| The full chat becomes the panel, and back | `ChatSurface` | measured | None | |
+| A task opens over its page, and back | `TaskList`, `TaskTabs` | measured | None | |
+| The list of tasks slides aside | `TaskList` | measured | None | |
+| Another profile, by click or keyboard | `BrowserWindow.show` | measured | The old one was there for one picture with half of its light gone, and the light grew again | c785fc4 |
+| Another profile, with two fingers | `ProfileSwipe` | read only | None found. Needs a real trackpad | |
+| Setup opens into the window | `BrowserWindow` | measured | Its words shone through the window | c785fc4 |
+| The steps of setup, and its small window | `SetupView`, `WindowPicture` | read only | None found | |
+| A window closes in the middle of a movement | `PageBlend` | measured | None | |
+
+## Switching
+
+| Movement | Where | How | Fault | Fixed in |
+|---|---|---|---|---|
+| To a tab with the same chat, another chat, no chat, a full chat, a list of tasks, pages side by side, a new tab, a sleeping tab | `StageView.arrange` | measured | Chat, address, light, AI button and new tab faded for 170 ms each time | 18fa15d |
+| The mark in the tab list glides | `TabStrip` | measured | None | |
+| The text in the input | `InputBarView` | measured | It came one picture late | 18fa15d |
+| The old page until the new one is drawn | `PageHostView.swap` | measured | None. It stays about one picture | |
+| Another window, or back from another app | `LogoView`, `GlowView` | measured | The S and the light jumped back, and began anew each time | 71a67d5 |
+
+## Address, command window and small windows
+
+| Movement | Where | How | Fault | Fixed in |
+|---|---|---|---|---|
+| The address opens where it stands, and closes | `AddressBarView`, `CommandBarView` | measured | None | |
+| Icon and name glide to the left | `AddressBarView` | measured | None | |
+| The command window opens and closes | `CommandBarView` | measured | None. The box crosses the page on its way, as decided | |
+| The command window becomes the address or the first message | `MessageFlight` | measured | None | |
+| The address lights up below the pointer | `AddressBarView` | measured | It lit together with a button that lay over it | 71a67d5 |
+| The panel of the site | `SitePanel` | measured | None | |
+| Find in the page | `PageTools` | measured | None | |
+| Lists beside the input | `PickerView` | measured | A long list ended in the middle of a row, and the chosen row could lie at the cut | da01d3e |
+| What AI did | `ActivityList` | measured | It opened before it knew its steps, about one and a half rows high | da01d3e |
+| A look at a file or a tab | `CardPreview` | read only | It opened at one size and jumped to another | da01d3e |
+| Problems of a page, the words of a skill, questions of extensions | `FadingScroll` | measured | Lines were cut through the middle | da01d3e |
+| Saved passwords below a field | `PasswordsOnPage` | read only | The same | da01d3e |
+| Skills, routines, memories and the Gallery | `FadingScroll` | read only | The same | da01d3e |
+| Names of buttons | `HoverLabels` | measured | None | |
+
+## The chat
+
+| Movement | Where | How | Fault | Fixed in |
+|---|---|---|---|---|
+| A message leaves the input and becomes a bubble | `MessageFlight` | measured | None | |
+| An answer leaves its card | `MessageFlight` | measured | None | |
+| The question glides near the top | `Reading` | measured | None | |
+| New lines fade in | `AnswerView` | measured | None. No line moves after it was seen | |
+| Steps open and fold | `WorkView` | measured | None | |
+| The light over the line about the work | `LightText` | measured | It ran on in a window nobody saw | 71a67d5 |
+| The arrow to the newest text | `WorkView` | measured | None. Nothing of the chat shows behind it or behind the input | |
+| Buttons below an answer | `TranscriptView` | read only | None found | |
+| Cards of files and tabs in the input | `InputBarView` | read only | None found | |
+| Something is held over the chat | `ChatDrop` | measured | None | |
+| The live picture of a task | `LivePicture` | read only | It lit up through what covered it | 71a67d5 |
+| The pointer and the mark of AI on a page | `PageHost`, `ChatController` | read only | None found | |
+
+## Tabs, notices and cards on the page
+
+| Movement | Where | How | Fault | Fixed in |
+|---|---|---|---|---|
+| A tab opens, closes, is pinned or not | `TabStrip` | measured | None | |
+| Tabs become a group, it folds, opens and goes | `TabStrip`, `TabParts` | measured | None | |
+| Tabs go to Earlier, and it opens and closes | `TabStrip` | measured | None | |
+| A tab is dragged in the list | `TabStrip` | read only | None found | |
+| The ring while a page loads | `LoadingGlyph` | measured | It ran on in a window nobody saw | 71a67d5 |
+| A notice comes, changes and goes | `NoticeView` | measured | None | |
+| A site asks, and is answered | `PageTools` | measured | None | |
+| Passwords and codes ask | `PageTools` | read only | None found. They come in as the question of a site does | |
+| Downloads and updates in the toolbar | `Toolbar`, `SpaceButtons` | read only | None found | |
+
+## The S and the light
+
+| Movement | Where | How | Fault | Fixed in |
+|---|---|---|---|---|
+| The S arrives, sways and rests | `LogoView` | measured | See above, another window | 71a67d5 |
+| The S while something works | `LogoView` | measured | It ran on in a window nobody saw | 71a67d5 |
+| The light behind a new tab | `GlowView` | measured | It jumped when the window changed its keyboard | 71a67d5 |
+
+## Not built yet
+
+Peek, small windows, translating a page, the floating video, the media player, and the cards for drafts, results and buying. They are in the table of [PLAN.md](PLAN.md) and get a line here when they are made.
+
+## What only an eye can judge
+
+- While a page blends to its new width, the old and the new words are both there for about 200 ms. That was decided, and a test cannot say whether it is calm.
+- Two fingers on a trackpad.
+- A screen with 120 pictures a second. This Mac shows 60.
+
+## How smooth it is
+
+The same movements before this check (af8d8bb) and after it, twice each and in turn, with the app's own clock on a screen with 60 pictures a second: 177 and 126 of about 7,200 pictures were late before, 188 and 139 after. That is the same. The screen itself was not recorded, because the Mac was locked and the recorder has no permission there. A double click on the empty toolbar is the longest wait, 0.36 seconds: macOS makes the window larger and gives the app nothing to do meanwhile.
