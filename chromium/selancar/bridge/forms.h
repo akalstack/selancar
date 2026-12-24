@@ -9,6 +9,7 @@
 #include <optional>
 
 #include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "selancar/public/selancar_bridge.h"
 
 class Profile;
@@ -46,6 +47,9 @@ class Forms {
   static void List(Profile* profile, SelancarTextDone done, void* context);
   static void Save(Profile* profile, const char* json, SelancarTextDone done, void* context);
   static void Delete(Profile* profile, const char* id);
+
+ private:
+  static void ListWhenSettled(base::WeakPtr<Profile> profile, int tries, SelancarTextDone done, void* context);
 };
 
 }  // namespace selancar

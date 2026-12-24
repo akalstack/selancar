@@ -27,6 +27,11 @@ extension EngineCheck {
             "const a = document.createElement('a'); a.href = '/file/' + name; document.body.append(a); a.click(); return ''"
         let before = center.list.all.count
         _ = try? await (page.engine as? any PageActions)?.run(script, ["name": name])
+        _ = await wait(5) { self.center.list.all.count > before || self.shell.question != nil }
+        // Chromium asks once when a site sends more than one by itself.
+        guard let question = shell.question, question.kinds == [.downloads] else { return }
+        check("a site asks before it sends more files by itself", center.list.all.count == before)
+        shell.answer(question, true)
         _ = await wait(5) { self.center.list.all.count > before }
     }
 

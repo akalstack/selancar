@@ -78,7 +78,17 @@ bool SendUnusedKey(const input::NativeWebKeyboardEvent& event) {
     return false;
   }
   NSEvent* key = event.os_event.Get();
-  return key.type == NSEventTypeKeyDown && [NSApp.mainMenu performKeyEquivalent:key];
+  if (key.type != NSEventTypeKeyDown) {
+    return false;
+  }
+  if ([NSApp.mainMenu performKeyEquivalent:key]) {
+    return true;
+  }
+  // The window decides whether that makes a sound.
+  if (event.GetType() == blink::WebInputEvent::Type::kRawKeyDown) {
+    [key.window noResponderFor:@selector(keyDown:)];
+  }
+  return false;
 }
 
 }  // namespace selancar::native

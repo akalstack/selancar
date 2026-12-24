@@ -16,7 +16,7 @@ struct PasswordSettings: View {
                 PlaceSection(passwords: passwords, title: title)
                 SavedSection(passwords: passwords)
                 ImportSection(passwords: passwords)
-                if let forms = shell.space.engine as? any FormEngine { FormSettings(engine: forms) }
+                if let forms = shell.space.engine.forms { FormSettings(engine: forms) }
             } else {
                 Section {
                     Text("This version of Selancar has no place for passwords. They need the one with Chromium.")

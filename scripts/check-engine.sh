@@ -31,13 +31,14 @@ blocker="${AD_BLOCKER:-${CHROMIUM_ROOT:-/Volumes/Drive/DeveloperData/selancar-ch
 [ -d "$blocker" ] && set -- --ad-blocker "$blocker" "$@"
 # Bitwarden, unpacked, with a made-up server and vault. The real servers are never reached.
 bitwarden="${BITWARDEN:-${CHROMIUM_ROOT:-/Volumes/Drive/DeveloperData/selancar-chromium}/extensions/bitwarden}"
-names=""; vault=""
+names=""; vault=""; trusted=""
 case " $* " in *bitwarden*) if [ -d "$bitwarden" ]; then
   python3 -B Tools/demo/vault.py 8127 "$home" & vault=$!
   while [ ! -s "$home/vault.key" ]; do kill -0 $vault; sleep 0.2; done
   names=",MAP *.bitwarden.com 127.0.0.1,MAP *.bitwarden.net 127.0.0.1,MAP bitwarden.com 127.0.0.1"
   set -- --bitwarden "$bitwarden" --vault https://localhost:8127 --vault-log "$home/vault.log" \
-    "--ignore-certificate-errors-spki-list=$(cat "$home/vault.key")" "$@"
+    "$@"
+  trusted="$(cat "$home/vault.key"),"
 fi ;; esac
 # Chromium stops drawing a window that others cover, which happens to a check behind a locked screen.
 set -- --disable-backgrounding-occluded-windows "$@"
@@ -48,7 +49,8 @@ case " $* " in *passkeys*) set -- --remote-debugging-port=0 "$@" ;; esac
 # A site whose certificate nobody vouches for, and two that the list of dangerous sites would have.
 port="${CHECK_PORT:-8126}"
 python3 -B Tools/demo/locked.py $((port + 2)) "$home" & locked=$!
-set -- --locked "https://locked.example:$((port + 2))/" "--mark_as_phishing=http://trap.example:$port/page/1" \
+while [ ! -s "$home/trusted.key" ]; do kill -0 $locked; sleep 0.1; done
+set -- "--ignore-certificate-errors-spki-list=$trusted$(cat "$home/trusted.key")" --trusted "https://shop.example:$((port + 12))/" --locked "https://locked.example:$((port + 2))/" "--mark_as_phishing=http://trap.example:$port/page/1" \
   "--mark_as_malware=http://harm.example:$port/page/1" "$@"
 # A made-up proxy, and Chromium's own log of what it asked the network for.
 python3 -B Tools/demo/proxy.py $((port + 3)) "$port" "$home/proxy.log" & proxy=$!
@@ -70,6 +72,8 @@ fi
 if [ -s "$home/net.json" ]; then
   python3 Tools/demo/leaks.py "$home/net.json" one.sea.test
   python3 Tools/demo/leaks.py "$home/net.json" two.sea.test
+  # From before the proxy, so this one has to be there. Otherwise the two above prove nothing.
+  if python3 Tools/demo/leaks.py "$home/net.json" first.sea.test > /dev/null; then echo "the log shows no lookups"; exit 1; fi
 fi
 # Swift only warns when code of the main thread runs elsewhere.
 if grep "data race detected" "build/check/$name.log"; then exit 1; fi

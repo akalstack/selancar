@@ -16,6 +16,8 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/single_thread_task_runner.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "chrome/browser/autofill/personal_data_manager_factory.h"
 #include "chrome/browser/browser_process.h"
@@ -100,6 +102,13 @@ PersonalDataManager* Data(Profile* profile) {
   return profile ? autofill::PersonalDataManagerFactory::GetForBrowserContext(profile) : nullptr;
 }
 
+// What was just saved or deleted is on its way to the disk, and the list still shows how it was before.
+bool IsSettled(Profile* profile) {
+  PersonalDataManager* data = Data(profile);
+  return !data || (!data->address_data_manager().IsAwaitingPendingAddressChanges() &&
+                   !data->payments_data_manager().HasPendingPaymentQueries());
+}
+
 }  // namespace
 
 // static
@@ -149,9 +158,20 @@ void Forms::Forget(SelancarPageID page) {
 
 // static
 void Forms::List(Profile* profile, SelancarTextDone done, void* context) {
-  PersonalDataManager* data = Data(profile);
+  ListWhenSettled(profile->GetWeakPtr(), /*tries=*/40, done, context);
+}
+
+// static
+void Forms::ListWhenSettled(base::WeakPtr<Profile> profile, int tries, SelancarTextDone done, void* context) {
+  PersonalDataManager* data = profile ? Data(profile.get()) : nullptr;
   if (!data) {
     return done(context, false, "The profile is not ready.");
+  }
+  if (tries > 0 && !IsSettled(profile.get())) {
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+        FROM_HERE, base::BindOnce(&Forms::ListWhenSettled, profile, tries - 1, done, context),
+        base::Milliseconds(50));
+    return;
   }
   base::ListValue addresses, cards;
   for (const AutofillProfile* address : data->address_data_manager().GetProfiles()) {

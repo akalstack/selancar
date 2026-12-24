@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
 """A made-up site with a certificate that nobody vouches for.
-Usage: locked.py <port> <empty folder>. Only this Mac can reach it."""
+Usage: locked.py <port> <empty folder>. Only this Mac can reach it.
+On the port ten further, the pages of server.py stand behind a certificate that the browser is told to take: trusted.key has it."""
+import base64
+import hashlib
 import http.server
 import os
 import ssl
 import subprocess
 import sys
+import threading
+
+import server as pages
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -21,13 +27,24 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pass
 
 
+def openssl(*words):
+    return subprocess.run(["/usr/bin/openssl", *words], capture_output=True, check=True).stdout
+
+
+def serve(name, port, handler):
+    key, certificate = os.path.join(folder, f"{name}-key.pem"), os.path.join(folder, f"{name}.pem")
+    openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", certificate, "-days", "2", "-subj",
+            f"/CN={name}.example")
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(certificate, key)
+    made = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
+    made.socket = context.wrap_socket(made.socket, server_side=True)
+    threading.Thread(target=made.serve_forever).start()
+    return openssl("rsa", "-in", key, "-pubout", "-outform", "DER")
+
+
 port, folder = int(sys.argv[1]), sys.argv[2]
-key, certificate = os.path.join(folder, "locked-key.pem"), os.path.join(folder, "locked.pem")
-subprocess.run(
-    ["/usr/bin/openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", certificate,
-     "-days", "2", "-subj", "/CN=locked.example"], capture_output=True, check=True)
-context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-context.load_cert_chain(certificate, key)
-server = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
-server.socket = context.wrap_socket(server.socket, server_side=True)
-server.serve_forever()
+serve("locked", port, Handler)
+public = serve("trusted", port + 10, pages.Handler)
+with open(os.path.join(folder, "trusted.key"), "w") as file:
+    file.write(base64.b64encode(hashlib.sha256(public).digest()).decode())

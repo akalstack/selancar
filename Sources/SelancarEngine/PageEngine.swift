@@ -314,6 +314,8 @@ public protocol BrowserEngine: AnyObject {
     var extensions: (any ExtensionEngine)? { get }
     /// Nil when the engine cannot keep any.
     var passwords: (any PasswordEngine)? { get }
+    /// Addresses and cards that it fills into forms.
+    var forms: (any FormEngine)? { get }
 
     /// What works on its pages. Shown where two engines stand beside each other.
     var abilities: Set<EngineAbility> { get }
@@ -394,6 +396,7 @@ extension BrowserEngine {
     public var abilities: Set<EngineAbility> { Set(EngineAbility.allCases) }
     public var extensions: (any ExtensionEngine)? { nil }
     public var passwords: (any PasswordEngine)? { nil }
+    public var forms: (any FormEngine)? { nil }
     public func arrange(_ pages: [any PageEngine], pinnedCount: Int, active: (any PageEngine)?, in window: NSWindow) {}
     public func attach(to window: NSWindow) {}
     public func detach(from window: NSWindow) {}

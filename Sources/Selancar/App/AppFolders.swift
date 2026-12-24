@@ -39,7 +39,10 @@ enum AppFolders {
 
     static var downloads: URL {
         if usesScratch || LaunchOptions.dataFolder != nil {
-            return root.appending(path: "Downloads", directoryHint: .isDirectory)
+            let folder = root.appending(path: "Downloads", directoryHint: .isDirectory)
+            // Chromium asks where a file should go when its folder is missing. The real one always exists.
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            return folder
         }
         return .downloadsDirectory
     }

@@ -37,7 +37,9 @@ constexpr std::string_view kOn =
 constexpr std::string_view kOff =
     "AimEnabled,Glic,LensOverlay,MediaRouter,OptimizationHints,OptimizationTargetPrediction,AutofillServerCommunication,"
     // The window of macOS for sharing cannot leave out private windows, and knows no tabs.
-    "UseSCContentSharingPicker";
+    "UseSCContentSharingPicker,"
+    // A window of Chromium's own over the tab, which has no place here, instead of the page that says it is not encrypted.
+    "HttpsFirstDialogUi";
 
 // Chromium only reads the last switch of a name, so what a developer gives has to go into ours.
 std::string TakeSwitch(std::string_view name, std::string_view ours, std::vector<const char*>& arguments) {

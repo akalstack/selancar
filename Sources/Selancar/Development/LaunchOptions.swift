@@ -9,7 +9,9 @@ enum LaunchOptions {
     static func has(_ name: String) -> Bool { arguments.contains(name) }
 
     static func value(after name: String) -> String? {
-        arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+        // Chromium reads its own only as one word.
+        if let whole = arguments.first(where: { $0.hasPrefix("\(name)=") }) { return String(whole.dropFirst(name.count + 1)) }
+        return arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
     }
 
     /// Addresses to open. One after an option belongs to that option.

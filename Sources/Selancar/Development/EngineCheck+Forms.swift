@@ -8,7 +8,7 @@ extension EngineCheck {
     private static let number = "4111111111111111"
 
     func forms() async {
-        guard let engine = store.space.engine as? any FormEngine else { return skip("forms", "this engine keeps none") }
+        guard let engine = store.space.engine.forms else { return skip("forms", "this engine keeps none") }
         func saved() async -> SavedForms { (try? await engine.savedForms()) ?? SavedForms() }
 
         var page = await visit("tides.localhost", "address")
@@ -36,6 +36,8 @@ extension EngineCheck {
         check("and does not see it", await value("email", page).isEmpty)
         key("\u{F701}", 125)
         _ = await wait(2) { page.suggestions?.selected == 0 }
+        // Chromium takes no choice in the first half second, so nobody chooses by mistake.
+        await pause(0.6)
         key("\r", 36)
         check("Return fills in all of it", await eventually { await self.value("email", page) == "ann@example.com" })
         if let control = page.engine as? any PageControl {
@@ -44,7 +46,7 @@ extension EngineCheck {
             _ = await wait(3) { page.suggestions != nil }
             control.isControlled = false
             (page.engine as? any PageControl)?.isControlled = true
-            await pause(0.2)
+            await pause(0.6)
             (page.engine as? any PasswordPage)?.acceptSuggestion(0)
             await pause(0.4)
             check("AI can choose none", await value("email", page).isEmpty)
@@ -57,9 +59,21 @@ extension EngineCheck {
         try? await engine.save(card, number: Secret(Self.number))
         let cards = await saved().cards
         check(
-            "a card is saved without telling its number", cards.count == 1 && cards[0].title.hasSuffix("1111"),
+            "a card is saved without telling its number", cards.count == 1 && cards[0].title.contains("1111"),
             cards.first?.title ?? "")
         page = await visit("tides.localhost", "card")
+        await enter("number", of: page)
+        await pause(0.6)
+        check("a site without encryption is offered no card", page.suggestions?.rows.contains { $0.kind == .card } != true)
+        guard let shop = LaunchOptions.value(after: "--trusted").flatMap(URL.init) else {
+            return skip("cards on a site with encryption", "no --trusted")
+        }
+        store.open(shop.appending(path: "card"), from: .keyboard)
+        _ = await wait { self.page.url?.host() == shop.host() && !self.page.isLoading }
+        page = self.page
+        await page.engine.didRenderCurrentSize()
+        shell.stage?.focusPage()
+        await pause(0.3)
         await enter("number", of: page)
         check(
             "a card is offered by its last digits",

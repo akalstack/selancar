@@ -29,6 +29,7 @@ public final class ChromiumEngine: BrowserEngine {
     public weak var delegate: (any BrowserEngineDelegate)?
     public var extensions: (any ExtensionEngine)? { self }
     public var passwords: (any PasswordEngine)? { self }
+    public var forms: (any FormEngine)? { self }
     public var passwordsChanged: () -> Void = {}
     public var extensionEvent: (ExtensionEvent) -> Void = { _ in }
 

@@ -84,6 +84,8 @@ extension EngineCheck {
         let first = await page.engine.find("harbour", forward: true)
         check("find counts, without looking at capitals", first.isFound && first.count == 3, "\(first)")
         let second = await page.engine.find("harbour", forward: true)
+        // Chromium glides there.
+        _ = await until(3) { (Double(await self.say("return String(scrollY)")) ?? 0) > 500 }
         let top = Double(await say("return String(scrollY)")) ?? 0
         check("the next place is scrolled to", second.isFound && top > 500, "\(second), at \(Int(top))")
         if store.space.engine.hasMemorySaver {

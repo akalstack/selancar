@@ -116,7 +116,7 @@ extension EngineCheck {
         await tap("share")
         _ = await wait { self.shell.shareQuestion != nil }
         if let asked = shell.shareQuestion { shell.answer(asked, .no) }
-        check("a no is a no", await eventually { await self.said == "NotAllowedError" }, await said)
+        check("a no is a no", await eventually { await self.said.hasPrefix("NotAllowedError") }, await said)
         await tap("stop")
         _ = await wait { self.page.use == nil }
 

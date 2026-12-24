@@ -51,10 +51,11 @@ enum HandsOff {
     /// The first click on a window behind others only brings it to the front. These never come there, so what a run clicks
     /// on a page counts at once. `HostView` does the same for the parts of the window.
     private static func takeFirstClick() {
-        // By its name, because only the engine's own layer knows WebKit.
-        guard let view = NSClassFromString("WKWebView") else { return }
         let accepts: @convention(block) (AnyObject, NSEvent?) -> Bool = { _, _ in true }
-        class_replaceMethod(view, #selector(NSView.acceptsFirstMouse(for:)), imp_implementationWithBlock(accepts), "B@:@")
+        // By their names, because only the layers of the engines know WebKit and Chromium.
+        for view in ["WKWebView", "RenderWidgetHostViewCocoa"].compactMap({ NSClassFromString($0) }) {
+            class_replaceMethod(view, #selector(NSView.acceptsFirstMouse(for:)), imp_implementationWithBlock(accepts), "B@:@")
+        }
     }
 
     private static func stayInactive() {
