@@ -59,7 +59,7 @@ The commit is where a fault was fixed. "None" means no fault was found.
 |---|---|---|---|---|
 | The address opens where it stands, and closes | `AddressBarView`, `CommandBarView` | measured | None | |
 | Icon and name glide to the left | `AddressBarView` | measured | None | |
-| The command window opens and closes | `CommandBarView` | measured | None. The box crosses the page on its way, as decided | |
+| The command window opens and closes | `CommandBarView` | measured | The box crossed the page on its way, which showed once the veil got lighter. It appears where it belongs now. Closed at once, the veil jumped to its darkest | 2026-12-25 |
 | The command window becomes the address or the first message | `MessageFlight` | measured | None | |
 | The address lights up below the pointer | `AddressBarView` | measured | It lit together with a button that lay over it | 71a67d5 |
 | The panel of the site | `SitePanel` | measured | None | |
@@ -111,7 +111,7 @@ What shows for one thing, and then for another. The tests are in `NextOneTests` 
 |---|---|---|---|---|
 | The names of two buttons | `HoverLabels` | measured | It slid over and faded in anew | 984b53c |
 | A covered page, on the way to another tab | `PageHost` | measured | It was seen for a moment | 984b53c |
-| A pinned tab after an ordinary one | `TabStrip` | measured | The highlight lay on its background | 803be8f |
+| A pinned tab after an ordinary one | `TabStrip` | measured | The highlight lay on its background. With tabs on top it still did, until 2026-12-25 | 803be8f |
 | What a site asks, a password, the find bar, with another tab | `PageTools` | measured | They slid and faded for 200 ms, although only the tab was another one | f9a2148 |
 | The input of a new tab, its button and what goes with a question, with another tab | `InputBarView`, `StartView` | read only | They faded, although only the tab was another one | see git log |
 | The ring of a page that loads, with another tab | `AddressSite` | read only | It closed over the icon of the next page | see git log |
