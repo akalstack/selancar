@@ -35,6 +35,9 @@ nonisolated struct AISource: Codable, Identifiable, Equatable, Sendable {
     var isReady = false
     /// One line on how to fix it.
     var problem: String?
+    /// What one press can do about it. Nil for everything else.
+    enum Trouble: String, Codable, Sendable { case signedOut, notAvailable, needsOpenCode }
+    var trouble: Trouble?
     /// Where its words go: "On this Mac".
     var place: String?
     var models: [Model] = []

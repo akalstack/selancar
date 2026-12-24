@@ -4,7 +4,7 @@ import SwiftUI
 
 /// One AI app: its name, who pays, and a switch. A click opens it in place, to choose between its own login and a key.
 ///
-/// Settings and Setup both use it. In Setup it does not open.
+/// Settings and Setup both use it. In Setup it does not open, and offers one thing to press.
 struct AIAppRow: View {
     let center: AICenter
     let provider: AIProvider
@@ -15,6 +15,7 @@ struct AIAppRow: View {
     @State private var key = ""
     @State private var isTrying = false
     @State private var problem: String?
+    @State private var hasCopied = false
     @FocusState private var isInField: Bool
     @Environment(MotionSettings.self) private var motion
 
@@ -24,23 +25,70 @@ struct AIAppRow: View {
     private var way: AISource.Way { core.way(of: provider) }
     private var keyEnd: String? { core.use(of: provider)?.keyEnd }
     private var isLooking: Bool { center.looking.contains(provider.rawValue) }
-    private var line: String { AIList.line(of: source, keyEnd: keyEnd, isLooking: isLooking) }
+    private var getter: OpenCodeHelper { core.openCode }
+    private var isGetting: Bool { getter.progress != nil }
+    private var step: AIList.Step {
+        AIList.step(for: provider, source, isGetting: isGetting, isSigningIn: core.signingIn.contains(provider))
+    }
+
+    private var line: String {
+        switch step {
+        case .stopGetting: return "Getting it, \(Int((getter.progress ?? 0) * 100))% of \(getter.size)"
+        case .get: if let problem = getter.problem { return problem }
+        case .stopSigningIn: return "Sign in in your browser. You can go on here"
+        case .signIn: return core.signInProblems[provider] ?? "Not signed in"
+        case .copy(let command): return "Not signed in. Run \(command) in Terminal and sign in there"
+        case .toggle, .install, .nothing: break
+        }
+        return AIList.line(of: source, keyEnd: keyEnd, isLooking: isLooking)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 if isShort { name } else { opener }
-                if source?.isMissing == true, let page = provider.installPage {
-                    Link("How to Install", destination: page).font(.callout)
-                        .accessibilityLabel("How to install \(provider.title)")
+                if isLooking { ProgressView().controlSize(.small).accessibilityLabel("Looking for \(provider.title)") }
+                action
+                if step == .toggle || !isShort && step != .nothing {
+                    SwitchButton(title: provider.title, isOn: way != .off) { isOn in
+                        Task { await center.setOn(isOn, provider) }
+                    }
                 }
-                if isLooking { ProgressView().controlSize(.small) }
-                SwitchButton(title: provider.title, isOn: way != .off) { isOn in Task { await center.setOn(isOn, provider) } }
             }
             if isOpen, !isShort { details.padding(.leading, 30).padding(.top, 12).padding(.bottom, 4).transition(.opacity) }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .setting("\(provider.title) AI app plan sign-in login API key off turn on")
+    }
+
+    @ViewBuilder private var action: some View {
+        switch step {
+        case .toggle, .nothing: EmptyView()
+        case .signIn: press("Sign In", "Sign in to \(provider.title)") { Task { await center.signIn(provider) } }
+        case .stopSigningIn: press("Stop", "Stop signing in to \(provider.title)") { core.stopSigningIn(provider) }
+        case .get: press("Get (\(getter.size))", "Get OpenCode, \(getter.size)") { Task { await center.getOpenCode() } }
+        case .stopGetting: press("Stop", "Stop getting OpenCode", getter.stop)
+        case .install(let page):
+            press("How to Install", "How to install \(provider.title)") { NSWorkspace.shared.open(page) }
+        case .copy(let command):
+            press(hasCopied ? "Copied" : "Copy Command", "Copy the command \(command)") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(command, forType: .string)
+                hasCopied = true
+            }
+            .task(id: hasCopied) {
+                guard hasCopied, (try? await Task.sleep(for: .seconds(2))) != nil else { return }
+                hasCopied = false
+            }
+        }
+    }
+
+    /// With the keyboard too: Tab goes there, and Space presses it.
+    private func press(_ title: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+        Text(title).font(.callout).foregroundStyle(Theme.accent).lineLimit(1).fixedSize()
+            .padding(.horizontal, 4).frame(minHeight: 22)
+            .pressable(radius: 6, reach: 1, action: action)
+            .accessibilityRepresentation { Button(label, action: action) }
     }
 
     private var name: some View {
@@ -50,7 +98,8 @@ struct AIAppRow: View {
                 Text(provider.title).foregroundStyle(Theme.ink)
                 Text(line).font(.caption).foregroundStyle(source?.isUsedUp == true ? Theme.warning : Theme.quiet)
                     .monospacedDigit().lineLimit(isOpen ? nil : 2).fixedSize(horizontal: false, vertical: true)
-                if source?.isReady == true, way == .signIn, let note = provider.planNote {
+                // In Setup it stands there from the beginning, so that no row grows when an answer comes.
+                if isShort || source?.isReady == true && way == .signIn, let note = provider.planNote {
                     Text(note).font(.caption).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
                 }
             }

@@ -251,6 +251,7 @@ final class AICore {
             source.isInstalled = info.installed
             source.isReady = info.ready
             source.problem = info.ready ? nil : info.problem?.text ?? "Not ready"
+            source.trouble = info.ready ? nil : info.problem.flatMap { AISource.Trouble($0.kind) }
             source.models = info.models.map {
                 AISource.Model(
                     id: $0.id, name: $0.name, efforts: $0.efforts, defaultEffort: $0.defaultEffort, fast: $0.fast,
@@ -317,6 +318,7 @@ final class AICore {
         if !known.contains(where: { $0.connection == nil }) { known.append(AISource(provider: provider, name: provider.title)) }
         for var source in known {
             (source.way, source.isReady, source.isUsedUp, source.usage, source.problem) = (.off, false, false, [], nil)
+            source.trouble = nil
             put(source)
         }
     }
@@ -359,6 +361,47 @@ final class AICore {
         await lookWork?.value
         await lookNow([provider])
     }
+
+    // MARK: Signing in
+
+    /// The person is in the browser with the sign-in of an app.
+    private(set) var signingIn: Set<AIProvider> = []
+    /// Why the last sign-in did not work.
+    private(set) var signInProblems: [AIProvider: String] = [:]
+
+    /// The app itself does it and keeps the login.
+    func signIn(_ provider: AIProvider) async {
+        guard let core, signingIn.insert(provider).inserted else { return }
+        signInProblems[provider] = nil
+        do { try await core.signIn(kind: AIModels.kind(of: provider)) } catch {
+            if !stopped.contains(provider) { signInProblems[provider] = AICenter.words(error) }
+        }
+        stopped.remove(provider)
+        signingIn.remove(provider)
+        await lookWork?.value
+        await lookNow([provider])
+    }
+
+    @ObservationIgnored private var stopped: Set<AIProvider> = []
+
+    func stopSigningIn(_ provider: AIProvider) {
+        guard signingIn.contains(provider) else { return }
+        stopped.insert(provider)
+        core?.stopSigningIn(kind: AIModels.kind(of: provider))
+    }
+
+    // MARK: New ones
+
+    private static let knownKey = "knownAIApps"
+
+    /// Apps that came with an update and that nobody saw yet. Told once, in Settings.
+    static func newApps() -> [AIProvider] {
+        // Before the list was kept there were these three.
+        let known = Preferences.load(knownKey, [AIProvider.claude, .codex, .openCode])
+        return apps.filter { !known.contains($0) }
+    }
+
+    static func rememberApps() { Preferences.save(apps, knownKey) }
 
     // MARK: Models that were added
 
@@ -440,5 +483,16 @@ extension AISource {
                     resetsAt: $0.resetsAt.map { Date(timeIntervalSince1970: TimeInterval($0)) })
             } ?? []
         isUsedUp = usage?.limitReached ?? false
+    }
+}
+
+extension AISource.Trouble {
+    init?(_ kind: ProblemKind) {
+        switch kind {
+        case .notSignedIn: self = .signedOut
+        case .notSafe: self = .notAvailable
+        case .needsOpenCode: self = .needsOpenCode
+        default: return nil
+        }
     }
 }

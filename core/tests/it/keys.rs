@@ -4,7 +4,7 @@ use crate::apps::{proven, script};
 use crate::world::World;
 use selancar_ai::apps::probe;
 use selancar_ai::chat::*;
-use selancar_ai::engine::{EngineError, takes_key};
+use selancar_ai::engine::{EngineError, sign_in_command, starts_sign_in, takes_key};
 use selancar_ai::httpd::{self, Outgoing, Received, Server};
 use selancar_ai::store::{ApiStyle, AppWay};
 use serde_json::json;
@@ -203,4 +203,39 @@ async fn claude_code_with_a_key_offers_only_our_tools() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn codex_with_a_key_offers_only_our_tools() {
     proof(AiKind::Codex, "codex").await;
+}
+
+/// What makers do not offer to other products, the person does in Terminal.
+#[test]
+fn selancar_only_starts_the_sign_ins_it_may() {
+    let started: Vec<_> = [AiKind::ClaudeCode, AiKind::Codex, AiKind::OpenCode, AiKind::Muse].into_iter().filter(|k| starts_sign_in(*k)).collect();
+    assert_eq!(started, [AiKind::Codex]);
+    assert_eq!(sign_in_command(AiKind::ClaudeCode).as_deref(), Some("claude"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_sign_in_runs_in_the_app_itself_and_can_be_stopped() {
+    let world = World::new(ApiStyle::OpenAi).await;
+    let core = world.engine.core();
+    let folder = world.folder.path().to_owned();
+    let run = |text: &str| core.use_program(AiKind::Codex, script(&folder, text));
+    run(&format!("echo \"$@\" > '{}/asked'; echo Opening the browser", folder.display()));
+    core.sign_in(AiKind::Codex).await.unwrap();
+    assert_eq!(std::fs::read_to_string(folder.join("asked")).unwrap().trim(), "login");
+
+    run("exit 1");
+    assert!(core.sign_in(AiKind::Codex).await.is_err(), "it was refused");
+
+    run(&format!("touch '{}/waits'; sleep 300", folder.display()));
+    let waiting = {
+        let core = core.clone();
+        tokio::spawn(async move { core.sign_in(AiKind::Codex).await })
+    };
+    while !folder.join("waits").exists() {
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    assert!(core.sign_in(AiKind::Codex).await.is_err(), "one at a time");
+    core.stop_signing_in(AiKind::Codex);
+    assert!(waiting.await.unwrap().is_err());
+    assert!(core.sign_in(AiKind::ClaudeCode).await.is_err(), "its maker does not allow that");
 }

@@ -14,6 +14,8 @@
 - **What AI sends is encrypted for later too:** connections to online models and connectors use a key exchange that also holds against quantum computers, when the other side knows it
 - A wrong name of one of our own tools no longer ends a task. AI hears about it and tries again
 - Started by a script or by an AI that writes code, Selancar begins empty and never opens your data
+- **Your AIs in setup:** a step of its own shows all six, also those that are not on this Mac, each with one thing to press: a switch, Sign In, Get, or How to Install. **No AI** skips it. Settings > AI shows the same rows and says once when an AI is new
+- Codex can be signed in from Selancar, and an OpenCode that Selancar got also answers with the models it has
 - Import from Chrome no longer takes over a password that cannot be opened. By chance it could become an empty or a wrong one
 
 Stage 4D: skills, the Gallery, and more tools for AI and people.

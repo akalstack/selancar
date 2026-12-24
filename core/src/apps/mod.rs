@@ -108,6 +108,40 @@ pub fn display_name(kind: AiKind) -> &'static str {
     }
 }
 
+/// Starts the app's own sign-in. Only for makers who describe this for other products: Anthropic does not allow others to
+/// offer its login, and Meta has to be asked first, so for those the person does it in Terminal.
+pub fn sign_in_arguments(kind: AiKind) -> Option<Vec<String>> {
+    (kind == AiKind::Codex).then(|| vec!["login".to_owned()])
+}
+
+pub fn sign_in_command(kind: AiKind) -> Option<&'static str> {
+    match kind {
+        AiKind::ClaudeCode => Some("claude"),
+        AiKind::Codex => Some("codex login"),
+        AiKind::OpenCode => Some("opencode auth login"),
+        AiKind::GrokBuild => Some("grok login"),
+        // Its login belongs to the program. Selancar neither reads nor copies it.
+        AiKind::Antigravity => Some("agy acp --login"),
+        AiKind::Muse => Some("muse"),
+        AiKind::Api => None,
+    }
+}
+
+/// Nobody needs longer, and a forgotten one must not wait forever.
+const SIGN_IN_LASTS: std::time::Duration = std::time::Duration::from_secs(600);
+
+/// Waits until the sign-in in the browser is over. Ends the app when it is given up.
+pub async fn sign_in(kind: AiKind, launch: &Launch, arguments: &[String]) -> Result<(), Problem> {
+    let name = display_name(kind);
+    let env = if kind == AiKind::Codex { codex::environment(launch) } else { process::environment() };
+    let mut app = process::start(&launch.program, arguments, &env, &launch.folder)?;
+    match tokio::time::timeout(SIGN_IN_LASTS, app.finished()).await {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(Problem::new(ProblemKind::NotSignedIn, say!("The sign-in to {name} did not work. Try again.", name))),
+        Err(_) => Err(Problem::new(ProblemKind::NotSignedIn, say!("The sign-in to {name} took too long. Try again.", name))),
+    }
+}
+
 /// What an app puts before the names of our tools.
 fn forms(kind: AiKind) -> &'static [&'static str] {
     match kind {

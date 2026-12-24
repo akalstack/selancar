@@ -103,6 +103,18 @@ pub fn takes_key(kind: AiKind) -> bool {
     apps::key::service(kind).is_some()
 }
 
+/// Whether Selancar can start the sign-in of this app.
+#[uniffi::export]
+pub fn starts_sign_in(kind: AiKind) -> bool {
+    apps::sign_in_arguments(kind).is_some()
+}
+
+/// What the person types in Terminal to sign in, where Selancar does not start it.
+#[uniffi::export]
+pub fn sign_in_command(kind: AiKind) -> Option<String> {
+    apps::sign_in_command(kind).map(str::to_owned)
+}
+
 /// The core's threads. Dropping them never waits, because the app may do that on any thread.
 struct Runtime(Option<tokio::runtime::Runtime>);
 
@@ -167,6 +179,8 @@ pub(super) struct House {
     /// Tests of our own loop leave OpenCode out.
     pub only_loop: AtomicBool,
     getting: Getting,
+    /// Sign-ins that wait for the person in their browser.
+    signing_in: Mutex<HashMap<AiKind, Stop>>,
 }
 
 impl House {
@@ -211,7 +225,12 @@ impl House {
         self.wake_all();
     }
 
+    /// The one the person installed, or else the one Selancar got.
     pub fn program(&self, kind: AiKind) -> Option<PathBuf> {
+        self.theirs(kind).or_else(|| if kind == AiKind::OpenCode { get::program(self.common.root()) } else { None })
+    }
+
+    fn theirs(&self, kind: AiKind) -> Option<PathBuf> {
         let chosen = lock(&self.programs).get(&kind).cloned();
         chosen.or_else(|| process::find_program(apps::program_name(kind)?))
     }
@@ -304,7 +323,7 @@ impl House {
     /// The OpenCode of the person first, unless they turned it off, then ours.
     fn open_code(&self) -> Vec<PathBuf> {
         let is_off = self.common.settings().app(AiKind::OpenCode).way == AppWay::Off;
-        let theirs = if is_off { None } else { self.program(AiKind::OpenCode) };
+        let theirs = if is_off { None } else { self.theirs(AiKind::OpenCode) };
         theirs.into_iter().chain(get::program(self.common.root())).collect()
     }
 
@@ -426,6 +445,7 @@ impl Core {
             profiles: Mutex::default(),
             only_loop: AtomicBool::new(false),
             getting: Getting::default(),
+            signing_in: Mutex::default(),
         };
         Ok(Arc::new(Self { house: Arc::new(house), clock, pace, handle, _runtime: runtime }))
     }
@@ -630,7 +650,7 @@ impl Core {
         self.on_disk(|house| {
             let size = lock(&house.getting.from).as_ref().map_or(Source::opencode().size, |s| s.size);
             Ok(OpenCodeState {
-                is_installed: house.program(AiKind::OpenCode).is_some(),
+                is_installed: house.theirs(AiKind::OpenCode).is_some(),
                 is_ours: get::program(house.common.root()).is_some(),
                 megabytes: size.div_ceil(1_000_000) as u32,
                 version: get::VERSION.into(),
@@ -662,7 +682,7 @@ impl Core {
             lock(&house.getting.stop).take();
             result?;
             // What waited for it is ready now.
-            lock(&house.offers).retain(|(kind, _), _| key::service(*kind).is_none());
+            lock(&house.offers).retain(|(kind, _), _| *kind != AiKind::OpenCode && key::service(*kind).is_none());
             house.wake_all();
             Ok(())
         })
@@ -685,15 +705,55 @@ impl Core {
     pub async fn remove_open_code(&self) -> Result<()> {
         let house = self.house.clone();
         self.on_core(async move {
-            for kind in [AiKind::Api, AiKind::ClaudeCode, AiKind::Codex, AiKind::GrokBuild, AiKind::Muse] {
+            for kind in [AiKind::Api, AiKind::OpenCode, AiKind::ClaudeCode, AiKind::Codex, AiKind::GrokBuild, AiKind::Muse] {
                 house.end_waiting(kind).await;
             }
             let root = house.common.root().to_owned();
             let _ = tokio::task::spawn_blocking(move || get::remove(&root)).await;
-            lock(&house.offers).retain(|(kind, _), _| key::service(*kind).is_none());
+            lock(&house.offers).retain(|(kind, _), _| *kind != AiKind::OpenCode && key::service(*kind).is_none());
             Ok(())
         })
         .await
+    }
+
+    // Signing in
+
+    /// Starts the sign-in of the app itself, which opens the browser, and returns when it is over. The app keeps its login.
+    /// Selancar never sees it.
+    pub async fn sign_in(&self, kind: AiKind) -> Result<()> {
+        let house = self.house.clone();
+        self.on_core(async move {
+            house.must_be_on()?;
+            let name = apps::display_name(kind);
+            let Some(arguments) = apps::sign_in_arguments(kind) else {
+                return Err(other(say!("Sign in to {name} in the app itself.", name)));
+            };
+            let mut launch = house.launch(kind, None).await?;
+            (launch.login, launch.key) = (None, None);
+            let stop = Stop::default();
+            {
+                let mut running = lock(&house.signing_in);
+                if running.contains_key(&kind) {
+                    return Err(other(say!("The sign-in is open already.")));
+                }
+                running.insert(kind, stop.clone());
+            }
+            let result = tokio::select! {
+                _ = stop.stopped() => Err(Problem::new(ProblemKind::Other, say!("The sign-in was stopped."))),
+                ended = apps::sign_in(kind, &launch, &arguments) => ended,
+            };
+            lock(&house.signing_in).remove(&kind);
+            result?;
+            house.changed(kind);
+            Ok(())
+        })
+        .await
+    }
+
+    pub fn stop_signing_in(&self, kind: AiKind) {
+        if let Some(stop) = lock(&self.house.signing_in).get(&kind) {
+            stop.stop();
+        }
     }
 
     /// How each installed app is used, in the order of the list.

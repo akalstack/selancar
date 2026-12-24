@@ -259,7 +259,7 @@ So in 1.6.2 they reach nothing. That is one version, tried and not proven, and t
 - Grok Build and Antigravity share one client for the [Agent Client Protocol](https://agentclientprotocol.com). We offer them no files and no terminal. A request for one ends the task.
 - Muse Code speaks its [session protocol](https://github.com/meta-models/muse-code-sdk). Its approvals are answered with yes only for our tools.
 - Not the documents but the check decides. If one does not know an option we start it with, it ends, and the row says "Not available yet".
-- Selancar never starts a login. It names the command: `grok login`, `agy acp --login` or `muse`.
+- **Signing in** (`sign_in`) starts the app's own sign-in after a click, and only for Codex, whose maker describes this for other products. Claude Code and Muse Code are not started for it, because of the terms below. There Selancar names the command: `claude` or `muse`. The login stays in the app, and Selancar never reads it.
 - `XAI_API_KEY`, `GEMINI_API_KEY` and `META_API_KEY` of the environment stay out. With a key from Settings and no program, OpenCode does the work. Antigravity takes no key.
 - What a real Grok Build keeps of a chat in `~/.grok` has to be looked at when it is installed.
 

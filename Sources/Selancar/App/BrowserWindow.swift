@@ -213,6 +213,10 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate {
         guard setup == nil else { return }
         let model = SetupModel(shell: shell, only: step)
         model.finish = { [weak self] in self?.finishSetup() }
+        model.comesBack = { [weak self] in
+            NSApp.activate()
+            self?.makeKeyAndOrderFront(nil)
+        }
         setup = model
         shell.isInSetup = true
         let view = HostView.of(SetupView(model: model), shell.motion)
@@ -228,6 +232,7 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate {
         self.setup = nil
         shell.isInSetup = false
         Preferences.hasSeenSetup = true
+        if !setup.isSingle { AICore.rememberApps() }
         root.open(from: picture, motion: shell.motion)
         shell.focusForView()
     }

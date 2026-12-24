@@ -8,9 +8,10 @@ import SwiftUI
 /// choices when setup is shown again.
 @Observable
 final class SetupModel {
-    enum Step: Int, CaseIterable { case welcome, bring, passwords, ai, look, ready }
-    /// Without the ones that this version has nothing for.
-    let steps: [Step]
+    enum Step: Int, CaseIterable { case welcome, bring, passwords, ai, apps, look, ready }
+    /// Without the ones that this version, or a browser without AI, has nothing for.
+    var steps: [Step] { possible.filter { $0 != .apps || aiChoice != .none && shell.center != nil } }
+    private let possible: [Step]
     enum AIChoice: CaseIterable { case all, some, none }
 
     let shell: ShellModel
@@ -28,12 +29,14 @@ final class SetupModel {
     /// Opened from Settings or the menu, for this step alone.
     let isSingle: Bool
     @ObservationIgnored var finish: () -> Void = {}
+    /// The window in front again, after a sign-in in the browser.
+    @ObservationIgnored var comesBack: () -> Void = {}
 
     var hasImported: Bool { if case .done = importer.state { true } else { false } }
 
     init(shell: ShellModel, only step: Step? = nil) {
         self.shell = shell
-        steps = Step.allCases.filter { $0 != .passwords || shell.space.passwords.isPossible }
+        possible = Step.allCases.filter { $0 != .passwords || shell.space.passwords.isPossible }
         isSingle = step != nil
         importer = Importer(space: shell.space, store: shell.store)
         if let step { self.step = step }
@@ -78,6 +81,7 @@ final class SetupModel {
 
     private func move(to next: Step) {
         goesForward = next.rawValue > step.rawValue
+        if next == .apps { apps = AIList.order(AICore.apps, known: shell.center?.sources ?? []) }
         withAnimation(shell.motion.morph(.setupStep)) { step = next }
     }
 
@@ -105,6 +109,11 @@ final class SetupModel {
         guard let place = steps.firstIndex(of: step), steps.indices.contains(place + offset) else { return nil }
         return steps[place + offset]
     }
+
+    // MARK: Your AIs
+
+    /// In the order of the moment this step came into view. Nothing moves after that.
+    private(set) var apps = AICore.apps
 
     // MARK: Choices
 
@@ -205,7 +214,7 @@ final class SetupModel {
         case .ai: choose(neighbor(AIChoice.allCases, aiChoice))
         case .passwords: choose(neighbor(PasswordPlace.allCases.filter(passwords.canChoose), passwords.place))
         case .look: choose(neighbor(TabLayout.allCases, shell.look.tabs))
-        case .welcome, .ready: break
+        case .welcome, .apps, .ready: break
         }
     }
 }

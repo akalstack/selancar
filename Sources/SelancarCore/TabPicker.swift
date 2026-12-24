@@ -99,13 +99,15 @@ public enum AIProvider: String, CaseIterable, Identifiable, Codable, Sendable {
         }
     }
 
-    /// Where its makers tell how to install it. Selancar never installs one of these.
+    /// Where its makers tell how to install it. Nil for one that Selancar gets itself.
     public var installPage: URL? {
         switch self {
+        case .claude: URL(string: "https://code.claude.com/docs/en/setup")
+        case .codex: URL(string: "https://learn.chatgpt.com/docs/codex/cli")
         case .grokBuild: URL(string: "https://docs.x.ai/build/overview")
         case .antigravity: URL(string: "https://antigravity.google/download")
         case .muse: URL(string: "https://dev.meta.ai/docs/muse-code")
-        case .demo, .claude, .codex, .openCode, .other: nil
+        case .demo, .openCode, .other: nil
         }
     }
 

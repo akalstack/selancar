@@ -106,10 +106,51 @@ nonisolated enum AIList {
     }
 
     /// The one line of an AI app in Settings.
+    /// The one thing a row offers to press.
+    enum Step: Equatable, Sendable {
+        case toggle
+        case signIn, stopSigningIn
+        /// Its maker lets nobody else start the sign-in.
+        case copy(String)
+        case get, stopGetting
+        case install(URL)
+        /// Not available yet: there is nothing to press.
+        case nothing
+    }
+
+    static func step(
+        for provider: AIProvider, _ source: AISource?, isGetting: Bool = false, isSigningIn: Bool = false
+    ) -> Step {
+        if source?.isOff == true { return .toggle }
+        if isSigningIn { return .stopSigningIn }
+        guard let source, !source.isReady else { return .toggle }
+        if source.trouble == .needsOpenCode || provider == .openCode && source.isMissing {
+            return isGetting ? .stopGetting : .get
+        }
+        if source.isMissing { return provider.installPage.map(Step.install) ?? .toggle }
+        switch source.trouble {
+        case .signedOut where !source.isByKey:
+            let kind = AIModels.kind(of: provider)
+            return startsSignIn(kind: kind) ? .signIn : signInCommand(kind: kind).map(Step.copy) ?? .toggle
+        case .notAvailable: return .nothing
+        default: return .toggle
+        }
+    }
+
+    /// Those that work already come first. Asked once, so that no row moves while somebody reads.
+    static func order(_ apps: [AIProvider], known sources: [AISource]) -> [AIProvider] {
+        let ready = Set(sources.filter { $0.isReady && !$0.isOff }.map(\.provider))
+        return apps.filter(ready.contains) + apps.filter { !ready.contains($0) }
+    }
+
     static func line(of source: AISource?, keyEnd: String?, isLooking: Bool) -> String {
         guard let source else { return isLooking ? "Looking…" : "Not looked for yet" }
         if source.isOff { return "Off" }
-        if !source.isReady { return isLooking && source.problem == nil ? "Looking…" : source.problem ?? "Not ready" }
+        if !source.isReady {
+            guard let problem = source.problem else { return isLooking ? "Looking…" : "Not ready" }
+            if source.trouble == .notAvailable { return "Not available yet. \(problem)" }
+            return source.isMissing && source.trouble == nil ? "Not on this Mac" : problem
+        }
         if source.isByKey { return ["API key", keyEnd.map(ending)].compactMap { $0 }.joined(separator: " ") }
         guard source.provider != .openCode else { return "With the sign-ins you made in OpenCode" }
         let used = planUsage(of: source)

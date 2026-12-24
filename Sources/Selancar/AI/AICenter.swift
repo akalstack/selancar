@@ -240,6 +240,18 @@ final class AICenter {
         tell()
     }
 
+    func signIn(_ provider: AIProvider) async {
+        _ = try? await open()
+        await shared.signIn(provider)
+        tell()
+    }
+
+    func getOpenCode() async {
+        _ = try? await open()
+        await shared.openCode.get()
+        tell()
+    }
+
     func removeKey(_ provider: AIProvider) async {
         _ = try? await open()
         await shared.removeKey(provider)

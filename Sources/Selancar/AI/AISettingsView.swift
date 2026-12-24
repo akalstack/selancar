@@ -57,6 +57,7 @@ private struct WritingSettings: View {
 private struct WhoAnswers: View {
     let center: AICenter
     @State private var isAdding = false
+    @State private var new: [AIProvider] = []
 
     var body: some View {
         Section {
@@ -73,10 +74,20 @@ private struct WhoAnswers: View {
                 }
             }
         } footer: {
-            Text(
-                "Selancar uses the login and plan these apps already have, unless you give it a key. It never sees their passwords."
-            )
+            VStack(alignment: .leading, spacing: 4) {
+                if !new.isEmpty {
+                    Text("New: \(new.map(\.title).formatted(.list(type: .and).locale(Locale(identifier: "en")))).")
+                }
+                Text(
+                    "Selancar uses the login and plan these apps already have, unless you give it a key. It never sees their passwords."
+                )
+            }
             .modifier(SettingsFooter())
+        }
+        .onAppear {
+            // Told once.
+            new = AICore.newApps()
+            AICore.rememberApps()
         }
         .task { await center.look() }
         Section {

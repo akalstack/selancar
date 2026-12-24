@@ -238,8 +238,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return
         }
-        let shell =
-            center.front.flatMap { $0.space.isPrivate ? nil : $0 } ?? center.windows.last { !$0.shell.space.isPrivate }?.shell
+        // Setup covers its window, so a sign-in that was started there needs another one.
+        let takes = { (shell: ShellModel) in !shell.space.isPrivate && !shell.isInSetup }
+        let shell = center.front.flatMap { takes($0) ? $0 : nil } ?? center.windows.last { takes($0.shell) }?.shell
         let store = (shell ?? center.open(nil).shell).store
         for url in urls {
             if url.isFileURL, url.pathExtension.lowercased() == SavedPrompt.fileType {

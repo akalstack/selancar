@@ -74,12 +74,7 @@ pub fn answer(kind: AiKind, message: &Value) -> Result<Value, Problem> {
 }
 
 pub fn not_signed_in(kind: AiKind) -> Problem {
-    let command = match kind {
-        AiKind::GrokBuild => "grok login",
-        // Its login belongs to the program. Selancar neither reads nor copies it.
-        AiKind::Antigravity => "agy acp --login",
-        _ => super::program_name(kind).unwrap_or_default(),
-    };
+    let command = super::sign_in_command(kind).unwrap_or_default();
     Problem::new(
         ProblemKind::NotSignedIn,
         say!("{name} is not signed in. Open Terminal, run {command} and sign in there.", name = super::display_name(kind), command),

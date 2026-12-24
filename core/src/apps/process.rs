@@ -198,6 +198,12 @@ impl Running {
         matches!(self.child.try_wait(), Ok(None))
     }
 
+    /// Waits until it ends by itself, and says whether all went well. What it writes is of no interest.
+    pub async fn finished(&mut self) -> bool {
+        while self.line().await.is_ok() {}
+        self.child.wait().await.is_ok_and(|s| s.success())
+    }
+
     fn signal(&self, signal: i32) {
         #[cfg(unix)]
         if self.pid > 1 {

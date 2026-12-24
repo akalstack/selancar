@@ -9,7 +9,7 @@ struct WindowPicture: View {
     var body: some View {
         GeometryReader { area in
             // The AI step shows a page with everything AI adds to it. The others show the new tab.
-            let showsPage = model.step == .ai
+            let showsPage = model.step == .ai || model.step == .apps
             let ai = model.shell.ai
             let layout = ShellLayout(
                 window: window, tabs: model.shell.look.tabs, isSidebarOpen: true, side: model.shell.look.side,
