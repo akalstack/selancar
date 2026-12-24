@@ -149,8 +149,11 @@ fn guard(_: u32) -> Option<Child> {
 
 impl Running {
     pub async fn send(&mut self, value: &serde_json::Value) -> Result<(), Problem> {
-        let mut line = value.to_string();
-        line.push('\n');
+        self.write_line(&value.to_string()).await
+    }
+
+    pub async fn write_line(&mut self, text: &str) -> Result<(), Problem> {
+        let line = format!("{text}\n");
         let ended = Problem::new(ProblemKind::AppEnded, say!("The program has stopped."));
         let stdin = self.stdin.as_mut().ok_or(ended.clone())?;
         stdin.write_all(line.as_bytes()).await.map_err(|_| ended.clone())?;

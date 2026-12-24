@@ -185,6 +185,12 @@ const KEY_CONTEXT: u32 = 200_000;
 /// A plan can change while Selancar runs, and its default model with it.
 const OFFER_LASTS: Duration = Duration::from_secs(3600);
 
+struct SigningIn {
+    stop: Stop,
+    /// Takes the code from the page of the sign-in, once.
+    code: Option<tokio::sync::oneshot::Sender<String>>,
+}
+
 /// What the profiles have in common while they run.
 pub(super) struct House {
     pub common: Arc<Common>,
@@ -205,7 +211,7 @@ pub(super) struct House {
     pub only_loop: AtomicBool,
     getting: Mutex<HashMap<AiKind, Arc<Getting>>>,
     /// Sign-ins that wait for the person in their browser.
-    signing_in: Mutex<HashMap<AiKind, Stop>>,
+    signing_in: Mutex<HashMap<AiKind, SigningIn>>,
 }
 
 impl House {
@@ -788,8 +794,9 @@ impl Core {
 
     // Signing in
 
-    /// Starts the sign-in of an app and returns when it is over. Codex opens the browser itself and keeps its login, which
-    /// Selancar never sees. For Grok Build the page is given to `page`, and the sign-in goes to the key storage.
+    /// Starts the sign-in of an app and returns when it is over. Codex and Antigravity keep their logins, which Selancar
+    /// never sees. The sign-in of Grok Build goes to the key storage. Codex opens the browser itself, and the pages of the
+    /// others go to `page`. Antigravity then waits for `give_code`.
     pub async fn sign_in(&self, kind: AiKind, page: Arc<dyn SignInPage>) -> Result<()> {
         let house = self.house.clone();
         self.on_core(async move {
@@ -801,19 +808,21 @@ impl Core {
             let mut launch = house.launch(kind, None).await?;
             (launch.login, launch.key) = (None, None);
             let stop = Stop::default();
+            let (code, given) = tokio::sync::oneshot::channel();
             {
                 let mut running = lock(&house.signing_in);
                 if running.contains_key(&kind) {
                     return Err(other(say!("The sign-in is open already.")));
                 }
-                running.insert(kind, stop.clone());
+                running.insert(kind, SigningIn { stop: stop.clone(), code: Some(code) });
             }
             let sign_in = async {
-                if kind == AiKind::GrokBuild {
-                    grok::sign_in(&launch, |address| page.show(address)).await.map(Some)
-                } else {
-                    apps::sign_in_to_codex(&launch).await.map(|()| None)
+                match kind {
+                    AiKind::GrokBuild => return grok::sign_in(&launch, |address| page.show(address)).await.map(Some),
+                    AiKind::Antigravity => apps::acp::sign_in(&launch, |address| page.show(address), given).await?,
+                    _ => apps::sign_in_to_codex(&launch).await?,
                 }
+                Ok(None)
             };
             let result = tokio::select! {
                 _ = stop.stopped() => Err(Problem::new(ProblemKind::Other, say!("The sign-in was stopped."))),
@@ -845,9 +854,19 @@ impl Core {
         .await
     }
 
+    /// The code the page of the sign-in gave the person. Only that of Antigravity gives one.
+    pub fn give_code(&self, kind: AiKind, code: String) -> Result<()> {
+        let code = code.trim().to_owned();
+        if !apps::acp::is_code(&code) {
+            return Err(other(say!("This is not the code from the page. Copy all of it.")));
+        }
+        let given = lock(&self.house.signing_in).get_mut(&kind).and_then(|s| s.code.take());
+        given.and_then(|g| g.send(code).ok()).ok_or_else(|| other(say!("The sign-in is over. Start it again.")))
+    }
+
     pub fn stop_signing_in(&self, kind: AiKind) {
-        if let Some(stop) = lock(&self.house.signing_in).get(&kind) {
-            stop.stop();
+        if let Some(running) = lock(&self.house.signing_in).get(&kind) {
+            running.stop.stop();
         }
     }
 

@@ -218,8 +218,11 @@ async fn codex_with_a_key_offers_only_our_tools() {
 /// What makers do not offer to other products, the person does in Terminal.
 #[test]
 fn selancar_only_starts_the_sign_ins_it_may() {
-    let started: Vec<_> = [AiKind::ClaudeCode, AiKind::Codex, AiKind::OpenCode, AiKind::Muse].into_iter().filter(|k| starts_sign_in(*k)).collect();
-    assert_eq!(started, [AiKind::Codex]);
+    let started: Vec<_> = [AiKind::ClaudeCode, AiKind::Codex, AiKind::OpenCode, AiKind::GrokBuild, AiKind::Antigravity, AiKind::Muse]
+        .into_iter()
+        .filter(|k| starts_sign_in(*k))
+        .collect();
+    assert_eq!(started, [AiKind::Codex, AiKind::GrokBuild, AiKind::Antigravity]);
     assert_eq!(sign_in_command(AiKind::ClaudeCode).as_deref(), Some("claude"));
 }
 

@@ -375,7 +375,7 @@ final class AICore {
     /// Why the last sign-in did not work.
     private(set) var signInProblems: [AIProvider: String] = [:]
 
-    /// Codex does it itself and keeps the login. For Grok Build the page opens in Selancar, and the Keychain keeps it.
+    /// Codex and Antigravity keep their logins themselves. For Grok Build the Keychain keeps it.
     func signIn(_ provider: AIProvider) async {
         guard let core, signingIn.insert(provider).inserted else { return }
         signInProblems[provider] = nil
@@ -395,6 +395,12 @@ final class AICore {
     }
 
     @ObservationIgnored private var stopped: Set<AIProvider> = []
+
+    /// The code Google shows after the sign-in to Antigravity. Nil when it was taken.
+    func giveCode(_ code: String, _ provider: AIProvider) -> String? {
+        do { try core?.giveCode(kind: AIModels.kind(of: provider), code: code) } catch { return AICenter.words(error) }
+        return nil
+    }
 
     func stopSigningIn(_ provider: AIProvider) {
         guard signingIn.contains(provider) else { return }

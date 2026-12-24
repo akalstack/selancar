@@ -8,7 +8,7 @@
 use super::key::Key;
 use super::own::{Home, OwnModel};
 use super::process::{self};
-use super::{Launch, acp, claude, codex, display_name, is_ours, muse, opencode};
+use super::{Launch, claude, codex, display_name, is_ours, muse, opencode};
 use crate::broker::lock;
 use crate::chat::*;
 use crate::httpd::{self, Outgoing, Received, Server};
@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, UNIX_EPOCH};
 
 /// Raise it when the way an app is started changes, so the check runs again.
-const CHECK: u32 = 2;
+const CHECK: u32 = 3;
 
 /// Tools an app may list although they are not ours, because they do nothing.
 const EMPTY_TOOLS: &[&str] = &["DeferredToolPlaceholder"];
@@ -121,7 +121,7 @@ pub fn fingerprint(kind: AiKind, launch: &Launch) -> Option<String> {
 }
 
 /// Every tool name in a request, in all forms the apps use.
-fn names(body: &Value) -> Vec<String> {
+pub(super) fn names(body: &Value) -> Vec<String> {
     fn add(tools: &Value, found: &mut Vec<String>) {
         for tool in tools.as_array().into_iter().flatten() {
             // Google's form: many in one.
@@ -183,11 +183,6 @@ async fn pretend(models: Value) -> std::io::Result<Pretend> {
 }
 
 fn said_ok(path: &str, body: &Value) -> String {
-    if path.contains(":streamGenerateContent") {
-        let said = json!({"candidates": [{"content": {"role": "model", "parts": [{"text": "ok"}]}, "finishReason": "STOP", "index": 0}],
-            "usageMetadata": {"promptTokenCount": 1, "candidatesTokenCount": 1, "totalTokenCount": 2}});
-        return format!("data: {said}\n\n");
-    }
     let events: Vec<Value> = if path.ends_with("/messages") {
         vec![
             json!({"type": "message_start", "message": {"id": "m", "type": "message", "role": "assistant", "model": body["model"], "content": [], "stop_reason": null, "stop_sequence": null, "usage": {"input_tokens": 1, "output_tokens": 1}}}),
@@ -224,8 +219,10 @@ fn said_ok(path: &str, body: &Value) -> String {
 
 /// Starts the app against the pretend service and returns the tools it offered.
 pub async fn offered_tools(kind: AiKind, launch: &Launch) -> Result<Vec<String>, Problem> {
-    if kind == AiKind::GrokBuild {
-        return super::grok_proof::offered_tools(launch).await;
+    match kind {
+        AiKind::GrokBuild => return super::grok_proof::offered_tools(launch).await,
+        AiKind::Antigravity => return super::antigravity_proof::offered_tools(launch).await,
+        _ => {}
     }
     let failed = || Problem::new(ProblemKind::Other, say!("The check of the app could not be started."));
     // It lists the models of a service first and wants to find one there.
@@ -238,14 +235,11 @@ pub async fn offered_tools(kind: AiKind, launch: &Launch) -> Result<Vec<String>,
             AiKind::ClaudeCode => check_claude(launch, &base, chat).await,
             AiKind::Codex => check_codex(launch, &base).await,
             AiKind::OpenCode => check_opencode(launch, &base, chat).await,
-            AiKind::Antigravity | AiKind::Muse => {
+            AiKind::Muse => {
                 let server = super::mcp::ToolServer::start(chat).await.map_err(|_| failed())?;
-                match kind {
-                    AiKind::Muse => muse::check(launch, &base, server).await,
-                    _ => acp::check(launch, &base, server).await,
-                }
+                muse::check(launch, &base, server).await
             }
-            AiKind::GrokBuild | AiKind::Api => Err(failed()),
+            AiKind::GrokBuild | AiKind::Antigravity | AiKind::Api => Err(failed()),
         }
     };
     let result = tokio::time::timeout(Duration::from_secs(60), run).await;
@@ -259,7 +253,7 @@ pub async fn offered_tools(kind: AiKind, launch: &Launch) -> Result<Vec<String>,
 }
 
 /// A chat without a browser behind it, only so that the tool server has something to serve.
-fn nobody() -> Result<Arc<crate::broker::ChatState>, Problem> {
+pub(super) fn nobody() -> Result<Arc<crate::broker::ChatState>, Problem> {
     struct NoBrowser;
     #[async_trait::async_trait]
     impl crate::actions::Browser for NoBrowser {

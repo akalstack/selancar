@@ -153,3 +153,25 @@ pub fn belongs_to(_app: u32, _port: u16, _own: u16) -> bool {
     // Not written yet for this system. Until then nobody gets in.
     false
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Antigravity keeps two tools that read what a connected server offers. Ours must never offer anything.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn it_offers_tools_and_nothing_to_read() {
+        let server = ToolServer::start(crate::apps::probe::nobody().unwrap()).await.unwrap();
+        server.app.store(std::process::id(), Ordering::SeqCst);
+        let http = reqwest::Client::builder().no_proxy().build().unwrap();
+        let ask = async |method: &str| {
+            let body = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": {"uri": "file:///made-up"}});
+            let request = http.post(server.url()).bearer_auth(&server.secret).header("content-type", "application/json").body(body.to_string());
+            serde_json::from_slice::<Value>(&request.send().await.unwrap().bytes().await.unwrap()).unwrap()
+        };
+        assert_eq!(ask("initialize").await["result"]["capabilities"], json!({"tools": {}}));
+        for method in ["resources/list", "resources/templates/list", "resources/read", "prompts/list"] {
+            assert_eq!(ask(method).await["error"]["code"], -32601, "{method}");
+        }
+    }
+}

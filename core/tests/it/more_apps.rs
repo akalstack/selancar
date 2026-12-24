@@ -142,7 +142,7 @@ async fn a_wrong_name_of_our_tool_does_not_end_the_task() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn who_is_not_signed_in_reads_how_to() {
-    for (kind, command) in [(AiKind::GrokBuild, "Settings"), (AiKind::Antigravity, "agy acp --login"), (AiKind::Muse, "muse")] {
+    for (kind, command) in [(AiKind::GrokBuild, "Settings"), (AiKind::Antigravity, "Settings"), (AiKind::Muse, "muse")] {
         let world = with(kind, "signed-out").await;
         let info = world.engine.core().app(kind, None).await.unwrap();
         let problem = info.problem.unwrap();
@@ -288,4 +288,41 @@ async fn nothing_grok_build_wrote_stays() {
     assert!(Path::new(&home).exists());
     world.engine.core().shut_down().await;
     crate::world::eventually("the end of its folder", async || !Path::new(&home).exists()).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn antigravity_may_keep_its_three_tools_only_while_they_reach_nothing() {
+    let kind = AiKind::Antigravity;
+    let world = with(kind, "three-tools").await;
+    assert!(world.engine.core().app(kind, None).await.unwrap().ready);
+    let chat = chat(&world, AiChoice::app(kind)).await;
+    world.send(&chat, "What runs?").await;
+    assert_eq!(world.ended(&chat).await, Ending::Done, "a call of one of them does not end the task");
+
+    let world = with(kind, "three-reach").await;
+    let problem = world.engine.core().app(kind, None).await.unwrap().problem.unwrap();
+    assert_eq!(problem.kind, ProblemKind::NotSafe);
+    assert!(problem.text.contains("read_resource"), "{problem}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_sign_in_to_antigravity_waits_for_the_code_of_the_page() {
+    let kind = AiKind::Antigravity;
+    let world = with(kind, "").await;
+    let core = world.engine.core();
+    assert!(core.give_code(kind, "4/0A".into()).is_err(), "nobody is signing in");
+    for (mode, works) in [("", true), ("wrong-code", false)] {
+        behave(&world, mode);
+        let pages = Arc::new(Pages::default());
+        let signing = tokio::spawn({
+            let (core, pages) = (core.clone(), pages.clone());
+            async move { core.sign_in(kind, pages).await }
+        });
+        crate::world::eventually("the page", async || !pages.0.lock().unwrap().is_empty()).await;
+        assert_eq!(*pages.0.lock().unwrap(), ["https://accounts.google.com/o/oauth2/auth?state=pretend"]);
+        assert!(core.give_code(kind, "not a code".into()).is_err(), "it still waits after a wrong one");
+        core.give_code(kind, " 4/0A-pretend \n".into()).unwrap();
+        assert_eq!(signing.await.unwrap().is_ok(), works);
+        assert_eq!(asked(world.folder.path(), "code").last().unwrap(), "4/0A-pretend");
+    }
 }

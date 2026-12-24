@@ -26,11 +26,12 @@ extension AppTests {
             #expect(AIList.step(for: .antigravity, source(.antigravity, .notAvailable)) == .nothing)
             var missing = source(.openCode)
             missing.isInstalled = false
-            for provider in [AIProvider.openCode, .grokBuild] {
+            for provider in [AIProvider.openCode, .grokBuild, .antigravity] {
                 missing.provider = provider
                 #expect(AIList.step(for: provider, missing) == .get)
             }
             #expect(AIList.step(for: .grokBuild, source(.grokBuild, .signedOut)) == .signIn)
+            #expect(AIList.step(for: .antigravity, source(.antigravity, .signedOut)) == .signIn)
             #expect(AIList.step(for: .openCode, missing, isGetting: true) == .stopGetting)
             for provider in [AIProvider.claude, .codex, .muse] {
                 missing.provider = provider

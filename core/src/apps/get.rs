@@ -4,7 +4,7 @@ use super::process;
 use crate::chat::*;
 use crate::say::say;
 use crate::store::private_dir;
-use sha2::{Digest, Sha256};
+use sha2::{Digest, Sha256, Sha512};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use tokio::io::AsyncWriteExt;
@@ -17,7 +17,8 @@ pub struct Package {
     pub version: &'static str,
     address: &'static str,
     size: u64,
-    sha256: &'static str,
+    /// SHA-256 or SHA-512, whichever its maker names.
+    sha: &'static str,
     /// The team that must have signed the program.
     team: &'static str,
     /// The folder in the download that holds all we need. Empty when that is all of it.
@@ -35,7 +36,7 @@ const PACKAGES: &[Package] = &[
         version: "2.6.7",
         address: "https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-darwin-arm64.zip",
         size: 113_797_936,
-        sha256: "d9e33dc8611784f98bfdf290a43fa3cd08c6c3da81e241bea583fe09c728ce51",
+        sha: "d9e33dc8611784f98bfdf290a43fa3cd08c6c3da81e241bea583fe09c728ce51",
         team: "5NZ4Q7NXJ4",
         inside: "",
         program: "opencode",
@@ -48,12 +49,25 @@ const PACKAGES: &[Package] = &[
         version: "1.7.0",
         address: "https://files.pythonhosted.org/packages/9f/a5/71d997ca6933a54dcc96be4ed56932f13edc5493a2560902738f43e85b8f/cursor_sdk-1.7.0-py3-none-macosx_11_0_arm64.whl",
         size: 53_645_145,
-        sha256: "19d2bd333fd40375a738f57bfcb37e0608bfd3c28e0fee0951d22fdc7a784092",
+        sha: "19d2bd333fd40375a738f57bfcb37e0608bfd3c28e0fee0951d22fdc7a784092",
         // The Node.js Foundation.
         team: "HX7739G8FX",
         inside: "cursor_sdk/_vendor/bridge",
         program: "bin/node",
         beside: &["node_modules"],
+    },
+    Package {
+        kind: AiKind::Antigravity,
+        name: "antigravity",
+        version: "1.6.4",
+        address: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/darwin-arm/cli_mac_arm64.tar.gz",
+        size: 113_847_356,
+        sha: "e250fdfbb7203499e66f1516668378a42695ce4500808cfc2bed571579c0f567d66fd7918c60782021685642cf4ac1ccb371f8785e5b3c69b6ea97b6b43c31e9",
+        // Google.
+        team: "EQHXZ8M8AV",
+        inside: "",
+        program: "antigravity",
+        beside: &[],
     },
 ];
 
@@ -66,14 +80,14 @@ pub fn package(kind: AiKind) -> Option<&'static Package> {
 pub struct Source {
     pub address: String,
     pub size: u64,
-    pub sha256: String,
+    pub sha: String,
     /// The team that must have signed the program. None in tests, where it is a script.
     pub team: Option<&'static str>,
 }
 
 impl Package {
     pub fn source(&self) -> Source {
-        Source { address: self.address.into(), size: self.size, sha256: self.sha256.into(), team: Some(self.team) }
+        Source { address: self.address.into(), size: self.size, sha: self.sha.into(), team: Some(self.team) }
     }
 
     fn place(&self, root: &Path) -> PathBuf {
@@ -114,10 +128,16 @@ pub async fn get(package: &Package, root: &Path, source: &Source, done: &AtomicU
     let work = root.join("programs").join(format!("part-{}", crate::random_id(6)));
     private_dir(&work).map_err(|_| no_room())?;
     let work = Half(work);
-    let zip = work.0.join("download.zip");
+    let zip = work.0.join("download");
     fetch(package, source, &zip, done).await?;
     let unpacked = work.0.join("new");
-    run("/usr/bin/ditto", &["-x".into(), "-k".into(), zip.display().to_string(), unpacked.display().to_string()]).await.map_err(|()| no_room())?;
+    let (from, to) = (zip.display().to_string(), unpacked.display().to_string());
+    if package.address.ends_with(".tar.gz") {
+        private_dir(&unpacked).map_err(|_| no_room())?;
+        run("/usr/bin/tar", &["-xzf".into(), from, "-C".into(), to]).await.map_err(|()| no_room())?;
+    } else {
+        run("/usr/bin/ditto", &["-x".into(), "-k".into(), from, to]).await.map_err(|()| no_room())?;
+    }
     let new = unpacked.join(package.inside);
     let program = new.join(package.program);
     // Never a link to something else.
@@ -172,14 +192,19 @@ async fn fetch(package: &Package, source: &Source, to: &Path, done: &AtomicU64) 
         .map_err(|_| lost())?;
     let mut answer = http.get(&source.address).send().await.ok().filter(|a| a.status().is_success()).ok_or_else(lost)?;
     let mut file = tokio::fs::File::create(to).await.map_err(|_| no_room())?;
-    let (mut hash, mut size) = (Sha256::new(), 0);
+    let (mut short, mut long, mut size) = (Sha256::new(), Sha512::new(), 0);
+    let is_long = source.sha.len() == 128;
     done.store(0, Ordering::Relaxed);
     while let Some(chunk) = answer.chunk().await.map_err(|_| lost())? {
         size += chunk.len() as u64;
         if size > source.size {
             break;
         }
-        hash.update(&chunk);
+        if is_long {
+            long.update(&chunk)
+        } else {
+            short.update(&chunk)
+        }
         file.write_all(&chunk).await.map_err(|_| no_room())?;
         done.store(size, Ordering::Relaxed);
     }
@@ -187,8 +212,9 @@ async fn fetch(package: &Package, source: &Source, to: &Path, done: &AtomicU64) 
     if size < source.size {
         return Err(lost());
     }
-    let found: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
-    if size != source.size || found != source.sha256 {
+    let found = if is_long { long.finalize().to_vec() } else { short.finalize().to_vec() };
+    let found: String = found.iter().map(|b| format!("{b:02x}")).collect();
+    if size != source.size || found != source.sha {
         return Err(package.is_wrong());
     }
     Ok(())
@@ -223,7 +249,7 @@ mod tests {
     fn everything_comes_over_a_safe_connection_and_is_signed() {
         for package in PACKAGES {
             assert!(package.address.starts_with("https://") && package.address.contains(package.version));
-            assert!(package.sha256.len() == 64 && package.team.len() == 10 && package.size > 0);
+            assert!([64, 128].contains(&package.sha.len()) && package.team.len() == 10 && package.size > 0);
         }
     }
 }

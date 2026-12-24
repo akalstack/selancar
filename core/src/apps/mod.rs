@@ -2,6 +2,7 @@
 
 use crate::say::say;
 pub mod acp;
+pub mod antigravity_proof;
 pub mod claude;
 pub mod codex;
 pub mod get;
@@ -113,7 +114,7 @@ pub fn display_name(kind: AiKind) -> &'static str {
 /// Starts the app's own sign-in. Only for makers who describe this for other products: Anthropic does not allow others to
 /// offer its login, and Meta has to be asked first, so for those the person does it in Terminal.
 pub fn starts_sign_in(kind: AiKind) -> bool {
-    matches!(kind, AiKind::Codex | AiKind::GrokBuild)
+    matches!(kind, AiKind::Codex | AiKind::GrokBuild | AiKind::Antigravity)
 }
 
 pub fn sign_in_command(kind: AiKind) -> Option<&'static str> {
@@ -121,10 +122,8 @@ pub fn sign_in_command(kind: AiKind) -> Option<&'static str> {
         AiKind::ClaudeCode => Some("claude"),
         AiKind::Codex => Some("codex login"),
         AiKind::OpenCode => Some("opencode auth login"),
-        // Its login belongs to the program. Selancar neither reads nor copies it.
-        AiKind::Antigravity => Some("agy acp --login"),
         AiKind::Muse => Some("muse"),
-        AiKind::GrokBuild | AiKind::Api => None,
+        AiKind::GrokBuild | AiKind::Antigravity | AiKind::Api => None,
     }
 }
 

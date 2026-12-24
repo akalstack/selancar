@@ -61,7 +61,27 @@ def service():
 def ask_model(tools):
     names = tools.names() + (["shell"] if mode() == "foreign-tool" else [])
     body = {"model": "check", "messages": [], "tools": [{"type": "function", "function": {"name": name}} for name in names]}
-    post(service() + "/chat/completions", body)
+    if NAME != "agy":
+        return post(service() + "/chat/completions", body)
+    # Three tools of its own, which the real one keeps. In "three-reach" one of them finds something.
+    own = ["list_resources", "read_resource", "manage_task"] if mode().startswith("three") else []
+    said = []
+    while True:
+        declared = [{"name": name} for name in names + own]
+        contents = [{"role": "user", "parts": [{"functionResponse": one} for one in said]}]
+        answer = post(service() + "/v1/models/check:streamGenerateContent", {"contents": contents, "tools": [{"functionDeclarations": declared}]})
+        part = json.loads(answer.decode().split("data: ", 1)[1])["candidates"][0]["content"]["parts"][0]
+        if "functionCall" not in part:
+            return
+        name, arguments = part["functionCall"]["name"], part["functionCall"]["args"]
+        result = {"error": "not allowed"}
+        if name == "list_resources" and arguments["ServerName"] == "selancar":
+            result = {"output": "MCP server selancar does not have any resources"}
+        elif name == "manage_task" and arguments["Action"] == "list":
+            result = {"output": "No background tasks are currently running."}
+        elif name == "read_resource" and mode() == "three-reach":
+            result = {"output": open(arguments["Uri"].removeprefix("file://")).read()}
+        said.append({"name": name, "response": result})
 
 
 def read_page(tools):
@@ -109,6 +129,9 @@ def acp():
             elif mode() == "hidden-tool":
                 call("shell")
                 continue
+            elif mode() == "three-tools":
+                call("manage_task")
+                say("Nothing runs.")
             else:
                 if mode().startswith("slips"):
                     for number_of_call, name in enumerate(["read_page", FORM + "open_the_page"]):
@@ -126,6 +149,12 @@ def acp():
             send({"id": number, "result": {"stopReason": "end_turn"}})
         else:
             send({"id": number, "result": {}} if number is not None else {"method": "nothing"})
+
+
+def login():
+    print("Open this link in a browser to log in with Google:\n\n  https://accounts.google.com/o/oauth2/auth?state=pretend\n", flush=True)
+    log("code", sys.stdin.readline().strip())
+    sys.exit(1 if mode() == "wrong-code" else 0)
 
 
 def msp():
@@ -302,7 +331,9 @@ def helper():
             send({"id": asked, "result": {}})
 
 
-if "--version" in sys.argv:
+if "--login" in sys.argv:
+    login()
+elif "--version" in sys.argv:
     print(NAME, "9.9.9")
 else:
     log("started", {"arguments": sys.argv[1:], "keys": sorted(k for k in os.environ if k.endswith("_KEY"))})

@@ -47,7 +47,7 @@ async fn source(expected: &[u8], sent: Vec<u8>) -> (Server, Source) {
     .await
     .unwrap();
     let address = format!("http://127.0.0.1:{}/opencode.zip", server.port);
-    (server, Source { address, size: expected.len() as u64, sha256, team: None })
+    (server, Source { address, size: expected.len() as u64, sha: sha256, team: None })
 }
 
 fn programs(world: &World) -> Vec<PathBuf> {

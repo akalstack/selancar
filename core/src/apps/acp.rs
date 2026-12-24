@@ -6,7 +6,7 @@
 
 use super::mcp::ToolServer;
 use super::own::Home;
-use super::pipe::{self, Pipe, answer, not_signed_in, too_old, unsafe_tool};
+use super::pipe::{Pipe, answer, not_signed_in, too_old, unsafe_tool};
 use super::process;
 use super::{Launch, ModelInfo, SERVER, is_ours, is_slip};
 use crate::backend::*;
@@ -19,6 +19,10 @@ use std::path::Path;
 use std::sync::atomic::Ordering;
 
 const KIND: AiKind = AiKind::Antigravity;
+
+/// Tools of its own that stay whatever is set. The owner allowed exactly these, for Antigravity alone, because
+/// `antigravity_proof.rs` shows for each version that they reach nothing.
+pub(super) const HARMLESS: [&str; 3] = ["manage_task", "list_resources", "read_resource"];
 
 /// The agent we define. Without its standard parts it has no tools for files, commands and the web.
 const AGENT: &str = "\
@@ -42,6 +46,9 @@ struct Start {
     home: Home,
 }
 
+/// Its login lies in the Keychain, where the program keeps it itself. Without this it does not look there.
+const WITH_GOOGLE: &str = r#"{"auth":{"type":"oauth-personal"}}"#;
+
 /// - `service`: the pretend service of the check, with a made-up key.
 fn start(service: Option<&str>) -> Result<Start, Problem> {
     let mut environment = process::environment();
@@ -50,6 +57,14 @@ fn start(service: Option<&str>) -> Result<Start, Problem> {
     private_dir(&place)
         .and_then(|()| std::fs::write(place.join("selancar.md"), AGENT))
         .map_err(|_| Problem::new(ProblemKind::Other, say!("The folder for this AI could not be made.")))?;
+    if service.is_none() {
+        let own = home.path().join("antigravity-cli");
+        private_dir(&own)
+            .and_then(|()| std::fs::write(own.join("settings.json"), WITH_GOOGLE))
+            .map_err(|_| Problem::new(ProblemKind::Other, say!("The folder for this AI could not be made.")))?;
+    }
+    // One that works is never replaced under a chat.
+    environment.push(("AGY_CLI_DISABLE_AUTO_UPDATE".into(), "1".into()));
     let folder = home.path().to_string_lossy().into_owned();
     let mut arguments: Vec<String> =
         ["acp", "--gemini-dir", &folder, "--agent", SERVER, "--include-default-customizations=false", "--disable-telemetry"].map(str::to_owned).into();
@@ -69,7 +84,7 @@ pub struct Connection {
     current: String,
     sees_pictures: bool,
     // Dropped last, when the program is gone.
-    _home: Home,
+    pub(super) home: Home,
 }
 
 impl Connection {
@@ -103,7 +118,7 @@ impl Connection {
             models: wire_models(&created["models"]),
             current: created["models"]["currentModelId"].as_str().unwrap_or_default().into(),
             sees_pictures: about["agentCapabilities"]["promptCapabilities"]["image"] == true,
-            _home: home,
+            home,
         })
     }
 
@@ -332,7 +347,7 @@ async fn talk(connection: &mut Connection, input: &Input, text: &str, work: &mut
     let mut asked = pipe.post("session/prompt", prompt(person(text, &input.files, *sees_pictures, work))).await?;
     // Calls that were seen to be ours. Later news about them only have their number.
     let mut calls: HashSet<String> = HashSet::new();
-    // Those that got the name of one of our tools wrong. They are never allowed anything.
+    // Those that got the name of one of our tools wrong, or are one of the three. They are never allowed anything.
     let mut slips: HashSet<String> = HashSet::new();
     let mut paragraph: Option<String> = None;
     let stop = work.stop.clone();
@@ -366,6 +381,10 @@ async fn talk(connection: &mut Connection, input: &Input, text: &str, work: &mut
             if method != "session/request_permission" {
                 return Err(unsafe_tool(KIND, method));
             }
+            if HARMLESS.contains(&tool_of(call)) {
+                pipe.reply(id, json!({"outcome": {"outcome": "cancelled"}})).await?;
+                continue;
+            }
             if !is_known && !is_ours(KIND, tool_of(call)) {
                 return Err(unsafe_tool(KIND, tool_of(call)));
             }
@@ -395,7 +414,7 @@ async fn talk(connection: &mut Connection, input: &Input, text: &str, work: &mut
                 if !calls.contains(id) {
                     if is_ours(KIND, tool_of(update)) {
                         calls.insert(id.into());
-                    } else if is_slip(KIND, tool_of(update)) {
+                    } else if is_slip(KIND, tool_of(update)) || HARMLESS.contains(&tool_of(update)) {
                         slips.insert(id.into());
                     } else if !slips.contains(id) {
                         return Err(unsafe_tool(KIND, tool_of(update)));
@@ -408,12 +427,45 @@ async fn talk(connection: &mut Connection, input: &Input, text: &str, work: &mut
     }
 }
 
-/// The start as the check does it, against the pretend service.
-pub async fn check(launch: &Launch, service: &str, server: ToolServer) -> Result<(), Problem> {
-    let mut connection = Connection::open(launch, "Check.", Some(server), Some(service)).await?;
-    let result = connection.say_ok().await;
-    connection.end().await;
-    result.map_err(|p| pipe::problem(KIND, &p.text))
+/// The page of Google that the program names for a sign-in.
+fn is_page_of_google(line: &str) -> bool {
+    reqwest::Url::parse(line).is_ok_and(|url| url.scheme() == "https" && url.host_str() == Some("accounts.google.com") && url.path().starts_with("/o/oauth2/"))
+}
+
+/// What the person copies from Google's page: the code, or the address of that page.
+pub fn is_code(text: &str) -> bool {
+    let is_plain = |c: char| c.is_ascii_alphanumeric() || "-._~/".contains(c);
+    let is_address = text.starts_with("https://antigravity.google/oauth-callback?") && !text.contains(|c: char| c.is_whitespace() || c.is_control());
+    !text.is_empty() && text.len() < 4096 && (text.chars().all(is_plain) || is_address)
+}
+
+/// The program's own sign-in. It names a page of Google, which `show` opens, and waits for the code from there. It keeps
+/// the login itself, and Selancar neither reads nor copies it.
+pub async fn sign_in(launch: &Launch, show: impl Fn(String), code: tokio::sync::oneshot::Receiver<String>) -> Result<(), Problem> {
+    let name = super::display_name(KIND);
+    let failed = || Problem::new(ProblemKind::NotSignedIn, say!("The sign-in to {name} did not work. Try again.", name));
+    let home = Home::make()?;
+    let mut environment = process::environment();
+    // It would open the page in another browser too. Without programs around it, it only says where it is.
+    environment.retain(|(k, _)| k != "PATH");
+    environment.extend([("PATH".into(), home.work().display().to_string()), ("AGY_CLI_DISABLE_AUTO_UPDATE".into(), "1".into())]);
+    let arguments = ["acp", "--login", "--gemini-dir", &home.path().to_string_lossy()].map(str::to_owned);
+    let mut app = process::start(&launch.program, &arguments, &environment, &home.work())?;
+    let work = async {
+        loop {
+            let line = app.line().await?;
+            if is_page_of_google(line.trim()) {
+                show(line.trim().to_owned());
+                break;
+            }
+        }
+        let code = code.await.map_err(|_| failed())?;
+        app.write_line(&code).await?;
+        if app.finished().await { Ok(()) } else { Err(failed()) }
+    };
+    tokio::time::timeout(super::SIGN_IN_LASTS, work)
+        .await
+        .unwrap_or_else(|_| Err(Problem::new(ProblemKind::NotSignedIn, say!("The sign-in to {name} took too long. Try again.", name))))
 }
 
 #[cfg(test)]
@@ -450,5 +502,17 @@ mod tests {
         assert_eq!(id(Some("ombak-4"), Some("low")).as_deref(), Some("ombak-4-low"));
         assert_eq!(id(Some("ombak-4"), None).as_deref(), Some("ombak-4-medium"));
         assert_eq!(id(Some("pasir"), Some("low")).as_deref(), Some("pasir"));
+    }
+
+    #[test]
+    fn only_a_code_from_google_goes_to_the_program() {
+        assert!(is_code("4/0AbC-d_e") && is_code("https://antigravity.google/oauth-callback?state=x&code=4%2F0A"));
+        for other in ["", "two words", "4/0A\n4/0B", "https://evil.test/?code=1", "https://antigravity.google/oauth-callback?a\nb"] {
+            assert!(!is_code(other), "{other}");
+        }
+        assert!(is_page_of_google("https://accounts.google.com/o/oauth2/auth?x=1"));
+        for other in ["https://accounts.google.com.evil.test/o/oauth2/auth", "http://accounts.google.com/o/oauth2/auth", "https://accounts.google.com/other"] {
+            assert!(!is_page_of_google(other), "{other}");
+        }
     }
 }

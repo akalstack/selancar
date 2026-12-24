@@ -104,9 +104,8 @@ public enum AIProvider: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .claude: URL(string: "https://code.claude.com/docs/en/setup")
         case .codex: URL(string: "https://learn.chatgpt.com/docs/codex/cli")
-        case .antigravity: URL(string: "https://antigravity.google/download")
         case .muse: URL(string: "https://dev.meta.ai/docs/muse-code")
-        case .demo, .openCode, .grokBuild, .other: nil
+        case .demo, .openCode, .grokBuild, .antigravity, .other: nil
         }
     }
 

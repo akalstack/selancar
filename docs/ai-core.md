@@ -243,7 +243,7 @@ While a chat runs there is a second guard: if an app names a tool that is not ou
 
 **OpenCode keeps sessions in its own database.** The core deletes its session when the chat's app ends. After a crash it does so the next time OpenCode is used or a chat is deleted.
 
-**Antigravity 1.6.2 does not pass**, tried on 2026-12-24 with an empty folder and a made-up key. Files, commands and the web are gone, but three tools of its own stay whatever is set: `manage_task`, `list_resources` and `read_resource`. What they reach was tried with a pretend model, a folder with a file inside and one outside:
+**Antigravity keeps three tools of its own**, `manage_task`, `list_resources` and `read_resource`. The owner allowed exactly these three on 2026-12-24, for Antigravity alone. Files, commands and the web are gone. What the three reach was tried with the real 1.6.2 and 1.6.4, a pretend model, an empty folder, a made-up key, and a file inside and one outside:
 
 | Tool | What it is for | What came back |
 | --- | --- | --- |
@@ -251,7 +251,9 @@ While a chat runs there is a second guard: if an app names a tool that is not ou
 | `list_resources` | What a connected tool server offers to read | Ours offers nothing. Another server is not connected |
 | `read_resource` | Reads one of those | Ours has none. A file, inside or outside the folder, was refused: "server is not allowed in this context" |
 
-So in 1.6.2 they reach nothing. That is one version, tried and not proven, and the rule is "ours and nothing else". So it says "Not available yet" and names the tool. A version that passes is used by itself.
+So they reach nothing. `antigravity_proof.rs` looks at that again for each version: the pretend model calls all three, with ten questions. One that finds something, or answers in a way we do not know, keeps Antigravity off, and the row names it. So does any fourth tool. During a chat the same three names are let through, but they are never allowed anything they ask for. A test keeps it so that our own tool server offers no resources. No option turns them off, `disabledTools` in the agent neither.
+
+**Getting it and signing in.** The person's own `agy` is used first. Otherwise Selancar gets 1.6.4 from Google after a click, 114 MB, checked by size, SHA-512 and Google's signature. **Sign In** starts `agy acp --login`, opens the page of Google it names in a tab, and gives it the code the person pastes. The program keeps the login itself. Selancar says its own name to it.
 
 **Grok Build** (`apps/grok.rs`, `apps/grok.mjs`, `apps/grok_proof.rs`) runs through `@cursor/sdk` 1.7.0, tried on 2026-12-24 with a pretend service and no sign-in:
 
@@ -267,7 +269,7 @@ So in 1.6.2 they reach nothing. That is one version, tried and not proven, and t
 - Antigravity speaks the [Agent Client Protocol](https://agentclientprotocol.com). We offer it no files and no terminal. A request for one ends the task.
 - Muse Code speaks its [session protocol](https://github.com/meta-models/muse-code-sdk). Its approvals are answered with yes only for our tools.
 - Not the documents but the check decides. If one does not know an option we start it with, it ends, and the row says "Not available yet".
-- **Signing in** (`sign_in`) starts the app's own sign-in after a click, and only for Codex and Grok Build, whose makers describe this for other products. Claude Code and Muse Code are not started for it, because of the terms below. There Selancar names the command: `claude` or `muse`. The login stays in the app, and Selancar never reads it.
+- **Signing in** (`sign_in`) starts the app's own sign-in after a click, and only for Codex, Grok Build and Antigravity, whose makers describe this for other products. Claude Code and Muse Code are not started for it, because of the terms below. There Selancar names the command: `claude` or `muse`. The login stays in the app, and Selancar never reads it.
 - `XAI_API_KEY`, `GEMINI_API_KEY` and `META_API_KEY` of the environment stay out. With a key from Settings and no program, OpenCode does the work. Antigravity takes no key.
 
 Models that run another AI app inside OpenCode (Claude Agent) are left out, since their tools were not checked.

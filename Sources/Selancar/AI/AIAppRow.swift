@@ -16,6 +16,9 @@ struct AIAppRow: View {
     @State private var isTrying = false
     @State private var problem: String?
     @State private var hasCopied = false
+    @State private var code = ""
+    @State private var codeProblem: String?
+    @State private var gaveCode = false
     @FocusState private var isInField: Bool
     @Environment(MotionSettings.self) private var motion
 
@@ -58,6 +61,7 @@ struct AIAppRow: View {
                     }
                 }
             }
+            if step == .stopSigningIn, provider == .antigravity { codeField.padding(.leading, 30).padding(.top, 8) }
             if isOpen, !isShort { details.padding(.leading, 30).padding(.top, 12).padding(.bottom, 4).transition(.opacity) }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -124,6 +128,33 @@ struct AIAppRow: View {
     }
 
     private func toggle() { withAnimation(motion.morph(.toggle)) { isOpen.toggle() } }
+
+    /// Google shows a code at the end, and only the person can bring it here.
+    private var codeField: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                PromptField("Code from Google's page", text: $code, prompt: "Paste the code from the page", inset: 10)
+                    .textFieldStyle(.plain).padding(.horizontal, 10).frame(height: 28)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.input).strokeBorder(Theme.hairline)
+                    )
+                    .onSubmit(giveCode).disabled(gaveCode)
+                if gaveCode {
+                    ProgressView().controlSize(.small).accessibilityLabel("Signing in")
+                } else {
+                    Button("Done", action: giveCode).disabled(code.trimmed.isEmpty)
+                }
+            }
+            if let codeProblem { Text(codeProblem).font(.caption).foregroundStyle(Theme.warning) }
+        }
+        .onDisappear { (code, codeProblem, gaveCode) = ("", nil, false) }
+    }
+
+    private func giveCode() {
+        guard !gaveCode, !code.trimmed.isEmpty else { return }
+        codeProblem = core.giveCode(code, provider)
+        gaveCode = codeProblem == nil
+    }
 
     // MARK: Open
 

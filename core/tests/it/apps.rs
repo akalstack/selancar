@@ -58,20 +58,10 @@ async fn opencode_offers_only_our_tools() {
     proof(AiKind::OpenCode, "opencode").await;
 }
 
-/// Version 1.6.2 keeps `manage_task` and two tools for resources. Until one passes, it must not be used.
+/// It keeps three small tools of its own. The check calls them, and they may stay only while they reach nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn antigravity_offers_only_our_tools_or_is_not_used() {
-    let folder = tempfile::tempdir().unwrap();
-    let Some(launch) = launch("agy", folder.path()) else { return };
-    let offered = probe::offered_tools(AiKind::Antigravity, &launch).await.unwrap();
-    println!("agy offers its model: {offered:?}");
-    assert!(offered.iter().any(|t| t == "mcp_selancar_read_page"), "our tools do not come through one of its own");
-    for own in ["run_command", "read_file", "write_file", "edit_file", "search_web", "call_mcp_tool", "invoke_subagent"] {
-        assert!(!offered.iter().any(|t| t == own), "{own}");
-    }
-    let is_proven = probe::judge(AiKind::Antigravity, &offered).is_ok();
-    let used = probe::prove(AiKind::Antigravity, &launch, &folder.path().join("cache")).await;
-    assert_eq!(used.is_ok(), is_proven, "{used:?}");
+async fn antigravity_offers_only_our_tools() {
+    proof(AiKind::Antigravity, "agy").await;
 }
 
 /// Selancar gets it itself, so a test needs the maker's package: `SELANCAR_GROK_PACKAGE` says where the file lies.
