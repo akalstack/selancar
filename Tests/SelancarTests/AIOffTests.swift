@@ -139,8 +139,9 @@ extension AppTests {
                 window.contentView?.layoutSubtreeIfNeeded()
                 return titles.filter(Self.headers(in: window.contentView!).contains)
             }
+            try await until("skills, which stay behind /") { !shell.offeredSkills.isEmpty }
+            await window.rest()
             #expect(shown().isEmpty, "\(shown())")
-            #expect(!shell.offeredSkills.isEmpty, "skills stay behind /")
             shell.ai.set(.suggestions, true)
             try await until("ideas in the empty chat, at once") { !shown().isEmpty }
         }

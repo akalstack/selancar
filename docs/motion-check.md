@@ -68,7 +68,7 @@ The commit is where a fault was fixed. "None" means no fault was found.
 | Problems of a page, the words of a skill, questions of extensions | `FadingScroll` | measured | Lines were cut through the middle | da01d3e |
 | Saved passwords below a field | `PasswordsOnPage` | read only | The same | da01d3e |
 | Skills, routines, memories and the Gallery | `FadingScroll` | read only | The same | da01d3e |
-| Names of buttons | `HoverLabels` | measured | From one button to the next it slid over and faded in anew. Found by the owner, because it was only looked at alone | here |
+| Names of buttons | `HoverLabels` | measured | From one button to the next it slid over and faded in anew. Found by the owner, because it was only looked at alone | 984b53c |
 
 ## The chat
 
