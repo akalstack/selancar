@@ -78,7 +78,9 @@ final class EngineCheck {
 
     private func run() async {
         let parts: [(String, () async -> Void)] = [
-            ("loading", loading), ("history", history), ("everyday", everyday), ("files", files), ("data", siteData),
+            ("loading", loading), ("history", history), ("everyday", everyday), ("files", files), ("calls", calls),
+            ("video", video), ("pages", specialPages),
+            ("passkeys", passkeys), ("data", siteData),
             ("failures", failures),
             ("input", input),
             ("resizing", resizing),
@@ -649,12 +651,12 @@ final class EngineCheck {
         }
     }
 
-    func mouse(at point: CGPoint, in other: NSWindow? = nil) {
+    func mouse(at point: CGPoint, _ modifiers: NSEvent.ModifierFlags = [], in other: NSWindow? = nil) {
         let window = other ?? window
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             guard
                 let event = NSEvent.mouseEvent(
-                    with: type, location: point, modifierFlags: [],
+                    with: type, location: point, modifierFlags: modifiers,
                     timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
                     eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1)
             else { return }
