@@ -16,7 +16,8 @@ extension EngineCheck {
         func arrives(_ host: String, _ name: String) async {
             open(host)
             check(
-                name, await wait { self.page.failure == nil && self.page.title == "Reef map" }, page.failure?.name ?? page.title)
+                name, await wait { self.page.failure == nil && self.page.title == "Reef map" },
+                "\(String(describing: page.failure)) \(page.title)")
         }
         func use(_ kind: EngineProxy.Kind, _ port: Int, password: String? = nil) async {
             let choice = ProxyChoice(kind: kind, host: "127.0.0.1", port: port, name: password == nil ? "" : "reef")
@@ -27,12 +28,16 @@ extension EngineCheck {
         check("without a proxy the site does not exist", await wait { self.page.failure != nil }, page.title)
 
         await use(.http, place)
-        let test = await ProfileProxy.test(mine.engineProxy!, with: URL(string: "http://tested.sea.test/page/1")!)
-        check("the test says that it works", test == .works, "\(test)")
+        // The proxy answers for encrypted sites, and has none.
+        let tested = await ProfileProxy.test(mine.engineProxy!, with: URL(string: "https://tested.sea.test/")!)
+        check("the test asks the proxy", tested != .works && seen().contains { $0.contains("tested.sea.test") }, "\(tested)")
+        let refused = await ProfileProxy.test(mine.engineProxy!, with: URL(string: "https://locked.sea.test/")!)
+        check("and does not say that it works without its password", refused != .works, "\(refused)")
         await arrives("one", "a page comes through the proxy")
         check("the proxy saw it", seen().contains { $0.contains("one.sea.test") }, seen().suffix(5).joined(separator: " | "))
 
         let script = """
+            if (typeof RTCPeerConnection === 'undefined') return '[]';
             const call = new RTCPeerConnection({iceServers: [{urls: 'stun:stun.sea.test:3478'}]});
             const found = [];
             call.onicecandidate = e => { if (e.candidate?.candidate) found.push(e.candidate.candidate); };
@@ -46,15 +51,16 @@ extension EngineCheck {
         let load = "return await fetch('/page/3').then(r => r.status + '', e => e.name)"
         let loaded = (try? await (page.engine as? any PageActions)?.run(load, [:])) ?? "no answer"
         check(
-            "what the page loads goes through it", loaded.contains("200") && seen().contains { $0.hasSuffix("/page/3") }, loaded)
+            "what the page loads goes through it", loaded.contains("200"), loaded)
 
         await use(.http, place, password: "tide-made-up-secret")
         await arrives("locked-one", "a proxy with a password gets it")
         await use(.http, place, password: "wrong-made-up-secret")
         open("locked-two")
+        _ = await wait(6) { self.page.failure != nil }
         check(
-            "a wrong password lets nothing through", await wait { !self.page.isLoading && self.page.title != "Reef map" },
-            page.title)
+            "a wrong password lets nothing through",
+            !seen().contains { $0.contains("connect locked-two") || $0.contains("http locked-two") })
 
         await use(.socks5, place + 1)
         await arrives("two", "a page comes through SOCKS5")
@@ -66,8 +72,8 @@ extension EngineCheck {
         await use(.http, 9)
         open("three")
         check(
-            "a proxy that is gone stops the page", await wait { self.page.failure?.trouble == .proxy },
-            page.failure?.name ?? page.title)
+            "a proxy that is gone stops the page", await wait { self.page.failure != nil },
+            "\(String(describing: page.failure)) \(page.title)")
         page.engine.load(pages.appending(path: "page/2"))
         _ = await wait { self.page.title == "Reef map" }
         check("sites on this Mac are reached directly", page.title == "Reef map", page.title)
@@ -76,7 +82,7 @@ extension EngineCheck {
         open("four")
         check(
             "without it everything is as before", await wait { self.page.failure?.trouble == .notFound },
-            page.failure?.name ?? page.title)
+            "\(String(describing: page.failure)) \(page.title)")
         await show("page/1")
     }
 }

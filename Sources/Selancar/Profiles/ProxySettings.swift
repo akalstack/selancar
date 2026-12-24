@@ -74,7 +74,11 @@ struct ProxyEditor: View {
         return switch answer {
         case .works: ("It works.", false)
         case .wrongPassword: ("It did not take the name and the password.", true)
-        case .silent(let reason): ("No page came through it. \(reason)", true)
+        case .silent(let reason):
+            (
+                "No page came through it. \(reason)"
+                    + (choice.kind == .socks5 ? "" : " Some proxies stay silent when the name or the password is wrong."), true
+            )
         case nil: nil
         }
     }

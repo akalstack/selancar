@@ -37,7 +37,7 @@ public final class WebKitEngine: BrowserEngine {
     private func setCalls(_ isOn: Bool) {
         let preferences = configuration.preferences
         if preferences.responds(to: NSSelectorFromString("_setPeerConnectionEnabled:")) {
-            preferences.setValue(isOn, forKey: "_peerConnectionEnabled")
+            preferences.setValue(isOn, forKey: "peerConnectionEnabled")
         }
     }
 

@@ -111,6 +111,8 @@ final class EngineCheck {
         check("a page loads and has its title", isLoaded, page.title)
         check("the address is known", page.url?.path() == "/page/0", "\(page.url?.absoluteString ?? "none")")
         check("the site icon arrives", await wait { self.page.favicon != nil })
+        // Behind a locked screen macOS never answers with a picture.
+        if LaunchOptions.has("--without-picture") { return }
         let image = await page.engine.snapshot()
         await checkWindowShowsPage("the page is in the window")
         check("a picture of the page can be taken", image != nil, image.map { "\($0.width) x \($0.height)" } ?? "none")

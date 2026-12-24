@@ -371,7 +371,9 @@ private struct PageOverlay: View {
                     failure: failure, isTrying: page.failure == nil,
                     leave: page.canGoBack
                         ? ("Go Back", { shell.store.goBack(page) }) : ("Close Tab", { shell.store.close(id, from: .pointer) }),
-                    openAnyway: { shell.store.openAnyway(id) }, retry: { shell.store.tryAgain(id) }
+                    openAnyway: { shell.store.openAnyway(id) }, close: { shell.store.close(id, from: .pointer) },
+                    proxy: shell.space.proxy.choice.map { ($0.host, { shell.openSettings(.profiles) }) },
+                    retry: { shell.store.tryAgain(id) }
                 )
                 .id(id)
             }

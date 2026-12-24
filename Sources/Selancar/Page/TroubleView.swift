@@ -100,6 +100,9 @@ struct TroubleView: View {
     /// Away from it, for a page with a warning.
     var leave: (name: String, act: () -> Void)?
     var openAnyway: () -> Void = {}
+    var close: (() -> Void)?
+    /// The proxy of the profile, and the way to change it. macOS does not say when it was the proxy that did not answer.
+    var proxy: (name: String, show: () -> Void)?
     let retry: () -> Void
 
     private var isWarning: Bool {
@@ -108,6 +111,17 @@ struct TroubleView: View {
         case .some: true
         case nil: failure.trouble == .notPrivate
         }
+    }
+
+    private var blamed: (name: String, show: () -> Void)? {
+        [.silent, .proxy, .other].contains(failure.trouble) && failure.warning == nil ? proxy : nil
+    }
+
+    private var words: String {
+        guard let blamed else { return failure.words }
+        return failure.trouble == .proxy
+            ? "The proxy \(blamed.name) did not let the page through, or did not answer. Nothing was loaded around it."
+            : failure.words + " This profile goes through the proxy \(blamed.name), so it can also be that one."
     }
 
     private var symbol: String {
@@ -127,10 +141,12 @@ struct TroubleView: View {
     }
 
     var body: some View {
-        EmptyState(symbol: symbol, title: failure.title, text: failure.words, isWarning: isWarning, note: failure.name) {
+        EmptyState(symbol: symbol, title: failure.title, text: words, isWarning: isWarning, note: failure.name) {
             if let warning = failure.warning {
                 buttons(for: warning)
             } else {
+                if failure.trouble == .crashed, let close { Button("Close Tab", action: close).buttonStyle(.quiet) }
+                if let proxy = blamed { Button("Proxy Settings", action: proxy.show).buttonStyle(.quiet) }
                 Button(failure.trouble == .crashed ? "Reload" : "Try Again", action: retry).buttonStyle(.quiet).disabled(isTrying)
             }
         }
