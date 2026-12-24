@@ -164,6 +164,19 @@ struct WindowPicture: View {
             RoundedRectangle(cornerRadius: Theme.inputRadius, style: .continuous).fill(Theme.input).strokeBorder(Theme.hairline)
                 .place(input)
                 .opacity(layout.view == .page ? 1 : 0)
+            if ai.isOn(.suggestions), layout.view == .page {
+                VStack(alignment: .leading, spacing: 16) {
+                    ForEach([0.62, 0.48], id: \.self) { part in
+                        HStack(spacing: 10) {
+                            Image(systemName: "arrow.turn.down.right").font(.system(size: 14, weight: .medium))
+                                .foregroundStyle(Theme.accent)
+                            line(input.width * part)
+                        }
+                    }
+                }
+                .offset(x: input.minX + 10, y: input.minY - 70)
+                .transition(.opacity)
+            }
             if ai.isOn(.chat) {
                 Image(systemName: layout.view == .page ? "xmark" : "bubble.left").font(.system(size: 19, weight: .semibold))
                     .foregroundStyle(Theme.accent)

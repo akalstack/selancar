@@ -981,7 +981,7 @@ Decided on 2026-12-23 for version 1. Work and personal use stay apart for AI as 
 **Steps**
 1. **Welcome:** the two drops of the logo glide in, circle each other and settle into the S.
 2. **Import:** choose a browser and what to bring (below).
-3. **AI:** **All AI features**, **Choose what I want** or **No AI**. A small picture of the window changes with the choice, so the AI button visibly comes and goes.
+3. **AI:** **All AI features**, **Choose what I want** or **No AI**. A small picture of the window changes with the choice, so the AI button and the suggestions visibly come and go.
 4. **Search:** choose the search engine. None is selected at first, and this is the one step that needs an answer.
 5. **Look:** vertical or horizontal tabs, light, dark or automatic, and a theme.
 6. **Ready:** the setup screen opens into the real window, ending on the new tab input.

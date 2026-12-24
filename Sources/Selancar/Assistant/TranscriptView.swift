@@ -543,8 +543,9 @@ struct ChatSuggestions: View {
         let _ = WorkCount.built("ChatSuggestions")
         let recent = Array(chats.recentChats.filter { $0.id != shell.chat?.id }.prefix(limit))
         let asked = Set(chats.recentChats.map(\.title))
+        let suggests = shell.ai.isOn(.suggestions)
         let demo =
-            chats.core == nil && (showsDemo || recent.isEmpty)
+            suggests && chats.core == nil && (showsDemo || recent.isEmpty)
             ? Array(DemoAssistant.suggestions.filter { !asked.contains($0) }.prefix(demoLimit)) : []
         VStack(alignment: .leading, spacing: 14) {
             if !recent.isEmpty {
@@ -556,7 +557,7 @@ struct ChatSuggestions: View {
                     }
                 }
             }
-            if chats.core != nil, shell.view == .page, shell.input?.includesPage == true {
+            if suggests, chats.core != nil, shell.view == .page, shell.input?.includesPage == true {
                 // Those for this site come first, so one glance is enough. All of them are behind "/".
                 let skills = Array(shell.offeredSkills.prefix(5))
                 if !skills.isEmpty {
@@ -566,6 +567,7 @@ struct ChatSuggestions: View {
                                 shell.use(skill, from: .pointer)
                             }
                             .help(skill.about)
+                            .contextMenu { HideSuggestions(shell: shell) }
                         }
                     }
                 }
@@ -575,6 +577,7 @@ struct ChatSuggestions: View {
                     section("This page", isDemo: false) {
                         ForEach(skills.isEmpty ? general : Array(general.prefix(1)), id: \.self) { question in
                             SuggestionRow(symbol: "arrow.turn.down.right", title: question) { shell.ask(question) }
+                                .contextMenu { HideSuggestions(shell: shell) }
                         }
                     }
                 }
@@ -583,6 +586,7 @@ struct ChatSuggestions: View {
                 section("Try asking", isDemo: true) {
                     ForEach(demo, id: \.self) { question in
                         SuggestionRow(symbol: "arrow.turn.down.right", title: question) { shell.ask(question) }
+                            .contextMenu { HideSuggestions(shell: shell) }
                     }
                 }
             }
