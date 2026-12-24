@@ -67,8 +67,9 @@ final class CustomizePanel: SurfaceView {
         setAccessibilityLabel("Customize")
         shell.customizer.moved = { [weak self] in
             guard let self, let stage = superview as? StageView else { return }
-            stage.arrange(shell.motion.layerSpring(.slide))
-            if shell.customizer.isOpen { window?.makeFirstResponder(content) }
+            // Without "self" it is the one given to init, and the shell would hold itself for good.
+            stage.arrange(self.shell.motion.layerSpring(.slide))
+            if self.shell.customizer.isOpen { window?.makeFirstResponder(content) }
         }
         isHidden = true
         shade.isHidden = true

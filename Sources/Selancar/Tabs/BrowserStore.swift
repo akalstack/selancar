@@ -1017,9 +1017,10 @@ extension BrowserStore: PageEngineDelegate {
     func pageDidChange(_ page: any PageEngine) {
         guard let id = id(of: page) else { return }
         if changed.isEmpty {
-            Task {
+            // A window that closes meanwhile takes the model with it that would hear of the change.
+            Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(8), tolerance: .zero)
-                takeOverChanges()
+                self?.takeOverChanges()
             }
         }
         changed.insert(id)
