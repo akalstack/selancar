@@ -45,6 +45,7 @@ final class StageView: NSView, ShellStage {
     let input: InputBarView
     private let glow = GlowView()
     private let bar: HostView<AnyView>
+    private let veil: VeilView
     private let picker: HostView<AnyView>
     private let sitePanel: HostView<AnyView>
     private let labelArea: HostView<AnyView>
@@ -98,6 +99,7 @@ final class StageView: NSView, ShellStage {
         pages = PagesView(shell: shell)
         input = InputBarView(shell: shell)
         bar = host(CommandBarView(shell: shell))
+        veil = VeilView(frame: .zero)
         picker = host(PickerView(shell: shell))
         sitePanel = host(SitePanelView(shell: shell))
         labelArea = host(HoverLabelArea(labels: shell.labels))
@@ -119,7 +121,7 @@ final class StageView: NSView, ShellStage {
             sidebarEdge,
             sidebarButton,
             tabs, profiles,
-            notice, tools, sitePanel, picker, bar, ghost,
+            notice, tools, sitePanel, picker, veil, bar, ghost,
             labelArea,
         ] {
             addSubview(view)
@@ -132,7 +134,7 @@ final class StageView: NSView, ShellStage {
             shell.bar.isOpen
                 ? CommandBarView.openFrame(in: layout, shell: shell)
                 // On its way back it can be opened again.
-                : shell.bar.isAtRest || shell.view == .start ? .zero : layout.addressBar
+                : shell.bar.isAtRest || shell.view == .start || shell.bar.mode == .commands ? .zero : layout.addressBar
         }
         picker.clickArea = { [unowned self] in PickerView.frame(in: layout, shell: shell) }
         sitePanel.clickArea = { [unowned self] in SitePanelView.frame(in: layout, shell: shell) }
@@ -286,7 +288,8 @@ final class StageView: NSView, ShellStage {
         bar.isLate = false
         bar.needsLayout = true
         bar.layoutSubtreeIfNeeded()
-        // The list of commands only grows out of the address and covers it.
+        veil.fade(to: shell.bar.isOpen && shell.bar.mode == .commands ? 1 : 0, over: MotionToken.fade)
+        // The command window lies above it and leaves it as it is.
         addressHead.handOver(in: layout, bar: bar)
         address.isHidden = !shell.bar.isAtRest && shell.bar.mode == .address
         lookForPointer()
@@ -334,11 +337,13 @@ final class StageView: NSView, ShellStage {
         // What is open already is there at once when somebody goes to it. Only what opens and closes may fade.
         let isOtherTab = tabBefore != shell.store.activeID
         tabBefore = shell.store.activeID
+        if isOtherTab { endFlight() }
         let fades = motion.effects == .reduced && layout != old && layout.window == old.window && !isOtherTab
         dragArea.fill(bounds)
         background.fill(bounds)
         backstage.fill(bounds)
         bar.fill(bounds)
+        veil.fill(bounds)
         picker.fill(bounds)
         sitePanel.fill(bounds)
         labelArea.fill(bounds)
@@ -647,6 +652,39 @@ final class StageView: NSView, ShellStage {
 
     func removeMention() { input.removeMention() }
     func insert(_ text: String) { input.insert(text) }
+
+    // MARK: Where a command goes
+
+    private lazy var flight = CommandFlight(on: self, motion: motion)
+
+    /// The box the person typed in, as large as its text needs it.
+    var boxOfCommand: CGRect? {
+        if shell.bar.isOpen { return CommandBarView.inputFrame(in: layout, shell: shell) }
+        return input.isHidden ? nil : input.frame
+    }
+
+    /// Where the first letter of a command stands.
+    var wordsInCommands: CGPoint? {
+        guard motion.effects != .reduced else { return nil }
+        let box = CommandBarView.inputFrame(in: layout, shell: shell)
+        return CGPoint(x: box.minX + CommandBarView.textStart, y: (box.midY - 9).rounded())
+    }
+
+    func sendToAddress(_ text: String, from box: CGRect, origin: ActionOrigin) -> Bool {
+        let goal = layout.addressBar
+        return flight.leave(
+            text, from: box, to: goal, middle: shell.addressStart(in: goal.width), origin: origin, below: labelArea)
+    }
+
+    func sendCommand(_ text: String, from words: CGPoint) {
+        let isKey = NSApp.currentEvent?.type == .keyDown
+        deck.leave(
+            text, from: .words(words), width: bubbleWidth, chat: shell.view == .start ? nil : shell.chatID,
+            after: shell.chat?.entries.last?.id ?? -1, origin: isKey ? .keyboard : .pointer, above: input)
+    }
+
+    func endFlight() { flight.end() }
+    var hasFlight: Bool { !flight.isEmpty }
 
     // MARK: Messages on their way
 

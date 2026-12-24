@@ -1,7 +1,8 @@
 import SelancarCore
 import SwiftUI
 
-/// The address bar and the command bar are one surface with two sizes.
+/// The open address bar, and the command window in the middle. One is typed in where the address was shown, the other has a
+/// place of its own.
 struct CommandBarView: View {
     let shell: ShellModel
 
@@ -9,27 +10,45 @@ struct CommandBarView: View {
     @FocusState private var isFocused: Bool
 
     private static let rowHeight: CGFloat = 36
+    private static let headingHeight: CGFloat = 26
+    /// Where the text begins, in the box and in each row.
+    static let textStart: CGFloat = 38
     private static let padding: CGFloat = 6
 
     private var bar: CommandBarModel { shell.bar }
     /// An address is typed where it was shown: same place, same size, same text.
     private var isAddress: Bool { bar.mode == .address }
     private var inputHeight: CGFloat { Self.inputHeight(bar.mode) }
-    private var radius: CGFloat { isAddress ? 10 : 14 }
-    private var button: CGFloat { isAddress ? 26 : 34 }
+    private var radius: CGFloat { isAddress ? 10 : Theme.inputRadius }
+    private var button: CGFloat { isAddress ? 26 : 36 }
     private var buttonGap: CGFloat { Corner.gap(of: button, in: inputHeight) }
 
-    private static func inputHeight(_ mode: CommandBarMode) -> CGFloat { mode == .address ? AddressBarView.height : 50 }
-
-    static func openFrame(in layout: ShellLayout, shell: ShellModel) -> CGRect {
-        openFrame(in: layout, mode: shell.bar.mode, rows: shell.barItems.count)
+    private static func inputHeight(_ mode: CommandBarMode) -> CGFloat {
+        mode == .address ? AddressBarView.height : ShellLayout.plainInputHeight
     }
 
-    private static func openFrame(in layout: ShellLayout, mode: CommandBarMode, rows: Int) -> CGRect {
+    static func openFrame(in layout: ShellLayout, shell: ShellModel) -> CGRect {
+        openFrame(in: layout, mode: shell.bar.mode, items: shell.barItems)
+    }
+
+    /// The box with the text alone, without the list below it.
+    static func inputFrame(in layout: ShellLayout, shell: ShellModel) -> CGRect {
+        var frame = openFrame(in: layout, shell: shell)
+        frame.size.height = min(frame.height, inputHeight(shell.bar.mode))
+        return frame
+    }
+
+    private static func contentHeight(_ items: [CommandBarItem]) -> CGFloat {
+        guard !items.isEmpty else { return 0 }
+        return CGFloat(items.count) * rowHeight + CGFloat(items.count { $0.heading != nil }) * headingHeight + padding * 2
+    }
+
+    private static func openFrame(in layout: ShellLayout, mode: CommandBarMode, items: [CommandBarItem]) -> CGRect {
         // A longer list scrolls. That a row is cut in half shows that there is more.
-        let rows = rows > CommandBar.visible ? CGFloat(CommandBar.visible) + 0.5 : CGFloat(rows)
-        let height = inputHeight(mode) + (rows == 0 ? 0 : rows * rowHeight + padding * 2)
-        return mode == .address ? layout.openAddressBar(height: height) : layout.commandBar(height: height)
+        let most = (CGFloat(CommandBar.visible) + 0.5) * rowHeight + padding * 2
+        let list = items.count > CommandBar.visible ? most : contentHeight(items)
+        let height = inputHeight(mode) + list
+        return mode == .address ? layout.openAddressBar(height: height) : layout.commandWindow(height: height)
     }
 
     var body: some View {
@@ -37,7 +56,7 @@ struct CommandBarView: View {
         GeometryReader { window in
             surface(shell.layout(in: window.size))
                 // In a new tab the input in the center is the bar. At rest `AddressBarView` is there instead.
-                .opacity(bar.isAtRest || (shell.view == .start && !bar.isOpen) ? 0 : 1)
+                .opacity(bar.isAtRest || (shell.view == .start && !bar.isOpen && isAddress) ? 0 : 1)
                 .accessibilityHidden(!bar.isOpen)
                 .transaction { if bar.isAtRest { $0.animation = nil } }
         }
@@ -45,10 +64,11 @@ struct CommandBarView: View {
 
     private func surface(_ layout: ShellLayout) -> some View {
         let items = shell.barItems
-        let open = Self.openFrame(in: layout, mode: bar.mode, rows: items.count)
+        let open = Self.openFrame(in: layout, mode: bar.mode, items: items)
         return MorphSurface(
-            progress: bar.progress, closed: layout.addressBar, open: open,
-            closedRadius: 10, openRadius: radius,
+            // The command window is about no address, so it does not grow out of one.
+            progress: bar.progress, closed: isAddress ? layout.addressBar : open, open: open,
+            closedRadius: isAddress ? 10 : radius, openRadius: radius,
             effects: motion.effects, isOpen: bar.isOpen
         ) { progress in
             ZStack(alignment: .topLeading) {
@@ -58,7 +78,7 @@ struct CommandBarView: View {
                     } else {
                         commandSymbol.opacity(progress.eased(from: 0.15, to: 0.75)).transition(.identity)
                     }
-                    openContent(items, width: open.width, progress: progress)
+                    openContent(items, size: open.size, progress: progress)
                 }
                 // What is written there is for one or the other, never a mix of both.
                 .transaction(value: bar.mode) { $0.animation = nil }
@@ -67,7 +87,7 @@ struct CommandBarView: View {
             BarSurface(
                 shape: shape, progress: progress, isHovering: bar.isPointedAt, isAddress: isAddress)
         }
-        .animation(motion.move(.commandBarResults), value: items.count)
+        .animation(motion.move(.commandBarResults), value: open.height)
         // Another tab is there at once, also when it puts the bar elsewhere.
         .transaction(value: shell.store.activeID) { $0.animation = nil }
         // On closing, the keyboard goes where the shell sends it. Letting go of it here would take it away again.
@@ -100,9 +120,9 @@ struct CommandBarView: View {
             .frame(width: 20, height: inputHeight).padding(.leading, 10).accessibilityHidden(true)
     }
 
-    private func openContent(_ items: [CommandBarItem], width: CGFloat, progress: CGFloat) -> some View {
+    private func openContent(_ items: [CommandBarItem], size: CGSize, progress: CGFloat) -> some View {
         // Only the surface changes on every frame. What lies on it is built once.
-        Steady(OpenState(items: items, width: width, mode: bar.mode)) { fieldAndRows(items, width: width) }
+        Steady(OpenState(items: items, size: size, mode: bar.mode)) { fieldAndRows(items, size: size) }
             .equatable()
             // The rows below an address are uncovered by the growing surface. The list of commands comes as a whole.
             .opacity(isAddress ? 1 : progress.eased(from: 0.15, to: 0.75))
@@ -113,11 +133,11 @@ struct CommandBarView: View {
 
     private struct OpenState: Equatable {
         var items: [CommandBarItem]
-        var width: CGFloat
+        var size: CGSize
         var mode: CommandBarMode
     }
 
-    private func fieldAndRows(_ items: [CommandBarItem], width: CGFloat) -> some View {
+    private func fieldAndRows(_ items: [CommandBarItem], size: CGSize) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) {
                 PromptField(placeholder, text: Bindable(bar).text, prompt: isAddress ? "" : placeholder)
@@ -142,12 +162,12 @@ struct CommandBarView: View {
                     ) { shell.submitBar(from: .pointer) }
                 }
             }
-            .padding(.leading, isAddress ? shell.addressTextStart(in: width) : 38)
+            .padding(.leading, isAddress ? shell.addressTextStart(in: size.width) : Self.textStart)
             .padding(.trailing, buttonGap)
             // There or not, never in between: the name of the site changes places with it.
-            .opacity(isAddress && !bar.isOpen ? 0 : 1)
+            .opacity((isAddress && !bar.isOpen) || bar.hasSent ? 0 : 1)
             .frame(height: inputHeight)
-            rows(items) { index, item in
+            rows(items, height: size.height - inputHeight) { index, item in
                 CommandBarRow(
                     shell: shell, item: item, isSelected: index == bar.selection,
                     radius: Corner.radius(in: radius, gap: Self.padding)
@@ -160,17 +180,27 @@ struct CommandBarView: View {
             // Results change with every letter, so they switch at once. Only the surface resizes.
             .animation(nil, value: items)
         }
-        .frame(width: width, alignment: .topLeading)
+        .frame(width: size.width, alignment: .topLeading)
     }
 
     @ViewBuilder
-    private func rows(_ items: [CommandBarItem], @ViewBuilder row: @escaping (Int, CommandBarItem) -> some View) -> some View {
-        let list = ForEach(Array(items.enumerated()), id: \.element.id) { index, item in row(index, item) }
-        if items.count > CommandBar.visible {
+    private func rows(
+        _ items: [CommandBarItem], height: CGFloat, @ViewBuilder row: @escaping (Int, CommandBarItem) -> some View
+    ) -> some View {
+        let list = ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+            if let heading = item.heading {
+                Text(heading).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.quiet)
+                    .padding(.leading, 10).padding(.bottom, 4)
+                    .frame(maxWidth: .infinity, alignment: .bottomLeading).frame(height: Self.headingHeight, alignment: .bottom)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            row(index, item)
+        }
+        if Self.contentHeight(items) > height {
             ScrollViewReader { scroll in
                 // Only the rows in view are built.
                 FadingScroll { LazyVStack(spacing: 0) { list }.padding(Self.padding) }
-                    .frame(height: (CGFloat(CommandBar.visible) + 0.5) * Self.rowHeight + Self.padding * 2)
+                    .frame(height: max(0, height))
                     .onChange(of: bar.selection) { old, new in
                         if let new { scroll.follow(new, from: old ?? new) { items.indices.contains($0) ? items[$0].id : nil } }
                     }

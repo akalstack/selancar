@@ -1,11 +1,11 @@
 import Foundation
 import os
 
-/// The ways to open the bar at the top. Cmd+T opens a new tab instead, with the input in its center.
+/// The two ways to open the bar. Cmd+T opens a new tab instead, with the input in its center.
 public enum CommandBarMode: Equatable, Sendable {
     /// Cmd+L: change the current address.
     case address
-    /// Cmd+Shift+P: commands come first.
+    /// Cmd+Shift+P: commands come first, in a window of their own.
     case commands
 }
 
@@ -27,6 +27,8 @@ public struct CommandBarItem: Identifiable, Equatable, Sendable {
     public var action: Action
     public var title: String
     public var detail: String
+    /// Stands above the first row of a group.
+    public var heading: String? = nil
     public var id: Action { action }
 }
 
@@ -162,6 +164,8 @@ public enum CommandBar {
         }.map(
             \.item)
 
+        if mode == .commands, query.isEmpty { return beginning(skills.map(\.item), sources) }
+
         let chats = ranked(sources.chats, query: query) { [$0.title] }.map {
             CommandBarItem(action: .openChat($0.value.id), title: $0.value.title, detail: "Chat")
         }
@@ -209,6 +213,34 @@ public enum CommandBar {
             return Array(items.prefix(visible))
         }
     }
+
+    /// A few commands that fit now, before anything is typed. Every other one is found by typing.
+    private static func beginning(_ skills: [CommandBarItem], _ sources: Sources) -> [CommandBarItem] {
+        func rows(_ commands: some Sequence<BrowserCommand>) -> [CommandBarItem] {
+            commands.map { CommandBarItem(action: .run($0), title: $0.title, detail: sources.shortcuts[$0]?.label ?? "") }
+        }
+        func group(_ heading: String, _ items: [CommandBarItem]) -> [CommandBarItem] {
+            var items = items
+            if !items.isEmpty { items[0].heading = heading }
+            return items
+        }
+        let known = Set(sources.commands)
+        let often = stableSorted(sources.commands.filter { sources.usage[$0] > 0 }) { sources.usage[$0] > sources.usage[$1] }
+            .prefix(4)
+        var here: [CommandBarItem] = []
+        if sources.page != nil {
+            let commands = forPages.filter { known.contains($0) && !often.contains($0) }
+            here = Array((skills.prefix(2) + rows(commands)).prefix(4))
+        }
+        guard often.isEmpty else { return group("Often used", rows(often)) + group("This page", here) }
+        // Nobody used one yet.
+        let shown = Set(here.map(\.action))
+        let first = forEverybody.filter(known.contains) + sources.commands.filter { !forEverybody.contains($0) }
+        return group("Commands", rows(first.filter { !shown.contains(.run($0)) }.prefix(4))) + group("This page", here)
+    }
+
+    private static let forEverybody: [BrowserCommand] = [.newTab, .reopenTab, .showHistory, .settings]
+    private static let forPages: [BrowserCommand] = [.toggleBookmark, .find, .togglePin, .copyAddress, .splitView, .reload]
 
     /// "Every weekday at 9 …", "Tell me when … changes". Only a hint, so a few plain words are enough.
     static func soundsLikeRoutine(_ text: String) -> Bool {

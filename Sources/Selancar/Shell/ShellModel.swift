@@ -23,6 +23,17 @@ protocol ShellStage: AnyObject {
     func willSend()
     /// The words in the input are sent, and travel into the chat.
     func sendTyped(_ text: String)
+    /// The words in the command window are sent, and travel into the chat.
+    /// - Parameter words: Where the first letter stood, see `wordsInCommands`.
+    func sendCommand(_ text: String, from words: CGPoint)
+    var wordsInCommands: CGPoint? { get }
+    /// The box in which the person typed where to go.
+    var boxOfCommand: CGRect? { get }
+    /// It travels to the address bar.
+    /// - Returns: False when it cannot, and is only gone.
+    func sendToAddress(_ text: String, from box: CGRect, origin: ActionOrigin) -> Bool
+    /// The person does something else, and nothing is on its way any more.
+    func endFlight()
     /// The person chose this answer in a card.
     /// - Parameter place: Of its button, in the chat.
     func sendChosen(_ text: String, from place: CGRect, entry: Int)
@@ -366,7 +377,7 @@ final class ShellModel {
     /// Switching tabs is instant, also halfway through a movement. The keyboard goes where the person works next.
     private func tabCameIntoView() {
         rowsKnown = nil
-        if bar.isOpen { shutBar(from: .keyboard) }
+        if bar.isOpen { shutBar(with: nil) }
         picker.close()
         closeSitePanel(returnsKeyboard: false)
         if find.isOpen { closeFind(returnsKeyboard: false) }
@@ -387,7 +398,7 @@ final class ShellModel {
     /// Another profile comes into view in this window. Everything that is only open for a moment closes.
     func leaveView() {
         cancelHold?()
-        if bar.isOpen { shutBar(from: .keyboard) }
+        if bar.isOpen { shutBar(with: nil) }
         picker.close()
         closeSitePanel(returnsKeyboard: false)
         isPeeking = false
@@ -633,7 +644,7 @@ final class ShellModel {
     /// - Parameter waits: While AI works, the question waits until it is done.
     func ask(
         _ text: String, sharing tabs: [TabID] = [], with drafts: [Draft] = [], includesPage: Bool = true, waits: Bool = false,
-        following skill: SkillItem? = nil
+        following skill: SkillItem? = nil, from words: CGPoint? = nil
     ) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let chats, let tab, let input else { return }
@@ -665,7 +676,11 @@ final class ShellModel {
         question.skill = skill
         // What was typed goes into the chat as one thing. What a button asks only appears there.
         stage?.willSend()
-        if input.text.trimmingCharacters(in: .whitespacesAndNewlines) == text { stage?.sendTyped(text) }
+        if input.text.trimmingCharacters(in: .whitespacesAndNewlines) == text {
+            stage?.sendTyped(text)
+        } else if let words {
+            stage?.sendCommand(text, from: words)
+        }
         input.clear()
         if view == .page, panel != .page { return askTask(question) }
         if view == .start {
@@ -704,13 +719,12 @@ final class ShellModel {
         if bar.isOpen, bar.mode == mode { return closeBar(from: origin) }
         if mode == .address, view == .start { stage?.focusInput(selectingAll: true); return }
         closeSitePanel(returnsKeyboard: false)
+        stage?.endFlight()
         if !bar.isOpen { stage?.releaseFocus() }
         let address = ShownAddress(view == .page && mode == .address ? store.activePage?.url : nil)
         // From rest it changes places with `AddressBarView` in one step, before anything moves.
-        withAnimation(origin == .keyboard || bar.isAtRest || bar.mode == mode ? nil : motion.move(.commandBar)) {
-            bar.prepare(mode, address: address)
-            bar.search.show(bar.rowsAtRest[mode] ?? [])
-        }
+        bar.prepare(mode, address: address)
+        bar.search.show(bar.rowsAtRest[mode] ?? [])
         bar.isOpen = true
         bar.handOver()
         bar.edited = { [unowned self] in barEdited() }
@@ -722,16 +736,16 @@ final class ShellModel {
 
     func closeBar(from origin: ActionOrigin) {
         guard bar.isOpen else { return }
-        shutBar(from: origin)
+        shutBar(with: origin == .keyboard ? nil : motion.morph(.commandBar))
         focusForView()
     }
 
-    private func shutBar(from origin: ActionOrigin) {
+    private func shutBar(with animation: Animation?) {
         bar.search.stop()
         // The name of the site is back in one step and glides to its place, while the surface becomes small.
         bar.isOpen = false
         bar.handOver()
-        withAnimation(origin == .keyboard ? nil : motion.morph(.commandBar)) { bar.progress = 0 }
+        withAnimation(animation) { bar.progress = 0 }
         bar.rest()
         stage?.lookForPointer()
     }
@@ -773,7 +787,7 @@ final class ShellModel {
     func run(_ action: CommandBarItem.Action, from origin: ActionOrigin) {
         switch action {
         case .go(let destination): go(to: destination, from: origin)
-        case .openPage(let url): load(url, from: origin)
+        case .openPage(let url): load(url, named: url.shortAddress, from: origin)
         case .switchTo(let id):
             closeBar(from: origin)
             // The new tab was only used to find the other one.
@@ -814,14 +828,25 @@ final class ShellModel {
         switch destination {
         case .open(let url), .search(_, let url): load(url, from: origin)
         case .ask(let question):
-            closeBar(from: origin)
+            // The words leave the box and become the bubble, and the box fades around them.
+            let words = bar.isOpen && bar.mode == .commands ? stage?.wordsInCommands : nil
+            if words != nil {
+                bar.hasSent = true
+                shutBar(with: motion.fade)
+                focusForView()
+                announce("Sent to AI")
+            } else {
+                closeBar(from: origin)
+            }
             if view == .page { showPagePanel(from: .pointer) }
-            ask(question)
+            ask(question, from: words)
         }
     }
 
-    /// - Parameter staysHere: The person said so, although the site has another profile.
-    private func load(_ url: URL, staysHere: Bool = false, from origin: ActionOrigin) {
+    /// - Parameters:
+    ///   - name: What was chosen in the list, where that is not what was typed.
+    ///   - staysHere: The person said so, although the site has another profile.
+    private func load(_ url: URL, named name: String? = nil, staysHere: Bool = false, from origin: ActionOrigin) {
         guard let tab else { return }
         let page = view == .page ? tab.page?.url : nil
         if !staysHere, let windows,
@@ -832,6 +857,10 @@ final class ShellModel {
             return tab.input.clear()
         }
         let begins = view == .start
+        // An address is typed where it is shown, so there is nothing to move.
+        let isCommand = bar.isOpen && bar.mode == .commands
+        let typed = name ?? (isCommand ? bar.text : tab.input.text)
+        let box = isCommand || (begins && !bar.isOpen) ? stage?.boxOfCommand : nil
         if begins {
             chats?.detach(tab.id)
             tab.isPanelOpen = false
@@ -842,7 +871,13 @@ final class ShellModel {
         tab.place.openPage()
         tab.input.clear()
         stage?.arrange(wasChat ? motion.layerSpring(.page, from: origin) : nil)
-        if bar.isOpen { shutBar(from: origin) }
+        let flies = box.map { stage?.sendToAddress(typed.isEmpty ? url.siteName : typed, from: $0, origin: origin) == true }
+        if bar.isOpen {
+            // The picture that flies is the box. Without one the box itself fades.
+            let usual = origin == .keyboard ? nil : motion.morph(.commandBar)
+            shutBar(with: flies == true ? nil : isCommand ? motion.fade : usual)
+        }
+        if isCommand { announce("Opening \(url.siteName)") }
         stage?.focusPage()
     }
 
@@ -1064,7 +1099,7 @@ final class ShellModel {
 
     /// One empty tab is enough: asking for another only takes the keyboard to it.
     private func openNewTab(from origin: ActionOrigin) {
-        if bar.isOpen { shutBar(from: .keyboard) }
+        if bar.isOpen { shutBar(with: nil) }
         if view == .start, let tab, tab.input.text.isEmpty, tab.place.forward == nil {
             stage?.focusInput(selectingAll: false)
         } else {
@@ -1078,6 +1113,8 @@ final class CommandBarModel {
     fileprivate(set) var isOpen = false
     fileprivate(set) var progress: CGFloat = 0
     fileprivate(set) var mode = CommandBarMode.address
+    /// Its words are on their way into the chat, so they are not in the box any more.
+    fileprivate(set) var hasSent = false
     /// Closed for a moment already: nothing of the last time is kept.
     fileprivate(set) var isAtRest = true
     /// While it rests, the stage shows the address itself. Called when one of them takes over from the other.
@@ -1146,6 +1183,7 @@ final class CommandBarModel {
 
     fileprivate func prepare(_ mode: CommandBarMode, address: ShownAddress) {
         isAtRest = false
+        hasSent = false
         pointerAtOpening = NSEvent.mouseLocation
         self.mode = mode
         isPreparing = true

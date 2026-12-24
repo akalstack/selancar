@@ -93,6 +93,18 @@ struct CommandBarTests {
         ).map(\.action)
     }
 
+    @Test func `before anything is typed there are a few commands in short groups`() {
+        var sources = CommandBar.Sources()
+        sources.commands = BrowserCommand.allCases
+        func first() -> [CommandBarItem] { CommandBar.items(query: "", mode: .commands, destinations: [], from: sources) }
+        #expect(first().count == 4 && first().compactMap(\.heading) == ["Commands"])
+        sources.page = URL(string: "https://waves.example/")
+        sources.usage.use(.reload)
+        #expect(first().compactMap(\.heading) == ["Often used", "This page"] && first().count <= 8)
+        #expect(first()[0].action == .run(.reload) && Set(first().map(\.id)).count == first().count)
+        #expect(CommandBar.items(query: "re", mode: .commands, destinations: [], from: sources).allSatisfy { $0.heading == nil })
+    }
+
     @Test func `typed text is not listed twice`() {
         let open = tabs("Example")
         #expect(actions("example", .address, open) == [.switchTo(open[0].id)])
@@ -159,6 +171,17 @@ struct CommandBarTests {
 
 struct ShellLayoutTests {
     private let window = CGSize(width: 1200, height: 800)
+
+    @Test(arguments: [CGSize(width: 760, height: 480), CGSize(width: 1200, height: 800), CGSize(width: 2400, height: 1400)])
+    func `the command window stands still while its list grows, whatever is beside the page`(window: CGSize) {
+        for sidebar in [true, false] {
+            let layout = ShellLayout(window: window, isSidebarOpen: sidebar, isAssistantOpen: sidebar)
+            let short = layout.commandWindow(height: 56), long = layout.commandWindow(height: 5000)
+            #expect(short.origin == long.origin && short.width == long.width)
+            #expect(abs(short.midX - window.width / 2) <= 1 && abs(short.minY - window.height / 5) <= 1)
+            #expect(long.maxY <= window.height - ShellLayout.margin && long.height > 300)
+        }
+    }
 
     @Test func `the AI button is inside its panel, next to the page`() {
         for sidebar in [true, false] {
@@ -230,7 +253,7 @@ struct ShellLayoutTests {
             #expect(!layout.addressBar.intersects(layout.navigation))
             #expect(!layout.sidebarButton.intersects(layout.navigation))
             if !assistant { #expect(!layout.addressBar.intersects(layout.assistantButton)) }
-            #expect(CGRect(x: 0, y: 0, width: width, height: 600).contains(layout.commandBar(height: 300)))
+            #expect(CGRect(x: 0, y: 0, width: width, height: 600).contains(layout.commandWindow(height: 900)))
             let open = layout.openAddressBar(height: layout.addressBar.height)
             #expect(CGRect(x: 0, y: 0, width: width, height: 600).contains(open))
             if layout.addressBar.width >= 320 { #expect(open == layout.addressBar, "typing must not move the bar") }

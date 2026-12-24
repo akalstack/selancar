@@ -143,7 +143,7 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate {
             shell.closeTabs([id], from: .pointer)
             return nil
         }
-        closeBarIfOutside(event)
+        if closeBarIfOutside(event) { return nil }
         closePickerIfOutside(event)
         closeSitePanelIfOutside(event)
         activatePage(event)
@@ -164,12 +164,17 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate {
         }
     }
 
-    /// The click still reaches what is under it.
-    private func closeBarIfOutside(_ event: NSEvent) {
-        guard shell.bar.isOpen else { return }
+    /// Beside the address bar the click still reaches what is under it. Beside the command window the page is dark, and a
+    /// click there only closes it.
+    /// - Returns: Whether the click has done its work.
+    private func closeBarIfOutside(_ event: NSEvent) -> Bool {
+        guard shell.bar.isOpen else { return false }
         let point = stage.convert(event.locationInWindow, from: nil)
         let bar = CommandBarView.openFrame(in: stage.layout, shell: shell)
-        if !bar.contains(point) { shell.closeBar(from: .pointer) }
+        guard !bar.contains(point) else { return false }
+        let isCommands = shell.bar.mode == .commands
+        shell.closeBar(from: .pointer)
+        return isCommands && stage.layout.card.contains(point)
     }
 
     /// A click on a page of a split view makes it the active one, and still does what it does on the page.

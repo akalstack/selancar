@@ -9,6 +9,8 @@
 - **A quieter close button** in tabs: a small cross that belongs to the row, with a background only when the pointer is on it. The title no longer jumps. Small buttons in other rows look the same
 - **Drop a tab on another tab** to see both side by side. Hold it still over the middle of a tab until that one lights up, then let go. Undo puts both back. Press a page of a shared item for a moment to drag only that page out
 - A question asked right after you choose a connector, another AI or what AI may do now always goes with that choice. Before, the question could be faster
+- **Commands have a window of their own** in the middle (Shift-Command-P). It begins with what you use often and what fits the page, and never moves while you type
+- **See where it goes:** an address or a search glides from there, or from a new tab, up into the address bar. A question to AI becomes your message in the chat
 - **What AI sends is encrypted for later too:** connections to online models and connectors use a key exchange that also holds against quantum computers, when the other side knows it
 - A wrong name of one of our own tools no longer ends a task. AI hears about it and tries again
 - Started by a script or by an AI that writes code, Selancar begins empty and never opens your data

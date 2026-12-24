@@ -359,11 +359,17 @@ public struct ShellLayout: Equatable, Sendable {
     /// The icon of the site in the address bar, as large as a click needs. In the coordinates of the bar.
     public static let siteButton = CGRect(x: 7, y: 4, width: 26, height: 26)
 
-    /// The list of commands grows out of the address bar.
-    public func commandBar(height: CGFloat) -> CGRect {
-        let width = min(640, window.width - Self.margin * 4)
-        let x = min(max(addressBar.midX - width / 2, Self.margin * 2), window.width - Self.margin * 2 - width)
-        return CGRect(x: x, y: Self.margin, width: width, height: height)
+    /// The widest an input gets, in the middle of a page or of the window.
+    public static let widestInput: CGFloat = 680
+
+    /// The command window: in the middle of the window, whatever is beside the page. Its top edge does not depend on how
+    /// long the list is, so what is typed never moves. A list that is too long for the window scrolls.
+    public func commandWindow(height: CGFloat) -> CGRect {
+        let width = max(0, min(Self.widestInput, window.width - Self.margin * 4))
+        let top = (window.height * 0.2).rounded()
+        return CGRect(
+            x: ((window.width - width) / 2).rounded(), y: top, width: width,
+            height: min(height, max(0, window.height - top - Self.margin * 2)))
     }
 
     /// A list that belongs to the input: below it when there is room, else above it. It is never cut off by the window,

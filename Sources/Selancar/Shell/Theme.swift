@@ -121,6 +121,8 @@ enum Theme {
     /// Where macOS lets the cards of a form begin. What stands below a form begins and ends there too.
     static let formEdge: CGFloat = 20
     static let tabRadius: CGFloat = 9
+    /// Over the page while the command window is open. The page can still be read.
+    static let veil = dynamic(light: 0x14326E, dark: 0x000000, lightAlpha: 0.12, darkAlpha: 0.32)
     static let inputRadius: CGFloat = 18
 
     /// The font of the logo, for the titles of setup. All other text is in the system's font.
