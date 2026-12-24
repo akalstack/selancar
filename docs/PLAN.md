@@ -1078,7 +1078,7 @@ Decided on 2026-12-23 for version 1. Work and personal use stay apart for AI as 
 **Selancar Sync (later, after the phone app and before the Windows beta)**
 - Uses a free akalstack account and is optional. The browser works fully without one.
 - Syncs bookmarks, history, pinned tabs, tab groups, settings and the extensions list.
-- End-to-end encrypted with a recovery key that only the person has. akalstack cannot read the data, and cannot recover it if the key is lost.
+- End-to-end encrypted, with a random 256-bit recovery key that only the person has. A new device receives the key through the hybrid exchange in **Encryption**. akalstack cannot read the data, and cannot recover it if the key is lost.
 - Passwords come last, after a separate security review.
 - Needs a server to store the encrypted data, so its cost and limits must be decided first.
 
@@ -1711,14 +1711,14 @@ Starts after version 1.0 for Mac.
 - iPhone uses Apple's WebKit engine, because other engines are allowed only in the EU and Japan, with strict conditions.
 
 **Safety**
-- Traffic between the phone and computer is end-to-end encrypted, so the tunnel provider cannot read it.
+- Traffic between the phone and computer is end-to-end encrypted, so the tunnel provider cannot read it. It is post-quantum from the first version, see **Encryption**.
 - Important actions show the site and the exact action on the phone, and need Face ID or a fingerprint.
 - A lost phone can be disconnected from the computer.
 - Saved passwords are never sent to the phone.
 
 #### Connection: like Ramu Link
 
-1. **Pair once:** the computer shows a QR code and the phone scans it. The code also carries the computer's encryption key.
+1. **Pair once:** the computer shows a QR code and the phone scans it. The code also carries a fingerprint of the computer's encryption keys, because a post-quantum key itself is large for a QR code.
 2. **At home:** the phone connects directly over the local network when it can.
 3. **Away from home:** the computer opens a private Cloudflare Tunnel with its own web address. No router setup is needed.
 4. **Small link service:** it only hands out addresses and tunnels. Browser data goes through the tunnel, not through this service.
@@ -1727,7 +1727,7 @@ Starts after version 1.0 for Mac.
 
 **What we reuse from Ramu (MIT)**
 - The link service in `apps/link`, and its rules for addresses, waiting lists and idle links
-- The pairing and encryption design. Ramu's code is TypeScript, so Selancar needs a matching version in its own core, tested against Ramu's
+- The pairing and encryption design. Ramu's code is TypeScript, so Selancar needs a matching version in its own core, tested against Ramu's. Take Ramu's post-quantum version, not the one before it
 
 **What is different for Selancar**
 - **Its own service and limits:** Cloudflare allows 1,000 tunnels per account, so Selancar should not use up Ramu's.
@@ -1800,6 +1800,24 @@ Every Mac app draws its windows and handles clicks on one main thread. That is n
 | Memory and battery | No worse than Chrome with the same tabs |
 
 A change that makes a target worse is fixed or removed before release.
+
+### Encryption
+
+Decided on 2026-12-24. Somebody can record encrypted traffic today and open it once quantum computers are good enough. So everything Selancar sends uses a **hybrid key exchange**: today's X25519 together with ML-KEM-768, the post-quantum standard. It holds as long as one of the two holds.
+
+| Part | State on 2026-12-24 | Rule |
+|---|---|---|
+| Pages in Chromium | On by default in the version we build (read in its source, not measured yet) | Never turned off. The check of the engine looks at it after every Chromium update |
+| Apple's engine and the app's own requests | macOS does it. Measured on macOS 27 | Older versions of macOS may not. Nothing for us to build |
+| The AI core: connectors, online models | **Not protected.** Measured: TLS 1.2 with P-256, because `native-tls` uses an old part of macOS | Move to `rustls` with `aws-lc-rs`, which gave TLS 1.3 with X25519MLKEM768 in the same test. It still follows the Mac's own certificates |
+| Phone connection and Selancar Sync | Not built yet | End-to-end encrypted and hybrid from the first version, so no weaker version ever has to be supported |
+| Saved passwords and cookies on this Mac | Chromium's own way: AES-128 with a key from the Keychain | Stays. Quantum computers are no practical danger to it |
+| API keys and tokens | In the Mac's Keychain, only on this Mac | Stays |
+| Signatures of updates and the Gallery | Ed25519 | Stays for now: recorded traffic does not help to forge a signature later. A post-quantum signature is added when Sparkle supports one. Before that, a release must be able to replace the key |
+
+- **No cryptography of our own.** Only standards, from libraries that many others use and check.
+- **A server that cannot do it still works** with today's encryption, as in every browser. Between our own apps there is no weaker way.
+- **Said honestly:** nothing is called "quantum-safe" as a whole, because other people's servers and today's signatures are part of it.
 
 ### Tests and releases
 
