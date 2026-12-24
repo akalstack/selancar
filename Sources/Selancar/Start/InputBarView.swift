@@ -97,7 +97,8 @@ final class InputBarView: SurfaceView, ShapesPointer {
             let input = shell.input
             hasCards =
                 input?.editing == nil && shell.ai.isOn(.chat)
-                && (!shell.sharedTabs.isEmpty || input?.drafts.isEmpty == false || input?.skill != nil)
+                && (!shell.sharedTabs.isEmpty || input?.drafts.isEmpty == false || input?.skill != nil
+                    || input?.placeQuestion != nil)
         } onChange: { [weak self] in
             // It says so on the thread that changes something, and that is the main thread.
             MainActor.assumeIsolated {
@@ -216,7 +217,7 @@ final class InputBarView: SurfaceView, ShapesPointer {
         case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertTab(_:)):
             // Nothing is called like that, so it is a message, unless the arrow keys went to the row below.
             if shell.picker.hasNoSkill, !shell.picker.followsSelection { return false }
-            shell.pick(shell.picker.selection)
+            shell.pick(shell.picker.selection, addsWords: selector == #selector(NSResponder.insertTab(_:)))
         case #selector(NSResponder.cancelOperation(_:)): shell.refuseMention(mention)
         default: return false
         }
@@ -570,7 +571,9 @@ private struct SharedTabs: View {
         let tabs = shell.sharedTabs
         ScrollView(.horizontal) {
             HStack(spacing: 6) {
-                if let skill = shell.input?.skill {
+                if let question = shell.input?.placeQuestion {
+                    PlaceAnswers(shell: shell, question: question).transition(.opacity)
+                } else if let skill = shell.input?.skill {
                     card(title: skill.title, remove: "Remove the skill \(skill.title)") {
                         withAnimation(motion.morph(.entry)) { shell.input?.follow(nil) }
                     } icon: {
@@ -659,6 +662,33 @@ private struct SharedTabs: View {
     }
 }
 
+/// "Where is your mail?" with an answer for each service. Nothing was sent to an AI yet.
+private struct PlaceAnswers: View {
+    let shell: ShellModel
+    let question: InputModel.PlaceQuestion
+
+    var body: some View {
+        let words = SkillService.question(question.services)
+        HStack(spacing: 6) {
+            Text(words).words(12.5, .medium).foregroundStyle(Theme.ink).fixedSize()
+            ForEach(question.services) { service in
+                Button {
+                    shell.answerPlace(service)
+                } label: {
+                    HStack(spacing: 5) {
+                        SkillIcon(sites: service.sites, size: 14)
+                        Text(service.name).words(12).lineLimit(1)
+                    }
+                }
+                .buttonStyle(.quiet).fixedSize()
+            }
+            RowButton(symbol: "xmark", label: "Not now", size: RowButton.compact) { shell.answerPlace(nil) }
+        }
+        .accessibilityElement(children: .contain).accessibilityLabel("\(question.skill.title). \(words)")
+        .onAppear { AccessibilityNotification.Announcement(words).post() }
+    }
+}
+
 /// Where the skill will work, and a click chooses another place. Nothing for a skill that works everywhere.
 private struct SkillPlaceMenu: View {
     let shell: ShellModel
@@ -668,14 +698,24 @@ private struct SkillPlaceMenu: View {
         if let place = shell.place(of: skill) {
             let words = words(place)
             Menu {
-                ForEach(shell.tabs(for: skill).prefix(12)) { tab in
-                    choice(
-                        tab.id == shell.store.activeID && shell.view == .page ? "This page" : tab.displayTitle, .tab(tab.id),
-                        place)
-                }
-                if let url = skill.firstPage, shell.ai.isOn(.browsing) {
-                    Divider()
-                    choice("Open \(url.siteName)", .opens(url), place)
+                if case .all = place {
+                    ForEach(skill.services) { service in
+                        // Only what they are. AI opens them when it needs them.
+                        Label(service.name, systemImage: isOpen(service) ? "checkmark" : "globe")
+                    }
+                } else {
+                    ForEach(shell.tabs(for: skill).prefix(12)) { tab in
+                        choice(
+                            tab.id == shell.store.activeID && shell.view == .page ? "This page" : tab.displayTitle,
+                            place == .tab(tab.id)
+                        ) { shell.input?.skillPlace = .tab(tab.id) }
+                    }
+                    if shell.ai.isOn(.browsing) {
+                        Divider()
+                        ForEach(skill.services) { service in
+                            choice("Open \(service.name)", place == .opens(service.start)) { shell.choosePlace(service) }
+                        }
+                    }
                 }
             } label: {
                 HStack(spacing: 3) {
@@ -685,18 +725,24 @@ private struct SkillPlaceMenu: View {
                 .foregroundStyle(Theme.quiet).contentShape(Rectangle())
             }
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-            .help("Where this skill works. Click to choose another tab.")
+            .help("Where this skill works. Click to choose another place.")
             .accessibilityLabel("Where it works").accessibilityValue(words)
         }
     }
 
-    private func choice(_ title: String, _ place: SkillPlace, _ now: SkillPlace) -> some View {
-        Toggle(title, isOn: Binding(get: { place == now }, set: { _ in shell.input?.skillPlace = place }))
+    private func isOpen(_ service: SkillService) -> Bool { shell.tabs(for: skill).contains { service.has($0.url) } }
+
+    private func choice(_ title: String, _ isOn: Bool, _ choose: @escaping () -> Void) -> some View {
+        Toggle(title, isOn: Binding(get: { isOn }, set: { _ in choose() }))
     }
 
     private func words(_ place: SkillPlace) -> String {
         switch place {
-        case .opens(let url): return "opens \(url.siteName)"
+        case .opens(let url): return "opens \(skill.services.first { $0.start == url }?.name ?? url.siteName)"
+        case .all: return "\(skill.services.count) sites"
+        case .unclear: return "choose a site"
+        case .closed(let services):
+            return "open \(services.map(\.name).formatted(.list(type: skill.opensAll ? .and : .or))) first"
         case .tab(let id) where id == shell.store.activeID && shell.view == .page: return "this page"
         case .tab(let id):
             let title = shell.store.tabs[id]?.displayTitle ?? ""

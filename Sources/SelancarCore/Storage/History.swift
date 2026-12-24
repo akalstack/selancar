@@ -158,6 +158,17 @@ public actor History {
         return Double(min(entry.visits, 50)) / (1 + days / 7)
     }
 
+    /// When something was last visited on one of these sites, or below them.
+    public func lastVisit(on sites: [String]) -> Date? {
+        let conditions = sites.map { _ in "site = ? OR site LIKE ? ESCAPE '\\'" }.joined(separator: " OR ")
+        let values = sites.flatMap { site -> [Database.Value] in
+            [.text(site), .text("%." + site.replacing("%", with: "\\%").replacing("_", with: "\\_"))]
+        }
+        guard !sites.isEmpty else { return nil }
+        let rows = try? database?.rows("SELECT last FROM pages WHERE \(conditions) ORDER BY last DESC LIMIT 1", values)
+        return rows?.first.map { Date(timeIntervalSince1970: $0[0].real) }
+    }
+
     /// Sites with at least this many visits, the most visited first.
     public func frequentSites(visits: Int = 3, limit: Int = 300) -> [String] {
         let rows = try? database?.rows(

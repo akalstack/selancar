@@ -9,6 +9,12 @@ use std::collections::BTreeMap;
 
 pub const TITLE: &str = "selancar-title";
 pub const SITES: &str = "selancar-sites";
+/// The addresses it begins on, instead of the front pages of its sites.
+pub const START: &str = "selancar-start";
+/// "all" when it needs each of its sites. Otherwise it works on one of them.
+pub const OPEN: &str = "selancar-open";
+/// "none" when it starts without a further word.
+pub const WORDS: &str = "selancar-words";
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Head {

@@ -6,8 +6,10 @@ metadata:
   author: Selancar
   selancar-title: Find free time
   selancar-sites: "calendar.google.com"
+  selancar-start: "https://calendar.google.com/calendar/r/week"
+  selancar-words: "none"
   selancar-category: Work
-  selancar-version: "1"
+  selancar-version: "2"
   selancar-starter: "yes"
   selancar-example: "When am I free this week?"
 ---

@@ -9,23 +9,25 @@ public struct SkillItem: Identifiable, Hashable, Sendable {
     public var about: String
     /// Selancar offers it by itself on these only, and AI cannot leave them while it follows it. Empty means everywhere.
     public var sites: [String]
+    /// Where it begins, instead of the front pages of its sites.
+    public var starts: [URL]
+    /// It needs each of its sites, and not one of them.
+    public var opensAll: Bool
+    /// It needs no word of the person, so it starts when it is chosen.
+    public var startsAtOnce: Bool
 
-    public init(id: String, name: String, title: String, about: String = "", sites: [String] = []) {
+    public init(
+        id: String, name: String, title: String, about: String = "", sites: [String] = [], starts: [URL] = [],
+        opensAll: Bool = false, startsAtOnce: Bool = false
+    ) {
         (self.id, self.name, self.title, self.about, self.sites) = (id, name, title, about, sites)
+        (self.starts, self.opensAll, self.startsAtOnce) = (starts, opensAll, startsAtOnce)
     }
 
     public func fits(_ url: URL?) -> Bool { sites.isEmpty || url.map { SiteName.isInside($0, sites) } == true }
 
     /// It is made for the site in view, and not for every page.
     public func isMade(for url: URL?) -> Bool { !sites.isEmpty && fits(url) }
-
-    /// Where it works when no tab has one of its sites. A test server on this Mac has no certificate.
-    public var firstPage: URL? {
-        sites.first.flatMap { site in
-            let isHere = site == "localhost" || site.hasPrefix("localhost:") || site.hasPrefix("127.0.0.1")
-            return URL(string: "\(isHere ? "http" : "https")://\(site)/")
-        }
-    }
 
     /// What Selancar offers by itself: those that fit the page in view, and first those made for it.
     public static func offered(_ all: [SkillItem], on url: URL?) -> [SkillItem] {
@@ -86,12 +88,17 @@ public struct SkillWords: Hashable, Sendable {
     public var about: String
     public var text: String
     public var sites: [String]
+    /// Where it begins and what it does by itself, one thing on each line.
+    public var begins: [String]
     public var maker: String
     public var files: [String]
 
-    public init(title: String, about: String, text: String, sites: [String] = [], maker: String = "", files: [String] = []) {
+    public init(
+        title: String, about: String, text: String, sites: [String] = [], begins: [String] = [], maker: String = "",
+        files: [String] = []
+    ) {
         (self.title, self.about, self.text) = (title, about, text)
-        (self.sites, self.maker, self.files) = (sites, maker, files)
+        (self.sites, self.begins, self.maker, self.files) = (sites, begins, maker, files)
     }
 }
 

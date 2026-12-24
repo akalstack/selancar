@@ -290,7 +290,8 @@ extension ShellModel {
     func removeShared() { withAnimation(motion.morph(.entry)) { self.input?.sharedTabs = [] } }
 
     /// Return, or a click on a row.
-    func pick(_ index: Int) {
+    /// - Parameter addsWords: Tab puts a skill into the input that would start at once.
+    func pick(_ index: Int, addsWords: Bool = false) {
         switch picker.kind {
         case .tabs where picker.rows.indices.contains(index): toggleShared(picker.rows[index].id)
         case .mention where picker.rows.indices.contains(index):
@@ -305,7 +306,10 @@ extension ShellModel {
             picker.close()
             if hadSearch { stage?.focusInput(selectingAll: false) } else { stage?.removeMention() }
             guard let skill else { return openGallery(.part(foundNothing ? .discover : .added)) }
+            // With words, files or tabs beside it there is more to say.
+            if skill.startsAtOnce, !addsWords, let input, input.isBlank { return ask("", following: skill) }
             withAnimation(motion.morph(.entry)) { self.input?.follow(skill) }
+            Task { await lookUpVisits(of: skill) }
         case .providers where picker.models.indices.contains(index): pick(picker.models[index])
         case .permission: pick(Permission.allCases[index])
         case .add where picker.additions.indices.contains(index): add(picker.additions[index])

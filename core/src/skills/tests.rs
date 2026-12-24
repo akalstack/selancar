@@ -33,6 +33,30 @@ fn a_skill_is_a_folder_that_other_apps_can_read_and_it_is_there_again() {
 }
 
 #[test]
+fn where_a_skill_begins_is_kept_in_its_file_and_stays_on_its_sites() {
+    let dir = tempfile::tempdir().unwrap();
+    let skills = Skills::open(dir.path());
+    let both = ["mail.test", "chat.test"];
+    let text = SkillText { starts: vec!["https://mail.test/inbox".into()], opens_all: true, at_once: true, ..skill("Morning", "Look at both.", &both) };
+    let made = skills.add(own(text.clone())).unwrap();
+    let file = fs::read_to_string(dir.path().join("skills/morning/SKILL.md")).unwrap();
+    for line in ["selancar-start: \"https://mail.test/inbox\"", "selancar-open: \"all\"", "selancar-words: \"none\""] {
+        assert!(file.contains(line), "{file}");
+    }
+    assert_eq!(Skills::open(dir.path()).get(&made.id).unwrap(), made);
+    assert_eq!(pages(&made.skill), ["https://mail.test/inbox", "https://chat.test/"]);
+    let words = for_ai(&made);
+    assert!(words.contains("https://chat.test/") && words.contains("four at a time"), "{words}");
+
+    for bad in ["https://other.test/", "http://mail.test/", "javascript:alert(1)", "https://mail.test@evil.test/", "https://mail.test.evil.test/"] {
+        assert!(checked(SkillText { starts: vec![bad.into()], ..text.clone() }).is_err(), "{bad}");
+    }
+    let old = checked(skill("Plain", "Do it.", &["mail.test"])).unwrap().0;
+    assert!(old.starts.is_empty() && !old.opens_all && !old.at_once, "a skill from before is as it was");
+    assert!(!checked(SkillText { opens_all: true, ..old }).unwrap().0.opens_all, "one site has no others");
+}
+
+#[test]
 fn a_change_keeps_what_was_there_and_it_can_come_back() {
     let dir = tempfile::tempdir().unwrap();
     let skills = Skills::open(dir.path());

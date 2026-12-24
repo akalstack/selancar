@@ -34,10 +34,18 @@ impl ChatState {
             let gate = lock(&self.gate).clone();
             let is_there = tabs.is_ok_and(|o| o.tabs.iter().any(|t| gate.can_see(t) && site::is_on(&t.url, &skill.skill.sites)));
             if !is_there {
-                return Reply::error(format!(
-                    "This skill is only for {}, and this chat has no page of it. Do the task without it.",
-                    skill.skill.sites.join(", ")
-                ));
+                // It widens nothing: opening a page goes through the gate like any other address.
+                let pages = skills::pages(&skill.skill).join(", ");
+                let words = if gate.mode_now() == Mode::ReadOnly && gate.full_access(now()).is_none() {
+                    format!(
+                        "This chat has no page of this skill, and in Read only you do not open one. Give the person a link to it in your answer, and use the skill when it is open: {pages}"
+                    )
+                } else {
+                    format!(
+                        "This chat has no page of this skill yet. It begins at: {pages}. Open what the task needs, then use the skill again. The usual rules hold."
+                    )
+                };
+                return Reply { text: words, ..Default::default() };
             }
         }
         lock(&self.gate).memory.used_skill = true;
@@ -80,9 +88,12 @@ impl ChatState {
             return Reply::mistake("There is no skill with that name here.");
         };
         let mut text = old.skill.clone();
-        let SkillChange { title, description, text: words, sites } = change;
+        let SkillChange { title, description, text: words, sites, starts, opens_all, at_once } = change;
         (text.title, text.description) = (title.unwrap_or(text.title), description.unwrap_or(text.description));
         (text.text, text.sites) = (words.unwrap_or(text.text), sites.unwrap_or(text.sites));
+        // A start page on a site that is no longer there goes with it. One the AI names itself has to fit.
+        text.starts = starts.unwrap_or_else(|| text.starts.iter().filter(|u| site::is_on(u, &text.sites)).cloned().collect());
+        (text.opens_all, text.at_once) = (opens_all.unwrap_or(text.opens_all), at_once.unwrap_or(text.at_once));
         let text = match skills::checked(text) {
             Ok((text, _)) if text == old.skill => return Reply::mistake("Nothing would change."),
             Ok((text, _)) => text,
@@ -107,6 +118,15 @@ impl ChatState {
 
     fn skill_card(&self, title: String, old: Option<&Skill>, new: &SkillText) -> Card {
         let mut details = vec![if new.sites.is_empty() { say!("On every site") } else { say!("Only on {sites}", sites = new.sites.join(", ")) }];
+        if !new.starts.is_empty() {
+            details.push(say!("Begins at {pages}", pages = new.starts.join(", ")));
+        }
+        if new.opens_all {
+            details.push(say!("Opens all of its sites"));
+        }
+        if new.at_once {
+            details.push(say!("Starts as soon as it is chosen"));
+        }
         if let Some(same) = self.shared.common.skills.looks_like(&new.title, old.map(|o| o.id.as_str())) {
             details.push(say!("You have a skill that looks the same: {name}", name = same));
         }
@@ -130,4 +150,7 @@ pub struct SkillChange {
     pub description: Option<String>,
     pub text: Option<String>,
     pub sites: Option<Vec<String>>,
+    pub starts: Option<Vec<String>>,
+    pub opens_all: Option<bool>,
+    pub at_once: Option<bool>,
 }

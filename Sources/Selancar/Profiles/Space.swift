@@ -18,6 +18,7 @@ final class Space {
     let sites: SiteSettings
     let search: SearchSettings
     let quickLinks: QuickLinks
+    let skillMemory: SkillMemory
     let downloads: DownloadCenter
     let icons: IconShelf
     let passwords: Passwords
@@ -33,7 +34,8 @@ final class Space {
     init(
         profile: Profile, isPrivate: Bool, engine: any BrowserEngine, folder: URL?, bookmarks: BookmarkShelf? = nil,
         passwords: Passwords? = nil, extensions: Extensions? = nil, downloads: DownloadCenter? = nil,
-        playback: PlaybackChoices? = nil, search: SearchSettings? = nil, quickLinks: QuickLinks? = nil
+        playback: PlaybackChoices? = nil, search: SearchSettings? = nil, quickLinks: QuickLinks? = nil,
+        skillMemory: SkillMemory? = nil
     ) {
         self.profile = profile
         self.isPrivate = isPrivate
@@ -44,6 +46,7 @@ final class Space {
         sites = SiteSettings(file: folder?.appending(path: "sites.json"))
         self.search = search ?? SearchSettings(file: folder?.appending(path: "search.json"))
         self.quickLinks = quickLinks ?? QuickLinks(file: folder?.appending(path: "quicklinks.json"))
+        self.skillMemory = skillMemory ?? SkillMemory(file: folder?.appending(path: "skillplaces.json"))
         self.downloads = downloads ?? DownloadCenter(file: folder?.appending(path: "downloads.json"))
         icons = IconShelf(folder: folder?.appending(path: "Icons", directoryHint: .isDirectory))
         self.passwords = passwords ?? Passwords(engine: engine.passwords, file: folder?.appending(path: "passwords.json"))
@@ -57,9 +60,10 @@ final class Space {
         if !isPrivate {
             self.downloads.didForget = { [weak engine] in engine?.forgetDownloads($0) }
             sites.tell(engine)
-            library.didDelete = { [weak engine, links = self.quickLinks] in
+            library.didDelete = { [weak engine, links = self.quickLinks, skills = self.skillMemory] in
                 engine?.deleteVisits($0)
                 links.forget($0)
+                skills.forget($0)
             }
             library.didForget = { [links = self.quickLinks] site in links.change { $0.forget(site: site) } }
         }
@@ -96,7 +100,8 @@ final class Space {
         return Space(
             profile: space.profile, isPrivate: true, engine: engine, folder: nil, bookmarks: space.library.shelf,
             passwords: space.passwords, extensions: space.extensions, playback: space.playback?.choices,
-            search: space.search, quickLinks: QuickLinks(copying: space.quickLinks))
+            search: space.search, quickLinks: QuickLinks(copying: space.quickLinks),
+            skillMemory: SkillMemory(copying: space.skillMemory))
     }
 
     /// For tests: in memory, with any engine. Own pictures need a folder.

@@ -57,7 +57,18 @@ final class InputModel {
 
     func choose(_ kind: Destination.Kind) { choice = kind }
 
-    func follow(_ next: SkillItem?) { (skill, skillPlace) = (next, nil) }
+    func follow(_ next: SkillItem?) { (skill, skillPlace, visitedServices, placeQuestion) = (next, nil, nil, nil) }
+    /// Services of the skill, the one visited last first. Nil until the history was asked.
+    var visitedServices: [String]?
+    /// Selancar cannot know which service is meant. Asked before anything is sent.
+    var placeQuestion: PlaceQuestion?
+
+    struct PlaceQuestion {
+        var skill: SkillItem
+        var services: [SkillService]
+        /// The message goes on as it was asked for.
+        var goOn: () -> Void
+    }
 
     // MARK: Changing a message that waits
 
@@ -76,6 +87,11 @@ final class InputModel {
         guard let editing else { return }
         self.editing = nil
         text = editing.kept
+    }
+
+    /// Nothing waits here to be sent.
+    var isBlank: Bool {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && sharedTabs.isEmpty && drafts.isEmpty && editing == nil
     }
 
     func clear() {

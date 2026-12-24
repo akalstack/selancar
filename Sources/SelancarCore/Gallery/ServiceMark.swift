@@ -16,10 +16,20 @@ public enum ServiceMark: Hashable, Sendable {
 
     private static let sites = [
         "github.com": "github", "mail.google.com": "gmail", "calendar.google.com": "google-calendar", "notion.so": "notion",
+        "notion.com": "notion", "outlook.office365.com": "outlook",
         "app.slack.com": "slack", "slack.com": "slack", "outlook.live.com": "outlook", "outlook.office.com": "outlook",
         "linear.app": "linear", "stripe.com": "stripe", "sentry.io": "sentry", "todoist.com": "todoist",
         "atlassian.net": "atlassian", "cloudflare.com": "cloudflare",
     ]
+
+    /// Only for the address of the service itself. Two companies at the same service are two sites.
+    static func service(ofSite site: String) -> String? { sites[site] }
+
+    /// As people write it.
+    static func name(_ service: String) -> String {
+        let written = ["github": "GitHub", "gmail": "Gmail", "google-calendar": "Google Calendar"]
+        return written[service] ?? service.capitalized
+    }
 
     /// Of a skill that is made for this site. Every site it works on has to belong to that service.
     public static func service(ofSites all: [String]) -> String? {

@@ -125,6 +125,12 @@ struct Entry {
     #[serde(default)]
     sites: Vec<String>,
     #[serde(default)]
+    starts: Vec<String>,
+    #[serde(default)]
+    opens_all: bool,
+    #[serde(default)]
+    at_once: bool,
+    #[serde(default)]
     starter: bool,
     #[serde(default)]
     example: String,
@@ -187,6 +193,9 @@ fn item(entry: Entry) -> Option<GalleryItem> {
         description: entry.description,
         text: if entry.kind == "skill" { entry.text } else { "-".into() },
         sites: entry.sites,
+        starts: entry.starts,
+        opens_all: entry.opens_all,
+        at_once: entry.at_once,
         maker: entry.maker,
         license: entry.license,
         files: entry.files,

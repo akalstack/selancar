@@ -17,6 +17,12 @@ struct SkillCompare: View {
                 if old.title != new.title { line("Name", old.title, new.title) }
                 if old.about != new.about { line("What it is for", old.about, new.about) }
                 if old.sites != new.sites { line("Sites", Self.sites(old.sites), Self.sites(new.sites)) }
+                if old.begins != new.begins {
+                    let none = "The front page, when it is sent"
+                    line(
+                        "Begins", old.begins.isEmpty ? none : old.begins.joined(separator: ", "),
+                        new.begins.isEmpty ? none : new.begins.joined(separator: ", "))
+                }
             }
             FadingScroll(upTo: maxHeight) {
                 Group {

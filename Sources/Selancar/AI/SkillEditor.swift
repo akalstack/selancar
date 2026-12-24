@@ -10,6 +10,7 @@ struct SkillEditor: View {
     let close: () -> Void
 
     @State private var sites: String
+    @State private var starts: String
     @State private var wish = ""
     /// What AI suggests, until the person takes it or not.
     @State private var suggestion: SkillText?
@@ -23,6 +24,7 @@ struct SkillEditor: View {
         self.close = close
         _draft = State(initialValue: draft)
         _sites = State(initialValue: draft.text.sites.joined(separator: ", "))
+        _starts = State(initialValue: draft.text.starts.joined(separator: ", "))
     }
 
     private var isEmpty: Bool { draft.text.text.trimmed.isEmpty }
@@ -75,6 +77,16 @@ struct SkillEditor: View {
                     SettingField("Name", text: $draft.text.title, prompt: "Weekly report", width: 330)
                     SettingField("When to use it", text: $draft.text.description, prompt: "Use it for…", width: 330, lines: 1...3)
                     SettingField("Only on these sites", text: $sites, prompt: "Everywhere", width: 330)
+                    if !sites.trimmed.isEmpty {
+                        SettingField("Begins at", text: $starts, prompt: "The front page", width: 330)
+                        if (SiteName.all(in: sites)?.count ?? 0) > 1 {
+                            SettingPicker("Needs", selection: $draft.text.opensAll) {
+                                Text("One of them").tag(false)
+                                Text("All of them").tag(true)
+                            }
+                        }
+                    }
+                    Toggle("Starts as soon as it is chosen", isOn: $draft.text.atOnce)
                 } footer: {
                     Text("AI sees the name and when to use it. It reads the rest only when it uses the skill.")
                         .modifier(SettingsFooter())
@@ -152,6 +164,8 @@ struct SkillEditor: View {
     private func save() {
         guard let names = SiteName.all(in: sites) else { return problem = "One of the sites is not the name of a site." }
         draft.text.sites = names
+        // The core says which of them is on none of the sites.
+        draft.text.starts = names.isEmpty ? [] : starts.split { $0 == "," || $0.isWhitespace }.map(String.init)
         isSaving = true
         Task {
             if await skills.save(draft) { close() } else { problem = skills.problem }
@@ -165,6 +179,8 @@ struct SkillReview: View {
     let skills: Skills
     let close: () -> Void
     @State private var isAdding = false
+    /// The sites its text names, once the person took them.
+    @State private var suggested: [String] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -188,9 +204,11 @@ struct SkillReview: View {
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 6) {
                 fact("Maker", words.maker.isEmpty ? "Not named" : words.maker)
                 fact("Sites", SkillCompare.sites(words.sites))
+                if !words.begins.isEmpty { fact("Begins", words.begins.joined(separator: "\n")) }
                 fact("From", origin(draft.source))
                 if !draft.skill.license.isEmpty { fact("License", draft.skill.license) }
             }
+            if review.item == nil { sites(named: draft) }
             SkillCompare(old: review.old?.skill.words, new: words, maxHeight: 300)
             ForEach(warnings(draft), id: \.self) { warning in
                 Label(warning, sign: "exclamationmark.triangle").words(12).foregroundStyle(Theme.warning)
@@ -210,6 +228,23 @@ struct SkillReview: View {
                 }
                 .buttonStyle(.main).keyboardShortcut(.defaultAction).disabled(isAdding)
             }
+        }
+    }
+
+    /// Its text has web addresses, and it says nothing about sites. The person decides, and nothing is set before.
+    @ViewBuilder private func sites(named draft: SkillDraft) -> some View {
+        let found = SkillHosts.suggested(for: draft.skill.text, sites: suggested.isEmpty ? draft.skill.sites : [])
+        if !found.isEmpty {
+            Toggle(
+                "Only for \(found.formatted(.list(type: .and))), which its text names",
+                isOn: Binding(
+                    get: { !suggested.isEmpty },
+                    set: { isOn in
+                        suggested = isOn ? found : []
+                        skills.review?.draft?.skill.sites = suggested
+                    })
+            )
+            .toggleStyle(.checkbox).words(13)
         }
     }
 

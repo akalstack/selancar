@@ -267,7 +267,10 @@ fn all_tools(set: ToolSet) -> Vec<Tool> {
             "Suggests a skill: instructions for an AI that the person can use again. They read it first. Only when they ask for one.",
             object(
                 json!({"title": text("A short name."), "description": text("What it does and when to use it."), "text": text("The instructions."),
-                "sites": {"type": "array", "items": {"type": "string"}, "description": "The only sites it is for. Leave out for all."}}),
+                "sites": {"type": "array", "items": {"type": "string"}, "description": "The only sites it is for. Leave out for all."},
+                "starts": {"type": "array", "items": {"type": "string"}, "description": "Addresses on these sites where it begins, if not the front page."},
+                "opens_all": {"type": "boolean", "description": "It needs all of its sites, not one of them."},
+                "at_once": {"type": "boolean", "description": "It needs no further word of the person to start."}}),
                 &["title", "description", "text"],
             ),
         ),
@@ -277,7 +280,8 @@ fn all_tools(set: ToolSet) -> Vec<Tool> {
             "Suggests a better text for a skill of the person. They see old and new first. Use the skill before, to know its text.",
             object(
                 json!({"skill": text("Its name."), "title": text("A new title."), "description": text("A new description."), "text": text("The whole new text."),
-                "sites": {"type": "array", "items": {"type": "string"}}}),
+                "sites": {"type": "array", "items": {"type": "string"}}, "starts": {"type": "array", "items": {"type": "string"}},
+                "opens_all": {"type": "boolean"}, "at_once": {"type": "boolean"}}),
                 &["skill"],
             ),
         ),
@@ -648,10 +652,20 @@ pub fn parse(name: &str, args: &Value, numbers: &Numbers) -> Result<Request, Str
         "use_skill" => return Ok(Request::UseSkill { skill: string(args, "skill")?, file: optional("file") }),
         "save_skill" => {
             let (title, description, text) = (string(args, "title")?, optional("description").unwrap_or_default(), string(args, "text")?);
-            return Ok(Request::SaveSkill(Box::new(SkillText { title, description, text, sites: names("sites").unwrap_or_default(), ..Default::default() })));
+            let (sites, starts) = (names("sites").unwrap_or_default(), names("starts").unwrap_or_default());
+            let (opens_all, at_once) = (flag(args, "opens_all"), flag(args, "at_once"));
+            return Ok(Request::SaveSkill(Box::new(SkillText { title, description, text, sites, starts, opens_all, at_once, ..Default::default() })));
         }
         "change_skill" => {
-            let change = SkillChange { title: optional("title"), description: optional("description"), text: optional("text"), sites: names("sites") };
+            let change = SkillChange {
+                title: optional("title"),
+                description: optional("description"),
+                text: optional("text"),
+                sites: names("sites"),
+                starts: names("starts"),
+                opens_all: args.get("opens_all").and_then(Value::as_bool),
+                at_once: args.get("at_once").and_then(Value::as_bool),
+            };
             return Ok(Request::ChangeSkill { skill: string(args, "skill")?, change });
         }
         "more_tools" => return Ok(Request::MoreTools { group: string(args, "group")? }),

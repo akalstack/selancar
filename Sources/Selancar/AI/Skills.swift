@@ -346,7 +346,11 @@ final class Skills {
 }
 
 extension Skill {
-    var item: SkillItem { SkillItem(id: id, name: name, title: skill.title, about: skill.description, sites: skill.sites) }
+    var item: SkillItem {
+        SkillItem(
+            id: id, name: name, title: skill.title, about: skill.description, sites: skill.sites,
+            starts: skill.starts.compactMap(URL.init(string:)), opensAll: skill.opensAll, startsAtOnce: skill.atOnce)
+    }
 
     /// Where it came from, in a few words.
     var origin: String {
@@ -362,19 +366,17 @@ extension Skill {
 
 extension SkillText {
     init(_ title: String = "", about: String = "", text: String = "", sites: [String] = []) {
-        self.init(title: title, description: about, text: text, sites: sites, maker: "", license: "", files: [])
+        self.init(
+            title: title, description: about, text: text, sites: sites, starts: [], opensAll: false, atOnce: false, maker: "",
+            license: "", files: [])
     }
 
     nonisolated var words: SkillWords {
-        SkillWords(title: title, about: description, text: text, sites: sites, maker: maker, files: files.map(\.path))
+        SkillWords(
+            title: title, about: description, text: text, sites: sites,
+            begins: starts + (opensAll ? ["Opens all of its sites"] : []) + (atOnce ? ["Starts as soon as it is chosen"] : []),
+            maker: maker, files: files.map(\.path))
     }
-}
-
-/// Where a skill that is made for certain sites does its work.
-enum SkillPlace: Hashable {
-    case tab(TabID)
-    /// Opened when the message is sent, and not before.
-    case opens(URL)
 }
 
 extension GalleryItem: @retroactive Identifiable {
@@ -399,11 +401,12 @@ extension ShellModel {
 
     var pageInView: URL? { view == .page ? store.activePage?.url : nil }
 
-    /// With one click, and without a word. One for another site waits in the input, which says where it will work.
+    /// With one click, and without a word. One for another site waits in the input, which says where it will work, unless
+    /// it needs no words. Then it opens its site.
     func use(_ skill: SkillItem, from origin: ActionOrigin) {
         guard usableSkills.contains(skill) else { return }
         showPagePanel(from: origin)
-        guard skill.fits(pageInView) else { return hold(skill) }
+        guard skill.startsAtOnce || skill.fits(pageInView) else { return hold(skill) }
         // Another task goes on in its own chat.
         if chat?.isRunning == true { newChat() }
         ask("", following: skill)
@@ -418,6 +421,7 @@ extension ShellModel {
 
     private func hold(_ skill: SkillItem) {
         input?.follow(skill)
+        Task { await lookUpVisits(of: skill) }
         stage?.focusInput(selectingAll: false)
     }
 
@@ -436,21 +440,57 @@ extension ShellModel {
         return place != store.activeID.map(SkillPlace.tab)
     }
 
-    /// What the person chose, or the page in view, or a tab they added, or the tab of that site they used last. Without
-    /// one its site is opened, when the message is sent. Nil for a skill that works everywhere.
+    /// See `SkillPlace.of`. Nil for a skill that works everywhere.
     func place(of skill: SkillItem) -> SkillPlace? {
         guard !skill.sites.isEmpty, let input else { return nil }
-        let tabs = tabs(for: skill), site = ai.isOn(.browsing) ? skill.firstPage.map(SkillPlace.opens) : nil
-        switch input.skillPlace {
-        case .tab(let id) where tabs.contains { $0.id == id }: return .tab(id)
-        case .opens: return site
-        default: break
+        let inView = pageIsForAI && input.includesPage ? store.activeID : nil
+        // The page in view is left out while the person keeps it from AI.
+        let tabs = tabs(for: skill).filter { view != .page || $0.id != store.activeID || $0.id == inView }
+        return SkillPlace.of(
+            skill,
+            .init(
+                chosen: input.skillPlace, inView: inView, tabs: tabs.compactMap { tab in tab.url.map { (tab.id, $0) } },
+                added: input.sharedTabs, chosenBefore: space.skillMemory.choices.services,
+                visited: input.visitedServices ?? [], mayOpen: ai.isOn(.browsing)))
+    }
+
+    /// The service chosen here counts for every skill with it, from now on.
+    func choosePlace(_ service: SkillService) {
+        input?.skillPlace = .opens(service.start)
+        space.skillMemory.choose(service)
+    }
+
+    /// Which of its services was visited last, for the label and the choice.
+    func lookUpVisits(of skill: SkillItem) async {
+        guard let input, input.visitedServices == nil else { return }
+        let services = skill.services
+        guard services.count > 1, !skill.opensAll else { return }
+        var visits: [(id: String, last: Date)] = []
+        for service in services {
+            if let last = await space.library.history.lastVisit(on: service.sites) { visits.append((service.id, last)) }
         }
-        let sharesPage = pageIsForAI && input.includesPage
-        if sharesPage, let id = store.activeID, tabs.contains(where: { $0.id == id }) { return .tab(id) }
-        let left = tabs.filter { view != .page || $0.id != store.activeID }
-        let added = left.first { input.sharedTabs.contains($0.id) }
-        return (added ?? left.first).map { .tab($0.id) } ?? site
+        input.visitedServices = visits.sorted { $0.last > $1.last }.map(\.id)
+    }
+
+    /// Asks which service is meant, unless the history knows it, and then goes on.
+    func findPlace(of skill: SkillItem, among services: [SkillService], then goOn: @escaping () -> Void) {
+        guard let input else { return }
+        guard input.visitedServices != nil else {
+            Task {
+                await lookUpVisits(of: skill)
+                if self.input === input { goOn() }
+            }
+            return
+        }
+        withAnimation(motion.fade) { input.placeQuestion = .init(skill: skill, services: services, goOn: goOn) }
+    }
+
+    func answerPlace(_ service: SkillService?) {
+        guard let question = input?.placeQuestion else { return }
+        withAnimation(motion.fade) { input?.placeQuestion = nil }
+        guard let service else { return stage?.focusInput(selectingAll: false) ?? () }
+        choosePlace(service)
+        question.goOn()
     }
 
     /// A file from the Finder. It is only shown.

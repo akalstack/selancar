@@ -6,8 +6,10 @@ metadata:
   author: Selancar
   selancar-title: Plan my day
   selancar-sites: "calendar.google.com"
+  selancar-start: "https://calendar.google.com/calendar/r/day"
+  selancar-words: "none"
   selancar-category: Work
-  selancar-version: "1"
+  selancar-version: "2"
   selancar-starter: "yes"
   selancar-example: "What does my day look like?"
 ---

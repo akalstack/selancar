@@ -13,6 +13,9 @@ A folder in `skills/` with a `SKILL.md`, in the open [Agent Skills](https://agen
 | `selancar-category` | Reading, Writing, Shopping, Daily life, Learning, Work or Mail |
 | `selancar-version` | A number that goes up with every change |
 | `selancar-sites` | Only when it is for certain sites, with commas |
+| `selancar-start` | Where it begins, when that is not the front page: https addresses on its sites, with commas |
+| `selancar-open` | `"all"` when it needs all of its sites. Otherwise it works on one of them |
+| `selancar-words` | `"none"` when it starts without a further word, as soon as somebody chooses it |
 | `selancar-example` | What a person could write to try it, with at most 60 characters |
 | `selancar-starter` | `"yes"` when it comes with Selancar |
 

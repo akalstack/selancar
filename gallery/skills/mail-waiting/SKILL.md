@@ -6,8 +6,9 @@ metadata:
   author: Selancar
   selancar-title: Find what waits for me
   selancar-sites: "mail.google.com, outlook.live.com, outlook.office.com, outlook.office365.com"
+  selancar-words: "none"
   selancar-category: Mail
-  selancar-version: "1"
+  selancar-version: "2"
   selancar-starter: "yes"
   selancar-example: "Who is still waiting for me?"
 ---

@@ -6,8 +6,10 @@ metadata:
   author: Selancar
   selancar-title: What needs me on GitHub
   selancar-sites: "github.com"
+  selancar-start: "https://github.com/notifications"
+  selancar-words: "none"
   selancar-category: Work
-  selancar-version: "1"
+  selancar-version: "2"
   selancar-starter: "yes"
   selancar-example: "What needs me today?"
 ---

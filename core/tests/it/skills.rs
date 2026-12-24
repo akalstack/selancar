@@ -96,6 +96,21 @@ async fn an_ai_cannot_choose_a_skill_that_is_not_for_it() {
 }
 
 #[tokio::test]
+async fn a_skill_an_ai_picks_names_its_start_page_and_opens_nothing_by_itself() {
+    for (mode, says) in [(Mode::Auto, "then use the skill again"), (Mode::ReadOnly, "Give the person a link")] {
+        let start = SkillText { starts: vec!["https://shop.test/offers".into()], ..skill("Shop", "Ombak.", &["shop.test"]).skill };
+        let (world, _) = with(ApiStyle::OpenAi, vec![SkillDraft { skill: start, ..skill("Shop", "Ombak.", &[]) }]).await;
+        let chat = world.chat(mode).await;
+        world.service.will([Call("use_skill", json!({"skill": "shop"})), Text("Done.")]);
+        world.send(&chat, "Any offers?").await;
+        world.ended(&chat).await;
+        let all = sent(&world);
+        assert!(all.contains("https://shop.test/offers") && all.contains(says) && !all.contains("Ombak"), "{all}");
+        assert!(world.browser.state().tabs.is_empty(), "nothing was opened");
+    }
+}
+
+#[tokio::test]
 async fn a_skill_for_a_site_is_told_once_the_ai_reads_that_site() {
     let (world, _) = with(ApiStyle::OpenAi, vec![skill("Shop", "Look at the price per kilo.", &["shop.test"])]).await;
     world.browser.add("https://shop.test/", page("Shop", vec![text("Tea")]));

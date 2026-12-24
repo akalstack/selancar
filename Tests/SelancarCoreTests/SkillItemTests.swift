@@ -84,12 +84,6 @@ struct SkillItemTests {
         #expect(SkillItem.rows(all, on: mail, query: word).isEmpty)
     }
 
-    @Test func `it knows the first page of its site`() {
-        #expect(all[1].firstPage?.absoluteString == "https://mail.example.com/" && all[0].firstPage == nil)
-        #expect(
-            SkillItem(id: "", name: "", title: "", sites: ["127.0.0.1:81"]).firstPage?.absoluteString == "http://127.0.0.1:81/")
-    }
-
     @Test func `the command bar offers only skills after a slash`() {
         var sources = CommandBar.Sources()
         sources.skills = all

@@ -676,10 +676,17 @@ final class ShellModel {
         let skill = skill ?? input.skill
         guard !text.isEmpty || skill != nil || !input.drafts.isEmpty || !drafts.isEmpty else { return }
         picker.close()
+        let place = skill.flatMap(place(of:))
+        if let skill, case .unclear(let services) = place {
+            return findPlace(of: skill, among: services) { [weak self] in
+                self?.ask(
+                    text, sharing: tabs, with: drafts, includesPage: includesPage, waits: waits, about: page, following: skill,
+                    from: words)
+            }
+        }
         var picked = Set(input.sharedTabs + tabs)
         if pageIsForAI, includesPage, input.includesPage, chats.core != nil { picked.insert(tab.id) }
         // One that is for a site works there, and the page in view has no part in it.
-        let place = skill.flatMap(place(of:))
         if place != nil, !input.sharedTabs.contains(tab.id) { picked.remove(tab.id) }
         var question = Question(text: text, waits: waits)
         switch place {
@@ -688,6 +695,10 @@ final class ShellModel {
             // The task begins with the first one.
             question.tabs = [id]
         case .opens(let url): question.opens = url
+        case .all(let ids, let url):
+            picked.subtract(ids)
+            (question.tabs, question.opens) = (ids, url)
+        case .unclear, .closed: break
         case nil: question.opens = page
         }
         question.tabs += store.tabs.all.map(\.id).filter(picked.contains)
@@ -722,6 +733,7 @@ final class ShellModel {
         guard let tab else { return }
         if isListOpen { return closeList(from: .keyboard) }
         if let input, input.editing != nil { return input.endEditing() }
+        if input?.placeQuestion != nil { return answerPlace(nil) }
         if let chat, chat.isRunning, view != .start { return stopAnswer() }
         switch view {
         case .start:

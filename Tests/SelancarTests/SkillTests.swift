@@ -209,6 +209,51 @@ extension AppTests {
             await finish()
         }
 
+        @Test func `a skill that needs no words opens its site and starts, and Tab only puts it into the input`() async throws {
+            try await begin()
+            var text = SkillText("Look around", about: "Use it.", text: "Look around here", sites: [site])
+            text.atOnce = true
+            #expect(await skills.save(Skills.Draft(text: text)))
+            shell.store.openNewTab(from: .keyboard)
+            shell.togglePicker(.skills)
+            shell.picker.query = "look aro"
+            try await until("the skill") { shell.picker.skills.count == 1 }
+            shell.pick(0, addsWords: true)
+            #expect(shell.input?.skill?.title == "Look around" && shell.chat == nil)
+            shell.input?.clear()
+            try await ai.will(.say("Seen."))
+            shell.togglePicker(.skills)
+            shell.picker.query = "look aro"
+            try await until("the skill") { shell.picker.skills.count == 1 }
+            shell.pick(0)
+            _ = try await done()
+            #expect(shell.store.tabs.all.contains { $0.url?.host() == "127.0.0.1" })
+            await finish()
+        }
+
+        @Test func `with two services it asks once before anything is sent, and remembers the answer`() async throws {
+            try await begin()
+            let skill = try await add("Unread", "Read it.", sites: ["one.example", site])
+            shell.store.openNewTab(from: .keyboard)
+            shell.input?.follow(skill.item)
+            shell.submitInput()
+            try await until("the question") { shell.input?.placeQuestion != nil }
+            #expect(shell.chat == nil, "nothing was sent")
+            shell.escapeInput()
+            #expect(shell.input?.placeQuestion == nil && shell.input?.skill?.id == skill.id && shell.chat == nil)
+
+            shell.submitInput()
+            let here = try #require(shell.input?.placeQuestion?.services.last)
+            try await ai.will(.say("Seen."))
+            shell.answerPlace(here)
+            _ = try await done()
+            #expect(shell.store.tabs.all.contains { $0.url?.host() == "127.0.0.1" })
+            #expect(shell.space.skillMemory.choices.services == [here.id])
+            await shell.space.clear([.history], .all)
+            #expect(shell.space.skillMemory.choices.services.isEmpty)
+            await finish()
+        }
+
         @Test func `a skill is used from its page in a new tab, whatever is in view`() async throws {
             try await begin()
             let skill = try await add("Look around", "Look.", sites: ["other.example"])

@@ -15,6 +15,7 @@ import re
 import subprocess
 import sys
 import unicodedata
+import urllib.parse
 from pathlib import Path
 
 CATEGORIES = ["Reading", "Writing", "Shopping", "Daily life", "Learning", "Work", "Mail"]
@@ -76,7 +77,13 @@ def skill(folder):
     unknown = set(head) - {"name", "description", "license", "metadata"}
     need(not unknown, f"the head holds something unknown: {', '.join(unknown)}")
     sites = [s for s in re.split(r"[ ,]+", more.get("selancar-sites", "")) if s]
+    starts = [s for s in re.split(r"[ ,]+", more.get("selancar-start", "")) if s]
+    for name, words in (("selancar-open", ("one", "all")), ("selancar-words", ("needed", "none"))):
+        need(more.get(name, words[0]) in words, f"{name} is one of: {', '.join(words)}")
+    # Only those a skill has, so the others stay as they are.
+    begins = {"starts": starts, "opens_all": more.get("selancar-open") == "all", "at_once": more.get("selancar-words") == "none"}
     return {
+        **{name: value for name, value in begins.items() if value},
         "id": folder.name, "kind": "skill", "version": int(more.get("selancar-version", "0")), "title": more.get("selancar-title", ""),
         "description": head.get("description", ""), "maker": more.get("author", ""), "category": more.get("selancar-category", ""),
         "sites": sites, "starter": more.get("selancar-starter") == "yes", "license": head.get("license", ""),
@@ -93,6 +100,10 @@ def check(entry):
     need(entry["category"] in CATEGORIES, f"the category is one of: {', '.join(CATEGORIES)}")
     for site in entry.get("sites", []):
         need(SITE.fullmatch(site), f"{site} is not the name of a site")
+    for start in entry.get("starts", []):
+        host = (urllib.parse.urlsplit(start).hostname or "") if re.match(r"https://[a-z0-9.-]+/", start) else ""
+        need(any(host == s or host.endswith("." + s) for s in entry["sites"]), f"{start} is not a secure address on one of its sites")
+    need(not entry.get("opens_all") or len(entry["sites"]) > 1, "only a skill with several sites opens all of them")
     words = "\n".join([entry["title"], entry["description"], entry.get("text", ""), *(f["text"] for f in entry.get("files", []))])
     found = SUSPICIOUS.search(words)
     need(not found, f"“{found and found[0]}” does not belong into a skill")

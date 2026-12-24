@@ -1,10 +1,14 @@
 {
- "number": 5,
+ "number": 6,
  "items": [
   {
+   "starts": [
+    "https://calendar.google.com/calendar/r/day"
+   ],
+   "at_once": true,
    "id": "calendar-day",
    "kind": "skill",
-   "version": 1,
+   "version": 2,
    "title": "Plan my day",
    "description": "Lists today's events with the free time in between.",
    "maker": "Selancar",
@@ -19,9 +23,13 @@
    "files": []
   },
   {
+   "starts": [
+    "https://calendar.google.com/calendar/r/week"
+   ],
+   "at_once": true,
    "id": "calendar-free",
    "kind": "skill",
-   "version": 1,
+   "version": 2,
    "title": "Find free time",
    "description": "Lists the free hours of this week and the next.",
    "maker": "Selancar",
@@ -145,9 +153,13 @@
    "files": []
   },
   {
+   "starts": [
+    "https://github.com/notifications"
+   ],
+   "at_once": true,
    "id": "github-waiting",
    "kind": "skill",
-   "version": 1,
+   "version": 2,
    "title": "What needs me on GitHub",
    "description": "Lists the notifications and reviews that wait for the person.",
    "maker": "Selancar",
@@ -182,9 +194,10 @@
    "files": []
   },
   {
+   "at_once": true,
    "id": "mail-unread",
    "kind": "skill",
-   "version": 1,
+   "version": 2,
    "title": "Summarize unread mail",
    "description": "Sums up unread mail and says what needs an answer.",
    "maker": "Selancar",
@@ -202,9 +215,10 @@
    "files": []
   },
   {
+   "at_once": true,
    "id": "mail-waiting",
    "kind": "skill",
-   "version": 1,
+   "version": 2,
    "title": "Find what waits for me",
    "description": "Lists the mails that wait for an answer or a decision.",
    "maker": "Selancar",
