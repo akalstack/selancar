@@ -11,7 +11,7 @@
 #include "content/public/browser/web_contents.h"
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/page.h"
-#include "ui/menus/models/menu_model.h"
+#include "ui/base/models/menu_model.h"
 
 namespace selancar {
 namespace {

@@ -1,0 +1,65 @@
+diff --git a/chrome/browser/webauthn/chrome_web_authentication_delegate.cc b/chrome/browser/webauthn/chrome_web_authentication_delegate.cc
+index b446fbbba6..316c2c56b5 100644
+--- a/chrome/browser/webauthn/chrome_web_authentication_delegate.cc
++++ b/chrome/browser/webauthn/chrome_web_authentication_delegate.cc
+@@ -84,6 +84,12 @@
+ #endif
+ 
+ #if BUILDFLAG(IS_MAC)
++#include <Security/Security.h>
++
++#include "base/apple/foundation_util.h"
++#include "base/apple/scoped_cftyperef.h"
++#include "base/strings/string_util.h"
++#include "base/strings/sys_string_conversions.h"
+ #include "device/fido/mac/credential_metadata.h"
+ #endif
+ 
+@@ -389,13 +395,35 @@ void ChromeWebAuthenticationDelegate::UpdateUserPasskeys(
+ }
+ 
+ #if BUILDFLAG(IS_MAC)
++namespace {
++
++// Selancar: whoever signs the app names the group, not the build. Without one
++// there are no passkeys on this Mac, and Chromium does not offer them.
++std::string KeychainGroupOfSignature() {
++  base::apple::ScopedCFTypeRef<SecTaskRef> task(SecTaskCreateFromSelf(nullptr));
++  if (!task) {
++    return std::string();
++  }
++  base::apple::ScopedCFTypeRef<CFTypeRef> value(SecTaskCopyValueForEntitlement(
++      task.get(), CFSTR("keychain-access-groups"), nullptr));
++  CFArrayRef groups = base::apple::CFCast<CFArrayRef>(value.get());
++  for (CFIndex i = 0; groups && i < CFArrayGetCount(groups); ++i) {
++    CFStringRef group = base::apple::CFCast<CFStringRef>(
++        static_cast<CFTypeRef>(CFArrayGetValueAtIndex(groups, i)));
++    const std::string name = group ? base::SysCFStringRefToUTF8(group) : "";
++    if (base::EndsWith(name, ".webauthn")) {
++      return name;
++    }
++  }
++  return std::string();
++}
++
++}  // namespace
++
+ // static
+ ChromeWebAuthenticationDelegate::TouchIdAuthenticatorConfig
+ ChromeWebAuthenticationDelegate::TouchIdAuthenticatorConfigForProfile(
+     Profile* profile) {
+-  constexpr char kKeychainAccessGroup[] =
+-      MAC_TEAM_IDENTIFIER_STRING "." MAC_BUNDLE_IDENTIFIER_STRING ".webauthn";
+-
+   std::string metadata_secret = profile->GetPrefs()->GetString(
+       webauthn::pref_names::kWebAuthnTouchIdMetadataSecretPrefName);
+   if (metadata_secret.empty() ||
+@@ -407,7 +435,7 @@ ChromeWebAuthenticationDelegate::TouchIdAuthenticatorConfigForProfile(
+   }
+ 
+   return TouchIdAuthenticatorConfig{
+-      .keychain_access_group = kKeychainAccessGroup,
++      .keychain_access_group = KeychainGroupOfSignature(),
+       .metadata_secret = std::move(metadata_secret)};
+ }
+ 

@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "components/find_in_page/find_types.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/pickle.h"
