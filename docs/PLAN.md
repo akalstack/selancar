@@ -518,7 +518,9 @@ Changed by the owner on 2026-12-23: it was fixed above the input for a short tim
 - **While AI works it is words only,** such as "Thinking" or "Reading 3 pages", with a soft light that passes slowly over them. No logo and no spinner beside them.
 - **It is hidden while AI writes.** At the first word it fades out, and the answer begins at the same place, so the line never travels down with the text. If AI goes back to work after some text, it fades in below that text once the work has lasted about half a second, so it does not flicker.
 - **When the answer is complete,** the S fades in below it, in front of the copy button, in the place kept for that row. Only the newest answer has it.
-- **Above the input** there is only what must be reachable: **Needs you**, the buttons for a running task, the messages that wait and the arrow to the newest text. The text fades out completely before it, so nothing lies over words.
+- **Above the input** there is only what must be reachable: **Needs you**, **Let AI continue**, the messages that wait and the arrow to the newest text.
+  - **No strip behind them** (the owner, 2026-12-24). The text goes down to the input and fades only in the last few points before it. The arrow and the two buttons float over it, each with its own solid shape, so words below never shine through. Only messages that wait take a row of their own.
+  - **The arrow** is a small round button, centered above the input, with a thin edge and a soft shadow, and clear on dark and light text. It fades in when there is more below and fades out at the end, in place. **Needs you** takes the same place when a question is out of view, so there is never a row of buttons.
 - It says what is really happening, such as "Reading 3 pages". After 10 seconds it also shows the time. No invented percentages.
 
 **Steps**
@@ -647,7 +649,7 @@ AI works in its own tabs without getting in the way. The person can watch at any
 | Progress | The moving mark on the AI button, and steps in the chat | The page itself, with each target highlighted before a click |
 
 - **Stop watching:** switch to another tab, or scroll. AI keeps working. No question is asked.
-- **Watch again:** the **Watch** button in the chat, or a click on the live picture of the task. The view goes straight to where AI is now.
+- **Watch again:** a click on the live picture of the task. Only where there is no room for the picture, a quiet **Watch** stands at the top right of the chat, where the picture would be, and never above the input (the owner, 2026-12-24). The view goes straight to where AI is now.
 - **Take over:** clicking or typing in the AI's page pauses AI, and **Let AI continue** gives it back.
 - **Never interrupts:** AI does not take the keyboard, the pointer or the front window, and opens no window over the person's work.
 - **When AI needs an answer** or is done, the AI button says **Needs you** or shows the quiet dot, with a Mac notification if Selancar is not in front. The view does not jump.
@@ -658,7 +660,7 @@ AI works in its own tabs without getting in the way. The person can watch at any
 
 | Moment | Text | Button |
 |---|---|---|
-| In the background | Working in the background | **Watch** |
+| In the background | Working in the background | The live picture, or **Watch** |
 | Watching | Watching AI | **Stop** |
 | The person took over | Paused. You're in control | **Let AI continue** |
 | Needs an answer | Needs you | **Show me** |
@@ -674,6 +676,10 @@ Chosen by the owner on 2026-12-23. One place for all of AI's work, on the right,
 - **A click opens the panel.** It shows the chat of the page in view, or the list when a task needs an answer. **All tasks** at its top leads to the list, and one shortcut opens it directly.
 - **The list:** needs an answer first, then working, then done and other past chats, with search. It is the chat history too, so there is only one list. An order made by dragging stays for running tasks.
 - **Open a task:** its chat takes the panel, with the live picture of the page AI is using above the input. The person's own page stays open beside it.
+- **In a full chat the live picture is at the top right,** below the title row, in the free space beside the text (the owner, 2026-12-24). It is about 280 points wide, smaller in a narrower window, and stays there while the text scrolls.
+  - It never covers or moves the text. Where less than about 180 points are free, **Watch** takes its place.
+  - While it shows the page that **Show page** leads to, that button is gone, because both do the same. When AI is done, the picture fades out and **Show page** comes back.
+  - When a page beside the chat gives way to the full chat, it shrinks into the picture, and grows out of it the same way back. Otherwise the picture only fades in, in its place.
 - **Open the page:** a click on the picture shows the real page with the chat beside it, to watch or take over. Closing the panel or choosing a tab leads back to the person's own page.
 - **A click on a task always opens its chat,** decided on 2026-12-23, also when its page was already opened with **Show page**. What is beside it follows from what is in view:
 
