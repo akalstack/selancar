@@ -107,8 +107,22 @@ enum PageScript {
             // Text that people cannot see is not for AI either.
             if (parseFloat(style.fontSize) < 3) return false;
             const box = e.getBoundingClientRect();
+            if (!e.matches('input, textarea, select, button, a[href]')) {
+              const isClear = color => color === 'transparent' || /^rgba.*, ?0\)$|\/ ?0\)$/.test(color);
+              // Words with a pattern in place of a color are transparent as well, and can be seen.
+              const isPainted = (style.backgroundClip || style.webkitBackgroundClip || '').includes('text') || style.textShadow !== 'none';
+              if (!isPainted && (isClear(style.color) || style.color === style.backgroundColor)) return false;
+              // Folded to nothing.
+              if ((box.height < 1 && style.overflowY !== 'visible' || !box.width && !box.height) && e.offsetWidth && e.textContent.trim()) return false;
+            }
             const view = windowOf(e);
             return box.right + view.scrollX > -1 && box.bottom + view.scrollY > -1;
+          };
+          // Many pages lay the real box over one that they draw, and nobody sees the real one.
+          const isDrawnOver = e => {
+            if (!e.matches('input[type=checkbox], input[type=radio]')) return false;
+            const style = windowOf(e).getComputedStyle(e), around = e.labels?.[0] || e.parentElement;
+            return style.display !== 'none' && style.visibility === 'visible' && Boolean(around) && isShown(around) && hasBox(around);
           };
           const hasBox = e => { const b = e.getBoundingClientRect(); return b.width > 1 && b.height > 1; };
 
@@ -285,7 +299,7 @@ enum PageScript {
               if (node.nodeType !== 1 || skipped.has(node.tagName)) return;
               if (node.tagName === 'IFRAME' || node.tagName === 'FRAME') return frame(node);
               if (!isHTML(node)) { const title = node.querySelector?.('title'); if (title) words += ` ${title.textContent} `; return; }
-              if (!isShown(node)) return;
+              if (!isShown(node) && !isDrawnOver(node)) return;
               if (node.tagName === 'BR') { words += ' '; return; }
               if (node.tagName === 'IMG') { if (node.alt && hasBox(node)) words += ` (Picture: ${clean(node.alt, 120)}) `; return; }
               const level = /^H[1-6]$/.test(node.tagName) ? Number(node.tagName[1]) : 0;
@@ -733,7 +747,7 @@ enum PageScript {
           const clickText = text => { const e = named(text, true); e?.click(); return !!e; };
 
           return {
-            ready, aim, pressed, begin, typed, beforeReturn, returnByScript, entry, chosen, isSwitched, path, around,
+            ready, aim, pressed, begin, landed, beforeReturn, returnByScript, entry, chosen, isSwitched, path, around,
             checks,
             read, factsOf: report, act, press, type, pressReturn, choose, upload, element, reveal, find, scroll, settle, cover, uncover,
             turn, takeBack, know, told, typePrivately, problems,

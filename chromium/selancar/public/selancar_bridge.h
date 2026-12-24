@@ -649,8 +649,6 @@ typedef struct SelancarEngine {
   void (*page_frames)(SelancarPageID page, SelancarTextDone done, void* context);
   // The same as page_run, in one of them. An id of another page is refused.
   void (*page_run_in)(SelancarPageID page, int frame, const char* script, SelancarTextDone done, void* context);
-  // The page as Chromium's own reader for AI sees it, a tree of {"kind", "id", "label", "text", "inside"}.
-  void (*page_outline)(SelancarPageID page, SelancarTextDone done, void* context);
   // The actions that the page itself offers to AI at this moment, as Chromium describes them. The page has to be
   // controlled for all three.
   void (*page_offers)(SelancarPageID page, SelancarTextDone done, void* context);

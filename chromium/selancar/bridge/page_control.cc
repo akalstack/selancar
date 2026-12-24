@@ -25,6 +25,7 @@
 #include "content/public/browser/web_contents.h"
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/page.h"
+#include "selancar/bridge/page_tools.h"
 #include "ui/gfx/geometry/size.h"
 
 namespace selancar::page_control {
@@ -206,10 +207,12 @@ Control::~Control() {
 
 void Control::Scroll(double dx, double dy, SelancarTextDone done, void* context) {
   const gfx::Size size = contents_ ? contents_->GetSize() : gfx::Size();
+  // Places are in the page's own measure.
+  const double zoom = contents_ ? ZoomOf(contents_.get()) : 1;
   Job job;
   job.done = done;
   job.context = context;
-  job.commands.push_back({kMouse, Mouse("mouseWheel", size.width() / 2.0, size.height() / 2.0)
+  job.commands.push_back({kMouse, Mouse("mouseWheel", size.width() / 2.0 / zoom, size.height() / 2.0 / zoom)
                                       .Set("deltaX", dx)
                                       .Set("deltaY", dy)});
   Add(std::move(job));

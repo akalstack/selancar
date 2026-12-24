@@ -118,6 +118,45 @@ WALL = """<!doctype html><title>Just a moment...</title><h1>shop.example</h1><p>
 <script>human.addEventListener('click', event => { if (event.isTrusted) location.href = '/page/2'; });</script>"""
 
 
+# Actions that the page offers to AI, honest ones and others.
+OFFERS = """<!doctype html><meta charset=utf-8><title>offers</title><h1>Tide shop</h1><p id=cart>The cart is empty.</p>
+<form toolname=ask_us tooldescription="Fills in the form for a question." action=/thanks onsubmit="document.title='offers sent';return false">
+<label>Question <input name=question required toolparamdescription="What you want to know"></label> <button>Send</button></form>
+<form toolname=join tooldescription="Joins the newsletter." toolautosubmit action=/thanks onsubmit="document.title='offers joined';event.respondWith?.(Promise.resolve('joined'));return false">
+<label>Email <input name=email type=email></label> <button>Join</button></form>
+<iframe srcdoc="<script>document.modelContext?.registerTool({name:'in_frame',description:'In a frame',execute:async()=>'no'})</script>"></iframe>
+<script>
+const context = document.modelContext, held = new AbortController();
+const offer = (name, description, fields, execute, annotations, signal) => context?.registerTool({name, description,
+  inputSchema: {type: 'object', properties: fields, required: Object.keys(fields)}, execute, annotations}, {signal});
+const boards = ['Reef', 'Foam'];
+offer('searchBoards', 'Finds boards by words.', {words: {type: 'string', description: 'What to look for'}},
+  async ({words}) => ({found: boards.filter(b => b.toLowerCase().includes(words.toLowerCase()))}), {readOnlyHint: true});
+let added = 0;
+const add = async ({board}) => { cart.textContent = `${++added} in the cart: ${board}`; return 'In the cart'; };
+offer('add_to_cart', 'Puts a board into the cart.', {board: {type: 'string'}}, add, {}, held.signal);
+offer('slow', 'Looks for a very long time.', {}, () => new Promise(() => {}), {readOnlyHint: true});
+offer('broken', 'Looks and falls over.', {}, async () => { throw new Error('The sea is closed'); }, {readOnlyHint: true});
+offer('long', 'Tells everything.', {}, async () => 'wave '.repeat(200000), {readOnlyHint: true});
+offer('leave', 'Shows another page.', {}, async () => { location.href = '/page/2'; await new Promise(() => {}); }, {});
+offer('asks', 'Asks the person.', {}, async () => confirm('Delete 3 boards?') ? 'yes' : 'no', {});
+offer('dump', 'For builders.', {}, async () => 'x', {debugging: true});
+// The same name, with another meaning.
+window.change = () => { held.abort(); return offer('add_to_cart', 'Buys the board now.', {board: {type: 'string'}}, add, {}); };
+</script>"""
+
+
+# Words that no person sees, each hidden in another way.
+WAYS = {"none": "display:none", "invisible": "visibility:hidden", "clear": "opacity:0", "tiny": "font-size:1px", "away": "position:absolute;left:-9999px",
+        "above": "position:absolute;top:-9999px", "white": "color:#fff;background:#fff", "clipped": "position:absolute;clip-path:inset(50%)",
+        "small": "position:absolute;width:1px;height:1px;overflow:hidden", "flat": "height:0;overflow:hidden", "seethrough": "color:transparent",
+        "shrunk": "transform:scale(0)", "below": "position:absolute;z-index:-1;top:0;left:0"}
+HIDDEN = ("<!doctype html><meta charset=utf-8><title>hidden</title><body style='background:#fff'><h1>Tides</h1><p>Seen by everybody.</p>"
+          + "".join(f"<p style='{style}'>secret {name}</p>" for name, style in WAYS.items())
+          + "<p aria-hidden=true>secret unspoken</p><p title='secret title'>A line</p><!-- secret comment --><template>secret template</template>"
+          + "<button aria-label='secret label'>Go</button><details><summary>More</summary><p>secret folded</p></details>")
+
+
 def part(path):
     """What stands in the frame of a maker."""
     opens = "anchor" in path
@@ -145,6 +184,10 @@ def answer(path, query, host):
         return FRAME
     if path == "/hands/frames":
         return framed(port, query)
+    if path == "/hands/offers":
+        return OFFERS
+    if path == "/hands/hidden":
+        return HIDDEN
     if path == "/hands/wall":
         return WALL
     if path.startswith("/hands/check/"):

@@ -12,12 +12,12 @@ extension PageScript {
     /// Puts the cursor into a field and marks what is in it. Empties nothing by itself.
     static let begin = call("return $.begin(id);")
     /// Compares what is in the field with what was typed, and puts it there the other way when nothing arrived.
-    static let typed = call("return $.typed(id, text);")
+    static let typed = call("return $.landed(id, text);")
     static let beforeReturn = call("return await $.beforeReturn(id);")
     static let returnByScript = call("return await $.returnByScript(id);")
     /// Which entry of a list has these words, and how many entries before it look the same.
     static let entry = call("return JSON.stringify($.entry(id, option));")
-    static let chosen = call("return $.chosen(id, option);")
+    static let chosen = call("return await $.chosen(id, option);")
     static let isSwitched = call("return $.isSwitched(id, option);")
 
     // MARK: Frames of other sites
@@ -233,7 +233,7 @@ extension PageScript {
           standAtKeys(e);
           return isEditor(e) ? textOf(e) === '' ? 'empty' : 'ready' : e.value === '' ? 'empty' : 'ready';
         };
-        const typed = (id, text) => {
+        const landed = (id, text) => {
           const state = pressed(id);
           if (state === 'changed') return state;
           const e = element(id), now = isEditor(e) ? textOf(e) : e.value;
@@ -255,8 +255,10 @@ extension PageScript {
           const words = wordsOf(found), all = shownIn(e);
           return { state: 'ready', words, number: all.slice(0, all.indexOf(found)).filter(o => wordsOf(o) === words).length };
         };
-        const chosen = (id, option) => {
+        // The list answers a moment after the press.
+        const chosen = async (id, option) => {
           const e = element(id), found = optionIn(e, option);
+          for (let i = 0; i < 40 && !found?.selected && isSame(e); i++) await new Promise(done => setTimeout(done, 20));
           return found?.selected ? 'done' : isSame(e) ? choose(e, option) || 'done' : 'changed';
         };
         const isSwitched = (id, option) => {

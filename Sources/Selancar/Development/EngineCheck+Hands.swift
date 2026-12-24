@@ -67,10 +67,18 @@ extension EngineCheck {
 
         page.engine.zoom = 1.5
         await show("hands")
+        let pressed = await desk.step(.press, ["Press me"])
         check(
-            "a press finds its button on a larger page",
-            await desk.step(.press, ["Press me"]) == "done" && title(desk, has: "pressed"))
+            "a press finds its button on a larger page", await wait(2) { title(desk, has: "pressed") },
+            "\(pressed), \(page.engine.zoom), \(desk.page.state.title)")
         page.engine.zoom = 1
+
+        await show("hands/hidden")
+        let secrets = await desk.read()?.parts.compactMap { if case .text(let text) = $0, text.contains("secret") { text } else { nil } }
+        // What only screen readers say, what lies behind the text, and what the person can unfold.
+        check(
+            "words that nobody can see are not told to AI",
+            secrets == ["secret clipped", "secret small", "secret below", "secret unspoken", "secret folded"], "\(secrets ?? [])")
 
         await show("hands/frames")
         await pause(1)

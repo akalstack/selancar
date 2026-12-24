@@ -82,7 +82,7 @@ final class EngineCheck {
             ("video", video), ("pages", specialPages),
             ("passkeys", passkeys), ("data", siteData),
             ("failures", failures),
-            ("warnings", warnings), ("proxy", proxy), ("hands", hands),
+            ("warnings", warnings), ("proxy", proxy), ("hands", hands), ("offers", offers),
             ("input", input),
             ("resizing", resizing),
             ("windows", windows), ("profiles", profiles), ("passwords", passwords), ("forms", forms), ("apple", apple),

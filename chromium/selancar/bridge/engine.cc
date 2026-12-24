@@ -56,7 +56,6 @@
 #include "selancar/bridge/extension_keys.h"
 #include "selancar/bridge/native.h"
 #include "selancar/bridge/offers.h"
-#include "selancar/bridge/outline.h"
 #include "selancar/bridge/page.h"
 #include "selancar/bridge/page_control.h"
 #include "selancar/bridge/page_tools.h"
@@ -509,15 +508,6 @@ const SelancarEngine kTable = {
           Page* page = Engine::Get().Find(id);
           if (page && frame) {
             page->Run(script, done, context, frame);
-          } else {
-            done(context, false, "The page is closed.");
-          }
-        },
-    .page_outline =
-        [](SelancarPageID id, SelancarTextDone done, void* context) {
-          Page* page = Engine::Get().Find(id);
-          if (page && !page->HasWarning()) {
-            ReadOutline(page->contents(), done, context);
           } else {
             done(context, false, "The page is closed.");
           }

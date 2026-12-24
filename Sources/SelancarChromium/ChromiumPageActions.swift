@@ -94,9 +94,9 @@ extension ChromiumPage: PageInput {
         return (try? JSONDecoder().decode([PageFrame].self, from: Data(list.utf8))) ?? []
     }
 
-    /// The page measures without its zoom, a press comes with it.
+    /// In the page's own measure. Chromium adds the zoom.
     func press(at point: CGPoint) async throws {
-        _ = try await answer { bridge.page_press(id, point.x * zoom, point.y * zoom, $0, $1) }
+        _ = try await answer { bridge.page_press(id, point.x, point.y, $0, $1) }
     }
 
     func press(key: PageKey) async throws { _ = try await answer { bridge.page_key(id, key.rawValue, $0, $1) } }
@@ -104,7 +104,7 @@ extension ChromiumPage: PageInput {
 
     func choose(_ words: String, number: Int, at point: CGPoint) async throws {
         _ = try await answer {
-            bridge.page_choose(id, point.x * zoom, point.y * zoom, words, Int32(number), $0, $1)
+            bridge.page_choose(id, point.x, point.y, words, Int32(number), $0, $1)
         }
     }
 
