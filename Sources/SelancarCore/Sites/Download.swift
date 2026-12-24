@@ -18,6 +18,27 @@ public struct Download: Identifiable, Equatable, Sendable, Codable {
     public var total: Int64?
     public var state = State.running
     public var started: Date
+    /// The rest is true only while its engine has it, and is not saved.
+    public var isPaused = false
+    /// The engine keeps it from being opened until the person says yes.
+    public var danger: Danger?
+    /// It failed, and can go on from there.
+    public var canResume = false
+
+    public enum Danger: String, Sendable {
+        case unusual, insecure, harmful
+
+        /// What the person reads before they decide.
+        public var warning: String {
+            switch self {
+            case .unusual: "A file of this kind can change your Mac. Keep it only if you trust the site."
+            case .insecure: "It came without encryption, so somebody could have changed it on the way."
+            case .harmful: "This file is known to be dangerous."
+            }
+        }
+    }
+
+    private enum CodingKeys: CodingKey { case id, name, source, file, received, total, state, started }
 
     public init(name: String, source: URL?, file: URL? = nil, started: Date = .now) {
         id = UUID()
@@ -37,9 +58,11 @@ public struct Download: Identifiable, Equatable, Sendable, Codable {
     public var detail: String {
         let site = source?.siteName
         switch state {
+        case .running where danger != nil: return "Waiting for your answer"
         case .running:
             let received = received.formatted(.byteCount(style: .file))
-            return total.map { "\(received) of \($0.formatted(.byteCount(style: .file)))" } ?? received
+            let amount = total.map { "\(received) of \($0.formatted(.byteCount(style: .file)))" } ?? received
+            return isPaused ? "Paused, \(amount)" : amount
         case .done:
             return [received > 0 ? received.formatted(.byteCount(style: .file)) : nil, site].compactMap { $0 }.joined(
                 separator: ", ")
@@ -58,6 +81,8 @@ public struct Downloads: Equatable, Sendable, Codable {
 
     public subscript(id: UUID) -> Download? { all.first { $0.id == id } }
     public var running: [Download] { all.filter(\.isRunning) }
+    /// Those that wait for a yes or no.
+    public var held: [Download] { all.filter { $0.isRunning && $0.danger != nil } }
 
     /// Of everything that is running. Nil when nothing is, or when nobody knows how much there is.
     public var progress: Double? {

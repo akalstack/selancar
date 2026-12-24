@@ -40,9 +40,15 @@ final class Space {
         archive = PageArchive(folder: folder?.appending(path: "Pages", directoryHint: .isDirectory))
         // Not for private windows: their engine can share these lists with the one of the profile.
         if !isPrivate {
+            self.downloads.didForget = { [weak engine] in engine?.forgetDownloads($0) }
             sites.tell(engine)
             library.didDelete = { [weak engine] in engine?.deleteVisits($0) }
         }
+        let place = { [weak engine] () -> Void in
+            engine?.setDownloads(folder: DownloadCenter.folder, asksWhere: DownloadCenter.asksWhere)
+        }
+        DownloadCenter.placeChanged.listen(self, place)
+        place()
     }
 
     /// - Parameter engine: Nil for WebKit.

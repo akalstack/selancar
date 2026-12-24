@@ -92,6 +92,20 @@ public final class ChromiumEngine: BrowserEngine {
         }
     }
 
+    public func setDownloads(folder: URL, asksWhere: Bool) {
+        bridge.downloads_set_place(folder.path(percentEncoded: false), asksWhere)
+    }
+
+    public func forgetDownloads(_ downloads: DeletedVisits) {
+        whenReady { [bridge, id] in
+            switch downloads {
+            case .pages(let urls):
+                bridge.downloads_forget(id, urls.map(\.absoluteString).joined(separator: "\n"), 0)
+            case .since(let time): bridge.downloads_forget(id, nil, time?.timeIntervalSince1970 ?? 0)
+            }
+        }
+    }
+
     public func clearData(since time: Date?) async {
         await ready()
         _ = try? await answer { bridge.data_clear(id, time?.timeIntervalSince1970 ?? 0, nil, $0, $1) }
@@ -312,6 +326,16 @@ public final class ChromiumEngine: BrowserEngine {
         listen { body(page) }
     }
 
+    fileprivate func started(_ download: ChromiumDownload, from id: SelancarPageID) {
+        listen {
+            if let page = pages[id], let delegate = page.delegate {
+                delegate.page(page, didStart: download)
+            } else {
+                (rows.last?.delegate ?? delegate)?.engineDidStart(download)
+            }
+        }
+    }
+
     fileprivate func tellAll(_ event: PasswordEvent) {
         listen { for page in pages.values { page.delegate?.page(page, event) } }
     }
@@ -384,6 +408,8 @@ private final class Session {
     private let ready: (ChromiumEngine) -> Void
     private var bridge: SelancarEngine?
     private var engines: [SelancarProfileID: ChromiumEngine] = [:]
+    /// Not with their engines: the one of a private window is gone before its last file ends.
+    private var downloads: [UInt64: ChromiumDownload] = [:]
     var quitAsked: () -> Void = {}
 
     init(
@@ -415,12 +441,23 @@ private final class Session {
     func forget(_ engine: ChromiumEngine) { engines[engine.id] = nil }
 
     private func end() {
-        engines = [:]
+        (engines, downloads) = ([:], [:])
         bridge = nil
     }
 
     private static func from(_ context: UnsafeMutableRawPointer?) -> Session {
         Unmanaged<Session>.fromOpaque(context!).takeUnretainedValue()
+    }
+
+    private func changed(_ news: SelancarDownload, in profile: SelancarProfileID) {
+        if downloads[news.id] == nil, !news.isOver, let bridge, let engine = engines[profile] {
+            let download = ChromiumDownload(news, bridge: bridge)
+            downloads[news.id] = download
+            engine.started(download, from: news.page)
+        }
+        guard let download = downloads[news.id] else { return }
+        if news.isOver { downloads[news.id] = nil }
+        download.delegate?.download(download, didChange: news.news)
     }
 
     private static func page(_ context: UnsafeMutableRawPointer?, _ id: SelancarPageID, _ body: (ChromiumPage) -> Void) {
@@ -462,6 +499,9 @@ private final class Session {
         client.page_changed = { context, id, state in
             guard let state = state?.pointee else { return }
             Session.page(context, id) { $0.changed(state) }
+        }
+        client.download_changed = { context, profile, download in
+            if let download = download?.pointee { Session.from(context).changed(download, in: profile) }
         }
         client.page_asks = { context, id, question, kind, url, text in
             let session = Session.from(context)

@@ -120,17 +120,23 @@ struct DownloadButton: View {
         let _ = WorkCount.built("DownloadButton")
         let list = shell.space.downloads.list
         let isRunning = !list.running.isEmpty
-        IconButton(symbol: "arrow.down", label: "Downloads", iconSize: isRunning ? 10 : 13) { shell.showLibrary(.downloads) }
-            .overlay {
-                if isRunning {
-                    Circle().stroke(Theme.hairline, lineWidth: 2).frame(width: 20, height: 20)
-                    Circle().trim(from: 0, to: list.progress ?? 0.25).stroke(
-                        Theme.accent, style: StrokeStyle(lineWidth: 2, lineCap: .round)
-                    )
-                    .rotationEffect(.degrees(-90)).frame(width: 20, height: 20)
-                    .animation(motion.fade, value: list.progress)
-                }
+        let isAsking = !list.held.isEmpty
+        IconButton(symbol: isAsking ? "exclamationmark" : "arrow.down", label: "Downloads", iconSize: isRunning ? 10 : 13) {
+            shell.showLibrary(.downloads)
+        }
+        .overlay {
+            if isRunning {
+                Circle().stroke(Theme.hairline, lineWidth: 2).frame(width: 20, height: 20)
+                Circle().trim(from: 0, to: list.progress ?? 0.25).stroke(
+                    Theme.accent, style: StrokeStyle(lineWidth: 2, lineCap: .round)
+                )
+                .rotationEffect(.degrees(-90)).frame(width: 20, height: 20)
+                .animation(motion.fade, value: list.progress)
             }
-            .accessibilityValue(isRunning ? list.progress.map { "\(Int($0 * 100)) percent" } ?? "Downloading" : "")
+        }
+        .accessibilityValue(
+            isAsking
+                ? "A file waits for your answer"
+                : isRunning ? list.progress.map { "\(Int($0 * 100)) percent" } ?? "Downloading" : "")
     }
 }
