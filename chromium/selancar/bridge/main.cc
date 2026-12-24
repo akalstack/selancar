@@ -29,7 +29,10 @@
 namespace {
 
 // Passwords are only filled in after a choice. Written as Chromium's own list of features.
-constexpr std::string_view kOn = "fill-on-account-select";
+constexpr std::string_view kOn =
+    "fill-on-account-select,"
+    // Pages can offer actions to AI, with or without a sign of Google's trial. Turns the kind in forms on too.
+    "WebMCP";
 // Parts that only work with Google's servers and that Selancar has no place for.
 constexpr std::string_view kOff =
     "AimEnabled,Glic,LensOverlay,MediaRouter,OptimizationHints,OptimizationTargetPrediction,AutofillServerCommunication,"

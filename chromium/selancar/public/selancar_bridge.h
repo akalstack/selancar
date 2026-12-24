@@ -21,7 +21,7 @@ extern "C" {
 #endif
 
 // Change it with every change to this file. The engine refuses an interface with another version.
-#define SELANCAR_BRIDGE_VERSION 14
+#define SELANCAR_BRIDGE_VERSION 15
 
 // The same number that extensions see as the tab's id. 0 is no page.
 typedef int32_t SelancarPageID;
@@ -649,6 +649,16 @@ typedef struct SelancarEngine {
   void (*page_frames)(SelancarPageID page, SelancarTextDone done, void* context);
   // The same as page_run, in one of them. An id of another page is refused.
   void (*page_run_in)(SelancarPageID page, int frame, const char* script, SelancarTextDone done, void* context);
+  // The page as Chromium's own reader for AI sees it, a tree of {"kind", "id", "label", "text", "inside"}.
+  void (*page_outline)(SelancarPageID page, SelancarTextDone done, void* context);
+  // The actions that the page itself offers to AI at this moment, as Chromium describes them. The page has to be
+  // controlled for all three.
+  void (*page_offers)(SelancarPageID page, SelancarTextDone done, void* context);
+  // Runs one of them. An id counts until the page takes the action back, changes it or is loaded again. One at a time.
+  // {"status": "Completed", "Canceled" or "Error", "output", "error"}
+  void (*page_use_offer)(SelancarPageID page, const char* id, const char* input, SelancarTextDone done, void* context);
+  // Ends the wait for it. `tells_page`: the page is told, and clears a form that the action has filled in.
+  void (*page_stop_offer)(SelancarPageID page, bool tells_page);
   // What a tab with a PDF says: {"isReady", "now": the page in view, from 1, "marked": text, "pages": [text]}, without
   // the texts when only the number of pages matters. `isReady` is false while it loads or waits for its password.
   // Empty for every other page.

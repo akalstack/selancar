@@ -21,6 +21,7 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "selancar/bridge/guard.h"
 #include "selancar/bridge/media.h"
+#include "selancar/bridge/offers.h"
 #include "selancar/bridge/page_control.h"
 #include "selancar/bridge/page_tools.h"
 #include "selancar/bridge/warnings.h"
@@ -75,6 +76,8 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   // Nothing before the page has played something.
   PageMedia* media() { return media_.get(); }
   page_control::Control* control() { return control_.get(); }
+  Offers* offers();
+  void StopOffer(bool tells_page);
   // Then nothing about passwords is shown in it.
   bool is_used_by_ai() const { return guard_ || control_; }
   // For a page that does not answer.
@@ -155,6 +158,7 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   base::RepeatingClosure wait_;
   std::unique_ptr<Guard> guard_;
   std::unique_ptr<page_control::Control> control_;
+  std::unique_ptr<Offers> offers_;
   std::unique_ptr<PageMedia> media_;
   PageFinder finder_;
   base::ScopedObservation<zoom::ZoomController, zoom::ZoomObserver> zoom_{this};

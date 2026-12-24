@@ -274,9 +274,23 @@ void Page::SetGuarded(bool on) {
 
 void Page::SetControlled(bool on) {
   if (!on) {
+    offers_.reset();
     control_.reset();
   } else if (!control_) {
     control_ = std::make_unique<page_control::Control>(contents());
+  }
+}
+
+Offers* Page::offers() {
+  if (!offers_) {
+    offers_ = std::make_unique<Offers>(contents());
+  }
+  return offers_.get();
+}
+
+void Page::StopOffer(bool tells_page) {
+  if (offers_) {
+    offers_->Stop(tells_page);
   }
 }
 

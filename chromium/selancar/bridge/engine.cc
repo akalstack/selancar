@@ -55,6 +55,8 @@
 #include "selancar/bridge/extension_center.h"
 #include "selancar/bridge/extension_keys.h"
 #include "selancar/bridge/native.h"
+#include "selancar/bridge/offers.h"
+#include "selancar/bridge/outline.h"
 #include "selancar/bridge/page.h"
 #include "selancar/bridge/page_control.h"
 #include "selancar/bridge/page_tools.h"
@@ -510,6 +512,30 @@ const SelancarEngine kTable = {
           } else {
             done(context, false, "The page is closed.");
           }
+        },
+    .page_outline =
+        [](SelancarPageID id, SelancarTextDone done, void* context) {
+          Page* page = Engine::Get().Find(id);
+          if (page && !page->HasWarning()) {
+            ReadOutline(page->contents(), done, context);
+          } else {
+            done(context, false, "The page is closed.");
+          }
+        },
+    .page_offers =
+        [](SelancarPageID id, SelancarTextDone done, void* context) {
+          if (ControlOf(id, done, context)) {
+            Engine::Get().Find(id)->offers()->List(done, context);
+          }
+        },
+    .page_use_offer =
+        [](SelancarPageID id, const char* offer, const char* input, SelancarTextDone done, void* context) {
+          if (ControlOf(id, done, context)) {
+            Engine::Get().Find(id)->offers()->Use(offer, input, done, context);
+          }
+        },
+    .page_stop_offer = [](SelancarPageID id, bool tells_page) {
+          WithPage(id, [&](Page& page) { page.StopOffer(tells_page); });
         },
     .page_paper =
         [](SelancarPageID id, bool with_text, SelancarTextDone done, void* context) {
