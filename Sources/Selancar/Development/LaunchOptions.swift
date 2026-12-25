@@ -46,7 +46,16 @@ enum LaunchOptions {
     static let dataFolder = value(after: "--data").map { URL(filePath: $0, directoryHint: .isDirectory) }
 
     /// A folder with made-up browsers, such as Tools/demo/browsers.py makes. The real ones are not looked at then.
-    static let browsersFolder = value(after: "--browsers").map { URL(filePath: $0, directoryHint: .isDirectory) }
+    /// Never beside the person's own data, or another program could start Selancar with somebody else's sign-ins.
+    static let browsersFolder = value(after: "--browsers").map { path in
+        let own = URL.applicationSupportDirectory.resolvingSymlinksInPath().path
+        let isReal =
+            dataFolder.map { $0.resolvingSymlinksInPath().path.lowercased().hasPrefix(own.lowercased()) } ?? !AppFolders.isApart
+        return URL(filePath: isReal ? "/var/empty" : path, directoryHint: .isDirectory)
+    }
+
+    /// A script that drives the app never opens passwords or sign-ins of real browsers.
+    static var bringsSecrets: Bool { browsersFolder != nil || !has("--steps") }
 
     /// Only the person's own data is worth a key in the real Keychain. One check looks at exactly that.
     static var usesPretendKeychain: Bool {

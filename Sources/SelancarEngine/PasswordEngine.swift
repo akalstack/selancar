@@ -174,4 +174,26 @@ public protocol PasswordEngine: AnyObject {
     /// Adds what is new.
     /// - Parameter replaces: Also changes the ones that are saved here with another password.
     func importLogins(_ logins: [NewLogin], replaces: Bool) async throws(PageControlError) -> ImportedLogins
+    /// Puts cookies of another browser where the engine keeps its own. A site that has any here already is left alone.
+    /// - Parameters:
+    ///   - list: A list in JSON, with all that belongs to them but what is in them.
+    ///   - values: Lends what is in them, one behind the other, for as long as it runs.
+    func importCookies(
+        _ list: Data, values: ((UnsafeRawBufferPointer) -> Void) -> Void
+    ) async throws(PageControlError) -> ImportedCookies
+}
+
+/// How it went. Only names of sites.
+public struct ImportedCookies: Decodable, Equatable, Sendable {
+    public var added: Int
+    public var failed: Int
+    /// With a sign-in, as far as it can be known.
+    public var sites: [String]
+    /// They had cookies here, and keep them.
+    public var kept: [String]
+    /// Sites that found no room, used longer ago than the others.
+    public var left: Int
+    public init(added: Int, failed: Int = 0, sites: [String] = [], kept: [String] = [], left: Int = 0) {
+        (self.added, self.failed, self.sites, self.kept, self.left) = (added, failed, sites, kept, left)
+    }
 }

@@ -424,6 +424,15 @@ const SelancarEngine kTable = {
             done(context, false, "The profile is not ready.");
           }
         },
+    .cookies_import =
+        [](SelancarProfileID id, const char* json, const void* values, size_t size,
+           SelancarTextDone done, void* context) {
+          if (Profile* profile = Engine::Get().ProfileOf(id)) {
+            ImportCookies(profile, json, values, size, done, context);
+          } else {
+            done(context, false, "The profile is not ready.");
+          }
+        },
     .page_snapshot =
         [](SelancarPageID id, SelancarImageDone done, void* context) {
           if (Page* page = Engine::Get().Find(id)) {

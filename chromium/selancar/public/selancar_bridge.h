@@ -21,7 +21,7 @@ extern "C" {
 #endif
 
 // Change it with every change to this file. The engine refuses an interface with another version.
-#define SELANCAR_BRIDGE_VERSION 16
+#define SELANCAR_BRIDGE_VERSION 17
 
 // The same number that extensions see as the tab's id. 0 is no page.
 typedef int32_t SelancarPageID;
@@ -611,6 +611,17 @@ typedef struct SelancarEngine {
 
   // The cookies that a host would get, as JSON: [{"name": "...", "httpOnly": true}].
   void (*cookies_list)(SelancarProfileID profile, const char* host, SelancarTextDone done, void* context);
+  // Cookies of another browser, as JSON without what is in them: [{"name", "domain", "path", "top", "hasAncestor",
+  // "created", "expires", "used", "updated", "isSecure", "isHTTPOnly", "sameSite", "priority", "scheme", "port",
+  // "source", "size", "isSignIn"}]. `values` has that, one behind the other, each `size` bytes long. A site that has
+  // cookies here is left alone. Answers with {"added": 1, "failed": 0, "sites": ["example.com"], "kept": [],
+  // "left": 0}, where "left" counts sites that found no room.
+  void (*cookies_import)(SelancarProfileID profile,
+                         const char* json,
+                         const void* values,
+                         size_t size,
+                         SelancarTextDone done,
+                         void* context);
 
   void (*page_snapshot)(SelancarPageID page, SelancarImageDone done, void* context);
   // Calls back once a frame with the view's present size has been handed to the screen, and after a

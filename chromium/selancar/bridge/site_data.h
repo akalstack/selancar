@@ -22,6 +22,14 @@ void ClearData(Profile* profile, double since, const char* site, SelancarTextDon
 // Which cookies a host would get, as JSON: [{"name": "...", "httpOnly": true}]. Never their values.
 void ListCookies(Profile* profile, const char* host, SelancarTextDone done, void* context);
 
+// Puts cookies of another browser in, where a site has none yet. See `cookies_import`.
+void ImportCookies(Profile* profile,
+                   const char* json,
+                   const void* values,
+                   size_t size,
+                   SelancarTextDone done,
+                   void* context);
+
 // Takes addresses, one in each line, out of Chromium's list of visited pages.
 void DeleteFromHistory(Profile* profile, const char* urls);
 // Every visit since then, in seconds since 1970. 0 for all.

@@ -307,13 +307,14 @@ extension EngineCheck {
         if LaunchOptions.browsersFolder != nil,
             let chrome = await Importer.profiles(of: .chrome).first(where: { $0.name == "Work" })
         {
-            await passwords.importChrome(chrome)
+            let importer = Importer(space: shell.space, store: store)
+            await importer.run(.chrome, chrome, [.passwords])
             check(
                 "a made-up Chrome brings the ones of the Mac and of the account",
                 passwords.importing == .done("3 passwords added"),
                 "\(passwords.importing)")
             check("readable", await eventually { await self.savedAt("https://reef.example") == "made-up-reef" })
-            await passwords.importChrome(chrome)
+            await importer.run(.chrome, chrome, [.passwords])
             check("once more brings nothing", passwords.importing == .done("3 already here"), "\(passwords.importing)")
         }
         // The dates of the real store decide who changed a password.
@@ -357,7 +358,7 @@ extension EngineCheck {
     }
 
     private func savedPassword(_ name: String) async -> String? { await saved { $0.username == name } }
-    private func savedAt(_ site: String) async -> String? { await saved { $0.site == site } }
+    func savedAt(_ site: String) async -> String? { await saved { $0.site == site } }
 
     private func saved(_ isIt: (SavedLogin) -> Bool) async -> String? {
         let passwords = shell.space.passwords

@@ -43,6 +43,7 @@ final class SetupModel {
         importer = Importer(space: shell.space, store: shell.store)
         if let step { self.step = step }
         aiChoice = shell.ai.features == .all ? .all : shell.ai.features.isAllOff ? .none : .some
+        importer.didBring = { [weak self] in self?.celebrate() }
         choose(browsers.first)
         if steps.contains(.passwords) { Task { await passwords.apple.check() } }
     }
@@ -52,33 +53,82 @@ final class SetupModel {
         browser = next
         profiles = []
         profile = nil
-        needsFile = false
+        (needsFile, isRefused, refusal) = (false, false, nil)
+        primary = ""
         importer.reset()
         look()
     }
 
     /// Its data cannot be read, so the browser saves a file and the person chooses it.
     private(set) var needsFile = false
+    /// macOS keeps the folder of the browser closed. Whoever clicks Import is asked to open it.
+    private(set) var isRefused = false
+    /// The person did not open it, or chose another one.
+    private(set) var refusal: String?
 
-    /// Also when the person comes back from System Settings, where they may have opened Safari's files.
     func look() {
         guard let next = browser, importer.state != .working else { return }
-        Task {
-            let isLocked = await Importer.isLocked(next.source)
-            let found = isLocked ? [] : await Importer.profiles(of: next.source)
-            guard browser == next else { return }
-            withAnimation(shell.motion.morph(.setupStep)) {
-                profiles = found
-                needsFile = found.isEmpty
-            }
-            if !found.contains(where: { $0 == profile }) { profile = found.first }
-        }
+        Task { await look(at: next) }
     }
 
-    /// Where the person can let Selancar read Safari's files.
-    func openPrivacySettings() {
-        let place = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
-        if let url = URL(string: place) { NSWorkspace.shared.open(url) }
+    private func look(at next: InstalledBrowser) async {
+        let access = await Importer.access(to: next.source)
+        let found = access == .open ? await Importer.profiles(of: next.source) : []
+        guard browser == next else { return }
+        withAnimation(shell.motion.morph(.setupStep)) {
+            profiles = found
+            isRefused = access == .refused
+            needsFile = found.isEmpty && !isRefused
+        }
+        if !found.contains(where: { $0 == profile }) { profile = found.first }
+    }
+
+    /// Shows the Mac's own window for files, right at the folder. macOS takes the person's choice there as a yes for this
+    /// folder. Tests answer it themselves.
+    @ObservationIgnored var askAccess: @MainActor (_ folder: URL, _ message: String) -> URL? = SetupModel.askForFolder
+
+    static func askForFolder(_ folder: URL, _ message: String) -> URL? {
+        let panel = NSOpenPanel()
+        (panel.canChooseFiles, panel.canChooseDirectories, panel.allowsMultipleSelection) = (false, true, false)
+        panel.directoryURL = folder
+        panel.message = message
+        panel.prompt = say("Allow Access")
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    /// - Returns: Whether the folder is open now.
+    private func openDoor(_ browser: InstalledBrowser, for kind: ImportKind? = nil) async -> Bool {
+        guard await Importer.access(to: browser.source, for: kind) == .refused else { return true }
+        let door = browser.source.door(in: AppFolders.otherBrowsers, for: kind)
+        refusal = nil
+        guard
+            let chosen = askAccess(
+                door,
+                say("macOS keeps this folder closed. Allow access, so Selancar can read what you chose from \(browser.name)."))
+        else {
+            refusal = say("Without access nothing was read. You can choose a file from \(browser.name) instead.")
+            return false
+        }
+        guard OtherBrowser.isSame(chosen, door) else {
+            refusal = say("That is another folder. Leave the one that is shown, and choose Allow Access.")
+            return false
+        }
+        guard await Importer.access(to: browser.source, for: kind) != .refused else {
+            refusal = say("macOS still keeps the folder closed. You can choose a file from \(browser.name) instead.")
+            return false
+        }
+        return true
+    }
+
+    /// Only the kind that did not work.
+    func tryAgain(_ kind: ImportKind) {
+        guard importer.state != .working, let browser, let profile else { return }
+        let typed = Secret(primary)
+        primary = ""
+        Task {
+            guard await openDoor(browser, for: kind) else { return }
+            await importer.run(browser.source, profile, [kind], primary: typed, again: true)
+        }
     }
 
     private func move(to next: Step) {
@@ -92,7 +142,6 @@ final class SetupModel {
     /// The main button of a step, and Return.
     func next() {
         if step == .bring, !hasImported { return bring() }
-        if step == .passwords, bringsPasswords { return bringPasswords() }
         skip()
     }
 
@@ -158,39 +207,41 @@ final class SetupModel {
     // MARK: Passwords
 
     var passwords: Passwords { shell.space.passwords }
-    /// Off until the person chooses it. macOS then asks them once more.
-    var bringsPasswords = false
-    var canBringPasswords: Bool {
-        browser?.source == .chrome && profile != nil && !needsFile && passwords.place == .selancar && !hasPasswords
-    }
-    var hasPasswords: Bool { if case .done = passwords.importing { true } else { false } }
-
     func choose(_ place: PasswordPlace) {
         guard passwords.canChoose(place) else { return }
         withAnimation(shell.motion.morph(.setupStep)) {
             passwords.choose(place)
-            if place != .selancar { bringsPasswords = false }
-        }
-    }
-
-    private func bringPasswords() {
-        guard passwords.importing != .working, canBringPasswords, let profile else { return }
-        Task {
-            await passwords.importChrome(profile)
-            withAnimation(shell.motion.morph(.setupStep)) { bringsPasswords = false }
         }
     }
 
     // MARK: Bringing things
 
+    /// What can be brought from the chosen browser.
+    var kinds: [ImportKind] {
+        let givesSecrets = passwords.isPossible && !shell.space.isPrivate && browser?.source.bringsSecrets == true
+        return ImportKind.allCases.filter { !$0.isSecret || givesSecrets }
+    }
+    /// Another place keeps the passwords. Then only they are left out.
+    func canBring(_ kind: ImportKind) -> Bool { kind != .passwords || passwords.place == .selancar }
+    func isBringing(_ kind: ImportKind) -> Bool { kinds.contains(kind) && brings.contains(kind) && canBring(kind) }
+    /// The primary password of Firefox or Zen, for as long as the person types it.
+    var primary = ""
+
     /// Reads them right here, or lets the person choose the file their browser saved.
     private func bring() {
         guard importer.state != .working else { return }
         if needsFile { return chooseFile() }
-        guard let browser, let profile, !brings.isEmpty else { return skip() }
+        let wanted = Set(kinds.filter(isBringing))
+        guard let browser, !wanted.isEmpty else { return skip() }
         Task {
-            await importer.run(browser.source, profile, brings)
-            celebrate()
+            if isRefused {
+                guard await openDoor(browser) else { return }
+                await look(at: browser)
+                // Several people use it, and only now their names can be read.
+                guard !needsFile, profiles.count < 2 else { return }
+            }
+            guard let profile else { return }
+            await importer.run(browser.source, profile, wanted)
         }
     }
 
@@ -205,8 +256,8 @@ final class SetupModel {
 
     func bring(_ file: URL) {
         Task {
-            await importer.run(file)
-            celebrate()
+            await importer.run(
+                file, bringsPasswords: brings.contains(.passwords) && passwords.isPossible && passwords.place == .selancar)
         }
     }
 
@@ -217,6 +268,8 @@ final class SetupModel {
     // MARK: Keyboard
 
     func handle(_ event: NSEvent) -> Bool {
+        // The arrows move in the primary password while the person types it.
+        if NSApp.keyWindow?.firstResponder is NSTextView, 123...126 ~= event.keyCode { return false }
         switch event.keyCode {
         case 36, 76: next()
         case 53: leave()

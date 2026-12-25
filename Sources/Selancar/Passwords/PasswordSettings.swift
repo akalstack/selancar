@@ -16,7 +16,7 @@ struct PasswordSettings: View {
                 PlaceSection(passwords: passwords, title: title)
                 SavedSection(passwords: passwords)
                 if shell.ai.isOn(.browsing) { SignInForAISection(passwords: passwords) }
-                ImportSection(passwords: passwords)
+                ImportSection(shell: shell, passwords: passwords)
                 if let forms = shell.space.engine.forms { FormSettings(engine: forms) }
             } else {
                 Section {
@@ -383,27 +383,14 @@ struct HiddenFromRecording: NSViewRepresentable {
 // MARK: - Import
 
 private struct ImportSection: View {
+    let shell: ShellModel
     let passwords: Passwords
-    @State private var sources: [OtherBrowser.Profile] = []
-    @State private var source: String?
-    @State private var isExplaining = false
 
     var body: some View {
         Section {
-            if !sources.isEmpty {
-                if sources.count > 1 {
-                    SettingPicker(say("Chrome profile"), selection: $source) {
-                        ForEach(sources) { Text($0.name).tag(String?.some($0.id)) }
-                    }
-                }
-                SettingRow(last.map(Self.text) ?? say("From Chrome on this Mac")) {
-                    // Who did it before knows the question of macOS.
-                    Button(last == nil ? say("Import…") : say("Import Again")) {
-                        if last == nil { isExplaining = true } else { bring() }
-                    }
-                    .accessibilityLabel(
-                        last == nil ? say("Import passwords from Chrome") : say("Import passwords from Chrome again"))
-                }
+            SettingRow(last.map(Self.text) ?? say("From another browser on this Mac")) {
+                Button(last == nil ? say("Import…") : say("Import Again")) { shell.openImport() }
+                    .accessibilityLabel(say("Import passwords from another browser"))
             }
             SettingRow(say("From a file of Chrome, Google or another app")) {
                 Button(say("Choose File…")) { chooseFile() }.accessibilityLabel(say("Choose a file with passwords"))
@@ -414,37 +401,18 @@ private struct ImportSection: View {
         } footer: {
             Text(
                 say(
-                    "Passwords are copied into Selancar, also while another place is chosen. Import Again brings what is new or changed, and asks when both sides changed. It only runs when you click, and nothing goes back to Chrome or Google."
+                    "Passwords are copied into Selancar. Import Again brings what is new or changed, and asks when both sides changed. It only runs when you click, and nothing goes back to the other browser."
                 )
             )
             .modifier(SettingsFooter())
         }
         .disabled(passwords.importing == .working)
-        .alert(say("macOS will ask you about Chrome"), isPresented: $isExplaining) {
-            Button(say("Continue")) { bring() }
-            Button(say("Cancel"), role: .cancel) {}
-        } message: {
-            Text(
-                say(
-                    "Chrome locks its passwords with a key in your Keychain, called “Chrome Safe Storage”. macOS asks for the password of your Mac before Selancar may use that key. Selancar does not see what you type there, and changes nothing in Chrome."
-                ))
-        }
-        .task {
-            sources = await Importer.profiles(of: .chrome)
-            source = sources.first { $0.id == passwords.choices.chromeProfile }?.id ?? sources.first?.id
-        }
     }
 
-    /// Each profile of Chrome counts for itself.
-    private var last: Date? { source.flatMap { passwords.choices.imports?[$0]?.last } }
+    private var last: Date? { passwords.choices.imports?.values.compactMap(\.last).max() }
 
     private static func text(_ last: Date) -> String {
-        say("From Chrome, last on \(last.formatted(date: .abbreviated, time: .shortened))")
-    }
-
-    private func bring() {
-        guard let profile = sources.first(where: { $0.id == source }) else { return }
-        Task { await passwords.importChrome(profile) }
+        say("From another browser, last on \(last.formatted(date: .abbreviated, time: .shortened))")
     }
 
     private func chooseFile() {

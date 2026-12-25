@@ -31,7 +31,7 @@ struct EverydaySettings: View {
         }
         .settings(.downloads)
         Section(say("Other browsers")) {
-            SettingRow(say("Bookmarks, history and open tabs")) { Button(say("Import…")) { shell.openImport() } }
+            SettingRow(say("Bookmarks, history, tabs, passwords and sign-ins")) { Button(say("Import…")) { shell.openImport() } }
             FollowRow(shell: shell, follower: center.follower)
         }
         .settings(.importing)
@@ -54,15 +54,18 @@ private struct FollowRow: View {
     let shell: ShellModel
     let follower: ChromeFollower
     @State private var sources: [OtherBrowser.Profile] = []
+    @State private var isRefused = false
 
     var body: some View {
         let following = follower.following
         Group {
             SwitchRow(
                 title: say("Keep up to date from Chrome"), detail: detail, isOn: following != nil,
-                isAvailable: following != nil || (!sources.isEmpty && !shell.space.isPrivate)
+                isAvailable: following != nil || ((!sources.isEmpty || isRefused) && !shell.space.isPrivate)
             ) { isOn in
-                if isOn, let source = sources.first {
+                if isOn, isRefused {
+                    Task { await open() }
+                } else if isOn, let source = sources.first {
                     follower.follow(source, into: shell.space.profile.id)
                 } else {
                     follower.stop()
@@ -80,13 +83,41 @@ private struct FollowRow: View {
                         })
                 ) { ForEach(sources) { Text($0.name).tag($0.id) } }
             }
+            if following != nil, isRefused || follower.isRefused {
+                SettingRow(say("macOS closed the folder of Chrome again")) {
+                    Button(say("Allow Access")) { Task { await open() } }
+                }
+            }
         }
-        .task { sources = await Importer.profiles(of: ChromeFollower.browser) }
+        .task { await look() }
+    }
+
+    private func look() async {
+        isRefused = await Importer.access(to: ChromeFollower.browser) == .refused
+        sources = isRefused ? [] : await Importer.profiles(of: ChromeFollower.browser)
+    }
+
+    /// After a click, and only for this folder.
+    private func open() async {
+        let door = ChromeFollower.browser.door(in: AppFolders.otherBrowsers)
+        guard
+            let chosen = SetupModel.askForFolder(
+                door, say("macOS keeps this folder closed. Allow access, so Selancar can bring new bookmarks and history.")),
+            OtherBrowser.isSame(chosen, door)
+        else { return }
+        await look()
+        guard !isRefused else { return }
+        if follower.following != nil {
+            await follower.update()
+        } else if let source = sources.first {
+            follower.follow(source, into: shell.space.profile.id)
+        }
     }
 
     private var detail: String {
         guard let following = follower.following else {
-            return sources.isEmpty ? say("Chrome was not found on this Mac") : say("New bookmarks and history, once an hour")
+            return sources.isEmpty && !isRefused
+                ? say("Chrome was not found on this Mac") : say("New bookmarks and history, once an hour")
         }
         if follower.isUpdating { return say("Updating…") }
         guard let last = following.last else { return say("Once an hour") }

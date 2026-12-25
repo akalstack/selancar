@@ -3,13 +3,14 @@
     python3 Tools/demo/browsers.py /tmp/browsers
     .build/debug/Selancar --data /tmp/selancar --browsers /tmp/browsers --setup
 
-It holds Chrome, Safari, Firefox, Arc and Dia, in a copy of the folder "Library". Safari can be read there, as if Full Disk
-Access was given. With "locked" at the end it cannot, and "Safari Export.zip" is what Safari saves for others.
+It holds every browser Selancar can import from, in a copy of the folder "Library". Safari can be read there, as if Full Disk
+Access was given. Zen has a primary password, "reef-made-up-secret", and the cookies of Opera say that they are of a much newer version. With "locked" at the end it cannot, and "Safari Export.zip" is what Safari saves for others.
 
 Run it again with "more" at the end to add a bookmark and a visit, for "Keep up to date from Chrome", and to change one
 password and add another, for "Import Again". The passwords are made up, locked with the key "made-up", and some are in the
 file Chrome uses for a Google account.
 """
+import base64
 import hashlib
 import json
 import plistlib
@@ -61,7 +62,7 @@ def visits(pages, profile=profile):
     data.commit()
 
 
-def passwords(file, logins):
+def passwords(file, logins, profile=profile):
     """Locked as Chrome does it. `openssl` comes with macOS."""
     key = hashlib.pbkdf2_hmac("sha1", b"made-up", b"saltysalt", 1003, 16).hex()
     data = sqlite3.connect(profile / file)
@@ -75,6 +76,121 @@ def passwords(file, logins):
         data.execute("INSERT OR REPLACE INTO logins VALUES (NULL,?,?,?,0,?,?)",
                      (f"https://{site}.example/", name, locked, chrome_time(now), chrome_time(now)))
     data.commit()
+
+
+def lock(text, key=b"made-up"):
+    """As every browser like Chrome does it on a Mac."""
+    made = hashlib.pbkdf2_hmac("sha1", key, b"saltysalt", 1003, 16).hex()
+    return b"v10" + aes(text, made, "20" * 16, "-aes-128-cbc")
+
+
+def aes(data, key, start, kind="-aes-256-cbc"):
+    return subprocess.run(["/usr/bin/openssl", "enc", kind, "-K", key, "-iv", start],
+                          input=data, stdout=subprocess.PIPE, check=True).stdout
+
+
+def cookies(folder, more=0, version=24, bound=("https://bound.example",), place="Cookies"):
+    """What keeps somebody signed in. Each site has its own way of being special."""
+    file = folder / place
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.unlink(missing_ok=True)
+    data = sqlite3.connect(file)
+    data.executescript(f"""
+        CREATE TABLE meta (key LONGVARCHAR NOT NULL UNIQUE PRIMARY KEY, value LONGVARCHAR);
+        INSERT INTO meta VALUES ('version', '{version}'), ('last_compatible_version', '{version}');
+        CREATE TABLE cookies (creation_utc INTEGER NOT NULL, host_key TEXT NOT NULL, top_frame_site_key TEXT NOT NULL,
+            name TEXT NOT NULL, value TEXT NOT NULL, encrypted_value BLOB NOT NULL, path TEXT NOT NULL, expires_utc INTEGER NOT NULL,
+            is_secure INTEGER NOT NULL, is_httponly INTEGER NOT NULL, last_access_utc INTEGER NOT NULL, has_expires INTEGER NOT NULL,
+            is_persistent INTEGER NOT NULL, priority INTEGER NOT NULL, samesite INTEGER NOT NULL, source_scheme INTEGER NOT NULL,
+            source_port INTEGER NOT NULL, last_update_utc INTEGER NOT NULL, source_type INTEGER NOT NULL,
+            has_cross_site_ancestor INTEGER NOT NULL);""")
+
+    def add(host, name, value, days=30, top="", http_only=1, key=b"made-up", mark=None, port=443):
+        locked = lock(hashlib.sha256((mark or host).encode()).digest() + value.encode(), key)
+        when, end = chrome_time(now - 3_600), chrome_time(now + days * 86_400) if days else 0
+        data.execute("INSERT INTO cookies VALUES (?,?,?,?,'',?,'/',?,1,?,?,?,?,1,0,2,?,?,1,?)",
+                     (when, host, top, name, locked, end, http_only, when, bool(days), bool(days), port, when, bool(top)))
+
+    add(".shop.example", "session", "tide-made-up-secret")
+    add("shop.example", "theme", "dark", http_only=0)
+    add("kept.example", "session", "theirs-made-up-secret")
+    add("old.example", "session", "over-made-up-secret", days=-1)
+    add("bound.example", "session", "bound-made-up-secret")
+    add("only-now.example", "sid", "now-made-up-secret", days=0)
+    add("inside.example", "session", "part-made-up-secret", top="https://harbour.example")
+    add("moved.example", "session", "moved-made-up-secret", mark="other.example")
+    add("strange.example", "session", "strange-made-up-secret", key=b"another")
+    if more:
+        locked = {n: lock(hashlib.sha256(f"many{n}.example".encode()).digest() + b"x" * 200) for n in range(100)}
+        when, end = chrome_time(now), chrome_time(now + 86_400 * 30)
+        data.executemany("INSERT INTO cookies VALUES (?,?,'',?,'',?,'/',?,1,1,?,1,1,1,0,2,443,?,1,0)", (
+            (when + n, f"many{n % 100}.example", f"n{n}", locked[n % 100], end, when, when) for n in range(more)))
+    data.commit()
+    if bound:
+        file = folder / "Device Bound Sessions"
+        file.unlink(missing_ok=True)
+        data = sqlite3.connect(file)
+        data.execute("CREATE TABLE dbsc_session_tbl (key TEXT PRIMARY KEY, proto BLOB)")
+        data.executemany("INSERT INTO dbsc_session_tbl VALUES (?, x'00')", [(site,) for site in bound])
+        data.commit()
+
+
+def der(kind, *parts):
+    body = b"".join(parts)
+    size = bytes([len(body)]) if len(body) < 128 else b"\x81" + bytes([len(body)]) if len(body) < 256 else b"\x82" + struct.pack(">H", len(body))
+    return bytes([kind]) + size + body
+
+
+def firefox_secrets(place, primary=""):
+    """The cookies and passwords of Firefox, locked as NSS does it."""
+    file = place / "cookies.sqlite"
+    file.unlink(missing_ok=True)
+    data = sqlite3.connect(file)
+    data.execute("""CREATE TABLE moz_cookies (id INTEGER PRIMARY KEY, originAttributes TEXT NOT NULL DEFAULT '', name TEXT, value TEXT,
+        host TEXT, path TEXT, expiry INTEGER, lastAccessed INTEGER, creationTime INTEGER, isSecure INTEGER, isHttpOnly INTEGER,
+        inBrowserElement INTEGER DEFAULT 0, sameSite INTEGER DEFAULT 0, schemeMap INTEGER DEFAULT 0,
+        isPartitionedAttributeSet INTEGER DEFAULT 0, updateTime INTEGER)""")
+    end, when = int((now + 86_400 * 30) * 1000), int(now * 1e6)
+    for host, name, value, attributes, partitioned in [
+            (".shop.example", "session", "tide-made-up-secret", "", 0), ("kept.example", "session", "theirs-made-up-secret", "", 0),
+            ("box.example", "session", "box-made-up-secret", "^userContextId=2", 0),
+            ("inside.example", "session", "part-made-up-secret", "^partitionKey=%28https%2Charbour.example%29", 1),
+            ("apart.example", "session", "apart-made-up-secret", "^partitionKey=%28https%2Charbour.example%29", 0)]:
+        data.execute("INSERT INTO moz_cookies (originAttributes, name, value, host, path, expiry, lastAccessed, creationTime, isSecure, "
+                     "isHttpOnly, sameSite, schemeMap, isPartitionedAttributeSet, updateTime) VALUES (?,?,?,?,'/',?,?,?,1,1,256,2,?,?)",
+                     # Made long ago and renewed today, as in a browser that somebody uses for years.
+                     (attributes, name, value, host, end, when, when - 500 * 86_400 * 1_000_000, partitioned, when))
+    data.commit()
+
+    salt, own, start = b"s" * 20, b"o" * 32, b"i" * 14
+    first = hashlib.sha1(salt + primary.encode()).digest()
+
+    def wrap(content):
+        key = hashlib.pbkdf2_hmac("sha256", first, own, 1000, 32).hex()
+        rules = der(0x30, der(0x30, der(6, bytes.fromhex("2a864886f70d01050c")), der(0x30, der(4, own), der(2, b"\x03\xe8"), der(2, b"\x20"),
+                    der(0x30, der(6, bytes.fromhex("2a864886f70d0209"))))),
+                    der(0x30, der(6, bytes.fromhex("60864801650304012a")), der(4, start)))
+        return der(0x30, der(0x30, der(6, bytes.fromhex("2a864886f70d01050d")), rules), der(4, aes(content, key, "040e" + start.hex())))
+
+    name, des, big = b"\xf8" + b"\0" * 14 + b"\x01", b"d" * 24, b"a" * 32
+    file = place / "key4.db"
+    file.unlink(missing_ok=True)
+    data = sqlite3.connect(file)
+    data.executescript("CREATE TABLE metaData (id PRIMARY KEY UNIQUE ON CONFLICT REPLACE, item1, item2);"
+                       "CREATE TABLE nssPrivate (id PRIMARY KEY UNIQUE ON CONFLICT ABORT, a11, a102);")
+    data.execute("INSERT INTO metaData VALUES ('password', ?, ?)", (salt, wrap(b"password-check")))
+    data.executemany("INSERT INTO nssPrivate VALUES (?,?,?)", [(1, wrap(des), name), (2, wrap(big), name)])
+    data.commit()
+
+    def text(words, is_new):
+        way, size, kind, key = (("60864801650304012a", 16, "-aes-256-cbc", big) if is_new else ("2a864886f70d0307", 8, "-des-ede3-cbc", des))
+        locked = aes(words.encode(), key.hex(), (b"v" * size).hex(), kind)
+        return base64.b64encode(der(0x30, der(4, name), der(0x30, der(6, bytes.fromhex(way)), der(4, b"v" * size)), der(4, locked))).decode()
+
+    (place / "logins.json").write_text(json.dumps({"nextId": 3, "logins": [
+        {"id": n, "hostname": f"https://{site}.example", "httpRealm": None, "encryptedUsername": text("ann", n > 0),
+         "encryptedPassword": text(f"fox-{site}-made-up-secret", n > 0), "timePasswordChanged": int(now * 1000)}
+        for n, site in enumerate(["tides", "wind"])]}))
 
 
 def tabs(profile=profile):
@@ -138,10 +254,10 @@ def arc():
         {"global": {}}, {"topAppsContainerIDs": [{"default": True}, "top"], "items": items, "spaces": spaces}]}}))
 
 
-def firefox():
-    place = support / "Firefox/Profiles/made.default-release"
+def firefox(root="Firefox", primary=""):
+    place = support / root / "Profiles/made.default-release"
     (place / "sessionstore-backups").mkdir(parents=True, exist_ok=True)
-    (support / "Firefox/profiles.ini").write_text(
+    (support / root / "profiles.ini").write_text(
         "[Install1]\nDefault=Profiles/made.default-release\n\n[Profile0]\nName=default-release\nIsRelative=1\n"
         "Path=Profiles/made.default-release\n")
     data = sqlite3.connect(place / "places.sqlite")
@@ -164,6 +280,7 @@ def firefox():
     size, rest = len(session), len(session) - 15
     (place / "sessionstore-backups/recovery.jsonlz4").write_bytes(
         b"mozLz40\0" + struct.pack("<I", size) + b"\xf0" + b"\xff" * (rest // 255) + bytes([rest % 255]) + session)
+    firefox_secrets(place, primary)
 
 
 def safari():
@@ -202,8 +319,20 @@ else:
     passwords("Login Data For Account", [("reef", "ann", "made-up-reef")])
     arc()
     firefox()
+    firefox("zen", "reef-made-up-secret")
     safari()
-    person(support / "Dia/User Data", "Personal")
+    cookies(profile)
+    for name in ["Arc/User Data", "Dia/User Data", "Microsoft Edge", "BraveSoftware/Brave-Browser", "Vivaldi"]:
+        if not (support / name).exists():
+            person(support / name, "Personal")
+        # A newer version keeps them deeper down.
+        cookies(support / name / "Default", place="Network/Cookies" if name == "Vivaldi" else "Cookies")
+        passwords("Login Data", [("tides", "ann", "made-up-tides"), ("wind", "ann", "made-up-wind")], support / name / "Default")
+    opera = support / "com.operasoftware.Opera"
+    opera.mkdir(parents=True, exist_ok=True)
+    cookies(opera, version=99)
+    passwords("Login Data", [("tides", "ann", "made-up-tides")], opera)
+    cookies(chrome / "Default", more=20_000, bound=())
     dia = support / "Dia/User Data/Default"
     (dia / "Bookmarks").write_text((profile / "Bookmarks").read_text())
     visits([(address(name), name, now) for name in PLACES], dia)

@@ -231,6 +231,10 @@ How they work is in [testing.md](testing.md).
 - [ ] A Keychain that only Selancar can write into needs a provisioning profile of your developer account (an access group). Until then, a harmful program that already runs as you could add an **Always Here** of its own. It still could not read a password
 - [ ] Codes and passkeys stay with you, as the plan says. Whether Selancar should fill in codes for AI as well is a later choice of yours
 
+## Stage 4AE
+- [ ] **Import once from the browser you really use.** Look at which sites are signed in, which ask again, and whether signing out in one browser ends it in the other. Only made-up browsers were used
+- [ ] **Open `build/Folder Access.app`** (`scripts/with-signature.sh sh Tools/FolderAccess/make.sh` builds it) and press Allow Access beside Safari and Chrome. It opens and closes the folders and reads nothing. Say whether they open, and whether they still do after you quit it and after a restart of the Mac. When Safari's folder stays closed, its data comes from an exported file
+
 ## Stage 4I
 - [ ] Press firmly on a link on a real trackpad: its page should open over the one you read, and letting go should not follow the link. A script cannot press a trackpad
 - [ ] Make Selancar the default browser of this Mac and click a link in another app, such as a chat: it should open in a small window. The checks hand Selancar the same event of macOS without changing your default browser

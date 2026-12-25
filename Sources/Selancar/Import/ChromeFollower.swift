@@ -18,6 +18,8 @@ final class ChromeFollower {
     static let browser = OtherBrowser.chrome
     private(set) var following: Following?
     private(set) var isUpdating = false
+    /// macOS keeps Chrome's folder closed, also when it was open before. Only the person can open it.
+    private(set) var isRefused = false
     @ObservationIgnored private let file = SavedFile<Following?>(AppFolders.root.appending(path: "chrome.json"))
     @ObservationIgnored private weak var center: WindowCenter?
     @ObservationIgnored private var loop: Task<Void, Never>?
@@ -53,6 +55,9 @@ final class ChromeFollower {
         guard let profile = center.profiles[now.target] else { return stop() }
         isUpdating = true
         defer { isUpdating = false }
+        // A closed folder looks empty, and must not count as an update.
+        isRefused = await Importer.access(to: Self.browser) == .refused
+        guard !isRefused else { return }
         let (data, cursor) = await Importer.read(Self.browser, now.source, [.bookmarks, .history], after: now.cursor)
         // Turned off, or changed to another one, in the meantime.
         guard following?.source == now.source, following?.target == now.target else { return }

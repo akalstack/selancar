@@ -63,13 +63,17 @@ public struct ImportedData: Equatable, Sendable {
 
 /// What to bring.
 public enum ImportKind: String, CaseIterable, Sendable, Codable, Identifiable {
-    case bookmarks, history, tabs
+    case bookmarks, history, tabs, passwords, signIns
     public var id: Self { self }
+    /// Locked in the other browser, so macOS or the person has to say yes once more.
+    public var isSecret: Bool { self == .passwords || self == .signIns }
     public var title: String {
         switch self {
         case .bookmarks: say("Bookmarks")
         case .history: say("History")
         case .tabs: say("Open tabs")
+        case .passwords: say("Passwords")
+        case .signIns: say("Stay signed in")
         }
     }
 }

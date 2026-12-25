@@ -67,6 +67,19 @@ extension ChromiumEngine: PasswordEngine {
         return try read(try await answer { bridge.passwords_import(id, json, replaces, $0, $1) })
     }
 
+    public func importCookies(
+        _ list: Data, values: ((UnsafeRawBufferPointer) -> Void) -> Void
+    ) async throws(PageControlError) -> ImportedCookies {
+        await ready()
+        let json = String(decoding: list, as: UTF8.self)
+        // The bridge takes its own copy before it returns, and wipes that. What Chromium makes out of it, the cookies
+        // themselves and the messages to its network process, is given back without being wiped.
+        let text = try await answer { done, context in
+            values { bridge.cookies_import(id, json, $0.baseAddress, $0.count, done, context) }
+        }
+        return try read(text)
+    }
+
     /// The text can hold names, so it is not part of the error.
     func read<Value: Decodable>(_ text: String) throws(PageControlError) -> Value {
         do { return try JSONDecoder().decode(Value.self, from: Data(text.utf8)) } catch {

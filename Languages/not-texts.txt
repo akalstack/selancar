@@ -61,10 +61,12 @@ Comma
 Command
 Content-Disposition
 Continue watching
+Cookies
 Ctrl
 Cursor
 Decline all
 Default
+Device Bound Sessions
 Dia
 Dia/User Data
 Dingbats
@@ -114,6 +116,8 @@ Muse
 Name
 Nanti saja
 Necessary only
+Network/Cookies
+Network/Device Bound Sessions
 Next; Weiter; Lanjut
 No thanks
 No, thanks
@@ -128,6 +132,8 @@ OpenCode
 OpenRouter
 Opera
 Ornaments
+PRAGMA temp_store = MEMORY
+PRAGMA trusted_schema = OFF
 Page {0}
 PageDown
 PageUp
@@ -148,6 +154,8 @@ Result
 Retry-After
 Right
 Rp
+SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ? COLLATE NOCASE
+SELECT name FROM pragma_table_info(?)
 SELECT site FROM pages GROUP BY site HAVING SUM(visits) >= ? ORDER BY SUM(visits) DESC, site LIMIT ?
 SELECT title, url FROM bookmarks WHERE parent = ? AND type = 0 ORDER BY order_index
 Safari
@@ -241,6 +249,7 @@ line {0} {1}
 mesin pencari
 no memory
 no pictures
+not a database
 not found
 note {0}
 only the person
@@ -294,6 +303,8 @@ xxx   xxx
 xxxxx  x
 {"command": {0}, "args": [{1}]}
 {0} ORDER BY last DESC LIMIT ?
+{0} Safe Storage
+{0} cookies
 {0} for everything
 {0} icons
 {0} {1} ai skill

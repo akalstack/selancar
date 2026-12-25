@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Bring your passwords and sign-ins along:** the import takes them from Chrome, Arc, Dia, Edge, Brave, Vivaldi, Opera, Firefox and Zen, beside bookmarks, history and tabs, so many sites are open without signing in again. Nothing is read before you click, macOS asks once, and all of it stays on this Mac. A site where you are signed in here already keeps that. Each kind shows its check or says what is missing, with **Try Again** for that one alone. Safari gives passwords as a file
+- **When macOS keeps the folder of another browser closed,** Selancar says so and asks for that one folder with **Allow Access**, also for Safari. Or drop an exported file
 - **Sign in for AI:** when a task meets a sign-in page, Selancar can fill in a login you saved. A card names the site, you choose once, for this task or always here, and confirm with Touch ID. AI sees neither the name nor the password, only whether it worked, and it stays hidden from AI when a page shows it again. It works only on the exact site it was saved for, with a secure connection, and warns of lookalikes. Settings, Passwords lists every use and takes a permission back
 - **The command window goes where you typed:** an address is always the first row, and Return opens it. The same page is listed once, with or without www. Skills and commands come first only for words
 - **Fold a page:** side by side, a page can become a narrow strip with its icon, so the others have more room. Two clicks on its bar, **···** or Control-Command-\ do it, a click on the strip brings it back as it was. Sound, calls and AI go on, and a mark shows when it needs you

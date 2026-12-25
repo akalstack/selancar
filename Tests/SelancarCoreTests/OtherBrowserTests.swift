@@ -268,9 +268,14 @@ struct SafariImportTests {
     private let me = OtherBrowser.Profile(id: "", name: "Safari")
 
     @Test func `closed files are noticed`() throws {
-        #expect(OtherBrowser.safari.isLocked(in: library.url))
+        #expect(OtherBrowser.safari.access(in: library.url) == .missing)
         try library.write("x", "Safari/Bookmarks.plist")
-        #expect(!OtherBrowser.safari.isLocked(in: library.url) && !browser("Arc").isLocked(in: library.url))
+        #expect(OtherBrowser.safari.access(in: library.url) == .open)
+        let folder = library.url.appending(path: "Safari").path
+        #expect(chmod(folder, 0) == 0)
+        defer { chmod(folder, 0o700) }
+        #expect(OtherBrowser.safari.access(in: library.url) == .refused)
+        #expect(browser("Arc").access(in: library.url) == .missing)
     }
 
     @Test func `bookmarks, history and tabs are read when macOS allows it`() throws {

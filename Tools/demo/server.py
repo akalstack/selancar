@@ -320,6 +320,10 @@ REACH = """<!doctype html><meta charset=utf-8><title>trying</title>
 </script>"""
 
 
+# Visits of /signed.
+SIGNED = []
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
@@ -365,6 +369,11 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/cookie":
             has = "seen=1" in (self.headers.get("Cookie") or "")
             self.send(f"<!doctype html><title>Cookie {'yes' if has else 'no'}</title><h1>Cookie</h1>", "seen=1; Max-Age=3600")
+        elif path == "/signed":
+            # Says who is there, and how often it was asked. Never what the cookie is.
+            is_in = "session=tide-made-up-secret" in (self.headers.get("Cookie") or "")
+            SIGNED.append(is_in)
+            self.send(f"<!doctype html><title>{'Welcome back' if is_in else 'Please sign in'} {len(SIGNED)}</title><h1>Harbour</h1>")
         elif path == "/ads":
             self.send(ADS)
         elif path == "/opener":

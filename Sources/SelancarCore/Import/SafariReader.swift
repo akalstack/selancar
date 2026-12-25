@@ -1,10 +1,14 @@
 import Foundation
 
-/// Reads Safari's own files. macOS only allows it when the person gave Selancar Full Disk Access; without that, Safari
+/// Reads Safari's own files. macOS only allows it after the person opened the folder to Selancar; without that, Safari
 /// can save a file for `ExportedFiles`.
 struct SafariReader {
     let library: URL
     private var folder: URL { library.appending(path: "Safari", directoryHint: .isDirectory) }
+
+    static func tabs(in library: URL) -> URL {
+        library.appending(path: "Containers/com.apple.Safari/Data/Library/Safari/SafariTabs.db")
+    }
 
     func read(_ kinds: Set<ImportKind>) -> ImportedData {
         var data = ImportedData()
@@ -17,7 +21,7 @@ struct SafariReader {
             } catch { data.problems.append(say("The history could not be read.")) }
         }
         if kinds.contains(.tabs) {
-            let file = library.appending(path: "Containers/com.apple.Safari/Data/Library/Safari/SafariTabs.db")
+            let file = Self.tabs(in: library)
             do {
                 if let found = try Database.withCopy(of: file, tabs) { (data.tabs, data.groups) = found }
             } catch { data.problems.append(say("The open tabs could not be read.")) }

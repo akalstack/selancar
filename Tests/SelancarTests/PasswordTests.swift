@@ -31,6 +31,13 @@ private final class PretendPasswords: PasswordEngine {
     }
     func deleteLogin(_ id: SavedLogin.ID) { saved[id] = nil }
     func forgetNever(_ site: String) {}
+    var cookies: [Data] = []
+    func importCookies(
+        _ list: Data, values: ((UnsafeRawBufferPointer) -> Void) -> Void
+    ) async throws(PageControlError) -> ImportedCookies {
+        values { cookies.append(Data($0)) }
+        return ImportedCookies(added: 1, sites: ["tides.example"])
+    }
     func importLogins(_ logins: [NewLogin], replaces: Bool) async throws(PageControlError) -> ImportedLogins {
         var result = ImportedLogins()
         for (index, login) in logins.enumerated() {
@@ -203,13 +210,29 @@ extension AppTests {
             #expect(passwords.note == "Vault keeps your passwords and has turned this off.")
         }
 
-        @Test func `when macOS refuses the key of Chrome nothing is brought`() async throws {
-            passwords.chromeKey = { nil }
+        @Test func `when macOS refuses the key of another browser nothing locked is brought, and it is said`() async throws {
+            passwords.browserKey = { _ in nil }
+            let browser = PasswordBrowser(engine), motion = MotionSettings()
+            let shell = ShellModel(store: BrowserStore(engine: browser, motion: motion), motion: motion)
+            shell.space.passwords.browserKey = { _ in nil }
+            let importer = Importer(space: shell.space, store: shell.store)
             let profile = try JSONDecoder().decode(
-                OtherBrowser.Profile.self, from: Data(#"{"id": "Default", "name": "Ann"}"#.utf8))
-            await passwords.importChrome(profile)
-            #expect(passwords.importing == .problem("macOS did not give Selancar the key of Chrome. Nothing was read."))
-            #expect(engine.saved.count == 1 && passwords.choices.chromeProfile == nil)
+                OtherBrowser.Profile.self, from: Data(#"{"id": "Not there", "name": "Ann"}"#.utf8))
+            let before = engine.saved.count
+            await importer.run(.chrome, profile, [.passwords, .signIns])
+            #expect(
+                importer.state
+                    == .problem("macOS did not give Selancar the key of Chrome, so passwords and sign-ins stay there."))
+            #expect(engine.saved.count == before && engine.cookies.isEmpty)
+        }
+
+        @Test func `with another place for passwords only they are left out`() {
+            let motion = MotionSettings()
+            let shell = ShellModel(store: BrowserStore(engine: PasswordBrowser(engine), motion: motion), motion: motion)
+            let model = SetupModel(shell: shell, only: .bring)
+            #expect(model.canBring(.passwords) && model.canBring(.signIns))
+            model.passwords.choose(.off)
+            #expect(!model.canBring(.passwords) && !model.isBringing(.passwords) && model.canBring(.signIns))
         }
 
         @Test func `a secret cannot be printed`() {
@@ -306,7 +329,7 @@ extension AppTests {
             let with = setup(PasswordBrowser(engine))
             with.next()
             with.skip()
-            #expect(with.step == .passwords && with.passwords.place == .selancar && !with.bringsPasswords)
+            #expect(with.step == .passwords && with.passwords.place == .selancar)
             with.choose(PasswordPlace.apple)
             #expect(with.passwords.place == .selancar, "not available yet")
             with.choose(PasswordPlace.off)

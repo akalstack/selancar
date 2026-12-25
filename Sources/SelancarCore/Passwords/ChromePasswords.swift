@@ -1,33 +1,16 @@
-import CommonCrypto
 import Foundation
 
-/// The passwords Chrome keeps on this Mac. They are locked with a key that only the Keychain has, and macOS asks the
-/// person before it gives that to us.
+/// The passwords Chrome, or a browser like it, keeps on this Mac.
 public struct ChromePasswords {
-    /// Where the Keychain has the key.
-    public static let service = "Chrome Safe Storage"
-    public static let account = "Chrome"
+    private let key: ChromiumKey
 
-    private let key: [UInt8]
-
-    /// - Parameter secret: What the Keychain gave.
-    public init(secret: Data) {
-        // These numbers are the same in every Chrome on a Mac.
-        let salt = Array("saltysalt".utf8)
-        var key = [UInt8](repeating: 0, count: kCCKeySizeAES128)
-        _ = secret.withUnsafeBytes { bytes in
-            CCKeyDerivationPBKDF(
-                CCPBKDFAlgorithm(kCCPBKDF2), bytes.bindMemory(to: CChar.self).baseAddress, bytes.count, salt, salt.count,
-                CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA1), 1003, &key, key.count)
-        }
-        self.key = key
-    }
+    public init(key: ChromiumKey) { self.key = key }
 
     /// The ones that are only on this Mac, and the ones of the Google account Chrome is signed in to.
     private static let files = ["Login Data", "Login Data For Account"]
 
     /// Slow. Never call it on the main thread.
-    /// - Parameter folder: Of one profile of Chrome.
+    /// - Parameter folder: Of one profile.
     /// - Returns: One for each site and name, the newest. Also how many could not be opened.
     public func read(_ folder: URL) throws -> (logins: [FoundLogin], failed: Int) {
         var logins: [FoundLogin] = [], failed = 0, places: [String: Int] = [:]
@@ -48,9 +31,10 @@ public struct ChromePasswords {
 
     private func read(file: URL) throws -> (logins: [FoundLogin], failed: Int) {
         var logins: [FoundLogin] = [], failed = 0
-        try Database.withCopy(of: file) { database in
+        try Database.inMemory(file) { database in
             // Older versions do not know when a password was changed.
-            let columns = Set(try database.rows("SELECT name FROM pragma_table_info('logins')").map(\.[0].text))
+            let columns = try database.columns(of: "logins")
+            guard !columns.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
             let dates = ["date_created", "date_password_modified"].filter(columns.contains)
             let changed = dates.isEmpty ? "0" : dates.count == 1 ? dates[0] : "max(\(dates.joined(separator: ", ")))"
             // Sites that never save have a row too, without a password.
@@ -60,7 +44,9 @@ public struct ChromePasswords {
                 WHERE blacklisted_by_user = 0 AND length(password_value) > 0 ORDER BY id
                 """)
             // Older versions have no notes.
-            let noted = (try? database.rows("SELECT parent_id, value FROM password_notes ORDER BY id")) ?? []
+            let noted =
+                (try? database.columns(of: "password_notes"))?.isEmpty == false
+                ? (try? database.rows("SELECT parent_id, value FROM password_notes ORDER BY id")) ?? [] : []
             let notes = Dictionary(noted.map { ($0[0].number, $0[1].data) }, uniquingKeysWith: { first, _ in first })
             for row in rows {
                 guard let password = row[3].data.flatMap(open) else {
@@ -79,20 +65,8 @@ public struct ChromePasswords {
 
     /// Nil when it was locked with another key.
     func open(_ locked: Data) -> String? {
-        guard locked.starts(with: Array("v10".utf8)) else { return nil }
-        let data = Array(locked.dropFirst(3)), block = kCCBlockSizeAES128
-        // For half a block macOS reports success, and gives what happened to be in memory.
-        guard !data.isEmpty, data.count.isMultiple(of: block) else { return nil }
-        let start = [UInt8](repeating: 0x20, count: block)
-        var result = [UInt8](repeating: 0, count: data.count), count = 0
-        let status = CCCrypt(
-            CCOperation(kCCDecrypt), CCAlgorithm(kCCAlgorithmAES), CCOptions(0), key, key.count, start, data, data.count,
-            &result, result.count, &count)
-        // The end is filled up with bytes that say how many they are. macOS does not mind when they are wrong, which
-        // is how another key shows.
-        guard status == kCCSuccess, count == data.count, let filled = result.last.map(Int.init), 1...block ~= filled,
-            result.suffix(filled).allSatisfy({ $0 == filled })
-        else { return nil }
-        return String(bytes: result.dropLast(filled), encoding: .utf8)
+        guard var bytes = locked.withUnsafeBytes(key.open) else { return nil }
+        defer { bytes.wipe() }
+        return String(bytes: bytes, encoding: .utf8)
     }
 }

@@ -41,6 +41,20 @@ public enum ExportedFiles {
             })
     }
 
+    /// The passwords in what Safari exported. Only for a person who chose to bring them.
+    public static func passwords(in file: URL) -> [FoundLogin] {
+        func isOne(_ name: String) -> Bool {
+            (name as NSString).pathExtension.lowercased() == "csv" && !name.hasPrefix("__MACOSX")
+        }
+        if let names = try? FileManager.default.contentsOfDirectory(atPath: file.path) {
+            return names.filter(isOne).flatMap { (try? PasswordFile.read(file.appending(path: $0))) ?? [] }
+        }
+        guard let zip = (try? Data(contentsOf: file, options: .mappedIfSafe)).flatMap(ZipFile.init) else { return [] }
+        return zip.entries.filter { isOne($0.name) }.flatMap { entry in
+            zip.content(of: entry).flatMap { try? PasswordFile.read($0) } ?? []
+        }
+    }
+
     /// Whether passwords lie in there too, readable by anyone who finds the file. Only names are looked at.
     public static func holdsPasswords(_ file: URL) -> Bool {
         let names =

@@ -89,7 +89,7 @@ struct PasswordImportTests {
             mac: [("ann", Self.locked, mac), ("ben", Self.locked, 5)],
             account: [("ann", Self.lockedNewer, account), ("cleo", Self.locked, 6)])
         defer { try? FileManager.default.removeItem(at: folder) }
-        let (logins, failed) = try ChromePasswords(secret: Data("made-up".utf8)).read(folder)
+        let (logins, failed) = try ChromePasswords(key: ChromiumKey(secret: Data("made-up".utf8))).read(folder)
         #expect(logins.map(\.username) == ["ann", "ben", "cleo"] && logins.map(\.changed) == [20, 5, 6] && failed == 0)
         #expect(logins.first?.password == newest)
     }
@@ -97,7 +97,8 @@ struct PasswordImportTests {
     @Test func `the ones of the Google account come alone too`() throws {
         let folder = try madeUpChromeWithAccount(mac: [], account: [("cleo", Self.locked, 6)])
         defer { try? FileManager.default.removeItem(at: folder) }
-        #expect(try ChromePasswords(secret: Data("made-up".utf8)).read(folder).logins.map(\.username) == ["cleo"])
+        #expect(
+            try ChromePasswords(key: ChromiumKey(secret: Data("made-up".utf8))).read(folder).logins.map(\.username) == ["cleo"])
     }
 
     // MARK: Import Again
@@ -171,7 +172,7 @@ struct PasswordImportTests {
     @Test func `passwords of Chrome open with its key, and what does not open is counted`() throws {
         let folder = try madeUpChrome()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let (logins, failed) = try ChromePasswords(secret: Data("made-up".utf8)).read(folder)
+        let (logins, failed) = try ChromePasswords(key: ChromiumKey(secret: Data("made-up".utf8))).read(folder)
         #expect(
             logins == [
                 FoundLogin(url: "https://tides.example/login", username: "ann", password: "correct horse", note: "ünïcode 🔑")
@@ -182,7 +183,7 @@ struct PasswordImportTests {
     @Test func `another key opens nothing`() throws {
         let folder = try madeUpChrome()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let (logins, failed) = try ChromePasswords(secret: Data("wrong".utf8)).read(folder)
+        let (logins, failed) = try ChromePasswords(key: ChromiumKey(secret: Data("wrong".utf8))).read(folder)
         #expect(logins.isEmpty && failed == 2)
     }
 
@@ -190,7 +191,7 @@ struct PasswordImportTests {
     @Test(arguments: ["v10", "v10nonsense", "v11nonsensenonsense", "v10nonsensenonsense"])
     func `what is not a whole password never opens`(locked: String) {
         for number in 0..<300 {
-            #expect(ChromePasswords(secret: Data("key \(number)".utf8)).open(Data(locked.utf8)) == nil)
+            #expect(ChromePasswords(key: ChromiumKey(secret: Data("key \(number)".utf8))).open(Data(locked.utf8)) == nil)
         }
     }
 }

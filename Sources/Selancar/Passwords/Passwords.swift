@@ -12,8 +12,6 @@ final class Passwords {
     /// Kept with the profile. Never a password, and not where one belongs either.
     nonisolated struct Choices: Codable, Equatable, Sendable {
         var place = PasswordPlace.selancar
-        /// The profile of Chrome they came from, for Import Again.
-        var chromeProfile: String?
         /// What Import Again knows of each of them. Optional, because older files do not have it.
         var imports: [String: ImportMemory]?
         /// Extensions the person was asked about.
@@ -47,7 +45,7 @@ final class Passwords {
     }
     private(set) var conflicts: [Conflict] = []
     @ObservationIgnored private var differing: [FoundLogin] = []
-    /// The profile of Chrome they came from. Nil for a file.
+    /// The profile they came from. Nil for a file.
     @ObservationIgnored private var differingFrom: String?
     /// The exported file, readable by everyone who finds it.
     private(set) var leftover: URL?
@@ -60,8 +58,8 @@ final class Passwords {
 
     /// Asks who is there. Replaced only by tests and the engine check, which have no person.
     @ObservationIgnored var identify: () async -> Bool = Passwords.askForTouchID
-    /// The key of Chrome from the Keychain. Nil when the person said no.
-    @ObservationIgnored var chromeKey: @concurrent @Sendable () async -> Data? = Passwords.askKeychain
+    /// The key of another browser from the Keychain, by its name there. Nil when the person said no.
+    @ObservationIgnored var browserKey: @concurrent @Sendable (_ service: String) async -> Data? = Passwords.askKeychain
     @ObservationIgnored private var lock: Task<Void, Never>?
 
     let apple: ApplePasswords
@@ -259,28 +257,13 @@ final class Passwords {
         if case .done = importing { leftover = url }
     }
 
-    /// Asks macOS for the key of Chrome, and macOS asks the person. Only ever after a click.
-    func importChrome(_ profile: OtherBrowser.Profile) async {
-        guard importing != .working else { return }
-        importing = .working
-        guard let key = await chromeKey() else {
-            return importing = .problem(say("macOS did not give Selancar the key of Chrome. Nothing was read."))
-        }
-        let folder = OtherBrowser.chrome.folder(of: profile, in: AppFolders.otherBrowsers)
-        guard let (found, failed) = try? await Self.read(folder, key) else {
-            return importing = .problem(say("Chrome's passwords could not be read."))
-        }
-        await take(found, failed: failed, from: profile.id)
-        if case .done = importing { change { $0.chromeProfile = profile.id } }
-    }
-
-    /// - Parameter profile: Of Chrome, to know the next time what changed on which side. Nil for a file, which says nothing
+    /// - Parameter profile: Of the other browser, to know the next time what changed on which side. Nil for a file, which says nothing
     ///   about that, so whatever differs is asked.
     func take(_ found: [FoundLogin], failed: Int, from profile: String?) async {
         guard let engine else { return importing = .idle }
         guard !found.isEmpty else {
             return importing = .problem(
-                failed == 0 ? say("There are no passwords there.") : say("Chrome's passwords could not be opened."))
+                failed == 0 ? say("There are no passwords there.") : say("These passwords could not be opened."))
         }
         do {
             var memory = profile.flatMap { choices.imports?[$0] } ?? ImportMemory()
@@ -376,10 +359,6 @@ final class Passwords {
 
     @concurrent private static func read(_ file: URL) async throws -> [FoundLogin] { try PasswordFile.read(file) }
 
-    @concurrent private static func read(_ folder: URL, _ key: Data) async throws -> ([FoundLogin], Int) {
-        try ChromePasswords(secret: key).read(folder)
-    }
-
     // MARK: Asking macOS
 
     private static func askForTouchID() async -> Bool {
@@ -389,12 +368,13 @@ final class Passwords {
             ?? false
     }
 
-    @concurrent private static func askKeychain() async -> Data? {
+    @concurrent private static func askKeychain(_ service: String) async -> Data? {
         // With made-up browsers there is nothing to ask for.
         if await LaunchOptions.browsersFolder != nil { return Data("made-up".utf8) }
+        // Without the person's own data, none of their keys is needed either.
+        guard await LaunchOptions.bringsSecrets, await !AppFolders.isApart else { return nil }
         let query: [CFString: Any] = [
-            kSecClass: kSecClassGenericPassword, kSecAttrService: ChromePasswords.service,
-            kSecAttrAccount: ChromePasswords.account, kSecReturnData: true,
+            kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecReturnData: true,
         ]
         var found: CFTypeRef?
         return SecItemCopyMatching(query as CFDictionary, &found) == errSecSuccess ? found as? Data : nil
