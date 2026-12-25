@@ -2,7 +2,7 @@ import CSelancarBridge
 import Foundation
 import SelancarEngine
 
-extension ChromiumPage: PaperPage {
+extension ChromiumPage: @MainActor PaperPage {
     func paper(withText: Bool) async -> PaperText? {
         guard id != 0, let said = try? await answer({ bridge.page_paper(id, withText, $0, $1) }), !said.isEmpty else {
             return nil

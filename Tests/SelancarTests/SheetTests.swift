@@ -4,7 +4,7 @@ import Testing
 
 @testable import Selancar
 
-private final class SheetBlank: BlankPage, SheetPage {
+private final class SheetBlank: BlankPage, @MainActor SheetPage {
     var answers: [PageSheet.Answer] = []
     func reply(_ answer: PageSheet.Answer, to sheet: UInt64) { answers.append(answer) }
 }

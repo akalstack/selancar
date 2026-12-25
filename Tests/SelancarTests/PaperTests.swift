@@ -53,7 +53,7 @@ import Testing
     }
 }
 
-private final class PaperBlank: BlankPage, PaperPage {
+private final class PaperBlank: BlankPage, @MainActor PaperPage {
     private let text: PaperText?
     init(_ text: PaperText?) {
         self.text = text

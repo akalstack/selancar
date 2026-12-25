@@ -4,7 +4,7 @@ import SelancarEngine
 
 /// Chromium 160 knows WebMCP as `document.modelContext`, and gives it out through its DevTools domain "WebMCP". Look at
 /// this file and at chromium/selancar/bridge/offers.cc with every new version.
-extension ChromiumPage: OfferingPage {
+extension ChromiumPage: @MainActor OfferingPage {
     /// Longer ones are left out as a whole. A schema that is cut is none.
     private static let longestSchema = 20_000
 

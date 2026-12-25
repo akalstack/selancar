@@ -2,7 +2,7 @@ import CSelancarBridge
 import Foundation
 import SelancarEngine
 
-extension ChromiumPage: PasswordPage {
+extension ChromiumPage: @MainActor PasswordPage {
     func selectSuggestion(_ index: Int?) { bridge.suggestion_select(id, Int32(index ?? -1)) }
     func acceptSuggestion(_ index: Int) { bridge.suggestion_accept(id, Int32(index)) }
     func closeSuggestions() { bridge.suggestions_close(id) }

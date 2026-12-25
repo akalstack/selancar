@@ -3,7 +3,7 @@ import Foundation
 import CSelancarBridge
 import SelancarEngine
 
-extension ChromiumPage: PageMediaSource {
+extension ChromiumPage: @MainActor PageMediaSource {
     func mediaChanged(_ new: SelancarMediaState) {
         media = new.is_there ? PageMedia(new, told: Date()) : nil
         if media == nil { watching = nil }

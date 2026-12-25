@@ -17,7 +17,7 @@ private final class MediaEngine: BrowserEngine {
 }
 
 /// A page whose media session is made up.
-private final class PlayingPage: BlankPage, PageMediaSource {
+private final class PlayingPage: BlankPage, @MainActor PageMediaSource {
     var media: PageMedia? { didSet { delegate?.pageMediaDidChange(self) } }
     var mediaCover: CGImage?
     var asked: [PageMediaAction] = []

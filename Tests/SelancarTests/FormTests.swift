@@ -4,7 +4,7 @@ import Testing
 
 @testable import Selancar
 
-private final class FormBlank: BlankPage, FormPage {
+private final class FormBlank: BlankPage, @MainActor FormPage {
     var answers: [FormQuestion.ID: Bool] = [:]
     func reply(_ yes: Bool, to question: FormQuestion.ID) { answers[question] = yes }
 }

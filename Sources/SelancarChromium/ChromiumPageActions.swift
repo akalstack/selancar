@@ -93,7 +93,7 @@ extension ChromiumPage: PageActions {
     }
 }
 
-extension ChromiumPage: PageInput {
+extension ChromiumPage: @MainActor PageInput {
     func frames() async -> [PageFrame] {
         guard let list = try? await answer({ bridge.page_frames(id, $0, $1) }) else { return [] }
         return (try? JSONDecoder().decode([PageFrame].self, from: Data(list.utf8))) ?? []

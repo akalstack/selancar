@@ -2,11 +2,11 @@ import CSelancarBridge
 import Foundation
 import SelancarEngine
 
-extension ChromiumPage: FormPage {
+extension ChromiumPage: @MainActor FormPage {
     func reply(_ yes: Bool, to question: FormQuestion.ID) { bridge.form_answer(question, yes) }
 }
 
-extension ChromiumPage: SheetPage {
+extension ChromiumPage: @MainActor SheetPage {
     func reply(_ answer: PageSheet.Answer, to sheet: UInt64) {
         switch answer {
         case .row(let index): bridge.sheet_act(sheet, SELANCAR_SHEET_CHOOSE, Int32(index), "")

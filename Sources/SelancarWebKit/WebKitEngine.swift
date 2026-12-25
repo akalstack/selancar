@@ -138,7 +138,7 @@ public final class WebKitEngine: BrowserEngine {
     public static func removeProfile(_ id: UUID) async { try? await WKWebsiteDataStore.remove(forIdentifier: id) }
 }
 
-final class WebKitPage: NSObject, ReaderPage {
+final class WebKitPage: NSObject, @MainActor ReaderPage {
     let webView: PageWebView
     private var observations: [NSKeyValueObservation] = []
     private var faviconTask: Task<Void, Never>?

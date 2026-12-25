@@ -3,7 +3,7 @@ import CSelancarBridge
 import SelancarEngine
 
 /// A tab in Chromium. Before its first address, and after it closed, there is only an empty view.
-final class ChromiumPage: ReaderPage {
+final class ChromiumPage: @MainActor ReaderPage {
     let view: NSView
     /// Chromium's view of the page. The developer tools can stand beside it, see DockedTools.
     private(set) weak var page: NSView?
@@ -325,7 +325,7 @@ extension ChromiumPage {
     }
 }
 
-extension ChromiumPage: PageControl {
+extension ChromiumPage: @MainActor PageControl {
     func type(_ text: String) async throws { _ = try await answer { bridge.page_type(id, text, $0, $1) } }
     func read() async throws -> String { try await answer { bridge.page_read(id, $0, $1) } }
     func scroll(by offset: CGVector) async throws {
