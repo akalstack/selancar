@@ -182,7 +182,9 @@ final class SetupModel {
     /// The person wants to end setup, and only the search engine was missing.
     private var isLeaving = false
 
-    func choose(_ engine: SearchEngine) { withAnimation(shell.motion.morph(.setupStep)) { shell.space.search.choose(engine) } }
+    func choose(_ engine: SearchEngine) {
+        withAnimation(shell.motion.morph(.setupStep)) { shell.space.search.chooseInSetup(engine) }
+    }
 
     /// Ends setup from any step.
     func leave() {

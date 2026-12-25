@@ -52,9 +52,7 @@ struct SearchStep: View {
             StepText(
                 title: say("Choose your search engine"),
                 detail:
-                    say(
-                        "Everything you search for goes there, and nothing before you press Return. You can change it in Settings."
-                    ))
+                    say("Everything you search for goes there. You can change it in Settings."))
             FadingScroll {
                 VStack(spacing: 6) {
                     ForEach(model.engines) { engine in
@@ -68,7 +66,39 @@ struct SearchStep: View {
                     }
                 }
                 .accessibilityElement(children: .contain).accessibilityLabel(say("Search engines"))
+                if model.engine != nil {
+                    SuggestionSwitch(search: model.shell.space.search, inset: SetupChoice<EmptyView, EmptyView>.inset)
+                        .background(Rounded(Theme.cardRadius).fill(Theme.field)).environment(\.isOnCard, true)
+                        .padding(.top, 14).transition(.opacity)
+                }
             }
+        }
+    }
+}
+
+/// Whether the engine gets the words while they are typed. It says so with its name.
+struct SuggestionSwitch: View {
+    let search: SearchSettings
+    var inset: CGFloat = 0
+
+    var body: some View {
+        let engine = search.engine, isAvailable = isPossible(engine), isOn = isAvailable && search.choice.suggests != false
+        SwitchRow(
+            title: say("Suggestions while typing"), detail: detail(engine, isOn), isOn: isOn, isAvailable: isAvailable,
+            inset: inset
+        ) { isOn in search.change { $0.suggest(isOn) } }
+    }
+
+    private func isPossible(_ engine: SearchEngine) -> Bool { if case .address = engine.offer { true } else { false } }
+
+    private func detail(_ engine: SearchEngine, _ isOn: Bool) -> String {
+        switch engine.offer {
+        case .address:
+            isOn
+                ? say("\(engine.name) gets your words while you type")
+                : say("\(engine.name) gets your words when you press Return")
+        case .notAllowed: say("\(engine.name) does not say that other browsers may use them")
+        case .missing: say("Give it an address for suggestions with Edit…")
         }
     }
 }
@@ -101,6 +131,7 @@ struct SearchEngineSettings: View {
                     .tag(engine.id)
                 }
             }
+            SuggestionSwitch(search: search).setting(say("Suggestions while typing"))
             ForEach(search.choice.own) { engine in
                 HStack(spacing: 10) {
                     EngineIcon(engine: engine, size: 18)
@@ -123,7 +154,7 @@ struct SearchEngineSettings: View {
         } footer: {
             Text(
                 say(
-                    "For \(shell.space.profile.displayName). Each profile has its own. It gets your words when you press Return, never while you type."
+                    "For \(shell.space.profile.displayName). Each profile has its own. Suggestions are asked for without cookies, and never with an address, a question for AI, pasted text or a long number, or in a private window."
                 )
             )
             .modifier(SettingsFooter())
@@ -140,6 +171,7 @@ private struct SearchEngineForm: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var address = ""
+    @State private var suggestions = ""
     @State private var problem: SearchEngine.Problem?
 
     var body: some View {
@@ -148,6 +180,10 @@ private struct SearchEngineForm: View {
                 SettingField(say("Name"), text: $name, prompt: "Wikipedia", width: 330)
                 SettingField(
                     say("Address"), text: $address, prompt: "https://en.wikipedia.org/w/index.php?search=%s", width: 330
+                )
+                .autocorrectionDisabled()
+                SettingField(
+                    say("For suggestions"), text: $suggestions, prompt: say("Optional"), width: 330
                 )
                 .autocorrectionDisabled()
             } footer: {
@@ -161,15 +197,15 @@ private struct SearchEngineForm: View {
             Button(engine == nil ? say("Add") : say("Save"), action: save).buttonStyle(.main).keyboardShortcut(.defaultAction)
                 .disabled(name.isEmpty || address.isEmpty)
         }
-        .onAppear { (name, address) = (engine?.name ?? "", engine?.address ?? "") }
-        .onChange(of: address) { problem = nil }
+        .onAppear { (name, address, suggestions) = (engine?.name ?? "", engine?.address ?? "", engine?.ownSuggestions ?? "") }
+        .onChange(of: address + suggestions) { problem = nil }
     }
 
     private func save() {
         do throws(SearchEngine.Problem) {
             let new =
-                if let engine { try SearchEngine(id: engine.id, name: name, address: address) } else {
-                    try SearchEngine(name: name, address: address)
+                if let engine { try SearchEngine(id: engine.id, name: name, address: address, suggestions: suggestions) } else {
+                    try SearchEngine(name: name, address: address, suggestions: suggestions)
                 }
             search.change { $0.keep(new) }
             dismiss()

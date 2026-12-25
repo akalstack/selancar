@@ -317,6 +317,14 @@ const SelancarEngine kTable = {
             done(context);
           }
         },
+    .text_of =
+        [](SelancarProfileID id, const char* url, size_t limit, SelancarTextDone done, void* context) {
+          if (Profile* profile = Engine::Get().ProfileOf(id)) {
+            LoadText(profile, GURL(url), limit, done, context);
+          } else {
+            done(context, false, "The profile is not ready.");
+          }
+        },
     .set_secure_names = [](const char* mode, const char* server) { return SetSecureNames(mode, server); },
     .devices_list =
         [](SelancarProfileID id, SelancarTextDone done, void* context) {

@@ -34,6 +34,14 @@ final class SearchSettings {
 
     func choose(_ engine: SearchEngine) { change { $0.choose(engine.id) } }
 
+    /// The switch for suggestions stands right below, so what it says there counts from now on.
+    func chooseInSetup(_ engine: SearchEngine) {
+        change {
+            $0.choose(engine.id)
+            if $0.suggests == nil { $0.suggest(true) }
+        }
+    }
+
     func flush() async { await file.flush() }
 
     // MARK: Setup

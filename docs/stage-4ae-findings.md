@@ -42,4 +42,4 @@ A second reader who did not know our conclusions looked at all of it before the 
 - **Wiping is partial.** Our own copies of keys, files and values are overwritten. What Chromium and Swift make out of them in between, such as the cookies themselves, is given back to the system without that.
 - **Some sites will still ask for a new sign-in,** because they look at more than a cookie. Signing out in one browser can end the sign-in in the other, because both have the same one.
 - **Sign-ins in cookies that end with the browser,** such as those of some banks, are only there when the other browser saved them.
-- **How long a yes for a folder lasts** on macOS 27 is not known yet. `Tools/FolderAccess` shows it without reading anything, and needs a click by a person.
+- **A yes for a folder works on macOS 27:** the owner tried it with `Tools/FolderAccess`, which opens the folders and reads nothing. Whether it lasts after a restart of the Mac is not known yet. If not, Settings asks again.

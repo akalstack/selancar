@@ -135,6 +135,54 @@ extension AppTests {
             #expect(shell.space.search.engine == .brave)
         }
 
+        // MARK: Suggestions
+
+        private final class AnsweringEngine: BrowserEngine {
+            var asked: [String] = []
+            func makePage() -> any PageEngine { BlankPage() }
+            func clearData(since time: Date?) async {}
+            func clearData(ofSite site: String) async {}
+            func text(of url: URL, limit: Int) async -> Data? {
+                asked.append(url.absoluteString)
+                return Data(#"["tide", ["tide table", "tide today"]]"#.utf8)
+            }
+        }
+
+        private func typing(_ words: String, in shell: ShellModel) {
+            shell.openBar(.address, from: .keyboard)
+            for letter in words { shell.bar.text.append(letter) }
+        }
+
+        @Test func `suggestions join below, and Return stays with what was typed`() async throws {
+            let engine = AnsweringEngine(), motion = MotionSettings()
+            let shell = ShellModel(store: BrowserStore(engine: engine, motion: motion), motion: motion)
+            _ = shell.store.open(URL(string: "https://a.example/")!, from: .keyboard)
+            shell.space.search.chooseInSetup(.duckDuckGo)
+            typing("tide", in: shell)
+            let end = ContinuousClock.now + .seconds(10)
+            while shell.suggestions.rows(in: .bar).isEmpty, ContinuousClock.now < end {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            #expect(shell.suggestions.rows(in: .bar).map(\.title) == ["tide table", "tide today"])
+            #expect(engine.asked == ["https://duckduckgo.com/ac/?q=tide&type=list"], "one question for a word typed at once")
+            #expect(Array(shell.barItems.suffix(2)) == shell.suggestions.rows(in: .bar))
+            #expect(shell.bar.selection == nil && shell.barDestination?.kind == .search)
+        }
+
+        @Test func `who chose an engine before is told first, and can say no`() {
+            let engine = AnsweringEngine(), motion = MotionSettings()
+            let shell = ShellModel(store: BrowserStore(engine: engine, motion: motion), motion: motion)
+            _ = shell.store.open(URL(string: "https://a.example/")!, from: .keyboard)
+            shell.space.search.choose(.brave)
+            typing("ti", in: shell)
+            #expect(shell.notice?.text.contains("Brave Search") == true && shell.suggestions.place == nil)
+            shell.notice?.action?.run()
+            typing("", in: shell)
+            shell.bar.text = "t"
+            shell.bar.text = "ti"
+            #expect(shell.space.search.choice.suggests == false && shell.suggestions.place == nil)
+        }
+
         @Test func `every ready engine has its icon`() {
             for engine in SearchEngine.ready { #expect(EngineIcon.image(engine)?.isValid == true, "\(engine.name)") }
         }

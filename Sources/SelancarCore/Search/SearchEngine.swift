@@ -6,6 +6,8 @@ public struct SearchEngine: Hashable, Sendable, Identifiable, Codable {
     public var name: String
     /// With `%s` where the words go.
     public private(set) var address: String
+    /// Where it answers with suggestions, for one that was added by hand. Nil without.
+    public private(set) var ownSuggestions: String?
 
     public static let blank = "%s"
 
@@ -19,6 +21,32 @@ public struct SearchEngine: Hashable, Sendable, Identifiable, Codable {
     public static let ecosia = Self("ecosia", "Ecosia", "https://www.ecosia.org/search?q=%s")
     public static let startpage = Self("startpage", "Startpage", "https://www.startpage.com/sp/search?query=%s")
     public static let ready = [google, duckDuckGo, bing, brave, ecosia, startpage]
+
+    /// Whether it proposes searches to a browser like this one. Read in each one's own files and terms on 2026-12-25, see
+    /// docs/stage-4ag-findings.md.
+    public enum Offer: Equatable, Sendable {
+        case address(String)
+        /// It publishes no address for that, or its terms speak against it.
+        case notAllowed
+        /// One's own, without a second address.
+        case missing
+    }
+
+    public var offer: Offer {
+        switch id {
+        // They name these addresses in the file that tells browsers how to search there.
+        case "duckduckgo": .address("https://duckduckgo.com/ac/?q=%s&type=list")
+        case "brave": .address("https://search.brave.com/api/suggest?q=%s")
+        case "ecosia": .address("https://ac.ecosia.org/autocomplete?q=%s&type=list")
+        case "google", "bing", "startpage": .notAllowed
+        default: ownSuggestions.map { .address($0) } ?? .missing
+        }
+    }
+
+    public func suggestionsURL(for words: String) -> URL? {
+        guard case .address(let address) = offer else { return nil }
+        return Self.url(address, words)
+    }
 
     public var isReady: Bool { Self.ready.contains { $0.id == id } }
 
@@ -38,11 +66,15 @@ public struct SearchEngine: Hashable, Sendable, Identifiable, Codable {
     public var host: String { url(for: "").host() ?? "" }
 
     public func url(for words: String) -> URL {
+        // Checked when it was made.
+        Self.url(address, words) ?? URL(string: "about:blank")!
+    }
+
+    private static func url(_ address: String, _ words: String) -> URL? {
         // Everything else has a meaning in an address, also "+" and "&". Letters of every script become UTF-8.
         let free = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
         let safe = words.addingPercentEncoding(withAllowedCharacters: free) ?? ""
-        // Checked when it was made.
-        return URL(string: address.replacingOccurrences(of: Self.blank, with: safe)) ?? URL(string: "about:blank")!
+        return URL(string: address.replacingOccurrences(of: blank, with: safe))
     }
 
     // MARK: Added by hand
@@ -60,10 +92,18 @@ public struct SearchEngine: Hashable, Sendable, Identifiable, Codable {
         }
     }
 
-    public init(id: String = "own-" + UUID().uuidString, name: String, address: String) throws(Problem) {
+    public init(id: String = "own-" + UUID().uuidString, name: String, address: String, suggestions: String = "")
+        throws(Problem)
+    {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let address = address.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name.count <= 60 else { throw .name }
+        self.init(id, name, try Self.checked(address))
+        let second = suggestions.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !second.isEmpty { ownSuggestions = try Self.checked(second) }
+    }
+
+    private static func checked(_ address: String) throws(Problem) -> String {
+        let address = address.trimmingCharacters(in: .whitespacesAndNewlines)
         let lowercased = address.lowercased()
         guard !lowercased.hasPrefix("http://") else { throw .insecure }
         guard lowercased.hasPrefix("https://"), address.count <= 2000,
@@ -72,14 +112,14 @@ public struct SearchEngine: Hashable, Sendable, Identifiable, Codable {
         // Not in the name of the site: the words would choose where they go.
         let rest = address.dropFirst("https://".count), site = rest.prefix { !"/?#".contains($0) }
         guard !site.contains("%"), !site.contains("@"), !site.contains("\\") else { throw .address }
-        guard rest.dropFirst(site.count).contains(Self.blank) else { throw .blank }
-        guard let url = URL(string: address.replacingOccurrences(of: Self.blank, with: "x")), url.host()?.isEmpty == false else {
+        guard rest.dropFirst(site.count).contains(blank) else { throw .blank }
+        guard let url = URL(string: address.replacingOccurrences(of: blank, with: "x")), url.host()?.isEmpty == false else {
             throw .address
         }
-        self.init(id, name, address)
+        return address
     }
 
-    private enum CodingKeys: CodingKey { case id, name, address }
+    private enum CodingKeys: CodingKey { case id, name, address, ownSuggestions }
 
     /// A file can be changed by anybody, so it is checked again.
     public init(from decoder: any Decoder) throws {
@@ -87,6 +127,8 @@ public struct SearchEngine: Hashable, Sendable, Identifiable, Codable {
         try self.init(
             id: file.decode(String.self, forKey: .id), name: file.decode(String.self, forKey: .name),
             address: file.decode(String.self, forKey: .address))
+        // A bad one takes only the suggestions with it.
+        ownSuggestions = (try? file.decode(String.self, forKey: .ownSuggestions)).flatMap { try? Self.checked($0) }
     }
 }
 
@@ -95,6 +137,17 @@ public struct SearchChoice: Equatable, Sendable, Codable {
     /// Nil until the person has chosen.
     private var chosen: String?
     public private(set) var own: [SearchEngine] = []
+    /// Whether the engine gets the words while they are typed. Nil for who chose one before that existed: they hear of it
+    /// first.
+    public private(set) var suggests: Bool?
+
+    public mutating func suggest(_ isOn: Bool) { suggests = isOn }
+
+    /// The engine to ask, once the person knows about it.
+    public var suggesting: SearchEngine? {
+        guard suggests != false, let engine, case .address = engine.offer else { return nil }
+        return engine
+    }
 
     public init(_ engine: SearchEngine? = nil) { chosen = engine?.id }
 
@@ -117,13 +170,15 @@ public struct SearchChoice: Equatable, Sendable, Codable {
     /// The one in use stays until another is chosen.
     public mutating func remove(_ id: SearchEngine.ID) { if id != chosen { own.removeAll { $0.id == id } } }
 
-    private enum CodingKeys: CodingKey { case chosen, own }
+    private enum CodingKeys: CodingKey { case chosen, own, suggests }
 
     public init(from decoder: any Decoder) throws {
         let file = try decoder.container(keyedBy: CodingKeys.self)
         // One that is broken takes none of the others with it.
         own = ((try? file.decode([Checked].self, forKey: .own)) ?? []).compactMap(\.engine).filter { !$0.isReady }
         chosen = try? file.decode(String.self, forKey: .chosen)
+        // What cannot be read is no yes.
+        suggests = file.contains(.suggests) ? (try? file.decode(Bool.self, forKey: .suggests)) ?? false : nil
     }
 
     private struct Checked: Decodable {

@@ -17,6 +17,7 @@
 /clock      like typing, and adds how many timers and frames it gets in a second
 /heavy      holds 300 MB, and writes how far it is scrolled in its title
 /typing     writes what is typed, scrolled and clicked in its title
+/suggest?q=<words>  proposes two searches. /suggested has in its title what was asked, and gives a cookie
 /ads        asks for an advertisement script, and writes in its title whether it came
 /cookie     keeps a cookie, and says in its title whether it was there
 /opener     a click opens a tab that closes itself
@@ -32,10 +33,13 @@
 /languages/<name>  german, german-2 or indonesian, see languages.py
 /links      new windows, background tabs and a script that closes its own tab
 """
+import html
+import json
 import os
 import sys
 import threading
 import time
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import articles
@@ -322,6 +326,8 @@ REACH = """<!doctype html><meta charset=utf-8><title>trying</title>
 
 # Visits of /signed.
 SIGNED = []
+# What the made-up search engine was asked while somebody typed.
+ASKED = []
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -374,6 +380,20 @@ class Handler(BaseHTTPRequestHandler):
             is_in = "session=tide-made-up-secret" in (self.headers.get("Cookie") or "")
             SIGNED.append(is_in)
             self.send(f"<!doctype html><title>{'Welcome back' if is_in else 'Please sign in'} {len(SIGNED)}</title><h1>Harbour</h1>")
+        elif path == "/suggest":
+            words = urllib.parse.parse_qs(query).get("q", [""])[0]
+            names = {name.lower() for name in self.headers}
+            ASKED.append({"words": words, "cookie": "cookie" in names, "from": "referer" in names or "origin" in names})
+            if words == "slow":
+                time.sleep(2)
+            if words == "elsewhere":
+                self.send_response(302)
+                self.send_header("Location", "/suggest?q=followed")
+                self.end_headers()
+                return
+            self.send("not an answer" if words == "broken" else json.dumps([words, [f"{words} {more}" for more in ("table", "today")]]))
+        elif path == "/suggested":
+            self.send("<!doctype html><title>" + html.escape(json.dumps(ASKED)) + "</title>", "wave=1; HttpOnly")
         elif path == "/ads":
             self.send(ADS)
         elif path == "/opener":

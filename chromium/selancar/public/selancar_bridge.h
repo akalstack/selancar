@@ -21,7 +21,7 @@ extern "C" {
 #endif
 
 // Change it with every change to this file. The engine refuses an interface with another version.
-#define SELANCAR_BRIDGE_VERSION 17
+#define SELANCAR_BRIDGE_VERSION 18
 
 // The same number that extensions see as the tab's id. 0 is no page.
 typedef int32_t SelancarPageID;
@@ -554,6 +554,9 @@ typedef struct SelancarEngine {
   // stops. Empty for no proxy. `done` comes when nothing is left on the old way. The password is not kept.
   void (*profile_set_proxy)(SelancarProfileID profile, const char* server, const char* name, const char* password,
                             SelancarDone done, void* context);
+  // What stands at an address that is safe on the way, at most `limit` bytes. For the suggestions of a search engine: the
+  // same way as the pages of the profile, without cookies or sign-ins, nothing is kept, and no other address is followed.
+  void (*text_of)(SelancarProfileID profile, const char* url, size_t limit, SelancarTextDone done, void* context);
   // Who looks up the names of sites, for all profiles: "off", "automatic", or "secure" with a server such as
   // "https://dns.example/dns-query". False when that is none.
   bool (*set_secure_names)(const char* mode, const char* server);

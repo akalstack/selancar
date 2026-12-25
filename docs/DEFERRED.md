@@ -233,7 +233,12 @@ How they work is in [testing.md](testing.md).
 
 ## Stage 4AE
 - [ ] **Import once from the browser you really use.** Look at which sites are signed in, which ask again, and whether signing out in one browser ends it in the other. Only made-up browsers were used
-- [ ] **Open `build/Folder Access.app`** (`scripts/with-signature.sh sh Tools/FolderAccess/make.sh` builds it) and press Allow Access beside Safari and Chrome. It opens and closes the folders and reads nothing. Say whether they open, and whether they still do after you quit it and after a restart of the Mac. When Safari's folder stays closed, its data comes from an exported file
+- [x] Do the folders of other browsers open after Allow Access? Yes, the owner tried it on macOS 27 on 2026-12-25 with `Tools/FolderAccess`
+- [ ] After a restart of the Mac, open `build/Folder Access.app` once more: do the rows still say Open? Settings asks again if not, so nothing breaks
+
+## Stage 4AG
+- [ ] **Ask DuckDuckGo whether its suggestions may stand beside a Google search.** You wished for it. Its rules forbid to "display any portion of the services within another service" (https://duckduckgo.com/acceptable-use), so it is not built. Google itself could be asked the same for its own suggestions
+- [ ] Read Ecosia's terms in a normal browser. Their page turned the look-up away
 
 ## Stage 4I
 - [ ] Press firmly on a link on a real trackpad: its page should open over the one you read, and letting go should not follow the link. A script cannot press a trackpad

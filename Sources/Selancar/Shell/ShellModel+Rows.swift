@@ -39,6 +39,7 @@ extension ShellModel {
         sources.offersRoutines = hasRoutines && ai.isOn(.routines)
         sources.shortcuts = look.shortcuts
         sources.usage = usage
+        sources.leavesRoom = leavesRoomForSuggestions
         return sources
     }
 
@@ -97,16 +98,18 @@ extension ShellModel {
 
     // MARK: The bar
 
-    var barItems: [CommandBarItem] { bar.search.found }
+    var barItems: [CommandBarItem] { bar.search.found + suggestions.rows(in: .bar) }
 
     func lookForBar(again: Bool = false) {
         let query = bar.query, mode = bar.mode
         bar.search.ask(RowQuestion(query: query, mode: mode), again: again) { [unowned self] in search(query, mode) }
+        suggestForBar()
     }
 
     /// The first rows of the bar, made while nothing else happens.
     func readyBar() {
         bar.becameReady = { [weak self] in self?.readyBar() }
+        if suggestions.place == .bar { suggestions.clear() }
         guard bar.isAtRest, view == .page else { return }
         Task {
             let address = await items(for: "", mode: .address), commands = await items(for: "", mode: .commands)
@@ -122,11 +125,11 @@ extension ShellModel {
 
     /// Open tabs and commands that match, below the input of a new tab.
     var inputRows: [CommandBarItem] {
-        guard listsRows, startSearch.asked?.tab == tab?.id else { return [] }
-        return Array(startSearch.found.prefix(startRoom))
+        guard listsRows, let tab, startSearch.asked?.tab == tab.id else { return [] }
+        return Array((startSearch.found + suggestions.rows(in: .start(tab.id))).prefix(startRoom))
     }
 
-    /// Up to three that say where the text goes, and four that were found.
+    /// Up to three that say where the text goes, and four that were found. Suggestions take the place of two.
     nonisolated static let mostStartRows = 7
 
     /// What the button at the end of an input shows and says: about the chosen row, or else about the text.
@@ -139,7 +142,7 @@ extension ShellModel {
         )
     }
 
-    private var listsRows: Bool {
+    var listsRows: Bool {
         guard view == .start, !picker.isOpen, let input = tab?.input else { return false }
         return !input.isEmpty && input.sharedTabs.isEmpty && input.drafts.isEmpty
     }
@@ -148,13 +151,17 @@ extension ShellModel {
     func lookForStart(again: Bool = false) {
         guard view == .start, let tab, !tab.input.isEmpty, tab.input.text.utf8.count <= Self.longestQuery,
             !tab.input.text.contains(where: \.isNewline)
-        else { return startSearch.clear() }
+        else {
+            if suggestions.place != .bar { suggestions.clear() }
+            return startSearch.clear()
+        }
+        defer { suggestForStart() }
         if let asked = startSearch.asked, asked.tab != tab.id { startSearch.clear() }
         if startSearch.asked == nil { rowsKnown = nil }
-        let query = tab.input.text
+        let query = tab.input.text, most = leavesRoomForSuggestions ? Self.mostStartRows - 2 : Self.mostStartRows
         startSearch.ask(RowQuestion(query: query, mode: .address, tab: tab.id), again: again) { [unowned self] in
             let search = search(query, .address)
-            return { await search().map { Array($0.prefix(Self.mostStartRows)) } }
+            return { await search().map { Array($0.prefix(most)) } }
         }
     }
 

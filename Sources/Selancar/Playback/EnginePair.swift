@@ -91,6 +91,8 @@ final class EnginePair: BrowserEngine {
         main.setProxy(proxy) { madeSystem.setProxy(proxy, done: done) }
     }
 
+    func text(of url: URL, limit: Int) async -> Data? { await main.text(of: url, limit: limit) }
+
     func setDownloads(folder: URL, asksWhere: Bool) {
         main.setDownloads(folder: folder, asksWhere: asksWhere)
         madeSystem?.setDownloads(folder: folder, asksWhere: asksWhere)

@@ -118,6 +118,18 @@ public enum EnterRouting {
         "i", "i'm", "i've", "my", "me", "we", "our", "saya", "aku", "gue", "gw", "kami", "kita",
     ]
 
+    /// The first words of something that will go to AI once there are a few more of them.
+    static func mayBecomeQuestion(_ text: String) -> Bool {
+        let words = text.lowercased().replacingOccurrences(of: "’", with: "'")
+            .split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init)
+        guard let first = words.first else { return false }
+        if requests.contains(first) || reasoning.contains(first) { return true }
+        let rest = Set(words.dropFirst())
+        // Somebody tells about themselves.
+        return !rest.union([first]).isDisjoint(with: people)
+            || everydayVerbs.contains(first) && !rest.isDisjoint(with: requestMarkers)
+    }
+
     private static let longText = 2000
 
     static func isForAI(_ text: String) -> Bool {

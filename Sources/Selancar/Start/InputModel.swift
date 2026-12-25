@@ -4,9 +4,11 @@ import SwiftUI
 /// What is typed in one tab, and where Enter would take it.
 @Observable
 final class InputModel {
+    @ObservationIgnored private(set) var typed = TypedText()
     var text = "" {
         didSet {
             guard text != oldValue else { return }
+            typed.change(from: oldValue, to: text, by: .now)
             row = nil
             if text.isEmpty != isEmpty { isEmpty = text.isEmpty }
             if text.isEmpty { choice = nil }

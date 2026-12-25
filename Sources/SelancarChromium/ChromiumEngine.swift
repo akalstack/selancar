@@ -140,6 +140,11 @@ public final class ChromiumEngine: BrowserEngine {
         }
     }
 
+    public func text(of url: URL, limit: Int) async -> Data? {
+        await ready()
+        return try? await Data(answer { bridge.text_of(id, url.absoluteString, limit, $0, $1) }.utf8)
+    }
+
     public func setDownloads(folder: URL, asksWhere: Bool) {
         bridge.downloads_set_place(folder.path(percentEncoded: false), asksWhere)
     }

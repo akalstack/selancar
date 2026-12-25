@@ -8,6 +8,7 @@
 
 #include "selancar/public/selancar_bridge.h"
 
+class GURL;
 class Profile;
 
 namespace selancar {
@@ -23,6 +24,9 @@ void ClearData(Profile* profile, double since, const char* site, SelancarTextDon
 void ListCookies(Profile* profile, const char* host, SelancarTextDone done, void* context);
 
 // Puts cookies of another browser in, where a site has none yet. See `cookies_import`.
+// For the suggestions of a search engine. See `text_of` in the bridge.
+void LoadText(Profile* profile, const GURL& url, size_t limit, SelancarTextDone done, void* context);
+
 void ImportCookies(Profile* profile,
                    const char* json,
                    const void* values,

@@ -47,6 +47,8 @@
 #include "content/public/browser/storage_partition.h"
 #include "crypto/secure_util.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
+#include "net/base/isolation_info.h"
+#include "net/base/load_flags.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "net/cookies/canonical_cookie.h"
 #include "net/cookies/cookie_access_result.h"
@@ -54,6 +56,10 @@
 #include "net/cookies/cookie_options.h"
 #include "net/cookies/cookie_partition_key.h"
 #include "net/cookies/cookie_util.h"
+#include "net/traffic_annotation/network_traffic_annotation.h"
+#include "services/network/public/cpp/resource_request.h"
+#include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "services/network/public/cpp/simple_url_loader.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
@@ -471,6 +477,48 @@ void SetAwakeSites(Profile* profile, const char* sites) {
   }
   profile->GetPrefs()->SetDict(
       performance_manager::user_tuning::prefs::kTabDiscardingExceptionsWithTime, std::move(list));
+}
+
+void LoadText(Profile* profile, const GURL& url, size_t limit, SelancarTextDone done, void* context) {
+  if (!url.SchemeIs(url::kHttpsScheme) || profile->ShutdownStarted()) {
+    done(context, false, "This address cannot be asked.");
+    return;
+  }
+  constexpr auto kWhy = net::DefineNetworkTrafficAnnotation("selancar_suggestions", R"(
+      semantics {
+        sender: "Selancar"
+        description: "Asks the chosen search engine for suggestions."
+        trigger: "The person types words into the address bar or a new tab."
+        data: "The words typed so far."
+        destination: WEBSITE
+      }
+      policy {
+        cookies_allowed: NO
+        setting: "Settings, General, Search, Suggestions while typing."
+        policy_exception_justification: "Selancar has no policies."
+      })");
+  auto request = std::make_unique<network::ResourceRequest>();
+  request->url = url;
+  request->credentials_mode = network::mojom::CredentialsMode::kOmit;
+  request->redirect_mode = network::mojom::RedirectMode::kError;
+  request->load_flags = net::LOAD_DISABLE_CACHE | net::LOAD_BYPASS_CACHE;
+  // Connections and what is remembered of them are shared with nothing else.
+  request->trusted_params = network::ResourceRequest::TrustedParams();
+  request->trusted_params->isolation_info = net::IsolationInfo::CreateTransient(/*nonce=*/std::nullopt);
+  auto loader = network::SimpleURLLoader::Create(std::move(request), kWhy);
+  loader->SetTimeoutDuration(base::Seconds(3));
+  network::SimpleURLLoader* asks = loader.get();
+  auto factory = profile->GetDefaultStoragePartition()->GetURLLoaderFactoryForBrowserProcess();
+  asks->DownloadToString(
+      factory.get(),
+      base::BindOnce(
+          [](std::unique_ptr<network::SimpleURLLoader> loader, SelancarTextDone done, void* context,
+             std::optional<std::string> body) {
+            const bool is_fine = body.has_value();
+            done(context, is_fine, is_fine ? body->c_str() : "There was no answer.");
+          },
+          std::move(loader), done, context),
+      limit);
 }
 
 }  // namespace selancar

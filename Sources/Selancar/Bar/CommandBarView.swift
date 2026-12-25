@@ -285,7 +285,7 @@ struct CommandBarRow: View, Equatable {
             // Icon and text stand exactly below the site's icon and the address: 16 and 44 points from the edge.
             HStack(spacing: 8) {
                 icon.frame(width: 20)
-                Text(item.title).words(13).foregroundStyle(Theme.ink).lineLimit(1).layoutPriority(1)
+                title.words(13).foregroundStyle(Theme.ink).lineLimit(1).layoutPriority(1)
                 if case .go = item.action {
                     // Where it goes is never cut for the sake of a long text.
                     Text(item.detail).words(13).foregroundStyle(Theme.quiet).lineLimit(1).fixedSize().layoutPriority(2)
@@ -320,6 +320,13 @@ struct CommandBarRow: View, Equatable {
         .onAppear { restingPointer = shell.pointerPlace() }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier(isAI ? AIMark.prefix + "row" : "row")
+    }
+
+    /// Of a suggestion, what the search engine added is bold. The typed part is known already.
+    private var title: Text {
+        guard let typed = item.typedPart, item.title.lowercased().hasPrefix(typed.lowercased()) else { return Text(item.title) }
+        let rest = item.title.index(item.title.startIndex, offsetBy: min(typed.count, item.title.count))
+        return Text("\(Text(item.title[..<rest]))\(Text(item.title[rest...]).fontWeight(.semibold))")
     }
 
     private var isAI: Bool {

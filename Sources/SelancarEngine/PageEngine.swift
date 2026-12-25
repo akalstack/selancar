@@ -384,6 +384,9 @@ public protocol BrowserEngine: AnyObject {
     /// All pages from now on go through it, also when it does not work. Nil goes straight to the network. `done` comes when
     /// nothing is left on the old way.
     func setProxy(_ proxy: EngineProxy?, done: @escaping () -> Void)
+    /// What stands at an address, for the suggestions of a search engine. Takes the same way as the pages of the profile, but
+    /// without its cookies and sign-ins, keeps nothing and follows to no other address. Nil when there is no answer.
+    func text(of url: URL, limit: Int) async -> Data?
     /// They are out of the list. The files stay.
     func forgetDownloads(_ downloads: DeletedVisits)
     /// The person took these out of the history. The engine may have a list of its own.
@@ -435,6 +438,7 @@ extension BrowserEngine {
     /// Only for pretended ones, which never open anything.
     public func setProxy(_ proxy: EngineProxy?, done: @escaping () -> Void) { done() }
     public func forgetDownloads(_ downloads: DeletedVisits) {}
+    public func text(of url: URL, limit: Int) async -> Data? { nil }
     public func recordWork(_ isOn: Bool) {}
     public func recordedWork() -> [EngineWork] { [] }
     public func quit() { NSApp.terminate(nil) }

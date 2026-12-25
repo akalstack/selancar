@@ -118,6 +118,7 @@ final class ShellModel {
     let bar = CommandBarModel()
     /// The rows below the input of a new tab.
     let startSearch = RowSearch([])
+    let suggestions = SearchSuggestions()
     /// What rows are made of, until something in it changes.
     @ObservationIgnored var rowsKnown: CommandBar.Sources?
     /// Where Return goes from the new tab, for what shows it. It follows the text a frame later.
@@ -944,6 +945,7 @@ final class ShellModel {
 
     private func shutBar(with animation: Animation?) {
         bar.search.stop()
+        suggestions.stop()
         // The name of the site is back in one step and glides to its place, while the surface becomes small.
         bar.isOpen = false
         bar.handOver()
@@ -1450,10 +1452,12 @@ final class CommandBarModel {
     }
     /// What the person picked with Tab.
     private(set) var choice: Destination.Kind?
+    @ObservationIgnored private(set) var typed = TypedText()
     var text = "" {
         didSet {
             if text.isEmpty == hasText { hasText.toggle() }
             guard text != oldValue, !isPreparing else { return }
+            typed.change(from: oldValue, to: text, by: .now)
             if !isEdited { isEdited = true }
             if !isReplaced, !address.isKept(in: text) { isReplaced = true }
             let first = mode == .commands ? 0 : nil
@@ -1500,6 +1504,7 @@ final class CommandBarModel {
         self.address = address
         isReplaced = false
         text = address.text
+        typed = TypedText()
         isPreparing = false
         isEdited = false
         selection = mode == .commands ? 0 : nil

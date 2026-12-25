@@ -39,7 +39,14 @@ public struct CommandBarItem: Identifiable, Equatable, Sendable {
     public var typed: Destination? = nil
     /// What Return does with the text when it takes this row.
     public var way: Destination? { if case .go(let way) = action { way } else { typed } }
+    /// For a suggestion of the search engine: the part that the person typed. The rest stands out.
+    public var typedPart: String? = nil
     public var id: Action { action }
+
+    public init(action: Action, title: String, detail: String, heading: String? = nil, typed: Destination? = nil, typedPart: String? = nil) {
+        (self.action, self.title, self.detail, self.heading) = (action, title, detail, heading)
+        (self.typed, self.typedPart) = (typed, typedPart)
+    }
 }
 
 /// A page that was opened before.
@@ -113,6 +120,8 @@ public enum CommandBar {
         /// Macros that can run on the page in view.
         public var macros: [(id: Macro.ID, name: String)] = []
         public var offersRoutines = false
+        /// The search engine may add rows of its own below, so there are fewer of these.
+        public var leavesRoom = false
         public var shortcuts = ShortcutMap()
         public var usage = CommandUsage()
         public init() {}
@@ -303,7 +312,7 @@ public enum CommandBar {
                 ways.map { row(to: $0, query, in: sources) } + links + (about ?? []) + routine + Array(tabs.prefix(4))
                 + bookmarks.prefix(2) + pages.prefix(3) + chats.prefix(2)
                 + (actions + ofSite).prefix(query.isEmpty ? 0 : 2)
-            return Array(items.prefix(visible - suggested.count)) + suggested
+            return Array(items.prefix((sources.leavesRoom ? 5 : visible) - suggested.count)) + suggested
         }
     }
 

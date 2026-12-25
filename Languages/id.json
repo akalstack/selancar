@@ -943,7 +943,6 @@
     "Everything is as it was before": "Semuanya kembali seperti semula",
     "Everything it keeps on this Mac is deleted.": "Semua yang disimpannya di Mac ini dihapus.",
     "Everything stays on this Mac.": "Semuanya tetap di Mac ini.",
-    "Everything you search for goes there, and nothing before you press Return. You can change it in Settings.": "Semua yang Anda cari dikirim ke sana, dan tidak ada yang dikirim sebelum Anda menekan Return. Ini bisa diubah di Pengaturan.",
     "Everywhere": "Di mana saja",
     "exactly when": "tepat ketika",
     "Explain": "Jelaskan",
@@ -1036,7 +1035,6 @@
     "For {0}": "Untuk {0}",
     "for {0}": "untuk {0}",
     "For {0} only. Each profile has its own.": "Hanya untuk {0}. Setiap profil punya temanya sendiri.",
-    "For {0}. Each profile has its own. It gets your words when you press Return, never while you type.": "Untuk {0}. Setiap profil punya mesinnya sendiri. Kata-kata Anda dikirim saat Anda menekan Return, tidak pernah saat Anda mengetik.",
     "Forest": "Hutan",
     "Forget": "Lupakan",
     "Formula": "Rumus",
@@ -3922,6 +3920,16 @@
     "“{0}” stopped at step {1}. {2}": "“{0}” berhenti di langkah {1}. {2}",
     "“{0}” was removed": "“{0}” dihapus",
     "“{0}” was stopped": "“{0}” dihentikan",
-    "“{0}” works on {1}": "“{0}” bekerja di {1}"
+    "“{0}” works on {1}": "“{0}” bekerja di {1}",
+    "Everything you search for goes there. You can change it in Settings.": "Semua yang Anda cari dikirim ke sana. Anda bisa mengubahnya di Pengaturan.",
+    "For suggestions": "Untuk saran",
+    "For {0}. Each profile has its own. Suggestions are asked for without cookies, and never with an address, a question for AI, pasted text or a long number, or in a private window.": "Untuk {0}. Setiap profil punya mesin pencarinya sendiri. Saran diminta tanpa cookie, dan tidak pernah dengan alamat, pertanyaan untuk AI, teks yang ditempel, atau angka panjang, dan tidak di jendela pribadi.",
+    "Give it an address for suggestions with Edit…": "Beri alamat untuk saran lewat Edit…",
+    "Optional": "Opsional",
+    "Suggestions while typing": "Saran saat mengetik",
+    "{0} does not say that other browsers may use them": "{0} tidak menyebut bahwa browser lain boleh memakainya",
+    "{0} gets your words when you press Return": "{0} menerima kata-kata Anda saat Anda menekan Return",
+    "{0} gets your words while you type": "{0} menerima kata-kata Anda saat Anda mengetik",
+    "{0} now suggests searches, so it gets your words while you type": "Sekarang {0} memberi saran pencarian, jadi mesin ini menerima kata-kata Anda saat Anda mengetik"
   }
 }

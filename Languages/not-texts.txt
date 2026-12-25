@@ -311,6 +311,7 @@ xxxxx  x
 {"command": {0}, "args": [{1}]}
 {0} ORDER BY last DESC LIMIT ?
 {0} Safe Storage
+{0} ai skill
 {0} cookies
 {0} for everything
 {0} icons

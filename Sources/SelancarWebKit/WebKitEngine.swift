@@ -41,6 +41,22 @@ public final class WebKitEngine: BrowserEngine {
         }
     }
 
+    public func text(of url: URL, limit: Int) async -> Data? {
+        let session = URLSession.favicons(through: data.proxyConfigurations)
+        defer { session.finishTasksAndInvalidate() }
+        guard let (bytes, response) = try? await session.bytes(from: url, delegate: NoOtherAddress()),
+            (response as? HTTPURLResponse)?.statusCode == 200
+        else { return nil }
+        var text = Data()
+        do {
+            for try await byte in bytes {
+                guard text.count < limit else { return nil }
+                text.append(byte)
+            }
+        } catch { return nil }
+        return text
+    }
+
     public func setProxy(_ proxy: EngineProxy?, done: @escaping () -> Void) {
         data.proxyConfigurations = proxy.map { [$0.configuration] } ?? []
         setCalls(proxy == nil)
@@ -508,6 +524,13 @@ extension WebKitPage: PageActions {
         }
         .map { PageCookie(name: $0.name, isHTTPOnly: $0.isHTTPOnly) }
     }
+}
+
+private final class NoOtherAddress: NSObject, URLSessionTaskDelegate {
+    nonisolated func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) { completionHandler(nil) }
 }
 
 extension WKContentWorld {
