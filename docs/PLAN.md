@@ -953,6 +953,18 @@ Selancar does not have its own plugin format. It uses what already exists.
 | Apps (connectors, MCP) | Let AI use a service without opening its page | Search Notion, create a GitHub issue |
 
 - **Any website can be pinned.** It gets its own place in the sidebar, with an unread count when the site shows one.
+- **At a glance** (the owner, 2026-12-25, after Dia's "Sign in to see events"). The pointer on a pinned site shows a small card with what is new there, without opening it. No AI takes part, and it costs nothing of a plan.
+  - **The count on the tile** stays as it is: only what the site shows itself, such as unread mail. From ten minutes before an event the tile of the calendar shows "10 min" there, and nothing else ever.
+  - **Calendar:** the next event is large, with its time, "in 12 min" and **Join** when it has a link for a call. Below it are up to four more of today, then **Open Calendar**. A free day says "Nothing more today".
+  - **The events come from the Mac's own calendar,** with the one question macOS has for it. So Google, Outlook and iCloud work alike when the person has them on the Mac, Selancar needs no account and no server, and nothing leaves the Mac. Google's own service would need Selancar to be registered and reviewed first.
+  - **The first time** the card says "See your next events here" with **Show Events**, and one line below: "macOS asks for your calendar. Events stay on this Mac, and AI does not see them." **Not Now** removes the offer for good; Settings has it again. Only a pinned calendar site ever offers this. When the Mac has no calendar yet, the card says how to add the account in System Settings and opens that page.
+  - **For each profile** the person chooses which calendars count, so work and private stay apart. The first time all are offered with their names, and none is shown before.
+  - **GitHub,** when it is connected under Apps: how many reviews and mentions wait, and the first four with their state. Read directly, never through AI. Without the connection there is only the usual label. More services follow only when they are connected and one look at them is useful.
+  - **Music and video** that plays shows the controls of the player here as well.
+  - **Look and movement:** a card in our own surface beside the tile, there after half a second and from one tile to the next at once, with a short fade and no sliding. It has its full size from the start. The pointer can go into it, and Escape closes it. It opens with the keyboard too, and VoiceOver reads the next event with the tile.
+  - **Never in the way:** no notification, no sound and no reminder, as the calendar app of the Mac does that. Nothing in private windows. While the screen is shared, the card shows times without names.
+  - **Careful with what others wrote:** the name of an event is only text, on one line. **Join** stands there only for an https link of a known service for calls, names that service, and opens it in a tab without joining by itself.
+  - **Light:** it is read when the card opens and when Selancar comes to the front, not all the time.
 - **App actions:** popular sites come with ready AI actions, such as "summarize unread" or "draft a reply" in Gmail. They are saved prompts with a list of allowed sites, not code, so people can share them safely and read them first.
 - **Gmail:** the person signs in on the website as usual, and AI uses the open page. No direct Gmail connection at first, because Google requires a security review for apps that read email.
 - **Connectors:** the person adds existing MCP servers and chooses which ones each chat may use.
@@ -2175,6 +2187,13 @@ After Stage 4AF and before the one build at the end. See **Replay**.
 - **Save as Video**
 
 **Pass when:** made-up tasks with clicks, typing, scrolling, two tabs, a question, a card, Stop and a step without a picture play as they happened, compared with what the page itself noted; dragging through a task of 100 steps drops no frames; the tests with hostile pages hold for the new pictures, for the notes and for every frame of a saved video; nothing typed in a covered field is found in any file, not even its length; AI and other apps can start neither the film nor the video; a task takes no longer with it than without; two hundred steps stay below 25 MB; an older Replay opens; and it works in a narrow window, in both languages, light and dark, with Reduce Motion, by keyboard and VoiceOver.
+
+### Stage 4AM: At a glance
+After Stage 4AK and before the one build at the end. See **At a glance** under Pinned sites.
+
+- The card beside a pinned site, the calendar of the Mac with its question and the choice for each profile, GitHub through its connection, and the controls of a player
+
+**Pass when:** with made-up calendars the card is right with no event, one now, one all day, twenty in a day, one that repeats, one at midnight and one in another time zone; after a no to macOS, or when the permission is taken away later, it says so once and nothing asks again by itself; a hostile name or link cannot run, look like a button or hide where **Join** leads; no event is found in AI chats, Replay, logs or files of Selancar; two profiles show only their own calendars; no request leaves the Mac for the calendar; and it works with tabs in the sidebar and on top, in both languages, light and dark, by keyboard and VoiceOver.
 
 ### Stage 4AL: Tabs on top, with Chrome as the reference
 Belongs to the redesign, after its small fixes of 2026-12-25. See **Tabs on top**.
