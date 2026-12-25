@@ -15,7 +15,9 @@ extension AppTests {
             shell.look.set(TabLayout.vertical)
             _ = await page("reef")
             let id = await page("bay")
-            func tile() -> CGRect? { TabArea.arrangement(for: shell).frames(store.outline).emptyTile }
+            func tile() -> CGRect? {
+                (TabArea.arrangement(for: shell) as? VerticalTabArrangement)?.pinPlace(store.outline, held: [])?.tile
+            }
             #expect(tile() != nil && !shell.look.knowsPins)
             store.setPinned(true, [id], from: .keyboard)
             try await until("the hint has done its work") { shell.look.knowsPins }

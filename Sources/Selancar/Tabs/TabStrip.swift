@@ -73,7 +73,7 @@ struct TabStrip: View {
         let outline = outline
         let (frames, joining) = framesNow(outline)
         ZStack(alignment: .topLeading) {
-            pinPlace(outline, frames)
+            pinPlace(outline)
             groupFields(outline, frames)
             AIItem(.chat, "tab.group", shell.ai) { SharedChatGroups(shell: shell, frames: frames) }
             ForEach(outline.allUnits.filter { needsField($0.tabs) && isBuilt($0, frames) }) { unit in field(unit, frames) }
@@ -148,23 +148,26 @@ struct TabStrip: View {
     }
 
     /// Where a tab goes to be pinned: until the first one is, and while a tab is held.
-    @ViewBuilder private func pinPlace(_ outline: TabOutline, _ frames: TabFrames) -> some View {
-        if let tile = frames.emptyTile {
-            EmptyTile(isWaiting: takesPin).frame(width: tile.width, height: tile.height).offset(x: tile.minX, y: tile.minY)
+    @ViewBuilder private func pinPlace(_ outline: TabOutline) -> some View {
+        if let place = (arrangement as? VerticalTabArrangement)?.pinPlace(outline, held: heldForPin) {
+            EmptyTile(isWaiting: place.takes).frame(width: place.tile.width, height: place.tile.height)
+                .offset(x: place.tile.minX, y: place.tile.minY)
                 .transition(.opacity)
-            PinHint { withAnimation(motion.move(.neighbors)) { shell.look.learnPins() } }
-                .frame(width: frames.pinHint.width, height: frames.pinHint.height)
-                .offset(x: frames.pinHint.minX, y: frames.pinHint.minY)
-                .transition(.opacity)
-        } else if takesPin, let tile = (arrangement as? VerticalTabArrangement)?.nextTile(outline) {
-            EmptyTile(isWaiting: true).frame(width: tile.width, height: tile.height).offset(x: tile.minX, y: tile.minY)
-                .transition(.opacity)
+            if let hint = place.hint {
+                PinHint(takes: place.takes) { withAnimation(motion.move(.neighbors)) { shell.look.learnPins() } }
+                    .frame(width: hint.width, height: hint.height)
+                    .offset(x: hint.minX, y: hint.minY)
+                    .transition(.opacity)
+            }
         }
     }
 
-    /// A tab is held that is not pinned yet.
-    private var takesPin: Bool {
-        held?.isInList == true && held?.group == nil && held?.tabs.first.map { store.tabs[$0]?.isPinned == true } == false
+    /// Tabs in the hand that were not pinned when they were taken.
+    private var heldForPin: [TabID] {
+        guard let held, held.isInList, held.group == nil, let first = held.tabs.first, let before,
+            before[first]?.isPinned == false
+        else { return [] }
+        return held.tabs
     }
 
     /// A tab that is still held may go back.
@@ -823,7 +826,7 @@ private struct OpenEdge: ViewModifier {
 
 /// Dashed, because nothing is there yet.
 private struct EmptyTile: View {
-    /// A tab is held that could go here.
+    /// A tab is held over it, and goes here when it is let go.
     let isWaiting: Bool
     @Environment(\.tabCorner) private var corner
     @Environment(\.style) private var style
@@ -839,16 +842,18 @@ private struct EmptyTile: View {
     }
 }
 
-/// Said until a tab is pinned, or until it is closed.
+/// Said until a tab is pinned, or until it is closed. Over the tile it says what letting go does.
 private struct PinHint: View {
+    let takes: Bool
     let close: () -> Void
 
     var body: some View {
         let _ = WorkCount.built("PinHint")
         HStack(spacing: 4) {
-            Text(say("Drag a tab here to pin it")).words(12).foregroundStyle(Theme.quiet)
+            Text(takes ? say("Let go to pin") : say("Drag a tab here to pin it")).words(12)
+                .foregroundStyle(takes ? Theme.ink : Theme.quiet)
                 .lineLimit(2).minimumScaleFactor(0.85).frame(maxWidth: .infinity, alignment: .leading)
-            RowButton(symbol: "xmark", label: say("Don’t show this again"), action: close).padding(.trailing, 4)
+            if !takes { RowButton(symbol: "xmark", label: say("Don’t show this again"), action: close).padding(.trailing, 4) }
         }
     }
 }

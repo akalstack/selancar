@@ -48,10 +48,6 @@ public struct TabFrames: Equatable, Sendable {
     /// rows is dead.
     public var touch: [TabOutline.RowID: CGRect] = [:]
     public var newTabButton: CGRect = .zero
-    /// Where the first pinned tab will be, while there is none.
-    public var emptyTile: CGRect?
-    /// The words beside it.
-    public var pinHint: CGRect = .zero
     public var size: CGSize = .zero
 
     /// How far a click reaches outside a tab.
@@ -224,14 +220,34 @@ public struct VerticalTabArrangement: TabArrangement, Equatable {
         return count % columns == 0 ? nil : tile(count)
     }
 
+    /// The dashed tile that shows where a tab goes to be pinned.
+    public struct PinPlace: Equatable, Sendable {
+        public var tile: CGRect
+        /// A tab is held over it, and letting go pins it.
+        public var takes = false
+        /// Where a few words stand beside it.
+        public var hint: CGRect?
+    }
+
+    /// - Parameter held: Tabs in the hand that were not pinned before. Over the tiles the list has them there already.
+    public func pinPlace(_ outline: TabOutline, held: [TabID]) -> PinPlace? {
+        if let index = outline.pinned.firstIndex(where: { $0.tabs.contains(where: held.contains) }) {
+            let isFirst = outline.pinned.allSatisfy { $0.tabs.contains(where: held.contains) }
+            return PinPlace(tile: tile(index), takes: true, hint: isFirst ? hint(after: outline.pinned.count - 1) : nil)
+        }
+        if outline.pinned.isEmpty, showsEmptyTile { return PinPlace(tile: tile(0), hint: held.isEmpty ? hint(after: 0) : nil) }
+        return held.isEmpty ? nil : nextTile(outline).map { PinPlace(tile: $0) }
+    }
+
+    private func hint(after index: Int) -> CGRect? {
+        let tile = tile(index), left = tile.maxX + 8
+        // Several at once may fill the row.
+        return width - left < 60 ? nil : CGRect(x: left, y: tile.minY, width: width - left, height: tile.height)
+    }
+
     public func frames(_ outline: TabOutline) -> TabFrames {
         var frames = TabFrames()
         for (index, unit) in outline.pinned.enumerated() { frames.place(unit, in: tile(index), isTile: true) }
-        if outline.pinned.isEmpty, showsEmptyTile {
-            let tile = tile(0), left = tile.maxX + 8
-            frames.emptyTile = tile
-            frames.pinHint = CGRect(x: left, y: tile.minY, width: max(0, width - left), height: tile.height)
-        }
 
         var y = rowsTop(outline)
         var open: TabGroup.ID?

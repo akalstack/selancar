@@ -42,6 +42,8 @@ extension EngineCheck {
             check("a drag \(name) moves the tab", store.tabs.tabs.map(\.id) != order && store.activeID == ids[1])
             check("and not the window", held == 0 && window.frame.origin == place)
 
+            if layout == .vertical { await pin(ids[2], from: frame(ids[2]), other: frame(ids[0])) }
+
             let count = store.tabs.tabs.count, last = store.inOrder(Set(ids))
             store.select(last[0], from: .keyboard)
             await pause(0.4)
@@ -58,8 +60,27 @@ extension EngineCheck {
         }
     }
 
+    /// Over the tile it is pinned when it is let go, wherever in that row. Somewhere else it is not.
+    private func pin(_ id: TabID, from start: CGRect, other: CGRect) async {
+        guard let stage = shell.stage as? StageView, let list = TabArea.arrangement(for: shell) as? VerticalTabArrangement,
+            let tile = list.pinPlace(store.outline, held: [])?.tile.offsetBy(dx: stage.tabs.frame.minX, dy: stage.tabs.frame.minY)
+        else { return check("an empty tile shows where a tab is pinned", false) }
+        for place in [CGPoint(x: other.maxX - 30, y: tile.midY), CGPoint(x: other.midX, y: other.midY)] {
+            let isOver = place.y == tile.midY
+            await drag(from: CGPoint(x: start.midX, y: start.midY), to: place, lets: false) {}
+            await pause(0.6)
+            let now = list.pinPlace(store.outline, held: [id])
+            check(isOver ? "a tab over the row of the tile goes there" : "a tab over the list does not", now?.takes == isOver)
+            MotionBench.mouse(.leftMouseUp, place, in: window)
+            await pause(0.6)
+            check("and letting go \(isOver ? "pins it" : "does not pin it")", store.tabs[id]?.isPinned == isOver)
+            store.setPinned(false, [id], from: .keyboard)
+            await pause(0.5)
+        }
+    }
+
     /// In small steps, as a hand does it.
-    private func drag(from start: CGPoint, to end: CGPoint, _ look: () -> Void) async {
+    private func drag(from start: CGPoint, to end: CGPoint, lets: Bool = true, _ look: () -> Void) async {
         MotionBench.mouse(.leftMouseDown, start, in: window)
         for step in 1...30 {
             let part = CGFloat(step) / 30
@@ -69,6 +90,6 @@ extension EngineCheck {
             await pause(0.016)
             look()
         }
-        MotionBench.mouse(.leftMouseUp, end, in: window)
+        if lets { MotionBench.mouse(.leftMouseUp, end, in: window) }
     }
 }
