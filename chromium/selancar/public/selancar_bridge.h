@@ -21,7 +21,7 @@ extern "C" {
 #endif
 
 // Change it with every change to this file. The engine refuses an interface with another version.
-#define SELANCAR_BRIDGE_VERSION 18
+#define SELANCAR_BRIDGE_VERSION 19
 
 // The same number that extensions see as the tab's id. 0 is no page.
 typedef int32_t SelancarPageID;
@@ -320,6 +320,11 @@ typedef struct SelancarClient {
   // A right click in a page. `menu` is the NSMenu, not shown yet. The interface may put items of its own into it: after
   // `link_item` for the link to `link`, and after `copy_item` for the selected text. Both are NSMenuItems or null.
   // Its items need the tag SELANCAR_MENU_TAG, because Chromium counts its own.
+  // The developer tools stand beside this page. `view` fills the whole place, an NSView that is borrowed until this comes
+  // again, and the page lies on it at `page`, from the upper left. Null when they are gone. With `hides` the page is
+  // not to be seen. `place` is the one the tools have, as in `page_tools_place`.
+  void (*page_tools_changed)(void* context, SelancarPageID id, void* view, SelancarRect page, bool hides,
+                             const char* place);
   void (*menu_opens)(void* context, SelancarPageID id, void* menu, const char* link, void* link_item, void* copy_item);
   // The engine closed a page. Its view is gone after this call.
   void (*page_closed)(void* context, SelancarPageID page);
@@ -534,7 +539,12 @@ typedef struct SelancarEngine {
   void (*page_wait)(SelancarPageID page);
   void (*page_end)(SelancarPageID page);
   // Chromium's developer tools, and the text a page is made of in a new tab.
-  void (*page_inspect)(SelancarPageID page);
+  // Opens and closes them, or opens them at "console" or to choose an "element". Empty for neither. Nothing happens on
+  // pages of the browser itself.
+  void (*page_inspect)(SelancarPageID page, const char* at);
+  // Opens them when they are not. Where they stand from now on in this profile: "right", "bottom", "left" or "undocked" for a window of their own.
+  // `remembered` is what the next ones begin with, when this place is only for as long as there is no room.
+  void (*page_tools_place)(SelancarPageID page, const char* place, const char* remembered);
   void (*page_source)(SelancarPageID page);
   // In bytes. 0 while nobody knows: Chromium measures every few minutes.
   int64_t (*page_memory)(SelancarPageID page);

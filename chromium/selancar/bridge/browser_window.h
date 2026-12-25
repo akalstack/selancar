@@ -20,6 +20,7 @@
 
 namespace selancar {
 
+class DockedTools;
 class ExtensionButtons;
 class SelancarWindow;
 class ExtensionKeys;
@@ -215,6 +216,7 @@ class SelancarWindow : public BrowserWindow,
   bool is_active_;
   std::unique_ptr<views::Widget> anchor_;
   std::unique_ptr<StubLocationBar> location_bar_;
+  std::unique_ptr<DockedTools> tools_;
   std::unique_ptr<SidePanel> side_panel_;
   std::unique_ptr<ExtensionButtons> extensions_;
   std::unique_ptr<ExtensionKeys> keys_;

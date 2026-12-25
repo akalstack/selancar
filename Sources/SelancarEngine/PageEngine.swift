@@ -126,7 +126,14 @@ public protocol PageEngine: AnyObject {
     var playsProtected: Bool { get }
     /// The engine has tools for people who build sites.
     var hasDeveloperTools: Bool { get }
-    func inspect()
+    /// Does nothing on a page of the browser itself. Only the person gets here, never AI.
+    func openTools(_ entry: ToolsEntry)
+    /// Opens them when they are not.
+    func placeTools(_ place: ToolsPlace)
+    /// Their view while they stand beside the page.
+    var tools: NSView? { get }
+    /// Where the page itself is in `view`, from the upper left. All of it but for its tools.
+    var contentPlace: CGRect { get }
     /// The text the page is made of, in a new tab.
     func showSource()
     /// Unloads a page that is not shown. Returns why the engine refused, or nil.
@@ -178,7 +185,19 @@ extension PageEngine {
     public func openAnyway() {}
     public func end() {}
     public var hasDeveloperTools: Bool { false }
-    public func inspect() {}
+    public func openTools(_ entry: ToolsEntry) {}
+    public func placeTools(_ place: ToolsPlace) {}
+    public var tools: NSView? { nil }
+    public var contentPlace: CGRect { CGRect(origin: .zero, size: view.bounds.size) }
+    /// From a point of the window, in the points of the page and from its upper left. Nil beside it.
+    public func onPage(_ point: CGPoint) -> CGPoint? {
+        let place = view.convert(point, from: nil)
+        let down = CGPoint(x: place.x, y: view.isFlipped ? place.y : view.bounds.height - place.y)
+        let page = contentPlace
+        return page.contains(down) ? CGPoint(x: down.x - page.minX, y: down.y - page.minY) : nil
+    }
+    /// What a page says about itself, in `view`.
+    public func inView(_ rect: CGRect) -> CGRect { rect.offsetBy(dx: contentPlace.minX, dy: contentPlace.minY) }
     public func showSource() {}
     public func focus() { view.window?.makeFirstResponder(view) }
     public func sleep() async -> String? { "This engine cannot unload a page." }

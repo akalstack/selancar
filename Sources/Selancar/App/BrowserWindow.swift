@@ -358,6 +358,7 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate, HasLiveColors {
     /// Browser shortcuts come before the page, so a site cannot take them.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         // macOS asks here first for every key with Command.
+        if setup == nil, shell.isForTools(event, at: firstResponder) { return super.performKeyEquivalent(with: event) }
         if setup == nil, shell.pressInPeek(event) { return true }
         if handleShortcut(event) { return true }
         // The menu bar asks about every command it has. A plain letter, which a page hands on too, is none of them.

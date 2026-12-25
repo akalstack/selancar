@@ -22,6 +22,7 @@
 #include "content/public/browser/keyboard_event_processing_result.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
+#include "selancar/bridge/docked_tools.h"
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/extension_buttons.h"
 #include "selancar/bridge/extension_keys.h"
@@ -53,6 +54,7 @@ SelancarWindow::SelancarWindow(BrowserWindowInterface* browser,
   anchor_->ShowInactive();
 
   location_bar_ = std::make_unique<StubLocationBar>(browser_);
+  tools_ = std::make_unique<DockedTools>(browser_);
   side_panel_ = std::make_unique<SidePanel>(browser_, id_);
   extensions_ = std::make_unique<ExtensionButtons>(browser_, id_);
   keys_ = std::make_unique<ExtensionKeys>(browser_, extensions_.get());

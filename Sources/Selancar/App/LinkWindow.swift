@@ -98,7 +98,8 @@ extension ShellModel {
         return switch command {
         case .closeTab, .closeWindow, .toggleFullScreen, .openAddress, .newTab, .newWindow, .newPrivateWindow, .settings: true
         case .reload, .copyAddress, .find, .findNext, .findPrevious, .zoomIn, .zoomOut, .actualSize, .printPage, .sharePage,
-            .takePicture, .developerTools, .pageSource, .toggleBookmark, .showSite:
+            .takePicture, .developerTools, .openConsole, .chooseElement, .toolsRight, .toolsBottom, .toolsLeft, .toolsWindow,
+            .pageSource, .toggleBookmark, .showSite:
             isPage
         case .translatePage: canTranslate
         case .back: canGoBack

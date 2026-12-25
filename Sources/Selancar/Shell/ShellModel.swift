@@ -1247,7 +1247,8 @@ final class ShellModel {
         case .unfoldPages: split?.folded.isEmpty == false
         case .sharePage: page?.url?.host() != nil
         case .find, .findNext, .findPrevious, .printPage, .takePicture: page != nil && page?.failure == nil
-        case .developerTools: page?.engine.hasDeveloperTools == true
+        case .developerTools, .openConsole, .chooseElement, .toolsRight, .toolsBottom, .toolsLeft, .toolsWindow:
+            page?.engine.hasDeveloperTools == true
         case .pageSource: page?.engine.hasDeveloperTools == true && page?.failure == nil && page?.url?.host() != nil
         case .zoomIn, .zoomOut, .actualSize, .clearSiteData, .pageProblems: page?.url?.host() != nil
         case .showSite: page?.url != nil
@@ -1352,7 +1353,13 @@ final class ShellModel {
         case .zoomIn: zoom(1)
         case .zoomOut: zoom(-1)
         case .actualSize: zoom(0)
-        case .developerTools: store.activePage?.engine.inspect()
+        case .developerTools: store.activePage?.engine.openTools(.toggle)
+        case .openConsole: store.activePage?.engine.openTools(.console)
+        case .chooseElement: store.activePage?.engine.openTools(.element)
+        case .toolsRight: store.activePage?.engine.placeTools(.right)
+        case .toolsBottom: store.activePage?.engine.placeTools(.bottom)
+        case .toolsLeft: store.activePage?.engine.placeTools(.left)
+        case .toolsWindow: store.activePage?.engine.placeTools(.window)
         case .pageSource: store.activePage?.engine.showSource()
         case .sharePage: share()
         case .takePicture: beginPicture()

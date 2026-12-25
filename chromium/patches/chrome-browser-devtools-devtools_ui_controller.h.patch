@@ -1,0 +1,34 @@
+diff --git a/chrome/browser/devtools/devtools_ui_controller.h b/chrome/browser/devtools/devtools_ui_controller.h
+index aecb3609bf..314e88d11c 100644
+--- a/chrome/browser/devtools/devtools_ui_controller.h
++++ b/chrome/browser/devtools/devtools_ui_controller.h
+@@ -32,7 +32,7 @@ class DevtoolsUIController {
+       BrowserWindowInterface* browser,
+       const std::vector<raw_ptr<ContentsContainerView, DanglingUntriaged>>&
+           contents_container_views);
+-  ~DevtoolsUIController();
++  virtual ~DevtoolsUIController();
+ 
+   DevtoolsUIController(const DevtoolsUIController&) = delete;
+   DevtoolsUIController& operator=(const DevtoolsUIController&) = delete;
+@@ -41,15 +41,15 @@ class DevtoolsUIController {
+ 
+   void TearDown();
+ 
+-  bool UpdateDevtools(content::WebContents* web_contents,
+-                      bool update_devtools_web_contents = true);
++  virtual bool UpdateDevtools(content::WebContents* web_contents,
++                              bool update_devtools_web_contents = true);
+ 
+   // Returns true if the browser window can dock a DevTools panel.
+-  bool CanDockDevtools() const;
++  virtual bool CanDockDevtools() const;
+ 
+   // Updates the visibility of the scrim that covers the devtools area.
+-  void SetDevtoolsScrimVisibility(content::WebContents* web_contents,
+-                                  bool visible);
++  virtual void SetDevtoolsScrimVisibility(content::WebContents* web_contents,
++                                          bool visible);
+ 
+  private:
+   // Controller for a single DevtoolsWebView owned by |contents_container_view|.

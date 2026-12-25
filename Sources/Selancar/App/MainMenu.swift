@@ -105,7 +105,10 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             menu.addItem(.separator())
             for name in [BrowserCommand.zoomIn, .zoomOut, .actualSize] { command(name, in: menu) }
             menu.addItem(.separator())
-            for name in [BrowserCommand.developerTools, .pageSource] { command(name, in: menu) }
+            for name in [BrowserCommand.developerTools, .openConsole, .chooseElement, .pageSource] { command(name, in: menu) }
+            let places = NSMenu(title: say("Place of the Developer Tools"))
+            for name in [BrowserCommand.toolsRight, .toolsBottom, .toolsLeft, .toolsWindow] { command(name, in: places) }
+            menu.addItem(withTitle: places.title, action: nil, keyEquivalent: "").submenu = places
             menu.addItem(.separator())
             command(.customize, in: menu)
             command(.standardLook, in: menu)
@@ -303,5 +306,17 @@ extension Shortcut {
 
     var menuModifiers: NSEvent.ModifierFlags {
         Self.flags.reduce(into: NSEvent.ModifierFlags()) { if modifiers.contains($1.1) { $0.insert($1.0) } }
+    }
+}
+
+extension ShellModel {
+    /// Shift-Command-D moves the developer tools, and Command-F searches in them, but only while the keyboard is there.
+    func isForTools(_ event: NSEvent, at place: NSResponder?) -> Bool {
+        guard event.type == .keyDown, let place = place as? NSView, let keys = Shortcut(event: event),
+            Shortcut.ofDeveloperTools.contains(keys)
+        else { return false }
+        return store.models.values.contains { model in
+            model.page?.engine.tools.map { place.isDescendant(of: $0) } ?? false
+        }
     }
 }

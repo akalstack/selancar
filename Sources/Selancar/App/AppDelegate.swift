@@ -48,6 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func start() {
         if LaunchOptions.isMeasured { HandsOff.begin(staysBehind: LaunchOptions.staysBehind) }
         Usage.launching()
+        EdgeHandles.make = { ResizeHandle() }
         center.look.appearance.apply()
         AppIcon.shared.start()
         center.look.didChangeShortcuts.listen(self) { [unowned self] in showMenu() }

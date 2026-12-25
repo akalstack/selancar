@@ -240,6 +240,10 @@ How they work is in [testing.md](testing.md).
 - [ ] **Ask DuckDuckGo whether its suggestions may stand beside a Google search.** You wished for it. Its rules forbid to "display any portion of the services within another service" (https://duckduckgo.com/acceptable-use), so it is not built. Google itself could be asked the same for its own suggestions
 - [ ] Read Ecosia's terms in a normal browser. Their page turned the look-up away
 
+## Stage 4AH
+- [ ] **Open the developer tools on a second screen with another scale** and press something in the page and in the tools: it should land where the pointer is. This Mac had only one screen for the checks
+- [ ] Drag the edge between a page and its tools with a real trackpad. The handle should come after a short rest, and the page follows the edge
+
 ## Stage 4I
 - [ ] Press firmly on a link on a real trackpad: its page should open over the one you read, and letting go should not follow the link. A script cannot press a trackpad
 - [ ] Make Selancar the default browser of this Mac and click a link in another app, such as a chat: it should open in a small window. The checks hand Selancar the same event of macOS without changing your default browser

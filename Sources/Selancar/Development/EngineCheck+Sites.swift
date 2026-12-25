@@ -218,13 +218,6 @@ extension EngineCheck {
         guard store.space.engine.keepsPermissions else { return }
 
         await studio()
-        let ownWindows = Set(NSApp.windows.map(ObjectIdentifier.init))
-        page.engine.inspect()
-        let tools = { NSApp.windows.first { !ownWindows.contains(ObjectIdentifier($0)) && $0.isVisible && $0.frame.width > 300 } }
-        check("the developer tools open", await wait { tools() != nil }, tools()?.title ?? "no window")
-        tools()?.performClose(nil)
-        check("and close", await wait { tools() == nil })
-
         await engineSettings()
 
         // The page's own script, not one of ours.

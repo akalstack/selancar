@@ -611,6 +611,11 @@ private final class Session {
                     copy: copyItem.map(item))
             }
         }
+        client.page_tools_changed = { context, id, tools, place, hides, side in
+            let view = tools.map { Unmanaged<NSView>.fromOpaque($0).takeUnretainedValue() }
+            let side = side.flatMap { ToolsPlace(rawValue: String(cString: $0)) }
+            Session.page(context, id) { $0.toolsChanged(view, page: place.rect, hides: hides, at: side) }
+        }
         client.page_closed = { context, id in Session.from(context).engines.values.forEach { $0.closed(id) } }
         client.page_activated = { Session.page($0, $1) { $0.delegate?.pageDidActivate($0) } }
         client.page_moved = { context, id, index, isPinned in
@@ -680,7 +685,9 @@ private final class Session {
                     }
                 return PasswordSuggestions.Row(name: String(cString: $0.name), kind: kind, detail: String(cString: $0.detail))
             }
-            Session.tell(context, id, .suggestions(PasswordSuggestions(rows: rows, field: field.rect)))
+            Session.page(context, id) {
+                $0.delegate?.page($0, .suggestions(PasswordSuggestions(rows: rows, field: $0.inView(field.rect))))
+            }
         }
         client.suggestion_selected = { Session.tell($0, $1, .selected($2 < 0 ? nil : Int($2))) }
         client.suggestions_closed = { Session.tell($0, $1, .suggestions(nil)) }
@@ -710,8 +717,11 @@ private final class Session {
         }
         client.passwords_changed = { Session.from($0).engines[$1]?.passwordsChanged() }
         client.password_field_focused = { context, page, request, site, field, isCode in
-            let field = PasswordField(request: request, site: String(cString: site!), place: field.rect, isCode: isCode)
-            Session.tell(context, page, .field(field))
+            Session.page(context, page) {
+                let place = $0.inView(field.rect)
+                let field = PasswordField(request: request, site: String(cString: site!), place: place, isCode: isCode)
+                $0.delegate?.page($0, .field(field))
+            }
         }
         client.password_field_left = { Session.tell($0, $1, .fieldLeft) }
         client.password_sent = { context, page, site, username, password in

@@ -90,7 +90,7 @@ final class EngineCheck {
             ("links", links),
             ("translate", translate), ("macros", macroRuns), ("macrotasks", macroTasks), ("outside", outside),
             ("claude", claudeCode), ("signin", signInForAI), ("import", importSecrets), ("suggestions", suggestions),
-            ("replay", replays),
+            ("replay", replays), ("tools", developerTools),
             ("input", input),
             ("resizing", resizing),
             ("windows", windows), ("profiles", profiles), ("passwords", passwords), ("forms", forms), ("apple", apple),

@@ -5,6 +5,14 @@ import SelancarEngine
 /// A tab in Chromium. Before its first address, and after it closed, there is only an empty view.
 final class ChromiumPage: ReaderPage {
     let view: NSView
+    /// Chromium's view of the page. The developer tools can stand beside it, see DockedTools.
+    private(set) weak var page: NSView?
+    weak var tools: NSView?
+    var toolsPlace = CGRect.zero
+    var hidesPage = false
+    var room = ToolsRoom()
+    var toolsMoved = Date.distantPast
+    var edge: ToolsEdge?
     private(set) var state = PageState()
     weak var delegate: (any PageEngineDelegate)?
     weak var linkCatcher: (any PageLinkCatcher)?
@@ -27,7 +35,7 @@ final class ChromiumPage: ReaderPage {
     var firstState: Data?
     private var shownZoom = 1.0
     private(set) var ground: NSColor?
-    private weak var gate: LinkGate?
+    weak var gate: LinkGate?
     // What plays, see ChromiumMedia.
     var media: PageMedia?
     var mediaCover: CGImage?
@@ -37,13 +45,15 @@ final class ChromiumPage: ReaderPage {
 
     init(engine: ChromiumEngine, size: CGSize) {
         self.engine = engine
-        view = NSView(frame: CGRect(origin: .zero, size: size))
+        let ground = PageGround(frame: CGRect(origin: .zero, size: size))
+        view = ground
         view.clipsToBounds = true
         let gate = LinkGate(frame: view.bounds)
         gate.autoresizingMask = [.width, .height]
         gate.page = self
         view.addSubview(gate)
         self.gate = gate
+        ground.resized = { [weak self] in self?.fitTools() }
     }
 
     /// The one its tab is in.
@@ -62,12 +72,15 @@ final class ChromiumPage: ReaderPage {
         page.autoresizingMask = [.width, .height]
         view.addSubview(page, positioned: .below, relativeTo: gate)
         gate?.target = page
+        self.page = page
     }
 
     func detach() {
         id = 0
         view.subviews.forEach { if $0 !== gate { $0.removeFromSuperview() } }
         gate?.target = nil
+        (page, tools, edge) = (nil, nil, nil)
+        room.close()
     }
 
     func couldNotOpen() {
@@ -173,8 +186,6 @@ final class ChromiumPage: ReaderPage {
     func stopLoading() { bridge.page_stop(id) }
     func waitLonger() { bridge.page_wait(id) }
     func end() { bridge.page_end(id) }
-    var hasDeveloperTools: Bool { true }
-    func inspect() { bridge.page_inspect(id) }
     func showSource() { bridge.page_source(id) }
     func focus() { bridge.page_focus(id) }
     func close() { engine.close(self) }

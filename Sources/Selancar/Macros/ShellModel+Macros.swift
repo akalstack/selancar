@@ -337,10 +337,9 @@ extension ShellModel {
     /// For the menu of the page, while the pointer is still where it was.
     func macroMenu() -> [NSMenuItem] {
         guard canUseMacros, !space.isPrivate, let page = store.activePage?.engine as? any PageActions & PageEngine,
-            let window = page.view.window
+            let window = page.view.window, let point = page.onPage(window.mouseLocationOutsideOfEventStream)
         else { return [] }
-        let point = page.view.convert(window.mouseLocationOutsideOfEventStream, from: nil), zoom = max(page.zoom, 0.1)
-        let place = CGPoint(x: point.x / zoom, y: (page.view.isFlipped ? point.y : page.view.bounds.height - point.y) / zoom)
+        let zoom = max(page.zoom, 0.1), place = CGPoint(x: point.x / zoom, y: point.y / zoom)
         return [.doing(say("Click This Whenever It Appears")) { [weak self] in self?.clickAlways(at: place, page) }]
     }
 

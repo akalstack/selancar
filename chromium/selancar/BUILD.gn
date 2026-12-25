@@ -18,6 +18,8 @@ source_set("bridge") {
     "bridge/browser_window.h",
     "bridge/devices.cc",
     "bridge/devices.h",
+    "bridge/docked_tools.cc",
+    "bridge/docked_tools.h",
     "bridge/downloads.cc",
     "bridge/downloads.h",
     "bridge/engine.cc",

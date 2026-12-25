@@ -82,6 +82,16 @@ public struct Shortcut: Hashable, Sendable {
     ]).union((1...9).map { Shortcut("\($0)") })
 }
 
+extension Shortcut {
+    /// What Chromium's developer tools do with these keys, while the keyboard is in them. Everywhere else they are Selancar's.
+    public static let ofDeveloperTools: Set<Shortcut> = [
+        Shortcut("d", [.shift, .command]), Shortcut("f"), Shortcut("g"), Shortcut("g", [.shift, .command]), Shortcut("p"),
+        Shortcut("o"), Shortcut("k"), Shortcut("["), Shortcut("]"), Shortcut("="), Shortcut("-"), Shortcut("0"),
+        Shortcut("f", [.option, .command]), Shortcut("p", [.shift, .command]), Shortcut("f", [.shift, .command]),
+        Shortcut("o", [.shift, .command]), Shortcut("m", [.shift, .command]),
+    ]
+}
+
 /// Which keys run which command: the defaults, and what the person changed.
 public struct ShortcutMap: Equatable, Sendable {
     /// Nil means that the person took the keys away.

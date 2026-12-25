@@ -16,7 +16,11 @@ extension ShellModel {
     /// - Parameter part: In the page's own points. Nil for all that is in view.
     func takePicture(of page: PageModel, part: CGRect?, in size: CGSize) {
         page.choosesPicture = false
-        Task { keep(await page.engine.snapshot().flatMap { PagePicture.cut($0, part, of: size) }, of: page) }
+        // Developer tools can stand beside the page, and are in no picture of it.
+        let place = page.engine.contentPlace, isAll = place.isEmpty || place.size == size
+        let part = isAll ? part : part.map { $0.intersection(place).offsetBy(dx: -place.minX, dy: -place.minY) }
+        guard part?.isEmpty != true else { return }
+        Task { keep(await page.engine.snapshot().flatMap { PagePicture.cut($0, part, of: isAll ? size : place.size) }, of: page) }
     }
 
     func takeWholePicture(of page: PageModel) {

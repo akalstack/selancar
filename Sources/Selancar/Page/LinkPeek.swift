@@ -82,7 +82,9 @@ extension ShellModel {
         case .back: page.canGoBack
         case .forward: page.canGoForward
         // These are about a tab, and it is none yet.
-        case .toggleApp, .makeQuickLink, .showMacros, .recordMacro, .readerView, .translatePage, .togglePin: false
+        case .toggleApp, .makeQuickLink, .showMacros, .recordMacro, .readerView, .translatePage, .togglePin,
+            .developerTools, .openConsole, .chooseElement, .toolsRight, .toolsBottom, .toolsLeft, .toolsWindow:
+            false
         default: nil
         }
     }
@@ -161,10 +163,8 @@ final class PressWatch {
     /// The link the person sees at this point of the window.
     static func link(at point: CGPoint, on page: any PageEngine) async -> URL? {
         guard let actions = page as? any PageActions else { return nil }
-        let place = page.view.convert(point, from: nil), size = page.view.bounds
-        let y = page.view.isFlipped ? place.y : size.height - place.y
-        guard size.contains(place) else { return nil }
-        let found = try? await actions.run(script, ["x": place.x / page.zoom, "y": y / page.zoom])
+        guard let place = page.onPage(point) else { return nil }
+        let found = try? await actions.run(script, ["x": place.x / page.zoom, "y": place.y / page.zoom])
         return found.flatMap { URL(string: $0) }.flatMap { ["https", "http"].contains($0.scheme) ? $0 : nil }
     }
 

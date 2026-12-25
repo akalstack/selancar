@@ -20,7 +20,7 @@ final class ChromiumFullScreen: NSObject, NSWindowDelegate {
     private var me: ChromiumFullScreen?
 
     init?(_ page: ChromiumPage, over parent: NSWindow?, didLeave: @escaping () -> Void) {
-        guard let content = page.view.subviews.first, let screen = parent?.screen ?? .main else { return nil }
+        guard let content = page.page, let screen = parent?.screen ?? .main else { return nil }
         self.page = page
         self.didLeave = didLeave
         window = Window(
@@ -77,6 +77,9 @@ final class ChromiumFullScreen: NSObject, NSWindowDelegate {
         // The tab may have closed in the meantime.
         if page.id != 0, let content = window.contentView?.subviews.first {
             move(content, into: page.view)
+            // Its developer tools have stayed below it.
+            if let tools = page.tools { page.view.addSubview(tools, positioned: .below, relativeTo: nil) }
+            page.layPage()
             page.focus()
         }
         window.delegate = nil

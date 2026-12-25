@@ -12,7 +12,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     case toggleBookmark, showBookmarks, showHistory, showDownloads
     case find, findNext, findPrevious, readerView, translatePage, showPlayer, zoomIn, zoomOut, actualSize, printPage, sharePage,
         takePicture,
-        developerTools, pageSource
+        developerTools, openConsole, chooseElement, toolsRight, toolsBottom, toolsLeft, toolsWindow, pageSource
     case moveToNewWindow, sleepTab, sleepOtherTabs, pageProblems, showSite, clearSiteData, clearData, importData, checkUpdates
     case settings, customize, standardLook, setup
     case toggleAssistant, showTasks, toggleFullChat, newChat, stopAnswer, explainSelection, rewriteSelection
@@ -171,6 +171,24 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
                 say("Developer Tools"), "hammer", Shortcut("i", [.option, .command]),
                 say(search: "inspect element console network debug")
             )
+        case .openConsole:
+            (
+                say("Developer Tools: Console"), "terminal", Shortcut("j", [.option, .command]),
+                say(search: "javascript log errors debug")
+            )
+        case .chooseElement:
+            (
+                say("Developer Tools: Choose an Element"), "cursorarrow.rays", Shortcut("c", [.option, .command]),
+                say(search: "inspect html css pick")
+            )
+        case .toolsRight:
+            (say("Developer Tools on the Right"), "rectangle.righthalf.inset.filled", nil, say(search: "dock inspect side"))
+        case .toolsBottom:
+            (say("Developer Tools at the Bottom"), "rectangle.bottomhalf.inset.filled", nil, say(search: "dock inspect side"))
+        case .toolsLeft:
+            (say("Developer Tools on the Left"), "rectangle.lefthalf.inset.filled", nil, say(search: "dock inspect side"))
+        case .toolsWindow:
+            (say("Developer Tools in Their Own Window"), "macwindow", nil, say(search: "undock inspect separate"))
         case .pageSource:
             (
                 say("Page Source"), "chevron.left.forwardslash.chevron.right", Shortcut("u", [.option, .command]),
@@ -305,7 +323,9 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
             .find, .findNext,
             .findPrevious, .zoomIn,
             .zoomOut,
-            .actualSize, .printPage, .sharePage, .takePicture, .developerTools, .pageSource, .showSite, .clearSiteData,
+            .actualSize, .printPage, .sharePage, .takePicture, .developerTools, .openConsole, .chooseElement, .toolsRight,
+            .toolsBottom,
+            .toolsLeft, .toolsWindow, .pageSource, .showSite, .clearSiteData,
             .pageProblems:
             .page
         case .showBookmarks, .showHistory, .showDownloads, .clearData, .importData: .library

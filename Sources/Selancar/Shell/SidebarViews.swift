@@ -1,5 +1,6 @@
 import AppKit
 import SelancarCore
+import SelancarEngine
 import SwiftUI
 
 /// Brings out a hidden sidebar when the pointer rests at the edge of the window, and puts it back when the
@@ -76,7 +77,7 @@ final class PeekWatch: NSResponder {
 }
 
 /// The small line in the middle of a gap that can be dragged. The same one between all parts of the window.
-final class ResizeHandle: SurfaceView {
+final class ResizeHandle: SurfaceView, EdgeHandle {
     static let length: CGFloat = 44
     /// An even width, so it is exactly in the middle of a gap of 8 points on every screen.
     static let width: CGFloat = 4

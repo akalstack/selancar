@@ -18,7 +18,6 @@
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/chrome_browser_main_extra_parts.h"
-#include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/lifetime/application_lifetime.h"
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
 #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
@@ -51,6 +50,7 @@
 #include "extensions/common/extension.h"
 #include "selancar/bridge/browser_window.h"
 #include "selancar/bridge/devices.h"
+#include "selancar/bridge/docked_tools.h"
 #include "selancar/bridge/downloads.h"
 #include "selancar/bridge/extension_buttons.h"
 #include "selancar/bridge/extension_center.h"
@@ -257,11 +257,12 @@ const SelancarEngine kTable = {
     .page_wait = [](SelancarPageID id) { WithPage(id, [](Page& page) { page.Wait(); }); },
     .page_end = [](SelancarPageID id) { WithPage(id, [](Page& page) { page.End(); }); },
     .page_inspect =
-        [](SelancarPageID id) {
-          WithPage(id, [](Page& page) {
-            DevToolsWindow::OpenDevToolsWindow(page.contents(),
-                                               DevToolsOpenedByAction::kMainMenuOrMainShortcut);
-          });
+        [](SelancarPageID id, const char* at) {
+          WithPage(id, [&](Page& page) { OpenTools(page.contents(), at); });
+        },
+    .page_tools_place =
+        [](SelancarPageID id, const char* place, const char* remembered) {
+          WithPage(id, [&](Page& page) { PlaceTools(page.contents(), place, remembered); });
         },
     .page_source =
         [](SelancarPageID id) {

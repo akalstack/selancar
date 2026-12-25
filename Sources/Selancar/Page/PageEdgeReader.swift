@@ -34,7 +34,7 @@ final class PageEdgeReader {
         // Scrolled down, something else is at the edge. What was found at the top stays.
         if page.edge?.document == document, await isScrolled(page) { return false }
         guard !Task.isCancelled, let picture = await page.engine.topEdge(), !Task.isCancelled else { return false }
-        let color = await color(of: picture, width: page.engine.view.bounds.width)
+        let color = await color(of: picture, width: page.engine.contentPlace.width)
         guard !Task.isCancelled, page.document == document else { return false }
         let edge = PageModel.Edge(document: document, color: color)
         guard page.edge != edge else { return false }
