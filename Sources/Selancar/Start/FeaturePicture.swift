@@ -274,12 +274,14 @@ struct FeaturePicture: View {
     let feature: StartFeature
     var side = FeaturePictureView.side
     var isLit = false
+    /// Nothing in it moves, whatever is on it. What moves ends at once.
+    var isStill = false
     @Environment(\.style) private var style
 
     var body: some View {
         Group {
             if style.icons == .standard {
-                Drawing(feature: feature, isLit: isLit)
+                Drawing(feature: feature, isLit: isLit, isStill: isStill)
             } else {
                 Sign(feature.symbol).font(.system(size: side * 0.5)).foregroundStyle(Theme.symbol)
             }
@@ -291,12 +293,13 @@ struct FeaturePicture: View {
     private struct Drawing: NSViewRepresentable {
         let feature: StartFeature
         let isLit: Bool
+        let isStill: Bool
         @Environment(MotionSettings.self) private var motion
 
         func makeNSView(context: Context) -> FeaturePictureView { FeaturePictureView(feature) }
 
         func updateNSView(_ view: FeaturePictureView, context: Context) {
-            view.isStill = motion.effects != .full
+            view.isStill = isStill || motion.effects != .full
             view.isLit = isLit
         }
     }

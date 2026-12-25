@@ -8,11 +8,15 @@ final class PageFit {
     private var wanted: CGSize = .zero
     private var work: Task<Void, Never>?
     private let beside = NSView()
-    private let resize: (any PageEngine, CGSize) -> Void
+    private let resize: (any PageEngine, CGSize, CGImage?) -> Void
     /// How long the page may take to say what is read. After that it gets its size without.
     private static let patience = Duration.milliseconds(25)
+    /// The same for a picture of how it is now. Until then nothing of the page changes.
+    private static let picturePatience = Duration.milliseconds(60)
+    private var isDrawing = false
 
-    init(in content: NSView, resize: @escaping (any PageEngine, CGSize) -> Void) {
+    /// - Parameter resize: Also gets how the page looked before, when that was wanted and there in time.
+    init(in content: NSView, resize: @escaping (any PageEngine, CGSize, CGImage?) -> Void) {
         self.content = content
         self.resize = resize
         beside.wantsLayer = true
@@ -20,31 +24,41 @@ final class PageFit {
         beside.setAccessibilityHidden(true)
     }
 
-    var isBusy: Bool { work != nil || beside.superview != nil }
+    /// The page has not drawn itself at its size yet.
+    var isBusy: Bool { isWaiting || isDrawing }
+    /// It does not even have it yet.
+    var isWaiting: Bool { work != nil }
 
     /// Something else is shown now, or a size that has to be there at once.
     func stop() {
         work?.cancel()
         work = nil
+        isDrawing = false
         beside.removeFromSuperview()
     }
 
     /// The last size counts. One that was only wanted for a moment is never laid out.
-    func change(_ page: any PageEngine, to size: CGSize) {
+    /// - Parameter keepsOld: Something slides over a part of the page that goes away, and its old picture is seen there.
+    func change(_ page: any PageEngine, to size: CGSize, keepsOld: Bool = false) {
         wanted = size
         guard work == nil else { return }
         work = Task { [weak self] in
+            let picture = keepsOld ? Task { await Self.picture(of: page) } : nil
             await Self.atMost(Self.patience) { await page.holdPlace() }
+            let before = await picture?.value
             guard !Task.isCancelled, let self else { return }
             work = nil
             let old = page.view.frame.size
             if wanted != old { cover(old, of: page) }
             // Also without a change: it lets go of the place it holds.
-            resize(page, wanted)
+            resize(page, wanted, before ?? nil)
+            isDrawing = true
             let size = wanted
             Task { await page.keepPlace() }
             await page.didRenderCurrentSize()
-            if wanted == size, work == nil { beside.removeFromSuperview() }
+            guard wanted == size, work == nil else { return }
+            isDrawing = false
+            beside.removeFromSuperview()
         }
     }
 
@@ -54,6 +68,12 @@ final class PageFit {
         beside.layer?.backgroundColor = ground.cgColor
         beside.frame = CGRect(x: old.width, y: 0, width: wanted.width - old.width, height: wanted.height)
         if beside.superview !== content { content.addSubview(beside, positioned: .above, relativeTo: page.view) }
+    }
+
+    private static func picture(of page: any PageEngine) async -> CGImage? {
+        var picture: CGImage?
+        await atMost(picturePatience) { picture = await page.snapshot() }
+        return picture
     }
 
     private static func atMost(_ time: Duration, _ work: @escaping () async -> Void) async {

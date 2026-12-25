@@ -57,6 +57,17 @@ extension AppTests {
             }
         }
 
+        @Test func `a hand that trembles did not leave, and one that went away did`() {
+            var rest = PictureRest()
+            rest.pointerCameOrWent(at: .zero)
+            #expect(!rest.isResting, "nobody clicked")
+            rest.click(at: CGPoint(x: 100, y: 100))
+            rest.pointerCameOrWent(at: CGPoint(x: 102, y: 99))
+            #expect(rest.isResting)
+            rest.pointerCameOrWent(at: CGPoint(x: 100, y: 180))
+            #expect(!rest.isResting)
+        }
+
         /// What a Mac would say, without touching this one.
         private final class PretendMac {
             var current = "chrome", installed: Set = ["chrome", "selancar"], says = true, asked: [String] = []

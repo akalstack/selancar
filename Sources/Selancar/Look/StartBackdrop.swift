@@ -9,6 +9,8 @@ final class StartBackdrop: NSView {
     /// What the drawing was made for.
     private var drawn: (kind: DrawnBackground, size: CGSize)?
     private var isShown = false
+    /// The sidebar or the panel comes or goes beside it.
+    private var makesRoom = false
 
     init(_ look: ProfileLook) {
         self.look = look
@@ -32,7 +34,21 @@ final class StartBackdrop: NSView {
 
     /// - Parameter stays: The page of the new tab has nothing to show yet.
     func arrange(_ layout: ShellLayout, stays: Bool = false, with spring: LayerSpring?) {
+        let parts = [picture, veil], before = parts.map(\.frame), room = bounds.size
         move(to: layout.card, with: spring)
+        makesRoom = spring != nil && isShown && layout.view == .start && room != bounds.size
+        // The picture goes with what lies on it. It covers the ground on the whole way, because it does at both ends.
+        if let spring, makesRoom, !picture.isHidden {
+            updateLayer()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            for (part, old) in zip(parts, before) {
+                let next = part.frame
+                part.frame = old
+                Self.move(part, to: next, with: spring)
+            }
+            CATransaction.commit()
+        }
         layer?.maskedCorners = .lower
         isShown = layout.view == .start || stays
         fade(to: isShown ? 1 : 0, over: spring == nil ? nil : isShown ? 0.24 : 0.12)
@@ -40,7 +56,13 @@ final class StartBackdrop: NSView {
     }
 
     /// After a movement.
-    func rest() { isHidden = !isShown }
+    func rest() {
+        isHidden = !isShown
+        makesRoom = false
+        guard isShown, !drawing.isHidden, let drawn, drawn.size != bounds.size else { return }
+        dissolve()
+        needsDisplay = true
+    }
 
     override func setFrameSize(_ size: NSSize) {
         super.setFrameSize(size)
@@ -60,8 +82,13 @@ final class StartBackdrop: NSView {
             return
         }
         drawing.isHidden = false
+        // Something slides over it. Until that has arrived, the drawing stays as it is.
+        if makesRoom, let drawn, drawn.kind == kind, drawn.size.width > bounds.width, drawn.size.height == bounds.height {
+            return BackdropDrawing.paint(drawing, in: look.palette, side)
+        }
         drawing.frame = bounds
         if drawn?.kind != kind || drawn?.size != bounds.size {
+            if makesRoom { dissolve() }
             drawing.sublayers = BackdropDrawing.layers(kind, in: bounds.size)
             drawn = (kind, bounds.size)
         }

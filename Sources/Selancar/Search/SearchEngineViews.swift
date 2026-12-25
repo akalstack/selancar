@@ -134,7 +134,7 @@ struct SearchEngineSettings: View {
             SuggestionSwitch(search: search).setting(say("Suggestions while typing"))
             ForEach(search.choice.own) { engine in
                 HStack(spacing: 10) {
-                    EngineIcon(engine: engine, size: 18)
+                    EngineIcon(engine: engine, size: 16).frame(width: 18, height: 18)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(engine.name).words(13).foregroundStyle(Theme.ink)
                         Text(engine.address).words(12).foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.middle)

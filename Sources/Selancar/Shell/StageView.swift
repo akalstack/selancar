@@ -46,11 +46,8 @@ final class StageView: NSView, ShellStage {
     private let frameGround = WindowGround(nil)
     private let sheetGround = SurfaceView(radius: Theme.sheetRadius, ground: .pageLayer)
     private let sidebarGround = SurfaceView(radius: Theme.sheetRadius, ground: .panelLayer)
-    /// Seen only while the sidebar or the panel slides in, see `arrangeRooms`.
-    private let sidebarRoom: NSView
-    private let sidebarRoomGround = SurfaceView(radius: Theme.sheetRadius, ground: .panelLayer)
-    private let panelRoom = SurfaceView(
-        fill: Theme.surface, border: Theme.sheetEdge, radius: Theme.sheetRadius, clips: true, ground: .pageLayer)
+    /// Seen only while the sidebar or the panel slides in beside a page, see `arrangeOldSheet`.
+    let oldSheet = OldSheetView()
     private let start: NSView
     let pages: PagesView
     let ghost: GhostView
@@ -107,7 +104,6 @@ final class StageView: NSView, ShellStage {
         let tinted: () -> Shade? = { [unowned shell] in shell.toolbarTint }
         background = host(ChromeBackground())
         sidebar = host(SidebarSurface(look: shell.space.look, isBeside: { [unowned shell] in !shell.sidebarFloats }))
-        sidebarRoom = host(SidebarSurface(look: shell.space.look, isBeside: { true }))
         figure = host(SidebarFigure(shell: shell), isCalm: true)
         barPicture = PictureGround(shell.space.look, .bar, radius: nil)
         profileGlow = ProfileGlow(.sidebar, shell: shell)
@@ -161,7 +157,7 @@ final class StageView: NSView, ShellStage {
         // The sidebar and its tabs lie above the pages, because a hidden sidebar slides out over them.
         backstage.setAccessibilityHidden(true)
         for view in [
-            backstage, frameGround, background, barPicture, barGlow, dragArea, sidebarRoomGround, sidebarRoom, panelRoom, toolbar,
+            backstage, frameGround, background, barPicture, barGlow, dragArea, oldSheet, toolbar,
             pages, sidePanel,
             panelShadow,
             backdrop, glow, start,
@@ -203,6 +199,7 @@ final class StageView: NSView, ShellStage {
             (pages.activeAddress ?? address).button.isChosen = self.shell.sitePanel.isOpen
         }
         shell.bar.handOver = { [weak self] in self?.handOverAddress() }
+        pages.oldPicture = { [oldSheet] in oldSheet.show($0, of: $1) }
         registerForDraggedTypes(Self.chatTypes)
         input.energyChanged = { [glow] in glow.energy = $0 }
         panelShadow.isHidden = true
@@ -602,6 +599,7 @@ final class StageView: NSView, ShellStage {
         // Only the edge is on its way, and all the rest has its place when that has arrived.
         if edgeIsMoving, layout == old, tabBefore == shell.store.activeID { return }
         generation += 1
+        letPanelsGo()
         // What is open already is there at once when somebody goes to it. Only what opens and closes may fade.
         let isOtherTab = tabBefore != shell.store.activeID
         tabBefore = shell.store.activeID
@@ -611,21 +609,27 @@ final class StageView: NSView, ShellStage {
         if isOtherTab, let split = layout.split, split.id == old.split?.id, let id = layout.activePane {
             shell.name(ofPage: id).map(shell.announce)
         }
-        let fades = motion.effects == .reduced && layout != old && layout.window == old.window && !isOtherTab
         endEdge()
         let edge = isLive ? nil : crossing(from: old, with: spring)
         // Between a page and the full chat nothing else moves.
         let spring = Set([old.view, layout.view]) == [.page, .chat] ? nil : spring
         let leavesPage = edge != nil && layout.view == .chat
         edgeIsMoving = edge != nil
-        // What stands beside the sidebar and the panel has its new place and size at once. Only those two are on their way.
+        // A page beside the sidebar and the panel has its new place and size at once. Only those two are on their way. A new
+        // tab and a full chat make room with them, as one piece: their middle goes where it belongs and never jumps.
         let isOtherSize =
             old.view == layout.view
             && (old.card != layout.card || old.page != layout.page || old.tabs != layout.tabs || old.split != layout.split)
-        let beside = isOtherSize ? nil : spring
+        let isSameWindow = old.window == layout.window && old.tabs == layout.tabs && !isOtherTab
+        let makesRoom =
+            isOtherSize && isSameWindow && layout.view != .page && old.isEditorBeside == layout.isEditorBeside
+        let beside = isOtherSize && !makesRoom ? nil : spring
+        // Something that only fades in would show the bare ground where the page was.
+        let fades =
+            motion.effects == .reduced && layout != old && layout.window == old.window && !isOtherTab && !isOtherSize
         // The panel stands beside a page. In a full chat the chat is what is beside.
         let inPanel = layout.view == .page ? spring : beside
-        arrangeRooms(from: old, with: spring)
+        arrangeOldSheet(from: old, isSameWindow: isSameWindow, with: spring)
         checkPanel?.follow(over: layout.page, with: nil)
         // They belong to the page place of this tab and to the chat beside it.
         if let view = allPages {
@@ -718,7 +722,7 @@ final class StageView: NSView, ShellStage {
         arrangeAddress(from: old, with: beside)
         // What these show follows the view. SwiftUI would draw all of them on every frame of the movement for that.
         if spring != nil, layout.view != old.view || layout.isAssistantOpen != old.isAssistantOpen {
-            if !isOtherSize { navigation.dissolve() }
+            if beside != nil { navigation.dissolve() }
             input.dissolveButtons()
         }
         if !leavesPage { sidePanel.arrange(layout, trades: toExtension || fromExtension, with: spring, motion: motion) }
@@ -804,7 +808,8 @@ final class StageView: NSView, ShellStage {
         }
         let current = generation
         if let spring {
-            DispatchQueue.main.asyncAfter(deadline: .now() + spring.duration) { [weak self] in
+            let waits = isSameWindow && holdPanels(from: old)
+            DispatchQueue.main.asyncAfter(deadline: .now() + spring.duration + (waits ? Self.pagePatience : 0)) { [weak self] in
                 guard let self, current == generation else { return }
                 rest()
             }
@@ -866,23 +871,59 @@ final class StageView: NSView, ShellStage {
         frame.insetBy(dx: -ShellLayout.buttonReach, dy: -ShellLayout.buttonReach)
     }
 
-    // MARK: The room for the sidebar and the panel
+    // MARK: Beside the sidebar and the panel
 
-    /// At the click the room is there, in the color of what slides into it. Nothing else shows until that has arrived.
-    private func arrangeRooms(from old: ShellLayout, with spring: LayerSpring?) {
-        let sidebar = spring != nil && layout.isSidebarOpen && (!old.isSidebarOpen || !sidebarRoom.isHidden)
-        let panel =
-            spring != nil && layout.view == .page && layout.hasPanel && !layout.isPanelFloating
-            && (!old.hasPanel || !panelRoom.isHidden)
-        for (view, isShown, frame) in [
-            (sidebarRoom, sidebar, layout.sidebar), (sidebarRoomGround, sidebar, layout.sidebar),
-            (panelRoom, panel, layout.assistantPanel),
-        ] as [(NSView, Bool, CGRect)] {
-            view.isHidden = !isShown
-            guard isShown else { continue }
-            view.fill(frame)
-            (view as? SurfaceView)?.keepGround(with: nil)
+    /// Opening beside a page: it has its new size at the click, and what was there stays until the sidebar or the panel is
+    /// over it. Closing, the finished page lies below them.
+    private func arrangeOldSheet(from old: ShellLayout, isSameWindow: Bool, with spring: LayerSpring?) {
+        let opens =
+            spring != nil && isSameWindow && old.view == .page && layout.view == .page
+            && layout.sheet.width < old.sheet.width
+        // Pressed again on the way, it still has what stood there first.
+        if opens, oldSheet.isHidden { oldSheet.keep(old, tint: tint.color, pages: pages.places) }
+        if !isSameWindow || layout.view != .page { oldSheet.forget() }
+        oldSheet.follow(layout, with: spring)
+        pages.keepsOld = opens
+    }
+
+    /// How long a panel that closes waits for the page below it, in seconds. After that the page's own color is there.
+    private static let pagePatience = 0.1
+    private var heldPanels: [CALayer] = []
+
+    /// The page needs a moment to draw what was below the sidebar or the panel. They stand still for it, and go on from
+    /// there. Everything that is on its way with them waits too, or the edges would come apart.
+    /// - Returns: Whether something waits.
+    private func holdPanels(from old: ShellLayout) -> Bool {
+        guard old.view == .page, layout.view == .page, layout.page.width > old.page.width, pages.isFitting else { return false }
+        var views: [NSView?] = [oldSheet]
+        if old.hasPanel, !layout.hasPanel { views += [chat, list, sidePanel, input, picture, pageIcons, panelShadow] }
+        if old.isSidebarOpen, !layout.isSidebarOpen {
+            views += [sidebar, sidebarGround, profileGlow, figure, tabs, profiles, player, sidebarButton]
         }
+        guard views.count > 1 else { return false }
+        heldPanels = views.compactMap { $0?.layer }
+        for layer in heldPanels {
+            let now = layer.convertTime(CACurrentMediaTime(), from: nil)
+            layer.speed = 0
+            layer.timeOffset = now
+        }
+        let current = generation, end = ContinuousClock.now + .seconds(Self.pagePatience)
+        Task { [weak self] in
+            while let self, current == generation, pages.isFitting, ContinuousClock.now < end {
+                try? await Task.sleep(for: .milliseconds(4))
+            }
+            if let self, current == generation { letPanelsGo() }
+        }
+        return true
+    }
+
+    private func letPanelsGo() {
+        for layer in heldPanels {
+            let stopped = layer.timeOffset
+            (layer.speed, layer.timeOffset, layer.beginTime) = (1, 0, 0)
+            layer.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) - stopped
+        }
+        heldPanels = []
     }
 
     /// After a movement: what cannot be seen stops drawing, and the page takes its final size.
@@ -893,7 +934,8 @@ final class StageView: NSView, ShellStage {
         player.isHidden = !layout.isSidebarShown && !shell.media.hangs
         start.isHidden = layout.view != .start
         backdrop.rest()
-        [sidebarRoom, sidebarRoomGround, panelRoom].forEach { $0.isHidden = true }
+        letPanelsGo()
+        oldSheet.forget()
         sidePanel.rest(isOpen: layout.isExtensionOpen)
         chat?.isHidden = layout.view == .start || (layout.view == .page && (!layout.isAssistantOpen || layout.isListOpen))
         list?.isHidden = !layout.isListOpen
@@ -1122,8 +1164,10 @@ final class StageView: NSView, ShellStage {
     func pointer(at point: CGPoint) { peek.pointer(at: point) }
 
     private func arrangeStart(from old: ShellLayout, with spring: LayerSpring?) {
-        start.move(to: layout.card, with: spring)
         let isShown = layout.view == .start
+        // It is laid out anew around its middle.
+        let shift = isShown && old.view == .start ? (old.card.width - layout.card.width) / 2 : 0
+        start.move(to: layout.card, with: spring, shift: CGPoint(x: shift, y: 0))
         if isShown { start.isHidden = false }
         start.fade(to: isShown ? 1 : 0, over: spring == nil ? nil : isShown ? 0.24 : 0.12)
         tabs.isHidden = false

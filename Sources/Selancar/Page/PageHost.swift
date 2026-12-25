@@ -100,10 +100,12 @@ final class PageHostView: SurfaceView {
     /// - Parameters:
     ///   - rest: The size the page has at the end of the movement.
     ///   - offset: How far the page waits outside, beside a full chat.
+    ///   - keepsOld: Something slides over the part of the page that goes away.
     func arrange(
         tab: TabID?, page model: PageModel?, frame: CGRect, rest: CGSize, offset: CGFloat = 0, isHidden hides: Bool,
-        _ movement: Movement
+        keepsOld: Bool = false, _ movement: Movement
     ) {
+        letGo()
         let isNew = model?.engine !== page
         // Behind a full chat or a new tab the old page is still here, but nobody saw it last.
         let wasSeen = !isHiddenOrHasHiddenAncestor && !isHeld && bounds.intersects(content.frame)
@@ -122,10 +124,11 @@ final class PageHostView: SurfaceView {
         case .live where !isNew: apply(sizing.follow(rest))
         default:
             let keepsPlace = if case .fit = movement { !isNew } else { false }
-            apply(sizing.begin(target: rest, keepsPlace: keepsPlace))
+            apply(sizing.begin(target: rest, keepsPlace: keepsPlace), keepsOld: keepsOld)
         }
         content.move(to: CGRect(origin: CGPoint(x: offset, y: 0), size: sizing.size), with: movement.spring)
         overlay.fill(CGRect(origin: .zero, size: rest))
+        if !fit.isWaiting { settled = frame } else if keepsOld { look(as: settled) }
         if isNew, let tab, let model { showPicture(of: tab, until: model) }
         if self.model !== model {
             self.model = model
@@ -134,6 +137,30 @@ final class PageHostView: SurfaceView {
         }
         showTint()
     }
+
+    // MARK: Until the page has its new size
+
+    /// Where this was when its page got the size it still has.
+    private var settled = CGRect.zero
+
+    /// For the moment in which its old picture is taken, the page still is what it was, and at its old place.
+    private func look(as old: CGRect) {
+        guard !old.isEmpty, old != frame, let layer else { return }
+        func hold(_ keyPath: String, _ value: NSValue) {
+            let animation = CABasicAnimation(keyPath: keyPath)
+            (animation.fromValue, animation.toValue) = (value, value)
+            animation.isAdditive = true
+            animation.fillMode = .backwards
+            // It is let go before. This is only for an engine that says nothing at all.
+            animation.duration = 0.3
+            layer.add(animation, forKey: Self.held + keyPath)
+        }
+        hold("position", NSValue(point: CGPoint(x: old.minX - frame.minX, y: old.minY - frame.minY)))
+        hold("bounds.size", NSValue(size: CGSize(width: old.width - frame.width, height: old.height - frame.height)))
+    }
+    private static let held = "held."
+
+    private func letGo() { for keyPath in ["position", "bounds.size"] { layer?.removeAnimation(forKey: Self.held + keyPath) } }
 
     // MARK: The color at its upper edge
 
@@ -186,6 +213,7 @@ final class PageHostView: SurfaceView {
 
     /// Another tab takes this place, or none.
     func leave() {
+        letGo()
         isHeld = false
         isHidden = true
         bar.leave()
@@ -250,7 +278,7 @@ final class PageHostView: SurfaceView {
 
     // MARK: Laying out the page
 
-    private func apply(_ step: PageSizing.Step) {
+    private func apply(_ step: PageSizing.Step, keepsOld: Bool = false) {
         switch step {
         case .keep:
             break
@@ -266,14 +294,23 @@ final class PageHostView: SurfaceView {
                 fit.stop()
                 return setPageSize(size)
             }
-            fit.change(page, to: size)
+            fit.change(page, to: size, keepsOld: keepsOld)
         }
     }
-    private lazy var fit = PageFit(in: content) { [weak self] page, size in
-        if self?.page === page { self?.setPageSize(size) }
+    private lazy var fit = PageFit(in: content) { [weak self] page, size, before in
+        guard let self, self.page === page else { return }
+        if let before, let tab = pane.tab { (superview as? PagesView)?.oldPicture(before, tab) }
+        letGo()
+        settled = frame
+        setPageSize(size)
     }
 
-    /// For tests: the page has not drawn itself at its size yet.
+    var place: PagesView.Place? {
+        guard !isHidden, !isHeld, let tab = pane.tab, let page else { return nil }
+        return PagesView.Place(tab: tab, frame: frame, ground: page is OwnTab ? nil : page.ground)
+    }
+
+    /// The page has not drawn itself at its size yet.
     var isFitting: Bool { fit.isBusy }
 
     /// A tab that wakes up shows how it was, until its page has something to show.

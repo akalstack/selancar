@@ -25,7 +25,7 @@ The commit is where a fault was fixed. "None" means no fault was found.
 | The sidebar looks in from the edge | `StageView.peek` | measured | None | |
 | A pinned tab, or pages side by side, is chosen in the list | `TabStrip.field` | measured | The highlight of the list traveled to it and lay on its background. There is no such highlight since 2026-12-25 | 803be8f |
 | The tabs move to the top and back | `StageView.fitTabs` | measured | They lay over the address on their way | 18fa15d |
-| A page changes its size | `PageFit`, `PageHost` | tests written, not measured yet | It moved and blended together with the panel. Since 2026-12-25 it has its new size at the click, and only the panel slides, into a room that has its color already (the owner) | |
+| A page changes its size | `PageFit`, `PageHost` | tests written, not measured yet | It moved and blended together with the panel. Since 2026-12-25 it has its new size at the click, and only the panel slides, over the old picture of the page (the owner) | |
 | A real page with a bar at its top, or wider than the window, grows | `PageFit` | not measured anew yet, also not with our Chromium | The new strip was white for 40 to 80 ms, see 9c68f19. Now it has the color of the page until the page has drawn itself | |
 | Pages come beside each other | `PagesView` | measured | The new one faded in over dark ground | 18fa15d |
 | A page beside another one closes | `PagesView` | measured | It left a hole | 18fa15d |

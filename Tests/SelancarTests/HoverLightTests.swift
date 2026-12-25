@@ -65,6 +65,52 @@ extension AppTests {
             }
         }
 
+        /// The owner on 2026-12-25: "clicking it should not need an animation", only for the picture of Tasks.
+        @Test func `a click on Tasks ends the movement of its picture, until the pointer really left`() async throws {
+            shell.motion.override(.full)
+            try await until("every feature") { shell.startFeatures == StartFeature.allCases }
+            window.makeFirstResponder(nil)
+            await window.rest()
+            var place = CGPoint(x: 500, y: 300)
+            shell.pointerPlace = { place }
+            /// Its row can be another one beside the list.
+            func isPlaying(_ feature: StartFeature) -> Bool {
+                all(FeaturePictureView.self).contains { $0.feature == feature && $0.isPlaying }
+            }
+            func click(_ point: CGPoint) throws {
+                for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                    let event = NSEvent.mouseEvent(
+                        with: type, location: CGPoint(x: point.x, y: window.contentView!.bounds.height - point.y),
+                        modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                        context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+                    window.sendEvent(try #require(event))
+                }
+            }
+            let pointer = RealPointer(in: window)
+            let tasks = features[try #require(shell.startFeatures.firstIndex(of: .tasks))]
+            await pointer.move(to: tasks)
+            try await until("the tick below the pointer") { isPlaying(.tasks) }
+            try click(tasks)
+            try await until("the list") { shell.isListOpen }
+            try await until("a still picture") { !isPlaying(.tasks) }
+
+            // The row goes aside and comes back, and the hand rests.
+            await window.rest()
+            #expect(!isPlaying(.tasks))
+            shell.closeList(from: .pointer)
+            await pointer.move(to: nil)
+            await pointer.move(to: tasks)
+            #expect(!isPlaying(.tasks), "the pointer did not leave, only the row did")
+            await window.rest()
+            #expect(!isPlaying(.tasks))
+
+            place.x += 200
+            await pointer.move(to: nil)
+            place.x -= 200
+            await pointer.move(to: tasks)
+            try await until("the tick after the pointer came back") { isPlaying(.tasks) }
+        }
+
         @Test func `a list that opens over a pointer that rests takes the light from what it covers`() async throws {
             try await until("every feature") { shell.startFeatures == StartFeature.allCases }
             window.makeFirstResponder(nil)

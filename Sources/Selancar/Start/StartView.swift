@@ -126,6 +126,8 @@ extension ShellModel {
 private struct StartFeatures: View {
     let shell: ShellModel
     let isOnPicture: Bool
+    /// Here and not in the button: beside the list the row can be a smaller one, with buttons of its own.
+    @State private var rest = PictureRest()
 
     var body: some View {
         let _ = WorkCount.built("StartFeatures")
@@ -138,10 +140,32 @@ private struct StartFeatures: View {
     private func row(_ size: StartFeatureLabel.Size) -> some View {
         HStack(spacing: StartFeatureLabel.gap) {
             ForEach(shell.startFeatures) { feature in
-                StartFeatureButton(feature: feature, size: size, isOnPicture: isOnPicture) { shell.open(feature) }
+                StartFeatureButton(
+                    feature: feature, size: size, isOnPicture: isOnPicture, isStill: feature == .tasks && rest.isResting
+                ) {
+                    if feature == .tasks, rest.isResting { rest.pointerCameOrWent(at: shell.pointerPlace()) }
+                } action: {
+                    if feature == .tasks { rest.click(at: shell.pointerPlace()) }
+                    shell.open(feature)
+                }
             }
         }
         .fixedSize()
+    }
+}
+
+/// A click on **Tasks** does not move its picture, and neither does the row when it glides aside below a pointer that rests,
+/// or back. Only a pointer that really left and came back does.
+struct PictureRest: Equatable {
+    private var clicked: CGPoint?
+    var isResting: Bool { clicked != nil }
+
+    mutating func click(at pointer: CGPoint) { clicked = pointer }
+
+    /// A hand that rests still trembles a little.
+    mutating func pointerCameOrWent(at pointer: CGPoint) {
+        guard let place = clicked, hypot(pointer.x - place.x, pointer.y - place.y) > 4 else { return }
+        clicked = nil
     }
 }
 
@@ -150,6 +174,8 @@ private struct StartFeatureButton: View {
     let feature: StartFeature
     let size: StartFeatureLabel.Size
     let isOnPicture: Bool
+    let isStill: Bool
+    let pointerCameOrWent: () -> Void
     let action: () -> Void
     @State private var isHovering = false
     @FocusState private var isFocused: Bool
@@ -157,7 +183,7 @@ private struct StartFeatureButton: View {
     var body: some View {
         let shape = Rounded(Theme.cardRadius)
         Button(action: action) {
-            StartFeatureLabel(feature: feature, size: size, isLit: isHovering || isFocused)
+            StartFeatureLabel(feature: feature, size: size, isLit: isHovering || isFocused, isStill: isStill)
                 .background {
                     if isOnPicture { shape.fill(Theme.surface.opacity(0.75)) }
                     shape.fill(isHovering ? Theme.hover : .clear)
@@ -165,9 +191,13 @@ private struct StartFeatureButton: View {
                 .contentShape(Rectangle())
                 .contentShape(.focusEffect, shape)
         }
-        .buttonStyle(PressStyle(scale: 0.97, radius: Theme.cardRadius))
+        // Pressed, the others get a little smaller, and their picture with them.
+        .buttonStyle(PressStyle(scale: feature == .tasks ? 1 : 0.97, radius: Theme.cardRadius))
         .focused($isFocused)
-        .onHover { isHovering = $0 }
+        .onHover {
+            pointerCameOrWent()
+            isHovering = $0
+        }
         .help(size == .plain ? feature.title : "")
         .accessibilityLabel(feature.title)
     }
@@ -185,10 +215,11 @@ struct StartFeatureLabel: View {
     let feature: StartFeature
     var size = Size.usual
     var isLit = false
+    var isStill = false
 
     var body: some View {
         VStack(spacing: 6) {
-            FeaturePicture(feature: feature, side: size.picture, isLit: isLit)
+            FeaturePicture(feature: feature, side: size.picture, isLit: isLit, isStill: isStill)
             if size != .plain {
                 Text(feature.title).words(size == .usual ? 12.5 : 12, .medium).foregroundStyle(Theme.ink).lineLimit(1).fixedSize()
             }

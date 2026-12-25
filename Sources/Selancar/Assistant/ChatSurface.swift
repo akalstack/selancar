@@ -135,7 +135,11 @@ final class ChatSurface: SurfaceView {
             to: body, with: spring,
             shift: isNewWidth ? CGPoint(x: Self.columnLeft(before.width) - Self.columnLeft(target.width), y: 0) : .zero)
         arrangeStatus(layout, with: spring)
-        if isNewWidth, spring != nil, isShown { transcript.fadeIn(over: MotionToken.rewrap) }
+        // Where the column is as wide as before, no line changed.
+        func column(_ width: CGFloat) -> CGFloat { width - Self.columnLeft(width) * 2 }
+        if isNewWidth, column(before.width) != column(target.width), spring != nil, isShown {
+            transcript.fadeIn(over: MotionToken.rewrap)
+        }
     }
 
     /// Fixed just above the input, whatever the text does.
