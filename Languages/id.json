@@ -215,7 +215,6 @@
     "ai schedule automation repeat past runs": "ai jadwal otomatis ulangi riwayat",
     "ai schedule automation repeat task": "ai jadwal otomatis ulangi tugas",
     "AI sees it in every chat of this profile": "AI melihatnya di setiap chat di profil ini",
-    "AI sees neither the name nor the password. It only hears whether it worked.": "AI tidak melihat nama maupun kata sandinya. AI hanya diberi tahu apakah berhasil.",
     "AI sees the name and when to use it. It reads the rest only when it uses the skill.": "AI melihat nama dan kapan dipakai. Sisanya hanya dibaca saat AI memakai skill ini.",
     "AI sees your memories in every chat of this profile. They are in a file on this Mac.": "AI melihat ingatan Anda di setiap chat profil ini. Semuanya ada di sebuah file di Mac ini.",
     "ai selection improve writing": "ai teks terpilih perbaiki tulisan",
@@ -3522,7 +3521,6 @@
     "What {0} needs to know": "Yang perlu diketahui {0}",
     "When": "Waktu",
     "When a page changes": "Saat sebuah halaman berubah",
-    "When a task meets a sign-in page, Selancar can fill in a saved login after you confirm it with Touch ID. AI never sees the name or the password. Codes and passkeys stay with you.": "Saat sebuah tugas sampai di halaman masuk, Selancar bisa mengisi akun yang tersimpan setelah Anda mengonfirmasi dengan Touch ID. AI tidak pernah melihat nama atau kata sandinya. Kode dan kunci sandi tetap Anda yang isi.",
     "When AI works on a page": "Saat AI bekerja di halaman",
     "When am I free this week?": "Kapan saya luang minggu ini?",
     "When Selancar Starts": "Saat Selancar Dibuka",
@@ -4017,6 +4015,12 @@
     "You use these": "Yang Anda pakai",
     "Zoom only connects apps it has reviewed, and Selancar was not reviewed yet.": "Zoom hanya menghubungkan aplikasi yang sudah ditinjaunya, dan Selancar belum ditinjau.",
     "{0} apps": "{0} aplikasi",
-    "{0}, connected": "{0}, terhubung"
+    "{0}, connected": "{0}, terhubung",
+    "AI can sign in for you without ever seeing your password.": "AI bisa masuk untuk Anda tanpa pernah melihat kata sandi Anda.",
+    "AI can sign in for you without ever seeing your password. You confirm it with Touch ID. For banks, payment, email and accounts that open others you confirm every time. Selancar knows many of them but not all, so look at this list now and then. Codes and passkeys stay with you.": "AI bisa masuk untuk Anda tanpa pernah melihat kata sandi Anda. Anda mengonfirmasinya dengan Touch ID. Untuk bank, pembayaran, email, dan akun yang membuka akun lain, Anda mengonfirmasi setiap kali. Selancar mengenal banyak di antaranya, tetapi tidak semua, jadi periksa daftar ini sesekali. Kode dan passkey tetap di tangan Anda.",
+    "AI can sign in for you without ever seeing your password. You confirm it with Touch ID. “Always Here” needs a place in the Keychain that only Selancar can write into, and macOS gives it only to a build with our signature. Codes and passkeys stay with you.": "AI bisa masuk untuk Anda tanpa pernah melihat kata sandi Anda. Anda mengonfirmasinya dengan Touch ID. “Selalu di Sini” membutuhkan tempat di Keychain yang hanya bisa ditulis Selancar, dan macOS hanya memberikannya kepada versi dengan tanda tangan kami. Kode dan passkey tetap di tangan Anda.",
+    "Much is at stake on this site, so it is better to sign in yourself. Selancar can do it only once.": "Situs ini menyangkut hal penting, jadi sebaiknya Anda masuk sendiri. Selancar hanya bisa melakukannya satu kali.",
+    "Not in this build": "Tidak ada di versi ini",
+    "On {0} the person confirms every sign-in, so nobody can sign in there while they are away.": "Di {0} setiap proses masuk harus dikonfirmasi sendiri oleh pengguna, jadi tidak ada yang bisa masuk di sana saat pengguna tidak ada."
   }
 }

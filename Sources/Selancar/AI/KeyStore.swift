@@ -6,13 +6,41 @@ import SelancarAI
 nonisolated final class KeychainKeys: KeyStorage {
     private let service: String
     private let label: String
+    /// A part of the Keychain that macOS opens only to programs with our signature and the right for it, for reading and writing.
+    private let group: String?
 
-    init(service: String = "com.akalstack.selancar.api-keys", label: String = "Selancar API key") {
-        (self.service, self.label) = (service, label)
+    init(service: String = "com.akalstack.selancar.api-keys", label: String = "Selancar API key", group: String? = nil) {
+        (self.service, self.label, self.group) = (service, label, group)
     }
 
-    private func query(_ id: String) -> [CFString: Any] {
-        [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: id]
+    private func query(_ id: String) -> [CFString: Any] { place.merging([kSecAttrAccount: id]) { $1 } }
+
+    private var place: [CFString: Any] {
+        var place: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service]
+        if let group { place.merge([kSecAttrAccessGroup: group, kSecUseDataProtectionKeychain: true]) { $1 } }
+        return place
+    }
+
+    /// The names of everything that is here. Nil when the Keychain did not say.
+    var ids: [String]? {
+        var query = place
+        query[kSecReturnAttributes] = true
+        query[kSecMatchLimit] = kSecMatchLimitAll
+        var result: CFTypeRef?
+        switch SecItemCopyMatching(query as CFDictionary, &result) {
+        case errSecSuccess: return (result as? [[CFString: Any]])?.compactMap { $0[kSecAttrAccount] as? String }
+        case errSecItemNotFound: return []
+        default: return nil
+        }
+    }
+
+    /// The group with this ending that this copy of Selancar may use, as its signature says. Nil in a build without our
+    /// certificate and Apple's profile.
+    static func group(_ ending: String) -> String? {
+        guard let me = SecTaskCreateFromSelf(nil),
+            let mine = SecTaskCopyValueForEntitlement(me, "keychain-access-groups" as CFString, nil) as? [String]
+        else { return nil }
+        return mine.first { $0.hasSuffix(".com.akalstack.selancar.\(ending)") }
     }
 
     func read(id: String) -> String? {

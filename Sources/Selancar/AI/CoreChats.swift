@@ -429,6 +429,10 @@ final class CoreChats {
         return await hands.logins(for: tab, host: host)
     }
 
+    func scopes(for id: ChatID) -> [SignInForAI.Scope] {
+        transcripts[id]?.question?.tab.flatMap(TabID.init(text:)).map { hands.scopes(for: $0) } ?? [.once]
+    }
+
     /// The person chose one and how often. It ends the card, unless nothing was tried.
     /// - Returns: Why nothing was tried. The card stays open then.
     func signIn(_ login: SavedLogin, _ scope: SignInForAI.Scope, for id: ChatID) async -> String? {

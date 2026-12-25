@@ -15,6 +15,8 @@ struct CardActions {
     var fill: (String) async -> String? = { _ in nil }
     /// The saved names for this site.
     var logins: () async -> [SavedLogin] = { [] }
+    /// For how long the person can allow it on this page.
+    var scopes: () -> [SignInForAI.Scope] = { SignInForAI.Scope.allCases }
     /// - Returns: Why nothing was tried.
     var signIn: (SavedLogin, SignInForAI.Scope) async -> String? = { _, _ in nil }
     var setUp: (_ key: String) async -> String? = { _ in nil }
@@ -516,6 +518,7 @@ private struct SignInContent: View {
     let words: SignInWords
     let actions: CardActions
     @State private var logins: [SavedLogin]?
+    @State private var scopes: [SignInForAI.Scope] = [.once]
     @State private var chosen: SavedLogin.ID?
     @State private var problem: String?
     @State private var isBusy = false
@@ -540,24 +543,28 @@ private struct SignInContent: View {
                 .pickerStyle(.menu).labelsHidden().fixedSize().accessibilityLabel(say("Login"))
             }
         }
-        CardNote(
-            text: problem ?? say("AI sees neither the name nor the password. It only hears whether it worked."),
-            isWarning: problem != nil)
+        CardNote(text: problem ?? note, isWarning: problem != nil)
         CardButtons {
             Group {
                 ChoiceButton(title: say("Sign In Once"), isMain: true) { use(.once) }
-                ChoiceButton(title: say("For This Task"), isMain: false) { use(.task) }
-                ChoiceButton(title: say("Always Here"), isMain: false) { use(.always) }
+                if scopes.contains(.task) { ChoiceButton(title: say("For This Task"), isMain: false) { use(.task) } }
+                if scopes.contains(.always) { ChoiceButton(title: say("Always Here"), isMain: false) { use(.always) } }
             }
             .disabled(isBusy || login == nil).opacity(isBusy || login == nil ? 0.5 : 1)
             ChoiceButton(title: say("Don’t Sign In"), isMain: false) { actions.turnDone(false) }.disabled(isBusy)
         }
         .task {
             let found = await actions.logins()
+            scopes = actions.scopes()
             (logins, chosen) = (found, found.first?.id)
         }
     }
 
+    private var note: String {
+        logins != nil && scopes == [.once]
+            ? say("Much is at stake on this site, so it is better to sign in yourself. Selancar can do it only once.")
+            : say("AI can sign in for you without ever seeing your password.")
+    }
     private var login: SavedLogin? { logins?.first { $0.id == chosen } }
     private func name(_ login: SavedLogin) -> String { login.username.isEmpty ? say("No username") : login.username }
 

@@ -131,6 +131,7 @@ public struct SignInPermission: Codable, Equatable, Hashable, Identifiable, Send
     public init(site: String, username: String, since: Date) { (self.site, self.username, self.since) = (site, username, since) }
 
     public func covers(_ page: URL?) -> Bool { SignInRules.fits(site, page) }
+    public var isDelicate: Bool { DelicateSites.has(URL(string: site)) }
 }
 
 /// One time that Selancar signed in for AI. It has no name and no password.

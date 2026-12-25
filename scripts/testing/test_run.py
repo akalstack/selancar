@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests of the test runner itself. Runs with make test, in about a second."""
 import contextlib
+import datetime
 import glob
 import json
 import os
@@ -13,6 +14,8 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(1, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import rights
 import run
 
 NAME = "SelancarTests.AppTests/TabsAndSplitTests/`a page moves`()/TabsAndSplitTests.swift:78:10"
@@ -20,6 +23,36 @@ NAME = "SelancarTests.AppTests/TabsAndSplitTests/`a page moves`()/TabsAndSplitTe
 
 def event(kind, test=None, at=1.0, **more):
     return json.dumps({"kind": "event", "payload": {"kind": kind, "testID": test, "instant": {"absolute": at}, "messages": [], **more}})
+
+
+class Rights(unittest.TestCase):
+    """When the app gets its own part of the Keychain. The profile and the team are made up."""
+    now = datetime.datetime(2027, 1, 1)
+    usual = {"com.apple.security.device.camera": True}
+
+    def profile(self, **changes):
+        return {
+            "ExpirationDate": datetime.datetime(2030, 1, 1), "DeveloperCertificates": [b"mine"], "ProvisionsAllDevices": True,
+            "Entitlements": {
+                "com.apple.application-identifier": "MADEUPTEAM.com.akalstack.selancar",
+                "com.apple.developer.team-identifier": "MADEUPTEAM", "keychain-access-groups": ["MADEUPTEAM.*"],
+            }, **changes}
+
+    def test_a_profile_that_fits_gives_the_part_and_keeps_the_usual_rights(self):
+        found = rights.rights(self.profile(), b"mine", "com.akalstack.selancar", self.usual, self.now)
+        self.assertEqual(found["keychain-access-groups"], ["MADEUPTEAM.com.akalstack.selancar.sign-in"])
+        self.assertEqual(found["com.apple.application-identifier"], "MADEUPTEAM.com.akalstack.selancar")
+        self.assertTrue(found["com.apple.security.device.camera"])
+
+    def test_macos_would_not_start_these_so_the_app_goes_without(self):
+        fits = (self.profile(), b"mine", "com.akalstack.selancar")
+        for profile, certificate, bundle in [
+            (self.profile(ExpirationDate=self.now), *fits[1:]), (fits[0], b"another", fits[2]),
+            (fits[0], fits[1], "com.example.other"), (self.profile(ProvisionsAllDevices=False), *fits[1:]),
+            (self.profile(Entitlements={**fits[0]["Entitlements"], "keychain-access-groups": ["MADEUPTEAM.else"]}), *fits[1:]),
+        ]:
+            with self.assertRaises(ValueError):
+                rights.rights(profile, certificate, bundle, self.usual, self.now)
 
 
 class Failures(unittest.TestCase):

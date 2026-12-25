@@ -75,6 +75,28 @@ struct SignInRulesTests {
         #expect(left.contains("(hidden)"))
     }
 
+    // MARK: Where most is at stake
+
+    @Test(arguments: [
+        "https://www.paypal.com/signin", "https://PAYPAL.com/", "https://paypal.com./", "https://accounts.google.com/",
+        "https://ibank.klikbca.com/", "https://mail.yahoo.com/", "https://login.microsoftonline.com:8443/",
+        "https://signin.aws.amazon.com/console", "https://harbour.bank/", "https://vault.bitwarden.com/",
+    ]) func `a bank, mail or an account that opens others is known with all its parts`(page: String) {
+        #expect(DelicateSites.has(url(page)))
+    }
+
+    @Test(arguments: [
+        "https://paypal.com.login.example/", "https://notpaypal.com/", "https://paypal.com-login.example/",
+        "https://harbour.example/",
+        "https://bank.example/", "https://news.example/paypal.com", "https://www.amazon.com/", "https://mailbox.example/",
+    ]) func `a name that only looks like one is another site`(page: String) {
+        #expect(!DelicateSites.has(url(page)))
+    }
+
+    @Test func `without an address nothing is known`() {
+        #expect(!DelicateSites.has(nil) && !DelicateSites.has(url("about:blank")))
+    }
+
     @Test func `nothing short is hidden, because it is in too many other words`() {
         #expect(SignInRules.forms(of: "abc123", username: "").allSatisfy { $0.count >= SignInRules.shortest })
     }

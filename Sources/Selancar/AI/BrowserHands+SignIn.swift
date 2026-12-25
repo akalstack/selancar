@@ -33,6 +33,7 @@ extension BrowserHands {
         case .success(let found): place = found
         }
         guard let permissions = host.shell(of: tab)?.space.passwords.forAI else { return .no(reason: SignInProblem.off.words) }
+        if isAlone, DelicateSites.has(place.url) { return .no(reason: SignInProblem.onlyYou(place.host).words) }
         // A site the task was not about asks again, and so does one that did not take the password a moment ago.
         guard isKnown, !permissions.isDoubtful(place.origin, chat: chat),
             let permission = permissions.permission(for: place.url, chat: chat, isAlone: isAlone),
@@ -54,6 +55,12 @@ extension BrowserHands {
             url.siteNameWithPort == name
         else { return [] }
         return await saved(for: url, in: shell).fitting
+    }
+
+    /// What the card offers for this page.
+    func scopes(for tab: TabID) -> [SignInForAI.Scope] {
+        guard let shell = host.shell(of: tab), let page = shell.store.models[tab]?.page?.engine else { return [.once] }
+        return shell.space.passwords.forAI.scopes(for: page.documentURL ?? page.state.url)
     }
 
     /// The person pressed one of the buttons. macOS asks who they are, and then it happens.

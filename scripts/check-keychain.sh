@@ -1,6 +1,6 @@
 #!/bin/bash
 # Looks whether what Chromium locks with its key in the real Keychain can be read after a restart, without a question from
-# macOS. Needs the app signed with our certificate:
+# macOS. Then it looks whether another program gets into the part of the Keychain that holds Always Here. Needs the app signed with our certificate:
 #   SELANCAR_SIGN_TIME=none scripts/with-signature.sh scripts/chromium/bundle.sh arm64
 #   python3 -B scripts/testing/run.py --screen scripts/check-keychain.sh
 # The profile is made up and deleted afterwards. The key "Selancar Safe Storage" stays: it is the one of the app.
@@ -16,15 +16,17 @@ server=$!
 finish() { kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true; rm -rf "$work"; }
 trap finish EXIT
 
-visit() {
-  "$app/Contents/MacOS/Selancar" --scratch --real-keychain --user-data-dir="$work/profile" \
-    --steps "wait:1;open:http://127.0.0.1:$port/cookie;wait:3;print;quit" >"$work/said" 2>/dev/null &
+run() {
+  "$app/Contents/MacOS/Selancar" --scratch --real-keychain --user-data-dir="$work/profile" --steps "$1" >"$work/said" 2>/dev/null &
   local app_id=$! tries=0
   while kill -0 "$app_id" 2>/dev/null; do
     tries=$((tries + 1))
     [ "$tries" -lt 60 ] || { kill "$app_id"; echo "FAIL  the app did not end. Does macOS ask for the Keychain?" >&2; exit 1; }
     sleep 0.5
   done
+}
+visit() {
+  run "wait:1;open:http://127.0.0.1:$port/cookie;wait:3;print;quit"
   grep -q "page Cookie $1 " "$work/said" || { echo "FAIL  the cookie should be there: $1" >&2; exit 1; }
 }
 visit no
@@ -32,3 +34,27 @@ locked="$(sqlite3 "file:$work/profile/Default/Cookies?immutable=1" "select count
 [ "$locked" -gt 0 ] || { echo "FAIL  the cookie is not locked with the key" >&2; exit 1; }
 visit yes
 echo "ok    a cookie is locked with the key of the Keychain, and still readable after a restart"
+
+# The part that only Selancar may use. A made-up entry goes in, others try to reach it, and it has to be there unchanged.
+group="$(codesign -d --entitlements - --xml "$app" 2>/dev/null | plutil -extract keychain-access-groups.0 raw - 2>/dev/null)" || {
+  echo "FAIL  the app was signed without a part of the Keychain of its own, see docs/releasing.md" >&2; exit 1; }
+run "wait:1;guarded:write;quit"
+grep -q "^guarded Harbour$" "$work/said" || { echo "FAIL  Selancar cannot use its own part of the Keychain" >&2; exit 1; }
+swiftc -o "$work/stranger" scripts/keychain-stranger.swift
+stranger() {
+  "$work/stranger" "$group" >"$work/tried" 2>/dev/null || true
+  if grep "GOT IN" "$work/tried" >&2; then echo "FAIL  $1 got in" >&2; exit 1; fi
+}
+codesign --force --sign - "$work/stranger" 2>/dev/null
+stranger "another program"
+[ "$(grep -c "^refused" "$work/tried")" = 5 ] || { echo "FAIL  the other program did not try everything" >&2; exit 1; }
+# It says itself that it may. macOS has to end it, because it has no profile.
+plutil -create xml1 "$work/claim"
+plutil -insert keychain-access-groups -json "[\"$group\"]" "$work/claim"
+codesign --force --sign - --entitlements "$work/claim" "$work/stranger" 2>/dev/null
+stranger "a program that claims the right for itself"
+run "wait:1;guarded:read;quit"
+grep -q "^guarded Harbour$" "$work/said" || { echo "FAIL  the entry was changed" >&2; exit 1; }
+run "wait:1;guarded:remove;quit"
+grep -q "^guarded nothing$" "$work/said" || { echo "FAIL  the entry could not be removed" >&2; exit 1; }
+echo "ok    another program can neither read nor write what only Selancar may use"

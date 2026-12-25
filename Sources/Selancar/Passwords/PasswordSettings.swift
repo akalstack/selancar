@@ -148,7 +148,9 @@ private struct SignInForAISection: View {
                 }
             }
             if passwords.forAI.always.isEmpty {
-                SettingRow(say("Always allowed")) { Text(say("Nowhere")).foregroundStyle(Theme.quiet) }
+                SettingRow(say("Always allowed")) {
+                    Text(passwords.forAI.canKeep ? say("Nowhere") : say("Not in this build")).foregroundStyle(Theme.quiet)
+                }
             }
             let uses = passwords.choices.uses ?? []
             if !uses.isEmpty {
@@ -177,9 +179,13 @@ private struct SignInForAISection: View {
             Text(say("Sign in for AI"))
         } footer: {
             Text(
-                say(
-                    "When a task meets a sign-in page, Selancar can fill in a saved login after you confirm it with Touch ID. AI never sees the name or the password. Codes and passkeys stay with you."
-                )
+                passwords.forAI.canKeep
+                    ? say(
+                        "AI can sign in for you without ever seeing your password. You confirm it with Touch ID. For banks, payment, email and accounts that open others you confirm every time. Selancar knows many of them but not all, so look at this list now and then. Codes and passkeys stay with you."
+                    )
+                    : say(
+                        "AI can sign in for you without ever seeing your password. You confirm it with Touch ID. “Always Here” needs a place in the Keychain that only Selancar can write into, and macOS gives it only to a build with our signature. Codes and passkeys stay with you."
+                    )
             ).modifier(SettingsFooter())
         }
         .task { passwords.forAI.read() }

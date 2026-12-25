@@ -1922,7 +1922,7 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 - Signed and notarized downloads, automatic updates, website and contributor guide
 - Name and trademark check, and the contributor agreement ready
 - Import from Safari, Firefox, Arc and Dia
-- **Sign in for AI, before the beta** (the owner, 2026-12-25): the permissions of **Always Here** lie in a part of the Keychain that only Selancar can write into, which needs a provisioning profile from Apple. And it was tried with real Touch ID, on a few real sites and with a real AI
+- **Sign in for AI, before the beta** (the owner, 2026-12-25): the permissions of **Always Here** lie in a part of the Keychain that only Selancar can write into. The profile from Apple for it is there since that day, and builds without it do not offer **Always Here**. And it was tried with real Touch ID, on a few real sites and with a real AI
 
 **Pass when:** the list of permissions for **Sign in for AI** cannot be changed by another program of the same person; a new user can install, import from their old browser and update without help.
 

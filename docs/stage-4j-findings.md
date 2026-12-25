@@ -27,7 +27,7 @@ Written on 2026-12-25. When a task meets a sign-in page, Selancar itself fills i
 | Full access, Auto | Skip the question | No mode is asked. Only a permission of the person counts, and it was given with Touch ID |
 | A routine | Sign in at night | Only where the person chose **Always Here** |
 | An order that leads AI to a site with **Always Here** | Use an account the task has nothing to do with | A site the person did not bring into the chat asks again |
-| Another program on this Mac | Read a password, or write itself a permission | The Keychain gives a login of Selancar to no other program without a question of macOS. **Always Here** lies there too, so a file alone changes nothing. It does not stop a program that already runs as the same person: that one could add an entry of its own to the Keychain. A Keychain nobody else can write into needs a provisioning profile, see docs/DEFERRED.md |
+| Another program on this Mac | Read a password, or write itself a permission | The Keychain gives a login of Selancar to no other program without a question of macOS. **Always Here** lies in a part that only Selancar can read or write, see below |
 | Another AI app, a private window, Apple Passwords or an extension | Use it | Not in this version. There the person signs in |
 | Logs, chats, crash reports | Keep it | The password is a `Secret` that cannot be printed. The core never gets it, and chats and Replay know only that somebody signed in |
 
@@ -50,6 +50,16 @@ Somebody who had not built it read the code and looked for ways around the rules
 | A routine that only looks, and AI with browsing turned off, could sign in | Both are refused in the core |
 | Some texts, such as errors and names of tabs, went to the core without the last net | All go through it |
 | A form that sends to a site whose warning the person skipped | Nothing goes there for nine days |
+
+## Added on 2026-12-25: where most is at stake, and a place nobody else can write into
+
+- **Banks, payment, mail, and accounts that open others or run a company** get **Once** only, with a line that it is better to sign in yourself. `DelicateSites` has the well-known ones, about 300. It is asked on this Mac, by the domain with everything below it. A permission from before does not count there, and a routine cannot sign in. A site that is missing on the list is treated like every other one, which Settings says.
+- **Always Here has a part of the Keychain of its own**, given by the signature of the app and a profile from Apple. Old permissions move there once, and each old one goes only after the new one was read back. Then a mark in the new place says that it is done. Without that mark another program could put an entry into the old place and have it moved.
+- **What stays open:** a program that put an entry into the old place before the very first start of the new version has it moved too. Nobody but the owner used the versions before, and the list in Settings shows every entry.
+- **A build without our signature** has no such place, so it offers only **Once** and **For This Task**, and Settings says why.
+- The passkeys of Chromium that stay on this Mac are left out on purpose. They can never be moved, see Stage 4AI.
+
+Not built or tried yet. `scripts/check-keychain.sh` lets a second program try to get in.
 
 ## Tried
 

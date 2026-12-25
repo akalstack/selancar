@@ -5,6 +5,7 @@ enum SignInProblem: Error, Equatable {
     case off, notSecure, noForm, newPassword, hidden, sendsElsewhere, short, changed, notThere, notTaken, tooOften, otherWay,
         closed, unclear
     case nothingSaved(String)
+    case onlyYou(String)
     case lookalike(String, String)
 
     var words: String {
@@ -24,6 +25,8 @@ enum SignInProblem: Error, Equatable {
         case .otherWay: say("The site signs in another way. The person goes on from here.")
         case .closed: say("This page does not say when it is ready.")
         case .nothingSaved(let site): say("Nothing is saved for \(site). The person signs in themselves.")
+        case .onlyYou(let site):
+            say("On \(site) the person confirms every sign-in, so nobody can sign in there while they are away.")
         case .lookalike(let site, let real):
             say(
                 "Be careful: \(site) is not \(real), it only looks like it. Nothing was filled in, and nobody should sign in there."

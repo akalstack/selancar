@@ -84,6 +84,10 @@ else
   scripts/sign.sh "$work/Selancar.app"
 fi
 app="$work/Selancar.app"
+# Without it everybody who updates would lose what they allowed with Always Here.
+if [ "$dry" = no ] && [ ! -f "$app/Contents/embedded.provisionprofile" ]; then
+  echo "error: Apple's profile is missing or does not fit the certificate. See docs/releasing.md." >&2; exit 1
+fi
 
 step "Notarize the app"
 if [ "$dry" = no ]; then ditto -c -k --keepParent "$app" "$work/Selancar.zip"; fi

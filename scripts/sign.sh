@@ -9,14 +9,21 @@
 #
 # It finds nested apps, frameworks and programs by itself, so Chromium's framework and helper apps need nothing new here.
 # A part that needs special rights gets them from Resources/Entitlements/<its name>.entitlements.
+#
+# The app gets a part of the Keychain that only it may use when Apple's profile for it is there and fits the certificate.
+# SELANCAR_PROFILE says where it is. macOS does not start an app with this right and without the profile, so scripts/rights.py
+# looks at both, and an app where something is missing is made without the right.
 set -eu
 here="$(cd "$(dirname "$0")/.." && pwd)"
 app="$1"
 identity="${SELANCAR_SIGN_IDENTITY:--}"
+profile="${SELANCAR_PROFILE:-$HOME/.ramu-signing/selancar/Selancar.provisionprofile}"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
 
 sign() {
   name="$(basename "$1")"
-  rights="$here/Resources/Entitlements/${name%.*}.entitlements"
+  rights="${2:-$here/Resources/Entitlements/${name%.*}.entitlements}"
   set -- "$1" --force --sign "$identity"
   # Notarization asks for the hardened runtime and a time. Neither works without a real identity.
   if [ "$identity" != - ]; then
@@ -39,5 +46,20 @@ sign() {
   done
 } | { if [ -n "${SELANCAR_SIGN_SKIP:-}" ]; then grep -vF "/$SELANCAR_SIGN_SKIP"; else cat; fi; } |
   awk '{ print gsub("/", "/") "\t" $0 }' | sort -rn | cut -f2- | while IFS= read -r part; do sign "$part" || exit 1; done
-sign "$app"
+
+# Never one of an earlier build.
+rm -f "$app/Contents/embedded.provisionprofile"
+rights=
+if [ "$identity" != - ]; then
+  if security find-certificate -c "$identity" -p ${SELANCAR_SIGN_KEYCHAIN:+"$SELANCAR_SIGN_KEYCHAIN"} >"$work/certificate" 2>/dev/null &&
+    python3 -B "$here/scripts/rights.py" "$profile" "$work/certificate" "$app/Contents/Info.plist" \
+      "$here/Resources/Entitlements/Selancar.entitlements" >"$work/rights"; then
+    install -m 644 "$profile" "$app/Contents/embedded.provisionprofile"
+    xattr -c "$app/Contents/embedded.provisionprofile"
+    rights="$work/rights"
+  else
+    echo "This build has no part of the Keychain of its own, so it does not offer Always Here (docs/releasing.md)."
+  fi
+fi
+sign "$app" "$rights"
 codesign --verify --deep --strict "$app"

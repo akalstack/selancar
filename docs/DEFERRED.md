@@ -184,7 +184,6 @@ Checked on the web on 2026-12-23, without legal advice.
 - [ ] **Protected playback on Windows, with Stage 6.** Check on a real PC which protection WebView2 offers to other apps, and whether extensions, passkeys and real clicks work in it. Its official pages do not say this clearly
 - [ ] **Patents of H.264, AAC and HEVC before the first public download.** Selancar will use only the Mac's own players (decided on 2026-12-24). Ask the lawyer whether that is enough. Via LA's pages do not say how a browser is treated that uses the players of the system
 - [ ] **A key and terms for Google's list of dangerous sites.** The key belongs to whoever publishes the app. Check whether its free terms fit an app with a paid plan. It goes into `SELANCAR_SAFE_BROWSING_KEY` when building ([releasing](releasing.md#every-release)). Until then the warnings are only tried with made-up sites that Chromium is told to treat as dangerous, and Settings says that this build has no list
-- [ ] **Passkeys kept on this Mac need a provisioning profile.** Chromium keeps them behind Touch ID, in a group of the Keychain that only our app can read. macOS starts an app with the right for that (`keychain-access-groups`) only when it carries a profile from Apple's developer page, made for `com.akalstack.selancar` with our certificate. Making one needs a sign-in to the developer account. Then the group `<team>.com.akalstack.selancar.webauthn` goes into `Resources/Entitlements/Selancar.entitlements` and the profile into the app. The code reads the group from the signature, so Chromium does not have to be built again. Until then Selancar does not offer this kind. A phone and security keys do not need it
 - [ ] **Notifications of sites that are closed** go through Google's push service. It needs a key of whoever publishes the app, as the list of dangerous sites does. While Selancar runs, an open site can show them without it
 - [ ] **Try your everyday sites once** and what needs a real thing plugged in. [everyday-sites.md](everyday-sites.md) has the list: Meet, Zoom, WhatsApp, YouTube, Spotify, Netflix, Google Docs, your bank and a shop, and below it passkeys on a phone or a key, USB and Bluetooth devices, a card with Touch ID and a proxy
 - [ ] **A SOCKS5 proxy with a password** does not work, because Chromium cannot sign in there. Selancar says so and offers no field for it. HTTP and HTTPS proxies take one
@@ -228,7 +227,7 @@ How they work is in [testing.md](testing.md).
 
 ## Stage 4J
 - [ ] **Let AI sign in once on a site of your own** where you saved the login in Selancar: ask for something behind the sign-in, choose Sign In Once and confirm with Touch ID. The checks used made-up pages and no real Touch ID, because a script has no finger. If a site does not take it, note which one: some want presses that only a person makes
-- [ ] A Keychain that only Selancar can write into needs a provisioning profile of your developer account (an access group). Until then, a harmful program that already runs as you could add an **Always Here** of its own. It still could not read a password
+- [ ] Renew Apple's profile for Selancar before its certificate ends in December 2027, see [releasing](releasing.md)
 - [ ] Codes and passkeys stay with you, as the plan says. Whether Selancar should fill in codes for AI as well is a later choice of yours
 
 ## Stage 4AE
