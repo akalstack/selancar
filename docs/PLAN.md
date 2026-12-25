@@ -419,7 +419,7 @@ A chat is one task. It belongs to the tab it started in and to the tabs AI opens
 - Closing a tab keeps its chat in history, where it can be opened again.
 - Other tabs are added to a chat with `@`.
 - **Your pages on the left, AI on the right.** Chosen by the owner on 2026-12-23, after trying tasks among the tabs, under the tabs, and behind an icon in the sidebar. The tab list holds only the person's own tabs. AI's work lives in the AI panel, described under "Tasks".
-- **The words:** a **chat** is talking with AI, a **task** is a chat in which AI works with pages, and a **routine** is a task that runs by itself. The list is called **Tasks**, "Tugas" in Indonesian. Decided on 2026-12-23.
+- **The words:** a **chat** is talking with AI, a **task** is a chat in which AI works with pages, and a **routine** is work that runs by itself: AI, a macro, or both. The list is called **Tasks**, "Tugas" in Indonesian. Decided on 2026-12-23.
 
 **From chat to page**
 1. On Enter, the input glides from the center to the bottom and the transcript fills the tab.
@@ -794,7 +794,7 @@ AI can be off completely, or only in part. Every switch is on by default. The ch
 | Routines and connectors | Their pages and commands, once they exist (Stage 4B) |
 
 - **On means ready to use, not running:** AI starts only when the person asks, or by a routine they made. Tidying memory is the one exception, and it can be turned off. Asking before acting on a site and before important steps stays the same (section 5).
-- AI browsing, routines and connectors need AI chat, so they turn off with it.
+- AI browsing, connectors and routines with AI need AI chat, so they turn off with it. Routines that only run a macro stay.
 - **All off means off:** no AI process starts, Selancar does not look for AI apps or local models, and nothing asks to turn AI on again.
 - Turning a part off removes its buttons at once, with the space closing smoothly. No greyed-out icons stay behind.
 - Running AI tasks stop first. Old chats stay until the person deletes them.
@@ -872,7 +872,7 @@ Decided on 2026-12-23. One setting with three choices, so that two lists or two 
 - **Private windows** can fill in when the person asks, and never save.
 
 ### Routines
-A routine is an AI task that runs by itself. Same name and idea as in Ramu.
+A routine is work that runs by itself: AI, a macro, or both. Same name and idea as in Ramu.
 
 - **Starts:** at a set time, when a page changes, or with one click
 - **Examples:** a morning summary of unread email, telling the person when a price drops, or collecting new job posts every Monday
@@ -882,6 +882,13 @@ A routine is an AI task that runs by itself. Same name and idea as in Ramu.
 - **The computer must be on and awake.** A missed run starts once when the computer is back. Selancar never wakes a sleeping Mac.
 - **Limits:** every routine has a time limit and a maximum number of runs per day, and stops after repeated failures. Claude Code and Codex runs count toward the person's own plan, and Selancar shows how often each routine runs.
 - **Page checks without AI:** simple change checks run without AI, and AI starts only when something changed.
+- **A macro without AI** (the owner, 2026-12-25: "scheduled macros should run without AI right?"). A routine that only runs a macro starts no AI, sends nothing to one, uses nothing of a plan, and also runs with AI off.
+  - The editor asks what runs: **Macro**, **AI** or **Both**. **Make a Routine…** on a macro begins with Macro, and then there is no AI to choose. Blanks of the macro are filled in there.
+  - It keeps the limits of every routine: its own sites, time, runs per day, and a stop after repeated failures.
+  - Before buying, sending, posting or deleting it waits and asks the person. The yes counts for that one step in that one run. It never signs in or fills in passwords.
+  - When a step finds nothing, it stops and says which one. It never turns to AI by itself.
+  - A macro with an **Ask AI** step needs AI, and the editor says so before it is saved.
+  - With AI off, the page of routines, the switches below and the icon stay for these. Routines with AI are paused there, with the reason.
 
 **Running in the background**, decided on 2026-12-23 for version 1. Two switches in Settings:
 
@@ -894,7 +901,7 @@ A routine is an AI task that runs by itself. Same name and idea as in Ramu.
 - **The icon** shows when a routine works or needs an answer. Its menu has the next run, **Open Selancar**, **Pause Routines** and **Quit Completely**.
 - **Always honest about quitting:** the first Command-Q with this on says once that routines keep running, with **Quit Completely** beside it.
 - **Light:** no window, no Dock icon, tabs unloaded, and close to no processor time between runs.
-- **Only when needed:** without a routine that runs by itself, or with AI off, Command-Q ends Selancar as usual.
+- **Only when needed:** without a routine that can run by itself, Command-Q ends Selancar as usual. With AI off, only routines that just run a macro count.
 - **An answer is needed:** the notification or the icon opens the card.
 
 ### Skills
@@ -904,7 +911,7 @@ Decided on 2026-12-23. A skill teaches AI how to do one thing well, such as "wri
 |---|---|---|
 | **Skill** | Instructions for AI, with the sites it is for | Yes |
 | **Macro** | Exact clicks and steps that Selancar repeats | No |
-| **Routine** | When something runs by itself: a time, a page change or a click | Usually |
+| **Routine** | When something runs by itself: a time, a page change or a click | Only when it uses AI |
 
 A skill can use a macro, and a routine can run either.
 
@@ -1073,7 +1080,7 @@ Decided on 2026-12-23. Fixed steps go to a macro, because it is fast, free and t
 - **When a macro gets stuck,** AI can finish that step if the task was started with AI, and then suggests a repair. Nothing in the macro changes without a yes.
 - **AI turns repetition into macros:** after it did the same steps several times, it offers to save them as one. That makes the next run quicker and uses less of the person's plan.
 - **Same limits:** a macro that AI or a routine runs goes through the same gate, with its own sites, and each important step asks. A page can never start one through AI.
-- **With AI off,** macros without an Ask AI step keep working. The others say that they need AI.
+- **With AI off,** macros without an Ask AI step keep working, also in a routine. The others say that they need AI.
 
 ### Other AI apps can use Selancar
 Decided on 2026-12-23. Claude Code in a terminal, Codex, OpenCode, Ramu and other apps on this Mac can work in the person's real browser, through the open MCP standard.
@@ -1639,7 +1646,7 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 - AI finishes a stuck step and suggests a repair, and offers to save repeated work as a macro
 - Ready macros in the Gallery, starting with YouTube's Skip button and cookie questions
 
-**Pass when:** a macro keeps working on test pages that change their layout, one that runs by itself cannot do an important action, waiting macros add no measurable load, a repair or a suggested macro never changes anything without a yes, and a repeated task is quicker and sends less to AI once it is a macro.
+**Pass when:** a macro keeps working on test pages that change their layout, one that runs by itself cannot do an important action, waiting macros add no measurable load, a repair or a suggested macro never changes anything without a yes, a routine with only a macro runs at its time with AI off and starts no AI, and a repeated task is quicker and sends less to AI once it is a macro.
 
 ### Stage 4F: English and Indonesian
 - All texts moved into language files, the Indonesian translation, and the setting
