@@ -7,7 +7,7 @@ enum AppFolders {
     private static let scratch = FileManager.default.temporaryDirectory.appending(
         path: "selancar-scratch-\(ProcessInfo.processInfo.processIdentifier)", directoryHint: .isDirectory)
 
-    /// Only `main.swift` says so. Everything else that has this code in it, such as a test, never gets near what the person
+    /// Only `startSelancar` says so. Everything else that has this code in it, such as a test, never gets near what the person
     /// has, no matter what it does first.
     static var isTheApp = false
 
